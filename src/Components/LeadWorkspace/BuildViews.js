@@ -6,7 +6,6 @@ import {
   ChatMessage,
   ConfirmationModal,
   FontAwesomeIcon,
-  Tag,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -29,6 +28,7 @@ import { TextLink } from "./WidgetWizard/TextLink";
 import { AnswerPart, WizardAnswer } from "./WidgetWizard/WizardAnswer";
 import { usePlanBuild } from "./usePlanBuild";
 import { BotTestOutput } from "./BotTestOutput";
+import { BuildLogRow } from "./BuildLogRows";
 import {
   buildChat,
   buildLogHead,
@@ -1002,58 +1002,6 @@ const OutputHead = ({ from, title, sub }) => {
 };
 
 /**
- * A Build log step's mark: done, running, stopped on it, waiting on the
- * user, or to come (a dashed ring for one that won't start this time).
- */
-const StepMark = ({ state, tone, ring }) => {
-  if (state === "next" || state === "off")
-    return (
-      <span className="w-4 flex-shrink-0 pt-1">
-        <span
-          className={`block w-3.5 h-3.5 rounded-full border-2 ${state === "off" ? "border-dashed" : ""} ${ring}`}
-        />
-      </span>
-    );
-  const [name, color] = {
-    done: ["circle-check", tone.ok],
-    running: ["circle-notch", tone.running],
-    bad: ["circle-exclamation", tone.bad],
-    warn: ["circle-pause", tone.warn],
-    you: ["circle-user", tone.warn],
-  }[state] || ["circle", tone.idle];
-  return (
-    <span className="w-4 flex-shrink-0 pt-0.5">
-      <FontAwesomeIcon
-        icon={name}
-        spin={state === "running"}
-        className={color}
-      />
-    </span>
-  );
-};
-
-/** What the step's role did, with times — its earlier tries first. */
-const LogActivity = ({ activity, muted, strong, hairline, live, warn }) =>
-  activity.length ? (
-    <div className={`flex flex-col gap-1 border-l-2 pl-3 ${hairline}`}>
-      {activity.map((a, i) => (
-        <span
-          key={i}
-          className={`font-mono text-xs ${a.tone === "warn" ? warn : live && i === activity.length - 1 ? strong : muted}`}
-          data-testid={
-            a.tone === "warn"
-              ? "workspace-build-log-try"
-              : "workspace-build-log-activity"
-          }
-        >
-          {a.time ? `${a.time} · ` : ""}
-          {a.text}
-        </span>
-      ))}
-    </div>
-  ) : null;
-
-/**
  * The Build log, opened (DASH-20): every step from the start — the running
  * one with who's on it, what it did lately and its earlier tries; the ones
  * to come with who does them; a finished one opens to how it went. Then the
@@ -1065,7 +1013,7 @@ export const BuildLogOutput = ({
   title = null,
   onRemoved = null,
 }) => {
-  const { muted, strong, hairline, selectedBg } = useConfigTokens();
+  const { muted, strong, hairline } = useConfigTokens();
   const statusTokens = useStatusTokens();
   const [confirm, setConfirm] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -1110,8 +1058,6 @@ export const BuildLogOutput = ({
     { running: tone.running, bad: tone.bad, warn: tone.warn, ok: tone.ok }[
       head.tone
     ] || strong;
-  const sideTone = (r) =>
-    r.state === "you" ? tone.warn : r.state === "bad" ? tone.bad : muted;
   const remove = async () => {
     if (removing) return;
     setRemoving(true);
@@ -1149,108 +1095,17 @@ export const BuildLogOutput = ({
         <div
           className={`dr-chat-card flex flex-col flex-shrink-0 rounded-xl border overflow-hidden ${hairline}`}
         >
-          {rows.map((r, i) => {
-            const live = r.state === "running";
-            const failed = r.state === "bad";
-            const more =
-              !live &&
-              !failed &&
-              (r.tries.length || r.activity.length || r.detail);
-            const isOpen = opened === r.id;
-            const saidOpen = said === r.id;
-            const body = live || failed || isOpen;
-            const dim = r.state === "next" || r.state === "off";
-            return (
-              <div
-                key={r.id || i}
-                className={`flex flex-row items-start gap-3 px-4 py-3 ${i ? `border-t ${hairline}` : ""} ${live || failed ? selectedBg : ""}`}
-                data-testid="workspace-build-log-row"
-                data-state={r.state}
-              >
-                <StepMark state={r.state} tone={tone} ring={hairline} />
-                <div className="flex flex-col gap-2 flex-1 min-w-0">
-                  <div className="flex flex-row items-center gap-2 flex-wrap">
-                    {more ? (
-                      <button
-                        type="button"
-                        onClick={() => setOpened(isOpen ? null : r.id)}
-                        aria-expanded={isOpen}
-                        className={`text-left text-sm ${strong}`}
-                      >
-                        {r.label}
-                        <FontAwesomeIcon
-                          icon={isOpen ? "chevron-down" : "chevron-right"}
-                          className={`ml-2 text-xs ${muted}`}
-                        />
-                      </button>
-                    ) : (
-                      <span
-                        className={`text-sm ${live || failed ? "font-semibold" : ""} ${dim ? muted : strong}`}
-                      >
-                        {r.label}
-                      </span>
-                    )}
-                    {r.badge && (live || failed) ? (
-                      <Tag
-                        text={r.badge}
-                        padding="px-2 py-0.5"
-                        textSize="text-xs"
-                        rounded="rounded-full"
-                        className={tone.warn}
-                      />
-                    ) : null}
-                    <span className="flex-1" />
-                    <span
-                      className={`text-xs ${live || failed || r.state === "done" ? "font-mono" : ""} ${sideTone(r)}`}
-                    >
-                      {r.side}
-                    </span>
-                  </div>
-                  {body ? (
-                    <>
-                      {r.now ? (
-                        <span className={`text-sm ${strong}`}>{r.now}</span>
-                      ) : null}
-                      {r.note ? (
-                        <span className={`text-sm ${tone.bad}`}>{r.note}</span>
-                      ) : null}
-                      <LogActivity
-                        activity={r.activity}
-                        muted={muted}
-                        strong={strong}
-                        hairline={hairline}
-                        live={live}
-                        warn={tone.warn}
-                      />
-                      {/* The Builder's own answer: folded — the line above
-                          already says why; open it to read the rest. */}
-                      {r.detail ? (
-                        <button
-                          type="button"
-                          onClick={() => setSaid(saidOpen ? null : r.id)}
-                          aria-expanded={saidOpen}
-                          className={`text-left text-xs ${muted}`}
-                        >
-                          {`What the ${r.who || "bot"} said`}
-                          <FontAwesomeIcon
-                            icon={saidOpen ? "chevron-down" : "chevron-right"}
-                            className="ml-2"
-                          />
-                        </button>
-                      ) : null}
-                      {saidOpen && r.detail ? (
-                        <span
-                          className={`whitespace-pre-wrap text-xs ${muted}`}
-                        >
-                          {r.detail}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
+          {rows.map((r, i) => (
+            <BuildLogRow
+              key={r.id || i}
+              row={r}
+              first={!i}
+              isOpen={opened === r.id}
+              onToggle={() => setOpened(opened === r.id ? null : r.id)}
+              saidOpen={said === r.id}
+              onSaid={() => setSaid(said === r.id ? null : r.id)}
+            />
+          ))}
         </div>
       ) : (
         <span className={`text-sm ${muted}`}>Nothing has started yet.</span>

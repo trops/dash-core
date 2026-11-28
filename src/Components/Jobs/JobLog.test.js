@@ -1,0 +1,545 @@
+/**
+ * JobLog.test.js — the live job view on the Jobs page (DASH-150,
+ * DASH-168): done bots folded to a line, the working bot open with its
+ * time and its live feed, every check listed with the same marks, the
+ * running check's output streaming, the bots to come, an earlier try
+ * folded, and the feed's follow, Show everything and Copy log.
+ */
+import React from "react";
+import "@testing-library/jest-dom";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { JobsPage } from "./JobsPage";
+import { ActivityFeed, CheckList, RunStepLog } from "./JobLog";
+
+const T0 = Date.parse("2026-11-28T10:21:00");
+const iso = (s) => new Date(T0 + s * 1000).toISOString();
+
+const GOAL = {
+  id: "g1",
+  flow: {
+    kind: "bot-checks",
+    maxRounds: 3,
+    steps: [
+      { id: "step_work", kind: "bot", name: "Coder" },
+      { id: "handoff", kind: "check", name: "Handoff" },
+      { id: "lock", kind: "check", name: "Lockfile" },
+      { id: "debug", kind: "check", name: "No debug lines" },
+      { id: "validate", kind: "check", name: "Validate passes" },
+      { id: "review", kind: "bot", name: "Reviewer approves", botId: "rev" },
+    ],
+  },
+  tasks: [
+    {
+      id: "t1",
+      status: "checking",
+      stepId: "validate",
+      round: 1,
+      history: [
+        { stepId: "step_work", status: "built", round: 1, at: T0 + 360000 },
+        {
+          stepId: "handoff",
+          status: "passed",
+          round: 1,
+          at: T0 + 361000,
+          ms: 200,
+        },
+        {
+          stepId: "lock",
+          status: "passed",
+          round: 1,
+          at: T0 + 362000,
+          ms: 300,
+        },
+        {
+          stepId: "debug",
+          status: "passed",
+          round: 1,
+          at: T0 + 363000,
+          ms: 400,
+        },
+      ],
+    },
+  ],
+};
+
+const JOB = {
+  id: "job_1",
+  number: 44,
+  workspaceId: "1",
+  leadId: null,
+  leadName: "Ticket Bot",
+  title: "Test · DASH-142",
+  startedBy: { kind: "you" },
+  status: "running",
+  createdAt: iso(0),
+  updatedAt: iso(400),
+  steps: [
+    {
+      id: "s1",
+      botId: "ticket",
+      botName: "Ticket Bot",
+      status: "done",
+      startedAt: iso(0),
+      endedAt: iso(6),
+      summary: "Took DASH-142",
+    },
+    {
+      id: "s2",
+      botId: "coder",
+      botName: "Coder",
+      status: "checking",
+      goalId: "g1",
+      startedAt: iso(6),
+      summary: "3 files changed, 1 commit",
+    },
+  ],
+};
+
+const LOG = {
+  s1: [
+    {
+      n: 1,
+      at: T0,
+      type: "start",
+      who: "Ticket Bot",
+      role: "work",
+      told: "Take a ticket",
+    },
+    {
+      n: 2,
+      at: T0 + 1000,
+      type: "tool",
+      who: "Ticket Bot",
+      id: "a",
+      name: "mcp__jira__getJiraIssue",
+      input: { issueIdOrKey: "DASH-142" },
+    },
+  ],
+  s2: [
+    {
+      n: 1,
+      at: T0 + 6000,
+      type: "start",
+      who: "Coder",
+      role: "work",
+      told: "Fix it",
+    },
+    {
+      n: 2,
+      at: T0 + 7000,
+      type: "tool",
+      who: "Coder",
+      id: "e",
+      name: "Edit",
+      input: { file_path: "x.js", old_string: "a", new_string: "b" },
+    },
+    {
+      n: 3,
+      at: T0 + 8000,
+      type: "result",
+      who: "Coder",
+      id: "e",
+      ok: true,
+      output: "ok",
+    },
+    {
+      n: 4,
+      at: T0 + 9000,
+      type: "refused",
+      who: "Coder",
+      refusal: { what: "npx prettier", why: "not allowed", fix: "Add it" },
+    },
+    { n: 5, at: T0 + 360000, type: "end", who: "Coder", status: "completed" },
+    {
+      n: 6,
+      at: T0 + 363000,
+      type: "check",
+      checkId: "validate",
+      round: 1,
+      name: "Validate passes",
+    },
+    {
+      n: 7,
+      at: T0 + 364000,
+      type: "check-output",
+      checkId: "validate",
+      round: 1,
+      text: "Prettier: ok\n",
+    },
+  ],
+};
+
+function withApi({ job = JOB, goal = GOAL, ahead = [] } = {}) {
+  const logFns = [];
+  const reads = [];
+  window.mainApi = {
+    on: jest.fn(() => "g"),
+    removeListener: jest.fn(),
+    goals: { get: jest.fn(async () => goal) },
+    bots: {
+      listJobs: jest.fn(async () => [job]),
+      getJob: jest.fn(async () => job),
+      listApprovals: jest.fn(async () => []),
+      jobAhead: jest.fn(async () => ahead),
+      jobStepLog: jest.fn(async (jobId, stepId) => {
+        reads.push(stepId);
+        return { events: LOG[stepId] || [], cut: false };
+      }),
+      onJobLog: jest.fn((fn) => {
+        logFns.push(fn);
+        return String(logFns.length);
+      }),
+      onJobsChanged: jest.fn(() => "j"),
+      onApprovalsChanged: jest.fn(() => "a"),
+      removeListener: jest.fn(),
+    },
+  };
+  return {
+    reads,
+    send: (stepId, events) =>
+      act(() => {
+        for (const fn of logFns) fn({ jobId: "job_1", stepId, events });
+      }),
+  };
+}
+
+afterEach(() => {
+  delete window.mainApi;
+  jest.useRealTimers();
+});
+
+describe("the job view (DASH-168)", () => {
+  it("folds done bots, opens the working one, lists the bots to come", async () => {
+    const { reads } = withApi({
+      ahead: [
+        { botId: "pr", botName: "PR Bot" },
+        { botId: "merge", botName: "Merge Bot" },
+      ],
+    });
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const detail = await screen.findByTestId("job-detail");
+    await waitFor(() =>
+      expect(within(detail).getByTestId("job-log-head")).toHaveTextContent(
+        /^Bot 2 of 4 · running for /,
+      ),
+    );
+    const [ticket, coder] = within(detail).getAllByTestId("job-step");
+    // Done: one line with ✓, what it did and its time; its log isn't read.
+    expect(ticket.dataset.state).toBe("done");
+    expect(ticket).toHaveTextContent("Took DASH-142");
+    expect(within(ticket).getByTestId("build-log-row-side")).toHaveTextContent(
+      "6s",
+    );
+    expect(within(ticket).queryByTestId("job-step-body")).toBeNull();
+    // Working: open, started at, what it's doing.
+    expect(coder.dataset.state).toBe("running");
+    expect(within(coder).getByTestId("build-log-row-side")).toHaveTextContent(
+      /^started \d\d:\d\d · /,
+    );
+    await waitFor(() =>
+      expect(coder).toHaveTextContent("· running Validate passes"),
+    );
+    expect(reads).toEqual(["s2"]);
+    // Its work folds to a line while its checks run.
+    expect(within(coder).getByTestId("job-step-work")).toHaveTextContent(
+      "Its work · 3 files changed, 1 commit",
+    );
+    // The bots to come.
+    const ahead = within(detail).getAllByTestId("job-step-ahead");
+    expect(ahead.map((a) => a.textContent)).toEqual([
+      "PR Botnext",
+      "Merge Botafter PR Bot",
+    ]);
+    // Open a done bot: its feed, read then.
+    fireEvent.click(within(ticket).getByRole("button", { name: /Ticket Bot/ }));
+    await waitFor(() =>
+      expect(ticket).toHaveTextContent("jira › getJiraIssue DASH-142"),
+    );
+    expect(reads).toEqual(["s2", "s1"]);
+  });
+
+  it("lists every check with its mark, and the running one's output streams in", async () => {
+    const { send } = withApi();
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const list = await screen.findByTestId("job-check-list");
+    expect(list).toHaveTextContent("Checks · try 1 of 3");
+    const rows = within(list).getAllByTestId(/^check-row-(?!side)/);
+    expect(rows.map((r) => [r.dataset.testid, r.dataset.state])).toEqual([
+      ["check-row-fold-handoff", "done"],
+      ["check-row-validate", "running"],
+      ["check-row-review", "next"],
+    ]);
+    // Every row has the same kind of mark.
+    for (const r of rows)
+      expect(within(r).getAllByTestId("step-mark")[0].dataset.state).toBe(
+        r.dataset.state,
+      );
+    expect(rows[0]).toHaveTextContent("3 checks passed");
+    expect(rows[0]).toHaveTextContent("handoff, lockfile, no debug lines");
+    expect(within(rows[1]).getByTestId("check-row-side")).toHaveTextContent(
+      /^running /,
+    );
+    await waitFor(() =>
+      expect(
+        within(rows[1]).getByTestId("check-live-output"),
+      ).toHaveTextContent("Prettier: ok"),
+    );
+    send("s2", [
+      {
+        n: 8,
+        at: T0 + 365000,
+        type: "check-output",
+        checkId: "validate",
+        round: 1,
+        text: "Jest: 1,812 passed\n",
+      },
+      // Already had: never twice.
+      {
+        n: 7,
+        at: T0 + 364000,
+        type: "check-output",
+        checkId: "validate",
+        round: 1,
+        text: "Prettier: ok\n",
+      },
+    ]);
+    await waitFor(() =>
+      expect(
+        within(rows[1]).getByTestId("check-live-output"),
+      ).toHaveTextContent("Jest: 1,812 passed"),
+    );
+    expect(
+      within(rows[1])
+        .getByTestId("check-live-output-text")
+        .textContent.match(/Prettier/g),
+    ).toHaveLength(1);
+    // The folded passes open.
+    fireEvent.click(
+      within(rows[0]).getByRole("button", { name: /3 checks passed/ }),
+    );
+    expect(within(rows[0]).getByTestId("check-row-lock")).toBeInTheDocument();
+  });
+
+  it("an earlier try folds above, with where it failed and its output", async () => {
+    const failedGoal = {
+      ...GOAL,
+      closed: true,
+      tasks: [
+        {
+          ...GOAL.tasks[0],
+          status: "closed",
+          history: [
+            ...GOAL.tasks[0].history,
+            {
+              stepId: "validate",
+              status: "failed",
+              round: 1,
+              summary: "2 tests fail",
+              evidence: [{ label: "output", value: "FAIL footer.test.js" }],
+              at: T0 + 400000,
+            },
+          ],
+        },
+      ],
+    };
+    withApi({
+      goal: failedGoal,
+      job: {
+        ...JOB,
+        try: 2,
+        restartedAt: iso(500),
+        rerunNote: "Validate fixed",
+        tries: [
+          {
+            try: 1,
+            status: "failed",
+            endedAt: iso(420),
+            failedAt: { botName: "Coder", summary: "2 tests fail" },
+            steps: [
+              JOB.steps[0],
+              {
+                ...JOB.steps[1],
+                status: "failed",
+                failed: "Didn't pass Validate passes",
+              },
+            ],
+          },
+        ],
+        steps: [
+          {
+            ...JOB.steps[0],
+            id: "s3",
+            status: "running",
+            endedAt: null,
+            summary: "",
+          },
+        ],
+      },
+    });
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const earlier = await screen.findByTestId("job-earlier-try");
+    expect(earlier).toHaveTextContent("Try 1 · failed at Coder");
+    expect(earlier).toHaveTextContent("1 of 2 bots done");
+    await waitFor(() =>
+      expect(
+        within(earlier).getByTestId("check-row-validate").dataset.state,
+      ).toBe("bad"),
+    );
+    expect(within(earlier).getByTestId("check-full-output")).toHaveTextContent(
+      "FAIL footer.test.js",
+    );
+    expect(screen.getByTestId("job-this-try")).toHaveTextContent(
+      "Try 2 · run again at",
+    );
+    expect(screen.getByTestId("job-this-try")).toHaveTextContent(
+      'your note: "Validate fixed"',
+    );
+    expect(screen.getByTestId("job-log-head")).toHaveTextContent(
+      /^Try 2 · Bot 1 of 1/,
+    );
+    fireEvent.click(within(earlier).getByText("Show all of try 1"));
+    expect(within(earlier).getAllByTestId("job-step")).toHaveLength(2);
+  });
+});
+
+describe("ActivityFeed (DASH-168)", () => {
+  const events = LOG.s2.slice(0, 4);
+  it("shows edits with their change, refusals in red, and copies the log", async () => {
+    const writes = [];
+    Object.assign(navigator, {
+      clipboard: { writeText: jest.fn(async (t) => writes.push(t)) },
+    });
+    render(<ActivityFeed events={events} live who="Coder" />);
+    const lines = screen.getAllByTestId("job-log-line");
+    expect(lines.map((l) => l.dataset.kind)).toEqual([
+      "told",
+      "edit",
+      "refused",
+    ]);
+    expect(lines[1]).toHaveTextContent("Edited x.js +1 −1");
+    fireEvent.click(within(lines[1]).getByText("show change"));
+    expect(screen.getByTestId("job-log-diff")).toHaveTextContent("− a");
+    expect(screen.getByTestId("job-log-diff")).toHaveTextContent("+ b");
+    expect(lines[2].dataset.tone).toBe("bad");
+    expect(lines[2]).toHaveTextContent("Refused: npx prettier · not allowed");
+    expect(lines[2]).toHaveTextContent("Add it");
+    fireEvent.click(within(lines[0]).getByText("see what it was told"));
+    expect(screen.getByTestId("job-log-detail")).toHaveTextContent("Fix it");
+    expect(screen.getByTestId("job-log-follow")).toHaveTextContent(
+      "Following live · scroll up to pause",
+    );
+    fireEvent.click(screen.getByText("Copy log"));
+    await waitFor(() =>
+      expect(writes[0]).toMatch(/Edited x\.js\n {2}- a\n {2}\+ b/),
+    );
+  });
+
+  it("pauses when scrolled up, and shows the newest lines until Show everything", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      n: i + 1,
+      at: T0 + i * 1000,
+      type: "tool",
+      id: `t${i}`,
+      name: "Read",
+      input: { file_path: `f${i}.js` },
+    }));
+    render(<ActivityFeed events={many} live recent={12} />);
+    expect(screen.getAllByTestId("job-log-line")).toHaveLength(12);
+    fireEvent.click(screen.getByText("Show everything (20 tool calls)"));
+    expect(screen.getAllByTestId("job-log-line")).toHaveLength(20);
+    const list = screen.getByRole("list", { name: "Activity" });
+    Object.defineProperty(list, "scrollHeight", {
+      value: 1000,
+      configurable: true,
+    });
+    Object.defineProperty(list, "clientHeight", {
+      value: 100,
+      configurable: true,
+    });
+    list.scrollTop = 0;
+    fireEvent.scroll(list);
+    expect(screen.getByTestId("job-log-follow")).toHaveTextContent(
+      "Paused · scroll down to follow",
+    );
+  });
+
+  it("says when nothing was kept", () => {
+    render(<ActivityFeed events={[]} />);
+    expect(screen.getByTestId("job-log-empty")).toHaveTextContent(
+      "No activity was kept for this step.",
+    );
+  });
+});
+
+describe("CheckList (DASH-150)", () => {
+  it("a failed check shows why, its output and what it led to", () => {
+    const goal = {
+      ...GOAL,
+      tasks: [
+        {
+          ...GOAL.tasks[0],
+          status: "new",
+          stepId: "step_work",
+          round: 2,
+          history: [
+            ...GOAL.tasks[0].history,
+            {
+              stepId: "validate",
+              status: "failed",
+              round: 1,
+              summary: "2 tests fail",
+              evidence: [{ label: "output", value: "FAIL x" }],
+              to: "new",
+              at: T0 + 400000,
+            },
+          ],
+        },
+      ],
+    };
+    render(<CheckList goal={goal} now={T0 + 401000} />);
+    expect(screen.getByTestId("job-check-list-title")).toHaveTextContent(
+      "Checks · try 2 of 3 · after it answers",
+    );
+    const earlier = screen.getByTestId("check-earlier-try");
+    expect(earlier).toHaveTextContent(
+      "Try 1: Validate passes failed · 2 tests fail",
+    );
+    expect(earlier).toHaveTextContent(
+      "Coder was told what failed and tried again.",
+    );
+    fireEvent.click(within(earlier).getByText("Show its output"));
+    expect(earlier).toHaveTextContent("FAIL x");
+    expect(
+      screen
+        .getAllByTestId(/^check-row-(?!side)/)
+        .every((r) => r.dataset.state === "waiting"),
+    ).toBe(true);
+  });
+});
+
+describe("RunStepLog (DASH-168)", () => {
+  it("a run in the bot's Activity opens its whole step log, and its job", async () => {
+    withApi();
+    const opened = [];
+    const on = (e) => opened.push(e.detail);
+    window.addEventListener("dash:open-page", on);
+    render(<RunStepLog log={{ jobId: "job_1", stepId: "s2" }} />);
+    const log = await screen.findByTestId("run-step-log");
+    await waitFor(() =>
+      expect(within(log).getAllByTestId("job-log-line").length).toBeGreaterThan(
+        3,
+      ),
+    );
+    expect(log).toHaveTextContent("Edited x.js");
+    fireEvent.click(within(log).getByText("Open the job"));
+    expect(opened).toEqual([{ page: "jobs", jobId: "job_1" }]);
+    window.removeEventListener("dash:open-page", on);
+  });
+});

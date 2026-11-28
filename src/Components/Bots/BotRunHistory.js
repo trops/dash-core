@@ -22,6 +22,7 @@ import { useGoals } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { jobIndex, jobNumberText } from "../Jobs/jobText";
 import { runChecksLine } from "../Goals/jobTimeline";
+import { RunStepLog } from "../Jobs/JobLog";
 
 /**
  * BotRunHistory — a bot's runs, newest first (Bots view › Activity,
@@ -674,6 +675,7 @@ export const BotRunHistory = ({
             </div>
             <RunProblems run={r} bot={bot} onRunAgain={runAgain} />
             {checksLine(r)}
+            {open === i && r.log ? <RunStepLog log={r.log} /> : null}
             {open === i ? (
               <RunDetails
                 showProblems={false}

@@ -12,6 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { JobsPage } from "./JobsPage";
+
 import { useJobs } from "../../hooks/useJobs";
 import { JobStrip, jobForConversation, stepsLine } from "./JobStrip";
 import {
@@ -28,6 +29,20 @@ import {
   triesText,
   whyText,
 } from "./jobText";
+
+/**
+ * Open every folded step of the job shown (DASH-168: a done bot folds to
+ * one line, like the Build log's).
+ */
+async function openSteps(root) {
+  const rows = await within(root).findAllByTestId("job-step");
+  for (const row of rows) {
+    const b = row.querySelector(
+      ':scope > div > div > button[aria-expanded="false"]',
+    );
+    if (b) fireEvent.click(b);
+  }
+}
 
 const T = "2026-11-21T11:38:00.000Z";
 const JOBS = [
@@ -271,6 +286,8 @@ describe("JobsPage", () => {
     );
     expect(within(rows[0]).queryByText("Designer")).toBeNull();
     const detail = await screen.findByTestId("job-detail");
+    // A running step shows its activity; what it said opens on request.
+    fireEvent.click(await within(detail).findByText("What Drafter said"));
     await waitFor(() =>
       expect(
         within(detail).getByText("Drafter said something."),
@@ -802,9 +819,12 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     const card = await screen.findByTestId("job-waiting");
     // The check it waits at, by name, in its step's checks too.
     expect(card).toHaveTextContent('PR Bot\'s check "You approve"');
-    expect(screen.getByTestId("check-yours")).toHaveTextContent(
-      "You approve: waiting on you",
-    );
+    // Every check of the try is listed (DASH-150): this one waits for you.
+    const yours = screen
+      .getAllByTestId(/^check-row-(?!side)/)
+      .find((r) => r.dataset.state === "you");
+    expect(yours).toHaveTextContent("You approve");
+    expect(yours).toHaveTextContent("waits for your look");
     fireEvent.click(
       within(card).getByRole("button", { name: "Edit PR Bot's checks ›" }),
     );
@@ -1048,7 +1068,8 @@ describe("a refused command or tool on the job page (DASH-115)", () => {
     expect(test).toHaveTextContent(
       "To do it for real, run the team on a ticket.",
     );
-    expect(screen.getAllByTestId("job-step-self-test")).toHaveLength(2);
+    // Done bots fold to a line (DASH-168): open them to read each.
+    await openSteps(screen.getByTestId("job-detail"));
     const skipped = screen.getAllByTestId("job-step-skipped");
     expect(skipped[0]).toHaveTextContent(
       "Skipped in this test: Open a PR (fix/DASH-97 → main)",

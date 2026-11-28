@@ -176,6 +176,8 @@ const BOT_PLAN_BUILD_PROGRESS = "bot-plan-build-progress"; // { buildId, state }
 // Tasks via MCP, the routing log, the passphrase or the lock changed.
 const BOT_MCP_TASKS_CHANGED = "bot-mcp-tasks-changed"; // {}
 const BOT_JOBS_CHANGED = "bot-jobs-changed"; // { jobId, workspaceId, status }
+// A job step's log moved on (DASH-168): { jobId, stepId, events }.
+const BOT_JOB_LOG = "bot-job-log";
 
 module.exports = {
   BOTS_LIST,
@@ -298,4 +300,5 @@ module.exports = {
   BOT_PLAN_BUILD_PROGRESS,
   BOT_MCP_TASKS_CHANGED,
   BOT_JOBS_CHANGED,
+  BOT_JOB_LOG,
 };

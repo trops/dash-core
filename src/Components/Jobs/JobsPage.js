@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Button3,
-  ChatMessage,
   EmptyState,
   FilterMenu,
   FontAwesomeIcon,
@@ -13,19 +12,16 @@ import {
 } from "@trops/dash-react";
 import { ManageLayout } from "../AppPages/ManageLayout";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { useJob, useJobs } from "../../hooks/useJobs";
-import { openRunConversation } from "../Bots/runConversation";
-import { JobCheckRows } from "../Goals/JobCheckRows";
+import { useJob, useJobAhead, useJobs } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
-import { BotAvatar } from "../Bots/BotAvatar";
-import { HandoffCard, HandoffJson, StepProse } from "./StepMessage";
+import { useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { FailureHeader } from "./FailureHeader";
-import { SelfTestMarker, SelfTestSummary, StepSkips } from "./SelfTestSummary";
-import { testCard, withoutPlaceholderPrs } from "./selfTestView";
+import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
-import { handoffCard, stepParts } from "./stepView";
-import { BlockedCard, StepNeedsYou, useApprovals } from "./NeedsYouCards";
+import { useApprovals } from "./NeedsYouCards";
 import { rowStatusText } from "./jobRowView";
+import { JobBuildLog, stepAnchor } from "./JobBuildLog";
+import { jobLogHead } from "./jobLogView";
 import {
   JOB_STATUS,
   STEP_STATUS,
@@ -46,7 +42,6 @@ import {
   statusTone,
   tookText,
   whenText,
-  whyText,
 } from "./jobText";
 
 // How many jobs the page reads at once (jobs are kept until you delete
@@ -147,150 +142,7 @@ export const JobRow = ({ job, active = false, onClick, now, approvals }) => {
   );
 };
 
-/** The DOM id of a step, for the header's link to it. */
-export const stepAnchor = (step) => `job-step-${step.id}`;
-
-/**
- * One step of a job's timeline (DASH-123): its bot's message — avatar,
- * name, status, why and when, its prose as Markdown in a bubble — then its
- * handoff as a card (the JSON on request), its checks, and what can be
- * done about it.
- */
-const JobStep = ({ job, step, approvals = [] }) => {
-  const { muted } = useConfigTokens();
-  // Its checks job, read live (goals:changed), and again whenever the
-  // job's step moves — so a step that starts waiting shows its action.
-  const { goal, refresh: refreshGoal } = useGoal(step.goalId || null);
-  useEffect(() => {
-    if (step.goalId) refreshGoal();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step.status, step.summary]);
-  const [showJson, setShowJson] = useState(false);
-  const why = whyText(step.why, job);
-  const inLead =
-    step.botId === job.leadId || (step.why && step.why.kind === "asked");
-  const parts = stepParts(step);
-  const { handoff, cut } = parts;
-  // A self-test opens no PR: a made-up PR link isn't shown as one (DASH-121).
-  const prose = job.test ? withoutPlaceholderPrs(parts.prose) : parts.prose;
-  const card = testCard(handoffCard(handoff, job), job);
-  const running = step.status === "running";
-  const meta = (
-    <span className="inline-flex flex-row flex-wrap items-center gap-2">
-      <JobBadge status={step.status} step />
-      {job.test ? <SelfTestMarker /> : null}
-      <span data-testid="job-step-why">
-        {[why, step.startedAt ? whenText(step.startedAt) : null]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
-    </span>
-  );
-  return (
-    <div data-testid="job-step" id={stepAnchor(step)} className="pb-4">
-      <ChatMessage
-        role="reply"
-        label={step.botName}
-        meta={meta}
-        avatar={<BotAvatar bot={{ id: step.botId, name: step.botName }} />}
-        streaming={running}
-        testId="job-step-message"
-        footer={
-          <div className="flex flex-col gap-2 pt-1">
-            {job.test ? <StepSkips job={job} step={step} /> : null}
-            {card ? <HandoffCard card={card} /> : null}
-            {cut ? (
-              <span className={`text-xs ${muted}`} data-testid="handoff-cut">
-                Its handoff was cut off when this step was saved. Its activity
-                has the whole answer.
-              </span>
-            ) : null}
-            {handoff && showJson ? (
-              <HandoffJson handoff={handoff} job={job} />
-            ) : null}
-            {goal ? <JobCheckRows goal={goal} title="Checks" /> : null}
-            {step.status === "failed" && step.refusal ? (
-              <BlockedCard
-                refusal={step.refusal}
-                botId={step.botId}
-                botName={step.botName}
-              />
-            ) : null}
-            <StepNeedsYou
-              step={step}
-              goal={goal}
-              approvals={approvals}
-              refreshGoal={refreshGoal}
-            />
-            <span className="flex flex-row flex-wrap gap-2">
-              {handoff ? (
-                <Button3
-                  title={showJson ? "Hide handoff JSON" : "Show handoff JSON"}
-                  size="sm"
-                  onClick={() => setShowJson(!showJson)}
-                />
-              ) : null}
-              {step.goalId ? (
-                <Button3
-                  title="See checks"
-                  size="sm"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new CustomEvent("dash:open-job", {
-                        detail: {
-                          workspaceId: job.workspaceId,
-                          goalId: step.goalId,
-                        },
-                      }),
-                    )
-                  }
-                />
-              ) : null}
-              {inLead ? (
-                <Button3
-                  title="Open conversation"
-                  size="sm"
-                  onClick={() =>
-                    openRunConversation({
-                      key: `lead:${job.leadId}`,
-                      ...(step.conversationId || job.conversationId
-                        ? {
-                            recentId: step.conversationId || job.conversationId,
-                          }
-                        : {}),
-                    })
-                  }
-                />
-              ) : (
-                <Button3
-                  title="See its activity"
-                  size="sm"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new CustomEvent("dash:open-bot", {
-                        detail: { botId: step.botId, tab: "activity" },
-                      }),
-                    )
-                  }
-                />
-              )}
-            </span>
-          </div>
-        }
-      >
-        {prose ? (
-          <StepProse text={prose} />
-        ) : (
-          <span className={muted}>
-            {running
-              ? "Working…"
-              : STEP_STATUS[step.status] || step.status || ""}
-          </span>
-        )}
-      </ChatMessage>
-    </div>
-  );
-};
+export { stepAnchor };
 
 /** Scroll to a step of the open job. */
 function goToStep(step) {
@@ -317,12 +169,41 @@ const NeedsYouHeader = ({ text, onGo }) => {
   );
 };
 
+/**
+ * "Bot 6 of 9 · running for 12m 40s" (DASH-168): the job's top line, like
+ * the Build log's, counting on each second while it runs.
+ */
+const JobLogHead = ({ job, now, ahead }) => {
+  const { muted, strong, tone } = useLogTones();
+  const head = jobLogHead(job, { now, ahead });
+  if (!head.lead) return null;
+  const color =
+    { running: tone.running, bad: tone.bad, warn: tone.warn, ok: tone.ok }[
+      head.tone
+    ] || strong;
+  return (
+    <span className="text-sm" data-testid="job-log-head">
+      <span className={`font-semibold ${color}`}>{head.lead}</span>
+      {head.rest ? <span className={muted}>{` · ${head.rest}`}</span> : null}
+    </span>
+  );
+};
+
 /** A job's detail: who started it, each step, Stop and Delete. */
 export const JobDetail = ({ job: listed, dashboardName = null }) => {
   const { muted, strong } = useConfigTokens();
   // The list's copy has no step summaries; this one does.
   const { job: full } = useJob(listed && listed.id);
   const job = full && full.id === listed.id ? full : listed;
+  // Its bots still to come, and its time counting on while it runs.
+  const ahead = useJobAhead(job);
+  const live = !!job && ["running", "needs-you"].includes(job.status);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [live]);
   // Tool approvals its bots wait on, live (DASH-113).
   const { approvals } = useApprovals();
   // Where it failed, why and the fix (DASH-122): its step's checks job,
@@ -351,6 +232,7 @@ export const JobDetail = ({ job: listed, dashboardName = null }) => {
           </span>
           <JobBadge status={job.status} />
         </span>
+        <JobLogHead job={job} now={now} ahead={ahead} />
         {failure ? (
           <FailureHeader
             job={job}
@@ -390,10 +272,13 @@ export const JobDetail = ({ job: listed, dashboardName = null }) => {
         </span>
       </div>
       <div className="flex flex-col">
-        {steps.length ? (
-          steps.map((s, i) => (
-            <JobStep key={s.id || i} job={job} step={s} approvals={approvals} />
-          ))
+        {steps.length || (job.tries || []).length ? (
+          <JobBuildLog
+            job={job}
+            approvals={approvals}
+            now={now}
+            ahead={ahead}
+          />
         ) : job.status === "queued" ? (
           <span className={`text-sm ${muted}`} data-testid="job-queue">
             Waiting its turn: {queueText(job)}. It starts when the team is free.

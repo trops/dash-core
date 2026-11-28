@@ -22,6 +22,68 @@ const goalController = require("./goalController");
 const { isChecksFlow } = require("../bots/botChecks");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
+const { spawn: nodeSpawn } = require("child_process");
+
+/**
+ * A spawn that also hands what the process prints to `onOutput` as it
+ * comes (DASH-168): a check's command streams to its job step's log.
+ */
+function teeSpawn(onOutput, spawn = nodeSpawn) {
+  return (...args) => {
+    const child = spawn(...args);
+    const send = (d) => {
+      try {
+        onOutput(d.toString());
+      } catch (_e) {
+        // The log never stops the check.
+      }
+    };
+    if (child && child.stdout && typeof child.stdout.on === "function")
+      child.stdout.on("data", send);
+    if (child && child.stderr && typeof child.stderr.on === "function")
+      child.stderr.on("data", send);
+    return child;
+  };
+}
+
+/**
+ * What a check prints, with its GitHub token taken out (DASH-66) before
+ * it reaches the log — also when the token is split across two pieces:
+ * the last few characters wait for the next piece (or `flush`).
+ */
+function hideToken(write, token) {
+  if (typeof token !== "string" || token.length < 8) {
+    return { write, flush: () => {} };
+  }
+  const keep = token.length - 1;
+  let held = "";
+  return {
+    write: (text) => {
+      const all = (held + String(text || ""))
+        .split(token)
+        .join("[GitHub token]");
+      held = all.slice(-keep);
+      const out = all.slice(0, all.length - held.length);
+      if (out) write(out);
+    },
+    flush: () => {
+      if (held) write(held);
+      held = "";
+    },
+  };
+}
+
+/**
+ * Run a check with its job step's log told (DASH-168): it started, what
+ * it printed (ctx.spawn tees it) and how it ended.
+ */
+async function runLoggedCheck(check, input, ctx) {
+  const log = ctx && ctx.log;
+  if (log) log.start();
+  const res = await runCheck(check, input, ctx);
+  if (log) log.end(res);
+  return res;
+}
 
 let runner = null;
 let offGoals = null;
@@ -65,7 +127,7 @@ function filesOf(goalId) {
 }
 
 /** What a check needs to run for a job: its folder, scripts and tools. */
-async function checkContext(goal, step) {
+async function checkContext(goal, step, task = null) {
   const g = goals();
   // The job's work item and workspace (DASH-100): its checks run in the
   // workspace, and get both in their input and environment.
@@ -120,9 +182,32 @@ async function checkContext(goal, step) {
     signIn || Object.keys(ctxEnv).length
       ? { ...(signIn || {}), ...ctxEnv }
       : null;
+  // Its job step's log (DASH-168): the check's start, output and end.
+  const log =
+    goal && goal.id && step && bots.checkLog
+      ? bots.checkLog(goal.id, {
+          id: step.id,
+          name: step.name,
+          round: (task && task.round) || 1,
+        })
+      : null;
+  // What it prints streams to the log, its token hidden.
+  const printed = log ? hideToken(log.output, token) : null;
   return {
     ...(env ? { env } : {}),
     ...(token ? { secret: token } : {}),
+    ...(log
+      ? {
+          log: {
+            start: log.start,
+            end: (res) => {
+              printed.flush();
+              log.end(res);
+            },
+          },
+          spawn: teeSpawn(printed.write),
+        }
+      : {}),
     ...(Object.keys(ctxInput).length ? { jobContext: ctxInput } : {}),
     // The job's files reach a command through its input, never through a
     // path written into the command.
@@ -189,7 +274,7 @@ function startRunner() {
     store: goals(),
     runBot: (botId, opts) => bots.runBot(botId, opts),
     isBusy: (botId) => bots.isBusy(botId),
-    runCheck: (check, input, ctx) => runCheck(check, input, ctx),
+    runCheck: (check, input, ctx) => runLoggedCheck(check, input, ctx),
     filesOf,
     checkContext,
   });
@@ -269,3 +354,7 @@ const flowController = {
 };
 
 module.exports = flowController;
+module.exports.teeSpawn = teeSpawn;
+module.exports.hideToken = hideToken;
+module.exports.runLoggedCheck = runLoggedCheck;
+module.exports.checkContext = checkContext;

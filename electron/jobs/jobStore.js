@@ -24,6 +24,8 @@ const path = require("path");
 
 const JOB_ID = /^job_[a-z0-9]+$/;
 const NUMBERS = "numbers.json";
+// Each job's step logs (DASH-168): <root>/logs/<jobId>/<stepId>.jsonl.
+const LOGS = "logs";
 
 /** A team's key in the numbers file: its workspaceId, or "" for none. */
 const teamKey = (workspaceId) =>
@@ -164,6 +166,12 @@ function createJobStore({ root, box = null }) {
     } catch (_e) {
       // Gone already.
     }
+    // Its steps' logs (DASH-168, jobLog.js) go with it.
+    try {
+      fs.rmSync(path.join(root, LOGS, id), { recursive: true, force: true });
+    } catch (_e) {
+      // None kept.
+    }
     return had;
   }
 
@@ -183,4 +191,4 @@ function createJobStore({ root, box = null }) {
   };
 }
 
-module.exports = { createJobStore, JOB_ID, teamKey };
+module.exports = { createJobStore, JOB_ID, teamKey, LOGS };

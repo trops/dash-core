@@ -105,6 +105,9 @@ function flowBotHooks(ctl) {
           : ctl._store.get(botId)) || null
       );
     },
+    // A check's start, output and end on its job step's log (DASH-168).
+    checkLog: (goalId, check) =>
+      typeof ctl.checkLog === "function" ? ctl.checkLog(goalId, check) : null,
     // The work item and workspace of a check's job (DASH-100), or null.
     jobContext: (goalId) => {
       if (!ctl._jobs || !ctl._jobs.jobForGoal || !ctl._jobs.contextOf) {

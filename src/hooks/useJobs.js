@@ -10,6 +10,8 @@ import { jobCounts } from "../Components/Jobs/jobText";
  *   every dashboard's, or one's; `skip` reads nothing (no dashboard yet).
  * - useJobCounts() → { running, needsYou, … } across every dashboard.
  * - useJob(jobId)  → { job, refresh }: one job with what each bot said.
+ * - useStepLog(jobId, stepId) → { events, cut, loaded }: a step's live log.
+ * - useJobAhead(job) → the bots still to come in its chain.
  */
 
 const botsApi = () =>
@@ -120,4 +122,107 @@ export function useJob(jobId) {
     });
   }, [refresh, jobId]);
   return { job, refresh };
+}
+
+/** Events in order of `n`, each once. */
+function mergeEvents(have, more) {
+  const last = have.length ? have[have.length - 1].n || 0 : 0;
+  const fresh = (more || []).filter((e) => e && (e.n || 0) > last);
+  return fresh.length ? [...have, ...fresh] : have;
+}
+
+/**
+ * A job step's log (DASH-168): { events, cut, loaded } — what its bot was
+ * told and did, and its checks' output, read once and then kept up to
+ * date live from the main process's bot-job-log broadcast. `skip`: read
+ * nothing (a folded step).
+ */
+export function useStepLog(jobId, stepId, { skip = false } = {}) {
+  const [log, setLog] = useState({ events: [], cut: false, loaded: false });
+  useEffect(() => {
+    setLog({ events: [], cut: false, loaded: false });
+    const api = botsApi();
+    if (skip || !jobId || !stepId || !api || !api.jobStepLog) return undefined;
+    let alive = true;
+    let loaded = false;
+    let early = [];
+    let id = null;
+    // Listen first, so nothing that happens while it's read is missed.
+    if (typeof api.onJobLog === "function") {
+      try {
+        id = api.onJobLog((p) => {
+          if (!alive || !p || p.jobId !== jobId || p.stepId !== stepId) return;
+          const events = Array.isArray(p.events) ? p.events : [];
+          if (!loaded) {
+            early = [...early, ...events];
+            return;
+          }
+          setLog((now) => ({
+            ...now,
+            events: mergeEvents(now.events, events),
+            cut:
+              now.cut ||
+              events.some((e) => e.type === "cut" && e.what === "log"),
+          }));
+        });
+      } catch (_e) {
+        id = null;
+      }
+    }
+    Promise.resolve(api.jobStepLog(jobId, stepId))
+      .then((r) => {
+        if (!alive) return;
+        loaded = true;
+        const events = mergeEvents(
+          (r && Array.isArray(r.events) && r.events) || [],
+          early,
+        );
+        early = [];
+        setLog({ events, cut: !!(r && r.cut), loaded: true });
+      })
+      .catch(() => {
+        if (!alive) return;
+        loaded = true;
+        setLog({ events: early, cut: false, loaded: true });
+      });
+    return () => {
+      alive = false;
+      if (id !== null && typeof api.removeListener === "function") {
+        try {
+          api.removeListener(id);
+        } catch (_e) {
+          // already gone
+        }
+      }
+    };
+  }, [jobId, stepId, skip]);
+  return log;
+}
+
+/**
+ * The bots still to come in a going job's chain (DASH-168): [{ botId,
+ * botName }], read again as the job moves on.
+ */
+export function useJobAhead(job) {
+  const [ahead, setAhead] = useState([]);
+  const going = !!(job && ["running", "needs-you"].includes(job.status));
+  const key = job
+    ? `${job.id}:${(job.steps || []).length}:${job.status}:${job.try || 1}`
+    : "";
+  useEffect(() => {
+    const api = botsApi();
+    if (!going || !api || typeof api.jobAhead !== "function") {
+      setAhead([]);
+      return undefined;
+    }
+    let alive = true;
+    Promise.resolve(api.jobAhead(job.id))
+      .then((r) => alive && setAhead(Array.isArray(r) ? r : []))
+      .catch(() => alive && setAhead([]));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, going]);
+  return ahead;
 }

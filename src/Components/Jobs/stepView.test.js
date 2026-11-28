@@ -26,6 +26,20 @@ import {
 import { startLineText, startedByText, whyText } from "./jobText";
 import { JobsPage } from "./JobsPage";
 
+/**
+ * Open every folded step of the job shown (DASH-168: a done bot folds to
+ * one line, like the Build log's).
+ */
+async function openSteps(root) {
+  const rows = await within(root).findAllByTestId("job-step");
+  for (const row of rows) {
+    const b = row.querySelector(
+      ':scope > div > div > button[aria-expanded="false"]',
+    );
+    if (b) fireEvent.click(b);
+  }
+}
+
 const T = "2026-11-27T12:56:00.000Z";
 
 describe("stepView", () => {
@@ -300,6 +314,7 @@ describe("a step on the Jobs page (DASH-123)", () => {
   it("shows each step as its bot's message, its handoff as a card and no JSON", async () => {
     render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
     const detail = await screen.findByTestId("job-detail");
+    await openSteps(detail);
     await waitFor(() =>
       expect(within(detail).getAllByTestId("handoff-card")).toHaveLength(1),
     );
@@ -360,6 +375,7 @@ describe("a step on the Jobs page (DASH-123)", () => {
     }));
     render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
     const detail = await screen.findByTestId("job-detail");
+    await openSteps(detail);
     const card = await within(detail).findByTestId("handoff-card");
     // Not in the bot's own rows: it didn't write them.
     expect(within(card).queryByTestId("handoff-item")).toBeNull();
