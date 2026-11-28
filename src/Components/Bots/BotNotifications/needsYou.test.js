@@ -334,3 +334,18 @@ describe("needsYou — bots waiting for their test", () => {
     expect(items.map((i) => i.kind)).toEqual(["botform"]);
   });
 });
+
+test("a tool approval names the job its bot works in (DASH-170)", () => {
+  const items = needsYou({
+    approvals: [
+      {
+        id: "a1",
+        createdAt: "2026-11-28T10:00:00Z",
+        request: { botId: "tri", toolName: "getJiraIssue" },
+      },
+    ],
+    bots: [{ id: "tri", name: "Triage", workspaceId: "1" }],
+    jobOfBot: (id) => (id === "tri" ? { id: "job_43", number: 43 } : null),
+  });
+  expect(items[0].job).toEqual({ id: "job_43", number: 43 });
+});

@@ -12,6 +12,7 @@
  */
 
 import { isBotJob, jobTimeline } from "../Goals/jobTimeline";
+import { jobNumberText } from "../Jobs/jobText";
 import { addTrigger, parseBotEventType, removeTrigger } from "./teamDiagram";
 import { BOT_RESULTS } from "./widgetDiagram";
 
@@ -550,9 +551,22 @@ export function savedChecks(draft) {
  * - `goalId`: the job a click opens — one that needs you first, else the
  *   newest being worked on; null when nothing is happening.
  *
+ * With `jobOf(goalId)` → job (DASH-170), each line names its job's number
+ * — "Checking #44 · try 1 of 3", "#43 needs you" (`needsLabel`) — and
+ * `jobId` is the job a click opens; checks of a job that has ended aren't
+ * counted.
+ *
  * Nothing about jobs that finished: the box is the bot, not one run.
  */
-export function liveChecks(goals, botId, { paused = false } = {}) {
+export function liveChecks(
+  goals,
+  botId,
+  { paused = false, jobOf = null } = {},
+) {
+  // The job each checks run is part of (DASH-170): its number names it.
+  const jobFor = (g) => (typeof jobOf === "function" && jobOf(g.id)) || null;
+  const ended = (job) =>
+    !!job && ["done", "failed", "stopped"].includes(job.status);
   const jobs = (goals || [])
     .filter(
       (g) => isBotJob(g) && !g.closed && String(g.flow.botId) === String(botId),
@@ -561,10 +575,14 @@ export function liveChecks(goals, botId, { paused = false } = {}) {
       const rows = jobTimeline(g);
       return {
         goal: g,
+        job: jobFor(g),
         now: rows[rows.length - 1] || {},
         tries: rows.filter((r) => r.type === "try").length,
       };
-    });
+    })
+    // A job that has ended leaves nothing waiting or checking: no count
+    // with no job behind it.
+    .filter((j) => !ended(j.job));
   const needing = jobs.filter(
     (j) => j.now.state === "waiting" || j.now.state === "needs-you",
   );
@@ -575,6 +593,7 @@ export function liveChecks(goals, botId, { paused = false } = {}) {
         String(a.goal.createdAt || ""),
       ),
     );
+  const num = (j) => (j && j.job ? jobNumberText(j.job) : "");
   let header = null;
   let stepId = null;
   // Sent back to a paused bot: those jobs wait for it.
@@ -584,27 +603,37 @@ export function liveChecks(goals, botId, { paused = false } = {}) {
     header =
       stuck.length > 1
         ? `Paused · ${stuck.length} jobs wait`
-        : `Paused · try ${stuck[0].tries + 1} of ${stuck[0].now.maxRounds} waits`;
+        : `Paused${num(stuck[0]) ? ` ${num(stuck[0])}` : ""} · try ${stuck[0].tries + 1} of ${stuck[0].now.maxRounds} waits`;
   } else if (active.length > 1) {
     header = `Checking ${active.length} jobs`;
   } else if (active.length === 1) {
     const { goal, now, tries } = active[0];
+    const n = num(active[0]);
     if (now.state === "working") {
-      header = `Sent back · try ${tries + 1} of ${now.maxRounds}`;
+      header = `Sent back${n ? ` ${n}` : ""} · try ${tries + 1} of ${now.maxRounds}`;
     } else {
-      header = `Checking · try ${Math.max(1, tries)} of ${now.maxRounds}`;
+      header = `Checking${n ? ` ${n}` : ""} · try ${Math.max(1, tries)} of ${now.maxRounds}`;
       const task = (goal.tasks || [])[0];
       stepId = (task && task.stepId) || null;
     }
   }
   const open = needing[0] || active[0] || null;
+  // "#43 needs you" when one job waits; "2 needs you" for more.
+  const needsLabel = needing.length
+    ? needing.length === 1 && num(needing[0])
+      ? `${num(needing[0])} needs you`
+      : `${needing.length} needs you`
+    : null;
   return {
     needs: needing.length,
+    needsLabel,
     header,
     waiting,
     stepId,
     goalId: open ? open.goal.id : null,
     workspaceId: open ? open.goal.workspaceId : null,
+    // The job it opens (DASH-170), when known.
+    jobId: open && open.job ? open.job.id : null,
   };
 }
 

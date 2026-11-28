@@ -19,6 +19,8 @@ import { openRunConversation, runConversation } from "./runConversation";
 import { openProvider } from "../Issues/issueActions";
 import { quotedError } from "../Issues/issueText";
 import { useGoals } from "../../hooks/useGoals";
+import { useJobs } from "../../hooks/useJobs";
+import { jobIndex, jobNumberText } from "../Jobs/jobText";
 import { runChecksLine } from "../Goals/jobTimeline";
 
 /**
@@ -464,6 +466,20 @@ export const BotRunHistory = ({
   const { goals } = useGoals(
     bot && bot.workspaceId != null ? bot.workspaceId : null,
   );
+  // …and its jobs (DASH-170): each run names the job it was part of.
+  const { jobs } = useJobs(
+    bot && bot.workspaceId != null ? bot.workspaceId : null,
+    { limit: 200, skip: !bot || bot.workspaceId == null },
+  );
+  const jobsBy = jobIndex(jobs);
+  const jobOfRun = (r) =>
+    (bot && r && jobsBy.ofRun(bot.id, r.startedAt)) ||
+    (r && r.checks && jobsBy.ofGoal(r.checks.goalId)) ||
+    null;
+  const numberOf = (r) => {
+    const t = jobNumberText(jobOfRun(r));
+    return t ? `${t} · ` : "";
+  };
   const [open, setOpen] = useState(null);
 
   const loadRuns = useCallback(async () => {
@@ -547,7 +563,12 @@ export const BotRunHistory = ({
             onClick={() =>
               window.dispatchEvent(
                 new CustomEvent("dash:open-job", {
-                  detail: { workspaceId: goal.workspaceId, goalId: goal.id },
+                  detail: {
+                    workspaceId: goal.workspaceId,
+                    goalId: goal.id,
+                    // The job itself, when it's part of one (DASH-170).
+                    ...(jobOfRun(r) ? { jobId: jobOfRun(r).id } : {}),
+                  },
                 }),
               )
             }
@@ -590,7 +611,10 @@ export const BotRunHistory = ({
                       ) : null}
                     </span>
                     <span className="min-w-0 truncate">
-                      <span className={muted}>{startedBy(r)} · </span>
+                      <span className={muted}>
+                        {numberOf(r)}
+                        {startedBy(r)} ·{" "}
+                      </span>
                       {firstLine(r)}
                     </span>
                   </>
@@ -613,6 +637,14 @@ export const BotRunHistory = ({
                       />
                     </span>
                     <span className="flex-1 min-w-0 truncate">
+                      {numberOf(r) ? (
+                        <span
+                          className={`font-mono ${muted}`}
+                          data-testid="run-job-number"
+                        >
+                          {numberOf(r)}
+                        </span>
+                      ) : null}
                       {firstLine(r)}
                     </span>
                     {runCostShort(r) ? (

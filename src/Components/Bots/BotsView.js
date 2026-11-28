@@ -46,6 +46,8 @@ import { LINES, linesOrDefault } from "./teamFlow";
 import { TeamChartLegend } from "./TeamChartLegend";
 import { liveChecks } from "./checksView";
 import { useGoals } from "../../hooks/useGoals";
+import { useJobs } from "../../hooks/useJobs";
+import { jobIndex } from "../Jobs/jobText";
 import { applyWiringChanges } from "../../utils/listenerResolution";
 import { applyBulkUserPrefs } from "../../utils/applyBulkUserPrefs";
 import { findWidgetTarget } from "../LeadWorkspace/useWidgetTarget";
@@ -643,6 +645,12 @@ export const BotsView = ({
   // A bot's own checks (bot-checks CHK-002): the window from its box, and
   // what they're doing now (DASH-12) — a click on a job opens it in Jobs.
   const { goals } = useGoals(workspace ? workspace.id : null);
+  // The team's jobs (DASH-170): which job each check line belongs to.
+  const { jobs: teamJobList } = useJobs(workspace ? workspace.id : null, {
+    limit: 100,
+    skip: !workspace,
+  });
+  const teamJobs = useMemo(() => jobIndex(teamJobList), [teamJobList]);
   const [checksFor, setChecksFor] = useState(null);
   const checksBot = checksFor ? findBot(checksFor) : null;
   const saveChecks = async ({ checks, adds = [], removes = [] }) => {
@@ -1098,6 +1106,8 @@ export const BotsView = ({
           findWidgetTarget={targetFor}
           liveFor={(id) =>
             liveChecks(goals, id, {
+              // Each line names its job's number (DASH-170).
+              jobOf: teamJobs.ofGoal,
               // Pause all holds a started job's next try (a bot paused on
               // its own finishes it).
               paused: !!(
@@ -1108,10 +1118,11 @@ export const BotsView = ({
             })
           }
           onOpenChecks={(id) => setChecksFor(id)}
-          onOpenJob={(goalId, workspaceId) =>
+          onOpenJob={(goalId, workspaceId, jobId) =>
             window.dispatchEvent(
               new CustomEvent("dash:open-job", {
-                detail: { workspaceId, goalId },
+                // The job itself when it's known (DASH-170).
+                detail: { workspaceId, goalId, ...(jobId ? { jobId } : {}) },
               }),
             )
           }

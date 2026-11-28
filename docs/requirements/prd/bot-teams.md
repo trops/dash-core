@@ -1300,6 +1300,15 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 - [x] Jargon: a handoff card's item with no known source is an "Item", not a "Work item". The job's why line keeps "Handed on by <bot>" (approved on mockups 4 and 5); no "hand-on" is left in the UI.
 - [x] Who decides (mockup 4c) was already "Automatic: a rule or command (no AI)" / "A bot reviews" / "You approve" with a line each, and the six kinds as cards (DASH-127, `checksView.WHO`, `AUTO_KINDS`); nothing to change.
 
+## DASH-170, DASH-169: Job numbers, and simpler job rows (2026-11-28)
+
+**Status:** Implemented (epic DASH-174, mockups Main and BotsDiagram).
+
+- [x] Every job has a number per team, `job.number` ("#42"): given when it's made (`jobStore.nextNumber`, kept in `jobs/numbers.json`), counting up, never reused after a delete. Jobs kept before this get theirs on load, by when they started. Run again keeps it.
+- [x] The Jobs list (and `listJobs`) is ordered by when each job started, newest first; nothing that happens in a job moves it. Checked runs too, and one of an earlier try says "Job #N" (`tries[].refs` in `listJobs`).
+- [x] Shown on the row and the job's header, the diagram's check line ("Checking #44 · try 1 of 3", "#43 needs you", opening that job; an ended job's checks aren't counted), Needs you cards, the notifications panel's Needs you and Activity entries (a click on #N opens the job), and a bot's Activity tab per run. Over MCP: `jobNumber` in get_task_status and list_tasks.
+- [x] A job's row has no bot chain (DASH-169): "Running · Coder · checks", "Needs you · Triage asks you a question", "Done on try 2 · 31 min", "Failed at Coder · command refused", "Stopped at Triage" (`Jobs/jobRowView.js`). The job's page keeps every step.
+
 ## Out of Scope
 
 - Multi-user, shared, or cloud-hosted teams
@@ -1437,6 +1446,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 | 1.39    | 2026-11-27 | John   | DASH-119 follow-up: the Bots switch's count says what it counts and for whom, opens that bot, and a failure dismissed in Bot notifications leaves it |
 | 1.40    | 2026-11-27 | John   | DASH-118 follow-up: the team ⋯ menu (and every Manage ⋯ menu) flips to stay inside the window |
 | 1.41    | 2026-11-27 | John   | DASH-165: a handoff can say "status": "failed"; checks fail on a missing workspace; a self-test with a failed step never passes; Run the job again from its first bot |
+| 1.42    | 2026-11-28 | John   | DASH-170, DASH-169: job numbers (#N) everywhere a job shows, Jobs list by start time only; job rows without the bot chain |
 
 ---
 

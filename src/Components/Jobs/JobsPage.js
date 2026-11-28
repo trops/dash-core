@@ -25,6 +25,7 @@ import { testCard, withoutPlaceholderPrs } from "./selfTestView";
 import { failureStep, failureView } from "./failureView";
 import { handoffCard, stepParts } from "./stepView";
 import { BlockedCard, StepNeedsYou, useApprovals } from "./NeedsYouCards";
+import { rowStatusText } from "./jobRowView";
 import {
   JOB_STATUS,
   STEP_STATUS,
@@ -33,6 +34,7 @@ import {
   filterJobs,
   searchJobs,
   groupByDashboard,
+  jobNumberText,
   jobTitleText,
   workspaceText,
   jobCounts,
@@ -78,30 +80,34 @@ export const JobBadge = ({ status, step = false }) => (
   />
 );
 
-/** The chain so far: "Lead → Designer → Drafter", each with its dot. */
-export const JobChain = ({ job }) => {
-  const { muted, hairline } = useConfigTokens();
+/**
+ * A job's number (DASH-170), "#42", in the row's and header's quiet mono
+ * type. Nothing for a job without one.
+ */
+export const JobNumber = ({ job, className = "" }) => {
+  const { muted } = useConfigTokens();
+  const text = jobNumberText(job);
+  if (!text) return null;
   return (
-    <span className="flex flex-row flex-wrap items-center gap-1 text-xs">
-      {(job.steps || []).map((s, i) => (
-        <React.Fragment key={s.id || i}>
-          {i ? <span className={muted}>→</span> : null}
-          <span
-            className={`inline-flex items-center gap-1 px-2 rounded-full border ${hairline}`}
-          >
-            <JobDot status={s.status} className="w-2 h-2" />
-            {s.botName}
-          </span>
-        </React.Fragment>
-      ))}
+    <span
+      data-testid="job-number"
+      className={`font-mono text-xs flex-shrink-0 ${muted} ${className}`}
+    >
+      {text}
     </span>
   );
 };
 
-/** One job in the list. */
-export const JobRow = ({ job, active = false, onClick, now }) => {
+/**
+ * One job in the list (DASH-169, DASH-170): its number and title, then
+ * where it is in a line ("Running · Coder · checks", "Failed at Coder ·
+ * command refused") with when it started. No bot chain: the job's page
+ * has every step.
+ */
+export const JobRow = ({ job, active = false, onClick, now, approvals }) => {
   const { muted, strong, hairline, selectedBg, selectedBorder } =
     useConfigTokens();
+  const started = whenText(job.createdAt, now);
   return (
     <div role="listitem">
       <button
@@ -109,34 +115,33 @@ export const JobRow = ({ job, active = false, onClick, now }) => {
         data-testid="job-row"
         aria-current={active ? "true" : undefined}
         onClick={onClick}
-        className={`w-full text-left flex flex-row items-start gap-2.5 p-3 rounded-lg border ${
+        className={`w-full text-left flex flex-col gap-1 p-3 rounded-lg border ${
           active ? `${selectedBg} ${selectedBorder}` : hairline
         }`}
       >
-        <JobDot status={job.status} className="mt-1.5" />
-        <span className="flex-1 min-w-0 flex flex-col gap-1">
-          <span className={`text-sm font-semibold break-words ${strong}`}>
+        <span className="w-full flex flex-row items-baseline gap-2">
+          <JobNumber job={job} />
+          <span
+            className={`flex-1 min-w-0 text-sm font-semibold break-words ${strong}`}
+          >
             {jobTitleText(job)}
           </span>
-          <span className={`text-xs ${muted}`}>{startedByText(job)}</span>
-          {job.status === "queued" ? (
-            <span className={`text-xs ${muted}`} data-testid="job-queue">
-              {queueText(job)}
-            </span>
-          ) : null}
-          <JobChain job={job} />
         </span>
-        <span className="flex-shrink-0 flex flex-col items-end gap-1">
-          <JobBadge status={job.status} />
-          <span className={`text-xs ${muted}`}>
+        <span className="w-full flex flex-row items-center gap-2 text-xs">
+          <JobDot status={job.status} className="w-2 h-2" />
+          <span
+            className={`flex-1 min-w-0 truncate ${muted}`}
+            data-testid="job-row-status"
+          >
+            {rowStatusText(job, { approvals, now })}
+          </span>
+          <span className={`flex-shrink-0 ${muted}`} data-testid="job-row-when">
             {job.status === "running"
-              ? tookText(job, now)
-              : whenText(
-                  job.status === "queued" ? job.createdAt : job.updatedAt,
-                  now,
-                )}
+              ? [started, tookText(job, now)].filter(Boolean).join(" · ")
+              : started}
           </span>
         </span>
+        <span className={`text-xs ${muted}`}>{startedByText(job)}</span>
       </button>
     </div>
   );
@@ -340,6 +345,7 @@ export const JobDetail = ({ job: listed, dashboardName = null }) => {
     <div className="flex flex-col gap-4" data-testid="job-detail">
       <div className="flex flex-col gap-1">
         <span className="flex flex-row flex-wrap items-center gap-2">
+          <JobNumber job={job} className="text-sm" />
           <span className={`text-base font-semibold break-words ${strong}`}>
             {jobTitleText(job)}
           </span>

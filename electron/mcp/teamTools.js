@@ -123,7 +123,7 @@ const TEAM_TOOLS = [
   {
     name: "get_task_status",
     description:
-      "How a task from give_task is going: waiting for the passphrase, queued (its team is doing another job first, one at a time; position 1 is next, waitingFor is that job), running, needs, done (with the team's summary), failed (with why), or expired. A task is running until every bot it set going has finished — the lead, the bots it asked and the ones they handed on to; steps lists each, with its status. While a bot in it waits on the user — a tool approval, or a paused bot — status is 'needs' and approvals lists each, { approvalId, bot, provider, tool, toolTitle, what, askedAt, remote } (a paused bot: { kind: 'paused-bot', bot }); one with remote true can be answered with answer_approval, the rest only in Dash. When done, summary is the lead's answer exactly as it gave it; what the bots it handed on to said is in handOns, each { bot, summary }.",
+      "How a task from give_task is going: waiting for the passphrase, queued (its team is doing another job first, one at a time; position 1 is next, waitingFor is that job), running, needs, done (with the team's summary), failed (with why), or expired. A task is running until every bot it set going has finished — the lead, the bots it asked and the ones they handed on to; steps lists each, with its status. While a bot in it waits on the user — a tool approval, or a paused bot — status is 'needs' and approvals lists each, { approvalId, bot, provider, tool, toolTitle, what, askedAt, remote } (a paused bot: { kind: 'paused-bot', bot }); one with remote true can be answered with answer_approval, the rest only in Dash. When done, summary is the lead's answer exactly as it gave it; what the bots it handed on to said is in handOns, each { bot, summary }. jobNumber is its job's number in the team, shown as #N in Dash (the user may name a job that way).",
     inputSchema: {
       type: "object",
       properties: {
@@ -135,7 +135,7 @@ const TEAM_TOOLS = [
   {
     name: "list_tasks",
     description:
-      "The most recent tasks given to teams via MCP, newest first, with their status ('needs' while a bot in one waits on the user — get_task_status has what; 'queued' with its position while its team finishes another job).",
+      "The most recent tasks given to teams via MCP, newest first, with their status ('needs' while a bot in one waits on the user — get_task_status has what; 'queued' with its position while its team finishes another job), and jobNumber: its job's #N in Dash.",
     inputSchema: { type: "object", properties: {}, required: [] },
   },
   {
@@ -193,6 +193,8 @@ const LIST_CHARS = 500;
 /** A task as the agent sees it — no internal ids. */
 const taskView = (t) => ({
   taskId: t.id,
+  // Its job's number in the team (DASH-170): "#42" in Dash.
+  ...(t.jobNumber ? { jobNumber: t.jobNumber } : {}),
   task: t.task,
   team: t.teamName,
   ...(t.routedBy ? { routedBy: t.routedBy } : {}),
@@ -206,6 +208,9 @@ const taskView = (t) => ({
     ? {
         position: t.queue.position,
         ...(t.queue.waitingFor ? { waitingFor: t.queue.waitingFor.title } : {}),
+        ...(t.queue.waitingFor && t.queue.waitingFor.number
+          ? { waitingForJobNumber: t.queue.waitingFor.number }
+          : {}),
       }
     : {}),
   ...(t.summary ? { summary: t.summary } : {}),
@@ -354,6 +359,17 @@ function makeTeamToolHandlers({
     try {
       const queue = bots.jobQueue(task.jobId);
       return queue ? { ...task, queue } : task;
+    } catch (_e) {
+      return task;
+    }
+  };
+
+  // Its job's number (DASH-170), when it has a job.
+  const withJobNumber = (task) => {
+    if (!task || !task.jobId || !bots.getJob) return task;
+    try {
+      const job = bots.getJob(task.jobId);
+      return job && job.number ? { ...task, jobNumber: job.number } : task;
     } catch (_e) {
       return task;
     }
@@ -789,6 +805,7 @@ function makeTeamToolHandlers({
       }
       const job = task.jobId && bots.getJob ? bots.getJob(task.jobId) : null;
       if (job && job.item) task.jobItem = job.item;
+      if (job && job.number) task.jobNumber = job.number;
       // Waiting on the user: reported as "needs" (the task itself is still
       // running), with what it waits on.
       // With answer_approval off, nothing can be answered from here.
@@ -926,6 +943,7 @@ function makeTeamToolHandlers({
           .tasks()
           .list({ limit: 10 })
           .map(withQueue)
+          .map(withJobNumber)
           .map((t) => ({
             ...taskView(t),
             // Waiting on the user: "needs" (get_task_status has what).

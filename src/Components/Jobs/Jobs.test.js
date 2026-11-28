@@ -251,7 +251,7 @@ describe("a job's work item (DASH-100)", () => {
 });
 
 describe("JobsPage", () => {
-  it("lists every dashboard's jobs with their chain; the first opens with each step", async () => {
+  it("lists every dashboard's jobs, each row saying where it is; the first opens with each step", async () => {
     withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
     const rows = await screen.findAllByTestId("job-row");
@@ -265,7 +265,11 @@ describe("JobsPage", () => {
           .some((el) => el.tagName === "SPAN"),
       ).toBe(true);
     }
-    expect(within(rows[0]).getByText("Drafter")).toBeInTheDocument();
+    // No bot chain on the row (DASH-169): where it is, in a line.
+    expect(within(rows[0]).getByTestId("job-row-status")).toHaveTextContent(
+      "Running · Drafter",
+    );
+    expect(within(rows[0]).queryByText("Designer")).toBeNull();
     const detail = await screen.findByTestId("job-detail");
     await waitFor(() =>
       expect(
@@ -459,7 +463,7 @@ describe("Queued jobs (DASH-81)", () => {
     const row = screen
       .getAllByTestId("job-row")
       .find((r) => within(r).queryByText("Cherry side table"));
-    expect(within(row).getByTestId("job-queue")).toHaveTextContent(
+    expect(within(row).getByTestId("job-row-status")).toHaveTextContent(
       "2nd in line",
     );
     expect(screen.getByText(/Queued · 1/)).toBeInTheDocument();
@@ -1058,5 +1062,122 @@ describe("a refused command or tool on the job page (DASH-115)", () => {
     expect(screen.getByTestId("handoff-detail")).toHaveTextContent(
       "No PR — skipped in a test",
     );
+  });
+});
+
+describe("job rows and numbers (DASH-169, DASH-170)", () => {
+  const job = (over) => ({
+    id: "job_x",
+    workspaceId: "1",
+    leadId: "lead1",
+    leadName: "Lead",
+    title: "A job",
+    startedBy: { kind: "you" },
+    createdAt: T,
+    updatedAt: T,
+    steps: [],
+    ...over,
+  });
+  const step = (botName, status, over = {}) => ({
+    id: `s_${botName}`,
+    botId: botName.toLowerCase(),
+    botName,
+    status,
+    ...over,
+  });
+
+  it("says where a job is, naming only the bot it stopped at", () => {
+    const { rowStatusText } = require("./jobRowView");
+    expect(
+      rowStatusText(
+        job({
+          status: "running",
+          steps: [step("Planner", "done"), step("Coder", "checking")],
+        }),
+      ),
+    ).toBe("Running · Coder · checks");
+    expect(
+      rowStatusText(
+        job({
+          status: "failed",
+          steps: [
+            step("Triage", "done"),
+            step("Coder", "failed", {
+              refusal: { kind: "command", what: "npx" },
+            }),
+            step("Reporter", "done"),
+          ],
+        }),
+      ),
+    ).toBe("Failed at Coder · command refused");
+    expect(
+      rowStatusText(
+        job({
+          status: "stopped",
+          steps: [step("Ticket Bot", "done"), step("Triage", "stopped")],
+        }),
+      ),
+    ).toBe("Stopped at Triage");
+    expect(
+      rowStatusText(
+        job({
+          status: "done",
+          try: 2,
+          endedAt: new Date(Date.parse(T) + 31 * 60000).toISOString(),
+          steps: [step("Coder", "done")],
+        }),
+      ),
+    ).toBe("Done on try 2 · 31 min");
+    expect(
+      rowStatusText(
+        job({
+          status: "needs-you",
+          steps: [
+            step("Triage", "needs-you", { summary: "It asks: which repo?" }),
+          ],
+        }),
+      ),
+    ).toBe("Needs you · Triage asks you a question");
+  });
+
+  it("numbers rows and the job's header, newest started first", async () => {
+    withApi([
+      job({ id: "job_2", number: 2, title: "Second", status: "done" }),
+      job({ id: "job_1", number: 1, title: "First", status: "done" }),
+    ]);
+    render(<JobsPage workspaces={WORKSPACES} />);
+    const rows = await screen.findAllByTestId("job-row");
+    expect(
+      rows.map((r) => within(r).getByTestId("job-number").textContent),
+    ).toEqual(["#2", "#1"]);
+    const detail = await screen.findByTestId("job-detail");
+    expect(within(detail).getByTestId("job-number")).toHaveTextContent("#2");
+    // Opening another keeps the order.
+    fireEvent.click(screen.getByText("First"));
+    const after = screen.getAllByTestId("job-row");
+    expect(
+      after.map((r) => within(r).getByTestId("job-number").textContent),
+    ).toEqual(["#2", "#1"]);
+  });
+
+  it("finds the job a run or a checked run was part of, earlier tries too", () => {
+    const { jobIndex, jobNumberText, openJobOfBot } = require("./jobText");
+    const j = job({
+      number: 7,
+      status: "running",
+      steps: [step("Coder", "checking", { runAt: "r2", goalId: "g2" })],
+      tries: [
+        { try: 1, refs: [{ botId: "coder", runAt: "r1", goalId: "g1" }] },
+      ],
+    });
+    const idx = jobIndex([j]);
+    expect(idx.ofRun("coder", "r1")).toBe(j);
+    expect(idx.ofRun("coder", "r2")).toBe(j);
+    expect(idx.ofGoal("g1")).toBe(j);
+    expect(idx.ofGoal("nope")).toBeNull();
+    expect(jobNumberText(j)).toBe("#7");
+    expect(jobNumberText({})).toBe("");
+    expect(openJobOfBot([j], "coder")).toBe(j);
+    expect(openJobOfBot([{ ...j, status: "done" }], "coder")).toBeNull();
   });
 });

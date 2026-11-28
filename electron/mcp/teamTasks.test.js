@@ -291,6 +291,30 @@ describe("give_task", () => {
     assert.equal(tasks.get(r.taskId).needsPassphrase, false);
   });
 
+  it("names its job's number in get_task_status and list_tasks (DASH-170)", async () => {
+    const job = {
+      id: "job_1",
+      number: 42,
+      status: "running",
+      steps: [{ botName: "Lead", status: "running", why: { kind: "task" } }],
+    };
+    const { handlers } = setup({
+      asks: [],
+      taskWaitMs: 20,
+      startTaskJob: () => "job_1",
+      getJob: () => job,
+      waitForJob: () => new Promise(() => {}),
+    });
+    const r = body(
+      await handlers.give_task({ task: "Fix it", team: "7", from: "slack" }),
+    );
+    const s = body(await handlers.get_task_status({ taskId: r.taskId }));
+    assert.equal(s.jobId, "job_1");
+    assert.equal(s.jobNumber, 42);
+    const l = body(await handlers.list_tasks());
+    assert.equal(l.tasks[0].jobNumber, 42);
+  });
+
   it("runs until its whole job is done — hand-ons included — and lists the steps (DASH-28)", async () => {
     let finish;
     const ended = new Promise((resolve) => {

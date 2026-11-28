@@ -36,7 +36,9 @@ function runLine(run) {
  * @param {string|null} p.current  the dashboard shown
  * @param {"here"|"all"} p.scope
  * @param {number} p.now
- * @returns {{ id, at, time, who, text, tone, where, open }[]}
+ * @param {Function} [p.jobOf]  (botId, runAt) → the job the run was part
+ *   of (DASH-170), named by its number: `job: { id, number }` or null
+ * @returns {{ id, at, time, who, text, tone, where, open, job }[]}
  *   tone: "ok" | "bad" | "idle"
  */
 export function activityLog({
@@ -46,6 +48,7 @@ export function activityLog({
   current = null,
   scope = "here",
   now = Date.now(),
+  jobOf = null,
 } = {}) {
   const byId = new Map((bots || []).map((b) => [String(b.id), b]));
   const here = current == null ? null : String(current);
@@ -64,6 +67,8 @@ export function activityLog({
       const bot = byId.get(String(e.botId)) || null;
       const isLead = !!bot && bot.role === "lead";
       const ws = e.workspaceId == null ? null : String(e.workspaceId);
+      const job =
+        typeof jobOf === "function" ? jobOf(e.botId, run.startedAt) : null;
       return {
         id: `${e.botId}:${at}:${i}`,
         at,
@@ -76,6 +81,7 @@ export function activityLog({
             : run.status === "completed"
               ? "ok"
               : "idle",
+        job: job && job.number ? { id: job.id, number: job.number } : null,
         // Under All, which other dashboard it's on (frame 29).
         where: scope === "all" && ws && ws !== here ? dashboards[ws] || "" : "",
         // The conversation the run belongs to (one asked in the app, or an

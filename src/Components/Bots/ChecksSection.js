@@ -19,11 +19,12 @@ export function sectionHeight(bot, canEdit) {
  * (bot-checks PRD CHK-002, DASH-12): under a divider, top to bottom, each
  * row with its kind mark (R rule, ›_ command, AI reviewer, You) and its
  * name on up to two lines (full name on hover), with what they're doing now (`live`, liveChecks):
- * "Checking · try 1 of 3" with a spinner on the check being run, "Sent
- * back · try 2 of 3", "Checking 2 jobs", and "N needs you".
+ * "Checking #44 · try 1 of 3" with a spinner on the check being run, "Sent
+ * back #44 · try 2 of 3", "Checking 2 jobs", and "#43 needs you" — each
+ * naming its job's number (DASH-170).
  *
  * A click opens the job being worked on or waiting for you
- * (`onOpenJob(goalId, workspaceId)`), otherwise the checks window
+ * (`onOpenJob(goalId, workspaceId, jobId)`), otherwise the checks window
  * (`onOpen(botId)`). A bot with none gets an "Add checks" row when it can
  * be changed, and nothing otherwise.
  */
@@ -61,7 +62,7 @@ export const ChecksSection = ({
   const running = header && live.stepId;
   const rowSpins = running && rows.some((r) => r.key === live.stepId);
   const open = () => {
-    if (goalId && onOpenJob) onOpenJob(goalId, live.workspaceId);
+    if (goalId && onOpenJob) onOpenJob(goalId, live.workspaceId, live.jobId);
     else if (onOpen) onOpen(bot.id);
   };
   return (
@@ -71,7 +72,7 @@ export const ChecksSection = ({
       aria-label={[
         `${bot.name}'s checks`,
         header || `${count} ${count === 1 ? "check" : "checks"}`,
-        needs ? `${needs} needs you` : null,
+        needs ? live.needsLabel || `${needs} needs you` : null,
         goalId ? "open the job" : null,
       ]
         .filter(Boolean)
@@ -91,7 +92,11 @@ export const ChecksSection = ({
           <span className="truncate">{header || `Checks · ${count}`}</span>
         </span>
         {needs ? (
-          <StatusBadge state="warning" compact label={`${needs} needs you`} />
+          <StatusBadge
+            state="warning"
+            compact
+            label={live.needsLabel || `${needs} needs you`}
+          />
         ) : null}
       </span>
       {rows.map((r) => {
