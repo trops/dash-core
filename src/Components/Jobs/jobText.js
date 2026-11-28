@@ -114,7 +114,8 @@ export function startLineText(job, now = Date.now()) {
   return [
     who,
     whenText(job.createdAt, now),
-    took && job.status === "running" ? `running ${took}` : took,
+    // While it runs, the header counts its time (DASH-175): not twice.
+    job.status === "running" || job.status === "needs-you" ? "" : took,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -209,11 +210,39 @@ export function jobTitleText(job) {
   const item = job && job.item;
   // A team's self-test (DASH-109) says so first.
   const test = job && job.test ? "Test · " : "";
-  if (!item || !item.id) return `${test}${(job && job.title) || ""}`;
-  return `${test}${item.id} · ${item.title || job.title || ""}`.replace(
-    / · $/,
-    "",
-  );
+  const own = String((job && job.title) || "").trim();
+  if (!item || !item.id) {
+    return `${test}${test ? withoutTest(own) : own}`.replace(/ · $/, "");
+  }
+  // The ticket's own title once (DASH-175): never "Test" or its key twice.
+  const plain = (t) => withoutKey(test ? withoutTest(t) : t, item.id);
+  const words = plain(item.title) || plain(own);
+  return `${test}${item.id}${words ? ` · ${words}` : ""}`;
+}
+
+const escapeRe = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// "Test: Ticket Bot on DASH-137" → "Ticket Bot on DASH-137".
+const withoutTest = (t) =>
+  String(t || "")
+    .replace(/^\s*(self-)?test\s*[:·—–-]\s*/i, "")
+    .trim();
+
+// "Ticket Bot on DASH-137" → "Ticket Bot"; "DASH-137: Fix x" → "Fix x".
+const withoutKey = (t, key) => {
+  if (!key) return String(t || "").trim();
+  const k = escapeRe(key);
+  return String(t || "")
+    .replace(new RegExp(`\\s+(on|for|of|in)\\s+${k}\\b`, "gi"), "")
+    .replace(new RegExp(`\\b${k}\\b\\s*[:·—–-]?\\s*`, "gi"), "")
+    .replace(/^[\s:·—–-]+|[\s:·—–-]+$/g, "")
+    .trim();
+};
+
+/** The label of a bot's past runs (DASH-175): "Ticket Bot's earlier runs". */
+export function earlierRunsLabel(botName) {
+  const name = String(botName || "").trim();
+  return name ? `${name}'s earlier runs` : "Its earlier runs";
 }
 
 /**

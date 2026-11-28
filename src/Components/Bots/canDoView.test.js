@@ -7,6 +7,7 @@ import {
   canDoView,
   providerLabel,
   readableFolder,
+  folderInWords,
 } from "./canDoView";
 import { WhatItCanDo } from "./WhatItCanDo";
 
@@ -27,7 +28,7 @@ describe("canDoView (DASH-126)", () => {
     const v = canDoView(worker);
     expect(v.builtins).toBe("all");
     expect(v.files).toBe("All, only in");
-    expect(v.folders).toEqual(["~/Work/<repo>"]);
+    expect(v.folders).toEqual(["~/Work/the job's repo"]);
     expect(v.asks).toBe("Nothing (unattended, its folders only)");
     expect(v.commands).toEqual({
       shell: true,
@@ -118,7 +119,9 @@ describe("WhatItCanDo", () => {
     expect(screen.getByText("What it can do")).toBeInTheDocument();
     const files = screen.getByTestId("can-do-files");
     expect(within(files).getByText("Files and shell")).toBeInTheDocument();
-    expect(within(files).getByText("~/Work/<repo>")).toBeInTheDocument();
+    expect(
+      within(files).getByText("~/Work/the job's repo"),
+    ).toBeInTheDocument();
     expect(
       within(screen.getByTestId("can-do-runs")).getByText("npm test"),
     ).toBeInTheDocument();
@@ -155,5 +158,64 @@ describe("WhatItCanDo — tools as wrapping chips (DASH-171)", () => {
     expect(tool).toHaveAttribute("title", "push");
     expect(tool.parentElement.className).toContain("flex-wrap");
     expect(within(gh).getByText("GitHub").parentElement).toBe(gh);
+  });
+});
+
+describe("folders with team settings filled in (DASH-175)", () => {
+  const team = {
+    declared: [
+      { name: "workRoot", label: "Work folder", type: "folder" },
+      {
+        name: "repo",
+        label: "Repo",
+        type: "table",
+        columns: [{ name: "dir", label: "Folder" }],
+      },
+    ],
+    values: { workRoot: "/Users/sam/DashFactory" },
+  };
+
+  it("fills a set setting in, shortened with ~", () => {
+    expect(folderInWords("{workRoot}", team)).toBe("~/DashFactory");
+    expect(folderInWords("{workRoot}/dash-core", team)).toBe(
+      "~/DashFactory/dash-core",
+    );
+  });
+
+  it("says an unset one in words, never <workRoot>", () => {
+    expect(folderInWords("{workRoot}", { declared: team.declared })).toBe(
+      "the team's work folder (not set yet)",
+    );
+    expect(folderInWords("{workRoot}")).toBe(
+      "the team's work folder (not set yet)",
+    );
+    expect(folderInWords("{buildCache}")).toBe(
+      "the team's build cache (not set yet)",
+    );
+  });
+
+  it("a job's own folders read in words", () => {
+    expect(folderInWords("{workspace.dir}")).toBe(
+      "the ticket's workspace folder",
+    );
+    expect(folderInWords("{workRoot}/{repo.dir}", team)).toBe(
+      "~/DashFactory/the job's repo folder",
+    );
+  });
+
+  it("canDoView and What it can do use them", () => {
+    const bot = {
+      id: "t",
+      builtinTools: "read-only",
+      projects: ["{workRoot}"],
+    };
+    expect(canDoView(bot, { team }).folders).toEqual(["~/DashFactory"]);
+    expect(canDoView(bot).folders).toEqual([
+      "the team's work folder (not set yet)",
+    ]);
+    render(<WhatItCanDo bot={bot} team={team} />);
+    const files = screen.getByTestId("can-do-files");
+    expect(files).toHaveTextContent("Read only, only in~/DashFactory");
+    expect(files).not.toHaveTextContent("<workRoot>");
   });
 });

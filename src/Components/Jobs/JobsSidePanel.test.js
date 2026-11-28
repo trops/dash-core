@@ -2,8 +2,8 @@
  * JobsSidePanel.test.js — the Jobs panel beside a dashboard (DASH-166,
  * SidePanel mockup): NEEDS YOU opens job #N at its step, RUNNING is the
  * job's compact Build log (bots done folded to a line, the working one
- * open, the bots to come, Open job #44), RECENT one line each; and the
- * dashboard header's "Jobs · 1 running · 1 needs you" toggle.
+ * open, the bots to come, Open job #44), RECENT one line each. Its toggle
+ * left the dashboard header for the app's right rail (DASH-175).
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -204,36 +204,16 @@ describe("JobsSidePanel", () => {
   });
 });
 
-describe("the dashboard header's Jobs toggle", () => {
-  const renderHeader = (jobsToggle) =>
+describe("the dashboard header has no Jobs toggle (DASH-175)", () => {
+  it("Jobs moved to the app's right rail", () => {
     render(
       <ThemeContext.Provider value={{ currentTheme: {} }}>
         <DashboardHeader
           workspace={{ id: 1, name: "Dash Code Factory" }}
           preview
-          jobsToggle={jobsToggle}
         />
       </ThemeContext.Provider>,
     );
-
-  it("says what's running and what needs you, and toggles the panel", () => {
-    const onToggle = jest.fn();
-    renderHeader({
-      text: "Jobs · 1 running · 1 needs you",
-      running: 1,
-      needs: 1,
-      open: false,
-      onToggle,
-    });
-    const btn = screen.getByRole("button", {
-      name: "Jobs · 1 running · 1 needs you",
-    });
-    fireEvent.click(btn);
-    expect(onToggle).toHaveBeenCalled();
-  });
-
-  it("isn't there without a team or jobs", () => {
-    renderHeader(null);
     expect(screen.queryByTestId("jobs-panel-toggle")).toBeNull();
   });
 });

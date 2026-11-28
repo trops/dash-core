@@ -21,6 +21,7 @@
  *
  * Pure: no React, no IPC.
  */
+import { withBotSettings } from "../../utils/botSettings";
 
 /** Always blocked for every bot, whatever its lists say (commandRules.js). */
 export const ALWAYS_BLOCKED = [
@@ -83,6 +84,61 @@ export function readableFolder(path) {
   return p;
 }
 
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const has = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
+
+// "workRoot" → "work root"; a work folder's usual names → "work folder".
+const humanName = (name) => {
+  if (/^work(root|dir|folder|space)?$/i.test(name)) return "work folder";
+  return String(name)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .toLowerCase();
+};
+const lower = (t) =>
+  String(t || "").replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
+
+/**
+ * A folder as a person reads it, its team settings filled in (DASH-175):
+ * "{workRoot}/dash-core" → "~/DashFactory/dash-core" once the team's work
+ * folder is set, "the team's work folder (not set yet)/dash-core" before.
+ * {workspace.dir} (the job's workspace) and a table's {repo.dir} (the row
+ * the job picks) are only known in a run, so they read in words. The bot
+ * itself is still told the placeholder (teamValues fills it in a run).
+ * @param {string} path
+ * @param {object|null} team  { declared, values } (BotStore team settings)
+ */
+export function folderInWords(path, team = null) {
+  const raw = String(path || "").trim();
+  if (!raw) return "";
+  const declared = Array.isArray(team && team.declared) ? team.declared : [];
+  const values = isObj(team && team.values) ? team.values : {};
+  const filled = raw.replace(
+    /\{([A-Za-z][A-Za-z0-9_]*)(?:\.([A-Za-z][A-Za-z0-9_]*))?\}/g,
+    (_, name, field) => {
+      if (name === "workspace") return "the ticket's workspace folder";
+      if (name === "item")
+        return field ? `the ticket's ${humanName(field)}` : "the ticket";
+      const s = declared.find((d) => d && d.name === name) || null;
+      if (field) {
+        const col =
+          s && Array.isArray(s.columns)
+            ? s.columns.find((c) => c && c.name === field)
+            : null;
+        const what =
+          field === "key"
+            ? ""
+            : ` ${lower((col && col.label) || humanName(field))}`;
+        return `the job's ${lower((s && s.label) || humanName(name))}${what}`;
+      }
+      const v = has(values, name) ? values[name] : s ? s.default : undefined;
+      if (typeof v === "string" && v.trim()) return v.trim();
+      return `the team's ${lower((s && s.label) || humanName(name))} (not set yet)`;
+    },
+  );
+  return readableFolder(filled);
+}
+
 // Server ids are often lower-case; a friendlier label for the panel.
 const SERVER_LABELS = {
   github: "GitHub",
@@ -105,12 +161,15 @@ export function providerLabel(name) {
 /**
  * What the bot's setup lets it touch and run, ready to show.
  * @param {object} bot
+ * @param {{ team?: object }} [opts]  its team's settings, to fill folders in
  */
-export function canDoView(bot) {
+export function canDoView(bot, { team = null } = {}) {
   const b = bot && typeof bot === "object" ? bot : {};
   const level = builtinLevel(b);
+  // Team settings filled in for display (DASH-175): never "<workRoot>".
+  const settings = withBotSettings(team, b);
   const folders = (level === "none" ? [] : strings(b.projects))
-    .map(readableFolder)
+    .map((f) => folderInWords(f, settings))
     .filter(Boolean);
   const files =
     level === "none"

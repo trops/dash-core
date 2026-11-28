@@ -310,7 +310,21 @@ describe("JobsPage", () => {
     );
     expect(calls.resume).toEqual(["dra"]);
     fireEvent.click(screen.getByText("Walnut U desk, 60 inches wide"));
-    fireEvent.click(await screen.findByRole("button", { name: "Stop job" }));
+    const stop = await screen.findByRole("button", { name: "Stop job" });
+    // In the header, by the title, above its steps (DASH-175).
+    const detail = screen.getByTestId("job-detail");
+    const log = within(detail).queryByTestId("job-build-log");
+    if (log) {
+      expect(
+        stop.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(
+      stop.compareDocumentPosition(
+        within(detail).getByTestId("job-start-line"),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(stop);
     expect(calls.stop).toEqual(["job_a"]);
   });
 
@@ -1200,5 +1214,32 @@ describe("job rows and numbers (DASH-169, DASH-170)", () => {
     expect(jobNumberText({})).toBe("");
     expect(openJobOfBot([j], "coder")).toBe(j);
     expect(openJobOfBot([{ ...j, status: "done" }], "coder")).toBeNull();
+  });
+});
+
+describe("a self-test's title and its bot's runs (DASH-175)", () => {
+  const { jobTitleText: title, earlierRunsLabel } = require("./jobText");
+  const job = {
+    id: "j15",
+    test: true,
+    title: "Test: Ticket Bot on DASH-137",
+    item: { id: "DASH-137" },
+  };
+  it("shows Test and the key once, with the ticket's summary when known", () => {
+    expect(title(job)).toBe("Test · DASH-137 · Ticket Bot");
+    expect(
+      title({ ...job, item: { id: "DASH-137", title: "Fix the slugs" } }),
+    ).toBe("Test · DASH-137 · Fix the slugs");
+    expect(
+      title({ ...job, item: { id: "DASH-137", title: "DASH-137: Fix it" } }),
+    ).toBe("Test · DASH-137 · Fix it");
+    expect(title({ ...job, title: "Test: DASH-137" })).toBe("Test · DASH-137");
+    expect(title({ test: true, title: "Test: Ticket Bot" })).toBe(
+      "Test · Ticket Bot",
+    );
+  });
+  it("labels a bot's history by its name", () => {
+    expect(earlierRunsLabel("Ticket Bot")).toBe("Ticket Bot's earlier runs");
+    expect(earlierRunsLabel("")).toBe("Its earlier runs");
   });
 });

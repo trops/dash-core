@@ -29,7 +29,7 @@ import {
   stepLine,
   tryLine,
 } from "./jobLogView";
-import { whyText } from "./jobText";
+import { earlierRunsLabel, whyText } from "./jobText";
 
 /** The DOM id of a step, for the header's link to it. */
 export const stepAnchor = (step) => `job-step-${step.id}`;
@@ -190,7 +190,7 @@ const StepBody = ({
           />
         ) : (
           <Button3
-            title="Its bot's history"
+            title={earlierRunsLabel(step.botName)}
             size="sm"
             onClick={() =>
               window.dispatchEvent(

@@ -242,14 +242,29 @@ export const JobDetail = ({
   return (
     <div className="flex flex-col gap-4" data-testid="job-detail">
       <div className="flex flex-col gap-1">
-        <span className="flex flex-row flex-wrap items-center gap-2">
-          <JobNumber job={job} className="text-sm" />
-          <span className={`text-base font-semibold break-words ${strong}`}>
-            {jobTitleText(job)}
-          </span>
-          <JobBadge status={job.status} />
-        </span>
-        <JobLogHead job={job} now={now} ahead={ahead} />
+        {/* Its title, and Stop by it, top right (DASH-175): no scrolling. */}
+        <div className="flex flex-row flex-wrap items-start gap-3">
+          <div className="flex flex-col gap-1 flex-1 min-w-0">
+            <span className="flex flex-row flex-wrap items-center gap-2">
+              <JobNumber job={job} className="text-sm" />
+              <span className={`text-base font-semibold break-words ${strong}`}>
+                {jobTitleText(job)}
+              </span>
+              <JobBadge status={job.status} />
+            </span>
+            <JobLogHead job={job} now={now} ahead={ahead} />
+          </div>
+          {going ? (
+            <Button3
+              title="Stop job"
+              size="sm"
+              onClick={() => {
+                const api = botsApi();
+                if (api && api.stopJob) api.stopJob(job.id);
+              }}
+            />
+          ) : null}
+        </div>
         {failure ? (
           <FailureHeader
             job={job}
@@ -310,16 +325,6 @@ export const JobDetail = ({
         {job.status === "queued" ? (
           <Button3
             title="Take out of the queue"
-            size="sm"
-            onClick={() => {
-              const api = botsApi();
-              if (api && api.stopJob) api.stopJob(job.id);
-            }}
-          />
-        ) : null}
-        {going ? (
-          <Button3
-            title="Stop job"
             size="sm"
             onClick={() => {
               const api = botsApi();

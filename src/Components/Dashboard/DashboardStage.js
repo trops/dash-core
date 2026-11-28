@@ -96,13 +96,9 @@ import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
 import { useIssueCounts } from "../../hooks/useIssues";
 import { useJobCounts, useJobs } from "../../hooks/useJobs";
 import { jobCounts } from "../Jobs/jobText";
-import { JobsSidePanel } from "../Jobs/JobsSidePanel";
-import { jobsPanelView } from "../Jobs/jobsPanelView";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
-// The Jobs panel's width, as the bot notifications panel's (DASH-166).
-const JOBS_PANEL_WIDTH = 384;
 import { ProviderSetupHost } from "../Provider/ProviderSetupHost";
 import { AppPage } from "../AppPages/AppPage";
 import {
@@ -392,20 +388,6 @@ const DashboardStageInner = ({
     () => jobNeedsHere(everyNeed, workspaceSelected?.id ?? null),
     [everyNeed, workspaceSelected?.id],
   );
-  // The Jobs panel beside the dashboard (SidePanel mockup), per dashboard.
-  const [jobsPanelOpen, setJobsPanelOpen] = useState(false);
-  // Its RECENT: the jobs that ended too, read only while it's open.
-  const { jobs: panelJobs } = useJobs(workspaceSelected?.id ?? null, {
-    limit: 30,
-    skip: workspaceSelected?.id == null || !jobsPanelOpen,
-  });
-  const jobsPanel = useMemo(() => {
-    const open = new Set(dashboardJobs.map((j) => String(j.id)));
-    return jobsPanelView(
-      [...dashboardJobs, ...panelJobs.filter((j) => !open.has(String(j.id)))],
-      jobNeeds,
-    );
-  }, [dashboardJobs, panelJobs, jobNeeds]);
   const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
   // Jobs being worked on: a plain count on "Jobs" when none needs you.
   const goalsWorking = goalCount.working + dashboardJobCount.running;
@@ -3465,24 +3447,6 @@ const DashboardStageInner = ({
                     }
                     goalsAttention={goalsAttention}
                     goalsWorking={goalsWorking}
-                    // The Jobs panel's toggle (DASH-166): on a dashboard
-                    // with a team or jobs, while it's viewed.
-                    jobsToggle={
-                      (popout || previewMode) &&
-                      stageMode === "dashboard" &&
-                      (team.lead ||
-                        (team.bots || []).length ||
-                        dashboardJobs.length ||
-                        jobNeeds.length)
-                        ? {
-                            text: jobsPanel.toggleText,
-                            running: jobsPanel.running.length,
-                            needs: jobsPanel.needs.length,
-                            open: jobsPanelOpen,
-                            onToggle: () => setJobsPanelOpen((o) => !o),
-                          }
-                        : null
-                    }
                   />
                   <DashboardThemeProvider
                     themeKey={workspaceSelected?.themeKey}
@@ -3650,18 +3614,6 @@ const DashboardStageInner = ({
                           >
                             {renderComponent(workspaceSelected)}
                           </div>
-                          {jobsPanelOpen && (popout || previewMode) ? (
-                            <div
-                              className="flex flex-col shrink-0 min-h-0"
-                              style={{ width: JOBS_PANEL_WIDTH }}
-                            >
-                              <JobsSidePanel
-                                view={jobsPanel}
-                                jobs={dashboardJobs}
-                                onClose={() => setJobsPanelOpen(false)}
-                              />
-                            </div>
-                          ) : null}
                         </div>
                         {/* Bots are on the Bots tab — the editor keeps the
                             room for the layout. */}

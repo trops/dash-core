@@ -13,44 +13,6 @@ import {
 import { ThemeContext } from "../../Context";
 import deepEqual from "deep-equal";
 
-/**
- * "Jobs · 1 running · 1 needs you" (DASH-166): opens and closes the Jobs
- * panel beside the dashboard; spins while a job runs, amber when one
- * needs you.
- */
-const JobsToggle = ({
-  text,
-  running = 0,
-  needs = 0,
-  open = false,
-  onToggle,
-}) => {
-  const status = useStatusTokens();
-  const icon = needs ? "circle-user" : running ? "circle-notch" : "list-check";
-  return (
-    <Button3
-      size="sm"
-      onClick={onToggle}
-      ariaLabel={open ? `${text} — close the jobs panel` : text}
-      title={text}
-    >
-      <span
-        className="inline-flex items-center gap-2"
-        data-testid="jobs-panel-toggle"
-      >
-        <FontAwesomeIcon
-          icon={icon}
-          spin={!needs && running > 0}
-          className={
-            needs ? status.warning.icon : running ? status.info.icon : undefined
-          }
-        />
-        {text}
-      </span>
-    </Button3>
-  );
-};
-
 export const DashboardHeader = ({
   workspace,
   preview,
@@ -79,9 +41,6 @@ export const DashboardHeader = ({
   // amber; otherwise the jobs being worked on, in grey (DASH-12).
   goalsAttention = 0,
   goalsWorking = 0,
-  // The Jobs panel's toggle (DASH-166, SidePanel mockup): { text: "Jobs ·
-  // 1 running · 1 needs you", running, needs, open, onToggle }, or null.
-  jobsToggle = null,
 }) => {
   const [workspaceSelected, setWorkspaceSelected] = useState(workspace);
   const { currentTheme } = useContext(ThemeContext);
@@ -181,7 +140,6 @@ export const DashboardHeader = ({
             )}
           </div>
           <div className="flex flex-row items-center gap-1">
-            {jobsToggle ? <JobsToggle {...jobsToggle} /> : null}
             {/* Dashboard Config gear is intentionally NOT rendered in
                 preview mode — wiring is a configuration concern, not a
                 viewer concern. The button only appears in edit mode
