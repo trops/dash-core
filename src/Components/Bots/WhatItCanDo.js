@@ -1,7 +1,30 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Button3, SectionLabel } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { canDoView } from "./canDoView";
+
+/** A team's settings ({ declared, values }), read once per team. */
+function useTeamValues(workspaceId) {
+  const [team, setTeam] = useState(null);
+  useEffect(() => {
+    setTeam(null);
+    const api =
+      typeof window !== "undefined" && window.mainApi
+        ? window.mainApi.bots
+        : null;
+    if (workspaceId == null || !api) return undefined;
+    const get = api.getTeamValues || api.getTeamSettings;
+    if (typeof get !== "function") return undefined;
+    let alive = true;
+    Promise.resolve(get(workspaceId))
+      .then((t) => alive && setTeam(t || null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [workspaceId]);
+  return team;
+}
 
 /**
  * WhatItCanDo — the "What it can do" section of a bot's connections panel
@@ -15,10 +38,12 @@ import { canDoView } from "./canDoView";
  * @param {object} bot
  * @param {() => void} [onEdit]  opens the bot's Settings
  */
-export const WhatItCanDo = ({ bot, onEdit = null }) => {
+export const WhatItCanDo = ({ bot, onEdit = null, team: given = null }) => {
   const { muted, strong, hairline, fieldBg } = useConfigTokens();
+  // Its team's settings, so its folders read as real folders (DASH-175).
+  const team = useTeamValues(given ? null : bot && bot.workspaceId);
   if (!bot) return null;
-  const v = canDoView(bot);
+  const v = canDoView(bot, { team: given || team });
 
   const chip = (text, key) => (
     <span

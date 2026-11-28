@@ -13,6 +13,8 @@ const { tempDir } = require("../testUtils/tempDir");
 const {
   createJobLog,
   cleanInput,
+  isSecretKey,
+  isSecretValue,
   resultText,
   MAX_CHECK_OUTPUT,
   MAX_RESULT,
@@ -246,5 +248,81 @@ describe("cleanInput / resultText", () => {
     );
     assert.equal(resultText({ ok: 1 }), '{"ok":1}');
     assert.equal(resultText(null), "");
+  });
+});
+
+describe("tool inputs: safe ones show, secrets don't (DASH-175)", () => {
+  it("keeps a ticket key, a JQL query, a path and a search", () => {
+    assert.deepEqual(
+      cleanInput({
+        cloudId: "7b4552a1-0fb9-4194-b92f-ded50fefa326",
+        issueIdOrKey: "DASH-137",
+        issueKey: "DASH-137",
+        jql: "project = DASH AND status = 'To Do'",
+        file_path: "src/Components/Jobs/JobBuildLog.js",
+        query: "live job view",
+        sha: "cbf2e30b4e1d3a7c9b2f0e6d8a1c5b7e9f3d2a10",
+        author: "John",
+      }),
+      {
+        cloudId: "7b4552a1-0fb9-4194-b92f-ded50fefa326",
+        issueIdOrKey: "DASH-137",
+        issueKey: "DASH-137",
+        jql: "project = DASH AND status = 'To Do'",
+        file_path: "src/Components/Jobs/JobBuildLog.js",
+        query: "live job view",
+        sha: "cbf2e30b4e1d3a7c9b2f0e6d8a1c5b7e9f3d2a10",
+        author: "John",
+      },
+    );
+  });
+
+  it("hides secret-looking keys", () => {
+    for (const k of [
+      "token",
+      "access_token",
+      "apiKey",
+      "api_key",
+      "key",
+      "privateKey",
+      "secret",
+      "client_secret",
+      "password",
+      "Authorization",
+      "cookie",
+      "credentials",
+    ]) {
+      assert.equal(isSecretKey(k), true, k);
+    }
+    for (const k of ["issueIdOrKey", "issueKey", "keys", "author", "jql"]) {
+      assert.equal(isSecretKey(k), false, k);
+    }
+  });
+
+  it("hides secret-looking values under any key", () => {
+    const out = cleanInput({
+      a: "ghp_abcdefghijklmnopqrstuvwxyz0123",
+      b: "Bearer abc.def.ghi-123456",
+      c: "sk-ant-abcdefghijklmnop",
+      d: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig",
+      e: "QWxhZGRpbjpvcGVuIHNlc2FtZQ9Xk2LmZ8PqR4tY7uV",
+      f: "DASH-137",
+    });
+    assert.deepEqual(out, {
+      a: "(hidden)",
+      b: "(hidden)",
+      c: "(hidden)",
+      d: "(hidden)",
+      e: "(hidden)",
+      f: "DASH-137",
+    });
+    assert.equal(
+      isSecretValue("src/Components/LeadWorkspace/BuildLogRows"),
+      false,
+    );
+    assert.equal(
+      isSecretValue("a sentence about the work, not a secret at all"),
+      false,
+    );
   });
 });

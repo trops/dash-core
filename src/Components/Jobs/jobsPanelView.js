@@ -57,3 +57,36 @@ export function toggleText(running, needs) {
 }
 
 export default jobsPanelView;
+
+/**
+ * The rail's Jobs panel (DASH-175): this dashboard's jobs, or every
+ * dashboard's. `open`: the jobs still going; `ended`: the latest, for
+ * RECENT; `needs`: needsYou()'s items. Its NEEDS YOU is only jobs' items.
+ * @returns {{ needs, running, queued, recent, toggleText, badge }}
+ */
+export function railJobsView({
+  open = [],
+  ended = [],
+  needs = [],
+  current = null,
+  scope = "here",
+} = {}) {
+  const here = scope === "here" && current != null ? String(current) : null;
+  const jobNeeds = (needs || []).filter((n) => n && n.job && n.job.id);
+  const shownNeeds = here
+    ? jobNeeds.filter((n) => n.dashboard === here)
+    : jobNeeds;
+  const inScope = (j) => !here || String(j.workspaceId) === here;
+  const seen = new Set();
+  const jobs = [...(open || []), ...(ended || [])].filter((j) => {
+    if (!j || seen.has(String(j.id)) || !inScope(j)) return false;
+    seen.add(String(j.id));
+    return true;
+  });
+  return {
+    ...jobsPanelView(jobs, shownNeeds),
+    // The rail's badge: jobs waiting on you anywhere.
+    badge: new Set(jobNeeds.map((n) => String(n.job.id))).size,
+    jobs,
+  };
+}

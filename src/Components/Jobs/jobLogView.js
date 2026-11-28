@@ -25,6 +25,7 @@ import {
   jobTimeline,
 } from "../Goals/jobTimeline";
 import { stepParts } from "./stepView";
+import { providerDisplayName } from "../../utils/toolNames";
 
 // A record's time is a number (ms); a run's or a step's an ISO string.
 const msOf = (v) =>
@@ -255,10 +256,81 @@ export function diffLines(input) {
   return out;
 }
 
-const FIRST_ARG = ["command", "query", "pattern", "url", "key", "issueIdOrKey"];
+// The inputs that say what a call is about, in the order they're looked for.
+const FIRST_ARG = [
+  "command",
+  "issueIdOrKey",
+  "issueKey",
+  "jql",
+  "cql",
+  "query",
+  "q",
+  "pattern",
+  "url",
+  "path",
+  "file_path",
+  "name",
+  "title",
+  "summary",
+  "id",
+];
+// Ids nobody reads: a cloud or site UUID.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SECRET_KEY_WORDS =
+  /(^|[^a-z])(token|secret|password|passwd|credentials?|auth|authorization|cookie|apikey|bearer)([^a-z]|$)/;
+const keyWords = (k) =>
+  String(k)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+
+/** A key that names a secret: token, api_key, … (not a ticket's key). */
+export function secretKey(k) {
+  const w = keyWords(k);
+  if (SECRET_KEY_WORDS.test(w)) return true;
+  if (w.trim() === "key") return true;
+  return /(^|[^a-z])(api|private|access|signing)[^a-z]+key([^a-z]|$)/.test(w);
+}
+
+/** A value that looks like a secret (or was hidden when it was kept). */
+export function secretValue(v) {
+  if (typeof v !== "string") return false;
+  const t = v.trim();
+  if (t === "(hidden)") return true;
+  if (/^(bearer|basic)\s+\S{8,}$/i.test(t)) return true;
+  if (
+    /^(gh[pousr]_|github_pat_|sk-|sk_live_|xox[abprs]-|AKIA|glpat-|npm_)[A-Za-z0-9_-]{8,}/.test(
+      t,
+    )
+  )
+    return true;
+  if (/^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\./.test(t)) return true;
+  if (t.length >= 32 && /^[A-Za-z0-9+/=_-]+$/.test(t)) {
+    if (t.includes("/") && !/[+=]/.test(t)) return false;
+    return /[a-z]/.test(t) && /[A-Z]/.test(t) && /[0-9]/.test(t);
+  }
+  return false;
+}
+
+/**
+ * What a call is about, from its safe inputs (DASH-175): "DASH-137", a
+ * JQL query, a path; never a secret, never a UUID. Clipped to `max`.
+ */
+export function inputSummary(input, max = 80) {
+  if (!input || typeof input !== "object") return "";
+  const ok = (k, v) =>
+    (typeof v === "string" || typeof v === "number") &&
+    String(v).trim() &&
+    !secretKey(k) &&
+    !secretValue(String(v)) &&
+    !UUID.test(String(v).trim());
+  const k =
+    FIRST_ARG.find((x) => ok(x, input[x])) ||
+    Object.keys(input).find((x) => ok(x, input[x]));
+  return k ? short(firstLine(String(input[k])), max) : "";
+}
 
 /** A tool call in words: "Read CLAUDE.md", "$ npm run ci", "Jira › get…". */
-export function toolLine(name, input) {
+export function toolLine(name, input, { providers = null } = {}) {
   const { server, tool } = toolParts(name);
   const i = input && typeof input === "object" ? input : {};
   const p = pathOf(i);
@@ -272,15 +344,11 @@ export function toolLine(name, input) {
       return `Searched for ${short(i.pattern || "", 80)}${p ? ` in ${p}` : ""}`;
     if (tool === "Glob") return `Looked for ${short(i.pattern || "files", 80)}`;
   }
-  const arg = FIRST_ARG.map((k) => i[k]).find(
-    (v) => typeof v === "string" && v.trim(),
-  );
-  const any =
-    arg ||
-    Object.values(i).find((v) => typeof v === "string" && v.trim()) ||
-    "";
-  const label = server ? `${server} › ${tool}` : String(tool || "A tool");
-  return `${label}${any ? ` ${short(firstLine(any), 80)}` : ""}`;
+  const any = inputSummary(i, 80);
+  const label = server
+    ? `${providerDisplayName(server, providers)} › ${tool}`
+    : String(tool || "A tool");
+  return `${label}${any ? ` ${any}` : ""}`;
 }
 
 const ROLE_WORDS = {

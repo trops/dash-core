@@ -226,7 +226,9 @@ describe("a self-test's words (DASH-123)", () => {
     );
     const now = Date.parse(T) + 7 * 60000;
     const line = startLineText(test, now);
-    expect(line).toMatch(/^Self-test started by you · .+ · running 7 min$/);
+    // Its running time is the header's alone (DASH-175).
+    expect(line).toMatch(/^Self-test started by you · [^·]+$/);
+    expect(line).not.toMatch(/running/);
     expect(
       startLineText(
         {

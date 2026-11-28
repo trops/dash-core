@@ -133,7 +133,15 @@ const JobLine = ({ job, approvals, now }) => {
  * @param {object[]} jobs   this dashboard's jobs (for the needs' titles)
  * @param {() => void} onClose
  */
-export const JobsSidePanel = ({ view, jobs = [], onClose = null }) => {
+export const JobsSidePanel = ({
+  view,
+  jobs = [],
+  onClose = null,
+  // The rail's panel (DASH-175): "This dashboard / All", under the title.
+  toolbar = null,
+  emptyText = "No jobs on this dashboard yet. When you ask its team lead for something, its job shows here.",
+  bordered = true,
+}) => {
   const { muted, strong, hairline } = useConfigTokens();
   const status = useStatusTokens();
   const { approvals } = useApprovals();
@@ -153,7 +161,9 @@ export const JobsSidePanel = ({ view, jobs = [], onClose = null }) => {
   return (
     <aside
       aria-label="Jobs"
-      className={`flex flex-col gap-4 h-full min-h-0 overflow-y-auto p-4 border-l ${hairline}`}
+      className={`flex flex-col gap-4 h-full min-h-0 overflow-y-auto p-4 ${
+        bordered ? `border-l ${hairline}` : ""
+      }`}
       data-testid="jobs-side-panel"
     >
       <div className="flex flex-row items-center gap-2">
@@ -172,6 +182,7 @@ export const JobsSidePanel = ({ view, jobs = [], onClose = null }) => {
           </button>
         ) : null}
       </div>
+      {toolbar}
 
       {view.needs.length ? (
         <section
@@ -217,8 +228,7 @@ export const JobsSidePanel = ({ view, jobs = [], onClose = null }) => {
 
       {nothing ? (
         <span className={`text-sm ${muted}`} data-testid="jobs-panel-empty">
-          No jobs on this dashboard yet. When you ask its team lead for
-          something, its job shows here.
+          {emptyText}
         </span>
       ) : null}
     </aside>

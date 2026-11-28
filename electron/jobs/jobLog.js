@@ -46,26 +46,93 @@ const MAX_TOLD = 32 * 1024;
 const MAX_TEXT = 8 * 1024;
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
-const SECRET_KEY = /key|token|secret|password|passwd|credential|auth|cookie/i;
+// A key's words: "issueIdOrKey" → issue id or key, "api_key" → api key.
+const keyWords = (k) =>
+  String(k)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+const SECRET_WORDS = new Set([
+  "token",
+  "secret",
+  "password",
+  "passwd",
+  "pwd",
+  "passphrase",
+  "credential",
+  "credentials",
+  "auth",
+  "authorization",
+  "cookie",
+  "cookies",
+  "apikey",
+  "bearer",
+  "session",
+  "sessionid",
+  "jwt",
+  "otp",
+]);
+// "key" is a secret's name only as "key", "api key", "private key", …: a
+// ticket key ("issueIdOrKey", "issueKey") is what the call is about.
+const KEY_BEFORE = new Set(["api", "private", "access", "secret", "signing"]);
+
+/** A key that names a secret (DASH-175): token, password, api_key, … */
+function isSecretKey(k) {
+  const w = keyWords(k);
+  if (w.some((x) => SECRET_WORDS.has(x))) return true;
+  if (w.length === 1 && w[0] === "key") return true;
+  return w.some((x, i) => x === "key" && i > 0 && KEY_BEFORE.has(w[i - 1]));
+}
+
+/**
+ * A value that looks like a secret, whatever its key (DASH-175): a known
+ * token shape ("ghp_…", "sk-…", "xoxb-…", "Bearer …", a JWT) or a long
+ * unbroken blob of mixed letters and digits. A path, a sentence, a JQL
+ * query or a git sha isn't one.
+ */
+function isSecretValue(v) {
+  if (typeof v !== "string") return false;
+  const t = v.trim();
+  if (/^(bearer|basic)\s+\S{8,}$/i.test(t)) return true;
+  if (
+    /^(gh[pousr]_|github_pat_|sk-|sk_live_|rk_live_|xox[abprs]-|AKIA|ASIA|glpat-|npm_)[A-Za-z0-9_-]{8,}/.test(
+      t,
+    )
+  )
+    return true;
+  if (/^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\./.test(t)) return true;
+  if (t.length >= 32 && /^[A-Za-z0-9+/=_-]+$/.test(t)) {
+    // A path ("src/Components/…") has slashes and no digits run together.
+    if (t.includes("/") && !/[+=]/.test(t)) return false;
+    return /[a-z]/.test(t) && /[A-Z]/.test(t) && /[0-9]/.test(t);
+  }
+  return false;
+}
 
 const clip = (s, n) => {
   const t = typeof s === "string" ? s : s == null ? "" : String(s);
   return t.length > n ? `${t.slice(0, n)}…` : t;
 };
 
-/** A tool's input as kept: secrets hidden, long strings clipped. */
+/**
+ * A tool's input as kept: secrets hidden (a secret's key, or a value that
+ * looks like one), long strings clipped. The rest shows: a ticket key, a
+ * JQL query, a file path (DASH-175).
+ */
 function cleanInput(input) {
   let v = input;
   if (typeof v === "string") {
     try {
       v = JSON.parse(v);
     } catch (_e) {
-      return clip(v, MAX_INPUT_STRING);
+      return isSecretValue(v) ? "(hidden)" : clip(v, MAX_INPUT_STRING);
     }
   }
   const seen = new WeakSet();
   const walk = (x, depth) => {
     if (x === null || typeof x !== "object") {
+      if (isSecretValue(x)) return "(hidden)";
       return typeof x === "string" ? clip(x, MAX_INPUT_STRING) : x;
     }
     if (seen.has(x) || depth > 5) return "…";
@@ -73,7 +140,7 @@ function cleanInput(input) {
     if (Array.isArray(x)) return x.slice(0, 50).map((y) => walk(y, depth + 1));
     const out = {};
     for (const [k, y] of Object.entries(x).slice(0, 40)) {
-      out[k] = SECRET_KEY.test(k) ? "(hidden)" : walk(y, depth + 1);
+      out[k] = isSecretKey(k) ? "(hidden)" : walk(y, depth + 1);
     }
     return out;
   };
@@ -360,6 +427,8 @@ function createJobLog({
 module.exports = {
   createJobLog,
   cleanInput,
+  isSecretKey,
+  isSecretValue,
   resultText,
   MAX_LOG_BYTES,
   MAX_CHECK_OUTPUT,

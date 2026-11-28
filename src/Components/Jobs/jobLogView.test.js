@@ -3,7 +3,9 @@
  * every check of the try with its state, a step's log as feed lines, the
  * job's steps as rows with the bots to come, and its top line.
  */
+import { providerDisplayName } from "../../utils/toolNames";
 import {
+  inputSummary,
   checkList,
   diffLines,
   feedLines,
@@ -529,5 +531,64 @@ describe("reviewLines (DASH-168)", () => {
       "Read a.js",
     ]);
     expect(reviewLines(lines.slice(0, 1))).toEqual([]);
+  });
+});
+
+describe("tool calls show safe inputs and a readable provider (DASH-175)", () => {
+  it("shows the ticket key, not (hidden), with the provider's name", () => {
+    expect(
+      toolLine("mcp__claude_ai_Atlassian_MCP__getJiraIssue", {
+        cloudId: "7b4552a1-0fb9-4194-b92f-ded50fefa326",
+        issueIdOrKey: "DASH-137",
+      }),
+    ).toBe("Atlassian MCP › getJiraIssue DASH-137");
+    expect(
+      toolLine("mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql", {
+        cloudId: "7b4552a1-0fb9-4194-b92f-ded50fefa326",
+        jql: "project = DASH AND status = 'To Do'",
+      }),
+    ).toBe(
+      "Atlassian MCP › searchJiraIssuesUsingJql project = DASH AND status = 'To Do'",
+    );
+  });
+
+  it("summarises safe inputs, clipped, and never a secret", () => {
+    expect(inputSummary({ path: "src/a.js" })).toBe("src/a.js");
+    expect(inputSummary({ query: "x".repeat(200) })).toHaveLength(80);
+    expect(inputSummary({ token: "abc", api_key: "k", key: "k" })).toBe("");
+    expect(
+      inputSummary({ a: "ghp_abcdefghijklmnopqrstuvwxyz0123", b: "ok" }),
+    ).toBe("ok");
+    expect(inputSummary({ issueIdOrKey: "(hidden)", owner: "trops" })).toBe(
+      "trops",
+    );
+    expect(
+      toolLine("mcp__x__auth", {
+        password: "hunter2",
+        authorization: "Bearer abcdefghijk",
+      }),
+    ).toBe("x › auth");
+  });
+
+  it("names a provider: its known name, else the key made readable", () => {
+    expect(providerDisplayName("claude_ai_Atlassian_MCP")).toBe(
+      "Atlassian MCP",
+    );
+    expect(providerDisplayName("claude_ai_Google_Calendar")).toBe(
+      "Google Calendar",
+    );
+    expect(providerDisplayName("bot-mcp")).toBe("bot-mcp");
+    expect(
+      providerDisplayName("claude_ai_Atlassian_MCP", {
+        claude_ai_Atlassian_MCP: "Atlassian",
+      }),
+    ).toBe("Atlassian");
+    expect(
+      toolLine(
+        "mcp__jira__getJiraIssue",
+        { issueIdOrKey: "DASH-1" },
+        { providers: { jira: "Jira Cloud" } },
+      ),
+    ).toBe("Jira Cloud › getJiraIssue DASH-1");
   });
 });

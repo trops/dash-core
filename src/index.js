@@ -37,6 +37,8 @@ export * from "./Components/Workspace";
 export * from "./Components/AiAssistant";
 export * from "./Components/MarkdownForm";
 export * from "./Components/Bots";
+// The jobs quick panel for the app's right rail (DASH-175).
+export { JobsRailPanel } from "./Components/Jobs/JobsRailPanel";
 export * from "./Components/LeadWorkspace";
 
 // --- Utils ---
