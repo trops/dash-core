@@ -7,6 +7,7 @@
  */
 import { approvalText } from "../DashTeamApprovals";
 import { errorNextSteps, readableError } from "../botConversation";
+import { jobTitleText, jobsNeedingYou } from "../../Jobs/jobText";
 
 // A failure older than this isn't news any more.
 const FAILURE_DAYS = 7;
@@ -85,10 +86,15 @@ function placeOf(bot, { leads, dashboards }) {
  * @param {number} p.now
  * @param {number} p.seenAt        when the user last looked (for NEW)
  * @param {Function} [p.jobOfBot]  botId → the open job it works in
- *   (DASH-170): an approval names it, `job: { id, number }`
- * @returns {object[]} items: { id, kind: "approval" | "failed" | "plan" |
- *   "test" | "botform",
- *   at, who, where, title, text, convo?, isNew, open, … }
+ *   (DASH-170): an approval names it, `job: { id, number, stepId }`
+ * @param {object[]} [p.jobs]      listJobs() (DASH-166): every job that
+ *   waits on you (jobsNeedingYou: a check waiting for your look, a
+ *   question, a paused bot) is an item of its own, `kind: "job"`, unless
+ *   an approval already names that job
+ * @returns {object[]} items: { id, kind: "approval" | "job" | "failed" |
+ *   "plan" | "test" | "botform",
+ *   at, who, where, dashboard, title, text, convo?, isNew, open, … } —
+ *   `dashboard`: the dashboard's id it's on, or null
  */
 export function needsYou({
   approvals = [],
@@ -102,10 +108,13 @@ export function needsYou({
   now = Date.now(),
   seenAt = 0,
   jobOfBot = null,
+  jobs = [],
 } = {}) {
   const byId = new Map((bots || []).map((b) => [String(b.id), b]));
   const here = current == null ? null : String(current);
   const items = [];
+  // Jobs an approval already names (its card is the job's).
+  const asked = new Set();
   const tagged = (place) =>
     place.dashboard && place.dashboard !== here ? place.name : "";
 
@@ -115,9 +124,29 @@ export function needsYou({
     const name = (bot && bot.name) || "A bot";
     const place = placeOf(bot, { leads, dashboards });
     const job = typeof jobOfBot === "function" ? jobOfBot(req.botId) : null;
+    if (job && job.id) asked.add(String(job.id));
+    // The step of the job it asks from: #N opens there.
+    const step =
+      job &&
+      (job.steps || []).find(
+        (s) =>
+          String(s.botId) === String(req.botId) &&
+          ["running", "checking", "needs-you"].includes(s.status),
+      );
     items.push({
       id: `approval:${a.id}`,
-      job: job && job.number ? { id: job.id, number: job.number } : null,
+      job:
+        job && job.id
+          ? {
+              id: job.id,
+              number: job.number || null,
+              stepId: step ? step.id : null,
+            }
+          : null,
+      dashboard:
+        job && job.workspaceId != null
+          ? String(job.workspaceId)
+          : place.dashboard,
       kind: "approval",
       approvalId: a.id,
       request: req,
@@ -129,6 +158,32 @@ export function needsYou({
       title: approvalText(req, name).replace(/\.$/, ""),
       text: req.reason ? String(req.reason) : "It waits for your answer.",
       open: place.open,
+    });
+  }
+
+  // Jobs that wait on you (DASH-166): the same list the Jobs panel and the
+  // Jobs tab count, so every "needs you" matches and opens #N at its step.
+  for (const { job, step, text } of jobsNeedingYou(jobs, approvals)) {
+    if (asked.has(String(job.id))) continue;
+    const dashboard = job.workspaceId == null ? null : String(job.workspaceId);
+    const name = dashboard
+      ? (dashboards && dashboards[dashboard]) || job.dashboardName || ""
+      : "";
+    const who = step.botName || "A bot";
+    items.push({
+      id: `job:${job.id}:${step.id}`,
+      kind: "job",
+      job: { id: job.id, number: job.number || null, stepId: step.id },
+      jobId: job.id,
+      stepId: step.id,
+      botId: step.botId,
+      dashboard,
+      at: ms(job.updatedAt) || ms(job.createdAt) || now,
+      who: name ? `${who} · ${name}` : who,
+      where: dashboard && dashboard !== here ? name : "",
+      title: text,
+      text: jobTitleText(job) || "It waits for you.",
+      open: { jobId: job.id, stepId: step.id },
     });
   }
 
@@ -156,6 +211,7 @@ export function needsYou({
     items.push({
       id: `failed:${bot.id}:${at}`,
       kind: "failed",
+      dashboard: place.dashboard,
       botId: bot.id,
       at,
       who: place.name ? `${bot.name} · ${place.name}` : bot.name,
@@ -185,6 +241,7 @@ export function needsYou({
     items.push({
       id: `plan:${r.id}`,
       kind: "plan",
+      dashboard,
       at,
       who: lead
         ? `Planner · Dash team, for ${leadName}`
@@ -220,6 +277,7 @@ export function needsYou({
       items.push({
         id: `test:${r.id}`,
         kind: "test",
+        dashboard,
         at,
         who: lead ? `Dash team, for ${leadName}` : "Dash team",
         where:
@@ -236,6 +294,7 @@ export function needsYou({
       items.push({
         id: `botform:${r.id}`,
         kind: "botform",
+        dashboard,
         at,
         who: "New bot",
         where:
@@ -253,6 +312,19 @@ export function needsYou({
   return items
     .map((it) => ({ ...it, isNew: !!seenAt && it.at > seenAt }))
     .sort((a, b) => b.at - a.at);
+}
+
+/**
+ * What needs you in one dashboard's jobs (DASH-166): the items of
+ * needsYou() that name a job on it — the Jobs panel's NEEDS YOU, and the
+ * count on its toggle and the Jobs tab.
+ */
+export function jobNeedsHere(items, workspaceId) {
+  if (workspaceId == null) return [];
+  const id = String(workspaceId);
+  return (items || []).filter(
+    (it) => it && it.job && it.job.id && it.dashboard === id,
+  );
 }
 
 export default needsYou;

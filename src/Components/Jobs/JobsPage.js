@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Button3,
@@ -173,7 +173,7 @@ const NeedsYouHeader = ({ text, onGo }) => {
  * "Bot 6 of 9 · running for 12m 40s" (DASH-168): the job's top line, like
  * the Build log's, counting on each second while it runs.
  */
-const JobLogHead = ({ job, now, ahead }) => {
+export const JobLogHead = ({ job, now, ahead }) => {
   const { muted, strong, tone } = useLogTones();
   const head = jobLogHead(job, { now, ahead });
   if (!head.lead) return null;
@@ -189,8 +189,15 @@ const JobLogHead = ({ job, now, ahead }) => {
   );
 };
 
-/** A job's detail: who started it, each step, Stop and Delete. */
-export const JobDetail = ({ job: listed, dashboardName = null }) => {
+/**
+ * A job's detail: who started it, each step, Stop and Delete. `goTo`:
+ * { stepId, nonce } — scroll to that step once it shows (DASH-166).
+ */
+export const JobDetail = ({
+  job: listed,
+  dashboardName = null,
+  goTo = null,
+}) => {
   const { muted, strong } = useConfigTokens();
   // The list's copy has no step summaries; this one does.
   const { job: full } = useJob(listed && listed.id);
@@ -210,6 +217,16 @@ export const JobDetail = ({ job: listed, dashboardName = null }) => {
   // read live, says which check and how many tries.
   const failing = failureStep(job);
   const { goal: failingGoal } = useGoal((failing && failing.goalId) || null);
+  // Opened at a step (a "needs you" anywhere): there, once it's drawn.
+  const goneTo = useRef(null);
+  const stepCount = ((job && job.steps) || []).length;
+  useEffect(() => {
+    if (!goTo || !goTo.stepId || goneTo.current === goTo.nonce) return;
+    if (!((job && job.steps) || []).some((s) => s.id === goTo.stepId)) return;
+    goneTo.current = goTo.nonce;
+    goToStep({ id: goTo.stepId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo && goTo.stepId, goTo && goTo.nonce, stepCount]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -380,7 +397,8 @@ const FILTERS = [
  * done. Filters: status and dashboard. A row opens its timeline beside the
  * list. `workspaceId`: one dashboard's jobs only (its Jobs tab).
  *
- * @param {object} jobLink  { jobId, nonce } — open on that job.
+ * @param {object} jobLink  { jobId, stepId?, nonce } — open on that job,
+ *   at that step (DASH-166).
  */
 export const JobsPage = ({
   workspaces = [],
@@ -518,6 +536,11 @@ export const JobsPage = ({
           <JobDetail
             key={shown.id}
             job={shown}
+            goTo={
+              jobLink && jobLink.jobId === shown.id && jobLink.stepId
+                ? { stepId: jobLink.stepId, nonce: jobLink.nonce }
+                : null
+            }
             dashboardName={
               workspaceId == null ? nameOf(shown.workspaceId) : null
             }

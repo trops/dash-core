@@ -651,6 +651,69 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
 }
 
 /**
+ * The job's rows folded for the Jobs panel (DASH-166, SidePanel mockup):
+ * bots done in a row fold to one line — "Ticket Bot, Triage, Workspace
+ * Bot, Planner" with their time together — and the bots still to come to
+ * one, "PR Bot, Merge Bot, Reporter · next". The rest stay as they are
+ * (the working bot open, with its feed and checks).
+ */
+export function compactRows(rows) {
+  const out = [];
+  let done = [];
+  const flush = () => {
+    if (done.length === 1) out.push(done[0]);
+    else if (done.length > 1) {
+      let ms = 0;
+      for (const r of done) {
+        const a = msOf(r.step.startedAt);
+        const b = msOf(r.step.endedAt);
+        if (Number.isFinite(a) && Number.isFinite(b) && b >= a) ms += b - a;
+      }
+      out.push({
+        id: `done-${done[0].id}`,
+        folded: true,
+        label: done.map((r) => r.label).join(", "),
+        who: "bots",
+        state: "done",
+        side: ms ? logDuration(ms) : "",
+        sub: "",
+        activity: [],
+        tries: [],
+      });
+    }
+    done = [];
+  };
+  const ahead = [];
+  for (const r of rows || []) {
+    if (r.ahead) {
+      ahead.push(r);
+      continue;
+    }
+    if (r.step && r.state === "done") {
+      done.push(r);
+      continue;
+    }
+    flush();
+    out.push(r);
+  }
+  flush();
+  if (ahead.length) {
+    out.push({
+      id: "ahead",
+      ahead: true,
+      label: ahead.map((r) => r.label).join(", "),
+      who: "bots",
+      state: "next",
+      side: "next",
+      sub: "",
+      activity: [],
+      tries: [],
+    });
+  }
+  return out;
+}
+
+/**
  * The job's top line (DASH-168): "Bot 6 of 9 · running for 12m 40s",
  * "Try 2 · Bot 1 of 9 · …", "Done · 9 bots in 18m". tone: "running" |
  * "ok" | "bad" | "warn" | "".

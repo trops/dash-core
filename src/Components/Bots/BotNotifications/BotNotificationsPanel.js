@@ -11,20 +11,13 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { WorkspaceContext } from "../../../Context/WorkspaceContext";
-import { useBotContacts } from "../useBotContacts";
-import { useTeamLeads } from "../../AiAssistant/components/RecipientPicker";
 import { BotAvatar } from "../BotAvatar";
 import { ApprovalPreview } from "../ApprovalPreview";
-import { needsYou, whenText } from "./needsYou";
+import { whenText } from "./needsYou";
+import { useNeedsYou } from "./useNeedsYou";
 import { dropBotForm, reopenBotForm } from "../botFormDrafts";
 import { activityLog } from "./activityLog";
-import { useJobs } from "../../../hooks/useJobs";
-import {
-  jobIndex,
-  jobNumberText,
-  openJob,
-  openJobOfBot,
-} from "../../Jobs/jobText";
+import { jobIndex, jobNumberText, openJob } from "../../Jobs/jobText";
 import {
   canDismiss,
   isDismissed,
@@ -58,7 +51,7 @@ const JobNumberLink = ({ job, className = "" }) =>
       type="button"
       data-testid="job-number-link"
       aria-label={`Open job ${jobNumberText(job)}`}
-      onClick={() => openJob(job.id)}
+      onClick={() => openJob(job.id, job.stepId)}
       className={`font-mono ${className}`}
     >
       {jobNumberText(job)}
@@ -136,48 +129,15 @@ function useRecentRuns() {
   return runs;
 }
 
-/** The Dash team's bots (for their approvals' names) — read once. */
-function useDashTeam() {
-  const [team, setTeam] = useState(EMPTY);
-  useEffect(() => {
-    const b = botsApi();
-    if (!b || !b.listDashTeam) return undefined;
-    let alive = true;
-    Promise.resolve(b.listDashTeam())
-      .then((l) => alive && setTeam(Array.isArray(l) ? l : EMPTY))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return team;
-}
-
-/** Recent's conversations, kept current (plans waiting for a yes). */
-function useRecents() {
-  const [entries, setEntries] = useState(EMPTY);
-  useEffect(() => {
-    const b = botsApi();
-    if (!b || !b.listCreateRecent) return undefined;
-    let alive = true;
-    const load = () =>
-      Promise.resolve(b.listCreateRecent())
-        .then((l) => alive && setEntries(Array.isArray(l) ? l : EMPTY))
-        .catch(() => {});
-    load();
-    const id = b.onCreateRecent ? b.onCreateRecent(load) : null;
-    return () => {
-      alive = false;
-      if (id != null && b.removeListener) b.removeListener(id);
-    };
-  }, []);
-  return entries;
-}
-
-/** Open a conversation ({ key, recentId? }) or, for a lone bot, its page. */
+/**
+ * Open a conversation ({ key, recentId? }), a job at its step ({ jobId,
+ * stepId }, DASH-166) or, for a lone bot, its page.
+ */
 function openPlace(open) {
   if (!open || typeof window === "undefined") return;
-  if (open.key) {
+  if (open.jobId) {
+    openJob(open.jobId, open.stepId || null);
+  } else if (open.key) {
     window.dispatchEvent(
       new CustomEvent("dash:open-workspace", {
         detail: {
@@ -235,14 +195,7 @@ export const BotNotificationsPanel = ({
   const statusTokens = useStatusTokens();
   const { workspaceData = null, workspaces = EMPTY } =
     useContext(WorkspaceContext) || {};
-  const contacts = useBotContacts();
-  const dashTeam = useDashTeam();
-  const { leads } = useTeamLeads(true);
-  const recents = useRecents();
   const runs = useRecentRuns();
-  // Every dashboard's recent jobs (DASH-170): what each entry was part of.
-  const { jobs: recentJobs } = useJobs(null, { limit: 200 });
-  const jobsBy = useMemo(() => jobIndex(recentJobs), [recentJobs]);
   const [scope, setScope] = useState("here");
   // What's been answered here, for a moment, until the lists catch up.
   const [answered, setAnswered] = useState({});
@@ -284,39 +237,22 @@ export const BotNotificationsPanel = ({
     }
     return out;
   }, [workspaces]);
-  const bots = useMemo(
-    () => [
-      ...(contacts.bots || []),
-      ...dashTeam.map((b) => ({ ...b, dashTeam: true })),
-    ],
-    [contacts.bots, dashTeam],
-  );
+  // One source with the Jobs panel (DASH-166).
+  const {
+    needs: allNeeds,
+    contacts,
+    bots,
+    leads,
+    recentJobs,
+  } = useNeedsYou({
+    current,
+    dashboards,
+    seenAt,
+  });
+  const jobsBy = useMemo(() => jobIndex(recentJobs), [recentJobs]);
   const needs = useMemo(
-    () =>
-      needsYou({
-        approvals: contacts.approvals,
-        bots,
-        lastRuns: contacts.lastRuns,
-        running: contacts.running,
-        recents,
-        leads,
-        dashboards,
-        current,
-        seenAt,
-        jobOfBot: (botId) => openJobOfBot(recentJobs, botId),
-      }).filter((n) => !answered[n.id] && !isDismissed(n, dismissed)),
-    [
-      recentJobs,
-      contacts,
-      bots,
-      recents,
-      leads,
-      dashboards,
-      current,
-      seenAt,
-      answered,
-      dismissed,
-    ],
+    () => allNeeds.filter((n) => !answered[n.id] && !isDismissed(n, dismissed)),
+    [allNeeds, answered, dismissed],
   );
   const log = useMemo(
     () =>
@@ -762,6 +698,18 @@ export const BotNotificationsPanel = ({
                       onClick={() => act(n, () => botsApi().run(n.botId))}
                     />
                   )
+                ) : n.kind === "job" ? (
+                  // A job waiting on you (DASH-166): its step on the Jobs
+                  // page, where it's answered.
+                  <Button
+                    size="sm"
+                    title={
+                      jobNumberText(n.job)
+                        ? `Open job ${jobNumberText(n.job)}`
+                        : "Open the job"
+                    }
+                    onClick={() => openPlace(n.open)}
+                  />
                 ) : n.kind === "test" ? (
                   // Its test is in the conversation's panel (TST-003).
                   <Button
@@ -790,7 +738,10 @@ export const BotNotificationsPanel = ({
                   />
                 )}
                 <span className="flex-1" />
-                {n.kind !== "plan" && n.kind !== "test" && n.open ? (
+                {n.kind !== "plan" &&
+                n.kind !== "test" &&
+                n.kind !== "job" &&
+                n.open ? (
                   <button
                     type="button"
                     onClick={() => openPlace(n.open)}

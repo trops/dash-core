@@ -22,6 +22,7 @@ import { handoffCard, stepParts } from "./stepView";
 import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
 import { ActivityFeed, CheckList } from "./JobLog";
 import {
+  compactRows,
   feedLines,
   feedNow,
   jobLogRows,
@@ -33,11 +34,25 @@ import { whyText } from "./jobText";
 /** The DOM id of a step, for the header's link to it. */
 export const stepAnchor = (step) => `job-step-${step.id}`;
 
+// The Jobs panel's feed: its newest lines (Show everything has the rest).
+const COMPACT_LINES = 4;
+
 /**
  * A step's body, opened: its activity, what it said, its handoff, its
  * checks, what it needs from you, and what can be done about it.
+ * `compact` (the Jobs panel, DASH-166): its newest activity and its checks
+ * only — the rest is on the Jobs page.
  */
-const StepBody = ({ job, step, approvals, now, live, events, cut }) => {
+const StepBody = ({
+  job,
+  step,
+  approvals,
+  now,
+  live,
+  events,
+  cut,
+  compact = false,
+}) => {
   const { muted } = useLogTones();
   // Its checks job, read live (goals:changed), and again whenever the
   // job's step moves — so a step that starts waiting shows its action.
@@ -62,6 +77,31 @@ const StepBody = ({ job, step, approvals, now, live, events, cut }) => {
     ? lines.filter((l) => !["check", "check-end"].includes(l.kind))
     : lines;
   const why = whyText(step.why, job);
+  if (compact) {
+    return (
+      <div className="flex flex-col gap-2" data-testid="job-step-body">
+        {!checking ? (
+          <ActivityFeed
+            lines={workLines}
+            cut={cut}
+            live={live}
+            who={step.botName}
+            recent={COMPACT_LINES}
+          />
+        ) : null}
+        {goal ? (
+          <CheckList goal={goal} lines={lines} now={now} live={live} />
+        ) : null}
+        {step.status === "failed" && step.refusal ? (
+          <BlockedCard
+            refusal={step.refusal}
+            botId={step.botId}
+            botName={step.botName}
+          />
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2" data-testid="job-step-body">
       {why ? (
@@ -215,7 +255,16 @@ const SaidLine = ({ step, prose }) => {
 };
 
 /** One step of the job: its row, and its body when open. */
-const JobLogStep = ({ job, row, first, approvals, now, opened, onToggle }) => {
+const JobLogStep = ({
+  job,
+  row,
+  first,
+  approvals,
+  now,
+  opened,
+  onToggle,
+  compact = false,
+}) => {
   const step = row.step;
   const going = ["running", "checking"].includes(step.status);
   // A step waiting on you stays open: its card is what you act on.
@@ -249,7 +298,8 @@ const JobLogStep = ({ job, row, first, approvals, now, opened, onToggle }) => {
       onToggle={onToggle}
       open={step.status === "needs-you"}
       testId="job-step"
-      id={stepAnchor(step)}
+      // The Jobs page's anchor; the panel's copy has none of its own.
+      id={compact ? undefined : stepAnchor(step)}
     >
       {body ? (
         <StepBody
@@ -260,6 +310,7 @@ const JobLogStep = ({ job, row, first, approvals, now, opened, onToggle }) => {
           live={going}
           events={events}
           cut={cut}
+          compact={compact}
         />
       ) : (
         // Folded: something to open (its log is read when it opens).
@@ -270,7 +321,7 @@ const JobLogStep = ({ job, row, first, approvals, now, opened, onToggle }) => {
 };
 
 /** A list of steps as one Build log card. */
-const StepsCard = ({ job, rows, approvals, now, testId }) => {
+const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
   const { hairline } = useLogTones();
   const [opened, setOpened] = useState(() => new Set());
   const toggle = (id) =>
@@ -296,9 +347,15 @@ const StepsCard = ({ job, rows, approvals, now, testId }) => {
             now={now}
             opened={opened.has(r.id)}
             onToggle={() => toggle(r.id)}
+            compact={compact}
           />
         ) : (
-          <BuildLogRow key={r.id} row={r} first={!i} testId="job-step-ahead" />
+          <BuildLogRow
+            key={r.id}
+            row={r}
+            first={!i}
+            testId={r.folded ? "job-steps-folded" : "job-step-ahead"}
+          />
         ),
       )}
     </div>
@@ -363,12 +420,22 @@ const EarlierTry = ({ job, t, now }) => {
 
 /**
  * The job's bots, like the Build log: earlier tries folded, then this
- * try's steps, then the bots still to come (`ahead`).
+ * try's steps, then the bots still to come (`ahead`). `compact` (the Jobs
+ * panel on a dashboard, DASH-166): bots done in a row fold to one line,
+ * the bots to come to another, the working one shows its newest activity
+ * and its checks; earlier tries are on the Jobs page.
  */
-export const JobBuildLog = ({ job, approvals = [], now, ahead = [] }) => {
+export const JobBuildLog = ({
+  job,
+  approvals = [],
+  now,
+  ahead = [],
+  compact = false,
+}) => {
   const { muted } = useLogTones();
-  const rows = jobLogRows(job, { now, ahead });
-  const tries = job.tries || [];
+  const all = jobLogRows(job, { now, ahead });
+  const rows = compact ? compactRows(all) : all;
+  const tries = compact ? [] : job.tries || [];
   return (
     <div className="flex flex-col gap-3" data-testid="job-build-log">
       {tries.map((t) => (
@@ -395,6 +462,7 @@ export const JobBuildLog = ({ job, approvals = [], now, ahead = [] }) => {
           approvals={approvals}
           now={now}
           testId="job-steps"
+          compact={compact}
         />
       ) : null}
     </div>
