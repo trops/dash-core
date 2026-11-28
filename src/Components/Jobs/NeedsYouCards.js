@@ -38,7 +38,7 @@ import { whenText } from "../Issues/issueText";
 import { ApprovalPreview } from "../Bots/ApprovalPreview";
 import { approvalText } from "../Bots/DashTeamApprovals";
 import { jobBot, jobTimeline } from "../Goals/jobTimeline";
-import { jobTitleText, refusalSectionText } from "./jobText";
+import { jobNumberText, jobTitleText, refusalSectionText } from "./jobText";
 import { useGoal } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { JobChecksWindow } from "./JobChecksWindow";
@@ -752,9 +752,11 @@ const JobNeedsYouCard = ({ job, step, approvals, withApprovals }) => {
   return (
     <div className="flex flex-col gap-1" data-testid="needs-you-job">
       <span className="flex flex-row flex-wrap items-center gap-2 text-xs">
-        <span
-          className={muted}
-        >{`${jobTitleText(job)} · ${step.botName}`}</span>
+        <span className={muted} data-testid="needs-you-job-line">
+          {[jobNumberText(job), jobTitleText(job), step.botName]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
         <Button3
           title="Open the job"
           size="sm"

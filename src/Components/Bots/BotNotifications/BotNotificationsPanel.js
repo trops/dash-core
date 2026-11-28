@@ -18,6 +18,13 @@ import { ApprovalPreview } from "../ApprovalPreview";
 import { needsYou, whenText } from "./needsYou";
 import { dropBotForm, reopenBotForm } from "../botFormDrafts";
 import { activityLog } from "./activityLog";
+import { useJobs } from "../../../hooks/useJobs";
+import {
+  jobIndex,
+  jobNumberText,
+  openJob,
+  openJobOfBot,
+} from "../../Jobs/jobText";
 import {
   canDismiss,
   isDismissed,
@@ -43,6 +50,20 @@ const SEEN_KEY = "dash:botNotifications:seenAt";
 const SAVED_KEPT = 3;
 // How long the Undo line stays after a dismissal.
 const UNDO_MS = 8000;
+
+/** A job's number (DASH-170), "#42": a click opens that job. */
+const JobNumberLink = ({ job, className = "" }) =>
+  jobNumberText(job) ? (
+    <button
+      type="button"
+      data-testid="job-number-link"
+      aria-label={`Open job ${jobNumberText(job)}`}
+      onClick={() => openJob(job.id)}
+      className={`font-mono ${className}`}
+    >
+      {jobNumberText(job)}
+    </button>
+  ) : null;
 
 /** What the Undo line says after dismissing `items`. */
 export function dismissedText(items) {
@@ -219,6 +240,9 @@ export const BotNotificationsPanel = ({
   const { leads } = useTeamLeads(true);
   const recents = useRecents();
   const runs = useRecentRuns();
+  // Every dashboard's recent jobs (DASH-170): what each entry was part of.
+  const { jobs: recentJobs } = useJobs(null, { limit: 200 });
+  const jobsBy = useMemo(() => jobIndex(recentJobs), [recentJobs]);
   const [scope, setScope] = useState("here");
   // What's been answered here, for a moment, until the lists catch up.
   const [answered, setAnswered] = useState({});
@@ -279,8 +303,10 @@ export const BotNotificationsPanel = ({
         dashboards,
         current,
         seenAt,
+        jobOfBot: (botId) => openJobOfBot(recentJobs, botId),
       }).filter((n) => !answered[n.id] && !isDismissed(n, dismissed)),
     [
+      recentJobs,
       contacts,
       bots,
       recents,
@@ -300,8 +326,9 @@ export const BotNotificationsPanel = ({
         dashboards,
         current,
         scope: current ? scope : "all",
+        jobOf: jobsBy.ofRun,
       }),
-    [runs, bots, dashboards, current, scope],
+    [runs, bots, dashboards, current, scope, jobsBy],
   );
 
   // The rail's dot, and the panel opening by itself for something new.
@@ -544,7 +571,15 @@ export const BotNotificationsPanel = ({
               data-testid="bot-notifications-item"
               data-kind={n.kind}
             >
-              <span className={`text-xs ${muted}`}>{n.who}</span>
+              <span className={`text-xs ${muted}`}>
+                {n.job ? (
+                  <>
+                    <JobNumberLink job={n.job} className={link} />
+                    {" · "}
+                  </>
+                ) : null}
+                {n.who}
+              </span>
               <span className="flex flex-row items-center gap-2">
                 <span
                   className={`flex-1 min-w-0 text-sm font-semibold ${strong}`}
@@ -823,6 +858,12 @@ export const BotNotificationsPanel = ({
               />
               <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span>
+                  {l.job ? (
+                    <>
+                      <JobNumberLink job={l.job} className={link} />
+                      <span className={muted}>{" · "}</span>
+                    </>
+                  ) : null}
                   <span className={`font-semibold ${strong}`}>{l.who}</span>{" "}
                   <span className={muted}>{l.text}</span>
                   {l.where ? (

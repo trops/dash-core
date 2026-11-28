@@ -187,7 +187,12 @@ describe("one job at a time per team (DASH-81)", () => {
     assert.equal(c.getJob(jobId).status, "queued");
     assert.deepEqual(c.jobQueue(jobId), {
       position: 1,
-      waitingFor: { id: first.id, title: "Spool holder", status: "running" },
+      waitingFor: {
+        id: first.id,
+        number: 1,
+        title: "Spool holder",
+        status: "running",
+      },
     });
     const listed = c.listJobs({ open: true }).find((j) => j.id === jobId);
     assert.equal(listed.queue.position, 1);

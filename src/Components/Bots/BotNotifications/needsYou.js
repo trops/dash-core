@@ -84,6 +84,8 @@ function placeOf(bot, { leads, dashboards }) {
  * @param {string|null} p.current  the dashboard shown
  * @param {number} p.now
  * @param {number} p.seenAt        when the user last looked (for NEW)
+ * @param {Function} [p.jobOfBot]  botId → the open job it works in
+ *   (DASH-170): an approval names it, `job: { id, number }`
  * @returns {object[]} items: { id, kind: "approval" | "failed" | "plan" |
  *   "test" | "botform",
  *   at, who, where, title, text, convo?, isNew, open, … }
@@ -99,6 +101,7 @@ export function needsYou({
   current = null,
   now = Date.now(),
   seenAt = 0,
+  jobOfBot = null,
 } = {}) {
   const byId = new Map((bots || []).map((b) => [String(b.id), b]));
   const here = current == null ? null : String(current);
@@ -111,8 +114,10 @@ export function needsYou({
     const bot = byId.get(String(req.botId)) || null;
     const name = (bot && bot.name) || "A bot";
     const place = placeOf(bot, { leads, dashboards });
+    const job = typeof jobOfBot === "function" ? jobOfBot(req.botId) : null;
     items.push({
       id: `approval:${a.id}`,
+      job: job && job.number ? { id: job.id, number: job.number } : null,
       kind: "approval",
       approvalId: a.id,
       request: req,

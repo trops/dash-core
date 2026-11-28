@@ -3,9 +3,13 @@
  * (DASH-28, DASH-31): the lead's run, the bots it asks, their checks, and
  * every hand-on they set off, until none is still going.
  *
- *   job:  { id, workspaceId, leadId, leadName, title, startedBy,
+ *   job:  { id, number, workspaceId, leadId, leadName, title, startedBy,
  *           conversationId, status, steps, createdAt, updatedAt, endedAt,
  *           picks?, item?, workspace? }
+ *   number (DASH-170): the job's short number in its team, "#42" — given
+ *   when it's made, counting up, never reused (jobStore.nextNumber). A run
+ *   again keeps it. Jobs list in the order they started, newest first, and
+ *   nothing that happens in a job moves it.
  *   item (DASH-100): { id, title?, url?, source? } what the job is about;
  *   workspace: { dir, branch? } where its files are (jobContext.js).
  *   step: { id, botId, botName, status, why, runAt, startedAt, endedAt,
@@ -79,6 +83,15 @@ function jobStatus(steps, settling = false) {
   // Nothing ran at all (its lead was busy): stopped, not done.
   if (list.every((s) => s.status === "skipped")) return "stopped";
   return "done";
+}
+
+/** Newest started first; a team's numbers break a tie (DASH-170). */
+function byStart(a, b) {
+  return (
+    String(b.createdAt || "").localeCompare(String(a.createdAt || "")) ||
+    (Number(b.number) || 0) - (Number(a.number) || 0) ||
+    String(b.id).localeCompare(String(a.id))
+  );
 }
 
 /** A finished run's status, as a step's. */
@@ -278,7 +291,12 @@ function createJobTracker({
     return {
       position: line.findIndex((j) => j.id === job.id) + 1,
       waitingFor: active
-        ? { id: active.id, title: active.title, status: active.status }
+        ? {
+            id: active.id,
+            ...(active.number ? { number: active.number } : {}),
+            title: active.title,
+            status: active.status,
+          }
         : null,
     };
   }
@@ -388,9 +406,13 @@ function createJobTracker({
   } = {}) {
     const at = iso();
     const named = cleanItem(item);
+    const ws = workspaceId == null ? null : String(workspaceId);
+    const number =
+      typeof store.nextNumber === "function" ? store.nextNumber(ws) : null;
     const job = {
       id: newId("job"),
-      workspaceId: workspaceId == null ? null : String(workspaceId),
+      ...(number ? { number } : {}),
+      workspaceId: ws,
       leadId: leadId || null,
       leadName: leadName || "",
       title: clip(title, MAX_TITLE) || "A job",
@@ -878,8 +900,12 @@ function createJobTracker({
     return n;
   }
 
+  /**
+   * Jobs in the order they started, newest first (DASH-170): opening one,
+   * a step ending or a run again never moves it.
+   */
   function list({ workspaceId } = {}) {
-    const all = store.list();
+    const all = [...store.list()].sort(byStart);
     return workspaceId == null
       ? all
       : all.filter((j) => String(j.workspaceId) === String(workspaceId));
@@ -1004,6 +1030,7 @@ function createJobTracker({
 module.exports = {
   createJobTracker,
   jobStatus,
+  byStart,
   SETTLE_MS,
   MAX_QUEUED,
   PICKUP_MS,

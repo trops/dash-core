@@ -78,7 +78,12 @@ describe("a team's job queue", () => {
     assert.equal(t.get(b.id).status, "queued");
     assert.deepEqual(t.queueInfo(b.id), {
       position: 1,
-      waitingFor: { id: a.id, title: "Spool holder", status: "running" },
+      waitingFor: {
+        id: a.id,
+        number: 1,
+        title: "Spool holder",
+        status: "running",
+      },
     });
     assert.equal(t.activeFor("ws1").id, a.id);
     assert.equal(t.queueInfo(a.id), null);

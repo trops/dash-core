@@ -836,7 +836,11 @@ const DashboardStageInner = ({
   // Subscribed once; the latest handler runs (it reads current state).
   const openJobRef = useRef(null);
   openJobRef.current = async (d) => {
-    if (d.workspaceId === undefined || d.workspaceId === null || !d.goalId)
+    if (
+      d.workspaceId === undefined ||
+      d.workspaceId === null ||
+      !(d.goalId || d.jobId)
+    )
       return;
     setWorkspaceRequest(null);
     const focus = () => {
@@ -846,7 +850,9 @@ const DashboardStageInner = ({
       }));
       setJobFocus((prev) => ({
         workspaceId: String(d.workspaceId),
-        goalId: String(d.goalId),
+        goalId: d.goalId ? String(d.goalId) : null,
+        // A job by its number (DASH-170): the job itself.
+        jobId: d.jobId ? String(d.jobId) : null,
         seq: ((prev && prev.seq) || 0) + 1,
       }));
     };

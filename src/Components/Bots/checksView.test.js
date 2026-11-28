@@ -160,12 +160,43 @@ describe("checksView", () => {
     });
     const nothing = {
       needs: 0,
+      needsLabel: null,
       header: null,
       waiting: false,
       stepId: null,
       goalId: null,
       workspaceId: null,
+      jobId: null,
     };
+
+    test("names the job by its number and opens it (DASH-170)", () => {
+      const jobs = {
+        j1: { id: "job_44", number: 44, status: "running" },
+        j2: { id: "job_43", number: 43, status: "needs-you" },
+        j9: { id: "job_40", number: 40, status: "stopped" },
+      };
+      const jobOf = (id) => jobs[id] || null;
+      const live = liveChecks([g("j1", { stepId: "step_c2" })], "b1", {
+        jobOf,
+      });
+      expect(live.header).toBe("Checking #44 · try 1 of 3");
+      expect(live.jobId).toBe("job_44");
+      const needs = liveChecks(
+        [g("j2", { status: "ready", stepId: "step_c4" })],
+        "b1",
+        { jobOf },
+      );
+      expect(needs.needsLabel).toBe("#43 needs you");
+      expect(needs.jobId).toBe("job_43");
+      // A job that ended leaves no count behind.
+      const stale = liveChecks(
+        [g("j9", { status: "ready", stepId: "step_c4" })],
+        "b1",
+        { jobOf },
+      );
+      expect(stale.needs).toBe(0);
+      expect(stale.needsLabel).toBeNull();
+    });
 
     test("nothing open: nothing to show or open", () => {
       expect(liveChecks([], "b1")).toEqual(nothing);

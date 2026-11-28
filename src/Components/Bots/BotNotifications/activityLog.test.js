@@ -34,3 +34,29 @@ describe("Open conversation in Activity", () => {
     expect(row({ via: null }).open).toEqual({ key: "lead:lead_w" });
   });
 });
+
+test("an entry names the job its run was part of (DASH-170)", () => {
+  const runs = [
+    {
+      botId: "rep",
+      botName: "Reporter",
+      workspaceId: "1",
+      run: { status: "completed", startedAt: "r1", output: "Posted" },
+    },
+    {
+      botId: "rep",
+      botName: "Reporter",
+      workspaceId: "1",
+      run: { status: "completed", startedAt: "r2", output: "Alone" },
+    },
+  ];
+  const job = { id: "job_42", number: 42 };
+  const log = activityLog({
+    runs,
+    scope: "all",
+    jobOf: (botId, runAt) => (botId === "rep" && runAt === "r1" ? job : null),
+  });
+  const byText = Object.fromEntries(log.map((l) => [l.text, l.job]));
+  expect(byText.Posted).toEqual({ id: "job_42", number: 42 });
+  expect(byText.Alone).toBeNull();
+});

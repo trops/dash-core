@@ -14,6 +14,7 @@ import {
 } from "./goalText";
 import { stepPills } from "../Flows/flowText";
 import { isBotJob, jobLine } from "./jobTimeline";
+import { jobNumberText } from "../Jobs/jobText";
 
 const PILL_MAX = 24;
 const clip = (s) =>
@@ -23,8 +24,10 @@ const clip = (s) =>
  * GoalRow — one goal in the Goals tab (goals-ledger PRD, frame 1): its
  * status, title and when it last moved; where it came from and what
  * happened last; a pill for each task in its status colour, and the round.
+ * `job`: the job it was part of (an earlier try's checks), named by its
+ * number (DASH-170). Its time is when it started: the list's order.
  */
-export const GoalRow = ({ goal, active = false, onClick, now }) => {
+export const GoalRow = ({ goal, job = null, active = false, onClick, now }) => {
   const { muted, strong, hairline, selectedBg, selectedBorder, fieldBg } =
     useConfigTokens();
   const attention = goal.status === "needs-you" || goal.status === "ready";
@@ -52,8 +55,16 @@ export const GoalRow = ({ goal, active = false, onClick, now }) => {
           <span className={`text-sm font-semibold truncate flex-1 ${strong}`}>
             {goal.title}
           </span>
+          {jobNumberText(job) ? (
+            <span
+              data-testid="goal-row-job"
+              className={`font-mono text-xs flex-shrink-0 ${muted}`}
+            >
+              {`Job ${jobNumberText(job)}`}
+            </span>
+          ) : null}
           <span className={`text-xs flex-shrink-0 ${muted}`}>
-            {whenText(goal.updatedAt, now)}
+            {whenText(goal.createdAt || goal.updatedAt, now)}
           </span>
         </span>
         <span className="flex flex-row items-center gap-2 min-w-0">

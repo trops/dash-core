@@ -185,7 +185,7 @@ describe("a job through the lead", () => {
     assert.equal(make().list().length, 0);
   });
 
-  it("lists by dashboard, newest change first", () => {
+  it("lists by dashboard, newest started first: a change never moves one (DASH-170)", () => {
     const t = make();
     const a = t.startJob({ workspaceId: "1", leadId: "l" });
     clock += 1000;
@@ -194,7 +194,7 @@ describe("a job through the lead", () => {
     t.startStep(a.id, { botId: "x", botName: "X" });
     assert.deepEqual(
       t.list().map((j) => j.id),
-      [a.id, b.id],
+      [b.id, a.id],
     );
     assert.deepEqual(
       t.list({ workspaceId: "2" }).map((j) => j.id),
@@ -564,5 +564,99 @@ describe("a failed job's why and running it again (DASH-122)", () => {
     const got = t.get(job.id);
     assert.equal(got.status, "stopped");
     assert.match(got.steps[0].summary, /first bot didn't start/);
+  });
+});
+
+describe("job numbers (DASH-170)", () => {
+  it("numbers each team's jobs #1, #2… as they start", () => {
+    const t = make();
+    const a = t.startJob({ workspaceId: "1", leadId: "l" });
+    clock += 1000;
+    const b = t.startJob({ workspaceId: "1", leadId: "l" });
+    const other = t.startJob({ workspaceId: "2", leadId: "l" });
+    const none = t.startJob({ leadId: "l" });
+    assert.equal(a.number, 1);
+    assert.equal(b.number, 2);
+    assert.equal(other.number, 1);
+    assert.equal(none.number, 1);
+  });
+
+  it("never gives a number twice, even after its job is deleted or Dash restarts", () => {
+    const t = make();
+    t.startJob({ workspaceId: "1", leadId: "l" });
+    const b = t.startJob({ workspaceId: "1", leadId: "l" });
+    assert.equal(b.number, 2);
+    t.remove(b.id);
+    const again = make();
+    assert.equal(again.startJob({ workspaceId: "1", leadId: "l" }).number, 3);
+  });
+
+  it("keeps its number, and its place, when it's run again", () => {
+    const t = make();
+    const a = t.startJob({ workspaceId: "1", leadId: "l" });
+    t.startStep(a.id, { botId: "x", botName: "X" });
+    t.endStep(a.id, { botId: "x", record: { status: "failed", error: "no" } });
+    settle();
+    clock += 1000;
+    const b = t.startJob({ workspaceId: "1", leadId: "l" });
+    clock += 1000;
+    const re = t.restartJob(a.id);
+    assert.ok(re);
+    assert.equal(re.number, 1);
+    assert.equal(re.try, 2);
+    assert.deepEqual(
+      t.list({ workspaceId: "1" }).map((j) => [j.id, j.number]),
+      [
+        [b.id, 2],
+        [a.id, 1],
+      ],
+    );
+  });
+
+  it("numbers jobs kept before numbers by when they started", () => {
+    fs.mkdirSync(dir, { recursive: true });
+    const write = (id, ws, createdAt) =>
+      fs.writeFileSync(
+        path.join(dir, `${id}.json`),
+        JSON.stringify({
+          v: 1,
+          sealed: JSON.stringify({
+            id,
+            workspaceId: ws,
+            title: id,
+            status: "done",
+            steps: [],
+            createdAt,
+            updatedAt: "2026-11-21T12:00:00.000Z",
+          }),
+        }),
+      );
+    write("job_c", "1", "2026-11-20T10:00:00.000Z");
+    write("job_a", "1", "2026-11-18T10:00:00.000Z");
+    write("job_b", "1", "2026-11-19T10:00:00.000Z");
+    write("job_z", "2", "2026-11-17T10:00:00.000Z");
+    const t = make();
+    assert.deepEqual(
+      t.list({ workspaceId: "1" }).map((j) => [j.id, j.number]),
+      [
+        ["job_c", 3],
+        ["job_b", 2],
+        ["job_a", 1],
+      ],
+    );
+    assert.equal(t.get("job_z").number, 1);
+    // Written, so they keep them.
+    const again = make();
+    assert.equal(again.get("job_a").number, 1);
+    assert.equal(again.startJob({ workspaceId: "1", leadId: "l" }).number, 4);
+  });
+
+  it("names the job a queued one waits for by its number", () => {
+    const t = make();
+    const a = t.startJob({ workspaceId: "1", leadId: "l" });
+    const q = t.startJob({ workspaceId: "1", leadId: "l", queued: true });
+    const info = t.queueInfo(q.id);
+    assert.equal(info.waitingFor.id, a.id);
+    assert.equal(info.waitingFor.number, 1);
   });
 });

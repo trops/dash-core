@@ -545,7 +545,7 @@ describe("TeamChart — a bot's checks inside its box (DASH-12)", () => {
         "No bananas",
       );
       fireEvent.click(section);
-      expect(onOpenJob).toHaveBeenCalledWith("j1", "ws1");
+      expect(onOpenJob).toHaveBeenCalledWith("j1", "ws1", undefined);
       expect(onOpenChecks).not.toHaveBeenCalled();
     });
 
@@ -587,7 +587,24 @@ describe("TeamChart — a bot's checks inside its box (DASH-12)", () => {
         "border-amber-400",
       );
       fireEvent.click(section);
-      expect(onOpenJob).toHaveBeenCalledWith("j2", "ws1");
+      expect(onOpenJob).toHaveBeenCalledWith("j2", "ws1", undefined);
+    });
+
+    it("names the job that needs you by its number and opens it (DASH-170)", () => {
+      const { onOpenJob } = draw({
+        liveFor: live({
+          ...base,
+          needs: 1,
+          needsLabel: "#43 needs you",
+          goalId: "j2",
+          workspaceId: "ws1",
+          jobId: "job_43",
+        }),
+      });
+      const section = screen.getByTestId("checks-section-planner");
+      expect(section).toHaveTextContent("#43 needs you");
+      fireEvent.click(section);
+      expect(onOpenJob).toHaveBeenCalledWith("j2", "ws1", "job_43");
     });
 
     it("nothing happening: no tick or cross, the checks window opens", () => {

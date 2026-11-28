@@ -341,3 +341,75 @@ const SECTION_WORDS = {
 export function refusalSectionText(section) {
   return SECTION_WORDS[section] || "settings";
 }
+
+/**
+ * A job's number in its team (DASH-170): "#42", or "" for a job kept
+ * before numbers (it gets one when Dash next loads its jobs).
+ */
+export function jobNumberText(jobOrNumber) {
+  const n =
+    jobOrNumber && typeof jobOrNumber === "object"
+      ? jobOrNumber.number
+      : jobOrNumber;
+  return Number.isInteger(n) && n > 0 ? `#${n}` : "";
+}
+
+/** Open a job on the Jobs page (DASH-170): anything naming #N links here. */
+export function openJob(jobId) {
+  if (!jobId || typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("dash:open-page", {
+      detail: { page: "jobs", jobId: String(jobId) },
+    }),
+  );
+}
+
+/**
+ * Which job a run or a checked run was part of (DASH-170), from a list of
+ * jobs (listJobs): its current steps and its earlier tries' `refs`.
+ * byRun: `${botId}|${runAt}` → job; byGoal: goalId → job.
+ */
+export function jobIndex(jobs) {
+  const byRun = new Map();
+  const byGoal = new Map();
+  const add = (job, ref) => {
+    if (!ref) return;
+    if (ref.goalId && !byGoal.has(ref.goalId)) byGoal.set(ref.goalId, job);
+    if (ref.botId && ref.runAt) {
+      const k = `${ref.botId}|${ref.runAt}`;
+      if (!byRun.has(k)) byRun.set(k, job);
+    }
+  };
+  for (const job of jobs || []) {
+    if (!job) continue;
+    for (const st of job.steps || []) add(job, st);
+    for (const t of job.tries || []) {
+      for (const r of t.refs || []) add(job, r);
+    }
+  }
+  return {
+    ofRun: (botId, runAt) =>
+      (botId && runAt && byRun.get(`${botId}|${runAt}`)) || null,
+    ofGoal: (goalId) => (goalId && byGoal.get(goalId)) || null,
+  };
+}
+
+/**
+ * The open job a bot is working in now (DASH-170): its step running,
+ * being checked or waiting on you. For a tool approval it asks for.
+ */
+export function openJobOfBot(jobs, botId) {
+  if (botId == null) return null;
+  return (
+    (jobs || []).find(
+      (j) =>
+        j &&
+        !["done", "failed", "stopped"].includes(j.status) &&
+        (j.steps || []).some(
+          (s) =>
+            String(s.botId) === String(botId) &&
+            ["running", "checking", "needs-you"].includes(s.status),
+        ),
+    ) || null
+  );
+}

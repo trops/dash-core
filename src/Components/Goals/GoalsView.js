@@ -7,6 +7,7 @@ import { GoalDetail } from "./GoalDetail";
 import { goalBucket, goalCounts, shownGoals } from "./goalText";
 import { useJobs } from "../../hooks/useJobs";
 import { JobDetail, JobRow } from "../Jobs/JobsPage";
+import { jobIndex } from "../Jobs/jobText";
 
 // A job's status as the tab's filters see it.
 const jobBucket = (j) =>
@@ -44,15 +45,36 @@ export const GoalsView = ({
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
   );
-  const goals = shownGoals(allGoals).filter((g) => !inJobs.has(g.id));
+  // Checked runs (DASH-170): newest started first, like jobs, never moved
+  // by a change; one of a job's earlier try names its job.
+  const index = jobIndex(jobs);
+  const goals = shownGoals(allGoals)
+    .filter((g) => !inJobs.has(g.id))
+    .sort(
+      (a, b) =>
+        String(b.createdAt || "").localeCompare(String(a.createdAt || "")) ||
+        String(b.id).localeCompare(String(a.id)),
+    );
   const [jobId, setJobId] = useState(null);
   const [filter, setFilter] = useState("all");
   // A job opened from elsewhere ({ goalId, seq }: a lead's check card).
   const [selectedId, setSelectedId] = useState(
     openGoal ? openGoal.goalId : null,
   );
+  const openSeq = openGoal ? openGoal.seq : null;
+  const openGoalId = openGoal ? openGoal.goalId : null;
+  const openJobId = openGoal ? openGoal.jobId : null;
   useEffect(() => {
-    if (!openGoal || !openGoal.goalId) return;
+    if (!openGoal) return;
+    // A job named by its number (DASH-170): that job, not its checks.
+    if (openGoal.jobId) {
+      setFilter("all");
+      setSelectedId(null);
+      setJobId(openGoal.jobId);
+      if (onOpenedGoal) onOpenedGoal();
+      return;
+    }
+    if (!openGoal.goalId) return;
     setFilter("all");
     // From a job's step (See checks): its checks replace the job shown.
     setJobId(null);
@@ -60,7 +82,7 @@ export const GoalsView = ({
     // Opened once: coming back to Jobs later doesn't open it again.
     if (onOpenedGoal) onOpenedGoal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openGoal && openGoal.seq, openGoal && openGoal.goalId]);
+  }, [openSeq, openGoalId, openJobId]);
   const { goal: opened } = useGoal(selectedId);
   const counts = goalCounts(goals);
   for (const j of jobs) {
@@ -160,6 +182,7 @@ export const GoalsView = ({
             <GoalRow
               key={g.id}
               goal={g}
+              job={index.ofGoal(g.id)}
               now={now}
               active={g.id === selectedId}
               onClick={() => pick("goal", g.id)}

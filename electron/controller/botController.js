@@ -3479,7 +3479,7 @@ const botController = {
   // ---- Jobs (DASH-28, DASH-31) --------------------------------------------
 
   /**
-   * Jobs, newest change first — one dashboard's with workspaceId; `open`:
+   * Jobs, newest started first (DASH-170) — one dashboard's with workspaceId; `open`:
    * only those still going (the nav's count); `limit`: at most that many.
    * Steps come without what each bot said (getJob has it), except a step
    * waiting on the user, so a long history stays light.
@@ -3505,9 +3505,20 @@ const botController = {
       steps: (j.steps || []).map(({ summary, handoff, ...st }) =>
         st.status === "needs-you" ? { ...st, summary } : st,
       ),
-      // Its earlier tries (DASH-165): how each ended, not their steps.
+      // Its earlier tries (DASH-165): how each ended, not their steps —
+      // but which runs and checks were theirs (`refs`), so a run or a
+      // checked run of an earlier try still names its job (DASH-170).
       ...(Array.isArray(j.tries)
-        ? { tries: j.tries.map(({ steps, skippedInTest, ...t }) => t) }
+        ? {
+            tries: j.tries.map(({ steps, skippedInTest, ...t }) => ({
+              ...t,
+              refs: (steps || []).map((st) => ({
+                botId: st.botId,
+                runAt: st.runAt || null,
+                goalId: st.goalId || null,
+              })),
+            })),
+          }
         : {}),
     }));
   },
