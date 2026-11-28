@@ -100,6 +100,8 @@ async function runCheck(check, input, deps = {}) {
       res = await runCommand(check, input, {
         cwd: deps.cwd,
         tmpDir: deps.tmpDir,
+        // What it prints, as it prints it (DASH-168: the job's log).
+        ...(deps.spawn ? { spawn: deps.spawn } : {}),
         // The bot's sign-in (DASH-66): git and gh, for this check only.
         ...(deps.env ? { env: deps.env } : {}),
       });
@@ -113,7 +115,11 @@ async function runCheck(check, input, deps = {}) {
         }
       }
       if (!res)
-        res = await runScript(check, input, { tmpDir: deps.tmpDir, source });
+        res = await runScript(check, input, {
+          tmpDir: deps.tmpDir,
+          source,
+          ...(deps.spawn ? { spawn: deps.spawn } : {}),
+        });
     } else if (kind === "tool") {
       res = await runToolCall(check, input, {
         callTool: deps.callTool,
@@ -127,6 +133,7 @@ async function runCheck(check, input, deps = {}) {
         cwd: deps.cwd,
         tmpDir: deps.tmpDir,
         ...(deps.env ? { env: deps.env } : {}),
+        ...(deps.spawn ? { spawn: deps.spawn } : {}),
         // A dash-check file's ctx.tool (DASH-133): read-only tools only.
         ...(deps.callTool ? { callTool: deps.callTool } : {}),
         ...(deps.isReadOnly ? { isReadOnly: deps.isReadOnly } : {}),
@@ -184,6 +191,7 @@ async function runCheck(check, input, deps = {}) {
         cwd: deps.cwd,
         tmpDir: deps.tmpDir,
         ...(deps.env ? { env: deps.env } : {}),
+        ...(deps.spawn ? { spawn: deps.spawn } : {}),
       });
     } else if (kind === "handoff") {
       // Dash's own (DASH-101): the answer's handoff, against its job.

@@ -52,4 +52,42 @@ function chainStartedBy(bot, opts = {}, asked = { kind: "you" }) {
   return { ...asked, label: asked.label || name };
 }
 
-module.exports = { startsChain, chainStartedBy };
+/**
+ * The bots a chain goes through after `fromBot`, in order (DASH-168): each
+ * next bot is the one on its team whose run the one before's `completed`
+ * starts (the first such, by name). Stops at a bot seen already, or after
+ * `max`. Used to show a job's bots still to come.
+ * @returns {{ botId, botName }[]}
+ */
+function chainAfter(store, fromBot, max = 20) {
+  if (!fromBot || !fromBot.id || fromBot.workspaceId == null) return [];
+  if (!store || typeof store.list !== "function") return [];
+  const ws = String(fromBot.workspaceId);
+  const team = store
+    .list()
+    .filter(
+      (o) => o && o.id && o.workspaceId != null && String(o.workspaceId) === ws,
+    );
+  const out = [];
+  const seen = new Set([fromBot.id]);
+  let at = fromBot;
+  while (out.length < max) {
+    const done = botEventType(at, "completed");
+    const next = team
+      .filter(
+        (o) =>
+          !seen.has(o.id) &&
+          (o.subscriptions || []).some((s) => s && s.eventType === done),
+      )
+      .sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || "")),
+      )[0];
+    if (!next) break;
+    seen.add(next.id);
+    out.push({ botId: next.id, botName: next.name || next.id });
+    at = next;
+  }
+  return out;
+}
+
+module.exports = { startsChain, chainStartedBy, chainAfter };

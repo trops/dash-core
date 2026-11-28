@@ -1,0 +1,411 @@
+/**
+ * JobBuildLog — a job read like the Build log (DASH-150, DASH-168; John:
+ * "this is the model"): its bots as steps, built from the Build log's rows
+ * (LeadWorkspace/BuildLogRows). A bot that's done folds to one line with
+ * ✓, what it did and its time (open it again with its label); the bot
+ * that's working is open, with its start and time so far, what it's doing,
+ * its live activity feed and its checks; the bots still to come show as
+ * next. An earlier try (Run the job again) folds above, with where it
+ * failed and that check's output; its steps and logs open on Show all.
+ */
+import React, { useEffect, useState } from "react";
+import { Button3, FontAwesomeIcon, useStatusTokens } from "@trops/dash-react";
+import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
+import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
+import { openRunConversation } from "../Bots/runConversation";
+import { useGoal } from "../../hooks/useGoals";
+import { useStepLog } from "../../hooks/useJobs";
+import { HandoffCard, HandoffJson, StepProse } from "./StepMessage";
+import { StepSkips } from "./SelfTestSummary";
+import { testCard, withoutPlaceholderPrs } from "./selfTestView";
+import { handoffCard, stepParts } from "./stepView";
+import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
+import { ActivityFeed, CheckList } from "./JobLog";
+import {
+  feedLines,
+  feedNow,
+  jobLogRows,
+  stepLine,
+  tryLine,
+} from "./jobLogView";
+import { whyText } from "./jobText";
+
+/** The DOM id of a step, for the header's link to it. */
+export const stepAnchor = (step) => `job-step-${step.id}`;
+
+/**
+ * A step's body, opened: its activity, what it said, its handoff, its
+ * checks, what it needs from you, and what can be done about it.
+ */
+const StepBody = ({ job, step, approvals, now, live, events, cut }) => {
+  const { muted } = useLogTones();
+  // Its checks job, read live (goals:changed), and again whenever the
+  // job's step moves — so a step that starts waiting shows its action.
+  const { goal, refresh: refreshGoal } = useGoal(step.goalId || null);
+  useEffect(() => {
+    if (step.goalId) refreshGoal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step.status, step.summary]);
+  const [showJson, setShowJson] = useState(false);
+  const [workOpen, setWorkOpen] = useState(false);
+  const inLead =
+    step.botId === job.leadId || (step.why && step.why.kind === "asked");
+  const parts = stepParts(step);
+  const { handoff, cut: handoffCut } = parts;
+  // A self-test opens no PR: a made-up PR link isn't shown as one (DASH-121).
+  const prose = job.test ? withoutPlaceholderPrs(parts.prose) : parts.prose;
+  const card = testCard(handoffCard(handoff, job), job);
+  const lines = feedLines(events);
+  const checking = step.status === "checking";
+  // While its checks run, its own work folds to a line (Main mockup).
+  const workLines = checking
+    ? lines.filter((l) => !["check", "check-end"].includes(l.kind))
+    : lines;
+  const why = whyText(step.why, job);
+  return (
+    <div className="flex flex-col gap-2" data-testid="job-step-body">
+      {why ? (
+        <span className={`text-xs ${muted}`} data-testid="job-step-why">
+          {why}
+        </span>
+      ) : null}
+      {checking ? (
+        <WorkLine
+          step={step}
+          open={workOpen}
+          onToggle={() => setWorkOpen(!workOpen)}
+        />
+      ) : null}
+      {!checking || workOpen ? (
+        <ActivityFeed
+          lines={workLines}
+          cut={cut}
+          live={live && !checking}
+          who={step.botName}
+        />
+      ) : null}
+      {prose ? <SaidLine step={step} prose={prose} /> : null}
+      {job.test ? <StepSkips job={job} step={step} /> : null}
+      {card ? <HandoffCard card={card} /> : null}
+      {handoffCut ? (
+        <span className={`text-xs ${muted}`} data-testid="handoff-cut">
+          Its handoff was cut off when this step was saved. Its activity has the
+          whole answer.
+        </span>
+      ) : null}
+      {handoff && showJson ? <HandoffJson handoff={handoff} job={job} /> : null}
+      {goal ? (
+        <CheckList goal={goal} lines={lines} now={now} live={live} />
+      ) : step.status === "running" ? (
+        <span className={`text-xs ${muted}`} data-testid="job-checks-after">
+          Its checks, if it has any, run after it answers.
+        </span>
+      ) : null}
+      {step.status === "failed" && step.refusal ? (
+        <BlockedCard
+          refusal={step.refusal}
+          botId={step.botId}
+          botName={step.botName}
+        />
+      ) : null}
+      <StepNeedsYou
+        step={step}
+        goal={goal}
+        approvals={approvals}
+        refreshGoal={refreshGoal}
+      />
+      <span className="flex flex-row flex-wrap gap-2">
+        {handoff ? (
+          <Button3
+            title={showJson ? "Hide handoff JSON" : "Show handoff JSON"}
+            size="sm"
+            onClick={() => setShowJson(!showJson)}
+          />
+        ) : null}
+        {step.goalId ? (
+          <Button3
+            title="See checks"
+            size="sm"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dash:open-job", {
+                  detail: { workspaceId: job.workspaceId, goalId: step.goalId },
+                }),
+              )
+            }
+          />
+        ) : null}
+        {inLead ? (
+          <Button3
+            title="Open conversation"
+            size="sm"
+            onClick={() =>
+              openRunConversation({
+                key: `lead:${job.leadId}`,
+                ...(step.conversationId || job.conversationId
+                  ? { recentId: step.conversationId || job.conversationId }
+                  : {}),
+              })
+            }
+          />
+        ) : (
+          <Button3
+            title="Its bot's history"
+            size="sm"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dash:open-bot", {
+                  detail: { botId: step.botId, tab: "activity" },
+                }),
+              )
+            }
+          />
+        )}
+      </span>
+    </div>
+  );
+};
+
+/** "✓ Its work · <what it said> · See its activity" while its checks run. */
+const WorkLine = ({ step, open, onToggle }) => {
+  const { strong, tone, hairline } = useLogTones();
+  const first = stepLine(step, 120);
+  return (
+    <div
+      className={`flex flex-row items-center gap-2 text-xs rounded-md border px-2 py-1.5 ${hairline}`}
+      data-testid="job-step-work"
+    >
+      <FontAwesomeIcon icon="circle-check" className={tone.ok} />
+      <span className={`flex-1 min-w-0 truncate ${strong}`}>
+        {`Its work${first ? ` · ${first}` : ""}`}
+      </span>
+      <TextLink
+        title={open ? "Hide its activity" : "See its activity"}
+        onClick={onToggle}
+      />
+    </div>
+  );
+};
+
+/** "What the Coder said ›": its whole answer, as Markdown. */
+const SaidLine = ({ step, prose }) => {
+  const { muted } = useLogTones();
+  // Open, but while it works: then its feed is what to read.
+  const [open, setOpen] = useState(
+    !["running", "checking"].includes(step.status),
+  );
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className={`self-start text-left text-xs ${muted}`}
+        data-testid="job-step-said"
+      >
+        {`What ${step.botName || "the bot"} said`}
+        <FontAwesomeIcon
+          icon={open ? "chevron-down" : "chevron-right"}
+          className="ml-2"
+        />
+      </button>
+      {open ? <StepProse text={prose} /> : null}
+    </div>
+  );
+};
+
+/** One step of the job: its row, and its body when open. */
+const JobLogStep = ({ job, row, first, approvals, now, opened, onToggle }) => {
+  const step = row.step;
+  const going = ["running", "checking"].includes(step.status);
+  // A step waiting on you stays open: its card is what you act on.
+  const forced =
+    going || step.status === "failed" || step.status === "needs-you";
+  const body = forced || opened;
+  const { events, cut } = useStepLog(job.id, step.id, { skip: !body });
+  const lines = going ? feedLines(events) : null;
+  const doing = lines ? feedNow(lines) : "";
+  const shown = {
+    ...row,
+    sub:
+      step.status === "running" && doing
+        ? `· ${doing}`
+        : step.status === "checking" && doing
+          ? `· ${doing}`
+          : // Opened, what it said is below: not twice.
+            opened && step.status === "done"
+            ? ""
+            : row.sub,
+    note:
+      step.status === "failed"
+        ? String(step.failed || "").trim() || row.note
+        : row.note,
+  };
+  return (
+    <BuildLogRow
+      row={shown}
+      first={first}
+      isOpen={opened}
+      onToggle={onToggle}
+      open={step.status === "needs-you"}
+      testId="job-step"
+      id={stepAnchor(step)}
+    >
+      {body ? (
+        <StepBody
+          job={job}
+          step={step}
+          approvals={approvals}
+          now={now}
+          live={going}
+          events={events}
+          cut={cut}
+        />
+      ) : (
+        // Folded: something to open (its log is read when it opens).
+        <span />
+      )}
+    </BuildLogRow>
+  );
+};
+
+/** A list of steps as one Build log card. */
+const StepsCard = ({ job, rows, approvals, now, testId }) => {
+  const { hairline } = useLogTones();
+  const [opened, setOpened] = useState(() => new Set());
+  const toggle = (id) =>
+    setOpened((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  return (
+    <div
+      className={`dr-chat-card flex flex-col flex-shrink-0 rounded-xl border overflow-hidden ${hairline}`}
+      data-testid={testId}
+    >
+      {rows.map((r, i) =>
+        r.step ? (
+          <JobLogStep
+            key={r.id}
+            job={job}
+            row={r}
+            first={!i}
+            approvals={approvals}
+            now={now}
+            opened={opened.has(r.id)}
+            onToggle={() => toggle(r.id)}
+          />
+        ) : (
+          <BuildLogRow key={r.id} row={r} first={!i} testId="job-step-ahead" />
+        ),
+      )}
+    </div>
+  );
+};
+
+/**
+ * An earlier try (DASH-165, Failed mockup), folded: where it failed and
+ * how far it got, the failed step's checks with their output, and all its
+ * steps on Show all.
+ */
+const EarlierTry = ({ job, t, now }) => {
+  const { muted, strong } = useLogTones();
+  const status = useStatusTokens();
+  const [all, setAll] = useState(false);
+  const head = tryLine(t);
+  const failed = (t.steps || []).find((s) => s.status === "failed");
+  const { goal } = useGoal((failed && failed.goalId) || null);
+  const tryJob = { ...job, steps: t.steps || [], status: t.status };
+  return (
+    <section
+      aria-label={`Try ${t.try}`}
+      className="flex flex-col gap-2"
+      data-testid="job-earlier-try"
+    >
+      <span className="flex flex-row flex-wrap items-center gap-2 text-sm">
+        <FontAwesomeIcon
+          icon={t.status === "failed" ? "circle-xmark" : "circle-pause"}
+          className={
+            t.status === "failed" ? status.error.icon : status.warning.icon
+          }
+        />
+        <span className={`font-semibold ${strong}`}>{head.lead}</span>
+        <span className={muted}>{`· ${head.rest}`}</span>
+        <TextLink
+          title={all ? `Hide try ${t.try}` : `Show all of try ${t.try}`}
+          onClick={() => setAll(!all)}
+        />
+      </span>
+      {!all && failed ? (
+        <div className="flex flex-col gap-1 pl-6">
+          {failed.failed || (t.failedAt && t.failedAt.summary) ? (
+            <span className={`text-xs ${status.error.text}`}>
+              {failed.failed || t.failedAt.summary}
+            </span>
+          ) : null}
+          {goal ? <CheckList goal={goal} now={now} title="Its checks" /> : null}
+        </div>
+      ) : null}
+      {all ? (
+        <StepsCard
+          job={tryJob}
+          rows={jobLogRows(tryJob, { now })}
+          approvals={[]}
+          now={now}
+          testId="job-earlier-try-steps"
+        />
+      ) : null}
+    </section>
+  );
+};
+
+/**
+ * The job's bots, like the Build log: earlier tries folded, then this
+ * try's steps, then the bots still to come (`ahead`).
+ */
+export const JobBuildLog = ({ job, approvals = [], now, ahead = [] }) => {
+  const { muted } = useLogTones();
+  const rows = jobLogRows(job, { now, ahead });
+  const tries = job.tries || [];
+  return (
+    <div className="flex flex-col gap-3" data-testid="job-build-log">
+      {tries.map((t) => (
+        <EarlierTry key={t.try} job={job} t={t} now={now} />
+      ))}
+      {tries.length ? (
+        <span
+          className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
+          data-testid="job-this-try"
+        >
+          {[
+            `Try ${job.try || tries.length + 1}`,
+            job.restartedAt ? `run again at ${timeOf(job.restartedAt)}` : "",
+            job.rerunNote ? `your note: "${job.rerunNote}"` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      ) : null}
+      {rows.length ? (
+        <StepsCard
+          job={job}
+          rows={rows}
+          approvals={approvals}
+          now={now}
+          testId="job-steps"
+        />
+      ) : null}
+    </div>
+  );
+};
+
+const timeOf = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+export default JobBuildLog;

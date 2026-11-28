@@ -41,6 +41,12 @@ function flowHandlers({ dialog = null, getMainWindow = () => null } = {}) {
       );
       return p ? { path: p } : { canceled: true };
     },
+    // A job step's log and the bots still to come (DASH-168). The bot
+    // controller is read when asked: it requires this module's controller.
+    [E.JOBS_STEP_LOG]: (m) =>
+      require("../controller/botController").jobStepLog(m.jobId, m.stepId),
+    [E.JOBS_AHEAD]: (m) =>
+      require("../controller/botController").jobAhead(m.jobId),
   };
 }
 

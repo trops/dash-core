@@ -102,7 +102,7 @@ function stepPrompt({ goal, task, step, input, workFolder }) {
  *           isBusy?: (botId) => boolean,
  *           runCheck: (check, input, ctx) => Promise<object>,
  *           filesOf?: (goalId) => string[],
- *           checkContext?: (goal, step) => object,
+ *           checkContext?: (goal, step, task) => object,
  *           now?: () => number,
  *           onError?: (e) => void }} deps
  */
@@ -227,7 +227,7 @@ function createFlowRunner(deps) {
     inFlight.add(key);
     waiting.delete(task.id);
     try {
-      const ctx = await checkContext(goal, step);
+      const ctx = await checkContext(goal, step, task);
       // The job's work item and workspace (DASH-100) are part of its input.
       const input = {
         ...inputFor(goal, task, step.id),

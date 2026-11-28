@@ -127,7 +127,9 @@ const {
   BOT_PLAN_BUILD_PROGRESS,
   BOT_MCP_TASKS_CHANGED,
   BOT_JOBS_CHANGED,
+  BOT_JOB_LOG,
 } = require("../events/botEvents");
+const { JOBS_STEP_LOG, JOBS_AHEAD } = require("../events/flowEvents");
 
 let _nextListenerId = 0;
 const _listenerMap = new Map();
@@ -417,6 +419,14 @@ const botApi = {
   getJob: (jobId) => ipcRenderer.invoke(BOTS_GET_JOB, { jobId }),
   /** Stop every bot still running in the job. */
   stopJob: (jobId) => ipcRenderer.invoke(BOTS_STOP_JOB, { jobId }),
+  /**
+   * A job step's log (DASH-168): what its bot was told and did, and its
+   * checks' output — { events, cut }. Live with onJobLog.
+   */
+  jobStepLog: (jobId, stepId) =>
+    ipcRenderer.invoke(JOBS_STEP_LOG, { jobId, stepId }),
+  /** The bots still to come in a job's chain: [{ botId, botName }]. */
+  jobAhead: (jobId) => ipcRenderer.invoke(JOBS_AHEAD, { jobId }),
   /** Delete a finished job (only the user deletes jobs). */
   deleteJob: (jobId) => ipcRenderer.invoke(BOTS_DELETE_JOB, { jobId }),
   // Run a failed job again from a step, with a note (DASH-122).
@@ -522,6 +532,8 @@ const botApi = {
     _addListener(BOT_MCP_TASKS_CHANGED, callback),
   /** A job started, moved on or ended: { jobId, workspaceId, status }. */
   onJobsChanged: (callback) => _addListener(BOT_JOBS_CHANGED, callback),
+  /** A job step's new log events: { jobId, stepId, events }. */
+  onJobLog: (callback) => _addListener(BOT_JOB_LOG, callback),
   /** Recent changed (a save, a build's progress, a removal). */
   onCreateRecent: (callback) => _addListener(CREATE_RECENT_CHANGED, callback),
 

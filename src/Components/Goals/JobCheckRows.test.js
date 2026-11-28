@@ -244,14 +244,12 @@ describe("See checks in the dashboard's Jobs tab", () => {
     };
     const { rerender } = render(<GoalsView workspace={{ id: 7 }} />);
     fireEvent.click(await screen.findByText("Do DASH-1"));
-    expect(await screen.findByTestId("job-detail-pane")).toBeInTheDocument();
-    // The step lists its checks under it.
+    const pane = await screen.findByTestId("job-detail-pane");
+    // The done step folds to a line (DASH-168); opened, it lists every
+    // check of its try (DASH-150).
+    fireEvent.click(await within(pane).findByRole("button", { name: /Coder/ }));
     await waitFor(() =>
-      expect(
-        within(screen.getByTestId("job-detail-pane")).getByTestId(
-          "job-step-checks",
-        ),
-      ).toBeInTheDocument(),
+      expect(within(pane).getByTestId("job-check-list")).toBeInTheDocument(),
     );
     // See checks: the stage hands GoalsView the goal (dash:open-job).
     rerender(

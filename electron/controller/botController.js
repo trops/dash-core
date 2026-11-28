@@ -41,7 +41,32 @@ const { createJobStore } = require("../jobs/jobStore");
 const { createJobTracker } = require("../jobs/jobTracker");
 const { PausedQueue, drainBot } = require("../bots/pausedQueue");
 const { BusyQueue } = require("../bots/busyQueue");
-const { startsChain, chainStartedBy } = require("../jobs/chainJobs");
+const {
+  startsChain,
+  chainStartedBy,
+  chainAfter,
+} = require("../jobs/chainJobs");
+const { createJobLog } = require("../jobs/jobLog");
+const { logEventOf, endEventOf } = require("../jobs/stepLogEvents");
+
+/** The job step a goal's checks belong to (DASH-168): { jobId, stepId, botId }. */
+function stepOfGoal(ctl, jobId, goalId) {
+  if (!jobId || !goalId || !ctl || !ctl._jobs || !ctl._jobs.get) return null;
+  const job = ctl._jobs.get(jobId);
+  const step = job && (job.steps || []).find((s) => s.goalId === goalId);
+  return step ? { jobId: job.id, stepId: step.id, botId: step.botId } : null;
+}
+
+/** Add an event to a job step's log (DASH-168). Never throws. */
+function logToStep(ctl, where, event) {
+  if (!where || !event || !ctl || !ctl._jobLog) return;
+  try {
+    ctl._jobLog.append(where.jobId, where.stepId, event);
+  } catch (_e) {
+    // A log that can't be written never stops the work.
+  }
+}
+
 const { rerunNote, firstStep } = require("../jobs/rerunJob");
 const { openCheckGoals, endedJobGoals } = require("../jobs/openChecks");
 const {
@@ -474,6 +499,7 @@ const {
   BOT_PLAN_BUILD_PROGRESS,
   BOT_MCP_TASKS_CHANGED,
   BOT_JOBS_CHANGED,
+  BOT_JOB_LOG,
   CREATE_RECENT_CHANGED,
 } = require("../events/botEvents");
 const { LLM_MODEL_LIST_CHANGED } = require("../events/llmEvents");
@@ -735,6 +761,15 @@ const botController = {
     // Jobs (DASH-28, DASH-31): each chain of work through a team lead —
     // the lead's run, the bots it asks, their checks and hand-ons — kept on
     // this computer until the user deletes them.
+    // What each step of a job did, line by line (DASH-168): kept with the
+    // jobs, and sent to the windows as it happens.
+    if (this._jobLog) this._jobLog.flush();
+    this._jobLog = createJobLog({
+      root: path.join(path.dirname(this._botsRoot), "jobs", "logs"),
+      box: host.secretBox || null,
+      onBatch: (jobId, stepId, events) =>
+        this._broadcast(BOT_JOB_LOG, { jobId, stepId, events }),
+    });
     this._jobs = createJobTracker({
       store: createJobStore({
         root: path.join(path.dirname(this._botsRoot), "jobs"),
@@ -3827,6 +3862,93 @@ const botController = {
       .catch(() => {});
   },
 
+  /**
+   * A job step's log (DASH-168): what its bot was told and did, and its
+   * checks' output, oldest first — { events, cut }.
+   */
+  jobStepLog(jobId, stepId) {
+    if (!this._jobLog || !this._jobs) return { events: [], cut: false };
+    const job = this._jobs.get(String(jobId || ""));
+    if (!job) return { events: [], cut: false };
+    // Only a step of this job, this try's or an earlier one's.
+    const steps = [
+      ...(job.steps || []),
+      ...(job.tries || []).flatMap((t) => (t && t.steps) || []),
+    ];
+    if (!steps.some((s) => s && s.id === stepId)) {
+      return { events: [], cut: false };
+    }
+    return this._jobLog.read(job.id, String(stepId));
+  },
+
+  /**
+   * The bots still to come in a job (DASH-168): the rest of its chain after
+   * the newest bot in it, from who hands on to whom on its team. A lead's
+   * job asks bots as it goes: none known ahead. [{ botId, botName }].
+   */
+  jobAhead(jobId) {
+    if (!this._jobs) return [];
+    const job = this._jobs.get(String(jobId || ""));
+    if (!job || !["running", "needs-you", "queued"].includes(job.status)) {
+      return [];
+    }
+    const steps = job.steps || [];
+    const last = steps[steps.length - 1];
+    if (!last || (job.leadId && last.botId === job.leadId)) return [];
+    const from = this._store.get(last.botId);
+    if (!from || isLead(from)) return [];
+    const there = new Set(steps.map((s) => s.botId));
+    return chainAfter(this._store, from).filter((b) => !there.has(b.botId));
+  },
+
+  /** The job step a goal's checks belong to: { jobId, stepId, botId }. */
+  _stepOfGoal(jobId, goalId) {
+    return stepOfGoal(this, jobId, goalId);
+  },
+
+  /** Add an event to a job step's log (DASH-168). Never throws. */
+  _logStep(where, event) {
+    logToStep(this, where, event);
+  },
+
+  /**
+   * A check of a goal's job runs (DASH-168): its start, what it prints and
+   * how it ends go on its step's log. For the flow runner.
+   * @param {{ id, name, round }} check
+   */
+  checkLog(goalId, check = {}) {
+    const jobId = this._jobs ? this._jobs.jobForGoal(goalId) : null;
+    const where = stepOfGoal(this, jobId, goalId);
+    const base = {
+      checkId: String(check.id || ""),
+      round: check.round || 1,
+    };
+    return {
+      start: () =>
+        logToStep(this, where, {
+          type: "check",
+          ...base,
+          name: check.name || "",
+        }),
+      output: (text) =>
+        logToStep(this, where, { type: "check-output", ...base, text }),
+      end: (res = {}) =>
+        logToStep(this, where, {
+          type: "check-end",
+          ...base,
+          name: check.name || "",
+          pass: res.pass === true,
+          reason: res.reason || "",
+          ms: typeof res.ms === "number" ? res.ms : null,
+          exitCode:
+            res.exitCode === undefined || res.exitCode === null
+              ? null
+              : res.exitCode,
+          output: res.output || "",
+        }),
+    };
+  },
+
   /** Delete a job — only ever because the user asked. Not while it runs. */
   deleteJob(jobId) {
     const job = this.getJob(jobId);
@@ -6115,6 +6237,25 @@ const botController = {
       if (!this._selfTestRuns) this._selfTestRuns = new Map();
       this._selfTestRuns.set(botId, jobId);
     }
+    // Where this run's log goes (DASH-168): its own step, or, for a
+    // check's retry or a reviewer, the step whose checks it's part of.
+    const logStep = willStart
+      ? jobStep
+        ? { jobId, stepId: jobStep.id }
+        : stepOfGoal(this, jobId, goal.goalId)
+      : null;
+    const logRole = jobStep
+      ? "work"
+      : logStep && logStep.botId === botId
+        ? "retry"
+        : "review";
+    logToStep(this, logStep, {
+      type: "start",
+      who: bot.name || botId,
+      botId,
+      role: logRole,
+      told: typeof prompt === "string" ? prompt : "",
+    });
     if (!this._runner.listActive().includes(botId)) {
       if (!this._runVia) this._runVia = new Map();
       viaEntry = {
@@ -6187,6 +6328,8 @@ const botController = {
       emit: (event) => {
         if (!alreadyRunning) this._events.onRunEvent(botId, event);
         this._broadcast(BOT_STREAM, { botId, event });
+        if (logStep)
+          logToStep(this, logStep, logEventOf(event, bot.name || botId));
         if (typeof opts.onEvent === "function") {
           try {
             opts.onEvent(event);
@@ -6217,6 +6360,18 @@ const botController = {
     }
     Promise.resolve(p)
       .then((record) => {
+        logToStep(this, logStep, endEventOf(record, bot.name || botId));
+        // The run names the step log it's in (DASH-168): its Activity row
+        // opens the whole log.
+        if (logStep && record && record.startedAt && !record.test) {
+          try {
+            this._store.patchRun(botId, record.startedAt, {
+              log: { jobId: logStep.jobId, stepId: logStep.stepId },
+            });
+          } catch (_e) {
+            // The run still shows, without its log.
+          }
+        }
         // A bot with checks: its work is held as a job until they pass
         // (bot-checks PRD). Otherwise completed / failed → the bus
         // (skipped runs publish nothing).
@@ -6243,6 +6398,14 @@ const botController = {
         this._recordRunIssues(this._store.get(botId), record);
       })
       .catch((e) => {
+        logToStep(
+          this,
+          logStep,
+          endEventOf(
+            { status: "failed", error: (e && e.message) || null },
+            bot.name || botId,
+          ),
+        );
         endJobStep({ status: "failed", error: (e && e.message) || null });
       })
       .finally(() => {

@@ -1,0 +1,720 @@
+/**
+ * jobLogView.js — a job read like the Build log (DASH-150, DASH-168): its
+ * bots as steps (done ones folded to a line with their time, the working
+ * one open, the ones to come as next), each step's checks listed from the
+ * start of the try (passed, failed, running with its time, waiting), and a
+ * step's live activity feed from its log (electron/jobs/jobLog.js).
+ *
+ *   checkList     every check of a step's try, in order, with its state
+ *   foldChecks    passed checks in a row become one "9 checks passed" row
+ *   feedLines     a step's log events as time-stamped lines
+ *   feedNow       what the bot is doing now, from its lines
+ *   logText       the lines as plain text (Copy log)
+ *   checkOutputs  a check's whole output from the log, by check and round
+ *   jobLogRows    the job's steps as Build log rows, with the bots to come
+ *   jobLogHead    "Bot 6 of 9 · running for 12m 40s"
+ *
+ * Pure: no React, no IPC.
+ */
+import { logDuration, logTime } from "../LeadWorkspace/workspaceBuild";
+import {
+  WORK_STEP,
+  isBotJob,
+  checkOutputOf,
+  jobBot,
+  jobTimeline,
+} from "../Goals/jobTimeline";
+import { stepParts } from "./stepView";
+
+// A record's time is a number (ms); a run's or a step's an ISO string.
+const msOf = (v) =>
+  typeof v === "number" ? v : v ? Date.parse(v) : Number.NaN;
+const between = (from, to) => {
+  const a = msOf(from);
+  const b = msOf(to);
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a
+    ? logDuration(b - a)
+    : "";
+};
+const firstLine = (t) =>
+  String(t || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean) || "";
+const short = (t, n = 90) => {
+  const s = String(t || "").trim();
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+};
+
+/**
+ * Every check of a step's current try, in order (DASH-150): each one's
+ * state — "done" (passed), "bad" (failed), "running" (with how long),
+ * "you" (waits for your look), "warn" (came to you), "next" (the one up
+ * next) or "waiting" — and the earlier tries' failures.
+ *
+ * @returns {{ round, of, rows: object[], earlier: object[] } | null}
+ *   row: { id, name, kind, state, side, reason, output, exitCode,
+ *          reviewer, said, ms, since }
+ */
+export function checkList(goal, { now = Date.now() } = {}) {
+  if (!isBotJob(goal)) return null;
+  const flow = goal.flow;
+  const task = (goal.tasks || [])[0] || null;
+  const history = ((task && task.history) || []).filter(Boolean);
+  // Each record's try: its own round, else counted from the bot's answers
+  // before it (each answer starts a try), as jobTimeline counts them.
+  const roundOf = new Map();
+  let answers = 0;
+  for (const h of history) {
+    if (h.by !== "you" && h.stepId === WORK_STEP) answers += 1;
+    roundOf.set(h, h.round || Math.max(answers, 1));
+  }
+  const round = Math.max((task && task.round) || 1, answers, 1);
+  const of = Math.max((task && task.maxRounds) || flow.maxRounds || 3, round);
+  const checks = (flow.steps || []).filter((s) => s && s.id !== WORK_STEP);
+  const ofRound = (r) =>
+    history.filter(
+      (h) =>
+        h.by !== "you" &&
+        roundOf.get(h) === r &&
+        h.stepId &&
+        h.stepId !== WORK_STEP,
+    );
+  const latest = new Map();
+  for (const h of ofRound(round)) latest.set(h.stepId, h);
+  const status = task ? task.status : null;
+  const finished =
+    !!goal.closed || ["done", "closed"].includes(status) || !task;
+  const at = task ? task.stepId : null;
+  const working = at === WORK_STEP;
+  // The running check started when the step before it ended.
+  const last = history[history.length - 1];
+  const since = last ? last.at : task && task.updatedAt;
+  // Where each fail sent the work (jobTimeline's words), in order: the
+  // timeline's fails are the history's, one for one.
+  const thens = jobTimeline(goal)
+    .filter((r) => r.type === "failed")
+    .map((r) => r.then || null);
+  const fails = history.filter(
+    (h) => h.by !== "you" && h.stepId !== WORK_STEP && h.status === "failed",
+  );
+  const thenOf = (rec) => {
+    const i = fails.indexOf(rec);
+    return i >= 0 ? thens[i] || null : null;
+  };
+  let nextSeen = false;
+  const rows = checks.map((c) => {
+    const rec = latest.get(c.id);
+    const reviewer = c.kind === "bot";
+    const row = {
+      id: c.id,
+      name: c.name || (reviewer ? "Reviewer" : "A check"),
+      kind: c.kind,
+      state: "waiting",
+      side: "waiting",
+      reason: "",
+      output: null,
+      exitCode: null,
+      reviewer: reviewer ? (rec && rec.botName) || null : null,
+      said: "",
+      ms: null,
+      since: null,
+    };
+    if (rec) {
+      const { output, exitCode } = checkOutputOf(rec);
+      row.output = output;
+      row.exitCode = exitCode;
+      row.reason = rec.summary || "";
+      row.ms = typeof rec.ms === "number" ? rec.ms : null;
+      if (reviewer) row.said = rec.summary || "";
+      const took = row.ms != null ? logDuration(row.ms) : "";
+      if (rec.status === "passed") {
+        row.state = "done";
+        row.side = ["passed", took].filter(Boolean).join(" · ");
+      } else if (rec.status === "failed") {
+        row.state = "bad";
+        row.then = thenOf(rec);
+        row.side = ["failed", took].filter(Boolean).join(" · ");
+      } else {
+        row.state = c.kind === "you" ? "you" : "warn";
+        row.side = c.kind === "you" ? "waits for your look" : "came to you";
+      }
+      return row;
+    }
+    if (finished) {
+      row.state = "off";
+      row.side = "not run";
+      return row;
+    }
+    if (!working && at === c.id) {
+      if (c.kind === "you" || status === "ready" || status === "needs-you") {
+        row.state = "you";
+        row.side = "waits for your look";
+      } else {
+        row.state = "running";
+        row.since = since || null;
+        const took = between(since, now);
+        row.side = took ? `running ${took}` : "running";
+      }
+      return row;
+    }
+    if (!nextSeen && !working) {
+      row.state = "next";
+      row.side = "next";
+      nextSeen = true;
+    }
+    return row;
+  });
+  const earlier = [];
+  for (let r = 1; r < round; r++) {
+    const failed = ofRound(r).find((h) => h.status === "failed");
+    const step = failed && checks.find((c) => c.id === failed.stepId);
+    const { output, exitCode } = checkOutputOf(failed);
+    earlier.push({
+      round: r,
+      name: (step && step.name) || (failed ? "A check" : ""),
+      checkId: failed ? failed.stepId : null,
+      reason: (failed && failed.summary) || "",
+      output,
+      exitCode,
+      at: failed ? failed.at : null,
+      then: failed ? thenOf(failed) || "back" : null,
+    });
+  }
+  return { round, of, rows, earlier, working, botName: jobBot(goal).name };
+}
+
+/**
+ * Passed checks in a row (three or more, not a reviewer's) fold into one
+ * row: "9 checks passed · handoff, lockfile, …" with their time together.
+ */
+export function foldChecks(rows, min = 3) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length >= min) {
+      const ms = run.reduce((n, r) => n + (r.ms || 0), 0);
+      out.push({
+        id: `fold-${run[0].id}`,
+        group: run,
+        name: `${run.length} checks passed`,
+        names: run.map((r) => r.name.toLowerCase()).join(", "),
+        state: "done",
+        side: ms ? logDuration(ms) : "passed",
+      });
+    } else out.push(...run);
+    run = [];
+  };
+  for (const r of rows || []) {
+    if (r.state === "done" && r.kind === "check") run.push(r);
+    else {
+      flush();
+      out.push(r);
+    }
+  }
+  flush();
+  return out;
+}
+
+// "mcp__jira__getJiraIssue" → { server: "jira", tool: "getJiraIssue" }.
+function toolParts(name) {
+  const m = /^mcp__(.+?)__(.+)$/.exec(String(name || ""));
+  return m ? { server: m[1], tool: m[2] } : { server: null, tool: name };
+}
+
+const lineCount = (t) => (t ? String(t).split("\n").length : 0);
+
+// A file path, shown from the bot's work folder down.
+const pathOf = (input) => {
+  const p =
+    input &&
+    (input.file_path || input.path || input.notebook_path || input.file);
+  return typeof p === "string" ? p : "";
+};
+
+/** An edit's change as diff lines: [{ sign: "+"|"-"|" ", text }]. */
+export function diffLines(input) {
+  if (!input || typeof input !== "object") return [];
+  const edits = Array.isArray(input.edits)
+    ? input.edits
+    : input.old_string !== undefined || input.new_string !== undefined
+      ? [input]
+      : [];
+  const out = [];
+  for (const e of edits) {
+    for (const l of String(e.old_string || "").split("\n")) {
+      if (e.old_string) out.push({ sign: "-", text: l });
+    }
+    for (const l of String(e.new_string || "").split("\n")) {
+      if (e.new_string) out.push({ sign: "+", text: l });
+    }
+  }
+  if (!out.length && typeof input.content === "string") {
+    for (const l of input.content.split("\n")) out.push({ sign: "+", text: l });
+  }
+  return out;
+}
+
+const FIRST_ARG = ["command", "query", "pattern", "url", "key", "issueIdOrKey"];
+
+/** A tool call in words: "Read CLAUDE.md", "$ npm run ci", "Jira › get…". */
+export function toolLine(name, input) {
+  const { server, tool } = toolParts(name);
+  const i = input && typeof input === "object" ? input : {};
+  const p = pathOf(i);
+  if (!server) {
+    if (tool === "Read") return p ? `Read ${p}` : "Read a file";
+    if (tool === "Edit" || tool === "MultiEdit")
+      return p ? `Edited ${p}` : "Edited a file";
+    if (tool === "Write") return p ? `Wrote ${p}` : "Wrote a file";
+    if (tool === "Bash") return `$ ${short(firstLine(i.command), 200)}`;
+    if (tool === "Grep")
+      return `Searched for ${short(i.pattern || "", 80)}${p ? ` in ${p}` : ""}`;
+    if (tool === "Glob") return `Looked for ${short(i.pattern || "files", 80)}`;
+  }
+  const arg = FIRST_ARG.map((k) => i[k]).find(
+    (v) => typeof v === "string" && v.trim(),
+  );
+  const any =
+    arg ||
+    Object.values(i).find((v) => typeof v === "string" && v.trim()) ||
+    "";
+  const label = server ? `${server} › ${tool}` : String(tool || "A tool");
+  return `${label}${any ? ` ${short(firstLine(any), 80)}` : ""}`;
+}
+
+const ROLE_WORDS = {
+  work: (who, told) =>
+    told ? `${who} was told: ${short(firstLine(told), 80)}` : `${who} started`,
+  retry: (who) => `${who} tried again, told what failed`,
+  review: (who) => `${who} started reviewing the work`,
+};
+
+/**
+ * A step's log as lines, oldest first (DASH-168). Each: { n, time, text,
+ * kind, tone: "" | "ok" | "bad" | "warn", running, output, exitCode,
+ * diff, plus, minus, detail, who }. A tool call's result joins its line;
+ * a check's output joins its "Running check" line.
+ */
+export function feedLines(events = []) {
+  const lines = [];
+  const tools = new Map();
+  const checks = new Map();
+  for (const e of events || []) {
+    if (!e || !e.type) continue;
+    const time = logTime(e.at);
+    const base = { n: e.n, time, who: e.who || "", tone: "" };
+    switch (e.type) {
+      case "start": {
+        const words = ROLE_WORDS[e.role] || ROLE_WORDS.work;
+        lines.push({
+          ...base,
+          kind: "told",
+          role: e.role || "work",
+          text: words(e.who || "The bot", e.told),
+          detail: e.told || "",
+        });
+        break;
+      }
+      case "tool": {
+        const input = e.input && typeof e.input === "object" ? e.input : {};
+        const { tool } = toolParts(e.name);
+        const diff =
+          tool === "Edit" || tool === "MultiEdit" || tool === "Write"
+            ? diffLines(input)
+            : [];
+        const line = {
+          ...base,
+          kind: tool === "Bash" ? "command" : diff.length ? "edit" : "tool",
+          text: toolLine(e.name, input),
+          running: true,
+          output: null,
+          ok: null,
+          diff,
+          plus: diff.filter((d) => d.sign === "+").length,
+          minus: diff.filter((d) => d.sign === "-").length,
+          input,
+        };
+        if (e.id) tools.set(e.id, line);
+        lines.push(line);
+        break;
+      }
+      case "result": {
+        const line = e.id ? tools.get(e.id) : null;
+        if (!line) break;
+        line.running = false;
+        line.ok = e.ok !== false;
+        line.output = e.output || null;
+        if (line.ok === false) line.tone = "bad";
+        // A file it read: how long it is.
+        if (line.kind === "tool" && /^Read /.test(line.text) && e.output) {
+          line.lines = lineCount(e.output);
+        }
+        break;
+      }
+      case "text": {
+        const prev = lines[lines.length - 1];
+        if (prev && prev.kind === "said" && prev.who === base.who) {
+          prev.detail += e.text;
+          prev.text = `${prev.who || "It"} said: ${short(firstLine(prev.detail), 100)}`;
+        } else {
+          lines.push({
+            ...base,
+            kind: "said",
+            detail: e.text,
+            text: `${base.who || "It"} said: ${short(firstLine(e.text), 100)}`,
+          });
+        }
+        break;
+      }
+      case "refused": {
+        const r = e.refusal || {};
+        lines.push({
+          ...base,
+          kind: "refused",
+          tone: "bad",
+          text: `Refused: ${short(r.what, 120)}${r.why ? ` · ${r.why}` : ""}`,
+          detail: r.fix || "",
+          test: !!r.test,
+        });
+        break;
+      }
+      case "warning":
+        lines.push({ ...base, kind: "warning", tone: "warn", text: e.message });
+        break;
+      case "error":
+        lines.push({ ...base, kind: "error", tone: "bad", text: e.message });
+        break;
+      case "end": {
+        // Anything still running when its run ended didn't finish.
+        for (const l of tools.values()) l.running = false;
+        const who = e.who || "The bot";
+        const text =
+          e.status === "completed"
+            ? `${who} finished`
+            : e.status === "skipped"
+              ? `${who} didn't run${e.error ? `: ${e.error}` : ""}`
+              : e.status === "failed"
+                ? `${who} failed${e.error ? `: ${short(e.error, 160)}` : ""}`
+                : `${who} stopped`;
+        lines.push({
+          ...base,
+          kind: "end",
+          tone:
+            e.status === "completed"
+              ? "ok"
+              : e.status === "failed"
+                ? "bad"
+                : "warn",
+          text,
+        });
+        break;
+      }
+      case "check": {
+        const line = {
+          ...base,
+          kind: "check",
+          checkId: e.checkId,
+          round: e.round || 1,
+          text: `Running check: ${e.name || "a check"}…`,
+          running: true,
+          output: "",
+        };
+        checks.set(`${e.checkId}:${e.round || 1}`, line);
+        lines.push(line);
+        break;
+      }
+      case "check-output": {
+        const line = checks.get(`${e.checkId}:${e.round || 1}`);
+        if (line) line.output += e.text || "";
+        break;
+      }
+      case "check-end": {
+        const line = checks.get(`${e.checkId}:${e.round || 1}`);
+        if (line) {
+          line.running = false;
+          line.exitCode = e.exitCode;
+          // No streamed output (a quick check): its kept last lines.
+          if (!line.output && e.output) line.output = e.output;
+        }
+        const took = typeof e.ms === "number" ? logDuration(e.ms) : "";
+        lines.push({
+          ...base,
+          kind: "check-end",
+          checkId: e.checkId,
+          round: e.round || 1,
+          tone: e.pass ? "ok" : "bad",
+          text: e.pass
+            ? `✓ ${e.name || "The check"} passed${took ? ` in ${took}` : ""}`
+            : `✕ ${e.name || "The check"} failed${e.reason ? `: ${short(e.reason, 200)}` : ""}`,
+        });
+        break;
+      }
+      case "cut":
+        lines.push({
+          ...base,
+          kind: "cut",
+          tone: "warn",
+          text:
+            e.what === "check-output"
+              ? "Its output got too long: the rest wasn't kept."
+              : "The log got too long: later output wasn't kept.",
+        });
+        break;
+      default:
+        break;
+    }
+  }
+  return lines;
+}
+
+/** How many tool calls the lines hold. */
+export const toolCount = (lines) =>
+  (lines || []).filter((l) => ["tool", "command", "edit"].includes(l.kind))
+    .length;
+
+/**
+ * What the bot is doing now, in a few words: "running npm run ci",
+ * "running Validate passes", or its newest line.
+ */
+export function feedNow(lines) {
+  const list = lines || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const l = list[i];
+    if (!l.running) continue;
+    if (l.kind === "command") return `running ${l.text.replace(/^\$ /, "")}`;
+    if (l.kind === "check")
+      return `running ${l.text.replace(/^Running check: /, "").replace(/…$/, "")}`;
+    return l.text.charAt(0).toLowerCase() + l.text.slice(1);
+  }
+  return "";
+}
+
+/** The lines as plain text, for Copy log: each with its output. */
+export function logText(lines) {
+  const out = [];
+  for (const l of lines || []) {
+    out.push(`${l.time ? `${l.time} · ` : ""}${l.text}`);
+    if (l.diff && l.diff.length)
+      for (const d of l.diff) out.push(`  ${d.sign} ${d.text}`);
+    if (l.kind === "told" && l.detail) out.push(indent(l.detail));
+    if (l.kind === "said" && l.detail) out.push(indent(l.detail));
+    if (l.output) out.push(indent(l.output));
+  }
+  return out.join("\n");
+}
+
+const indent = (t) =>
+  String(t)
+    .replace(/\s+$/, "")
+    .split("\n")
+    .map((x) => `    ${x}`)
+    .join("\n");
+
+/**
+ * A check's whole output from a step's log lines (DASH-168), by check id
+ * and round: { [`${checkId}:${round}`]: output }.
+ */
+export function checkOutputs(lines) {
+  const out = {};
+  for (const l of lines || []) {
+    if (l.kind === "check" && l.output)
+      out[`${l.checkId}:${l.round}`] = l.output;
+  }
+  return out;
+}
+
+/**
+ * A reviewer's run so far (DASH-168), while its check runs: the lines
+ * since it started reviewing, when that's the newest run in the log.
+ */
+export function reviewLines(lines) {
+  const list = lines || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].kind !== "told") continue;
+    return list[i].role === "review" ? list.slice(i) : [];
+  }
+  return [];
+}
+
+/** The newest lines of an output: its last `n`. */
+export function tailLines(text, n = 5) {
+  const lines = String(text || "")
+    .replace(/\s+$/, "")
+    .split("\n")
+    .filter((l) => l.trim());
+  return lines.slice(-n);
+}
+
+/**
+ * What a step's bot said, in one plain line: its prose's first line, its
+ * Markdown marks taken out (never its handoff JSON).
+ */
+export function stepLine(step, n = 80) {
+  const { prose } = stepParts(step);
+  return short(
+    firstLine(prose)
+      .replace(/\*\*|__|`/g, "")
+      .replace(/^#+\s*/, ""),
+    n,
+  );
+}
+
+const STEP_SIDE = {
+  queued: "waiting to start",
+  stopped: "stopped",
+  skipped: "didn't run",
+};
+
+/**
+ * A job's steps as Build log rows (DASH-168): done ones a line with their
+ * time, the working one with its start and time so far, the ones still to
+ * come (`ahead`: [{ botId, botName }]) as next. Each row: the Build log's
+ * shape, plus `step` (the job's step) and `sub` (what it did, or is doing).
+ */
+export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
+  const steps = (job && job.steps) || [];
+  const rows = steps.map((s) => {
+    const row = {
+      id: s.id,
+      step: s,
+      label: s.botName || s.botId || "A bot",
+      who: s.botName || "bot",
+      state: "next",
+      side: "",
+      sub: "",
+      note: "",
+      now: "",
+      activity: [],
+      tries: [],
+      badge: "",
+    };
+    const took = between(s.startedAt, s.endedAt);
+    switch (s.status) {
+      case "done":
+        row.state = "done";
+        row.side = took;
+        row.sub = stepLine(s);
+        break;
+      case "running":
+      case "checking":
+        row.state = "running";
+        row.side = [
+          s.startedAt ? `started ${logTime(s.startedAt)}` : "",
+          between(s.startedAt, now),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        row.sub =
+          s.status === "checking" ? "· its checks are running" : "· working";
+        break;
+      case "failed":
+        row.state = "bad";
+        row.side = took;
+        row.sub = "· failed";
+        break;
+      case "needs-you":
+        row.state = "you";
+        row.side = "waits for you";
+        break;
+      case "skipped":
+        row.state = "off";
+        row.side = STEP_SIDE.skipped;
+        break;
+      case "stopped":
+        row.state = "warn";
+        row.side = STEP_SIDE.stopped;
+        break;
+      default:
+        row.state = "next";
+        row.side = STEP_SIDE[s.status] || "next";
+    }
+    return row;
+  });
+  const going = job && ["running", "needs-you"].includes(job.status);
+  if (going) {
+    (ahead || []).forEach((b, i) => {
+      rows.push({
+        id: `ahead-${b.botId}`,
+        ahead: true,
+        label: b.botName || b.botId,
+        who: b.botName || "bot",
+        state: "next",
+        side: i === 0 ? "next" : `after ${ahead[i - 1].botName}`,
+        sub: "",
+        activity: [],
+        tries: [],
+      });
+    });
+  }
+  return rows;
+}
+
+/**
+ * The job's top line (DASH-168): "Bot 6 of 9 · running for 12m 40s",
+ * "Try 2 · Bot 1 of 9 · …", "Done · 9 bots in 18m". tone: "running" |
+ * "ok" | "bad" | "warn" | "".
+ */
+export function jobLogHead(job, { now = Date.now(), ahead = [] } = {}) {
+  if (!job) return { lead: "", rest: "", tone: "" };
+  const steps = job.steps || [];
+  const total = steps.length + (ahead || []).length;
+  const tryWord = (job.try || 1) > 1 ? `Try ${job.try} · ` : "";
+  const start = job.restartedAt || job.createdAt;
+  const at = steps.findIndex((s) =>
+    ["running", "checking", "needs-you", "queued"].includes(s.status),
+  );
+  const n = at >= 0 ? at + 1 : Math.max(steps.length, 1);
+  const bots = (k) => (k === 1 ? "1 bot" : `${k} bots`);
+  if (job.status === "running" || job.status === "needs-you") {
+    const took = between(start, now);
+    return {
+      lead: `${tryWord}Bot ${n} of ${Math.max(total, n)}`,
+      rest:
+        job.status === "needs-you"
+          ? "waiting for you"
+          : took
+            ? `running for ${took}`
+            : "starting…",
+      tone: job.status === "needs-you" ? "warn" : "running",
+    };
+  }
+  const took = between(start, job.endedAt);
+  if (job.status === "done")
+    return {
+      lead: `${tryWord}Done`,
+      rest: [`${bots(steps.length)}`, took ? `in ${took}` : ""]
+        .filter(Boolean)
+        .join(" "),
+      tone: "ok",
+    };
+  if (job.status === "failed") {
+    const failed = steps.find((s) => s.status === "failed");
+    return {
+      lead: `${tryWord}Failed${failed ? ` at ${failed.botName}` : ""}`,
+      rest: took,
+      tone: "bad",
+    };
+  }
+  if (job.status === "stopped")
+    return { lead: `${tryWord}Stopped`, rest: took, tone: "warn" };
+  if (job.status === "queued")
+    return { lead: "Queued", rest: "waiting its turn", tone: "" };
+  return { lead: "", rest: "", tone: "" };
+}
+
+/** An earlier try's line: "Try 1 · failed at Reporter · 7 of 8 bots done". */
+export function tryLine(t) {
+  if (!t) return { lead: "", rest: "" };
+  const steps = t.steps || [];
+  const done = steps.filter((s) => s.status === "done").length;
+  const at = t.failedAt && t.failedAt.botName;
+  const first = steps[0];
+  const took = between(first && first.startedAt, t.endedAt);
+  return {
+    lead: `Try ${t.try} · ${t.status === "failed" ? `failed${at ? ` at ${at}` : ""}` : t.status || "ended"}`,
+    rest: [`${done} of ${steps.length} bots done`, took]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
