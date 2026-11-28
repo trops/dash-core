@@ -347,5 +347,5 @@ test("a tool approval names the job its bot works in (DASH-170)", () => {
     bots: [{ id: "tri", name: "Triage", workspaceId: "1" }],
     jobOfBot: (id) => (id === "tri" ? { id: "job_43", number: 43 } : null),
   });
-  expect(items[0].job).toEqual({ id: "job_43", number: 43 });
+  expect(items[0].job).toEqual({ id: "job_43", number: 43, stepId: null });
 });

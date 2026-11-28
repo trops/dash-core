@@ -30,6 +30,7 @@ function setup({
   lastRuns = {},
   recents = [],
   runs = [],
+  jobs = null,
 } = {}) {
   window.localStorage.removeItem("dash:botNotifications:seenAt");
   window.localStorage.removeItem("dash:botNotifications:dismissed");
@@ -58,6 +59,12 @@ function setup({
         },
       ]),
       listCreateRecent: jest.fn().mockResolvedValue(recents),
+      ...(jobs
+        ? {
+            listJobs: jest.fn().mockResolvedValue(jobs),
+            onJobsChanged: jest.fn(() => "j"),
+          }
+        : {}),
       approve: jest.fn().mockResolvedValue({}),
       run: jest.fn().mockResolvedValue({ status: "completed" }),
       removeListener: jest.fn(),
@@ -512,5 +519,51 @@ describe("taking cards off Needs you (conversation cleanup, frames 2.1–2.3)", 
     const left = screen.getAllByTestId("bot-notifications-item");
     expect(left).toHaveLength(1);
     expect(left[0].getAttribute("data-kind")).toBe("approval");
+  });
+});
+
+test("a job waiting on you is listed and opens #N at its step (DASH-166)", async () => {
+  const opened = jest.fn();
+  window.addEventListener("dash:open-page", opened);
+  const { onNeedsChange } = setup({
+    jobs: [
+      {
+        id: "job_43",
+        number: 43,
+        workspaceId: 7,
+        title: "Plan the fix",
+        item: { id: "DASH-137", title: "channel-agnostic or a provider?" },
+        status: "needs-you",
+        createdAt: iso(5),
+        updatedAt: iso(3),
+        // Triage's plan waits for your look (a "You approve" check).
+        steps: [
+          {
+            id: "s2",
+            botId: "tri",
+            botName: "Triage",
+            status: "needs-you",
+            goalId: "g43",
+          },
+        ],
+      },
+    ],
+  });
+  const item = await screen.findByTestId("bot-notifications-item");
+  expect(item.dataset.kind).toBe("job");
+  expect(item).toHaveTextContent("#43");
+  expect(item).toHaveTextContent("Triage is waiting for you");
+  expect(item).toHaveTextContent("DASH-137 · channel-agnostic or a provider?");
+  await waitFor(() =>
+    expect(onNeedsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ count: 1 }),
+    ),
+  );
+  fireEvent.click(within(item).getByText("Open job #43"));
+  window.removeEventListener("dash:open-page", opened);
+  expect(opened.mock.calls[0][0].detail).toEqual({
+    page: "jobs",
+    jobId: "job_43",
+    stepId: "s2",
   });
 });

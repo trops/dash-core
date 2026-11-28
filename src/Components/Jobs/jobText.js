@@ -354,14 +354,41 @@ export function jobNumberText(jobOrNumber) {
   return Number.isInteger(n) && n > 0 ? `#${n}` : "";
 }
 
-/** Open a job on the Jobs page (DASH-170): anything naming #N links here. */
-export function openJob(jobId) {
+/**
+ * Open a job on the Jobs page (DASH-170): anything naming #N links here.
+ * `stepId` (DASH-166): the step it scrolls to — the one that needs you.
+ */
+export function openJob(jobId, stepId = null) {
   if (!jobId || typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent("dash:open-page", {
-      detail: { page: "jobs", jobId: String(jobId) },
+      detail: {
+        page: "jobs",
+        jobId: String(jobId),
+        ...(stepId ? { stepId: String(stepId) } : {}),
+      },
     }),
   );
+}
+
+const ENDED = ["done", "failed", "stopped"];
+
+/**
+ * Every job that waits on you now (DASH-166), one each with the step it
+ * waits at: a check waiting for your look (a "You approve" step, such as
+ * Triage's plan), a question, a paused bot, or a tool approval its bot
+ * asks for. The one definition every "needs you" count is made from —
+ * the dashboard's Needs you, the Jobs panel and its toggle, the Jobs tab.
+ * @returns {{ job, step, text }[]}
+ */
+export function jobsNeedingYou(jobs, approvals = []) {
+  const out = [];
+  for (const job of jobs || []) {
+    if (!job || ENDED.includes(job.status)) continue;
+    const step = needsYouStep(job, approvals);
+    if (step) out.push({ job, step, text: needsYouText(step, approvals) });
+  }
+  return out;
 }
 
 /**

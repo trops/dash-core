@@ -1,6 +1,6 @@
 # PRD: Live Job View — See Bots and Checks Working, Live
 
-**Status:** In Progress
+**Status:** Implemented
 **Last Updated:** 2026-11-28
 **Owner:** Dash (epic DASH-174)
 **Related PRDs:** [bot-checks.md](bot-checks.md), [lead-workspace.md](lead-workspace.md) (the Build log)
@@ -50,6 +50,26 @@ never shown (DASH-168).
   "Bot 6 of 9 · running for 12m 40s"; bots still to come in the chain show as
   next.
 
+### LJV-003 (DASH-166): Jobs panel on a dashboard, one Needs you (P1)
+
+- The dashboard header has "Jobs · 1 running · 1 needs you" (spinning while
+  a job runs, amber when one needs you); it opens a right-hand panel beside
+  the dashboard, the bot notifications panel's width.
+- The panel: NEEDS YOU first (each "#43 · Triage asks you a question", the
+  job's title under it; a click opens job #43 on the Jobs page at that
+  step), RUNNING as each job's compact Build log ("Bot 6 of 9 · running for
+  12m 40s", the bots done folded to one line with their time, the working
+  bot open with its newest activity and its checks, the bots to come on one
+  line, Open job #44), then RECENT, one line each ("#42 · DASH-141 · Done").
+  Open the Jobs page; Close.
+- One source for "needs you": the panel's NEEDS YOU, its toggle's count,
+  the Jobs tab's badge and the dashboard's Needs you (bot notifications)
+  are all needsYou()'s items. A job that waits on you — a check waiting for
+  your look (a "You approve" step such as Triage's plan approval), a
+  question, a paused bot — is an item of its own (`kind: "job"`) unless a
+  tool approval already names that job. Each names #N and the step, and
+  opens it there.
+
 ## Implementation Notes
 
 - **Data:** `electron/jobs/jobLog.js` keeps one log per job step,
@@ -74,9 +94,23 @@ never shown (DASH-168).
   job view (`Jobs/JobBuildLog.js`). `Jobs/JobLog.js`: `ActivityFeed`,
   `CheckList`, `OutputBox`, `RunStepLog`. Pure view: `Jobs/jobLogView.js`.
   Hooks: `useStepLog`, `useJobAhead` (hooks/useJobs.js).
+- **Jobs panel (DASH-166):** `jobText.jobsNeedingYou(jobs, approvals)` is
+  the one definition of a job that waits on you (needsYouStep, ended jobs
+  skipped). `needsYou({ jobs })` adds `kind: "job"` items from it; every item
+  carries `dashboard`, and an approval's `job` has `stepId`.
+  `needsYou.jobNeedsHere(items, workspaceId)` is a dashboard's job items.
+  `BotNotifications/useNeedsYou` loads and computes them (used by
+  BotNotificationsPanel and DashboardStage). `Jobs/jobsPanelView.js` sorts
+  the panel (NEEDS YOU / RUNNING / RECENT, the toggle's line);
+  `Jobs/JobsSidePanel.js` draws it from `JobBuildLog compact`
+  (`jobLogView.compactRows` folds the done and the to-come bots) and
+  JobsPage's `JobNumber`, `JobLogHead`, `JobDot`. `openJob(jobId, stepId)`:
+  the Jobs page scrolls to that step (`jobLink.stepId` → JobDetail `goTo`).
+  All in dash-core: no dash-electron change.
 - Known gap: a bot's own shell command shows its output when it finishes (the
   engines don't stream tool output); a check's command streams as it runs.
 
 ## Revision History
 
 - 2026-11-28: DASH-150 and DASH-168 built.
+- 2026-11-28: DASH-166 built: the Jobs panel, one Needs you.
