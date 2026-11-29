@@ -335,3 +335,30 @@ describe("give_task's item", () => {
     assert.equal(none.item, undefined);
   });
 });
+
+// DASH-177: the ticket's summary, once a bot reads it, names the job.
+describe("itemTitleFrom", () => {
+  const { itemTitleFrom } = require("./jobContext");
+  it("reads a Jira issue's fields.summary, nested in a result", () => {
+    const out = JSON.stringify({
+      issues: {
+        nodes: [
+          { key: "DASH-140", fields: { summary: "Another" } },
+          { key: "DASH-141", fields: { summary: "Fix the wizard" } },
+        ],
+      },
+    });
+    assert.equal(itemTitleFrom(out, "DASH-141"), "Fix the wizard");
+  });
+  it("reads an answer's ```json handoff naming the ticket", () => {
+    const answer =
+      'Read it.\n```json\n{"ticket": {"key": "DASH-141", "summary": "Fix the wizard"}}\n```';
+    assert.equal(itemTitleFrom(answer, "DASH-141"), "Fix the wizard");
+  });
+  it("nothing for another item, plain text or no id", () => {
+    const out = JSON.stringify({ key: "DASH-9", fields: { summary: "x" } });
+    assert.equal(itemTitleFrom(out, "DASH-141"), "");
+    assert.equal(itemTitleFrom("DASH-141 is done", "DASH-141"), "");
+    assert.equal(itemTitleFrom(out, ""), "");
+  });
+});

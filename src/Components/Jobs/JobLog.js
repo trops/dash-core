@@ -130,7 +130,7 @@ const DiffBox = ({ diff }) => {
 };
 
 /** One line of the feed, with what opens under it. */
-const FeedLine = ({ line: l, newest, live }) => {
+const FeedLine = ({ line: l, newest, live, brief = false }) => {
   const { muted, strong, tone } = useLogTones();
   const status = useStatusTokens();
   const [open, setOpen] = useState(false);
@@ -144,20 +144,25 @@ const FeedLine = ({ line: l, newest, live }) => {
           : newest && live
             ? strong
             : muted;
-  const opener = {
-    told: "see what it was told",
-    said: "show all it said",
-    edit: "show change",
-  }[l.kind];
+  const opener = l.skipped
+    ? null
+    : {
+        told: "see what it was told",
+        said: "show all it said",
+        edit: "show change",
+      }[l.kind];
   const hasOutput = !!l.output && ["command", "check", "tool"].includes(l.kind);
   return (
     <li
-      className="flex flex-col gap-1"
+      className="flex flex-col gap-1 min-w-0"
       data-testid="job-log-line"
       data-kind={l.kind}
       data-tone={l.tone || undefined}
     >
-      <span className={`font-mono text-xs break-words ${color}`}>
+      <span
+        className={`font-mono text-xs ${brief ? "block truncate" : "break-words"} ${color}`}
+        title={brief ? l.text : undefined}
+      >
         {l.running && live ? (
           <FontAwesomeIcon
             icon="circle-notch"
@@ -180,7 +185,12 @@ const FeedLine = ({ line: l, newest, live }) => {
         {l.kind === "tool" && l.ok === false ? (
           <span className={status.error.text}> · failed</span>
         ) : null}
-        {opener && (l.detail || (l.diff && l.diff.length)) ? (
+        {l.skipped ? (
+          <span className={muted} data-testid="job-log-skipped">
+            {" · skipped in this self-test"}
+          </span>
+        ) : null}
+        {!brief && opener && (l.detail || (l.diff && l.diff.length)) ? (
           <>
             <span className={muted}> · </span>
             <TextLink
@@ -190,14 +200,34 @@ const FeedLine = ({ line: l, newest, live }) => {
           </>
         ) : null}
       </span>
-      {l.kind === "refused" && l.detail ? (
+      {l.skipped && !brief ? (
+        <span
+          className={`text-xs pl-4 ${muted}`}
+          data-testid="job-log-skip-note"
+        >
+          {l.skipNote}
+          {l.detail ? (
+            <>
+              {" · "}
+              <TextLink
+                title={open ? "hide" : "see what it was told"}
+                onClick={() => setOpen(!open)}
+              />
+            </>
+          ) : null}
+        </span>
+      ) : null}
+      {open && l.skipped && l.detail ? (
+        <OutputBox text={l.detail} lines={40} open testId="job-log-detail" />
+      ) : null}
+      {!brief && l.kind === "refused" && l.detail ? (
         <span className={`text-xs pl-4 ${muted}`}>{l.detail}</span>
       ) : null}
       {open && l.kind === "edit" ? <DiffBox diff={l.diff} /> : null}
       {open && (l.kind === "told" || l.kind === "said") ? (
         <OutputBox text={l.detail} lines={40} open testId="job-log-detail" />
       ) : null}
-      {hasOutput ? (
+      {hasOutput && !brief ? (
         l.running ? (
           <OutputBox text={l.output} lines={5} live={live} />
         ) : (
@@ -248,6 +278,9 @@ export const ActivityFeed = ({
   who = "",
   recent = 12,
   lines: given = null,
+  // The rail's Jobs panel (DASH-177): its newest `recent` lines, one line
+  // each, no output, no scroll box of its own (the job page has the rest).
+  brief = false,
 }) => {
   const { muted, hairline } = useLogTones();
   const lines = useMemo(() => given || feedLines(events), [given, events]);
@@ -267,6 +300,26 @@ export const ActivityFeed = ({
     );
   }
   const calls = toolCount(lines);
+  if (brief) {
+    return (
+      <ol
+        aria-label={who ? `${who}'s activity` : "Activity"}
+        className={`flex flex-col gap-1 border-l-2 pl-3 min-w-0 ${hairline}`}
+        data-testid="job-log"
+        data-brief="true"
+      >
+        {shown.map((l, i) => (
+          <FeedLine
+            key={l.n || i}
+            line={l}
+            newest={i === shown.length - 1}
+            live={live}
+            brief
+          />
+        ))}
+      </ol>
+    );
+  }
   return (
     <div className="flex flex-col gap-2" data-testid="job-log">
       <ol
@@ -318,7 +371,15 @@ const thenText = (then, botName) =>
   then ? failedThenText({ type: "failed", then }, botName) : "";
 
 /** One check's row: its mark, name, what it said, its time. */
-const CheckRow = ({ row: r, outputs, round, live, botName, review = [] }) => {
+const CheckRow = ({
+  row: r,
+  outputs,
+  round,
+  live,
+  botName,
+  review = [],
+  brief = false,
+}) => {
   const { muted, strong, tone, hairline } = useLogTones();
   const status = useStatusTokens();
   const [open, setOpen] = useState(false);
@@ -370,59 +431,61 @@ const CheckRow = ({ row: r, outputs, round, live, botName, review = [] }) => {
           {r.side}
         </span>
       </div>
-      <div className="pl-6 flex flex-col gap-1">
-        {r.state === "bad" && thenText(r.then, botName) ? (
-          <span className={`text-xs ${muted}`} data-testid="check-then">
-            {thenText(r.then, botName)}
-          </span>
-        ) : null}
-        {r.group && open
-          ? r.group.map((g) => (
-              <CheckRow
-                key={g.id}
-                row={g}
-                outputs={outputs}
-                round={round}
-                live={live}
-                botName={botName}
-              />
-            ))
-          : null}
-        {r.state === "running" && full ? (
-          <OutputBox text={full} lines={5} live testId="check-live-output" />
-        ) : null}
-        {r.state === "running" && r.kind === "bot" && review.length ? (
-          // A reviewer's check: its run, as it goes.
-          <ActivityFeed lines={review} live={live} recent={5} />
-        ) : null}
-        {r.state === "running" && !full && live && r.kind !== "bot" ? (
-          <span className={`text-xs ${muted}`}>
-            Its output shows here as it runs.
-          </span>
-        ) : null}
-        {!r.group && r.state !== "running" && full ? (
-          open || r.state === "bad" ? (
-            <>
-              <OutputBox
-                text={full}
-                lines={r.state === "bad" ? 12 : 6}
-                testId="check-full-output"
-              />
-              {r.state !== "bad" ? (
-                <TextLink
-                  title="Hide its output"
-                  onClick={() => setOpen(false)}
+      {brief ? null : (
+        <div className="pl-6 flex flex-col gap-1">
+          {r.state === "bad" && thenText(r.then, botName) ? (
+            <span className={`text-xs ${muted}`} data-testid="check-then">
+              {thenText(r.then, botName)}
+            </span>
+          ) : null}
+          {r.group && open
+            ? r.group.map((g) => (
+                <CheckRow
+                  key={g.id}
+                  row={g}
+                  outputs={outputs}
+                  round={round}
+                  live={live}
+                  botName={botName}
                 />
-              ) : null}
-            </>
-          ) : (
-            <TextLink
-              title="Show its full output"
-              onClick={() => setOpen(true)}
-            />
-          )
-        ) : null}
-      </div>
+              ))
+            : null}
+          {r.state === "running" && full ? (
+            <OutputBox text={full} lines={5} live testId="check-live-output" />
+          ) : null}
+          {r.state === "running" && r.kind === "bot" && review.length ? (
+            // A reviewer's check: its run, as it goes.
+            <ActivityFeed lines={review} live={live} recent={5} />
+          ) : null}
+          {r.state === "running" && !full && live && r.kind !== "bot" ? (
+            <span className={`text-xs ${muted}`}>
+              Its output shows here as it runs.
+            </span>
+          ) : null}
+          {!r.group && r.state !== "running" && full ? (
+            open || r.state === "bad" ? (
+              <>
+                <OutputBox
+                  text={full}
+                  lines={r.state === "bad" ? 12 : 6}
+                  testId="check-full-output"
+                />
+                {r.state !== "bad" ? (
+                  <TextLink
+                    title="Hide its output"
+                    onClick={() => setOpen(false)}
+                  />
+                ) : null}
+              </>
+            ) : (
+              <TextLink
+                title="Show its full output"
+                onClick={() => setOpen(true)}
+              />
+            )
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };
@@ -440,6 +503,8 @@ export const CheckList = ({
   now = Date.now(),
   live = false,
   title = "Checks",
+  // The rail's Jobs panel (DASH-177): each check a line, no output.
+  brief = false,
 }) => {
   const { muted, strong } = useLogTones();
   const status = useStatusTokens();
@@ -498,6 +563,7 @@ export const CheckList = ({
           live={live}
           botName={list.botName}
           review={review}
+          brief={brief}
         />
       ))}
     </div>

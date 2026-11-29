@@ -543,3 +543,76 @@ describe("RunStepLog (DASH-168)", () => {
     window.removeEventListener("dash:open-page", on);
   });
 });
+
+describe("ActivityFeed: a self-test's skip, and the rail's brief feed (DASH-177)", () => {
+  const told =
+    "Skipped in a test: transitionJiraIssue on Atlassian MCP wasn't called (it could change something). Carry on with the rest of your task.";
+  const skipped = [
+    {
+      n: 1,
+      at: T0,
+      type: "tool",
+      id: "t1",
+      name: "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+      input: { issueIdOrKey: "DASH-141" },
+    },
+    {
+      n: 2,
+      at: T0,
+      type: "result",
+      id: "t1",
+      ok: true,
+      skipped: "self-test",
+      output: told,
+    },
+  ];
+
+  it("says skipped in this self-test, muted, with what it was told behind a link", () => {
+    render(<ActivityFeed events={skipped} />);
+    const [line] = screen.getAllByTestId("job-log-line");
+    expect(line.dataset.tone).toBeUndefined();
+    expect(line).toHaveTextContent("skipped in this self-test");
+    expect(line).not.toHaveTextContent("failed");
+    expect(screen.getByTestId("job-log-skip-note")).toHaveTextContent(
+      "Not run in a self-test: it would change something in Jira",
+    );
+    // Not an output box: what Dash told the bot is behind the link.
+    expect(screen.queryByTestId("job-log-output")).toBeNull();
+    expect(screen.queryByText(/Carry on with the rest/)).toBeNull();
+    fireEvent.click(within(line).getByText("see what it was told"));
+    expect(screen.getByTestId("job-log-detail")).toHaveTextContent(
+      "Carry on with the rest of your task",
+    );
+  });
+
+  it("brief: the newest lines only, one line each, no output and no scroll box", () => {
+    const many = Array.from({ length: 8 }, (_, i) => [
+      {
+        n: i * 2 + 1,
+        at: T0 + i * 1000,
+        type: "tool",
+        id: `c${i}`,
+        name: "Bash",
+        input: { command: `npm run step${i}` },
+      },
+      {
+        n: i * 2 + 2,
+        at: T0 + i * 1000,
+        type: "result",
+        id: `c${i}`,
+        ok: true,
+        output: "lots\nof\noutput",
+      },
+    ]).flat();
+    render(<ActivityFeed events={many} live recent={3} brief />);
+    const lines = screen.getAllByTestId("job-log-line");
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toHaveTextContent("npm run step7");
+    const list = screen.getByTestId("job-log");
+    expect(list.className).not.toMatch(/overflow|max-h/);
+    expect(list.querySelector(".truncate")).not.toBeNull();
+    expect(screen.queryByTestId("job-log-output")).toBeNull();
+    expect(screen.queryByText("Show output")).toBeNull();
+    expect(screen.queryByText("Copy log")).toBeNull();
+  });
+});

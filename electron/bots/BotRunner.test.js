@@ -2049,3 +2049,43 @@ describe("BotRunner.run — a strict bot's refusal (DASH-116)", () => {
     );
   });
 });
+
+// DASH-177: a self-test's planned skip is marked skipped, not failed.
+describe("BotRunner.run — a self-test's skipped tool (DASH-177)", () => {
+  const skipText =
+    "Skipped in a test: transitionJiraIssue on Atlassian wasn't called (it could change something). Carry on.";
+  const events = [
+    {
+      type: "tool_call",
+      id: "t1",
+      name: "transitionJiraIssue",
+      input: { issueIdOrKey: "DASH-141" },
+    },
+    { type: "tool_result", id: "t1", output: skipText, isError: true },
+    { type: "done", stopReason: "end_turn" },
+  ];
+
+  it("marks the result skipped: 'self-test', not an error", async () => {
+    const { runner } = makeRunner(mockEngine(events));
+    const seen = [];
+    const record = await runner.run("bot_1", {
+      prompt: "go",
+      selfTest: true,
+      emit: (e) => seen.push(e),
+    });
+    const result = seen.find((e) => e.type === "tool_result");
+    assert.equal(result.skipped, "self-test");
+    assert.equal(result.isError, false);
+    assert.equal(record.toolCalls[0].skipped, "self-test");
+    assert.equal(record.toolCalls[0].ok, true);
+  });
+
+  it("outside a self-test, the same text stays what the engine said", async () => {
+    const { runner } = makeRunner(mockEngine(events));
+    const seen = [];
+    await runner.run("bot_1", { prompt: "go", emit: (e) => seen.push(e) });
+    const result = seen.find((e) => e.type === "tool_result");
+    assert.equal(result.skipped, undefined);
+    assert.equal(result.isError, true);
+  });
+});

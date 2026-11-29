@@ -376,7 +376,13 @@ export const RunDetails = ({
               {[
                 c.tool,
                 c.provider,
-                c.ok === false ? "failed" : c.ok ? "ok" : "no result",
+                c.skipped === "self-test"
+                  ? "skipped in this self-test"
+                  : c.ok === false
+                    ? "failed"
+                    : c.ok
+                      ? "ok"
+                      : "no result",
               ]
                 .filter(Boolean)
                 .join(" · ")}

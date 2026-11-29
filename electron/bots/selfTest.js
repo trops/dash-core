@@ -36,6 +36,22 @@ const TEST_BLOCKED = [
 
 const MAX_ARGS = 1500;
 
+// How every skip a self-test answers starts (a provider tool, a connector
+// tool, an outward command): the one place it's written, so a tool result
+// can be marked as a planned skip, not a failure (DASH-177).
+const SKIP_PREFIX = "Skipped in a test:";
+
+/**
+ * A self-test run's tool result that is one of its planned skips: its
+ * kind ("self-test"), or null. The engine may wrap the text, so the
+ * prefix is looked for near its start.
+ */
+function skipKindOf(output) {
+  const t = typeof output === "string" ? output : "";
+  const at = t.indexOf(SKIP_PREFIX);
+  return at >= 0 && at < 80 ? "self-test" : null;
+}
+
 /** Is this provider tool one a test skips (it could change something)? */
 function skipsInTest(toolName) {
   return !READ_NAME.test(String(toolName || ""));
@@ -52,7 +68,7 @@ function skippedAnswer(serverName, toolName, args) {
   if (shown.length > MAX_ARGS) shown = `${shown.slice(0, MAX_ARGS)}…`;
   return {
     result: {
-      text: `Skipped in a test: ${toolName} on ${serverName} wasn't called (it could change something). Carry on with the rest of your task. In your answer, say it was skipped in this self-test and what you would have done; never say it happened, and never make up a link, number or id for it.`,
+      text: `${SKIP_PREFIX} ${toolName} on ${serverName} wasn't called (it could change something). Carry on with the rest of your task. In your answer, say it was skipped in this self-test and what you would have done; never say it happened, and never make up a link, number or id for it.`,
       isError: false,
     },
     note: { server: serverName, tool: toolName, args: shown },
@@ -137,6 +153,8 @@ const UNTESTED_NOTE =
 module.exports = {
   TEST_NOTE,
   TEST_BLOCKED,
+  SKIP_PREFIX,
+  skipKindOf,
   skipsInTest,
   skippedAnswer,
   withTestBlocks,

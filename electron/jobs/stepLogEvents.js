@@ -33,6 +33,8 @@ function logEventOf(event, who) {
         id: event.id == null ? null : String(event.id),
         ok: !event.isError,
         output: event.output,
+        // A self-test's planned skip (DASH-177): not a failure.
+        ...(event.skipped ? { skipped: String(event.skipped) } : {}),
       };
     case "text":
       return event.text

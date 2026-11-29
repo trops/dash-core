@@ -9,6 +9,7 @@ import {
   checkList,
   diffLines,
   feedLines,
+  skipLine,
   feedNow,
   foldChecks,
   jobLogHead,
@@ -590,5 +591,46 @@ describe("tool calls show safe inputs and a readable provider (DASH-175)", () =>
         { providers: { jira: "Jira Cloud" } },
       ),
     ).toBe("Jira Cloud › getJiraIssue DASH-1");
+  });
+});
+
+describe("a self-test's skipped tool (DASH-177)", () => {
+  const told =
+    "Skipped in a test: transitionJiraIssue on Atlassian MCP wasn't called (it could change something). Carry on with the rest of your task.";
+  const events = [
+    {
+      n: 1,
+      type: "tool",
+      id: "t1",
+      name: "mcp__claude_ai_Atlassian_MCP__transitionJiraIssue",
+      input: { issueIdOrKey: "DASH-141" },
+    },
+    {
+      n: 2,
+      type: "result",
+      id: "t1",
+      ok: true,
+      skipped: "self-test",
+      output: told,
+    },
+  ];
+  it("is muted, not failed: one line for the user, what it was told kept apart", () => {
+    const [line] = feedLines(events);
+    expect(line.skipped).toBe("self-test");
+    expect(line.tone).toBe("");
+    expect(line.ok).toBeNull();
+    expect(line.output).toBeNull();
+    expect(line.skipNote).toBe(
+      "Not run in a self-test: it would change something in Jira",
+    );
+    expect(line.detail).toBe(told);
+  });
+  it("names the provider when the tool names no product, and a command's skip", () => {
+    expect(skipLine("mcp__claude_ai_Acme_Tools__closeThing")).toBe(
+      "Not run in a self-test: it would change something in Acme Tools",
+    );
+    expect(skipLine("Bash")).toBe(
+      "Not run in a self-test: it would reach outside this computer",
+    );
   });
 });

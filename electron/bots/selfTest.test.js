@@ -280,3 +280,24 @@ describe("botController: Test team and the untested marker", () => {
     assert.equal(self.untested("w").what, "Reporter changed");
   });
 });
+
+// DASH-177: a planned skip is known by its answer, written in one place.
+describe("skipKindOf", () => {
+  const { skipKindOf, skippedAnswer, SKIP_PREFIX } = require("./selfTest");
+  it("knows a skipped tool's answer", () => {
+    const { result } = skippedAnswer("Atlassian", "transitionJiraIssue", {});
+    assert.ok(result.text.startsWith(SKIP_PREFIX));
+    assert.equal(skipKindOf(result.text), "self-test");
+  });
+  it("finds it when the engine wraps it", () => {
+    assert.equal(
+      skipKindOf("Permission denied: Skipped in a test: x wasn't called"),
+      "self-test",
+    );
+  });
+  it("anything else isn't a skip", () => {
+    assert.equal(skipKindOf("Error: 404"), null);
+    assert.equal(skipKindOf(""), null);
+    assert.equal(skipKindOf(null), null);
+  });
+});
