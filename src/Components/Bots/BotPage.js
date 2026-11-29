@@ -22,8 +22,7 @@ import { LeadActivity, McpTaskSettings } from "./McpTasksPanel";
 import { botStatus } from "./botConversation";
 import { STATUS_DOT } from "./teamUtils";
 import { useBotContacts } from "./useBotContacts";
-import { useTeamSetup } from "./useTeamSetup";
-import { cantStartText } from "../../utils/teamSetupStatus";
+import { BotRunButtons, useBotRun } from "./BotRunControls";
 
 /**
  * BotPage — everything about one bot in one place (app-navigation NAV-016):
@@ -91,9 +90,6 @@ export const BotPage = ({
     setTabState(next);
     if (onTabChange) onTabChange(next);
   };
-  const [runStatus, setRunStatus] = useState(null);
-  // Run now refused: the team isn't set up (DASH-119), { botId } to fix.
-  const [runFix, setRunFix] = useState(null);
   const [dirty, setDirtyState] = useState(false);
   const setDirty = (v) => {
     setDirtyState(v);
@@ -108,19 +104,10 @@ export const BotPage = ({
 
   const bots = c.bots || EMPTY;
   const bot = bots.find((b) => b.id === botId) || null;
-  // Its team's setup (DASH-119): Run now says why it can't start.
-  const teamWs =
-    bot && bot.role !== "lead" && bot.system !== "dash-team"
-      ? bot.workspaceId
-      : null;
-  const teamBots = useMemo(
-    () =>
-      teamWs === null || teamWs === undefined || teamWs === ""
-        ? EMPTY
-        : bots.filter((b) => b && String(b.workspaceId) === String(teamWs)),
-    [bots, teamWs],
-  );
-  const teamSetup = useTeamSetup(teamWs, teamBots);
+  // Run now / Pause / Stop, and what Run now said (DASH-182: shared with
+  // the panel beside the team diagram).
+  const run = useBotRun(bot, c, onChanged);
+  const { runStatus, setRunStatus, runFix, setRunFix } = run;
   // Deleted elsewhere mid-edit: its unsaved edits went with it.
   const gone = !bot && !c.loading;
   useEffect(() => {
@@ -148,10 +135,7 @@ export const BotPage = ({
     (a) => a && a.request && a.request.botId === bot.id,
   );
   const running = (c.running || EMPTY).map((r) => (r && r.id) || r);
-  const isRunning = running.includes(bot.id);
-  const isPaused = !!(c.paused && c.paused.has(bot.id));
-  const budget = (c.budgets || {})[bot.id] || null;
-  const isOver = !!(budget && budget.over);
+  const { isPaused, isOver } = run;
   const isLead = bot.role === "lead";
   const ws =
     bot.workspaceId === null || bot.workspaceId === undefined
@@ -188,10 +172,6 @@ export const BotPage = ({
         ) || null
       : null;
   const toSettings = () => go("settings");
-  async function setPaused(pause) {
-    await c.setBotPaused(bot.id, pause);
-    if (onChanged) onChanged();
-  }
 
   function go(next) {
     if (next === tab) return;
@@ -235,38 +215,6 @@ export const BotPage = ({
       openWorkspace();
     } else if (next) {
       setTab(next);
-    }
-  }
-
-  // What actually happened (Phase 1d): a paused bot's Run now is a test run.
-  async function runNow() {
-    const b = window.mainApi && window.mainApi.bots;
-    if (!b || !b.run) return;
-    const wasPaused = isPaused;
-    // A team that isn't set up can't take work: say why, and where.
-    const cant = cantStartText(teamSetup);
-    if (cant) {
-      setRunStatus(cant);
-      setRunFix(teamSetup.first || null);
-      return;
-    }
-    setRunFix(null);
-    setRunStatus("Running…");
-    try {
-      const res = await b.run(bot.id);
-      if (res && res.skipped) {
-        setRunStatus(`It didn't run: ${res.reason || "it was skipped"}.`);
-      } else if (res && res.status === "failed") {
-        setRunStatus(`The run failed: ${res.error || "no details"}.`);
-      } else {
-        setRunStatus(
-          wasPaused
-            ? `It worked. ${bot.name} is still paused — turn it on?`
-            : "It worked.",
-        );
-      }
-    } catch (err) {
-      setRunStatus((err && err.message) || "Couldn't start the bot.");
     }
   }
 
@@ -324,7 +272,10 @@ export const BotPage = ({
             </span>
           </div>
         </div>
-        <div className="flex flex-row flex-wrap items-center gap-2">
+        <div className="flex flex-row flex-wrap items-center gap-2 min-w-0">
+          {/* First, and never shrinking: Run now, Turn on / Pause, Stop
+              (DASH-182). The secondary actions after them wrap. */}
+          <BotRunButtons run={run} />
           {ws && onOpenInBotsView ? (
             <Button3
               title={`Open in ${ws.name}'s Bots view`}
@@ -337,27 +288,6 @@ export const BotPage = ({
           {isLead || !hasDashboard ? (
             <Button title="Open conversation" size="sm" onClick={talk} />
           ) : null}
-          {isRunning && c.stop ? (
-            <Button3 title="Stop" size="sm" onClick={() => c.stop(bot.id)} />
-          ) : null}
-          {isLead ? null : (
-            <Button3
-              title="Run now"
-              size="sm"
-              disabled={isRunning || isOver}
-              onClick={runNow}
-            />
-          )}
-          {isLead || !c.setBotPaused ? null : (
-            <Button3
-              title={isPaused ? "Turn on" : "Pause"}
-              size="sm"
-              onClick={async () => {
-                await setPaused(!isPaused);
-                setRunStatus(null);
-              }}
-            />
-          )}
           {actions}
           {onClose ? (
             <ButtonIcon3 icon="xmark" ariaLabel="Close" onClick={close} />
