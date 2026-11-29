@@ -11,7 +11,8 @@
  *   BuildLogRow   one row: folds and opens like the Build log's
  *
  * A row: { id, label, state, who, side, note, now, activity: [{ time,
- * text, tone }], tries, badge, detail }. state: "done" | "running" | "bad"
+ * text, tone }], tries, badge, detail, oneLine? } (oneLine: the label on
+ * one line, cut short, DASH-177). state: "done" | "running" | "bad"
  * | "warn" | "you" | "next" | "off".
  */
 import React from "react";
@@ -160,7 +161,9 @@ export const BuildLogRow = ({
             </button>
           ) : (
             <span
-              className={`text-sm ${live || failed ? "font-semibold" : ""} ${dim ? muted : strong}`}
+              className={`text-sm ${live || failed ? "font-semibold" : ""} ${dim ? muted : strong} ${r.oneLine ? "flex-1 min-w-0 truncate" : ""}`}
+              title={r.oneLine ? r.label : undefined}
+              data-testid="build-log-row-label"
             >
               {r.label}
             </span>
@@ -182,13 +185,15 @@ export const BuildLogRow = ({
               className={tone.warn}
             />
           ) : null}
-          <span className="flex-1" />
-          <span
-            className={`text-xs ${live || failed || r.state === "done" ? "font-mono" : ""} ${sideTone}`}
-            data-testid="build-log-row-side"
-          >
-            {r.side}
-          </span>
+          {r.oneLine ? null : <span className="flex-1" />}
+          {r.side || !r.oneLine ? (
+            <span
+              className={`text-xs ${live || failed || r.state === "done" ? "font-mono" : ""} ${sideTone}`}
+              data-testid="build-log-row-side"
+            >
+              {r.side}
+            </span>
+          ) : null}
         </div>
         {body ? (
           <>

@@ -24,7 +24,12 @@
  *   makeRequestPermission? / gate?  — test seams (default: real PermissionGate)
  */
 "use strict";
-const { withTestBlocks, TEST_BLOCKED } = require("./selfTest");
+const {
+  withTestBlocks,
+  TEST_BLOCKED,
+  SKIP_PREFIX,
+  skipKindOf,
+} = require("./selfTest");
 
 // Chained commands a strict bot may be told to split before its run fails.
 const MAX_CHAINED = 3;
@@ -508,7 +513,7 @@ class BotRunner {
           }
         }
         return {
-          message: `Skipped in a test: \`${r.what}\` wasn't run (outward commands are blocked in a self-test, on purpose). Carry on with the rest of your task. In your answer, say it was skipped in this self-test and what you would have done; never say it happened, and never make up a link, number or id for it.`,
+          message: `${SKIP_PREFIX} \`${r.what}\` wasn't run (outward commands are blocked in a self-test, on purpose). Carry on with the rest of your task. In your answer, say it was skipped in this self-test and what you would have done; never say it happened, and never make up a link, number or id for it.`,
         };
       }
       emit({ type: "refused", refusal: r });
@@ -867,15 +872,21 @@ class BotRunner {
         attempts++;
         let failure = null;
         let usedTool = false;
-        for await (const event of untilQuit(
-          engine.run(ctx),
-          controller.signal,
-        )) {
+        for await (let event of untilQuit(engine.run(ctx), controller.signal)) {
           if (event.type === "error") {
             failure = event;
             // A failed attempt still used tokens.
             if (event.usage) usage = sumUsage(usage, event.usage);
             continue;
+          }
+          // A self-test's planned skip (DASH-177): the engine reports the
+          // denied call as an error; it's marked as skipped, not failed.
+          if (
+            opts.selfTest &&
+            event.type === "tool_result" &&
+            skipKindOf(event.output)
+          ) {
+            event = { ...event, isError: false, skipped: "self-test" };
           }
           emit(event);
           if (event.type === "text" && event.text) {
@@ -903,6 +914,7 @@ class BotRunner {
           } else if (event.type === "tool_result" && callIndex.has(event.id)) {
             const at = callIndex.get(event.id);
             toolCalls[at].ok = !event.isError;
+            if (event.skipped) toolCalls[at].skipped = event.skipped;
             // A failed call: what it was asked with (secrets hidden,
             // clipped) and the error — so the run says why (issues PRD).
             // Kept apart from the plain summary and sealed at rest.

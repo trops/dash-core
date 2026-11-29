@@ -212,11 +212,13 @@ describe("compactRows: the panel's Build log", () => {
     expect(rows.map((r) => [r.label, r.state, r.side])).toEqual([
       ["Ticket Bot, Triage", "done", "1m 40s"],
       ["Coder", "running", expect.stringMatching(/^started /)],
-      ["PR Bot, Merge Bot", "next", "next"],
+      // One line, the names after "Next:" (DASH-177).
+      ["Next: PR Bot, Merge Bot", "next", ""],
     ]);
     expect(rows[0].folded).toBe(true);
     expect(rows[1].step.id).toBe("b3");
     expect(rows[2].ahead).toBe(true);
+    expect(rows[2].oneLine).toBe(true);
   });
 
   it("a single bot done keeps its own row", () => {

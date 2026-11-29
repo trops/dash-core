@@ -162,10 +162,13 @@ describe("JobsSidePanel", () => {
     const coder = within(card).getByTestId("job-step");
     expect(coder.dataset.state).toBe("running");
     expect(within(coder).getByTestId("job-step-body")).toBeInTheDocument();
-    // The bots to come, one line.
-    expect(await within(card).findByTestId("job-step-ahead")).toHaveTextContent(
-      "PR Bot, Merge Botnext",
+    // The bots to come, one line: "Next: …" with the names (DASH-177).
+    const ahead = await within(card).findByTestId("job-step-ahead");
+    expect(ahead).toHaveTextContent(/^Next: PR Bot, Merge Bot$/);
+    expect(within(ahead).getByTestId("build-log-row-label")).toHaveClass(
+      "truncate",
     );
+    expect(within(ahead).queryByTestId("build-log-row-side")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Open job #44" }));
     window.removeEventListener("dash:open-page", on);
     expect(opened).toEqual([{ page: "jobs", jobId: "job_44" }]);

@@ -34,8 +34,9 @@ import { earlierRunsLabel, whyText } from "./jobText";
 /** The DOM id of a step, for the header's link to it. */
 export const stepAnchor = (step) => `job-step-${step.id}`;
 
-// The Jobs panel's feed: its newest lines (Show everything has the rest).
-const COMPACT_LINES = 4;
+// The Jobs panel's feed: its newest lines, one each (DASH-177; the job
+// page has the rest).
+const COMPACT_LINES = 3;
 
 /**
  * A step's body, opened: its activity, what it said, its handoff, its
@@ -87,10 +88,11 @@ const StepBody = ({
             live={live}
             who={step.botName}
             recent={COMPACT_LINES}
+            brief
           />
         ) : null}
         {goal ? (
-          <CheckList goal={goal} lines={lines} now={now} live={live} />
+          <CheckList goal={goal} lines={lines} now={now} live={live} brief />
         ) : null}
         {step.status === "failed" && step.refusal ? (
           <BlockedCard

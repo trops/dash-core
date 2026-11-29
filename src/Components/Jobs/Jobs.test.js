@@ -248,6 +248,22 @@ describe("a job's work item (DASH-100)", () => {
     expect(workspaceText(JOBS[0])).toBe("");
   });
 
+  it("a self-test's title follows the ticket's summary once it's known (DASH-177)", () => {
+    const test = {
+      ...JOBS[0],
+      test: true,
+      title: "Test: Ticket Bot on DASH-141",
+      item: { id: "DASH-141" },
+    };
+    expect(jobTitleText(test)).toBe("Test · DASH-141 · Ticket Bot");
+    expect(
+      jobTitleText({
+        ...test,
+        item: { id: "DASH-141", title: "Fix the wizard" },
+      }),
+    ).toBe("Test · DASH-141 · Fix the wizard");
+  });
+
   it("the Jobs page shows it, with a link and the workspace", async () => {
     withApi([withItem, ...JOBS.slice(1)]);
     render(<JobsPage workspaces={WORKSPACES} />);

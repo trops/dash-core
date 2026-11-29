@@ -107,6 +107,7 @@ const {
 const {
   contextFrom,
   mergeItem,
+  itemTitleFrom,
   insideFolders,
   withEventContext,
 } = require("../jobs/jobContext");
@@ -2673,6 +2674,11 @@ const botController = {
       const named = contextFrom(String(output), {
         home: require("os").homedir(),
       });
+      // Its handoff may name the ticket's summary apart from "item"
+      // (DASH-177): the job's title follows it.
+      if (!named.item || !named.item.title) {
+        this._learnItemTitle(jobId, String(output));
+      }
       if (named.item) {
         const r = this._jobs.setItem(jobId, named.item);
         if (r && r.refused) {
@@ -2694,6 +2700,25 @@ const botController = {
       }
     } catch (_e) {
       // What can't be read isn't remembered; the next run says what's missing.
+    }
+  },
+
+  /**
+   * The job's work item gets its title once something shows it (DASH-177):
+   * a tool's result or an answer naming the item with its summary. Only
+   * while the item has none; the change is broadcast, so the job's title
+   * updates live.
+   */
+  _learnItemTitle(jobId, found) {
+    if (!jobId || !this._jobs || !this._jobs.itemOf || !this._jobs.setItem)
+      return;
+    try {
+      const item = this._jobs.itemOf(jobId);
+      if (!item || !item.id || item.title) return;
+      const title = itemTitleFrom(found, item.id);
+      if (title) this._jobs.setItem(jobId, { id: item.id, title });
+    } catch (_e) {
+      // A title that can't be read is no title; the job keeps its own.
     }
   },
 
@@ -6328,6 +6353,15 @@ const botController = {
       emit: (event) => {
         if (!alreadyRunning) this._events.onRunEvent(botId, event);
         this._broadcast(BOT_STREAM, { botId, event });
+        // The ticket a bot read (getJiraIssue…) names the job (DASH-177).
+        if (
+          jobId &&
+          event &&
+          event.type === "tool_result" &&
+          !event.isError &&
+          !event.skipped
+        )
+          this._learnItemTitle(jobId, event.output);
         if (logStep)
           logToStep(this, logStep, logEventOf(event, bot.name || botId));
         if (typeof opts.onEvent === "function") {

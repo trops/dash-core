@@ -170,6 +170,61 @@ function withEventContext(msg, ctx) {
   return msg;
 }
 
+// A tool result read for a title: no more than this (a big search result
+// is not worth parsing).
+const MAX_TITLE_SCAN = 200000;
+const ID_KEYS = ["key", "id", "issueKey"];
+
+/**
+ * The work item's title, from a tool's result or an answer's JSON
+ * (DASH-177): the object whose key or id is the item's, and its summary
+ * or title ("fields.summary", as Jira gives it). Ticket Bot reads the
+ * ticket, and the job's title follows. `found` may be a JSON string, an
+ * answer with a ```json block, or an object. Returns "" when none.
+ */
+function itemTitleFrom(found, itemId) {
+  const id = oneLine(itemId, MAX_ID);
+  if (!id) return "";
+  let root = found;
+  if (typeof found === "string") {
+    if (!found || found.length > MAX_TITLE_SCAN || !found.includes(id))
+      return "";
+    try {
+      root = JSON.parse(found);
+    } catch (_e) {
+      root = lastJson(found);
+    }
+  }
+  const seen = new Set();
+  const walk = (v, depth) => {
+    if (!v || typeof v !== "object" || depth > 8 || seen.has(v)) return "";
+    seen.add(v);
+    if (Array.isArray(v)) {
+      for (const x of v) {
+        const t = walk(x, depth + 1);
+        if (t) return t;
+      }
+      return "";
+    }
+    const mine = ID_KEYS.some(
+      (k) => typeof v[k] === "string" && v[k].trim() === id,
+    );
+    if (mine) {
+      const t = oneLine(
+        (isObj(v.fields) && v.fields.summary) || v.summary || v.title,
+        MAX_TITLE,
+      );
+      if (t && t !== id) return t;
+    }
+    for (const k of Object.keys(v)) {
+      const t = walk(v[k], depth + 1);
+      if (t) return t;
+    }
+    return "";
+  };
+  return walk(root, 0);
+}
+
 /** The names a bot's text can use: item.* and workspace.*. */
 const CONTEXT_NAMES = ["item", "workspace"];
 
@@ -179,6 +234,7 @@ module.exports = {
   lastJson,
   contextFrom,
   mergeItem,
+  itemTitleFrom,
   insideFolders,
   contextText,
   contextEnv,

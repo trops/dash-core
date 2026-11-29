@@ -121,3 +121,25 @@ describe("chainAfter", () => {
     assert.deepEqual(chainAfter(store, null), []);
   });
 });
+
+// DASH-177: a self-test's planned skip keeps its mark in the step log.
+describe("logEventOf — a skipped tool (DASH-177)", () => {
+  it("keeps skipped on the result", () => {
+    const e = logEventOf(
+      {
+        type: "tool_result",
+        id: "t1",
+        output: "Skipped in a test: …",
+        isError: false,
+        skipped: "self-test",
+      },
+      "Ticket Bot",
+    );
+    assert.equal(e.skipped, "self-test");
+    assert.equal(e.ok, true);
+  });
+  it("a plain result has no skipped", () => {
+    const e = logEventOf({ type: "tool_result", id: "t1", output: "x" }, "B");
+    assert.equal("skipped" in e, false);
+  });
+});

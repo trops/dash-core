@@ -351,6 +351,39 @@ export function toolLine(name, input, { providers = null } = {}) {
   return `${label}${any ? ` ${any}` : ""}`;
 }
 
+// Products a tool's name can say it's about: "transitionJiraIssue" → Jira.
+const PRODUCTS = [
+  "Jira",
+  "Confluence",
+  "GitHub",
+  "GitLab",
+  "Slack",
+  "Linear",
+  "Notion",
+  "Asana",
+  "Gmail",
+  "Calendar",
+  "Drive",
+];
+
+/**
+ * A self-test's planned skip in one line (DASH-177): "Not run in a
+ * self-test: it would change something in Jira". The product its tool
+ * names, else its provider; a command, outside this computer.
+ */
+export function skipLine(name, { providers = null } = {}) {
+  const { server, tool } = toolParts(name);
+  if (!server && tool === "Bash")
+    return "Not run in a self-test: it would reach outside this computer";
+  const words = String(tool || "");
+  const product = PRODUCTS.find((p) =>
+    new RegExp(p, "i").test(words.replace(/[_-]/g, "")),
+  );
+  const where =
+    product || (server ? providerDisplayName(server, providers) : "");
+  return `Not run in a self-test: it would change something${where ? ` in ${where}` : ""}`;
+}
+
 const ROLE_WORDS = {
   work: (who, told) =>
     told ? `${who} was told: ${short(firstLine(told), 80)}` : `${who} started`,
@@ -402,6 +435,7 @@ export function feedLines(events = []) {
           plus: diff.filter((d) => d.sign === "+").length,
           minus: diff.filter((d) => d.sign === "-").length,
           input,
+          name: e.name,
         };
         if (e.id) tools.set(e.id, line);
         lines.push(line);
@@ -411,6 +445,16 @@ export function feedLines(events = []) {
         const line = e.id ? tools.get(e.id) : null;
         if (!line) break;
         line.running = false;
+        // A self-test's planned skip (DASH-177): muted, not failed; what
+        // the bot was told is behind "see what it was told", not output.
+        if (e.skipped) {
+          line.ok = null;
+          line.skipped = String(e.skipped);
+          line.skipNote = skipLine(line.name);
+          line.detail = e.output || "";
+          line.output = null;
+          break;
+        }
         line.ok = e.ok !== false;
         line.output = e.output || null;
         if (line.ok === false) line.tone = "bad";
@@ -567,6 +611,7 @@ export function logText(lines) {
       for (const d of l.diff) out.push(`  ${d.sign} ${d.text}`);
     if (l.kind === "told" && l.detail) out.push(indent(l.detail));
     if (l.kind === "said" && l.detail) out.push(indent(l.detail));
+    if (l.skipped && l.skipNote) out.push(indent(l.skipNote));
     if (l.output) out.push(indent(l.output));
   }
   return out.join("\n");
@@ -722,7 +767,7 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
  * The job's rows folded for the Jobs panel (DASH-166, SidePanel mockup):
  * bots done in a row fold to one line — "Ticket Bot, Triage, Workspace
  * Bot, Planner" with their time together — and the bots still to come to
- * one, "PR Bot, Merge Bot, Reporter · next". The rest stay as they are
+ * one, "Next: PR Bot, Merge Bot, Reporter". The rest stay as they are
  * (the working bot open, with its feed and checks).
  */
 export function compactRows(rows) {
@@ -766,13 +811,16 @@ export function compactRows(rows) {
   }
   flush();
   if (ahead.length) {
+    // One line, "Next: Triage, Workspace Bot, …" (DASH-177): never a
+    // "next" wrapped under the names.
     out.push({
       id: "ahead",
       ahead: true,
-      label: ahead.map((r) => r.label).join(", "),
+      oneLine: true,
+      label: `Next: ${ahead.map((r) => r.label).join(", ")}`,
       who: "bots",
       state: "next",
-      side: "next",
+      side: "",
       sub: "",
       activity: [],
       tries: [],

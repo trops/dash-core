@@ -586,3 +586,79 @@ describe("jobs for the screens (DASH-31)", () => {
     assert.equal(ctl._jobs.get(job.id), null);
   });
 });
+
+// DASH-177: the ticket's summary, once a bot reads it, names the job live.
+describe("the job's title from the ticket a bot read (DASH-177)", () => {
+  const issue = JSON.stringify({
+    key: "DASH-141",
+    fields: { summary: "Fix the wizard" },
+  });
+  function tracked() {
+    const changed = [];
+    const jobs = createJobTracker({
+      store: createJobStore({ root: dir }),
+      onChange: (j) => changed.push(j),
+      setTimer: () => ({}),
+      clearTimer: () => {},
+    });
+    const job = jobs.startJob({
+      workspaceId: "ws1",
+      title: "Test: Ticket Bot on DASH-141",
+      item: { id: "DASH-141" },
+      test: true,
+    });
+    return { jobs, job, changed, ctl: { _jobs: jobs } };
+  }
+
+  it("a getJiraIssue result fills in the item's title, and the change is sent", () => {
+    const { jobs, job, changed, ctl } = tracked();
+    const before = changed.length;
+    botController._learnItemTitle.call(ctl, job.id, issue);
+    assert.equal(jobs.get(job.id).item.title, "Fix the wizard");
+    assert.ok(changed.length > before);
+  });
+
+  it("a handoff naming the ticket does too", () => {
+    const { jobs, job, ctl } = tracked();
+    ctl._learnItemTitle = botController._learnItemTitle.bind(ctl);
+    ctl.resolvedBot = () => ({ projects: [] });
+    botController._rememberContext.call(
+      ctl,
+      job.id,
+      "bot",
+      'Got it.\n```json\n{"ticket": {"key": "DASH-141", "summary": "Fix the wizard"}}\n```',
+    );
+    assert.equal(jobs.get(job.id).item.title, "Fix the wizard");
+  });
+
+  it("a title the item has already is kept", () => {
+    const { jobs, ctl } = tracked();
+    const job = jobs.startJob({
+      workspaceId: "ws1",
+      item: { id: "DASH-141", title: "Its own" },
+    });
+    botController._learnItemTitle.call(ctl, job.id, issue);
+    assert.equal(jobs.get(job.id).item.title, "Its own");
+  });
+
+  it("_run learns it from a run's tool result", async () => {
+    const ctl = fakeCtl();
+    const job = ctl._jobs.startJob({
+      workspaceId: "ws1",
+      leadId: "lead",
+      item: { id: "DASH-141" },
+    });
+    ctl._learnItemTitle = botController._learnItemTitle.bind(ctl);
+    ctl._runner.run = (_botId, opts) => {
+      opts.emit({ type: "tool_call", id: "t1", name: "getJiraIssue" });
+      opts.emit({ type: "tool_result", id: "t1", output: issue });
+      return Promise.resolve({ status: "completed", output: "ok" });
+    };
+    await ctl._run("des", {
+      prompt: "go",
+      trigger: "ask",
+      jobId: job.id,
+    });
+    assert.equal(ctl._jobs.get(job.id).item.title, "Fix the wizard");
+  });
+});
