@@ -40,7 +40,9 @@ const path = require("path");
 const FLUSH_MS = 250;
 const MAX_LOG_BYTES = 8 * 1024 * 1024;
 const MAX_CHECK_OUTPUT = 2 * 1024 * 1024;
-const MAX_RESULT = 16 * 1024;
+// A command's whole output is kept (DASH-183): Copy log copies it. Past
+// this, its start and end are, with the middle cut.
+const MAX_RESULT = 256 * 1024;
 const MAX_INPUT_STRING = 16 * 1024;
 const MAX_TOLD = 32 * 1024;
 const MAX_TEXT = 8 * 1024;
@@ -113,6 +115,20 @@ function isSecretValue(v) {
 const clip = (s, n) => {
   const t = typeof s === "string" ? s : s == null ? "" : String(s);
   return t.length > n ? `${t.slice(0, n)}…` : t;
+};
+
+/**
+ * A long result's start and end, the middle cut (DASH-183): a command's
+ * failure and summary are at its end.
+ */
+const clipMiddle = (s, n) => {
+  const t = typeof s === "string" ? s : s == null ? "" : String(s);
+  if (t.length <= n) return t;
+  const head = Math.floor(n / 4);
+  const tail = n - head;
+  const middle = t.slice(head, t.length - tail);
+  const lines = middle.split("\n").length - 1;
+  return `${t.slice(0, head)}\n… (${t.length - n} characters${lines ? `, ${lines} lines` : ""} cut from the middle) …\n${t.slice(t.length - tail)}`;
 };
 
 /**
@@ -311,7 +327,8 @@ function createJobLog({
       if (!e.text) return null;
     }
     if (e.type === "tool") e.input = cleanInput(e.input);
-    if (e.type === "result") e.output = clip(resultText(e.output), MAX_RESULT);
+    if (e.type === "result")
+      e.output = clipMiddle(resultText(e.output), MAX_RESULT);
     if (e.type === "start" && e.told !== undefined)
       e.told = clip(e.told, MAX_TOLD);
     if (e.type === "check-end" && e.output !== undefined) {

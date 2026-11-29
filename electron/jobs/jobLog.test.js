@@ -198,7 +198,7 @@ describe("jobLog", () => {
       type: "result",
       id: "1",
       ok: true,
-      output: "r".repeat(MAX_RESULT * 2),
+      output: `start${"r".repeat(MAX_RESULT * 2)}FAIL at the end`,
     });
     const [tool, result] = log.read("job_a", "s").events;
     assert.deepEqual(tool.input, {
@@ -206,7 +206,11 @@ describe("jobLog", () => {
       token: "(hidden)",
       nested: { apiKey: "(hidden)" },
     });
-    assert.equal(result.output.length, MAX_RESULT + 1);
+    // DASH-183: its start and end are kept, the middle cut and said.
+    assert.ok(result.output.startsWith("start"));
+    assert.ok(result.output.endsWith("FAIL at the end"));
+    assert.match(result.output, /characters cut from the middle/);
+    assert.ok(result.output.length < MAX_RESULT + 100);
   });
 
   it("refuses ids that aren't plain", () => {
