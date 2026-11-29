@@ -9,6 +9,8 @@ const assert = require("node:assert/strict");
 const {
   runPath,
   runEnv,
+  cleanEnv,
+  isDashInternal,
   mergePaths,
   missingTool,
   needsMessage,
@@ -52,6 +54,67 @@ describe("runPath", () => {
     const env = runEnv({ PATH: "/usr/bin", HOME: "/Users/me" });
     assert.equal(env.HOME, "/Users/me");
     assert.match(env.PATH, /^\/x:\/usr\/bin/);
+  });
+});
+
+describe("Dash's own variables stay out (DASH-188)", () => {
+  beforeEach(() => __setLoginLookupForTest(() => "/x"));
+  after(() => __setLoginLookupForTest(null));
+
+  const dash = {
+    PATH: "/usr/bin",
+    HOME: "/Users/me",
+    GH_TOKEN: "ghp_x",
+    DASH_GIT_TOKEN: "ghp_x",
+    DASH_JOB_ID: "job_1",
+    NODE_OPTIONS: "--max-old-space-size=4096",
+    npm_config_registry: "https://registry.example.com/",
+    ESBUILD_BINARY_PATH: "/Applications/Dash.app/esbuild",
+    ELECTRON_RUN_AS_NODE: "1",
+    ELECTRON_NO_ATTACH_CONSOLE: "1",
+    INIT_CWD: "/src/dash-electron",
+    npm_lifecycle_event: "start",
+    npm_package_name: "dash-electron",
+    npm_execpath: "/npm-cli.js",
+  };
+
+  it("a bot's env has no ESBUILD_BINARY_PATH or ELECTRON_*, even when Dash's has them", () => {
+    const env = runEnv(dash);
+    for (const k of [
+      "ESBUILD_BINARY_PATH",
+      "ELECTRON_RUN_AS_NODE",
+      "ELECTRON_NO_ATTACH_CONSOLE",
+      "INIT_CWD",
+      "npm_lifecycle_event",
+      "npm_package_name",
+      "npm_execpath",
+    ]) {
+      assert.equal(k in env, false, k);
+    }
+  });
+
+  it("keeps PATH, HOME, GH_TOKEN, DASH_* and the user's own settings", () => {
+    const env = runEnv(dash);
+    assert.match(env.PATH, /^\/x:\/usr\/bin/);
+    assert.equal(env.HOME, "/Users/me");
+    assert.equal(env.GH_TOKEN, "ghp_x");
+    assert.equal(env.DASH_GIT_TOKEN, "ghp_x");
+    assert.equal(env.DASH_JOB_ID, "job_1");
+    assert.equal(env.NODE_OPTIONS, "--max-old-space-size=4096");
+    assert.equal(env.npm_config_registry, "https://registry.example.com/");
+  });
+
+  it("never changes the environment it's given", () => {
+    const base = { ...dash };
+    cleanEnv(base);
+    assert.deepEqual(base, dash);
+  });
+
+  it("names Dash's own variables", () => {
+    assert.equal(isDashInternal("ESBUILD_BINARY_PATH"), true);
+    assert.equal(isDashInternal("ELECTRON_ENABLE_LOGGING"), true);
+    assert.equal(isDashInternal("DASH_STEP"), false);
+    assert.equal(isDashInternal("ESBUILD"), false);
   });
 });
 

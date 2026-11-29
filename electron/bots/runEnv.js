@@ -9,6 +9,12 @@
  * Assistant's CLI backend does), with the app's own PATH and Homebrew's
  * folders after it. A command that still isn't there is named plainly —
  * "Needs `git`" — instead of failing in some confusing way later.
+ *
+ * They also run without Dash's own internals (DASH-188): Dash sets
+ * ESBUILD_BINARY_PATH process-wide for its widget builds, and Electron adds
+ * its ELECTRON_* variables; a repo's `npm ci` or build that inherits them
+ * runs Dash's esbuild instead of its own and fails. PATH, HOME, GH_TOKEN
+ * and the job's DASH_* variables are kept.
  */
 "use strict";
 
@@ -67,9 +73,46 @@ function runPath({ env = process.env, platform = process.platform } = {}) {
   return cached;
 }
 
-/** `base` with PATH set to runPath(). */
+// Variables that belong to Dash's own process, never to a bot's commands.
+const DASH_INTERNAL_VARS = [
+  // Dash's bundled esbuild binary, for its widget builds (dash-electron).
+  "ESBUILD_BINARY_PATH",
+  // Left by `npm start` when Dash runs from source: they describe Dash's
+  // npm script, not the bot's.
+  "INIT_CWD",
+  "npm_command",
+  "npm_execpath",
+  "npm_node_execpath",
+];
+// Electron's (ELECTRON_RUN_AS_NODE, ELECTRON_NO_ATTACH_CONSOLE, ...) and the
+// rest of Dash's npm script's (npm_lifecycle_*, npm_package_*).
+const DASH_INTERNAL_PREFIXES = ["ELECTRON_", "npm_lifecycle_", "npm_package_"];
+
+/** Whether `name` is one of Dash's own variables. */
+function isDashInternal(name) {
+  return (
+    DASH_INTERNAL_VARS.includes(name) ||
+    DASH_INTERNAL_PREFIXES.some((p) => name.startsWith(p))
+  );
+}
+
+/** `base` without Dash's own variables (DASH-188). */
+function cleanEnv(base = process.env) {
+  const out = {};
+  for (const [k, v] of Object.entries(base || {})) {
+    if (v === undefined || isDashInternal(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * The environment a bot's commands and checks start from: `base` without
+ * Dash's own variables, PATH set to runPath(). Add the run's own (DASH_*,
+ * sign-in) after it.
+ */
 function runEnv(base = process.env) {
-  return { ...base, PATH: runPath({ env: base }) };
+  return { ...cleanEnv(base), PATH: runPath({ env: base }) };
 }
 
 // "zsh: command not found: git", "bash: git: command not found",
@@ -105,6 +148,8 @@ function __setLoginLookupForTest(fn) {
 module.exports = {
   runPath,
   runEnv,
+  cleanEnv,
+  isDashInternal,
   mergePaths,
   missingTool,
   needsMessage,
