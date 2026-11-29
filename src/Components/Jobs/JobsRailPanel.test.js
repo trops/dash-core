@@ -145,6 +145,22 @@ describe("JobsRailPanel (DASH-175)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("the running job's card has inner padding on all four sides (DASH-191)", async () => {
+    withApi();
+    render(at("1"));
+    const log = await screen.findByTestId("jobs-panel-running-log");
+    expect(log).toHaveClass("px-4", "py-3", "min-w-0");
+    const build = await screen.findByTestId("job-build-log");
+    expect(log).toContainElement(build);
+    expect(build).toHaveClass("min-w-0");
+    const steps = await screen.findByTestId("job-steps");
+    expect(steps).toHaveClass("min-w-0");
+    expect(steps).not.toHaveClass("border");
+    expect(steps).not.toHaveClass("overflow-hidden");
+    const sides = await screen.findAllByTestId("build-log-row-side");
+    sides.forEach((s) => expect(s).toHaveClass("flex-shrink-0"));
+  });
+
   it("All shows every dashboard's jobs", async () => {
     withApi();
     render(at("1"));

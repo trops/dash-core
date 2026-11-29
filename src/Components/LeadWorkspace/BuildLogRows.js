@@ -183,12 +183,12 @@ export const BuildLogRow = ({
   return (
     <div
       id={id}
-      className={`flex flex-col ${first ? "" : `border-t ${hairline}`} ${live || failed ? selectedBg : ""}`}
+      className={`flex flex-col min-w-0 ${first ? "" : `border-t ${hairline}`} ${live || failed ? selectedBg : ""}`}
       data-testid={testId}
       data-state={r.state}
     >
       <div
-        className={`flex flex-row items-start gap-3 px-4 pt-3 ${body ? "pb-2" : "pb-3"} ${toggle.hoverClass}`}
+        className={`flex flex-row items-start gap-3 min-w-0 px-4 pt-3 ${body ? "pb-2" : "pb-3"} ${toggle.hoverClass}`}
         data-testid="build-log-row-head"
         {...toggle.props}
       >
@@ -231,7 +231,7 @@ export const BuildLogRow = ({
           {r.oneLine ? null : <span className="flex-1" />}
           {r.side || !r.oneLine ? (
             <span
-              className={`text-xs ${live || failed || r.state === "done" ? "font-mono" : ""} ${sideTone}`}
+              className={`text-xs flex-shrink-0 ${live || failed || r.state === "done" ? "font-mono" : ""} ${sideTone}`}
               data-testid="build-log-row-side"
             >
               {r.side}

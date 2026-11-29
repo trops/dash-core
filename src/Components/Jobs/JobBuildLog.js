@@ -385,7 +385,7 @@ const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
     });
   return (
     <div
-      className={`dr-chat-card flex flex-col flex-shrink-0 rounded-xl border overflow-hidden ${hairline}`}
+      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${compact ? "" : `rounded-xl border overflow-hidden ${hairline}`}`}
       data-testid={testId}
     >
       {rows.map((r, i) =>
@@ -490,7 +490,7 @@ export const JobBuildLog = ({
   const rows = compact ? compactRows(all) : foldReused(all);
   const tries = compact ? [] : job.tries || [];
   return (
-    <div className="flex flex-col gap-3" data-testid="job-build-log">
+    <div className="flex flex-col gap-3 min-w-0" data-testid="job-build-log">
       {tries.map((t) => (
         <EarlierTry key={t.try} job={job} t={t} now={now} />
       ))}
