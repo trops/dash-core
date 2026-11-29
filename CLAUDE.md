@@ -413,10 +413,21 @@ ESLint enforces the rules above, not a style (Prettier does that). Rules, in `es
 | `no-console` (warning) | `console.log` in `src/` (`console.warn`/`error` are fine) |
 
 The `dash/*` rules are in `scripts/eslint-rules/` (tests next to them). Existing violations are
-baselined: errors per file and rule in `eslint-suppressions.json`, warnings by `--max-warnings`
-in package.json's `lint` script. Only new ones fail. **Never** add to the baseline (or run
-`--suppress-all`) to make a change pass: fix the code. After a cleanup, `npm run lint:prune`
-shrinks the baseline; lower `--max-warnings` by the warnings you removed.
+baselined: errors per file and rule in `eslint-suppressions.json`, warnings by
+`config.eslintMaxWarnings` in package.json (`scripts/lint.js` runs ESLint with both). Only new
+ones fail. **Never** add to the baseline (or run `eslint --suppress-all`) to make a change pass:
+fix the code.
+
+**The baseline only goes down (DASH-189).** After a cleanup, `npm run lint -- --update` prunes the
+fixed suppressions and lowers the warning count. It refuses to write a count that rose (or a new
+file/rule) and lists them. `--allow-raise` exists for a person who has decided to; bots and the Code
+Factory never pass it. `ci.sh` also fails when the committed baseline has a count above
+`origin/master`'s (`npm run lint -- --check-base origin/master`; GitHub CI fetches master first), so
+the factory doesn't need its own baseline check: this repo's CI covers it.
+
+**Never-baseline rules:** `NEVER_BASELINE` in `scripts/lint.js` (`react-hooks/rules-of-hooks`): a
+suppression for one fails whatever the baseline says. Any that were already there would go in
+`GRANDFATHERED` (allowed, only going down); it's empty. Add a rule there only for real bugs.
 
 ---
 

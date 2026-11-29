@@ -504,9 +504,6 @@
   "src/Components/Settings/details/BotDetail.js": {
     "dash/no-palette-classes": {
       "count": 3
-    },
-    "react-hooks/rules-of-hooks": {
-      "count": 1
     }
   },
   "src/Components/Settings/details/CustomMcpServerForm.js": {

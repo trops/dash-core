@@ -6,10 +6,10 @@
  *   npx eslint <file>            one file
  *
  * Existing violations are baselined in eslint-suppressions.json (errors,
- * counted per file and rule) and by --max-warnings in package.json's "lint"
- * (no-console warnings), so only new ones fail. Don't add to either to make
- * your change pass: fix the code. After a cleanup, `npm run lint:prune`
- * shrinks the baseline.
+ * counted per file and rule) and by config.eslintMaxWarnings in package.json
+ * (no-console warnings), so only new ones fail. The baseline only goes down
+ * (scripts/lint.js, DASH-189). Don't add to either to make your change pass:
+ * fix the code. After a cleanup, `npm run lint -- --update` lowers it.
  */
 import reactHooks from "eslint-plugin-react-hooks";
 import dash from "./scripts/eslint-rules/index.js";
