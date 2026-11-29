@@ -82,13 +82,15 @@ const RunningJob = ({ job: listed, approvals, now }) => {
         </span>
         <JobLogHead job={job} now={now} ahead={ahead} />
       </div>
-      <JobBuildLog
-        job={job}
-        approvals={approvals}
-        now={now}
-        ahead={ahead}
-        compact
-      />
+      <div className="px-4 py-3 min-w-0" data-testid="jobs-panel-running-log">
+        <JobBuildLog
+          job={job}
+          approvals={approvals}
+          now={now}
+          ahead={ahead}
+          compact
+        />
+      </div>
       <div className={`px-4 py-2 border-t ${hairline} text-xs`}>
         <TextLink
           title={number ? `Open job ${number}` : "Open the job"}
