@@ -32,6 +32,7 @@ const fs = require("fs");
 const { execFile } = require("child_process");
 const { readHandoff } = require("../../bots/botHandoff");
 const { goneText } = require("../workspaceGuard");
+const { runEnv } = require("../../bots/runEnv");
 
 /** The library, loaded when first used. */
 const core = () => require("@trops/dash-check");
@@ -68,9 +69,12 @@ function spy(obj, name, rec, key) {
   };
 }
 
-/** The environment a helper's git runs with: the user's, plus the check's. */
+/**
+ * The environment a helper's git runs with: the user's (without Dash's own
+ * variables, DASH-188), plus the check's.
+ */
 function gitEnv(deps) {
-  return { ...process.env, ...(deps.env || {}) };
+  return { ...runEnv(process.env), ...(deps.env || {}) };
 }
 
 const FACTORY_KINDS = [

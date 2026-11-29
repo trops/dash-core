@@ -128,6 +128,28 @@ describe("runCommand's environment (DASH-53)", () => {
   });
 });
 
+describe("a command check never sees Dash's esbuild (DASH-188)", () => {
+  it("has no ESBUILD_BINARY_PATH even when Dash's process has it; DASH_* and GH_TOKEN are there", async () => {
+    const saved = process.env.ESBUILD_BINARY_PATH;
+    process.env.ESBUILD_BINARY_PATH = "/Applications/Dash.app/esbuild";
+    try {
+      const r = await runCommand(
+        {
+          command:
+            'printf "%s|%s|%s" "${ESBUILD_BINARY_PATH-unset}" "$DASH_STEP" "$GH_TOKEN"',
+        },
+        { input: {} },
+        { cwd: dir, env: { DASH_STEP: "Build", GH_TOKEN: "ghp_x" } },
+      );
+      assert.equal(r.pass, true);
+      assert.match(r.output, /unset\|Build\|ghp_x/);
+    } finally {
+      if (saved === undefined) delete process.env.ESBUILD_BINARY_PATH;
+      else process.env.ESBUILD_BINARY_PATH = saved;
+    }
+  });
+});
+
 describe("nothing to hand on (DASH-65)", () => {
   it("a passing command's last line can say handOn false", async () => {
     const res = await runCommand(

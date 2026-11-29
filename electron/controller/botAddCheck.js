@@ -427,9 +427,13 @@ async function setUp(ctl, workspaceId, repoKey, { dryRun = false } = {}) {
   const tried = {};
   try {
     const { gitSignInEnv } = require("../bots/gitSignIn");
+    // A bot's setup runs like its commands: the user's PATH, none of Dash's
+    // own variables (DASH-188).
+    const { runEnv } = require("../bots/runEnv");
+    const base = runEnv(process.env);
     const env = {
-      ...process.env,
-      ...(token ? gitSignInEnv(token, process.env) : {}),
+      ...base,
+      ...(token ? gitSignInEnv(token, base) : {}),
     };
     const clone = spawnSync(
       "git",

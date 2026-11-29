@@ -607,6 +607,34 @@ describe("claudeAgentEngine", () => {
     }
   });
 
+  it("the bot's shell never inherits Dash's esbuild or ELECTRON_* (DASH-188)", async () => {
+    const saved = {
+      ESBUILD_BINARY_PATH: process.env.ESBUILD_BINARY_PATH,
+      ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE,
+    };
+    process.env.ESBUILD_BINARY_PATH = "/Applications/Dash.app/esbuild";
+    process.env.ELECTRON_RUN_AS_NODE = "1";
+    try {
+      stubQuery([{ type: "result", subtype: "success", usage: {} }]);
+      await collect(claudeAgentEngine.run(ctx({ gitToken: "ghp_bot" })));
+      const env = captured.options.env;
+      assert.equal("ESBUILD_BINARY_PATH" in env, false);
+      assert.equal("ELECTRON_RUN_AS_NODE" in env, false);
+      assert.equal(env.GH_TOKEN, "ghp_bot");
+      assert.ok(env.PATH);
+      // Dash's own process keeps them (its widget builds need esbuild's).
+      assert.equal(
+        process.env.ESBUILD_BINARY_PATH,
+        "/Applications/Dash.app/esbuild",
+      );
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
   it("without a bot API key, does not inject one (Claude Code login is used)", async () => {
     stubQuery([{ type: "result", subtype: "success", usage: {} }]);
     await collect(claudeAgentEngine.run(ctx()));
