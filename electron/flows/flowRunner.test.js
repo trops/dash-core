@@ -322,3 +322,56 @@ describe("goals that aren't a bot's checks job", () => {
     assert.equal(goals.getGoal(r.goal.id).tasks[0].history.length, 0);
   });
 });
+
+describe("a rerun's reused verdicts (DASH-185)", () => {
+  it("passes the reviewer and the approval with their earlier verdicts when reuseVerdict says so", async () => {
+    runner.stop();
+    const asked = [];
+    runner = createFlowRunner({
+      store: goals,
+      runBot: runBotFn,
+      runCheck: (check, input, c) => runCheck(check, input, c),
+      checkContext: () => ({ fetchStatus: async () => 200 }),
+      reuseVerdict: (goal, task, step) => {
+        asked.push(step.name);
+        return { summary: `Reused from try 1: ${step.name} passed then.` };
+      },
+    });
+    const goal = jobStarts();
+    const task = await drive(goal, (t) => t.status === "done");
+    assert.equal(task.status, "done");
+    // The reviewer never ran; its verdict and the approval were reused.
+    assert.equal(botRuns.filter((r) => r.botId === "bot_rev").length, 0);
+    const reused = task.history.filter((r) => r.kind === "reused");
+    assert.deepEqual(
+      reused.map((r) => [stepName(r.stepId), r.status, r.said]),
+      [
+        ["Reviewer", "passed", "dash"],
+        ["You approve", "passed", "dash"],
+      ],
+    );
+    assert.deepEqual(asked, ["Reviewer", "You approve"]);
+  });
+
+  it("runs the reviewer and waits for you when it says no (asked once each)", async () => {
+    runner.stop();
+    const asked = [];
+    runner = createFlowRunner({
+      store: goals,
+      runBot: runBotFn,
+      runCheck: (check, input, c) => runCheck(check, input, c),
+      checkContext: () => ({ fetchStatus: async () => 200 }),
+      reuseVerdict: (goal, task, step) => {
+        asked.push(step.name);
+        return null;
+      },
+    });
+    const goal = jobStarts();
+    const task = await drive(goal, (t) => t.status === "ready");
+    assert.equal(task.status, "ready");
+    assert.equal(stepName(task.stepId), "You approve");
+    assert.equal(botRuns.filter((r) => r.botId === "bot_rev").length, 1);
+    for (let i = 0; i < 3; i++) runner.pass();
+    assert.deepEqual(asked, ["Reviewer", "You approve"]);
+  });
+});

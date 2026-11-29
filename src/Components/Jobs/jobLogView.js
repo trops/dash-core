@@ -393,6 +393,8 @@ const ROLE_WORDS = {
     told ? `${who} was told: ${short(firstLine(told), 80)}` : `${who} started`,
   retry: (who) => `${who} tried again, told what failed`,
   review: (who) => `${who} started reviewing the work`,
+  // A job run again (DASH-185): its earlier work is checked first.
+  recheck: (who) => `Dash checks ${who}'s earlier work again`,
 };
 
 /**
@@ -497,6 +499,15 @@ export function feedLines(events = []) {
       }
       case "warning":
         lines.push({ ...base, kind: "warning", tone: "warn", text: e.message });
+        break;
+      // Its earlier work reused (DASH-185): "Reused from try 1 · …".
+      case "reuse":
+        lines.push({
+          ...base,
+          kind: "reuse",
+          tone: "ok",
+          text: e.text || "Its earlier work was reused",
+        });
         break;
       case "error":
         lines.push({ ...base, kind: "error", tone: "bad", text: e.message });
@@ -802,8 +813,10 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
       case "done":
         row.state = "done";
         row.side = took;
-        // What it did (DASH-178), not the first thing it said.
-        row.sub = stepOutcome(s);
+        // Its earlier try's work, reused (DASH-185); else what it did
+        // (DASH-178), not the first thing it said.
+        row.sub = s.reused ? reusedText(s.reused) : stepOutcome(s);
+        if (s.reused) row.reused = s.reused.fromTry || 1;
         break;
       case "running":
       case "checking":
@@ -862,6 +875,85 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
     });
   }
   return rows;
+}
+
+/**
+ * A reused step's line (DASH-185): "Reused from try 1 · checks passed
+ * again", or, for a bot with no checks, that its handoff was reused.
+ */
+export function reusedText(reused) {
+  if (!reused) return "";
+  const from = `Reused from try ${reused.fromTry || 1}`;
+  return reused.noChecks
+    ? `${from} · no checks, its handoff reused`
+    : `${from} · checks passed again`;
+}
+
+/**
+ * Reused steps in a row fold to one line (DASH-185): "Ticket Bot, Triage,
+ * Planner" · "Reused from try 1 · checks passed again". One alone stays
+ * its own row (it opens, with what was checked again).
+ */
+export function foldReused(rows) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length === 1) out.push(run[0]);
+    else if (run.length > 1) {
+      const tries = [...new Set(run.map((r) => r.reused))];
+      out.push({
+        id: `reused-${run[0].id}`,
+        folded: true,
+        reusedFold: true,
+        label: run.map((r) => r.label).join(", "),
+        who: "bots",
+        state: "done",
+        side: "",
+        sub: `Reused from try ${tries.join(", ")} · checks passed again`,
+        activity: [],
+        tries: [],
+      });
+    }
+    run = [];
+  };
+  for (const r of rows || []) {
+    if (r && r.step && r.reused) {
+      run.push(r);
+      continue;
+    }
+    flush();
+    out.push(r);
+  }
+  flush();
+  return out;
+}
+
+/**
+ * The words after "Try 2" over this try's steps (DASH-185): when it was
+ * run again, where real work restarted (or that it was started over, or
+ * that every bot so far was reused), and the user's note.
+ */
+export function thisTryParts(job, { time = (iso) => iso } = {}) {
+  if (!job) return [];
+  const steps = job.steps || [];
+  const reused = steps.filter((s) => s && s.reused).length;
+  let how = "";
+  if (job.startOver) how = "started over: every bot runs for real";
+  else if (job.realFrom && job.realFrom.botName) {
+    how = `real work restarted at ${job.realFrom.botName}${
+      reused
+        ? ` (${reused === 1 ? "1 bot" : `${reused} bots`} reused before it)`
+        : ""
+    }`;
+  } else if (reused) {
+    how = `${reused === 1 ? "1 bot" : `${reused} bots`} reused so far`;
+  }
+  return [
+    `Try ${job.try || (job.tries || []).length + 1}`,
+    job.restartedAt ? `run again at ${time(job.restartedAt)}` : "",
+    how,
+    job.rerunNote ? `your note: "${job.rerunNote}"` : "",
+  ].filter(Boolean);
 }
 
 /**

@@ -114,6 +114,9 @@ function createFlowRunner(deps) {
     runCheck,
     filesOf = () => [],
     checkContext = () => ({}),
+    // A rerun's approval or reviewer verdict reused when what it judged is
+    // unchanged (DASH-185): (goal, task, step) => { summary } | null.
+    reuseVerdict = null,
     now = Date.now,
     onError = () => {},
   } = deps;
@@ -127,6 +130,36 @@ function createFlowRunner(deps) {
   const waiting = new Map();
   let scheduled = false;
   let stopped = false;
+  // Task keys already asked about reuse (DASH-185): once each.
+  const reuseAsked = new Set();
+
+  /**
+   * An approval or a reviewer of a job run again, passed with its earlier
+   * verdict when what it judged is unchanged. True when it was.
+   */
+  function reused(goal, task, step) {
+    if (typeof reuseVerdict !== "function") return false;
+    const key = keyOf(task);
+    if (reuseAsked.has(key)) return false;
+    reuseAsked.add(key);
+    let r = null;
+    try {
+      r = reuseVerdict(goal, task, step);
+    } catch (e) {
+      onError(e);
+      r = null;
+    }
+    if (!r || !r.summary) return false;
+    const w = store.writeStepRecord(task.id, {
+      stepId: step.id,
+      status: "passed",
+      summary: String(r.summary),
+      kind: "reused",
+    });
+    if (w && w.error) return false;
+    schedule();
+    return true;
+  }
 
   const keyOf = (task) => `${task.id}:${task.stepId}:${task.round || 1}`;
 
@@ -283,8 +316,12 @@ function createFlowRunner(deps) {
       if (!isChecksFlow(goal.flow) || goal.closed || goal.waiting) continue;
       for (const task of goal.tasks || []) {
         if (!task.stepId || task.holder) continue;
-        if (["done", "closed", "needs-you", "ready"].includes(task.status))
+        if (task.status === "ready") {
+          const at = stepById(goal.flow, task.stepId);
+          if (at && at.kind === "you") reused(goal, task, at);
           continue;
+        }
+        if (["done", "closed", "needs-you"].includes(task.status)) continue;
         const step = stepById(goal.flow, task.stepId);
         if (!step) continue;
         const key = keyOf(task);
@@ -293,6 +330,12 @@ function createFlowRunner(deps) {
           if (step.kind === "check") {
             runCheckStep(goal, task, step);
           } else if (step.kind === "bot" && step.botId) {
+            if (
+              step.judgment &&
+              step.id !== WORK_STEP &&
+              reused(goal, task, step)
+            )
+              continue;
             const since = skipped.get(step.botId);
             if (since && now() - since < SKIP_WAIT_MS) continue;
             if (isBusy(step.botId)) {

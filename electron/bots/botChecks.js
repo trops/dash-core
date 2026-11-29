@@ -69,6 +69,9 @@ function cleanCheckStep(s, i) {
   if (when) step.when = when;
   const note = str(s.note, 300);
   if (note) step.note = note;
+  // Only makes sense right after its bot runs (DASH-185): a rerun runs
+  // the bot for real rather than reuse its earlier work.
+  if (s.once === true) step.once = true;
   if (s.kind === "check") {
     const check = s.check && typeof s.check === "object" ? s.check : null;
     if (!check || !CHECK_KINDS.includes(check.kind)) return null;
@@ -276,6 +279,7 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         name: c.name,
         note: c.note,
         check: c.check,
+        ...(c.once ? { once: true } : {}),
       });
     } else if (c.kind === "reviewer") {
       // A bot never reviews its own work.

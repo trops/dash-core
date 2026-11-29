@@ -19,7 +19,7 @@ const { createFlowRunner } = require("../flows/flowRunner");
 const { runCheck } = require("../checks/checkRunner");
 const { fetchStatus } = require("../checks/linkStatus");
 const goalController = require("./goalController");
-const { isChecksFlow } = require("../bots/botChecks");
+const { isChecksFlow, workOutput } = require("../bots/botChecks");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
 const { spawn: nodeSpawn } = require("child_process");
@@ -126,13 +126,21 @@ function filesOf(goalId) {
   return out;
 }
 
-/** What a check needs to run for a job: its folder, scripts and tools. */
-async function checkContext(goal, step, task = null) {
+/**
+ * What a check needs to run for a job: its folder, scripts and tools.
+ * `over` (DASH-185, a rerun's re-check, which has no goal): the job's
+ * context, whether it's a self-test, and its step's log, given directly.
+ */
+async function checkContext(goal, step, task = null, over = null) {
   const g = goals();
   // The job's work item and workspace (DASH-100): its checks run in the
   // workspace, and get both in their input and environment.
   const jobContext =
-    goal && goal.id && bots.jobContext ? bots.jobContext(goal.id) : null;
+    over && over.jobContext !== undefined
+      ? over.jobContext
+      : goal && goal.id && bots.jobContext
+        ? bots.jobContext(goal.id)
+        : null;
   const ctxInput = {};
   if (jobContext && jobContext.item) ctxInput.item = jobContext.item;
   if (jobContext && jobContext.workspace) {
@@ -184,13 +192,15 @@ async function checkContext(goal, step, task = null) {
       : null;
   // Its job step's log (DASH-168): the check's start, output and end.
   const log =
-    goal && goal.id && step && bots.checkLog
-      ? bots.checkLog(goal.id, {
-          id: step.id,
-          name: step.name,
-          round: (task && task.round) || 1,
-        })
-      : null;
+    over && typeof over.checkLog === "function"
+      ? over.checkLog(step) || null
+      : goal && goal.id && step && bots.checkLog
+        ? bots.checkLog(goal.id, {
+            id: step.id,
+            name: step.name,
+            round: (task && task.round) || 1,
+          })
+        : null;
   // What it prints streams to the log, its token hidden.
   const printed = log ? hideToken(log.output, token) : null;
   return {
@@ -220,7 +230,10 @@ async function checkContext(goal, step, task = null) {
     readScript: (ref) => readScriptRef(ref),
     // A package step (DASH-106): the package, and a provider of its type.
     // A team's self-test (DASH-109): checks that reach out are skipped.
-    selfTest: !!(goal && goal.id && bots.isTestJob && bots.isTestJob(goal.id)),
+    selfTest:
+      over && over.selfTest !== undefined
+        ? !!over.selfTest
+        : !!(goal && goal.id && bots.isTestJob && bots.isTestJob(goal.id)),
     // A repo check's team copy (DASH-110), from the job's team.
     teamCheck: (name) =>
       goal && goal.workspaceId != null && bots.teamCheck
@@ -233,6 +246,75 @@ async function checkContext(goal, step, task = null) {
         ? bots.serverForType(goal.flow.botId, type)
         : null,
   };
+}
+
+/**
+ * A rerun's re-check (DASH-185): a bot's deterministic checks run again,
+ * in order, on the work it handed on in an earlier try, against things as
+ * they are now — no AI, no goal. It stops at the first that fails. A check
+ * that now says there's nothing to hand on, or asks a person, counts as
+ * failed: things aren't as they were.
+ * @param {{ botId: string, workspaceId?: any, steps: object[],
+ *           answer: string, jobContext?: object|null, selfTest?: boolean,
+ *           checkLog?: (step) => object|null }} p
+ * @returns {Promise<Array<{ stepId, name, pass, reason }>>}
+ */
+async function recheck({
+  botId,
+  workspaceId = null,
+  steps = [],
+  answer = "",
+  jobContext = null,
+  selfTest = false,
+  checkLog = null,
+  run = runLoggedCheck,
+} = {}) {
+  const goal = { id: null, flow: { botId }, workspaceId };
+  const base = {
+    goal: {
+      id: null,
+      title: "",
+      body: "",
+      criteria: [],
+      round: 1,
+      maxRounds: 1,
+    },
+    input: workOutput(answer),
+    from: {},
+    files: [],
+  };
+  const out = [];
+  for (const step of steps || []) {
+    let res;
+    try {
+      const ctx = await checkContext(goal, step, null, {
+        jobContext,
+        selfTest,
+        checkLog,
+      });
+      res = await run(
+        step.check || {},
+        { ...base, ...((ctx && ctx.jobContext) || {}) },
+        ctx,
+      );
+    } catch (e) {
+      res = {
+        pass: false,
+        reason: `The check failed to run: ${(e && e.message) || e}`,
+      };
+    }
+    let pass = !!(res && res.pass === true);
+    let reason = String((res && res.reason) || (pass ? "Passed" : "Failed"));
+    if (pass && res.handOn === false) {
+      pass = false;
+      reason = `it says there's nothing to hand on now: ${reason}`;
+    } else if (!pass && res && res.ask) {
+      reason = `it asks a question now: ${res.ask}`;
+    }
+    out.push({ stepId: step.id, name: step.name || "A check", pass, reason });
+    if (!pass) break;
+  }
+  return out;
 }
 
 /** A script check's file on this computer ("local:/path/to/check.js"). */
@@ -277,6 +359,10 @@ function startRunner() {
     runCheck: (check, input, ctx) => runLoggedCheck(check, input, ctx),
     filesOf,
     checkContext,
+    // A rerun's check of a bot that ran for real, reused when what it
+    // judged is unchanged (DASH-185).
+    reuseVerdict: (goal, task, step) =>
+      bots.reuseVerdict ? bots.reuseVerdict(goal, task, step) : null,
   });
   if (offGoals) offGoals();
   offGoals = goalController.onChange(() => runner.schedule());
@@ -358,3 +444,4 @@ module.exports.teeSpawn = teeSpawn;
 module.exports.hideToken = hideToken;
 module.exports.runLoggedCheck = runLoggedCheck;
 module.exports.checkContext = checkContext;
+module.exports.recheck = recheck;

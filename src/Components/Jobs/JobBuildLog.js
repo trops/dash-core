@@ -24,9 +24,11 @@ import { ActivityFeed, CheckList } from "./JobLog";
 import {
   compactRows,
   feedLines,
+  foldReused,
   jobLogRows,
   latestLine,
   stepOutcome,
+  thisTryParts,
   tryLine,
 } from "./jobLogView";
 import { earlierRunsLabel, whyText } from "./jobText";
@@ -109,6 +111,13 @@ const StepBody = ({
       {why ? (
         <span className={`text-xs ${muted}`} data-testid="job-step-why">
           {why}
+        </span>
+      ) : null}
+      {step.reused ? <ReusedChecks reused={step.reused} /> : null}
+      {step.rerunWhy ? (
+        // Why it ran for real in this rerun (DASH-185).
+        <span className={`text-xs ${muted}`} data-testid="job-step-rerun-why">
+          {`Ran for real: ${step.rerunWhy}`}
         </span>
       ) : null}
       {checking ? (
@@ -211,6 +220,45 @@ const StepBody = ({
           />
         )}
       </span>
+    </div>
+  );
+};
+
+/**
+ * A reused step's checks (DASH-185): "Reused from try 1", then each check
+ * that passed again, and the approvals and reviewers reused with it.
+ */
+const ReusedChecks = ({ reused }) => {
+  const { muted, strong, tone } = useLogTones();
+  const checks = reused.checks || [];
+  return (
+    <div className="flex flex-col gap-1" data-testid="job-step-reused">
+      <span className={`text-xs ${strong}`}>
+        {reused.noChecks
+          ? `Reused from try ${reused.fromTry}: it has no checks, so its handoff was handed on again.`
+          : `Reused from try ${reused.fromTry}: its checks passed again, so it wasn't run.`}
+      </span>
+      {checks.map((c, i) => (
+        <span key={i} className="flex flex-row items-center gap-2 text-xs">
+          <FontAwesomeIcon
+            icon={c.pass ? "circle-check" : "circle-xmark"}
+            className={c.pass ? tone.ok : tone.bad}
+          />
+          <span className={muted}>
+            {`${c.name}${c.reason ? ` · ${c.reason}` : ""}`}
+          </span>
+        </span>
+      ))}
+      {(reused.approvals || []).length ? (
+        <span className={`text-xs ${muted}`}>
+          {`Approval reused: ${reused.approvals.join(", ")} (the same handoff you approved)`}
+        </span>
+      ) : null}
+      {(reused.reviewers || []).length ? (
+        <span className={`text-xs ${muted}`}>
+          {`Verdict reused: ${reused.reviewers.join(", ")} (the same work it passed)`}
+        </span>
+      ) : null}
     </div>
   );
 };
@@ -438,7 +486,8 @@ export const JobBuildLog = ({
 }) => {
   const { muted } = useLogTones();
   const all = jobLogRows(job, { now, ahead });
-  const rows = compact ? compactRows(all) : all;
+  // Reused steps in a row fold to one line (DASH-185).
+  const rows = compact ? compactRows(all) : foldReused(all);
   const tries = compact ? [] : job.tries || [];
   return (
     <div className="flex flex-col gap-3" data-testid="job-build-log">
@@ -450,13 +499,7 @@ export const JobBuildLog = ({
           className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
           data-testid="job-this-try"
         >
-          {[
-            `Try ${job.try || tries.length + 1}`,
-            job.restartedAt ? `run again at ${timeOf(job.restartedAt)}` : "",
-            job.rerunNote ? `your note: "${job.rerunNote}"` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {thisTryParts(job, { time: timeOf }).join(" · ")}
         </span>
       ) : null}
       {rows.length ? (

@@ -433,8 +433,15 @@ const botApi = {
   // Run the whole job again from its first bot (DASH-165). The IPC keeps
   // its DASH-122 name, so an app's handler (botController.rerunStep)
   // needs no change: it restarts the job whatever step it's given.
-  rerunJob: (jobId, note = "") =>
-    ipcRenderer.invoke(BOTS_RERUN_STEP, { jobId, stepId: null, note }),
+  // Run again re-checks each bot's passed work and reuses it (DASH-185);
+  // { startOver: true } runs every bot for real. Start over rides the
+  // step id ("start-over"), so the app's handler needs no change.
+  rerunJob: (jobId, note = "", { startOver = false } = {}) =>
+    ipcRenderer.invoke(BOTS_RERUN_STEP, {
+      jobId,
+      stepId: startOver ? "start-over" : null,
+      note,
+    }),
   rerunStep: (jobId, stepId, note = "") =>
     ipcRenderer.invoke(BOTS_RERUN_STEP, { jobId, stepId, note }),
   /** The Dash Lead's routing log, newest first. */

@@ -168,7 +168,11 @@ function cleanStep(s, i) {
       };
     }
   }
-  if (kind === "check") step.check = cleanCheck(s.check);
+  if (kind === "check") {
+    step.check = cleanCheck(s.check);
+    // Only makes sense right after its bot runs (DASH-185).
+    if (s.once === true) step.once = true;
+  }
   if (kind === "you") {
     // approve: Approve or Send back (with a reason); read: one button,
     // marked done; custom: one button named by `action`.

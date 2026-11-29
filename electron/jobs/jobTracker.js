@@ -22,6 +22,11 @@
  * ({ try, status, endedAt, failedAt?, steps }, the last MAX_TRIES), `try`
  * counts up, and the job's status is its current try's: a try that ends
  * with every step done is done, whatever the one before did.
+ * Each bot of a try run again is re-checked first (DASH-185, reuseStep.js):
+ * a reused step has `reused` ({ fromTry, checks, … }), a bot that ran for
+ * real `rerunWhy`, and the job `realFrom` ({ stepId, botName, reason }),
+ * the first bot of this try that ran for real. `startOver`: every bot of
+ * this try runs for real.
  *
  * Step statuses: queued (a hand-on about to start), running, checking (its
  * checks are trying the work), needs-you (waiting on the user: a paused
@@ -193,6 +198,26 @@ function summaryOf(record) {
 function handoffOf(record) {
   if (!record || record.status !== "completed") return null;
   return stepAnswer(record.output || "").handoff;
+}
+
+/** A reused step's record (DASH-185), kept small. */
+function cleanReused(r) {
+  const out = { fromTry: Math.max(1, Math.floor(Number(r.fromTry)) || 1) };
+  if (r.noChecks) out.noChecks = true;
+  out.checks = (Array.isArray(r.checks) ? r.checks : [])
+    .slice(0, 12)
+    .filter((c) => c && typeof c === "object")
+    .map((c) => ({
+      name: clip(c.name, 80),
+      pass: c.pass === true,
+      ...(c.reason ? { reason: clip(c.reason, MAX_REASON) } : {}),
+    }));
+  for (const k of ["approvals", "reviewers"]) {
+    if (Array.isArray(r[k]) && r[k].length) {
+      out[k] = r[k].slice(0, 10).map((n) => clip(n, 80));
+    }
+  }
+  return out;
 }
 
 /**
@@ -603,6 +628,11 @@ function createJobTracker({
       step.summary = summaryOf(record);
       step.endedAt = iso();
     }
+    // Its earlier try's work, reused (DASH-185): where from, and the
+    // checks that passed it again.
+    if (record && record.reused && typeof record.reused === "object") {
+      step.reused = cleanReused(record.reused);
+    } else delete step.reused;
     // Its handoff, apart from its prose (DASH-123): the step's card.
     const handoff = handoffOf(record);
     if (handoff) step.handoff = handoff;
@@ -683,7 +713,10 @@ function createJobTracker({
    * (`rerunNote`). Only a failed or stopped job.
    * @returns {object|null} the job, or null
    */
-  function restartJob(jobId, { firstAsk = "", note = "" } = {}) {
+  function restartJob(
+    jobId,
+    { firstAsk = "", note = "", startOver = false } = {},
+  ) {
     const job = jobOf(jobId);
     if (!job || !(job.status === "failed" || job.status === "stopped")) {
       return null;
@@ -715,6 +748,12 @@ function createJobTracker({
       job.firstAsk = String(firstAsk).slice(0, MAX_REQUEST);
     }
     if (job.test) job.skippedInTest = [];
+    // Run again re-checks each bot's passed work and reuses it (DASH-185);
+    // Start over runs every bot for real. Which bot real work restarted
+    // at is this try's.
+    if (startOver) job.startOver = true;
+    else delete job.startOver;
+    delete job.realFrom;
     // The user's note with "Run again": every bot of this try gets it.
     const said = clip(note, 2000);
     if (said) job.rerunNote = said;
@@ -745,6 +784,41 @@ function createJobTracker({
     }, pickupMs);
     if (pickup && typeof pickup.unref === "function") pickup.unref();
     return job;
+  }
+
+  /**
+   * A bot of a job run again runs for real (DASH-185): why (its re-check
+   * failed, or its earlier work couldn't be reused), on its step; the
+   * first one is where this try's real work restarted (job.realFrom).
+   */
+  function ranForReal(jobId, stepId, reason = "") {
+    const job = jobOf(jobId);
+    if (!job || !(job.try > 1)) return null;
+    const step = job.steps.find((s) => s.id === stepId);
+    if (!step) return null;
+    const why = clip(reason, MAX_REASON);
+    if (why) step.rerunWhy = why;
+    if (!job.realFrom) {
+      job.realFrom = {
+        stepId: step.id,
+        botName: step.botName || "",
+        ...(why ? { reason: why } : {}),
+      };
+    }
+    commit(job);
+    return step;
+  }
+
+  /** The commit a step's work was at when it passed (DASH-185). */
+  function setStepHead(jobId, stepId, head) {
+    const job = jobOf(jobId);
+    const step = job && job.steps.find((s) => s.id === stepId);
+    if (!step || typeof head !== "string" || !/^[0-9a-f]{7,64}$/i.test(head))
+      return null;
+    if (step.head === head) return step;
+    step.head = head;
+    commit(job);
+    return step;
   }
 
   /** The job a goal's work belongs to (a check retry joins it). */
@@ -1046,6 +1120,8 @@ function createJobTracker({
     endStep,
     checksMoved,
     restartJob,
+    ranForReal,
+    setStepHead,
     jobForGoal,
     handedTo,
     isOpen,
