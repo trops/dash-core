@@ -510,15 +510,27 @@ export const BotsView = ({
     event,
     label,
     note,
+    // Its action and "only when" (DASH-187); none is a hand-on.
+    action,
+    when,
   }) => {
     const bots = api();
     const source = findBot(sourceId);
     const target = await latestBot(targetId);
     if (!bots || !source || !target) throw new Error("bot not found");
+    const extras = { action, when };
     const next =
       mode === "edit"
-        ? updateTrigger(target, oldEventType, source, event, label, note)
-        : addTrigger(target, source, event, label, note);
+        ? updateTrigger(
+            target,
+            oldEventType,
+            source,
+            event,
+            label,
+            note,
+            extras,
+          )
+        : addTrigger(target, source, event, label, note, extras);
     // Only the triggers change — the rest of the bot stays as saved.
     await bots.save({ id: target.id, subscriptions: next.subscriptions });
     afterChange();

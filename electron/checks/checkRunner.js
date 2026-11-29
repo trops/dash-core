@@ -73,6 +73,7 @@ const KIND_LABELS = {
   "git-committed": "Work is committed",
   "pr-ci": "The PR's CI passes",
   "handoff-has": "The handoff has",
+  "merged-prs-done": "Merged PRs are Done",
   handoff: "Handoff",
 };
 
@@ -158,6 +159,9 @@ async function runCheck(check, input, deps = {}) {
         ...(deps.fetch ? { fetch: deps.fetch } : {}),
         ...(deps.sleep ? { sleep: deps.sleep } : {}),
         ...(deps.exec ? { exec: deps.exec } : {}),
+        // merged-prs-done reads the tracker (DASH-187): read-only tools.
+        ...(deps.callTool ? { callTool: deps.callTool } : {}),
+        ...(deps.isReadOnly ? { isReadOnly: deps.isReadOnly } : {}),
       });
     } else if (kind === "recipe") {
       // dash-check building blocks, kept on the step (DASH-133).

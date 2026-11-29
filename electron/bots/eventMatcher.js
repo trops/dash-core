@@ -14,6 +14,8 @@
  */
 "use strict";
 
+const { isHandOn } = require("./triggerActions");
+
 /**
  * Copied dashboards reuse widget ids, so one eventType can come from several
  * dashboards. A subscription picked in the bot form records its dashboard
@@ -41,35 +43,61 @@ function sameEventType(subType, eventType) {
 }
 
 /**
+ * Every matching subscription, with its bot (DASH-187): a bot may hear one
+ * event through subscriptions with different actions. The origin bot
+ * (`excludeBotId`) is never handed on to itself, but its own subscription
+ * with another action (notify, pause, run fresh) matches.
+ * @param {Array<object>} bots  bot definitions (each may have `subscriptions`)
+ * @param {{ eventType: string, workspaceId?: string }} event
+ * @param {{ excludeBotId?: string }} [opts]  loop guard for hand-ons
+ * @returns {Array<{ bot: object, sub: object }>}
+ */
+function matchSubscriptions(bots, event, opts = {}) {
+  if (!Array.isArray(bots) || !event || !event.eventType) return [];
+  const excludeBotId = opts.excludeBotId || null;
+  const eventWorkspace = event.workspaceId || null;
+  const out = [];
+  for (const bot of bots) {
+    if (!bot) continue;
+    // Team scoping: a bot on a dashboard's team only hears events stamped
+    // with that dashboard. An unassigned bot (no workspaceId) listens
+    // everywhere. Ids compare as strings (older saves may hold numeric ids).
+    if (
+      eventWorkspace &&
+      bot.workspaceId &&
+      String(bot.workspaceId) !== String(eventWorkspace)
+    ) {
+      continue;
+    }
+    const subs = Array.isArray(bot.subscriptions) ? bot.subscriptions : [];
+    for (const s of subs) {
+      if (!s || !sameEventType(s.eventType, event.eventType)) continue;
+      if (!sameDashboard(s, event)) continue;
+      if (bot.id === excludeBotId && isHandOn(s)) continue;
+      out.push({ bot, sub: s });
+    }
+  }
+  return out;
+}
+
+/**
+ * The bots a fired event hands on to (their subscription's action is
+ * handOn, the default), each once.
  * @param {Array<object>} bots  bot definitions (each may have `subscriptions`)
  * @param {{ eventType: string, workspaceId?: string }} event
  * @param {{ excludeBotId?: string }} [opts]  loop guard — never match this bot
  * @returns {Array<object>} the subscribing bots
  */
 function matchSubscribedBots(bots, event, opts = {}) {
-  if (!Array.isArray(bots) || !event || !event.eventType) return [];
-  const excludeBotId = opts.excludeBotId || null;
-  const eventWorkspace = event.workspaceId || null;
-
-  return bots.filter((bot) => {
-    if (!bot || bot.id === excludeBotId) return false;
-    const subs = Array.isArray(bot.subscriptions) ? bot.subscriptions : [];
-    const subscribed = subs.some(
-      (s) =>
-        s &&
-        sameEventType(s.eventType, event.eventType) &&
-        sameDashboard(s, event),
-    );
-    if (!subscribed) return false;
-
-    // Team scoping: a bot on a dashboard's team only hears events stamped with
-    // that dashboard. An unassigned bot (no workspaceId) listens everywhere.
-    // Ids compare as strings (older saves may hold numeric ids).
-    if (eventWorkspace && bot.workspaceId) {
-      return String(bot.workspaceId) === String(eventWorkspace);
-    }
-    return true;
-  });
+  const seen = new Set();
+  const out = [];
+  for (const { bot, sub } of matchSubscriptions(bots, event, opts)) {
+    if (!isHandOn(sub) || bot.id === (opts.excludeBotId || null)) continue;
+    if (seen.has(bot)) continue;
+    seen.add(bot);
+    out.push(bot);
+  }
+  return out;
 }
 
-module.exports = { matchSubscribedBots };
+module.exports = { matchSubscribedBots, matchSubscriptions };

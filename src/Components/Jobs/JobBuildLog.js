@@ -22,6 +22,7 @@ import { handoffCard, stepParts } from "./stepView";
 import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
 import { ActivityFeed, CheckList } from "./JobLog";
 import {
+  actionRows,
   compactRows,
   feedLines,
   foldReused,
@@ -484,8 +485,9 @@ export const JobBuildLog = ({
   ahead = [],
   compact = false,
 }) => {
-  const { muted } = useLogTones();
+  const { muted, hairline } = useLogTones();
   const all = jobLogRows(job, { now, ahead });
+  const actions = actionRows(job, { time: timeOf });
   // Reused steps in a row fold to one line (DASH-185).
   const rows = compact ? compactRows(all) : foldReused(all);
   const tries = compact ? [] : job.tries || [];
@@ -511,6 +513,17 @@ export const JobBuildLog = ({
           testId="job-steps"
           compact={compact}
         />
+      ) : null}
+      {/* What fired after its bots (DASH-187): run fresh, pause, notify. */}
+      {actions.length && !compact ? (
+        <div
+          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
+          data-testid="job-actions"
+        >
+          {actions.map((r, i) => (
+            <BuildLogRow key={r.id} row={r} first={!i} testId="job-action" />
+          ))}
+        </div>
       ) : null}
     </div>
   );

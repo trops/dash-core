@@ -82,7 +82,7 @@ check("the work is ready for review", async (ctx) => {
 - **On the bot (a team copy):** a recipe step, { kind: "recipe", recipe: { name, steps } }. It's checked when the bot is saved and travels with a published team. It uses the library's helpers only: a repo's own helpers need a `.check.json` in the repo.
 - **One helper on the bot:** { kind: "helper", use: "git.changesMatchPlan", with: { planKeys: "files, tests" }, handoffFrom: "handed" }: a one-step recipe, checked when saved. handoffFrom "handed" reads the handoff the bot was handed (the Planner's, for a Coder) instead of its own; that handoff is also in a check's input as .handedOn { from, handoff }.
 - **A package** (shared, in the registry, or vendored): a folder `.dash/checks/<name>/` with a check.json manifest and its file (section 6).
-- **Built in:** git-on-branch, git-committed, pr-ci and handoff-has need no file (get_setup_guide("bots") §5). They run on the same helpers.
+- **Built in:** git-on-branch, git-committed, pr-ci, handoff-has and merged-prs-done need no file (get_setup_guide("bots") §5). They run on the same helpers and adapters.
 
 ## 5. Templates
 

@@ -489,6 +489,30 @@ function createJobTracker({
     return job.skippedInTest.length;
   }
 
+  /**
+   * A trigger action that fired after one of the job's bots (DASH-187):
+   * `{ key, action, botId, botName, fromBotId, fromName, event, text,
+   * skipped?, summary? }`, kept on the job (the last 50) so its page says
+   * which fired, and so each fires once per job (hasAction).
+   */
+  function noteAction(jobId, entry) {
+    const job = jobOf(jobId);
+    if (!job || !entry) return null;
+    job.actions = [...(job.actions || []), { ...entry, at: iso() }].slice(-50);
+    commit(job);
+    return job.actions.length;
+  }
+
+  /** Has the trigger action `key` fired in this job already? */
+  function hasAction(jobId, key) {
+    const job = jobOf(jobId);
+    return !!(
+      job &&
+      Array.isArray(job.actions) &&
+      job.actions.some((a) => a && a.key === key)
+    );
+  }
+
   function isTest(jobId) {
     const job = jobOf(jobId);
     return !!(job && job.test);
@@ -1105,6 +1129,8 @@ function createJobTracker({
   return {
     startJob,
     noteSkipped,
+    noteAction,
+    hasAction,
     isTest,
     setPicks,
     picksOf,

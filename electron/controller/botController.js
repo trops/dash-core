@@ -32,7 +32,17 @@ const {
   MEMORY_TOOLS,
   handleMemoryTool,
 } = require("../bots/memoryTools");
-const { matchSubscribedBots } = require("../bots/eventMatcher");
+const { matchSubscriptions } = require("../bots/eventMatcher");
+const {
+  actionOf,
+  actionText,
+  createFreshRunGuard,
+  endedWithNothing,
+  isHandOn,
+  maxPerHourOf,
+  onceKey,
+  whenHolds,
+} = require("../bots/triggerActions");
 const { EventDispatcher } = require("../bots/EventDispatcher");
 const { normalizeMcpResult } = require("../bots/mcpResult");
 const BotEventPublisher = require("../bots/BotEventPublisher");
@@ -451,6 +461,10 @@ function jobWhy(store, bot, opts = {}) {
   if (lead) {
     const l = store.get(lead[1]);
     return { kind: "asked", by: (l && l.name) || null };
+  }
+  // Run fresh by another bot's trigger action (DASH-187): a new job.
+  if (opts.trigger === "event" && opts.source && opts.source.fresh) {
+    return { kind: "fresh", by: opts.source.fromName || null };
   }
   if (opts.trigger === "event" && opts.source) {
     const from = opts.source.originBotId
@@ -1177,9 +1191,21 @@ const botController = {
    */
   handleEvent(event) {
     if (!this._ready || !event || !event.eventType) return;
-    const bots = matchSubscribedBots(this._activeBots(), event, {
+    // Each matching subscription's action (DASH-187): hand-ons below, as
+    // before; run fresh, pause, turn on and notify by _triggerAction. A
+    // subscription's "only when" must hold for either.
+    const matches = matchSubscriptions(this._activeBots(), event, {
       excludeBotId: event.originBotId,
     });
+    const bots = [];
+    for (const { bot, sub } of matches) {
+      if (!whenHolds(sub.when, event)) continue;
+      if (!isHandOn(sub)) {
+        this._triggerAction(bot, sub, event);
+        continue;
+      }
+      if (!bots.includes(bot)) bots.push(bot);
+    }
     for (const bot of bots) {
       const loop = checkChain(
         event,
@@ -1217,6 +1243,135 @@ const botController = {
       }
       this._dispatcher.note(bot.id);
       this._runEvent(bot, event);
+    }
+  },
+
+  /**
+   * A subscription's action other than hand on (DASH-187): run the bot
+   * fresh as a new job, pause it, turn it on, or notify. Each fires once
+   * per job for its subscription (a failure action once per failed job,
+   * not per try), and the job says which fired. Never throws.
+   */
+  _triggerAction(bot, sub, event) {
+    try {
+      const action = actionOf(sub);
+      const from = event.originBotId
+        ? this._store.get(event.originBotId)
+        : null;
+      const fromName = (from && from.name) || "A bot";
+      const self = !!from && from.id === bot.id;
+      const jobId =
+        event.jobId && this._jobs && typeof this._jobs.get === "function"
+          ? event.jobId
+          : null;
+      const key = onceKey(sub, bot.id, event.eventType);
+      if (jobId && this._jobs.hasAction && this._jobs.hasAction(jobId, key)) {
+        return null;
+      }
+      const note = (text, extra = {}) => {
+        if (jobId && this._jobs.noteAction) {
+          this._jobs.noteAction(jobId, {
+            key,
+            action,
+            botId: bot.id,
+            botName: bot.name,
+            fromBotId: (from && from.id) || null,
+            fromName: (from && from.name) || null,
+            event: String(event.eventType).split(".").pop(),
+            text,
+            ...extra,
+          });
+        }
+        this._broadcast(BOT_STREAM, {
+          botId: bot.id,
+          event: { type: "status", message: text },
+        });
+      };
+      const said = `${fromName} › ${String(event.eventType).split(".").pop()} → ${actionText(sub, bot.name, { self })}`;
+      if (action === "pause") {
+        this.pauseBot(bot.id);
+        note(`${said}: paused.`);
+        this._notifyListChanged();
+        return { action };
+      }
+      if (action === "resume") {
+        this.resumeBot(bot.id);
+        note(`${said}: turned on.`);
+        this._notifyListChanged();
+        return { action };
+      }
+      if (action === "notify") {
+        const c = event.content || {};
+        const handoff = readHandoff(
+          typeof c.output === "string" ? c.output : "",
+        );
+        const summary =
+          (handoff.found && handoff.summary) ||
+          (typeof c.error === "string" && c.error.split("\n")[0]) ||
+          "";
+        const failed = /\.failed$/.test(String(event.eventType));
+        this._sendNotice({
+          kind: "trigger",
+          botId: (from && from.id) || bot.id,
+          title: `${fromName} ${failed ? "failed" : "finished"}`,
+          body: summary
+            ? summary.slice(0, 200)
+            : `${fromName} ${failed ? "failed" : "finished"}.`,
+        });
+        note(`${said}.`, summary ? { summary: summary.slice(0, 200) } : {});
+        return { action };
+      }
+      // run: a new job, no handoff and no work item. Guarded against loops:
+      // not after "nothing to do", and at most maxPerHour an hour.
+      if (endedWithNothing(event)) {
+        note(`${said}: not started, ${fromName} had nothing to do.`, {
+          skipped: true,
+        });
+        return { action, skipped: "nothing" };
+      }
+      if (!this._freshRuns) this._freshRuns = createFreshRunGuard();
+      const max = maxPerHourOf(sub);
+      if (!this._freshRuns.allow(bot.id, max)) {
+        const why = `${bot.name} already ran fresh ${max} times in the last hour`;
+        note(`${said}: not started, ${why}.`, { skipped: true });
+        this._sendNotice({
+          kind: "failed",
+          botId: bot.id,
+          title: "Bot loop stopped",
+          body: `${bot.name} wasn't started again: ${why}.`,
+        });
+        return { action, skipped: "limit" };
+      }
+      if (this._isHeld(bot.id)) {
+        note(`${said}: not started, ${bot.name} is paused.`, {
+          skipped: true,
+        });
+        return { action, skipped: "paused" };
+      }
+      note(`${said}.`);
+      const prompt =
+        (typeof sub.note === "string" && sub.note.trim()) ||
+        `${fromName} ${/\.failed$/.test(String(event.eventType)) ? "failed" : "finished"}, and you're set to run fresh after it. Do your job from the start.`;
+      // A fresh run: no cause (so no job, chain or goal carried on), no
+      // source event (so no handoff). Started as a trigger, so it queues
+      // behind the team's current job (_holdForTeam).
+      const p = this._run(bot.id, {
+        prompt,
+        trigger: "event",
+        jobTitle: prompt,
+        source: {
+          eventType: event.eventType,
+          label: sub.label || null,
+          originBotId: null,
+          fromName: (from && from.name) || null,
+          fresh: true,
+          chain: [],
+        },
+      });
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      return { action, started: true };
+    } catch (_e) {
+      return null;
     }
   },
 

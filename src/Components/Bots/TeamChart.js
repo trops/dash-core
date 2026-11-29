@@ -416,6 +416,24 @@ export const TeamChart = ({
     if (!selected) return;
     const [type, ...rest] = String(value).split(":");
     const id = rest.join(":");
+    // "Notify me" (DASH-187): the bot's own subscription to its event.
+    if (type === "self") {
+      if (!onSaveTrigger) return;
+      const choice = (choicesFor(selected.id) || []).find(
+        (c) => c.event === event,
+      );
+      await onSaveTrigger({
+        mode: "add",
+        sourceId: selected.id,
+        targetId: selected.id,
+        oldEventType: null,
+        event,
+        label: (choice && choice.label) || event,
+        note: "",
+        action: id || "notify",
+      });
+      return;
+    }
     if (type === "bot") {
       if (!onSaveTrigger) return;
       const choice = (choicesFor(selected.id) || []).find(
@@ -451,6 +469,24 @@ export const TeamChart = ({
     // A choice of listener, or a change to the widget: the dialog.
     setWError(null);
     setWpop({ from: selected.id, widget: widget.key, event });
+  };
+  // A row's action, instructions and "only when" (DASH-187).
+  const editListener = async (event, t, patch) => {
+    if (!selected || !onSaveTrigger || t.type !== "bot") return;
+    const choice = (choicesFor(selected.id) || []).find(
+      (c) => c.event === event,
+    );
+    await onSaveTrigger({
+      mode: "edit",
+      sourceId: selected.id,
+      targetId: t.id,
+      oldEventType: t.eventType,
+      event,
+      label: (choice && choice.label) || event,
+      note: patch.note,
+      action: patch.action,
+      when: patch.when,
+    });
   };
   const removeListener = async (event, t) => {
     if (t.type === "bot") {
@@ -578,14 +614,29 @@ export const TeamChart = ({
                 className={lineClass(p.hot)}
                 opacity={shown.dim && !p.hot ? 0.4 : 1}
               >
+                {/* A line that runs, pauses or turns on a bot (DASH-187)
+                    is dashed and says what it does. */}
+                {p.label ? <title>{p.label}</title> : null}
                 <path
                   d={p.d}
                   stroke="currentColor"
                   strokeWidth={p.hot ? 2 : 1.5}
-                  strokeDasharray={p.widget ? "4 4" : undefined}
+                  strokeDasharray={p.widget || p.action ? "4 4" : undefined}
                   fill="none"
                 />
                 <path d={p.head} fill="currentColor" />
+                {p.label && p.mid ? (
+                  <text
+                    x={p.mid.x}
+                    y={p.mid.y - 4}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fill="currentColor"
+                    data-testid="diagram-edge-action"
+                  >
+                    {p.label.replace(/^.* → /, "→ ")}
+                  </text>
+                ) : null}
               </g>
             ))}
           </svg>
@@ -656,6 +707,7 @@ export const TeamChart = ({
           onOpenSettings={() => onOpen && onOpen(selected.id, "settings")}
           onAdd={addListener}
           onRemove={removeListener}
+          onEdit={onSaveTrigger ? editListener : null}
         >
           {wpop && wWidget && wSource ? (
             <WidgetWirePopover

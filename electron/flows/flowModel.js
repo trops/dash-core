@@ -36,6 +36,8 @@ const CHECK_KINDS = [
   "git-committed",
   "pr-ci",
   "handoff-has",
+  // No ticket in progress has a merged PR (DASH-187): kinds/mergedPrs.js.
+  "merged-prs-done",
   // A check package (DASH-106): checks/kinds/package.js.
   "package",
   // dash-check building blocks on the step (DASH-133): checks/kinds/recipe.js.

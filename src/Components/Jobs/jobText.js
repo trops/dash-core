@@ -126,6 +126,9 @@ export function startedByText(job) {
   // A chain that starts from one of the team's bots (DASH-70).
   if (by.kind === "schedule") return `${by.label || lead} on its schedule`;
   if (by.kind === "trigger") return `${by.label || lead}, from a trigger`;
+  // Run fresh after another bot (DASH-187).
+  if (by.kind === "fresh")
+    return `${by.label || lead}, run fresh after ${by.by || "a bot"}`;
   if (job && !job.leadId && by.label) return `You ran ${by.label}`;
   return `You, in ${lead}`;
 }
@@ -147,6 +150,8 @@ export function whyText(why, job = null) {
   if (w.kind === "schedule" || w.kind === "catch-up") return "On its schedule";
   if (w.kind === "manual") return "You ran it";
   if (w.kind === "handon") return `Handed on by ${w.by || "a bot"}`;
+  // Run fresh after another bot (DASH-187): a new job, not a hand-on.
+  if (w.kind === "fresh") return `Run fresh after ${w.by || "a bot"}`;
   return "";
 }
 
