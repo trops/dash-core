@@ -291,6 +291,38 @@ describe("give_task", () => {
     assert.equal(tasks.get(r.taskId).needsPassphrase, false);
   });
 
+  it("gives the lead the work item in its prompt", async () => {
+    const { handlers, calls } = setup({ asks: [] });
+    await handlers.give_task({
+      task: "Fix the login bug",
+      team: "7",
+      item: {
+        id: "DASH-98",
+        title: "Login fails on retry",
+        url: "https://example.atlassian.net/browse/DASH-98",
+        source: "jira",
+      },
+    });
+    await new Promise((res) => setImmediate(res));
+    assert.match(calls[0].q, /^Fix the login bug/);
+    assert.match(calls[0].q, /DASH-98/);
+    assert.match(calls[0].q, /Login fails on retry/);
+    assert.match(
+      calls[0].q,
+      /https:\/\/example\.atlassian\.net\/browse\/DASH-98/,
+    );
+    assert.match(calls[0].q, /jira/);
+  });
+
+  it("leaves the work item block out without an item", async () => {
+    const { handlers, calls } = setup({ asks: [] });
+    await handlers.give_task({ task: "Fix the login bug", team: "7" });
+    await new Promise((res) => setImmediate(res));
+    assert.match(calls[0].q, /^Fix the login bug/);
+    assert.doesNotMatch(calls[0].q, /Work item/);
+    assert.match(calls[0].q, /A task given via MCP/);
+  });
+
   it("names its job's number in get_task_status and list_tasks (DASH-170)", async () => {
     const job = {
       id: "job_1",
