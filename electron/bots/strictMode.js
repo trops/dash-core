@@ -27,7 +27,7 @@
 const { BASICS, commandDecision } = require("../checks/commandRules");
 
 const REFUSED_LINE =
-  "Anything else is refused. If your task needs something not listed, stop and end your answer failed with what you needed. Don't try another way and don't ask.";
+  "Anything else is refused. If your task needs something not listed, carry on without it and say in your answer what you couldn't do. Don't try another way and don't ask.";
 
 /** Does this bot run strict? Its own setting, else its team's handoff. */
 function isStrict(bot, team = null) {

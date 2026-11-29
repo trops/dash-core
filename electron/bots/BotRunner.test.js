@@ -1682,9 +1682,10 @@ describe("BotRunner — GitHub sign-in (DASH-55)", () => {
   });
 });
 
-// DASH-115: a bot's setup is the answer. What Dash refused ends the run
-// failed with the exact reason and fix; a self-test's own block is listed
-// with what it skipped, and the bot carries on.
+// DASH-115: a bot's setup is the answer. What Dash refused is kept on the
+// run with the exact reason and fix; the bot is told Dash's reason and a way
+// on and carries on (never interrupted); a handoff that asks about it fails
+// the run. A self-test's own block is listed with what it skipped.
 describe("BotRunner.run — refusals (DASH-115)", () => {
   const { refusalsOf } = require("./refusals");
   // An engine that tries a command, is refused, then answers.
@@ -1720,7 +1721,7 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
     assert.match(engine.told, /Nothing ran/);
   });
 
-  it("a fourth chained command in a run ends it failed", async () => {
+  it("past three chained commands, the bot is told to carry on without it, and isn't stopped", async () => {
     const engine = {
       id: "tool-loop",
       told: [],
@@ -1744,12 +1745,13 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       prompt: "go",
       failOnRefusal: true,
     });
-    assert.equal(record.status, "failed");
+    assert.equal(record.status, "completed");
     assert.match(engine.told[2], /Nothing ran/);
-    assert.doesNotMatch(engine.told[3], /Nothing ran/);
+    assert.match(engine.told[3], /^Refused by Dash: /);
+    assert.match(engine.told[3], /Carry on without it/);
   });
 
-  it("a blocked command ends the run failed, with what, why and the fix kept on it", async () => {
+  it("a blocked command: the bot is told Dash's reason and finishes; what, why and the fix are kept", async () => {
     const engine = refusingEngine({
       reason: "blocked-list",
       command: "git push -u origin feat/DASH-1",
@@ -1764,13 +1766,20 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       failOnRefusal: true,
       emit: (e) => events.push(e),
     });
-    assert.equal(record.status, "failed");
+    assert.equal(record.status, "completed");
+    assert.equal(record.error, null);
+    assert.equal(record.output, "done");
     assert.equal(
-      record.error,
+      engine.told,
+      "Refused by Dash: you can't run `git push -u origin feat/DASH-1`: it's on the bot's blocked commands (\"git push\"). Carry on without it, or say in your answer what you couldn't do.",
+    );
+    assert.doesNotMatch(engine.told, /wait for the user|STOP/);
+    assert.equal(refusalsOf(record).length, 1);
+    // The user's line keeps the fix.
+    assert.equal(
+      refusalsOf(record)[0].message,
       "PR Bot can't run `git push -u origin feat/DASH-1`: it's on the bot's blocked commands (\"git push\"). Take \"git push\" off the bot's Commands, or give it a provider tool that does this.",
     );
-    assert.equal(engine.told, record.error);
-    assert.equal(refusalsOf(record).length, 1);
     assert.equal(refusalsOf(record)[0].kind, "command");
     assert.equal(refusalsOf(record)[0].section, "commands");
     assert.equal(
@@ -1778,7 +1787,7 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       "git push -u origin feat/DASH-1",
     );
     assert.ok(events.some((e) => e.type === "refused"));
-    assert.ok(events.some((e) => e.type === "error" && e.code === "REFUSED"));
+    assert.ok(!events.some((e) => e.type === "error"));
   });
 
   it("an ask about the refusal is never put to the user: the run fails with the reason", async () => {
@@ -1814,9 +1823,13 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
   it("a provider tool it isn't set up with is refused the same way", async () => {
     const engine = {
       id: "tool-loop",
+      got: null,
       run(ctx) {
         return (async function* () {
-          await ctx.executeTool("merge_pull_request", { number: 4 });
+          engine.got = await ctx.executeTool("merge_pull_request", {
+            number: 4,
+          });
+          yield { type: "text", text: "left it unmerged" };
           yield { type: "done", stopReason: "end_turn" };
         })();
       },
@@ -1835,9 +1848,15 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       prompt: "go",
       failOnRefusal: true,
     });
-    assert.equal(record.status, "failed");
+    assert.equal(record.status, "completed");
+    assert.equal(record.output, "left it unmerged");
+    assert.equal(engine.got.isError, true);
     assert.equal(
-      record.error,
+      engine.got.text,
+      "Refused by Dash: you can't use `merge_pull_request {\"number\":4}`: it isn't one of the bot's tools on github. Carry on without it, or say in your answer what you couldn't do.",
+    );
+    assert.equal(
+      refusalsOf(record)[0].message,
       "PR Bot can't use `merge_pull_request {\"number\":4}`: it isn't one of the bot's tools on github. Add the tool to the bot's github tools, on its Providers.",
     );
     assert.equal(refusalsOf(record)[0].section, "providers");
@@ -1863,9 +1882,10 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       prompt: "go",
       failOnRefusal: true,
     });
-    assert.equal(record.status, "failed");
-    assert.match(record.error, /no provider on this computer has that tool/);
-    assert.match(record.error, /Settings › Providers/);
+    assert.equal(record.status, "completed");
+    const [r] = refusalsOf(record);
+    assert.match(r.message, /no provider on this computer has that tool/);
+    assert.match(r.message, /Settings › Providers/);
   });
 
   it("in a self-test, its own block isn't a failure: listed as skipped, and the bot carries on", async () => {
@@ -1893,7 +1913,7 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
     assert.equal(refusalsOf(record)[0].test, true);
   });
 
-  it("in a self-test, a command on the bot's own blocked list still fails it", async () => {
+  it("in a self-test, a command on the bot's own blocked list is a real refusal, not a skip", async () => {
     const engine = refusingEngine({
       reason: "blocked-list",
       command: "git push origin x",
@@ -1907,7 +1927,9 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
       selfTest: true,
       failOnRefusal: true,
     });
-    assert.equal(record.status, "failed");
+    assert.equal(record.status, "completed");
+    assert.match(engine.told, /^Refused by Dash: /);
+    assert.notEqual(refusalsOf(record)[0].test, true);
   });
 });
 
@@ -1990,7 +2012,7 @@ describe("BotRunner.run — strict (DASH-116)", () => {
 
 describe("BotRunner.run — a refusal outside a handoff job (DASH-115)", () => {
   const { refusalsOf } = require("./refusals");
-  it("a bot that isn't in a handoff job is told no, as before: its run goes on, the refusal kept", async () => {
+  it("a bot that isn't in a handoff job is told Dash's reason too: its run goes on, the refusal kept", async () => {
     const engine = {
       id: "tool-loop",
       told: undefined,
@@ -2015,8 +2037,10 @@ describe("BotRunner.run — a refusal outside a handoff job (DASH-115)", () => {
     const record = await runner.run("bot_1", { prompt: "go" });
     assert.equal(record.status, "completed");
     assert.equal(record.error, null);
-    // The engine's own "Not allowed" message stands.
-    assert.equal(engine.told, null);
+    assert.match(
+      engine.told.message,
+      /^Refused by Dash: you can't run `cat ~\/.ssh\/config`: ~\/.ssh\/config is outside the bot's folders \(~\/Notes\)\. Carry on without it/,
+    );
     assert.equal(refusalsOf(record)[0].section, "folders");
     // Kept as JSON, so the store seals it at rest.
     assert.equal(typeof runs[0].run.refusals, "string");
@@ -2024,16 +2048,21 @@ describe("BotRunner.run — a refusal outside a handoff job (DASH-115)", () => {
 });
 
 describe("BotRunner.run — a strict bot's refusal (DASH-116)", () => {
-  it("fails its run, in a job or not", async () => {
+  it("tells it Dash's reason and lets it finish; asking about it fails the run, in a job or not", async () => {
     const engine = {
       id: "tool-loop",
+      told: null,
       run(ctx) {
         return (async function* () {
-          ctx.onRefused({
+          engine.told = ctx.onRefused({
             reason: "not-allowed",
             command: "git push origin x",
             strict: true,
           });
+          yield {
+            type: "text",
+            text: '```json\n{ "status": "ask", "question": "May I run git push origin x?" }\n```',
+          };
           yield { type: "done", stopReason: "end_turn" };
         })();
       },
@@ -2042,6 +2071,7 @@ describe("BotRunner.run — a strict bot's refusal (DASH-116)", () => {
       bot: { name: "PR Bot", strict: true },
     });
     const record = await runner.run("bot_1", { prompt: "go" });
+    assert.match(engine.told.message, /^Refused by Dash: /);
     assert.equal(record.status, "failed");
     assert.equal(
       record.error,
@@ -2087,5 +2117,129 @@ describe("BotRunner.run — a self-test's skipped tool (DASH-177)", () => {
     const result = seen.find((e) => e.type === "tool_result");
     assert.equal(result.skipped, undefined);
     assert.equal(result.isError, true);
+  });
+});
+
+// DASH-115 (DASH-141's Triage): an unattended strict bot whose tool or
+// command Dash refuses gets Dash's reason — never Claude Code's "STOP …
+// wait for the user" — the run isn't interrupted, and it finishes.
+describe("BotRunner.run — a refusal on the Claude engine never stops the bot (DASH-115)", () => {
+  const claudeAgentEngine = require("./engines/claudeAgentEngine");
+  const { tempDir } = require("../testUtils/tempDir");
+  const { refusalsOf } = require("./refusals");
+
+  function agentRunner(tries) {
+    const root = tempDir("refused-run-");
+    const seen = { results: [], interrupted: 0 };
+    claudeAgentEngine.__setCliResolverForTest(() => null);
+    claudeAgentEngine.__setQueryForTest(({ options }) => ({
+      async *[Symbol.asyncIterator]() {
+        for (const [tool, input] of tries) {
+          seen.results.push(await options.canUseTool(tool, input));
+        }
+        yield {
+          type: "assistant",
+          session_id: "s1",
+          message: { content: [{ type: "text", text: "Triage done." }] },
+        };
+        yield { type: "result", subtype: "success", usage: {} };
+      },
+      interrupt() {
+        seen.interrupted += 1;
+        return Promise.resolve();
+      },
+      close() {},
+    }));
+    const engine = {
+      ...claudeAgentEngine,
+      id: "tool-loop",
+      run: (ctx) => claudeAgentEngine.run(ctx),
+    };
+    const { runner } = makeRunner(engine, {
+      bot: {
+        name: "Triage",
+        strict: true,
+        approvalPolicy: "unattended",
+        projects: [root],
+        commands: { allowed: ["git status"] },
+      },
+    });
+    return { runner, seen };
+  }
+
+  function cleanUp() {
+    claudeAgentEngine.__setQueryForTest(null);
+    claudeAgentEngine.__setCliResolverForTest(null);
+  }
+
+  it("a refused tool: Dash's reason, not interrupted, and it finishes", async () => {
+    const { runner, seen } = agentRunner([
+      ["mcp__claude_ai_Atlassian__listJiraIssueComments", { issue: "DASH-1" }],
+    ]);
+    try {
+      const record = await runner.run("bot_1", {
+        prompt: "go",
+        failOnRefusal: true,
+      });
+      const [r] = seen.results;
+      assert.equal(r.behavior, "deny");
+      assert.equal(r.interrupt, false);
+      assert.match(
+        r.message,
+        /^Refused by Dash: you can't use `mcp__claude_ai_Atlassian__listJiraIssueComments/,
+      );
+      assert.match(r.message, /Carry on without it/);
+      assert.doesNotMatch(
+        r.message,
+        /doesn't want to proceed|STOP|wait for the user/,
+      );
+      assert.equal(seen.interrupted, 0);
+      assert.equal(record.status, "completed");
+      assert.equal(record.output, "Triage done.");
+      assert.equal(refusalsOf(record)[0].kind, "tool");
+    } finally {
+      cleanUp();
+    }
+  });
+
+  it("a refused command: the same", async () => {
+    const { runner, seen } = agentRunner([
+      ["Bash", { command: "git push origin x" }],
+    ]);
+    try {
+      const record = await runner.run("bot_1", {
+        prompt: "go",
+        failOnRefusal: true,
+      });
+      const [r] = seen.results;
+      assert.equal(r.behavior, "deny");
+      assert.equal(r.interrupt, false);
+      assert.equal(
+        r.message,
+        "Refused by Dash: you can't run `git push origin x`: it isn't in the bot's allowed commands. Carry on without it, or say in your answer what you couldn't do.",
+      );
+      assert.equal(seen.interrupted, 0);
+      assert.equal(record.status, "completed");
+      assert.equal(record.output, "Triage done.");
+    } finally {
+      cleanUp();
+    }
+  });
+
+  it("a multi-line command says why: its new line, not 'not allowed'", async () => {
+    const { runner, seen } = agentRunner([
+      ["Bash", { command: "git status\ngit status" }],
+    ]);
+    try {
+      const record = await runner.run("bot_1", { prompt: "go" });
+      const [r] = seen.results;
+      assert.match(r.message, /a new line/);
+      assert.match(r.message, /Nothing ran/);
+      assert.doesNotMatch(r.message, /allowed commands/);
+      assert.match(refusalsOf(record)[0].why, /a new line/);
+      assert.equal(record.status, "completed");
+    } finally {
+      cleanUp();
+    }
   });
 });

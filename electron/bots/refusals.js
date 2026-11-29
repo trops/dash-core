@@ -64,7 +64,7 @@ const SECTION_WORDS = {
  *   reason: "always-blocked" | "blocked-list" | "not-allowed" |
  *           "outside-folders" | "no-folders" | "no-builtins" | "read-only" |
  *           "not-available" | "not-its-tool" | "not-its-provider" |
- *           "provider-missing" | "chained"
+ *           "provider-missing" | "chained" | "opaque"
  */
 function makeRefusal(r = {}) {
   const bot = r.botName || "This bot";
@@ -99,6 +99,14 @@ function makeRefusal(r = {}) {
       why = "a strict bot runs one command per call (no &&, ;, || or |)";
       fix =
         "Change the bot's instructions so it runs each step as its own command.";
+      section = "instructions";
+      break;
+    case "opaque":
+      // A new line, $(…), backticks or < > (DASH-115): the real reason,
+      // not "isn't in its allowed commands".
+      why = `it has ${r.detail || "something Dash can't check"}, which a strict bot never runs`;
+      fix =
+        "Change the bot's instructions so it runs plain one-line commands (no new lines, $(…), backticks or < >).";
       section = "instructions";
       break;
     case "outside-folders":
@@ -166,6 +174,24 @@ function makeRefusal(r = {}) {
     ...(r.test ? { test: true } : {}),
     message,
   };
+}
+
+/**
+ * What the bot itself is told (DASH-115): Dash's reason and a way on. Never
+ * "stop and wait for the user" — on an unattended run nobody is there — and
+ * never the fix for its settings (that's the user's, on the job).
+ */
+function botMessage(refusal, reason = null) {
+  const r = refusal || {};
+  const verb = r.kind === "command" ? "run" : "use";
+  const what = r.what ? ` \`${r.what}\`` : " that";
+  const why = r.why ? `: ${r.why}` : "";
+  // A command it can't check only needs writing plainly: nothing ran.
+  const again =
+    reason === "opaque"
+      ? " Nothing ran. Run it as plain one-line commands, one per call, or carry"
+      : " Carry";
+  return `Refused by Dash: you can't ${verb}${what}${why}.${again} on without it, or say in your answer what you couldn't do.`;
 }
 
 /** The words of the settings section a refusal opens: "Commands". */
@@ -237,6 +263,7 @@ module.exports = {
   MAX_WHAT,
   refusalsOf,
   makeRefusal,
+  botMessage,
   keepRefusal,
   refusalAsked,
   sectionWords,
