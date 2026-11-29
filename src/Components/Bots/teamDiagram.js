@@ -12,6 +12,7 @@ import {
   buildBotEventCatalog,
   botSubscription,
 } from "../Settings/details/eventCatalog";
+import { actionOf } from "./triggerActionView";
 
 const BOT_EVENT_RE = /^bot:(.+)\[([^\]]+)\]\.(.+)$/;
 
@@ -67,6 +68,9 @@ export function diagramEdges(members = [], lead = null) {
         key: `${to.id}|${sub.eventType}`,
         eventType: sub.eventType,
         note: sub.note || null,
+        // What it does (DASH-187): "handOn" unless the subscription says.
+        action: actionOf(sub),
+        when: sub.when || null,
         from: parsed.botId,
         to: to.id,
         event: parsed.event,
@@ -253,29 +257,46 @@ export function eventChoices(bot, toolSources = []) {
   return entry ? entry.events : [];
 }
 
-const subscriptionFor = (source, event, label, note) => {
+/**
+ * The subscription `target` keeps on `source`'s event: the Settings
+ * picker's, plus the owner's note (its instructions) and, since DASH-187,
+ * its action ("run", "pause", "resume", "notify"; none is a hand-on), an
+ * "only when" condition and a run's maxPerHour.
+ */
+const subscriptionFor = (source, event, label, note, extras = {}) => {
   const sub = botSubscription(
     { botId: source.id, ref: botRefOf(source), name: source.name || source.id },
     { event, label },
   );
   const text = typeof note === "string" ? note.trim() : "";
-  return text ? { ...sub, note: text } : sub;
+  const out = text ? { ...sub, note: text } : { ...sub };
+  const x = extras || {};
+  if (x.action && x.action !== "handOn") out.action = x.action;
+  const when = typeof x.when === "string" ? x.when.trim() : "";
+  if (when) out.when = when;
+  if (out.action === "run" && Number(x.maxPerHour) > 0) {
+    out.maxPerHour = Math.floor(Number(x.maxPerHour));
+  }
+  return out;
 };
 
 /**
  * `target` with a trigger on `source`'s event added — the same subscription
- * the Settings picker makes, plus the owner's note. Adding one it already
- * has replaces it (no duplicates).
+ * the Settings picker makes, plus the owner's note and action. Adding one
+ * it already has replaces it (no duplicates).
  */
-export function addTrigger(target, source, event, label, note) {
-  const sub = subscriptionFor(source, event, label, note);
+export function addTrigger(target, source, event, label, note, extras = {}) {
+  const sub = subscriptionFor(source, event, label, note, extras);
   const rest = (target.subscriptions || []).filter(
     (s) => !s || s.eventType !== sub.eventType,
   );
   return { ...target, subscriptions: [...rest, sub] };
 }
 
-/** `target` with the trigger `oldEventType` changed (event and/or note). */
+/**
+ * `target` with the trigger `oldEventType` changed (event, note, action,
+ * condition). A run's maxPerHour is kept unless given.
+ */
 export function updateTrigger(
   target,
   oldEventType,
@@ -283,13 +304,21 @@ export function updateTrigger(
   event,
   label,
   note,
+  extras = {},
 ) {
-  const sub = subscriptionFor(source, event, label, note);
+  const old = (target.subscriptions || []).find(
+    (s) => s && s.eventType === oldEventType,
+  );
+  const kept = {
+    ...(old && old.maxPerHour ? { maxPerHour: old.maxPerHour } : {}),
+    ...(extras || {}),
+  };
+  const sub = subscriptionFor(source, event, label, note, kept);
   const subs = (target.subscriptions || []).filter(
     (s) => s && s.eventType !== sub.eventType,
   );
   const at = subs.findIndex((s) => s.eventType === oldEventType);
-  if (at < 0) return addTrigger(target, source, event, label, note);
+  if (at < 0) return addTrigger(target, source, event, label, note, kept);
   const nextSubs = [...subs];
   nextSubs[at] = sub;
   return { ...target, subscriptions: nextSubs };

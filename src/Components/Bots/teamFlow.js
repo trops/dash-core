@@ -14,6 +14,7 @@
 import { handsOnTargets } from "./checksView";
 import { arrowHead } from "./teamDiagram";
 import { triggerSummary } from "./teamUtils";
+import { actionText, triggerLine } from "./triggerActionView";
 
 /** The Lines toggle: only the selected bot's, every bot-to-bot one, or all. */
 export const LINES = [
@@ -33,8 +34,19 @@ export function eventGroup(event) {
   return "tool";
 }
 
-/** A handoff is any line that isn't a failure route. */
-const isHandoff = (e) => e && e.kind !== "failed";
+/**
+ * A handoff is any line that isn't a failure route and hands on (DASH-187:
+ * a "run fresh", "pause" or "notify" line doesn't carry the work on, so it
+ * doesn't place bots in the work flow).
+ */
+const isHandoff = (e) =>
+  e && e.kind !== "failed" && (!e.action || e.action === "handOn");
+/** A failure route: a bot that runs, in the job, when another fails. */
+const isFailRoute = (e) =>
+  e && e.kind === "failed" && (!e.action || e.action === "handOn");
+/** A line whose action isn't a hand-on (DASH-187), drawn with its words. */
+const isActionLine = (e) =>
+  e && e.kind !== "failed" && !!e.action && e.action !== "handOn";
 
 /** The box heading for one of a bot's events in its panel. */
 export function eventTitle(event, label = null) {
@@ -262,6 +274,24 @@ export function lineSet({
       hot: touches(e),
     }),
   );
+  // Lines that run, pause or turn on a bot (DASH-187): drawn dashed with
+  // what they do ("run Ticket Bot (fresh)"), never as the work flow.
+  const nameOf = (id) => {
+    const b = (members || []).find((x) => x && x.id === id);
+    return (b && b.name) || "a bot";
+  };
+  const actions = (edges || []).filter(isActionLine);
+  const actionLines = (
+    m === "selected" ? actions.filter(touches) : actions
+  ).map((e) => ({
+    key: e.key,
+    from: e.from,
+    to: e.to,
+    kind: e.kind,
+    hot: touches(e),
+    action: e.action,
+    label: triggerLine(nameOf(e.from), e.event, e, nameOf(e.to)),
+  }));
   const showWidgets = m === "all";
   const widgetLines = showWidgets
     ? (wEdges || []).map((e) => ({
@@ -292,7 +322,7 @@ export function lineSet({
     }
   }
   return {
-    lines: [...botLines, ...widgetLines],
+    lines: [...botLines, ...actionLines, ...widgetLines],
     showWidgets,
     lit,
     failLit,
@@ -360,6 +390,7 @@ export function curveBetween(a, b) {
     return {
       d: `M${ax},${y1} C${ax},${y1 + c} ${bx},${y2 - c} ${bx},${y2}`,
       head: arrowHead(bx, y2, "down", 6),
+      mid: { x: Math.round((ax + bx) / 2), y: Math.round((y1 + y2) / 2) },
     };
   }
   if (b.y + b.h <= a.y) {
@@ -369,6 +400,7 @@ export function curveBetween(a, b) {
     return {
       d: `M${ax},${y1} C${ax},${y1 - c} ${bx},${y2 + c} ${bx},${y2}`,
       head: arrowHead(bx, y2, "up", 6),
+      mid: { x: Math.round((ax + bx) / 2), y: Math.round((y1 + y2) / 2) },
     };
   }
   const y1 = a.y + a.h;
@@ -377,6 +409,7 @@ export function curveBetween(a, b) {
   return {
     d: `M${ax},${y1} C${ax},${dip} ${bx},${dip} ${bx},${y2}`,
     head: arrowHead(bx, y2, "up", 6),
+    mid: { x: Math.round((ax + bx) / 2), y: Math.round(dip) },
   };
 }
 
@@ -401,13 +434,11 @@ export function cardText(bot, members = [], edges = [], selectedId = null) {
   const failsTo = [
     ...new Set(
       (edges || [])
-        .filter((e) => e.from === bot.id && e.kind === "failed")
+        .filter((e) => e.from === bot.id && isFailRoute(e))
         .map((e) => nameOf(e.to)),
     ),
   ];
-  const failFrom = [
-    ...new Set(into.filter((e) => e.kind === "failed").map((e) => e.from)),
-  ];
+  const failFrom = [...new Set(into.filter(isFailRoute).map((e) => e.from))];
   let failures = null;
   if (failFrom.length) {
     failures =
@@ -469,22 +500,40 @@ export function botConnections({
     .filter((c) => c && eventGroup(c.event) === "tool")
     .map((c) => c.event);
   const box = (event) => {
-    const listeners = handsOnTargets(bot, members, widgets, wEdges, event).map(
-      (t) => ({
-        ...t,
-        main:
-          t.type === "bot" && t.id === mainNext && event === "completed"
-            ? true
-            : false,
-      }),
-    );
+    const listeners = handsOnTargets(bot, members, widgets, wEdges, event, {
+      withSelf: true,
+    }).map((t) => ({
+      ...t,
+      main:
+        t.type === "bot" &&
+        t.id === mainNext &&
+        event === "completed" &&
+        t.action === "handOn"
+          ? true
+          : false,
+      // How the row reads (DASH-187): "run Ticket Bot (fresh)".
+      ...(t.type === "bot"
+        ? {
+            actionLine: actionText({ action: t.action }, t.name, {
+              self: t.self,
+            }),
+          }
+        : {}),
+    }));
     const botTaken = new Set(
       listeners.filter((t) => t.type === "bot").map((t) => t.id),
     );
     const widgetTaken = new Set(
       listeners.filter((t) => t.type === "widget").map((t) => t.id),
     );
+    const selfTaken = listeners.some((t) => t.type === "bot" && t.self);
     const addChoices = [
+      // Its own event: notify me (DASH-187). The row's action can change.
+      ...(event === "completed" || event === "failed"
+        ? selfTaken
+          ? []
+          : [{ value: "self:notify", label: "Notify me" }]
+        : []),
       ...(members || [])
         .filter(
           (m) =>

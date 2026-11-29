@@ -1139,3 +1139,22 @@ export function tryLine(t) {
       .join(" · "),
   };
 }
+
+/**
+ * The trigger actions that fired after the job's bots (DASH-187): one
+ * Build log row each, "Reporter › completed → run Ticket Bot (fresh)", in
+ * order. A skipped one (nothing to do, its hourly limit, paused) is off.
+ * @returns {{ id, label, state, side, oneLine }[]}
+ */
+export function actionRows(job, { time = (iso) => iso || "" } = {}) {
+  const list = (job && Array.isArray(job.actions) ? job.actions : []).filter(
+    (a) => a && typeof a.text === "string",
+  );
+  return list.map((a, i) => ({
+    id: `action-${i}`,
+    label: a.text.replace(/\.$/, ""),
+    state: a.skipped ? "off" : "done",
+    side: a.at ? time(a.at) : "",
+    oneLine: true,
+  }));
+}

@@ -1655,3 +1655,113 @@ describe("strict over MCP (DASH-116)", () => {
     assert.equal(again.bots.find((b) => b.id === "b_writer").strict, true);
   });
 });
+
+describe("subscription actions (DASH-187)", () => {
+  it("a trigger takes its action, instructions and condition", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(
+      await handlers.create_bot(
+        newBot({
+          subscriptions: [
+            {
+              bot: "Writer",
+              event: "completed",
+              action: "run",
+              prompt: "Take the next ticket",
+              when: "outcome = pr-open",
+              maxPerHour: 3,
+            },
+          ],
+        }),
+      ),
+    );
+    assert.equal(b.status, "created", JSON.stringify(b));
+    const sub = state.saves[0].def.subscriptions[0];
+    assert.equal(sub.action, "run");
+    assert.equal(sub.note, "Take the next ticket");
+    assert.equal(sub.when, "outcome = pr-open");
+    assert.equal(sub.maxPerHour, 3);
+  });
+
+  it("no action stays a plain hand-on, as before", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    await handlers.create_bot(
+      newBot({ subscriptions: [{ bot: "Writer", event: "completed" }] }),
+    );
+    const sub = state.saves[0].def.subscriptions[0];
+    assert.equal(sub.action, undefined);
+    assert.equal(sub.when, undefined);
+  });
+
+  it("refuses a bad action or condition", async () => {
+    const { handlers } = setup({ state: { asks: false } });
+    const bad = body(
+      await handlers.create_bot(
+        newBot({
+          subscriptions: [
+            { bot: "Writer", event: "completed", action: "explode" },
+          ],
+        }),
+      ),
+    );
+    assert.equal(bad.status, "invalid");
+    assert.match(bad.reasons[0], /action must be one of/);
+    const cond = body(
+      await handlers.create_bot(
+        newBot({
+          subscriptions: [{ bot: "Writer", event: "completed", when: "words" }],
+        }),
+      ),
+    );
+    assert.equal(cond.status, "invalid");
+    assert.match(cond.reasons[0], /key = value/);
+  });
+
+  it("a bot may notify on its own failure, but never hand on to itself", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const self = body(
+      await handlers.update_bot({
+        bot: "Writer",
+        subscriptions: [{ bot: "Writer", event: "failed", action: "notify" }],
+      }),
+    );
+    assert.notEqual(self.status, "invalid", JSON.stringify(self));
+    const loop = body(
+      await handlers.update_bot({
+        bot: "Writer",
+        subscriptions: [{ bot: "Writer", event: "completed" }],
+      }),
+    );
+    assert.equal(loop.status, "invalid");
+    assert.ok(state);
+  });
+
+  it("list_bots shows each trigger's action", async () => {
+    const { handlers, state } = setup();
+    const writer = state.bots.find((b) => b.id === "b_writer");
+    writer.subscriptions = [
+      {
+        eventType: botEventType(writer, "failed"),
+        label: "Writer › failed",
+        source: { kind: "bot", instanceId: "b_writer", event: "failed" },
+        action: "pause",
+        when: "status = failed",
+      },
+      {
+        eventType: "Inbox[5].clicked",
+        label: "Sales › Inbox › clicked",
+        source: { kind: "widget", instanceId: "5", event: "clicked" },
+      },
+    ];
+    const b = body(await handlers.list_bots({}));
+    const subs = b.bots.find((x) => x.id === "b_writer").subscriptions;
+    assert.equal(subs[0].action, "pause");
+    assert.equal(subs[0].when, "status = failed");
+    assert.deepEqual(subs[0].as, {
+      bot: "b_writer",
+      event: "failed",
+      action: "pause",
+    });
+    assert.equal(subs[1].action, "handOn");
+  });
+});

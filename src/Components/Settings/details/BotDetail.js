@@ -39,6 +39,7 @@ import {
   buildTriggerOptions,
 } from "./eventCatalog";
 import { dashboardOptions, offTeamSubscriptions } from "../../Bots/teamUtils";
+import { actionText, isHandOnSub } from "../../Bots/triggerActionView";
 import { resultNameFor } from "./resultNames";
 import { BotBudgetSection } from "../../Bots/BotBudgetSection";
 import {
@@ -1877,6 +1878,18 @@ export const BotDetail = ({
                                     className="text-xs opacity-60"
                                   >
                                     {`Then: ${sub.note}`}
+                                  </span>
+                                ) : null}
+                                {/* What it does when it fires, and when
+                                    (DASH-187): changed on the team diagram. */}
+                                {!isHandOnSub(sub) || sub.when ? (
+                                  <span
+                                    data-testid="trigger-action"
+                                    className="text-xs opacity-60"
+                                  >
+                                    {`→ ${actionText(sub, "this bot")}${
+                                      sub.when ? ` · only when ${sub.when}` : ""
+                                    }`}
                                   </span>
                                 ) : null}
                               </span>

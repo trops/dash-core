@@ -16,6 +16,9 @@
  *                                the bot's GitHub sign-in (GH_TOKEN).
  *   handoff-has    { keys }      the handoff has each key ("plan.cause"
  *                                reaches in), not empty
+ *   merged-prs-done { server, jql, args?, … }
+ *                                no ticket the search finds (in progress)
+ *                                has a merged PR (DASH-187, mergedPrs.js)
  *
  * The workspace is the job's (input.workspace.dir), else the folder the
  * check runs in.
@@ -33,6 +36,7 @@ const { execFile } = require("child_process");
 const { readHandoff } = require("../../bots/botHandoff");
 const { goneText } = require("../workspaceGuard");
 const { runEnv } = require("../../bots/runEnv");
+const { runMergedPrsCheck, mergedPrsError } = require("./mergedPrs");
 
 /** The library, loaded when first used. */
 const core = () => require("@trops/dash-check");
@@ -82,6 +86,7 @@ const FACTORY_KINDS = [
   "git-committed",
   "pr-ci",
   "handoff-has",
+  "merged-prs-done",
 ];
 const DEFAULT_CI_SEC = 20 * 60;
 const MAX_CI_SEC = 60 * 60;
@@ -107,6 +112,7 @@ function factoryCheckError(check) {
     const bad = keys.find((k) => !KEY_RE.test(k));
     if (bad) return `"${bad}" isn't a key (e.g. prUrl, or plan.cause)`;
   }
+  if (c.kind === "merged-prs-done") return mergedPrsError(c);
   if (c.kind === "pr-ci") {
     if (
       c.ifNoChecks !== undefined &&
@@ -533,7 +539,8 @@ async function prCi(check, input, deps) {
  * @param {object} check  { kind: one of FACTORY_KINDS, … }
  * @param {object} input  the standard input (with item and workspace)
  * @param {{ cwd?: string, env?: object, exec?: Function, fetch?: Function,
- *           now?: () => number, sleep?: (ms) => Promise }} deps
+ *           now?: () => number, sleep?: (ms) => Promise,
+ *           callTool?, isReadOnly? }} deps
  */
 async function runFactoryCheck(check, input, deps = {}) {
   const bad = factoryCheckError(check);
@@ -547,6 +554,8 @@ async function runFactoryCheck(check, input, deps = {}) {
       return prCi(check, input, deps);
     case "handoff-has":
       return handoffHas(check, input);
+    case "merged-prs-done":
+      return runMergedPrsCheck(check, input, deps);
     default:
       return { pass: false, reason: "Not a built-in check" };
   }

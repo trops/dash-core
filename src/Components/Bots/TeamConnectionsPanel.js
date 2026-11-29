@@ -3,11 +3,14 @@ import {
   AlertBanner,
   Button3,
   ButtonIcon,
+  InputText,
   ResizeHandle,
   SectionLabel,
   SelectInput,
+  TextArea,
   useResizableWidth,
 } from "@trops/dash-react";
+import { actionChoices, actionPatch, whenProblem } from "./triggerActionView";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { BotAvatar } from "./BotAvatar";
 import { TONE, stepTone } from "./checksView";
@@ -31,6 +34,9 @@ import {
  * from; What it can do (DASH-126); Its checks with Edit checks; one box per
  * event it publishes (On Complete, On Failure, On Result · <name>) listing
  * the bots and widgets listening, each with ✕ and "+ Add a bot or widget…";
+ * each bot's row says what it does (hand on, run fresh, pause, turn on,
+ * notify), with its instructions and "only when", changed in place with
+ * its pen (DASH-187); "Notify me" adds the bot's own row;
  * Tool events, collapsed; Helpers it uses. Under its name: Run now,
  * Turn on / Pause and Stop (BotRunControls, DASH-182).
  *
@@ -60,11 +66,15 @@ export const TeamConnectionsPanel = ({
   onOpenSettings = null,
   onAdd,
   onRemove,
+  // (event, listener, { action, note, when }) => Promise (DASH-187).
+  onEdit = null,
   children = null,
 }) => {
   const { muted, strong, hairline, fieldBg } = useConfigTokens();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // The row whose action is being changed: { key, action, note, when }.
+  const [editing, setEditing] = useState(null);
   const { width, handleProps } = useResizableWidth({
     defaultWidth: startBotPanelWidth(
       typeof window !== "undefined" ? window.innerWidth : 0,
@@ -96,7 +106,129 @@ export const TeamConnectionsPanel = ({
   };
 
   const rowCls = `flex flex-row items-center gap-2 rounded-lg border px-3 py-2 text-sm ${hairline} ${fieldBg}`;
-  const listenerRow = (box, t) => (
+  // A bot's row (DASH-187): what it does, its instructions and "only
+  // when", editable in place.
+  const botRow = (box, t) => {
+    const open = editing && editing.key === `${box.event}|${t.key}`;
+    const canChange = canEdit && !!onEdit;
+    return (
+      <div
+        key={t.key}
+        className={`flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm ${hairline} ${fieldBg}`}
+        data-testid={`listener-${t.key}`}
+      >
+        <div className="flex flex-row items-center gap-2">
+          <BotAvatar bot={{ id: t.id, name: t.name }} />
+          <span className="flex-1 min-w-0 flex flex-col">
+            <span className={`truncate ${strong}`}>
+              {t.self ? "This bot" : t.name}
+            </span>
+            <span
+              className={`text-xs truncate ${muted}`}
+              data-testid={`listener-action-${t.key}`}
+            >
+              {`→ ${t.actionLine || "hand on"}${t.when ? ` · only when ${t.when}` : ""}`}
+            </span>
+          </span>
+          {t.main ? (
+            <span className={`text-xs ${muted}`}>main path</span>
+          ) : null}
+          {canChange ? (
+            <ButtonIcon
+              icon="pen"
+              size="xs"
+              ariaLabel={`Change what ${t.self ? "this bot" : t.name} does`}
+              disabled={busy}
+              onClick={() =>
+                setEditing(
+                  open
+                    ? null
+                    : {
+                        key: `${box.event}|${t.key}`,
+                        action: t.action || "handOn",
+                        note: t.note || "",
+                        when: t.when || "",
+                      },
+                )
+              }
+            />
+          ) : null}
+          {canEdit && onRemove ? (
+            <ButtonIcon
+              icon="xmark"
+              size="xs"
+              ariaLabel={`Remove ${t.name}`}
+              disabled={busy}
+              onClick={() => run(() => onRemove(box.event, t))}
+            />
+          ) : null}
+        </div>
+        {t.note && !open ? (
+          <span
+            className={`text-xs ${muted}`}
+            data-testid={`listener-note-${t.key}`}
+          >
+            {`Instructions: ${t.note}`}
+          </span>
+        ) : null}
+        {open ? (
+          <div
+            className="flex flex-col gap-2"
+            data-testid={`listener-edit-${t.key}`}
+          >
+            <SelectInput
+              value={editing.action}
+              ariaLabel="What it does"
+              options={actionChoices({ self: t.self })}
+              onChange={(v) => setEditing({ ...editing, action: v })}
+            />
+            <TextArea
+              label="Instructions (optional)"
+              value={editing.note}
+              rows={2}
+              placeholder="e.g. Take the next ticket"
+              onChange={(v) => setEditing({ ...editing, note: v })}
+            />
+            <InputText
+              label="Only when (optional)"
+              value={editing.when}
+              placeholder="e.g. outcome = pr-open"
+              onChange={(v) => setEditing({ ...editing, when: v })}
+            />
+            {whenProblem(editing.when) ? (
+              <AlertBanner
+                variant="danger"
+                size="compact"
+                message={whenProblem(editing.when)}
+              />
+            ) : null}
+            <div className="flex flex-row flex-wrap gap-2">
+              <Button3
+                title="Save"
+                size="sm"
+                disabled={busy || !!whenProblem(editing.when)}
+                onClick={() =>
+                  run(async () => {
+                    await onEdit(box.event, t, actionPatch(editing));
+                    setEditing(null);
+                  })
+                }
+              />
+              <Button3
+                title="Cancel"
+                size="sm"
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+  const listenerRow = (box, t) =>
+    t.type === "bot" ? botRow(box, t) : widgetRow(box, t);
+  const widgetRow = (box, t) => (
     <div key={t.key} className={rowCls} data-testid={`listener-${t.key}`}>
       {t.type === "bot" ? (
         <BotAvatar bot={{ id: t.id, name: t.name }} />

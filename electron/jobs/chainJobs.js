@@ -13,6 +13,7 @@
 "use strict";
 
 const { botEventType } = require("../bots/botEvents");
+const { isHandOn } = require("../bots/triggerActions");
 
 /**
  * Does a run of this bot start a chain? Another bot on its team is started
@@ -26,16 +27,18 @@ function startsChain(store, bot) {
     botEventType(bot, "completed"),
     botEventType(bot, "failed"),
   ]);
-  return store
-    .list()
-    .some(
-      (o) =>
-        o &&
-        o.id !== bot.id &&
-        o.workspaceId != null &&
-        String(o.workspaceId) === ws &&
-        (o.subscriptions || []).some((s) => s && types.has(s.eventType)),
-    );
+  return store.list().some(
+    (o) =>
+      o &&
+      o.id !== bot.id &&
+      o.workspaceId != null &&
+      String(o.workspaceId) === ws &&
+      // Only a hand-on joins the job (DASH-187): run fresh, pause and
+      // notify don't make a chain.
+      (o.subscriptions || []).some(
+        (s) => s && types.has(s.eventType) && isHandOn(s),
+      ),
+  );
 }
 
 /**
@@ -47,6 +50,10 @@ function chainStartedBy(bot, opts = {}, asked = { kind: "you" }) {
   const t = opts.trigger;
   if (t === "schedule" || t === "catch-up") {
     return { kind: "schedule", label: name };
+  }
+  // Run fresh by another bot's trigger action (DASH-187).
+  if (t === "event" && opts.source && opts.source.fresh) {
+    return { kind: "fresh", label: name, by: opts.source.fromName || null };
   }
   if (t === "event") return { kind: "trigger", label: name };
   return { ...asked, label: asked.label || name };
@@ -77,7 +84,9 @@ function chainAfter(store, fromBot, max = 20) {
       .filter(
         (o) =>
           !seen.has(o.id) &&
-          (o.subscriptions || []).some((s) => s && s.eventType === done),
+          (o.subscriptions || []).some(
+            (s) => s && s.eventType === done && isHandOn(s),
+          ),
       )
       .sort((a, b) =>
         String(a.name || "").localeCompare(String(b.name || "")),

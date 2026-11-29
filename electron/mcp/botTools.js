@@ -37,6 +37,11 @@ const os = require("os");
 const path = require("path");
 const { resolveDashboard } = require("../bots/teamDirectory");
 const { botEventType, botRef } = require("../bots/botEvents");
+const {
+  actionOf,
+  subscriptionActionError,
+  DEFAULT_MAX_PER_HOUR,
+} = require("../bots/triggerActions");
 const { deletesOrSends } = require("../bots/riskyTools");
 const { cleanFrom, TASK_EXPIRES_MS } = require("../bots/mcpTasks");
 const { cleanBotChecks, checksError } = require("../bots/botChecks");
@@ -291,11 +296,31 @@ const BOT_FIELDS = {
           description:
             "For a bot: 'completed' or 'failed'. For a widget: the event it sends.",
         },
+        action: {
+          type: "string",
+          enum: ["handOn", "run", "pause", "resume", "notify"],
+          description:
+            "What happens to THIS bot when the event fires (a bot's event only). handOn (default): it runs in the same job, handed the answer and the work item. run: it runs fresh as a new job, with no handoff and no work item, asked `prompt` (queued behind the team's current job; not after the other bot ended with status none; at most maxPerHour an hour). pause / resume: it's paused or turned on. notify: you get a notice with the other bot's summary. Any action but handOn may name this bot itself as `bot`.",
+        },
+        prompt: {
+          type: "string",
+          description:
+            "Instructions that go with it, e.g. 'Take the next ticket' (for handOn, after the handoff; for run, what it's asked).",
+        },
+        when: {
+          type: "string",
+          description:
+            "Only when the other bot's handoff matches: 'key = value' or 'key != value', e.g. 'outcome = pr-open' or 'status = ok' (event and status are known for a failure too).",
+        },
+        maxPerHour: {
+          type: "number",
+          description: `For run: the most fresh runs an hour this starts (default ${DEFAULT_MAX_PER_HOUR}).`,
+        },
       },
       required: ["event"],
     },
     description:
-      "What starts it (replaces the list): { bot, event } or { widget, event }, on its own team only.",
+      "What starts it, pauses it or notifies about it (replaces the list): { bot, event, action?, prompt?, when?, maxPerHour? } or { widget, event }, on its own team only. Existing subscriptions stay handOn.",
   },
   whilePaused: {
     type: "string",
@@ -716,7 +741,12 @@ function botView(bot, { workspaces, grant, paused }) {
       return {
         label: s.label || s.eventType,
         eventType: s.eventType,
-        ...(short ? { as: short } : {}),
+        // What it does (DASH-187): handOn unless it says.
+        action: actionOf(s),
+        ...(s.note ? { prompt: s.note } : {}),
+        ...(s.when ? { when: s.when } : {}),
+        ...(s.maxPerHour ? { maxPerHour: s.maxPerHour } : {}),
+        ...(short ? { as: { ...short, action: actionOf(s) } } : {}),
       };
     }),
     whilePaused: bot.whilePaused || "queue",
@@ -1284,11 +1314,30 @@ function resolveSubscription(s, { members, selfId, dashboard }) {
         problem: `"${botRefGiven}" › "${event || "?"}": a bot's event must be 'completed' or 'failed'.`,
       };
     }
+    // What it does (DASH-187), checked first: only a hand-on can't be on
+    // its own event.
+    const action =
+      s.action === undefined || s.action === null ? "handOn" : s.action;
+    const extras = {};
+    if (action !== "handOn") extras.action = action;
+    if (s.prompt !== undefined && s.prompt !== null && String(s.prompt).trim())
+      extras.note = String(s.prompt).trim();
+    if (s.when !== undefined && s.when !== null && String(s.when).trim())
+      extras.when = String(s.when).trim();
+    if (s.maxPerHour !== undefined && s.maxPerHour !== null)
+      extras.maxPerHour = Number(s.maxPerHour);
+    const bad = subscriptionActionError({ action, ...extras });
+    if (bad) return { problem: `"${botRefGiven}" › "${event}": ${bad}.` };
+    if (extras.maxPerHour && action !== "run") {
+      return {
+        problem: `"${botRefGiven}" › "${event}": maxPerHour is only for action run.`,
+      };
+    }
     const found = members.filter(
       (b) =>
         !isLead(b) &&
         !isDashTeam(b) &&
-        b.id !== selfId &&
+        (b.id !== selfId || action !== "handOn") &&
         (b.id === botRefGiven || lower(b.name) === lower(botRefGiven)),
     );
     if (!found.length) {
@@ -1313,6 +1362,7 @@ function resolveSubscription(s, { members, selfId, dashboard }) {
           event,
           workspaceId: String(member.workspaceId),
         },
+        ...extras,
       },
     };
   }
@@ -1430,7 +1480,22 @@ const policyWords = (policy, lead) =>
     ? "runs every tool without asking"
     : POLICY_WORDS[policy];
 
-const subText = (s) => oneLine(s.label || s.eventType);
+const subText = (s) => {
+  const base = oneLine(s.label || s.eventType);
+  // Its action (DASH-187), when it isn't a plain hand-on.
+  const a = actionOf(s);
+  const words = {
+    run: "it runs fresh",
+    pause: "it's paused",
+    resume: "it's turned on",
+    notify: "you're notified",
+  };
+  const extra = [
+    a !== "handOn" ? words[a] : null,
+    s.when ? `only when ${oneLine(s.when)}` : null,
+  ].filter(Boolean);
+  return extra.length ? `${base} (${extra.join(", ")})` : base;
+};
 /** Schedules, one per line, each prompt in a block of its own. */
 const schedLines = (list) =>
   (list || []).map(

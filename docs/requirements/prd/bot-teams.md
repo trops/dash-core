@@ -658,6 +658,15 @@ _Slice 2 — drag to wire_
 - [x] AC9: Clicking a line (or its label) opens the same popover to change the event or note, or **Remove** the trigger.
 - [x] AC10: The **note** is added to the triggered run's prompt as the owner's instruction, outside the untrusted payload fence ("When this happens: <note>"). Runs without a note are unchanged.
 - [x] AC11: A trigger that would make a loop is still allowed to be drawn but is shown with a warning on the line ("loops stop after 5 runs"), because the runtime's chain guard (MAX_CHAIN_DEPTH) already stops it.
+
+_Slice 3 — what a link does (DASH-187, 2026-11-29)_
+
+- [x] AC12: Each subscription has an **action** for the bot it's on: **hand on** (the default, and every subscription saved before: same job, handed the answer and the work item), **run fresh** (a new job, no handoff and no work item, asked the link's instructions; queued behind the team's current job), **pause**, **turn on**, or **notify** (a notice with the source bot's summary). A bot may subscribe to its own event for any action but hand on ("Notify me").
+- [x] AC13: A link may carry **instructions** (the note, back in the side panel) and an optional **only when** condition on the handoff (`outcome = pr-open`, `status != ok`; `event` and `status` are known for a failure). The side panel's On Complete / On Failure rows show each link's action, instructions and condition, changed in place with the row's pen; "+ Add a bot or widget…" also offers **Notify me**.
+- [x] AC14: The diagram draws a run / pause / turn-on link dashed with its words ("→ run Ticket Bot (fresh)") and keeps it out of the work order; the job's page lists the actions that fired after its bots, skipped ones included; Settings › Run on events says a link's action.
+- [x] AC15: Guards: run fresh doesn't start when the source ended `status: none`, nor past `maxPerHour` fresh runs of that bot in an hour (default 6, notified when hit). Every action but hand on fires once per job (a failure action once per failed job, not per try).
+- [x] AC16: MCP `create_bot` / `update_bot` subscriptions take `{ bot, event, action?, prompt?, when?, maxPerHour? }`; `list_bots` shows each one's action.
+- Implementation: `electron/bots/triggerActions.js` (pure rules), `eventMatcher.matchSubscriptions`, `botController.handleEvent` / `_triggerAction`, `jobTracker.noteAction` / `hasAction`, `chainJobs` (only hand-ons make a chain), `src/Components/Bots/triggerActionView.js`, `TeamConnectionsPanel`, `teamFlow`, `teamDiagram`. Not done: a widget-event action (a widget listening to the bot's event already gets its handoff); notify is an OS notice and a line on the job, not a Needs you card.
 - [x] AC12: The bot's Settings shows the same triggers as the lines (one source of truth: `subscriptions`); editing either updates the other.
 
 **Edge Cases:**

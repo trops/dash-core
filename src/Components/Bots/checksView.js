@@ -15,6 +15,7 @@ import { isBotJob, jobTimeline } from "../Goals/jobTimeline";
 import { jobNumberText } from "../Jobs/jobText";
 import { addTrigger, parseBotEventType, removeTrigger } from "./teamDiagram";
 import { BOT_RESULTS } from "./widgetDiagram";
+import { actionOf } from "./triggerActionView";
 
 export const MAX_CHECKS = 10;
 export const ON_FAIL = ["retry", "you", "stop"];
@@ -368,6 +369,9 @@ function stepWhat(step, nameOf) {
     return `Built in · committed past ${c.base ? `origin/${c.base}` : "the base branch"} · no AI`;
   }
   if (c.kind === "pr-ci") return "Built in · the PR's CI passes · no AI";
+  if (c.kind === "merged-prs-done") {
+    return "Built in · no ticket in progress has a merged PR · no AI";
+  }
   if (c.kind === "handoff-has") {
     const keys = (c.keys || []).filter(Boolean);
     return `Built in · the handoff has ${keys.length ? keys.join(", ") : "…"} · no AI`;
@@ -656,6 +660,7 @@ export function handsOnTargets(
   widgets = [],
   wEdges = [],
   event = "completed",
+  { withSelf = false } = {},
 ) {
   if (!bot) return [];
   // Its completed work: lines on completed, and Bot results widgets. Its
@@ -665,19 +670,30 @@ export function handsOnTargets(
       ? e.kind === "results" || e.event === "completed"
       : e.event === event;
   const out = [];
+  // With `withSelf` (the side panel, DASH-187): its own subscriptions to
+  // its event too, for any action but a hand-on ("notify me when it
+  // fails", "run it again").
   for (const m of members || []) {
-    if (!m || m.id === bot.id) continue;
+    if (!m) continue;
+    const self = m.id === bot.id;
+    if (self && !withSelf) continue;
     for (const sub of m.subscriptions || []) {
       const p = parseBotEventType(sub && sub.eventType);
-      if (p && p.botId === bot.id && p.event === event) {
-        out.push({
-          type: "bot",
-          key: `bot:${m.id}`,
-          id: m.id,
-          name: m.name,
-          eventType: sub.eventType,
-        });
-      }
+      if (!p || p.botId !== bot.id || p.event !== event) continue;
+      const action = actionOf(sub);
+      if (self && action === "handOn") continue;
+      out.push({
+        type: "bot",
+        key: `bot:${m.id}`,
+        id: m.id,
+        name: m.name,
+        eventType: sub.eventType,
+        // What it does, its instructions and condition (DASH-187).
+        action,
+        note: sub.note || "",
+        when: sub.when || "",
+        self,
+      });
     }
   }
   const byKey = new Map((widgets || []).map((w) => [w.key, w]));

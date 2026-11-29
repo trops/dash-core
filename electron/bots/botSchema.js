@@ -14,6 +14,7 @@
 
 const { checksError } = require("./botChecks");
 const { normalizeBotSettings } = require("./teamValues");
+const { subscriptionActionError } = require("./triggerActions");
 
 const SCHEMA_VERSION = 1;
 
@@ -206,6 +207,13 @@ function validateBotDefinition(def) {
         errors.push(
           `a subscription note must be text of at most ${MAX_NOTE} characters`,
         );
+        break;
+      }
+      // What it does when the event fires (DASH-187): hand on, run fresh,
+      // pause, turn on or notify; an optional "only when".
+      const actionErr = subscriptionActionError(sub);
+      if (actionErr) {
+        errors.push(actionErr);
         break;
       }
     }
