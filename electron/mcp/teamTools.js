@@ -310,9 +310,19 @@ function ordinal(n) {
   return { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th";
 }
 
+/** The task's work item as a block for the lead; "" without an item id. */
+function itemBlock(item) {
+  if (!item || !item.id) return "";
+  const lines = [`Work item: ${item.id}`];
+  if (item.title) lines.push(`Title: ${item.title}`);
+  if (item.url) lines.push(`URL: ${item.url}`);
+  if (item.source) lines.push(`Source: ${item.source}`);
+  return `\n\n${lines.join("\n")}`;
+}
+
 /** What the lead is asked: the task, and that the user stands behind it. */
 function taskPrompt(t) {
-  return `${t.task}\n\n(A task given via MCP${t.from ? ` by ${t.from}` : ""}${t.needsPassphrase === false ? "" : "; the user confirmed it with their task passphrase"}. Do it with your team's bots, then sum up in a few sentences what was done and anything still waiting on the user.)`;
+  return `${t.task}${itemBlock(t.item)}\n\n(A task given via MCP${t.from ? ` by ${t.from}` : ""}${t.needsPassphrase === false ? "" : "; the user confirmed it with their task passphrase"}. Do it with your team's bots, then sum up in a few sentences what was done and anything still waiting on the user.)`;
 }
 
 const reply = (text, isError = false) => ({
