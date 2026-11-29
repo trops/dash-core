@@ -13,7 +13,11 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon, useStatusTokens } from "@trops/dash-react";
-import { StepMark, useLogTones } from "../LeadWorkspace/BuildLogRows";
+import {
+  StepMark,
+  useLogTones,
+  useRowToggle,
+} from "../LeadWorkspace/BuildLogRows";
 import { failedThenText } from "../Goals/JobCheckRows";
 import { useStepLog } from "../../hooks/useJobs";
 import { openJob } from "./jobText";
@@ -391,30 +395,35 @@ const CheckRow = ({
       : r.state === "bad"
         ? r.reason
         : "";
+  // The whole line opens and folds it (DASH-178): a group's checks, or a
+  // finished check's output (a failed one's is always shown).
+  const canOpen =
+    !brief &&
+    (!!r.group || (r.state !== "running" && r.state !== "bad" && !!full));
+  const toggle = useRowToggle(canOpen ? () => setOpen(!open) : null, open);
   return (
     <div
       className="flex flex-col gap-1"
       data-testid={`check-row-${r.id}`}
       data-state={r.state}
     >
-      <div className="flex flex-row items-start gap-2">
+      <div
+        className={`flex flex-row items-start gap-2 rounded-md ${toggle.hoverClass}`}
+        data-testid="check-line"
+        {...toggle.props}
+      >
         <StepMark state={r.state} tone={tone} ring={hairline} size="sm" />
         <span
           className={`flex-1 min-w-0 text-xs ${r.state === "waiting" || r.state === "next" ? muted : strong}`}
         >
           {r.group ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              className="text-left font-semibold"
-            >
+            <span className="text-left font-semibold">
               {r.name}
               <FontAwesomeIcon
                 icon={open ? "chevron-down" : "chevron-right"}
                 className={`ml-2 ${muted}`}
               />
-            </button>
+            </span>
           ) : (
             <span className="font-semibold">{r.name}</span>
           )}

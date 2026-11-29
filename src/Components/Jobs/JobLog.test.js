@@ -265,6 +265,50 @@ describe("the job view (DASH-168)", () => {
     expect(reads).toEqual(["s2", "s1"]);
   });
 
+  it("a finished job's bot rows say what each bot did (DASH-178)", async () => {
+    const finished = {
+      ...JOB,
+      status: "done",
+      endedAt: iso(60),
+      steps: [
+        {
+          id: "s1",
+          botId: "ticket",
+          botName: "Ticket Bot",
+          status: "done",
+          startedAt: iso(0),
+          endedAt: iso(6),
+          summary: "Status is To Do, so I'll move it to In Progress.",
+          handoff: { status: "ok", summary: "Took DASH-142; left it in To Do" },
+        },
+        {
+          id: "s2",
+          botId: "ws",
+          botName: "Workspace Bot",
+          status: "done",
+          startedAt: iso(6),
+          endedAt: iso(20),
+          summary: "Checking first.\n\nMade the worktree.",
+          checksSaid: "Exists (exit 0); remove it.",
+        },
+      ],
+    };
+    withApi({ job: finished });
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const detail = await screen.findByTestId("job-detail");
+    const subs = await waitFor(() => {
+      const s = within(detail).getAllByTestId("build-log-row-sub");
+      expect(s).toHaveLength(2);
+      return s;
+    });
+    expect(subs.map((s) => s.textContent)).toEqual([
+      "Took DASH-142; left it in To Do",
+      "Made the worktree.",
+    ]);
+    expect(detail).not.toHaveTextContent("Status is To Do");
+    expect(detail).not.toHaveTextContent("Exists (exit 0)");
+  });
+
   it("lists every check with its mark, and the running one's output streams in", async () => {
     const { send } = withApi();
     render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
@@ -479,6 +523,20 @@ describe("ActivityFeed (DASH-168)", () => {
 });
 
 describe("CheckList (DASH-150)", () => {
+  it("a check row opens on its whole line, not only its chevron (DASH-178)", () => {
+    render(<CheckList goal={GOAL} now={T0 + 364000} />);
+    const group = screen.getByTestId("check-row-fold-handoff");
+    const line = within(group).getByTestId("check-line");
+    expect(line).toHaveAttribute("role", "button");
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    expect(within(group).queryByTestId("check-row-lock")).toBeNull();
+    fireEvent.click(within(line).getByTestId("check-row-side"));
+    expect(line).toHaveAttribute("aria-expanded", "true");
+    expect(within(group).getByTestId("check-row-lock")).toBeInTheDocument();
+    fireEvent.keyDown(line, { key: "Enter" });
+    expect(within(group).queryByTestId("check-row-lock")).toBeNull();
+  });
+
   it("a failed check shows why, its output and what it led to", () => {
     const goal = {
       ...GOAL,

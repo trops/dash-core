@@ -9,13 +9,14 @@
  *   LogActivity   its time-stamped lines, the newest highlighted
  *   useLogTones   the marks' colours (dash-react status tokens)
  *   BuildLogRow   one row: folds and opens like the Build log's
+ *   useRowToggle  a whole row as its toggle (DASH-178): click, Enter, Space
  *
  * A row: { id, label, state, who, side, note, now, activity: [{ time,
  * text, tone }], tries, badge, detail, oneLine? } (oneLine: the label on
  * one line, cut short, DASH-177). state: "done" | "running" | "bad"
  * | "warn" | "you" | "next" | "off".
  */
-import React from "react";
+import React, { useState } from "react";
 import { FontAwesomeIcon, Tag, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 
@@ -102,6 +103,47 @@ export const LogActivity = ({
     </div>
   ) : null;
 
+// A click on these inside a row is theirs, never the row's toggle.
+const OWN_CLICK = "a,button,input,select,textarea,label,[role='link']";
+
+/**
+ * A whole row as its toggle (DASH-178; John: not only the tiny chevron):
+ * the props for the row's header — role="button", aria-expanded, focusable,
+ * Enter/Space, a pointer and the theme's surface on hover. A click on a
+ * link or button inside it stays theirs. `onToggle` null: not a toggle.
+ */
+export function useRowToggle(onToggle, isOpen, { label } = {}) {
+  const { selectedBg } = useLogTones();
+  const [hover, setHover] = useState(false);
+  if (!onToggle) return { props: {}, hoverClass: "" };
+  const own = (e) => {
+    const hit = e.target && e.target.closest && e.target.closest(OWN_CLICK);
+    return !!hit && hit !== e.currentTarget;
+  };
+  return {
+    props: {
+      role: "button",
+      tabIndex: 0,
+      "aria-expanded": !!isOpen,
+      ...(label ? { "aria-label": label } : {}),
+      onClick: (e) => {
+        if (own(e)) return;
+        onToggle();
+      },
+      onKeyDown: (e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle();
+        }
+      },
+      onMouseEnter: () => setHover(true),
+      onMouseLeave: () => setHover(false),
+    },
+    hoverClass: `cursor-pointer select-none ${hover ? selectedBg : ""}`,
+  };
+}
+
 /**
  * One Build log row. A running or failed row is open; another opens on
  * its label when it has more to show. `children`: more of the row's body
@@ -136,29 +178,30 @@ export const BuildLogRow = ({
   const dim = r.state === "next" || r.state === "off";
   const sideTone =
     r.state === "you" ? tone.warn : r.state === "bad" ? tone.bad : muted;
+  // The whole row opens and folds it (DASH-178), not only its chevron.
+  const toggle = useRowToggle(more && onToggle ? onToggle : null, isOpen);
   return (
     <div
       id={id}
-      className={`flex flex-row items-start gap-3 px-4 py-3 ${first ? "" : `border-t ${hairline}`} ${live || failed ? selectedBg : ""}`}
+      className={`flex flex-col ${first ? "" : `border-t ${hairline}`} ${live || failed ? selectedBg : ""}`}
       data-testid={testId}
       data-state={r.state}
     >
-      <StepMark state={r.state} tone={tone} ring={hairline} />
-      <div className="flex flex-col gap-2 flex-1 min-w-0">
-        <div className="flex flex-row items-center gap-2 flex-wrap">
+      <div
+        className={`flex flex-row items-start gap-3 px-4 pt-3 ${body ? "pb-2" : "pb-3"} ${toggle.hoverClass}`}
+        data-testid="build-log-row-head"
+        {...toggle.props}
+      >
+        <StepMark state={r.state} tone={tone} ring={hairline} />
+        <div className="flex flex-row items-center gap-2 flex-wrap flex-1 min-w-0">
           {more && onToggle ? (
-            <button
-              type="button"
-              onClick={onToggle}
-              aria-expanded={isOpen}
-              className={`text-left text-sm ${strong}`}
-            >
+            <span className={`text-left text-sm ${strong}`}>
               {r.label}
               <FontAwesomeIcon
                 icon={isOpen ? "chevron-down" : "chevron-right"}
                 className={`ml-2 text-xs ${muted}`}
               />
-            </button>
+            </span>
           ) : (
             <span
               className={`text-sm ${live || failed ? "font-semibold" : ""} ${dim ? muted : strong} ${r.oneLine ? "flex-1 min-w-0 truncate" : ""}`}
@@ -195,6 +238,10 @@ export const BuildLogRow = ({
             </span>
           ) : null}
         </div>
+      </div>
+      <div
+        className={body ? "flex flex-col gap-2 pl-11 pr-4 pb-3 min-w-0" : ""}
+      >
         {body ? (
           <>
             {r.now ? (

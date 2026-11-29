@@ -9,6 +9,9 @@
  *   foldChecks    passed checks in a row become one "9 checks passed" row
  *   feedLines     a step's log events as time-stamped lines
  *   feedNow       what the bot is doing now, from its lines
+ *   latestLine    a running bot's newest line of its own (never a check's)
+ *   stepOutcome   what a finished bot did, in one line (DASH-178)
+ *   failedWhy     where and why a step failed, in one line (DASH-178)
  *   logText       the lines as plain text (Copy log)
  *   checkOutputs  a check's whole output from the log, by check and round
  *   jobLogRows    the job's steps as Build log rows, with the bots to come
@@ -673,6 +676,97 @@ export function stepLine(step, n = 80) {
   );
 }
 
+// One plain line: Markdown marks, list bullets and headings out, every
+// whitespace run (newlines too) one space.
+const plain = (t) =>
+  String(t || "")
+    .replace(/```[\s\S]*?(```|$)/g, " ")
+    .split("\n")
+    .map((l) =>
+      l
+        .trim()
+        .replace(/^#+\s*/, "")
+        .replace(/^([-*+]|\d+[.)])\s+/, "")
+        .replace(/^>\s*/, ""),
+    )
+    .join(" ")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * What a finished step's bot did, in one line (DASH-178): its handoff's
+ * `summary` when its answer was JSON, else the last thing it said (its
+ * prose's last paragraph), never its first line (an intention, often
+ * undone) and never a check's words. Shortened to `n`.
+ */
+export function stepOutcome(step, n = 80) {
+  if (!step) return "";
+  const { prose, handoff } = stepParts(step);
+  if (handoff && typeof handoff.summary === "string" && handoff.summary.trim())
+    return short(plain(handoff.summary), n);
+  const paras = String(prose || "")
+    .replace(/```[\s\S]*?(```|$)/g, "\n\n")
+    .split(/\n\s*\n/)
+    .map(plain)
+    .filter(Boolean);
+  return short(paras.length ? paras[paras.length - 1] : "", n);
+}
+
+/**
+ * Where and why a step failed, in one line (DASH-178): what its setup
+ * refused, the setup problem, why its checks failed it, or its error.
+ */
+export function failedWhy(step) {
+  if (!step) return "";
+  const r = step.refusal;
+  if (r && (r.what || r.why))
+    return plain(`Refused: ${r.what || "a tool"}${r.why ? ` · ${r.why}` : ""}`);
+  if (Array.isArray(step.problems) && step.problems.length) {
+    const m = step.problems[0] && step.problems[0].message;
+    if (m) return plain(m);
+  }
+  if (step.failed) return plain(step.failed);
+  return firstLine(step.summary);
+}
+
+// A bot's own lines: what it was told, said and ran — never its checks'.
+const OWN_KINDS = new Set([
+  "told",
+  "said",
+  "tool",
+  "command",
+  "edit",
+  "refused",
+  "warning",
+  "error",
+]);
+
+/**
+ * A running bot's newest line, live (DASH-178): what it is running now
+ * (feedNow), else the newest line of its own — the last thing it said,
+ * its last tool call. A check's output is never one.
+ */
+export function latestLine(lines, n = 100) {
+  const now = feedNow(lines);
+  if (now) return now;
+  const list = lines || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const l = list[i];
+    if (!l || !OWN_KINDS.has(l.kind)) continue;
+    if (l.kind === "said") {
+      const said = String(l.detail || "")
+        .split(/\n\s*\n/)
+        .map(plain)
+        .filter(Boolean);
+      if (said.length) return short(said[said.length - 1], n);
+      continue;
+    }
+    return short(l.text, n);
+  }
+  return "";
+}
+
 const STEP_SIDE = {
   queued: "waiting to start",
   stopped: "stopped",
@@ -707,7 +801,8 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
       case "done":
         row.state = "done";
         row.side = took;
-        row.sub = stepLine(s);
+        // What it did (DASH-178), not the first thing it said.
+        row.sub = stepOutcome(s);
         break;
       case "running":
       case "checking":
@@ -724,7 +819,12 @@ export function jobLogRows(job, { now = Date.now(), ahead = [] } = {}) {
       case "failed":
         row.state = "bad";
         row.side = took;
-        row.sub = "· failed";
+        {
+          // Where and why (DASH-178); the whole reason in its body.
+          const why = failedWhy(s);
+          row.sub = why ? `· failed: ${short(why, 80)}` : "· failed";
+          row.note = why.length > 80 ? why : "";
+        }
         break;
       case "needs-you":
         row.state = "you";

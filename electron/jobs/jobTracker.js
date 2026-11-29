@@ -629,7 +629,13 @@ function createJobTracker({
     // a moment after its verdict passed the work) never reopens the step.
     if (step.status === "done") return step;
     step.status = next;
-    if (summary && next !== "failed") step.summary = clip(summary, MAX_SUMMARY);
+    // Passed: what its checks said is kept apart (DASH-178): the step's
+    // summary stays its bot's answer, so a check's words ("Exists (exit
+    // 0)…") never become what the bot did.
+    if (summary && next === "done")
+      step.checksSaid = clip(summary, MAX_SUMMARY);
+    else if (summary && next !== "failed")
+      step.summary = clip(summary, MAX_SUMMARY);
     if (FINAL.has(next)) step.endedAt = iso();
     if (!ACTIVE.has(next)) settle(job);
     else unsettle(job.id);
