@@ -76,3 +76,35 @@ describe("renderSafeMarkdown — keeps normal Markdown", () => {
     expect(html("line one\nline two")).toMatch(/<br>/);
   });
 });
+
+describe("renderSafeMarkdown — links look clickable", () => {
+  const anchors = (out) => {
+    const div = document.createElement("div");
+    div.innerHTML = out;
+    return Array.from(div.querySelectorAll("a[href]"));
+  };
+
+  it("adds linkClass, hover underline and pointer cursor to links", () => {
+    const out = renderSafeMarkdown(
+      "[docs](https://example.com) and https://example.org/x",
+      { linkClass: "dr-role-accent" },
+    );
+    const links = anchors(out);
+    expect(links).toHaveLength(2);
+    for (const a of links) {
+      expect(a.className).toContain("dr-role-accent");
+      expect(a.className).toContain("hover:underline");
+      expect(a.className).toContain("cursor-pointer");
+      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(a.getAttribute("target")).toBe("_blank");
+    }
+  });
+
+  it("styles links with no options, and linkClass does not leak", () => {
+    renderSafeMarkdown("[a](https://a.com)", { linkClass: "dr-role-accent" });
+    const [a] = anchors(html("[b](https://b.com)"));
+    expect(a.className).toContain("hover:underline");
+    expect(a.className).toContain("cursor-pointer");
+    expect(a.className).not.toContain("dr-role-accent");
+  });
+});

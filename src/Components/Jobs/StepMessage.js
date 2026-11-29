@@ -47,6 +47,7 @@ const MoreLink = ({ open, onClick, testId }) => {
 /** The bot's prose, as Markdown; a long one shortened, never mid-block. */
 export const StepProse = ({ text }) => {
   const [open, setOpen] = useState(false);
+  const { accent } = useConfigTokens();
   const short = shortenMarkdown(text, MAX_PROSE);
   const shown = open || !short.cut ? text : short.text;
   return (
@@ -55,7 +56,9 @@ export const StepProse = ({ text }) => {
         data-testid="job-step-prose"
         className="prose prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 leading-relaxed break-words"
         // Sanitized: answers can quote untrusted content.
-        dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(shown) }}
+        dangerouslySetInnerHTML={{
+          __html: renderSafeMarkdown(shown, { linkClass: accent }),
+        }}
       />
       {short.cut ? (
         <MoreLink
@@ -69,21 +72,24 @@ export const StepProse = ({ text }) => {
 };
 
 /** A link: opens in the browser through Dash, never in the app's window. */
-const Link = ({ url, children }) => (
-  <a
-    href={url}
-    title={url}
-    rel="noopener noreferrer"
-    target="_blank"
-    className="underline"
-    onClick={(e) => {
-      e.preventDefault();
-      openLink(url);
-    }}
-  >
-    {children}
-  </a>
-);
+const Link = ({ url, children }) => {
+  const { accent } = useConfigTokens();
+  return (
+    <a
+      href={url}
+      title={url}
+      rel="noopener noreferrer"
+      target="_blank"
+      className={`underline hover:underline cursor-pointer ${accent}`}
+      onClick={(e) => {
+        e.preventDefault();
+        openLink(url);
+      }}
+    >
+      {children}
+    </a>
+  );
+};
 
 /**
  * One detail of a handoff, shortened at a word with "Show more"; a URL is
@@ -130,23 +136,26 @@ const Row = ({ label, children, testId, title }) => {
 };
 
 /** A work item: its id (a link when it has a url) and title. */
-const ItemValue = ({ item, testId }) => (
-  <>
-    {item.url ? (
-      <button
-        type="button"
-        className="underline"
-        data-testid={testId}
-        onClick={() => openLink(item.url)}
-      >
-        {item.id}
-      </button>
-    ) : (
-      <span>{item.id}</span>
-    )}
-    {item.title ? <span>{` · ${item.title}`}</span> : null}
-  </>
-);
+const ItemValue = ({ item, testId }) => {
+  const { accent } = useConfigTokens();
+  return (
+    <>
+      {item.url ? (
+        <button
+          type="button"
+          className={`underline hover:underline cursor-pointer ${accent}`}
+          data-testid={testId}
+          onClick={() => openLink(item.url)}
+        >
+          {item.id}
+        </button>
+      ) : (
+        <span>{item.id}</span>
+      )}
+      {item.title ? <span>{` · ${item.title}`}</span> : null}
+    </>
+  );
+};
 
 /** " · from the job", after a carried value. */
 const FromJob = () => {
