@@ -28,10 +28,18 @@ const ipcRenderer = {
   },
 };
 
+// Electron's clipboard (DASH-183): what Copy writes to.
+let copied = null;
+const clipboard = {
+  writeText: (t) => {
+    copied = t;
+  },
+};
+
 const Module = require("module");
 const originalLoad = Module._load;
 Module._load = function (request, parent, ...rest) {
-  if (request === "electron") return { ipcRenderer, shell: {} };
+  if (request === "electron") return { ipcRenderer, shell: {}, clipboard };
   return originalLoad.call(this, request, parent, ...rest);
 };
 
@@ -65,4 +73,12 @@ test("removing by the function itself still works (same-world callers)", () => {
   api.on("save-ok", fn);
   api.removeListener("save-ok", fn);
   assert.equal(listeners["save-ok"].length, 0);
+});
+
+test("clipboard.writeText copies with Electron's clipboard (DASH-183)", () => {
+  const api = createMainApi();
+  assert.equal(api.clipboard.writeText("the whole log"), true);
+  assert.equal(copied, "the whole log");
+  assert.equal(api.clipboard.writeText(null), true);
+  assert.equal(copied, "");
 });

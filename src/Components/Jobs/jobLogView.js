@@ -665,6 +665,47 @@ export function reviewLines(lines) {
   return [];
 }
 
+// Lines that say something failed (DASH-183): jest, node --test, npm, tsc,
+// a thrown error, an exit code — the same marks the bot is told about
+// (electron/bots/engines/commandOutput.js). Not jest's console.error/warn
+// blocks, nor a line saying nothing failed.
+const FAILURE_MARKERS = [
+  /\bFAIL(ED)?\b/,
+  /^\s*not ok\b/,
+  /\b\d+ (failing|failed)\b/i,
+  /\bfailed\b.*\b(test|suite|check)s?\b/i,
+  /\b([A-Z]\w*)?(Error|Exception)\b/,
+  /\bERR!/,
+  /[✕✗✖×]/,
+  /\bexit(ed)? (with )?code [1-9]\d*/i,
+  /\berror TS\d+/,
+];
+const NOT_FAILURE = [
+  /console\.(error|warn)/,
+  /\b0 (failing|failed)\b/i,
+  /\bfail(ed|ures?)?:? 0\b/i,
+  /^\s*# fail 0\b/,
+];
+
+/**
+ * An output's lines that mark a failure (DASH-183), each once, at most
+ * `max`: what the output box shows first.
+ */
+export function failureLines(text, max = 5) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of String(text || "").split("\n")) {
+    if (out.length >= max) break;
+    const l = raw.replace(/\s+$/, "");
+    if (!l.trim() || NOT_FAILURE.some((re) => re.test(l))) continue;
+    if (!FAILURE_MARKERS.some((re) => re.test(l))) continue;
+    if (seen.has(l.trim())) continue;
+    seen.add(l.trim());
+    out.push(l);
+  }
+  return out;
+}
+
 /** The newest lines of an output: its last `n`. */
 export function tailLines(text, n = 5) {
   const lines = String(text || "")

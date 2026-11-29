@@ -1632,3 +1632,128 @@ describe("claudeAgentEngine — strict (DASH-116)", () => {
     assert.deepEqual(seen, []);
   });
 });
+
+// DASH-183: a long command's end reaches the bot, its whole output the log.
+describe("claudeAgentEngine — long command output (DASH-183)", () => {
+  const fs = require("fs");
+  const os = require("os");
+  const path = require("path");
+  const { spawnSync } = require("child_process");
+
+  it("runs Bash with its output kept, tells the bot its end, and logs all of it", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-cap-"));
+    const seen = {};
+    // A fake Claude Code: asks canUseTool, runs what it's given in bash,
+    // shows the bot only the start (as Claude Code does), then the hook.
+    claudeAgentEngine.__setQueryForTest(({ options }) => ({
+      async *[Symbol.asyncIterator]() {
+        const asked = { command: "npm run ci" };
+        const ok = await options.canUseTool("Bash", asked, {
+          toolUseID: "toolu_ci",
+        });
+        seen.command = ok.updatedInput.command;
+        const script = ok.updatedInput.command.replace(
+          /^\{ npm run ci\n/,
+          '{ for i in $(seq 1 4000); do echo "console.error Warning: act $i"; done; echo "FAIL src/x.test.js"; echo "Tests: 1 failed, 9 passed"; false\n',
+        );
+        const r = spawnSync("bash", ["-c", script], {
+          cwd: root,
+          encoding: "utf8",
+        });
+        assert.equal(r.status, 1);
+        const shown = `Exit code 1\n${r.stdout.slice(0, 10000)}`;
+        const [failHook] = options.hooks.PostToolUseFailure[0].hooks;
+        assert.equal(options.hooks.PostToolUseFailure[0].matcher, "Bash");
+        seen.hook = await failHook({
+          hook_event_name: "PostToolUseFailure",
+          tool_name: "Bash",
+          tool_use_id: "toolu_ci",
+          tool_input: ok.updatedInput,
+          error: shown,
+        });
+        yield {
+          type: "assistant",
+          message: {
+            content: [
+              { type: "tool_use", id: "toolu_ci", name: "Bash", input: asked },
+            ],
+          },
+        };
+        yield {
+          type: "user",
+          message: {
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_ci",
+                content: shown,
+                is_error: true,
+              },
+            ],
+          },
+        };
+        yield { type: "result", subtype: "success", usage: {} };
+      },
+      interrupt() {},
+      close() {},
+    }));
+    const events = await collect(
+      claudeAgentEngine.run(ctx({ captureRoot: root })),
+    );
+    // The command ran as asked, with its output copied to a file.
+    assert.match(seen.command, /^\{ npm run ci\n\} > '[^']+' 2>&1; /);
+    // The bot is told the end: the failure and the summary.
+    const note = seen.hook.hookSpecificOutput.additionalContext;
+    assert.equal(
+      seen.hook.hookSpecificOutput.hookEventName,
+      "PostToolUseFailure",
+    );
+    assert.match(note, /you were shown only its start/);
+    assert.match(note, /FAIL src\/x\.test\.js/);
+    assert.match(note, /Tests: 1 failed, 9 passed/);
+    // The job log gets the whole output, its exit code first.
+    const call = events.find((e) => e.type === "tool_call");
+    assert.equal(call.input.command, "npm run ci");
+    const result = events.find((e) => e.type === "tool_result");
+    assert.match(
+      result.output,
+      /^Exit code 1\nconsole\.error Warning: act 1\n/,
+    );
+    assert.match(result.output, /Tests: 1 failed, 9 passed$/);
+    // The run's folder is gone.
+    assert.deepEqual(fs.readdirSync(root), []);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("tells nothing for a short output, and leaves a call with no id alone", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-cap-"));
+    let hookOut = null;
+    let plain = null;
+    claudeAgentEngine.__setQueryForTest(({ options }) => ({
+      async *[Symbol.asyncIterator]() {
+        plain = await options.canUseTool("Bash", { command: "ls" });
+        const ok = await options.canUseTool(
+          "Bash",
+          { command: "ls" },
+          {
+            toolUseID: "toolu_ls",
+          },
+        );
+        spawnSync("bash", ["-c", ok.updatedInput.command], { cwd: root });
+        hookOut = await options.hooks.PostToolUse[0].hooks[0]({
+          hook_event_name: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_ls",
+          tool_response: { stdout: "" },
+        });
+        yield { type: "result", subtype: "success", usage: {} };
+      },
+      interrupt() {},
+      close() {},
+    }));
+    await collect(claudeAgentEngine.run(ctx({ captureRoot: root })));
+    assert.deepEqual(plain.updatedInput, { command: "ls" });
+    assert.deepEqual(hookOut, {});
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});

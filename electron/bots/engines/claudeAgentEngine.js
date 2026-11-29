@@ -38,6 +38,13 @@ const { imagePlaceholder } = require("../toolImages");
 const { commandDecision } = require("../../checks/commandRules");
 const { skippedAnswer, skipsInTest } = require("../selfTest");
 const { runEnv } = require("../runEnv");
+const {
+  createCapture,
+  longOutputNote,
+  logOutput,
+  readOutput,
+  wrapCommand,
+} = require("./commandOutput");
 const { gitSignInEnv, redact } = require("../gitSignIn");
 const {
   FILE_TOOL_FIELDS,
@@ -180,8 +187,12 @@ function _allowedBuiltins(ctx) {
   return DEFAULT_BUILTINS;
 }
 
-/** Build the SDK canUseTool hook from the run context. */
-function _makeCanUseTool(runCtx) {
+/**
+ * Build the SDK canUseTool hook from the run context. `capture` (DASH-183):
+ * a Bash command that's allowed runs with its output also copied to a file
+ * of the run's (commandOutput.js), so its end reaches the bot.
+ */
+function _makeCanUseTool(runCtx, capture = null) {
   // "unattended" (DASH-54): nobody is there to ask, on any run — its lead's
   // included. It decides as "allow" does on a run of its own: inside its
   // folders everything runs, outside them is refused (the fence below), and
@@ -497,8 +508,10 @@ function _makeCanUseTool(runCtx) {
   // interrupts, comes back from Claude Code as its generic "The user
   // doesn't want to proceed … STOP … wait for the user" — on an unattended
   // run nobody is there, and the bot stops.
-  return async function canUseTool(toolName, input) {
+  return async function canUseTool(toolName, input, opts) {
     const out = await decide(toolName, input);
+    if (out && out.behavior === "allow")
+      return _captured(capture, toolName, out, opts);
     if (!out || out.behavior !== "deny") return out;
     const m = typeof out.message === "string" ? out.message.trim() : "";
     return {
@@ -506,6 +519,50 @@ function _makeCanUseTool(runCtx) {
       message: m || denyText(""),
       interrupt: false,
     };
+  };
+}
+
+/**
+ * An allowed Bash call, run with its output copied to its file (DASH-183);
+ * anything else as it was.
+ */
+function _captured(capture, toolName, out, opts) {
+  if (!capture || toolName !== "Bash") return out;
+  const input = out.updatedInput || {};
+  const id = opts && opts.toolUseID;
+  const file = id ? capture.fileFor(id) : null;
+  const command = file
+    ? wrapCommand(input.command, file, {
+        background: !!input.run_in_background,
+      })
+    : null;
+  return command ? { ...out, updatedInput: { ...input, command } } : out;
+}
+
+/**
+ * After a Bash call (DASH-183): its full output from its file, kept for the
+ * job log; and when it was too long for the bot to see whole, the bot is
+ * told its end and the lines that mark a failure.
+ */
+function _afterBash(capture) {
+  return async function afterBash(input) {
+    const id = input && input.tool_use_id;
+    const resp = (input && input.tool_response) || {};
+    // A command that went on in the background is still printing.
+    if (!id || resp.backgroundTaskId) return {};
+    const file = capture.fileFor(id);
+    const full = file ? await readOutput(file) : "";
+    if (!full) return {};
+    capture.keep(id, full);
+    const event = input.hook_event_name;
+    const note = longOutputNote(full, {
+      failed: event === "PostToolUseFailure",
+    });
+    return note
+      ? {
+          hookSpecificOutput: { hookEventName: event, additionalContext: note },
+        }
+      : {};
   };
 }
 
@@ -560,11 +617,18 @@ async function _runAgent(ctx, stream) {
   if (gitToken) Object.assign(env, gitSignInEnv(gitToken, env));
   const shown = (ev) => (gitToken ? redact(ev, gitToken) : ev);
 
+  // Each Bash command's full output (DASH-183), in a folder of this run's.
+  const capture = createCapture(ctx.captureRoot || require("os").tmpdir());
+  const afterBash = _afterBash(capture);
   const options = {
     model: ctx.model,
     systemPrompt: ctx.systemPrompt || { type: "preset", preset: "claude_code" },
     permissionMode: "default",
-    canUseTool: _makeCanUseTool(ctx),
+    canUseTool: _makeCanUseTool(ctx, capture),
+    hooks: {
+      PostToolUse: [{ matcher: "Bash", hooks: [afterBash] }],
+      PostToolUseFailure: [{ matcher: "Bash", hooks: [afterBash] }],
+    },
     // Isolation: a bot sees only the SDK's built-in tools + the Dash providers
     // it was granted (bridged below as "bot-mcp"). Don't load the user's
     // ~/.claude settings/plugins/skills/hooks, and ignore every MCP config
@@ -689,7 +753,14 @@ async function _runAgent(ctx, stream) {
       } else if (msg.type === "assistant") {
         for (const ev of _fromAssistant(msg.message)) stream.push(shown(ev));
       } else if (msg.type === "user") {
-        for (const ev of _fromUser(msg.message)) stream.push(shown(ev));
+        for (const ev of _fromUser(msg.message)) {
+          // A command's whole output for the job log (DASH-183): what the
+          // bot was shown is only its start.
+          const full = capture.take(ev.id);
+          if (full && typeof ev.output === "string")
+            ev.output = logOutput(ev.output, full);
+          stream.push(shown(ev));
+        }
       } else if (msg.type === "result") {
         stopReason = msg.subtype || "end";
         const u = msg.usage || {};
@@ -736,6 +807,7 @@ async function _runAgent(ctx, stream) {
       failure = { message: note, code: "RUN_LIMIT" };
     }
   } finally {
+    capture.cleanup();
     if (typeof q.close === "function") {
       try {
         q.close();
@@ -815,3 +887,5 @@ module.exports.__setCliResolverForTest = __setCliResolverForTest;
 module.exports.usableCliPath = usableCliPath;
 module.exports.READ_ONLY_BUILTINS = READ_ONLY_BUILTINS;
 module.exports.denyText = denyText;
+module.exports._makeCanUseTool = _makeCanUseTool;
+module.exports._afterBash = _afterBash;

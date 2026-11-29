@@ -25,6 +25,7 @@ import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
 import {
   checkList,
   checkOutputs,
+  failureLines,
   feedLines,
   foldChecks,
   logText,
@@ -33,34 +34,79 @@ import {
   toolCount,
 } from "./jobLogView";
 
-/** Copy text to the clipboard; resolves to whether it worked. */
+/**
+ * Copy text to the clipboard; resolves to whether it worked (DASH-183).
+ * The app's own clipboard first (mainApi.clipboard: Electron's, which needs
+ * no permission — navigator.clipboard is refused by the app's permission
+ * handler, so Copy log copied nothing), then the browser's, then a hidden
+ * text box and the copy command.
+ */
 export async function copyText(text) {
+  const t = String(text == null ? "" : text);
+  try {
+    const app =
+      typeof window !== "undefined" && window.mainApi
+        ? window.mainApi.clipboard
+        : null;
+    if (app && typeof app.writeText === "function") {
+      if ((await app.writeText(t)) !== false) return true;
+    }
+  } catch (_e) {
+    // Try the next way.
+  }
   try {
     if (
       typeof navigator !== "undefined" &&
       navigator.clipboard &&
       typeof navigator.clipboard.writeText === "function"
     ) {
-      await navigator.clipboard.writeText(String(text || ""));
+      await navigator.clipboard.writeText(t);
       return true;
     }
   } catch (_e) {
-    // Not allowed here.
+    // Not allowed here: try the next way.
   }
-  return false;
+  return copyWithCommand(t);
 }
 
-/** A Copy link that says Copied for a moment. */
+/** The old way: select the text in a hidden box and copy it. */
+function copyWithCommand(t) {
+  if (typeof document === "undefined" || !document.body) return false;
+  const box = document.createElement("textarea");
+  box.value = t;
+  box.setAttribute("readonly", "");
+  box.style.position = "fixed";
+  box.style.top = "-1000px";
+  box.style.opacity = "0";
+  document.body.appendChild(box);
+  try {
+    box.focus();
+    box.select();
+    return typeof document.execCommand === "function"
+      ? !!document.execCommand("copy")
+      : false;
+  } catch (_e) {
+    return false;
+  } finally {
+    document.body.removeChild(box);
+  }
+}
+
+/** A Copy link that says Copied for a moment (or that it couldn't). */
 const CopyLink = ({ text, title = "Copy" }) => {
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(null);
+  useEffect(() => {
+    if (done === null) return undefined;
+    const t = setTimeout(() => setDone(null), 1500);
+    return () => clearTimeout(t);
+  }, [done]);
   return (
     <TextLink
-      title={done ? "Copied" : title}
+      title={
+        done === true ? "Copied" : done === false ? "Couldn't copy" : title
+      }
       onClick={async () => {
-        if (await copyText(typeof text === "function" ? text() : text)) {
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        }
+        setDone(await copyText(typeof text === "function" ? text() : text));
       }}
     />
   );
@@ -79,6 +125,7 @@ export const OutputBox = ({
   testId = "job-log-output",
 }) => {
   const { muted, strong, hairline, fieldBg } = useLogTones();
+  const status = useStatusTokens();
   const [all, setAll] = useState(startOpen);
   if (!text) return null;
   const tail = tailLines(text, lines);
@@ -86,8 +133,31 @@ export const OutputBox = ({
     String(text)
       .split("\n")
       .filter((l) => l.trim()).length > tail.length;
+  // A long output's failure lines first (DASH-183), when its last lines
+  // don't already show them all.
+  const fails =
+    more && !all && !live
+      ? failureLines(text).filter((f) => !tail.includes(f))
+      : [];
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
+      {fails.length ? (
+        <pre
+          data-testid={`${testId}-failures`}
+          className={`p-2 rounded-md border text-xs font-mono whitespace-pre-wrap break-words ${hairline} ${fieldBg}`}
+        >
+          <span className={`block ${muted}`}>
+            {fails.length === 1
+              ? "1 line marks a failure:"
+              : `${fails.length} lines mark a failure:`}
+          </span>
+          {fails.map((f, i) => (
+            <span key={i} className={`block ${status.error.text}`}>
+              {f}
+            </span>
+          ))}
+        </pre>
+      ) : null}
       <pre
         data-testid={`${testId}-text`}
         className={`p-2 rounded-md border text-xs font-mono whitespace-pre-wrap break-words overflow-auto ${all ? "max-h-96" : ""} ${hairline} ${fieldBg} ${live ? strong : muted}`}

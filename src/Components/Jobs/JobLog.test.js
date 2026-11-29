@@ -16,7 +16,14 @@ import {
   within,
 } from "@testing-library/react";
 import { JobsPage } from "./JobsPage";
-import { ActivityFeed, CheckList, RunStepLog } from "./JobLog";
+import {
+  ActivityFeed,
+  CheckList,
+  OutputBox,
+  RunStepLog,
+  copyText,
+} from "./JobLog";
+import { failureLines } from "./jobLogView";
 
 const T0 = Date.parse("2026-11-28T10:21:00");
 const iso = (s) => new Date(T0 + s * 1000).toISOString();
@@ -766,5 +773,113 @@ describe("ActivityFeed: a self-test's skip, and the rail's brief feed (DASH-177)
     expect(screen.queryByTestId("job-log-output")).toBeNull();
     expect(screen.queryByText("Show output")).toBeNull();
     expect(screen.queryByText("Copy log")).toBeNull();
+  });
+});
+
+// DASH-183: Copy log copied nothing — the app refuses navigator.clipboard
+// (its permission handler allows only notifications).
+describe("Copy log and long outputs (DASH-183)", () => {
+  const events = [
+    {
+      n: 1,
+      at: T0,
+      type: "tool",
+      id: "c1",
+      name: "Bash",
+      input: { command: "npm run ci" },
+    },
+    {
+      n: 2,
+      at: T0 + 1000,
+      type: "result",
+      id: "c1",
+      ok: false,
+      output: "Exit code 1\nmany lines\nFAIL src/a.test.js\nTests: 1 failed",
+    },
+  ];
+  const refused = () =>
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: jest.fn(() => Promise.reject(new Error("NotAllowedError"))),
+      },
+    });
+  let exec;
+  beforeEach(() => {
+    exec = document.execCommand;
+  });
+  afterEach(() => {
+    delete window.mainApi;
+    document.execCommand = exec;
+  });
+
+  it("copies the whole log with the app's clipboard and says Copied", async () => {
+    refused();
+    const writes = [];
+    window.mainApi = {
+      clipboard: { writeText: jest.fn((t) => writes.push(t) && true) },
+    };
+    render(<ActivityFeed events={events} who="Coder" />);
+    fireEvent.click(screen.getByText("Copy log"));
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+    expect(writes[0]).toMatch(/npm run ci/);
+    expect(writes[0]).toMatch(/FAIL src\/a\.test\.js\n {4}Tests: 1 failed/);
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the copy command when the browser's clipboard is refused", async () => {
+    refused();
+    let copiedText = null;
+    document.execCommand = jest.fn((cmd) => {
+      copiedText = document.activeElement && document.activeElement.value;
+      return cmd === "copy";
+    });
+    expect(await copyText("the log")).toBe(true);
+    expect(document.execCommand).toHaveBeenCalledWith("copy");
+    expect(copiedText).toBe("the log");
+    // The hidden box is gone.
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
+  it("says Couldn't copy when nothing works", async () => {
+    refused();
+    document.execCommand = jest.fn(() => false);
+    render(<ActivityFeed events={events} who="Coder" />);
+    fireEvent.click(screen.getByText("Copy log"));
+    expect(await screen.findByText("Couldn't copy")).toBeInTheDocument();
+  });
+
+  it("shows a long output's failure lines first, the rest behind Show all", () => {
+    const text = [
+      "> ci",
+      "console.error Warning: not wrapped in act(...)",
+      "FAIL src/a.test.js",
+      "  ✕ copies the log (20 ms)",
+      ...Array.from({ length: 30 }, (_, i) => `ok line ${i}`),
+      "Tests: 1 failed, 9 passed",
+    ].join("\n");
+    render(<OutputBox text={text} lines={6} />);
+    const fails = screen.getByTestId("job-log-output-failures");
+    expect(fails).toHaveTextContent("2 lines mark a failure:");
+    expect(fails).toHaveTextContent("FAIL src/a.test.js");
+    expect(fails).toHaveTextContent("✕ copies the log");
+    expect(fails).not.toHaveTextContent("console.error");
+    // The tail already shows the summary: not listed twice.
+    expect(fails).not.toHaveTextContent("Tests: 1 failed");
+    expect(screen.getByTestId("job-log-output-text")).toHaveTextContent(
+      "Tests: 1 failed, 9 passed",
+    );
+    fireEvent.click(screen.getByText("Show all"));
+    expect(screen.queryByTestId("job-log-output-failures")).toBeNull();
+    expect(screen.getByTestId("job-log-output-text")).toHaveTextContent(
+      "ok line 0",
+    );
+  });
+
+  it("failureLines skips noise and lines saying nothing failed", () => {
+    expect(
+      failureLines(
+        "PASS a\n# fail 0\nTests: 0 failed\nnot ok 1 - b\nTypeError: x\nnot ok 1 - b",
+      ),
+    ).toEqual(["not ok 1 - b", "TypeError: x"]);
   });
 });

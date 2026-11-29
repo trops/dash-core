@@ -10,7 +10,7 @@
  *   const { defaultMainApi } = require("@trops/dash-core/electron");
  *   contextBridge.exposeInMainWorld("mainApi", defaultMainApi);
  */
-const { ipcRenderer, shell } = require("electron");
+const { ipcRenderer, shell, clipboard } = require("electron");
 
 // Listeners added with mainApi.on, by the id it returns.
 let _nextListenerId = 0;
@@ -122,6 +122,19 @@ function createMainApi(extensions = {}) {
         ) {
           return shell.openExternal(url);
         }
+      },
+    },
+
+    // Copy buttons (DASH-183): Electron's clipboard, which needs no
+    // permission. navigator.clipboard asks for "clipboard-sanitized-write",
+    // and the app's permission handler refuses all but notifications, so
+    // its writeText fails and nothing was copied.
+    clipboard: {
+      writeText: (text) => {
+        if (!clipboard || typeof clipboard.writeText !== "function")
+          return false;
+        clipboard.writeText(String(text == null ? "" : text));
+        return true;
       },
     },
 
