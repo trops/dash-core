@@ -333,8 +333,9 @@ describe("screens say a new bot is paused, and Turn on", () => {
       read("Components", "Bots", "BotChat.js"),
       /Resume \$\{bot\.name\} to message it/,
     );
+    // The bot page's controls live in BotRunControls (DASH-182).
     assert.match(
-      read("Components", "Bots", "BotPage.js"),
+      read("Components", "Bots", "BotRunControls.js"),
       /isPaused \? "Turn on" : "Pause"/,
     );
   });

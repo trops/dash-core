@@ -122,6 +122,10 @@ export const BotFlowSummary = ({
       )}
 
       <div className="flex flex-row flex-wrap gap-2">
+        {/* Run now first, so it's the one that never wraps away (DASH-182). */}
+        {!isLead ? (
+          <Button title="Run now" size="sm" onClick={onRunNow} />
+        ) : null}
         {/* Only the lead is asked — in its conversation (release 6b). */}
         {isLead ? (
           <Button3
@@ -140,9 +144,6 @@ export const BotFlowSummary = ({
           size="sm"
           onClick={() => onOpen && onOpen("settings")}
         />
-        {!isLead ? (
-          <Button title="Run now" size="sm" onClick={onRunNow} />
-        ) : null}
       </div>
     </div>
   );

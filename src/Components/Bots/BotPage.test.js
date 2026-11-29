@@ -123,6 +123,25 @@ describe("BotPage header", () => {
     expect(screen.queryByTestId("chat-stub")).toBeNull();
   });
 
+  it("Run now and Pause come first, before the actions that wrap (DASH-182)", () => {
+    setup({ actions: <button>⋯</button> });
+    const controls = screen.getByTestId("bot-run-controls");
+    expect(
+      within(controls).getByRole("button", { name: "Run now" }),
+    ).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "Pause" }),
+    ).toBeInTheDocument();
+    const openIn = screen.getByRole("button", {
+      name: "Open in Kitchen Sink's Bots view",
+    });
+    // The controls precede the secondary actions in the header.
+    expect(
+      controls.compareDocumentPosition(openIn) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('an old "conversation" tab request opens Activity', () => {
     setup({ initialTab: "conversation" });
     expect(screen.getByRole("radio", { name: "Activity" })).toBeChecked();

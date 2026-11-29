@@ -14,6 +14,7 @@ import { TONE, stepTone } from "./checksView";
 import { checkCost } from "./teamFlow";
 import { WhatItCanDo } from "./WhatItCanDo";
 import { SelectedMarker } from "./TeamChartLegend";
+import { BotRunControls } from "./BotRunControls";
 import {
   BOT_PANEL_WIDTH_KEY,
   PANEL_DEFAULT_MAX,
@@ -30,7 +31,8 @@ import {
  * from; What it can do (DASH-126); Its checks with Edit checks; one box per
  * event it publishes (On Complete, On Failure, On Result · <name>) listing
  * the bots and widgets listening, each with ✕ and "+ Add a bot or widget…";
- * Tool events, collapsed; Helpers it uses.
+ * Tool events, collapsed; Helpers it uses. Under its name: Run now,
+ * Turn on / Pause and Stop (BotRunControls, DASH-182).
  *
  * @param {object} bot
  * @param {object|null} connections  botConnections() (null for the lead)
@@ -223,6 +225,10 @@ export const TeamConnectionsPanel = ({
               onClick={onClose}
             />
           </div>
+
+          {/* Run now, Turn on / Pause, Stop: at every panel width
+              (DASH-182). */}
+          {isLead ? null : <BotRunControls bot={bot} />}
 
           {isLead && onOpenConversation ? (
             <Button3
