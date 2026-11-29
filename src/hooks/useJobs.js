@@ -9,7 +9,8 @@ import { jobCounts } from "../Components/Jobs/jobText";
  * - useJobs(workspaceId?, { open, limit, skip }) → { jobs, loading, refresh }:
  *   every dashboard's, or one's; `skip` reads nothing (no dashboard yet).
  * - useJobCounts() → { running, needsYou, … } across every dashboard.
- * - useJob(jobId)  → { job, refresh }: one job with what each bot said.
+ * - useJob(jobId)  → { job, gone, refresh }: one job with what each bot
+ *   said; `gone` once it's read as not there (deleted, DASH-179).
  * - useStepLog(jobId, stepId) → { events, cut, loaded }: a step's live log.
  * - useJobAhead(job) → the bots still to come in its chain.
  */
@@ -102,14 +103,18 @@ export function useJobCounts() {
 /** One job with what each bot said, kept fresh. */
 export function useJob(jobId) {
   const [job, setJob] = useState(null);
+  const [gone, setGone] = useState(false);
   const refresh = useCallback(async () => {
     const api = botsApi();
     if (!jobId || !api || typeof api.getJob !== "function") {
       setJob(null);
+      setGone(false);
       return;
     }
     try {
-      setJob((await api.getJob(jobId)) || null);
+      const got = (await api.getJob(jobId)) || null;
+      setJob(got);
+      setGone(!got);
     } catch (_e) {
       // keep the last one
     }
@@ -121,7 +126,7 @@ export function useJob(jobId) {
       if (!p.jobId || p.jobId === jobId) refresh();
     });
   }, [refresh, jobId]);
-  return { job, refresh };
+  return { job, gone, refresh };
 }
 
 /** Events in order of `n`, each once. */

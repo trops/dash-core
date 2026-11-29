@@ -3,7 +3,7 @@ import { Button3 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJobs } from "../../hooks/useJobs";
 import { JobBadge } from "./JobsPage";
-import { STEP_STATUS, aheadText, tookText } from "./jobText";
+import { STEP_STATUS, aheadText, shownStatus, tookText } from "./jobText";
 
 /** The newest job asked in a conversation, or null. */
 export function jobForConversation(jobs, conversationId) {
@@ -47,7 +47,7 @@ export const JobStrip = ({ conversationId, workspaceId = null }) => {
       data-testid="job-strip"
       className={`self-start w-full max-w-2xl flex flex-row flex-wrap items-center gap-2 px-3 py-2 rounded-lg border ${hairline}`}
     >
-      <JobBadge status={job.status} />
+      <JobBadge status={shownStatus(job)} />
       <span className={`flex-1 min-w-0 text-sm break-words ${strong}`}>
         {aheadText(job) || stepsLine(job) || "Starting"}
       </span>

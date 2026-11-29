@@ -28,6 +28,7 @@ import {
   jobTimeline,
 } from "../Goals/jobTimeline";
 import { stepParts } from "./stepView";
+import { nothingToDo } from "./jobText";
 import { providerDisplayName } from "../../utils/toolNames";
 
 // A record's time is a number (ms); a run's or a step's an ISO string.
@@ -959,6 +960,14 @@ export function jobLogHead(job, { now = Date.now(), ahead = [] } = {}) {
     };
   }
   const took = between(start, job.endedAt);
+  // Nothing to do (DASH-179): neutral, with why.
+  const nothing = nothingToDo(job);
+  if (nothing)
+    return {
+      lead: `${tryWord}Nothing to do`,
+      rest: [nothing.reason, took].filter(Boolean).join(" · "),
+      tone: "",
+    };
   if (job.status === "done")
     return {
       lead: `${tryWord}Done`,

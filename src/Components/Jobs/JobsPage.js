@@ -24,7 +24,10 @@ import { JobBuildLog, stepAnchor } from "./JobBuildLog";
 import { jobLogHead } from "./jobLogView";
 import {
   JOB_STATUS,
+  REMOVED_TEXT,
   STEP_STATUS,
+  pickShownJob,
+  shownStatus,
   canRunAgain,
   triesText,
   filterJobs,
@@ -123,7 +126,7 @@ export const JobRow = ({ job, active = false, onClick, now, approvals }) => {
           </span>
         </span>
         <span className="w-full flex flex-row items-center gap-2 text-xs">
-          <JobDot status={job.status} className="w-2 h-2" />
+          <JobDot status={shownStatus(job)} className="w-2 h-2" />
           <span
             className={`flex-1 min-w-0 truncate ${muted}`}
             data-testid="job-row-status"
@@ -197,6 +200,8 @@ export const JobDetail = ({
   job: listed,
   dashboardName = null,
   goTo = null,
+  // You deleted it (DASH-179): the page shows the newest job instead.
+  onDeleted = null,
 }) => {
   const { muted, strong } = useConfigTokens();
   // The list's copy has no step summaries; this one does.
@@ -250,7 +255,7 @@ export const JobDetail = ({
               <span className={`text-base font-semibold break-words ${strong}`}>
                 {jobTitleText(job)}
               </span>
-              <JobBadge status={job.status} />
+              <JobBadge status={shownStatus(job)} />
             </span>
             <JobLogHead job={job} now={now} ahead={ahead} />
           </div>
@@ -364,6 +369,8 @@ export const JobDetail = ({
                   api && api.deleteJob ? await api.deleteJob(job.id) : null;
                 if (!(r && r.ok)) {
                   setNote((r && r.error) || "It couldn't be deleted.");
+                } else if (onDeleted) {
+                  onDeleted();
                 }
                 setConfirmDelete(false);
               }}
@@ -442,13 +449,17 @@ export const JobsPage = ({
   const groups = groupByDashboard(jobs, workspaces);
   // A job linked from elsewhere that isn't among those read: read it alone.
   const listed = jobs.find((j) => j.id === selectedId) || null;
-  const { job: linked } = useJob(
+  const { job: linked, gone: linkedGone } = useJob(
     selectedId && !listed && !loading ? selectedId : null,
   );
-  const shown =
-    listed ||
-    (linked && linked.id === selectedId ? linked : null) ||
-    (jobs.length ? jobs[0] : null);
+  // Never another job in its place (DASH-179): one deleted says so.
+  const { job: shown, removed } = pickShownJob({
+    selectedId,
+    listed,
+    linked,
+    linkedGone,
+    jobs,
+  });
   const nameOf = (id) => {
     const w = (workspaces || []).find((d) => String(d.id) === String(id));
     return w ? w.name : null;
@@ -541,6 +552,7 @@ export const JobsPage = ({
           <JobDetail
             key={shown.id}
             job={shown}
+            onDeleted={() => setSelectedId(null)}
             goTo={
               jobLink && jobLink.jobId === shown.id && jobLink.stepId
                 ? { stepId: jobLink.stepId, nonce: jobLink.nonce }
@@ -550,9 +562,17 @@ export const JobsPage = ({
               workspaceId == null ? nameOf(shown.workspaceId) : null
             }
           />
+        ) : removed ? (
+          <span
+            className={`text-sm ${muted}`}
+            data-testid="job-removed"
+            role="status"
+          >
+            {REMOVED_TEXT}
+          </span>
         ) : (
           <span className={`text-sm ${muted}`}>
-            {loading ? "" : "Pick a job to see each step."}
+            {loading || selectedId ? "" : "Pick a job to see each step."}
           </span>
         )
       }

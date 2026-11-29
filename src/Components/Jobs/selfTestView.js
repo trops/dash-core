@@ -8,6 +8,8 @@
  * shown as "No PR — skipped in a test". Pure.
  */
 
+import { nothingToDo } from "./jobText";
+
 export const NO_PR_TEXT = "No PR — skipped in a test";
 export const FOR_REAL_TEXT = "To do it for real, run the team on a ticket.";
 
@@ -326,6 +328,24 @@ export function selfTestSummary(job) {
   const bad = (job.steps || []).some(
     (s) => s && (s.status === "failed" || s.status === "stopped"),
   );
+  // It ended at a bot with nothing to do (DASH-179): not a pass, not a
+  // failure. "Self-test ended at Ticket Bot: nothing to do · DASH-145 is
+  // already Done".
+  const nothing = !bad ? nothingToDo(job) : null;
+  if (nothing) {
+    return {
+      passed: false,
+      nothing: true,
+      title: [
+        `Self-test ended at ${nothing.botName || "a bot"}: nothing to do`,
+        nothing.reason,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      items,
+      tail: FOR_REAL_TEXT,
+    };
+  }
   if (job.status === "done" && !bad) {
     return {
       passed: true,

@@ -7,7 +7,7 @@ import { useApprovals } from "./NeedsYouCards";
 import { JobBuildLog } from "./JobBuildLog";
 import { JobDot, JobLogHead, JobNumber } from "./JobsPage";
 import { rowStatusText } from "./jobRowView";
-import { jobNumberText, jobTitleText, openJob } from "./jobText";
+import { jobNumberText, jobTitleText, openJob, shownStatus } from "./jobText";
 
 /** The Jobs page, from the panel's header. */
 function openJobsPage() {
@@ -109,7 +109,7 @@ const JobLine = ({ job, approvals, now }) => {
       data-testid="jobs-panel-recent"
       className="w-full text-left flex flex-row items-center gap-2 px-1 py-1.5 text-xs"
     >
-      <JobDot status={job.status} className="w-2 h-2" />
+      <JobDot status={shownStatus(job)} className="w-2 h-2" />
       <JobNumber job={job} />
       <span className={`flex-1 min-w-0 truncate ${strong}`}>
         {job.item && job.item.id ? job.item.id : jobTitleText(job)}

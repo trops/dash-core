@@ -49,6 +49,8 @@ const SETTLE_MS = 2000;
 const MAX_STEPS = 100;
 const MAX_TITLE = 200;
 const MAX_SUMMARY = 600;
+// Why a step had nothing to do (DASH-179).
+const MAX_REASON = 300;
 // What was asked, kept so the job can be run again.
 const MAX_REQUEST = 4000;
 // Earlier tries kept on a job run again (DASH-165).
@@ -83,6 +85,23 @@ function jobStatus(steps, settling = false) {
   // Nothing ran at all (its lead was busy): stopped, not done.
   if (list.every((s) => s.status === "skipped")) return "stopped";
   return "done";
+}
+
+/**
+ * A done job that ended "nothing to do" (DASH-179): its last bot that ran
+ * found nothing to do (a handoff's "none", or a check that passed with
+ * nothing to hand on). { botName, reason } or null. Its status stays
+ * "done"; Dash says it as "Nothing to do", neutral, with the reason.
+ */
+function nothingToDo(job) {
+  if (!job || job.status !== "done") return null;
+  const ran = (job.steps || []).filter((s) => s && s.status !== "skipped");
+  const last = ran[ran.length - 1];
+  if (!last || last.status !== "done" || !last.nothing) return null;
+  return {
+    botName: last.botName || "",
+    reason: String(last.nothing.reason || ""),
+  };
 }
 
 /** Newest started first; a team's numbers break a tie (DASH-170). */
@@ -194,6 +213,8 @@ function createJobTracker({
   clearTimer = clearTimeout,
   settleMs = SETTLE_MS,
   pickupMs = PICKUP_MS,
+  // A job deleted (DASH-179): its step logs go with it.
+  onRemove = () => {},
 }) {
   const iso = () => new Date(now()).toISOString();
   const newId = (prefix) =>
@@ -605,7 +626,11 @@ function createJobTracker({
    * "failed": they failed it out (DASH-122) — `summary` is why, kept as the
    * step's `failed` (its prose stays its answer).
    */
-  function checksMoved(goalId, state, summary = null) {
+  /**
+   * `nothing` (DASH-179): the step passed with nothing to do, and why ("DASH-145
+   * is already Done"); kept as step.nothing = { reason }.
+   */
+  function checksMoved(goalId, state, summary = null, { nothing } = {}) {
     if (!goalId) return null;
     const job = jobOf(goalIndex().get(goalId));
     const step = job && job.steps.find((s) => s.goalId === goalId);
@@ -636,6 +661,9 @@ function createJobTracker({
       step.checksSaid = clip(summary, MAX_SUMMARY);
     else if (summary && next !== "failed")
       step.summary = clip(summary, MAX_SUMMARY);
+    if (next === "done" && typeof nothing === "string") {
+      step.nothing = { reason: clip(nothing, MAX_REASON) };
+    }
     if (FINAL.has(next)) step.endedAt = iso();
     if (!ACTIVE.has(next)) settle(job);
     else unsettle(job.id);
@@ -886,6 +914,13 @@ function createJobTracker({
       for (const [g, j] of byGoal) if (j === jobId) byGoal.delete(g);
     }
     const removed = store.remove(jobId);
+    if (removed) {
+      try {
+        onRemove(jobId);
+      } catch (_e) {
+        // Its logs stay; the job is gone either way.
+      }
+    }
     // It was the team's job going: the next one may start.
     if (removed && job && job.workspaceId != null) {
       const ws = job.workspaceId;
@@ -1021,6 +1056,11 @@ function createJobTracker({
     interruptLeftovers,
     remove,
     list,
+    /** Every kept job's id, one that can't be read included (DASH-179). */
+    ids: () =>
+      typeof store.ids === "function"
+        ? store.ids()
+        : store.list().map((j) => j.id),
     get: (id) => store.get(id),
     // A team's queue (DASH-81).
     activeFor,
@@ -1036,6 +1076,7 @@ function createJobTracker({
 module.exports = {
   createJobTracker,
   jobStatus,
+  nothingToDo,
   byStart,
   SETTLE_MS,
   MAX_QUEUED,

@@ -135,14 +135,19 @@ describe("_nothingToHandOn — no empty jobs (DASH-65 + DASH-70)", () => {
     return { c, jobs };
   }
 
-  function chainJob(jobs, { leadId = null } = {}) {
+  function chainJob(
+    jobs,
+    { leadId = null, test = false, item = null, by = "schedule" } = {},
+  ) {
     const job = jobs.startJob({
       workspaceId: "ws",
       leadId,
       leadName: "Ticket Bot",
       title: "Ticket Bot: take the next ticket",
-      startedBy: { kind: "schedule", label: "Ticket Bot" },
+      startedBy: { kind: by, label: "Ticket Bot" },
+      test,
     });
+    if (item) jobs.setItem(job.id, item);
     jobs.startStep(job.id, { botId: TICKET.id, botName: TICKET.name });
     jobs.endStep(job.id, {
       botId: TICKET.id,
@@ -174,5 +179,96 @@ describe("_nothingToHandOn — no empty jobs (DASH-65 + DASH-70)", () => {
       kept.steps[0].checksSaid,
       /Nothing to hand on: No ticket to take/,
     );
+  });
+
+  // DASH-179: a self-test on DASH-145 (already Done) vanished.
+  const DONE_ALREADY = {
+    goalId: "goal_1",
+    ended: "none",
+    reason: "Nothing to do: DASH-145 is already Done",
+  };
+
+  it("a self-test that had nothing to do is kept, saying why", () => {
+    const { c, jobs } = setup();
+    const job = chainJob(jobs, { test: true, by: "you" });
+    c._nothingToHandOn(DONE_ALREADY);
+    const kept = jobs.get(job.id);
+    assert.ok(kept, "the self-test's job is kept");
+    assert.equal(kept.steps[0].status, "done");
+    assert.deepEqual(kept.steps[0].nothing, {
+      reason: "DASH-145 is already Done",
+    });
+    assert.ok(!c.broadcasts.some((b) => b.msg && b.msg.status === "deleted"));
+  });
+
+  it("a scheduled job about a work item is kept", () => {
+    const { c, jobs } = setup();
+    const job = chainJob(jobs, { item: { id: "DASH-145" } });
+    c._nothingToHandOn(DONE_ALREADY);
+    assert.ok(jobs.get(job.id));
+  });
+
+  it("a job you started is kept, even with no item", () => {
+    const { c, jobs } = setup();
+    const job = chainJob(jobs, { by: "you" });
+    c._nothingToHandOn({ goalId: "goal_1", reason: "No ticket to take" });
+    const kept = jobs.get(job.id);
+    assert.ok(kept);
+    assert.deepEqual(kept.steps[0].nothing, { reason: "No ticket to take" });
+  });
+
+  it("a split isn't nothing to do", () => {
+    const { c, jobs } = setup();
+    const job = chainJob(jobs, { leadId: "lead" });
+    c._nothingToHandOn({
+      goalId: "goal_1",
+      ended: "split",
+      reason: "Split into DASH-1, DASH-2",
+    });
+    assert.equal(jobs.get(job.id).steps[0].nothing, undefined);
+  });
+});
+
+describe("nothing to do, in the job tracker (DASH-179)", () => {
+  const { nothingToDo } = require("./jobTracker");
+
+  it("a done job whose last bot had nothing to do says so, with why", () => {
+    const jobs = createJobTracker({ store: memoryStore(), settleMs: 0 });
+    const job = jobs.startJob({ workspaceId: "ws", test: true });
+    jobs.startStep(job.id, { botId: TICKET.id, botName: TICKET.name });
+    jobs.endStep(job.id, {
+      botId: TICKET.id,
+      record: { status: "completed", output: "Done already." },
+      checking: { goalId: "g" },
+    });
+    jobs.checksMoved("g", "passed", "Nothing to do: DASH-145 is already Done", {
+      nothing: "DASH-145 is already Done",
+    });
+    const kept = { ...jobs.get(job.id), status: "done" };
+    assert.deepEqual(nothingToDo(kept), {
+      botName: "Ticket Bot",
+      reason: "DASH-145 is already Done",
+    });
+    // A failed one, or a step that handed on, isn't.
+    assert.equal(nothingToDo({ ...kept, status: "failed" }), null);
+    assert.equal(
+      nothingToDo({ ...kept, steps: [{ status: "done", botName: "A" }] }),
+      null,
+    );
+    assert.equal(nothingToDo(null), null);
+  });
+
+  it("a deleted job's logs go with it: onRemove", () => {
+    const removed = [];
+    const jobs = createJobTracker({
+      store: memoryStore(),
+      onRemove: (id) => removed.push(id),
+    });
+    const job = jobs.startJob({ workspaceId: "ws" });
+    assert.equal(jobs.remove(job.id), true);
+    assert.deepEqual(removed, [job.id]);
+    // Gone already: not again.
+    jobs.remove(job.id);
+    assert.deepEqual(removed, [job.id]);
   });
 });
