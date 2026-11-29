@@ -104,7 +104,7 @@ const USE_DEFAULT_PROVIDER = "default";
 const backendProviderOf = (ai) =>
   ai && ai.backend === "api" ? "anthropic" : "claude-code";
 
-function useDefaultOption(ai) {
+function defaultProviderOption(ai) {
   return {
     value: USE_DEFAULT_PROVIDER,
     label: `Default — ${
@@ -1183,7 +1183,7 @@ export const BotDetail = ({
                         value={provider}
                         onChange={setProvider}
                         options={[
-                          useDefaultOption(ai),
+                          defaultProviderOption(ai),
                           ...providerOptionsFrom(providers),
                         ]}
                       />
