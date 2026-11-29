@@ -521,3 +521,20 @@ describe("a lead follows its dashboard's name", () => {
     );
   });
 });
+
+describe("botController — the guide's run (DASH-201)", () => {
+  it("hands the widget tools the bot's run as the session", () => {
+    assert.match(
+      ctrl,
+      /_runSession\(botId\) \{\s*if \(!botId\) return null;\s*const started = this\._runner && this\._runner\.startedAt\(botId\);\s*return started \? `\$\{botId\}@\$\{started\}` : null;/,
+    );
+    assert.match(
+      ctrl,
+      /this\._widgetTools\.guide\(\{\s*\.\.\.rest,\s*session: this\._runSession\(botId\),/,
+    );
+    assert.match(
+      ctrl,
+      /this\._widgetTools\.build\(\{[^}]*session: this\._runSession\(botId\),/,
+    );
+  });
+});
