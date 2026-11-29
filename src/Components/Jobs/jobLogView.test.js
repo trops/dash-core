@@ -14,7 +14,10 @@ import {
   foldChecks,
   jobLogHead,
   jobLogRows,
+  latestLine,
   logText,
+  failedWhy,
+  stepOutcome,
   reviewLines,
   checkOutputs,
   stepLine,
@@ -632,5 +635,151 @@ describe("a self-test's skipped tool (DASH-177)", () => {
     expect(skipLine("Bash")).toBe(
       "Not run in a self-test: it would reach outside this computer",
     );
+  });
+});
+
+describe("a bot row's line (DASH-178)", () => {
+  const T = (s) => new Date(at(s)).toISOString();
+  const row = (step) =>
+    jobLogRows({ id: "j", status: "done", steps: [step] })[0];
+
+  it("a done step shows its handoff's summary when its answer was JSON", () => {
+    const step = {
+      id: "s1",
+      botName: "Ticket Bot",
+      status: "done",
+      startedAt: T(0),
+      endedAt: T(5),
+      summary:
+        "Status is To Do, so I'll move it to In Progress.\n\nSkipped the move.",
+      handoff: {
+        status: "ok",
+        summary: "Took DASH-141;\nleft it in To Do (self-test).",
+      },
+    };
+    expect(stepOutcome(step)).toBe(
+      "Took DASH-141; left it in To Do (self-test).",
+    );
+    expect(row(step).sub).toBe("Took DASH-141; left it in To Do (self-test).");
+  });
+
+  it("else the last thing it said, never its first line", () => {
+    const step = {
+      id: "s2",
+      botName: "Triage",
+      status: "done",
+      summary:
+        "I've found the cause. Next I'll post the plan comment…\n\n## Done\n\n- Posted the **plan** on `DASH-141`.",
+    };
+    expect(row(step).sub).toBe("Posted the plan on DASH-141.");
+  });
+
+  it("an old step's summary with its handoff JSON in it: the JSON's summary", () => {
+    const step = {
+      id: "s3",
+      status: "done",
+      summary:
+        'Looking.\n\n```json\n{"status":"ok","summary":"Made the worktree"}\n```',
+    };
+    expect(stepOutcome(step)).toBe("Made the worktree");
+  });
+
+  it("one line, shortened", () => {
+    const long = "word ".repeat(60).trim();
+    const out = stepOutcome({ status: "done", handoff: { summary: long } });
+    expect(out.length).toBeLessThanOrEqual(80);
+    expect(out.endsWith("…")).toBe(true);
+    expect(out).not.toMatch(/\n/);
+  });
+
+  it("a check's words on a passed step never become its line", () => {
+    const step = {
+      id: "s4",
+      botName: "Workspace Bot",
+      status: "done",
+      summary: "Made the worktree at ../repo-DASH-141.",
+      checksSaid: "Exists (exit 0); remove it.",
+    };
+    expect(row(step).sub).toBe("Made the worktree at ../repo-DASH-141.");
+  });
+
+  it("a failed step shows where and why", () => {
+    const failed = {
+      id: "s5",
+      botName: "Coder",
+      status: "failed",
+      summary: "It failed.",
+      failed: "Tests fail: 3 failing in jobLogView.test.js",
+    };
+    expect(row(failed).sub).toBe(
+      "· failed: Tests fail: 3 failing in jobLogView.test.js",
+    );
+    expect(
+      failedWhy({
+        status: "failed",
+        refusal: { what: "git push", why: "not allowed" },
+      }),
+    ).toBe("Refused: git push · not allowed");
+    expect(
+      failedWhy({ status: "failed", problems: [{ message: "No token" }] }),
+    ).toBe("No token");
+    expect(failedWhy({ status: "failed", summary: "Timed out\nmore" })).toBe(
+      "Timed out",
+    );
+    const long = { ...failed, failed: "x ".repeat(80).trim() };
+    expect(row(long).note).toBe(long.failed);
+  });
+
+  it("a running step shows its newest line, live, never a check's output", () => {
+    const lines = feedLines([
+      { type: "start", n: 1, at: at(0), who: "Coder", told: "Fix it" },
+      { type: "text", n: 2, at: at(1), who: "Coder", text: "Looking first." },
+      {
+        type: "tool",
+        n: 3,
+        at: at(2),
+        id: "t1",
+        name: "Read",
+        input: { file_path: "/a/b.js" },
+      },
+      { type: "result", n: 4, at: at(3), id: "t1", output: "x" },
+      {
+        type: "text",
+        n: 5,
+        at: at(4),
+        who: "Coder",
+        text: "Found it.\n\nNow editing b.js.",
+      },
+      { type: "check", n: 6, at: at(5), checkId: "c1", name: "Lint" },
+      {
+        type: "check-output",
+        n: 7,
+        at: at(6),
+        checkId: "c1",
+        text: "Exists (exit 0); remove it.",
+      },
+      {
+        type: "check-end",
+        n: 8,
+        at: at(7),
+        checkId: "c1",
+        pass: true,
+        ms: 1000,
+      },
+    ]);
+    expect(latestLine(lines)).toBe("Now editing b.js.");
+    // Something running: that.
+    const going = feedLines([
+      {
+        type: "tool",
+        n: 1,
+        at: at(0),
+        id: "t1",
+        name: "Bash",
+        input: { command: "npm test" },
+      },
+    ]);
+    expect(latestLine(going)).toBe("running npm test");
+    expect(latestLine([])).toBe("");
   });
 });

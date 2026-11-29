@@ -120,6 +120,22 @@ describe("a job through the lead", () => {
     assert.equal(t.get(job.id).status, "done");
   });
 
+  it("a check's words on passing never replace what the bot said (DASH-178)", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "Ticket" });
+    t.startStep(job.id, { botId: "ws", botName: "Workspace Bot" });
+    t.endStep(job.id, {
+      botId: "ws",
+      record: done("Made the worktree at ../repo-DASH-1."),
+      checking: { goalId: "goal_ws" },
+    });
+    t.checksMoved("goal_ws", "passed", "Exists (exit 0); remove it.");
+    const step = t.get(job.id).steps[0];
+    assert.equal(step.status, "done");
+    assert.equal(step.summary, "Made the worktree at ../repo-DASH-1.");
+    assert.equal(step.checksSaid, "Exists (exit 0); remove it.");
+  });
+
   it("a step that passed its checks stays done when the reviewer's run ends after", () => {
     const t = make();
     const job = t.startJob({ leadId: null, title: "Ticket" });

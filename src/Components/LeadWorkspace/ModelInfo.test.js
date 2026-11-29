@@ -14,6 +14,15 @@ import {
   stepRun,
 } from "./ModelInfo";
 import { HandoffStep } from "./HandoffStep";
+import { BuildStepLine } from "./BuildViews";
+
+// BuildViews pulls in the app's registry and Settings: not what's tested.
+jest.mock("../../ComponentManager", () => ({
+  ComponentManager: { componentMap: () => ({}), config: () => null },
+}));
+jest.mock("../Settings/sections/ProvidersSection", () => ({
+  ProvidersSection: () => null,
+}));
 
 const TEAM = [
   {
@@ -130,6 +139,38 @@ describe("which model ran it", () => {
     expect(screen.getByTestId("model-ran-on")).toHaveTextContent(
       "Your choice for Create · Planner in Settings › AI",
     );
+  });
+
+  test("a build step's whole line opens which model ran it (DASH-178)", () => {
+    const onLink = jest.fn();
+    render(
+      withInfo(
+        <BuildStepLine
+          step={{
+            label: "Builder built 2 widgets",
+            status: "done",
+            link: "check",
+            run: {
+              model: "claude-opus-5-5",
+              style: "thorough",
+              role: "builder",
+            },
+          }}
+          onLink={onLink}
+        />,
+      ),
+    );
+    const line = screen.getByTestId("workspace-build-step");
+    expect(line).toHaveAttribute("role", "button");
+    expect(line).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByText("Builder built 2 widgets"));
+    expect(screen.getByTestId("model-ran-on")).toBeInTheDocument();
+    // Its link is its own: the line doesn't fold.
+    fireEvent.click(screen.getByText("See the check"));
+    expect(onLink).toHaveBeenCalled();
+    expect(line).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(line, { key: " " });
+    expect(screen.queryByTestId("model-ran-on")).toBeNull();
   });
 
   test("Who works on this: each role, its model, whose choice — and the lead", () => {

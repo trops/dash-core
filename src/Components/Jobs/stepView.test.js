@@ -34,7 +34,7 @@ async function openSteps(root) {
   const rows = await within(root).findAllByTestId("job-step");
   for (const row of rows) {
     const b = row.querySelector(
-      ':scope > div > div > button[aria-expanded="false"]',
+      ':scope > [data-testid="build-log-row-head"][aria-expanded="false"]',
     );
     if (b) fireEvent.click(b);
   }

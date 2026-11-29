@@ -28,7 +28,7 @@ import { TextLink } from "./WidgetWizard/TextLink";
 import { AnswerPart, WizardAnswer } from "./WidgetWizard/WizardAnswer";
 import { usePlanBuild } from "./usePlanBuild";
 import { BotTestOutput } from "./BotTestOutput";
-import { BuildLogRow } from "./BuildLogRows";
+import { BuildLogRow, useRowToggle } from "./BuildLogRows";
 import {
   buildChat,
   buildLogHead,
@@ -129,7 +129,7 @@ export const BuildWalk = ({ wp, onReady, onCancel }) => {
 };
 
 /** A quiet line in the chat for the build ("Builder is building 2 widgets"). */
-const BuildStepLine = ({ step, onLink = null }) => {
+export const BuildStepLine = ({ step, onLink = null }) => {
   const { muted, strong, hairline } = useConfigTokens();
   // Which model ran it (withRuns): a role's run opens to its details.
   const [open, setOpen] = useState(false);
@@ -143,11 +143,14 @@ const BuildStepLine = ({ step, onLink = null }) => {
         : step.status === "stopped"
           ? "circle-stop"
           : "check";
+  // The whole line opens it (DASH-178), not only its chevron.
+  const toggle = useRowToggle(canOpen ? () => setOpen((v) => !v) : null, open);
   return (
     <div className="flex flex-col gap-2">
       <div
-        className={`flex flex-row items-center gap-2 text-sm ${muted}`}
+        className={`flex flex-row items-center gap-2 text-sm rounded-md ${muted} ${toggle.hoverClass}`}
         data-testid="workspace-build-step"
+        {...toggle.props}
       >
         <FontAwesomeIcon
           icon={icon}
@@ -156,18 +159,15 @@ const BuildStepLine = ({ step, onLink = null }) => {
         <span className={`font-medium ${strong}`}>{step.label}</span>
         <ModelTag run={run} />
         {canOpen ? (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-label={open ? "Hide which model ran it" : "Which model ran it"}
+          <span
             className={muted}
+            title={open ? "Hide which model ran it" : "Which model ran it"}
           >
             <FontAwesomeIcon
               icon={open ? "chevron-down" : "chevron-right"}
               className="h-2.5 w-2.5"
             />
-          </button>
+          </span>
         ) : null}
         {step.link === "check" && onLink ? (
           <TextLink title="See the check" onClick={onLink} />

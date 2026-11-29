@@ -24,9 +24,9 @@ import { ActivityFeed, CheckList } from "./JobLog";
 import {
   compactRows,
   feedLines,
-  feedNow,
   jobLogRows,
-  stepLine,
+  latestLine,
+  stepOutcome,
   tryLine,
 } from "./jobLogView";
 import { earlierRunsLabel, whyText } from "./jobText";
@@ -127,6 +127,13 @@ const StepBody = ({
         />
       ) : null}
       {prose ? <SaidLine step={step} prose={prose} /> : null}
+      {step.checksSaid ? (
+        // What its checks said when they passed it (DASH-178): theirs,
+        // apart from what the bot said.
+        <span className={`text-xs ${muted}`} data-testid="job-step-checks-said">
+          {`Its checks: ${step.checksSaid}`}
+        </span>
+      ) : null}
       {job.test ? <StepSkips job={job} step={step} /> : null}
       {card ? <HandoffCard card={card} /> : null}
       {handoffCut ? (
@@ -211,7 +218,7 @@ const StepBody = ({
 /** "✓ Its work · <what it said> · See its activity" while its checks run. */
 const WorkLine = ({ step, open, onToggle }) => {
   const { strong, tone, hairline } = useLogTones();
-  const first = stepLine(step, 120);
+  const first = stepOutcome(step, 120);
   return (
     <div
       className={`flex flex-row items-center gap-2 text-xs rounded-md border px-2 py-1.5 ${hairline}`}
@@ -275,22 +282,17 @@ const JobLogStep = ({
   const body = forced || opened;
   const { events, cut } = useStepLog(job.id, step.id, { skip: !body });
   const lines = going ? feedLines(events) : null;
-  const doing = lines ? feedNow(lines) : "";
+  // Running: its newest line, live (DASH-178); never a check's output.
+  const doing = lines ? latestLine(lines) : "";
   const shown = {
     ...row,
     sub:
-      step.status === "running" && doing
+      going && doing
         ? `· ${doing}`
-        : step.status === "checking" && doing
-          ? `· ${doing}`
-          : // Opened, what it said is below: not twice.
-            opened && step.status === "done"
-            ? ""
-            : row.sub,
-    note:
-      step.status === "failed"
-        ? String(step.failed || "").trim() || row.note
-        : row.note,
+        : // Opened, what it said is below: not twice.
+          opened && step.status === "done"
+          ? ""
+          : row.sub,
   };
   return (
     <BuildLogRow

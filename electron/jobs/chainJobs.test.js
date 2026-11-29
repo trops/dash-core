@@ -167,8 +167,11 @@ describe("_nothingToHandOn — no empty jobs (DASH-65 + DASH-70)", () => {
     const kept = jobs.get(job.id);
     assert.ok(kept);
     assert.equal(kept.steps[0].status, "done");
+    // Its checks' words are kept apart (DASH-178): its summary stays
+    // what the bot said.
+    assert.equal(kept.steps[0].summary, "No ticket.");
     assert.match(
-      kept.steps[0].summary,
+      kept.steps[0].checksSaid,
       /Nothing to hand on: No ticket to take/,
     );
   });
