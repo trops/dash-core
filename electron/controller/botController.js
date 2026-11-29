@@ -8874,6 +8874,16 @@ const botController = {
     this._buildNotes.set(botId, list.slice(-10));
   },
 
+  /**
+   * A bot's run in progress as a key ("<botId>@<started at>"), or null — what
+   * the widget tools hold a build to having read the guide in (DASH-201).
+   */
+  _runSession(botId) {
+    if (!botId) return null;
+    const started = this._runner && this._runner.startedAt(botId);
+    return started ? `${botId}@${started}` : null;
+  },
+
   /** The build_widget results noted for a bot, cleared. */
   _takeBuilds(botId) {
     if (!this._buildNotes) return [];
@@ -8965,20 +8975,26 @@ const botController = {
         ? {
             // With the user's providers' live tools — what each takes,
             // and a file provider's folders — so calls are written right.
-            widgetGuide: async (req) =>
-              this._widgetTools.guide({
-                ...req,
-                live: await this._liveToolsFor((req && req.providers) || [], {
+            // The run it's read in is its session (DASH-201): the host's
+            // build_widget refuses a run that hasn't read the guide.
+            widgetGuide: async (req) => {
+              const { botId, ...rest } = req || {};
+              return this._widgetTools.guide({
+                ...rest,
+                session: this._runSession(botId),
+                live: await this._liveToolsFor(rest.providers || [], {
                   folders: true,
                 }).catch(() => ({})),
-              }),
+              });
+            },
             // During a change (Phase 3) the build is held to its widget.
             buildWidget: async (req) => {
-              const { role, ...rest } = req || {};
+              const { role, botId, ...rest } = req || {};
               const res = await this._widgetTools.build({
                 ...rest,
                 provider: this._providerPick(req.provider),
                 edit: this._editRun || null,
+                session: this._runSession(botId),
               });
               // While a plan's Builder builds a widget chosen step by
               // step: what doesn't match the user's choices yet, as advice

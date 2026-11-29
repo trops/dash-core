@@ -179,6 +179,56 @@ describe("widget_guide", () => {
   });
 });
 
+describe("widget_guide — components and the caller (DASH-201)", () => {
+  it("passes the components asked for and the caller's bot", async () => {
+    let seen = null;
+    await handleRoleTool(
+      deps({
+        widgetGuide: async (req) => {
+          seen = req;
+          return { rules: "# Rules", tools: {} };
+        },
+      }),
+      as("builder"),
+      "widget_guide",
+      { providers: ["jira"], components: ["Tag", "AlertBanner"] },
+    );
+    assert.deepEqual(seen, {
+      providers: ["jira"],
+      components: ["Tag", "AlertBanner"],
+      botId: "b_builder",
+    });
+  });
+
+  it("offers components in its schema", () => {
+    const tool = roleToolsFor("builder").find((t) => t.name === "widget_guide");
+    assert.equal(tool.inputSchema.properties.components.type, "array");
+    assert.match(tool.description, /build_widget refuses until this run has/);
+  });
+
+  it("build_widget passes the caller's bot, and hands back a refusal", async () => {
+    let seen = null;
+    const r = await handleRoleTool(
+      deps({
+        buildWidget: async (req) => {
+          seen = req;
+          return {
+            success: false,
+            needsGuide: true,
+            error: "Read widget_guide first — this build hasn't yet.",
+          };
+        },
+      }),
+      as("builder"),
+      "build_widget",
+      { name: "Hello", componentCode: "c", configCode: "k" },
+    );
+    assert.equal(seen.botId, "b_builder");
+    assert.equal(r.isError, true);
+    assert.match(r.text, /Read widget_guide first/);
+  });
+});
+
 describe("widget_guide — no rules", () => {
   it("refuses to let the Builder go on without the rules", async () => {
     const r = await handleRoleTool(

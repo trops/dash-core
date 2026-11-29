@@ -106,7 +106,7 @@ const TOOL_DEFS = {
   widget_guide: {
     name: "widget_guide",
     description:
-      "The rules for writing a Dash widget (components, config, providers, layout), plus the tool names each provider type offers. Read it before writing a widget.",
+      "The short guide to writing a Dash widget: the rules, the exact props of the dash-react components you name, the closest example widget, and the tool names each provider type offers. Read it before writing or changing a widget — build_widget refuses until this run has.",
     inputSchema: {
       type: "object",
       properties: {
@@ -115,6 +115,12 @@ const TOOL_DEFS = {
           items: { type: "string" },
           description:
             'Provider types the widget uses, e.g. ["gmail"], to get their tool names.',
+        },
+        components: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            'The dash-react components the widget uses, e.g. ["Panel", "ListRow", "Tag", "AlertBanner"], to get exactly their props.',
         },
       },
     },
@@ -803,9 +809,11 @@ function describeCheck(res, compareConfigs) {
  *   providerTools(): [{ name, type, running, tools: (string|{name,
  *     annotations})[] | null }]
  *   askRole({ callerId, role, request }): Promise<{ text, isError }>
- *   widgetGuide({ providers }) / buildWidget({ … }) / checkWidget({ name }):
- *     the host's widget hooks (dash-electron teamWidgetTools.cjs); absent →
- *     the tools say building isn't available
+ *   widgetGuide({ providers, components, botId }) / buildWidget({ …,
+ *     botId }) / checkWidget({ name }): the host's widget hooks
+ *     (dash-electron teamWidgetTools.cjs); absent → the tools say building
+ *     isn't available. botId: the caller, so the host can hold a build to
+ *     its run having read the guide (DASH-201)
  *   compareConfigs(old, new): configDiff.compareConfigs
  *   listDashboards(): [{ id, name, bots: [name], pages?: [name], theme? }]
  *   listThemes(): [name | { name, colors, by, usedBy }] — the user's
@@ -955,7 +963,17 @@ async function handleRoleTool(deps, ctx, toolName, args = {}) {
       case "widget_guide": {
         if (!deps.widgetGuide) return fail(NO_BUILDING);
         const types = Array.isArray(a.providers) ? a.providers.map(String) : [];
-        const g = (await deps.widgetGuide({ providers: types })) || {};
+        const components = Array.isArray(a.components)
+          ? a.components.map(String)
+          : [];
+        // The caller, so the host knows this run read the guide (DASH-201:
+        // build_widget refuses until it has).
+        const g =
+          (await deps.widgetGuide({
+            providers: types,
+            components,
+            botId: ctx.botId,
+          })) || {};
         // No rules → no building: a widget written from memory gets the
         // config format wrong (settings instead of userConfig).
         if (!g.rules) {
@@ -1005,6 +1023,7 @@ async function handleRoleTool(deps, ctx, toolName, args = {}) {
           provider: a.provider || null,
           update: !!a.update,
           role,
+          botId: ctx.botId,
         });
         if (!res || !res.success) {
           const problems =
