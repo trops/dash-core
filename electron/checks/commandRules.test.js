@@ -206,3 +206,29 @@ describe("quoted text (DASH-140)", () => {
     assert.equal(blockedBy('git commit -m "x"; rm -rf /').label, "rm -rf");
   });
 });
+
+// DASH-115: what it can't see into is named, so a strict bot's refusal
+// says the real reason.
+describe("commandDecision — what a command has that can't be checked", () => {
+  const lists = { allowed: ["git status", "echo"] };
+  const cases = [
+    ["git status\ngit status", /new line/],
+    ["echo $(whoami)", /\$\(…\)/],
+    ["echo `whoami`", /backticks/],
+    ["echo hi > out.txt", /`<` or `>`/],
+    ["git status < in.txt", /`<` or `>`/],
+    ["echo ${HOME}", /\$\{…\}/],
+    ["git status &", /background/],
+  ];
+  for (const [command, re] of cases) {
+    it(JSON.stringify(command), () => {
+      const d = commandDecision(command, lists);
+      assert.equal(d.decision, "ask");
+      assert.match(d.opaque, re);
+    });
+  }
+  it("a plain command, or quoted text, has none", () => {
+    assert.equal(commandDecision("git status", lists).opaque, undefined);
+    assert.equal(commandDecision("echo 'a > b'", lists).decision, "allowed");
+  });
+});

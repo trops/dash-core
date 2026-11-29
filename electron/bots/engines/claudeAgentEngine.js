@@ -194,12 +194,12 @@ function _makeCanUseTool(runCtx) {
   const fence = makeFence(ctx);
   const outsideMessage = (what) =>
     `Not allowed: ${what} is outside this bot's folders (${fence.label}). ` +
-    "Work only in those folders, or stop and say what you need from the user.";
+    "Work only in those folders. Carry on without it, or say in your answer what you couldn't do.";
   // A refusal its setup made (DASH-115): the runner records it, and says
   // what the bot is told (it ends the run failed, or in a self-test, lets
   // it carry on).
   const refuse = (info, message) => {
-    let said = message;
+    let said = denyText(message);
     if (typeof ctx.onRefused === "function") {
       try {
         const r = ctx.onRefused(info);
@@ -214,7 +214,7 @@ function _makeCanUseTool(runCtx) {
     toolName === "Bash" && input && typeof input.command === "string"
       ? input.command
       : null;
-  return async function canUseTool(toolName, input) {
+  const decide = async function decideTool(toolName, input) {
     if (ctx.signal && ctx.signal.aborted) {
       return { behavior: "deny", message: "run aborted" };
     }
@@ -380,7 +380,7 @@ function _makeCanUseTool(runCtx) {
             ...(d.always ? { label: d.always } : {}),
             ...(d.rule ? { rule: d.rule } : {}),
           },
-          `Not run: ${d.reason}. Do it another way, or stop and say what you need from the user.`,
+          `Not run: ${d.reason}. Carry on without it, or say in your answer what you couldn't do.`,
         );
       }
       // A command that reaches outside the bot's folders: refused under
@@ -395,6 +395,19 @@ function _makeCanUseTool(runCtx) {
         );
       }
       if (ctx.strict && d.decision !== "allowed") {
+        // A new line, $(…), backticks or < > (DASH-115): said, not "not
+        // allowed" — the same command on one plain line may well run.
+        if (d.opaque) {
+          return refuse(
+            {
+              reason: "opaque",
+              command: input.command,
+              detail: d.opaque,
+              strict: true,
+            },
+            `Not run: it has ${d.opaque}, which a strict bot never runs. Nothing ran. Run it as plain one-line commands, one per call.`,
+          );
+        }
         return refuse(
           { reason: "not-allowed", command: input.command, strict: true },
           "Not run: this strict bot may only run its allowed commands.",
@@ -479,6 +492,37 @@ function _makeCanUseTool(runCtx) {
           message: (decision && decision.reason) || "approval denied",
         };
   };
+  // Every refusal reaches the bot as Dash's own words and never interrupts
+  // the run (DASH-115): a deny with an empty message, or one that
+  // interrupts, comes back from Claude Code as its generic "The user
+  // doesn't want to proceed … STOP … wait for the user" — on an unattended
+  // run nobody is there, and the bot stops.
+  return async function canUseTool(toolName, input) {
+    const out = await decide(toolName, input);
+    if (!out || out.behavior !== "deny") return out;
+    const m = typeof out.message === "string" ? out.message.trim() : "";
+    return {
+      behavior: "deny",
+      message: m || denyText(""),
+      interrupt: false,
+    };
+  };
+}
+
+/**
+ * A refusal's words for the bot (DASH-115): Dash's reason and a way on,
+ * never empty. The runner's own words (onRefused) replace these.
+ */
+function denyText(message) {
+  const m = typeof message === "string" ? message.trim() : "";
+  const said = m || "Dash refused it";
+  return /^(Refused by Dash|Skipped in a test)/.test(said)
+    ? said
+    : `Refused by Dash: ${said}${/[.!?)]$/.test(said) ? "" : "."}${
+        /carry on/i.test(said)
+          ? ""
+          : " Carry on without it, or say in your answer what you couldn't do."
+      }`;
 }
 
 async function _runAgent(ctx, stream) {
@@ -770,3 +814,4 @@ module.exports.__setQueryForTest = __setQueryForTest;
 module.exports.__setCliResolverForTest = __setCliResolverForTest;
 module.exports.usableCliPath = usableCliPath;
 module.exports.READ_ONLY_BUILTINS = READ_ONLY_BUILTINS;
+module.exports.denyText = denyText;

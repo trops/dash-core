@@ -1545,6 +1545,53 @@ describe("claudeAgentEngine — strict (DASH-116)", () => {
     assert.equal(seen[0].rule, "git push");
   });
 
+  // DASH-115: a multi-line command says why it can't run.
+  it("a multi-line or $(…) command is refused with its real reason", async () => {
+    const seen = [];
+    const can = await hook(strictCtx(seen, { strict: true }));
+    const r = await can("Bash", { command: "git status\nnpm test" });
+    assert.equal(r.behavior, "deny");
+    assert.equal(r.interrupt, false);
+    assert.match(r.message, /a new line/);
+    assert.doesNotMatch(r.message, /only run its allowed commands/);
+    assert.equal(seen[0].reason, "opaque");
+    assert.match(seen[0].detail, /new line/);
+    await can("Bash", { command: "echo $(git status)" });
+    assert.match(seen[1].detail, /\$\(…\)/);
+  });
+
+  // DASH-115: every deny is Dash's own words and never interrupts — the
+  // SDK's generic "STOP … wait for the user" can't reach the bot.
+  it("every deny carries Dash's words and interrupt: false", async () => {
+    const seen = [];
+    const can = await hook(strictCtx(seen, { strict: true }));
+    for (const [tool, input] of [
+      ["Bash", { command: "git push origin x" }],
+      ["Bash", { command: "git status && npm test" }],
+      ["Bash", { command: "cat /etc/hosts" }],
+      ["Read", { file_path: "/etc/hosts" }],
+      ["Agent", {}],
+    ]) {
+      const r = await can(tool, input);
+      assert.equal(r.behavior, "deny", tool);
+      assert.equal(r.interrupt, false, tool);
+      assert.ok(r.message && r.message.trim(), tool);
+      assert.match(r.message, /^Refused by Dash: /, tool);
+      assert.doesNotMatch(r.message, /wait for the user|stop and say/i, tool);
+    }
+  });
+
+  it("a deny with no words gets Dash's", () => {
+    assert.equal(
+      claudeAgentEngine.denyText(""),
+      "Refused by Dash: Dash refused it. Carry on without it, or say in your answer what you couldn't do.",
+    );
+    assert.equal(
+      claudeAgentEngine.denyText("Skipped in a test: x"),
+      "Skipped in a test: x",
+    );
+  });
+
   it("a bot that isn't strict behaves as before", async () => {
     const seen = [];
     const can = await hook(strictCtx(seen));

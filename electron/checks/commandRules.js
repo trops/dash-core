@@ -166,6 +166,24 @@ function blockedBy(command) {
 // What the split can't see into: never allowed without asking.
 const OPAQUE = /(^|[^&])&([^&]|$)|\n|\$\(|`|[<>]|\$\{/;
 
+// Which of those a command has, in words (DASH-115): the real reason a
+// strict bot can't run it, never just "not allowed".
+const OPAQUE_KINDS = [
+  [/\n/, "a new line (more than one line)"],
+  [/\$\(/, "a `$(…)` substitution"],
+  [/`/, "backticks"],
+  [/[<>]/, "a `<` or `>` redirection"],
+  [/\$\{/, "a `${…}` expansion"],
+  [/(^|[^&])&([^&]|$)/, "a background `&`"],
+];
+
+/** What a command (quoted text masked) has that can't be seen into, or null. */
+function opaqueKind(maskedCommand) {
+  const s = String(maskedCommand || "");
+  for (const [re, label] of OPAQUE_KINDS) if (re.test(s)) return label;
+  return null;
+}
+
 // A strict bot's basics (DASH-140): steps that only look around, allowed
 // with its own list. Paths stay fenced: the folder fence still refuses an
 // absolute or home path outside its folders, and a ".." here is refused.
@@ -207,7 +225,8 @@ function isBasic(part) {
  *   cd, ls, head… and quiet redirects pass with its allowed list, and a
  *   chained command (&&, ||, ;, |) comes back { decision: "ask", chained }
  * @returns {{ decision: "blocked"|"allowed"|"ask", reason?: string,
- *            always?: string, rule?: string }}
+ *            always?: string, rule?: string, opaque?: string }}
+ *   opaque: on an ask, what it has that can't be seen into ("a new line")
  */
 function commandDecision(command, lists = {}, opts = {}) {
   const basics = !!(opts && opts.basics);
@@ -241,8 +260,11 @@ function commandDecision(command, lists = {}, opts = {}) {
     .filter(Boolean);
   const seen = basics ? withoutQuiet(c).trim() : c;
   const seenParts = basics ? partsOf(seen) : parts;
-  if (!allowed.length || !seenParts.length || OPAQUE.test(masked(seen)))
-    return { decision: "ask" };
+  if (!allowed.length || !seenParts.length) return { decision: "ask" };
+  // Something it can't see into: asks, and says which (DASH-115).
+  if (OPAQUE.test(masked(seen))) {
+    return { decision: "ask", opaque: opaqueKind(masked(seen)) };
+  }
   // A strict bot runs one command per call (DASH-140): each step is seen
   // and checked on its own.
   if (basics && seenParts.length > 1) return { decision: "ask", chained: true };
@@ -263,4 +285,11 @@ function commandDecision(command, lists = {}, opts = {}) {
   return all ? { decision: "allowed" } : { decision: "ask" };
 }
 
-module.exports = { BASICS, blockedBy, commandDecision, masked, partsOf };
+module.exports = {
+  BASICS,
+  blockedBy,
+  commandDecision,
+  masked,
+  opaqueKind,
+  partsOf,
+};

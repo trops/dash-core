@@ -33,7 +33,12 @@ const {
 
 // Chained commands a strict bot may be told to split before its run fails.
 const MAX_CHAINED = 3;
-const { makeRefusal, keepRefusal, refusalAsked } = require("./refusals");
+const {
+  makeRefusal,
+  botMessage,
+  keepRefusal,
+  refusalAsked,
+} = require("./refusals");
 const { readHandoff } = require("./botHandoff");
 const { isStrict, capabilitiesBlock } = require("./strictMode");
 
@@ -479,8 +484,9 @@ class BotRunner {
     this._active.set(botId, controller);
 
     // What its setup refused in this run (DASH-115): the exact command or
-    // tool, why, and the fix. A refusal ends the run failed with that
-    // reason — a bot never asks the user to grant it something. A
+    // tool, why, and the fix, kept on the run and the job. The bot is told
+    // Dash's reason and carries on; it never asks the user to grant it
+    // something (a handoff that does fails the run with the reason). A
     // self-test's own block (DASH-109) is expected: it's listed with what
     // the test skipped, and the bot carries on.
     const refusals = [];
@@ -488,7 +494,7 @@ class BotRunner {
       stored && stored.commands && Array.isArray(stored.commands.blocked)
         ? stored.commands.blocked
         : [];
-    // A strict bot's refusals fail its run too (DASH-116).
+    // A strict bot's handoff is checked for them too (DASH-116).
     const failOnRefusal = !!opts.failOnRefusal || this._isStrict(bot);
     let chained = 0;
     const onRefused = (info) => {
@@ -527,14 +533,13 @@ class BotRunner {
           };
         }
       }
-      // Only a job's run on a team with the standard handoff fails on it
-      // (opts.failOnRefusal): any other run is told no, as before, and the
-      // refusal is still kept on it.
-      if (!failOnRefusal) return null;
-      if (!controller.signal.aborted) {
-        controller.abort({ fail: r.message, code: "REFUSED" });
-      }
-      return { message: r.message };
+      // The bot is told Dash's reason and a way on, and the run goes on
+      // (DASH-115): never interrupted — an interrupted tool call comes back
+      // from the engine as "STOP … wait for the user", and on an unattended
+      // run nobody is there. The refusal stays on the run and the job (the
+      // user's fix is there); a handoff that asks about it still fails the
+      // run (below).
+      return { message: botMessage(r, info && info.reason) };
     };
     this._startedAt.set(botId, startedAt);
 
@@ -688,9 +693,13 @@ class BotRunner {
       const executeTool = async (toolName, input) => {
         const serverName = resolveServer(toolName);
         if (!serverName) {
-          onRefused({ reason: "provider-missing", tool: toolName });
+          const told = onRefused({
+            reason: "provider-missing",
+            tool: toolName,
+          });
           return {
-            text: `No MCP server for tool "${toolName}".`,
+            text:
+              (told && told.message) || `No MCP server for tool "${toolName}".`,
             isError: true,
           };
         }
@@ -711,8 +720,13 @@ class BotRunner {
         // A tool outside its provider tools (DASH-115): refused, recorded.
         if (called && called.refused && typeof called.refused === "object") {
           const { refused, ...rest } = called;
-          onRefused({ ...refused, tool: refused.tool || toolName, input });
-          return rest;
+          const told = onRefused({
+            ...refused,
+            tool: refused.tool || toolName,
+            input,
+          });
+          // What the bot reads: Dash's reason and a way on.
+          return told && told.message ? { ...rest, text: told.message } : rest;
         }
         return called;
       };
