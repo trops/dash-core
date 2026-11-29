@@ -26,6 +26,15 @@ For project setup and quick start, see the [README](../README.md).
 | [Client Cache](CLIENT_CACHE.md)                                   | SDK client caching, factory registration, credential resolution          |
 | [Widget Provider Configuration](WIDGET_PROVIDER_CONFIGURATION.md) | Configuring provider requirements in `.dash.js` files                    |
 
+## Bots, Checks and Jobs
+
+| Document                                                        | Description                                                                                                 |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [User Guide](BOTS_AND_JOBS.md)                                  | Teams, bot permissions, checks and their kinds, the Repos table, jobs, the Jobs panel, self-tests           |
+| [Developer Guide](BOTS_DEVELOPER.md)                            | Job tracker, store and logs, the check runner, open-check closing, MCP job fields, adding a check, releases |
+| [Repo checks](../.dash/checks/README.md)                        | This repo's own checks (`setup`, `validate`, `ci-test-list`)                                                |
+| [@trops/dash-check](https://github.com/trops/dash-check#readme) | The check library: every helper with its params                                                             |
+
 ## Testing
 
 | Document              | Description                                                               |
@@ -39,6 +48,8 @@ For project setup and quick start, see the [README](../README.md).
 | Document                                                                                | Description                                                               |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | [Requirements README](requirements/README.md)                                           | PRD system overview, when to create PRDs, testing workflows               |
+| [Bot Checks](requirements/prd/bot-checks.md)                                            | A bot's own checks — In Progress                                          |
+| [Live Job View](requirements/prd/live-job-view.md)                                      | The job as a build log, step logs, the Jobs panel — Implemented           |
 | [CommandPalette Navigation](requirements/prd/command-palette-navigation.md)             | Navbar, Cmd+K palette, tab bar, EmptyState — Phase 1 + 1.1 Complete       |
 | [LayoutBuilder Hybrid](requirements/prd/layout-builder-hybrid.md)                       | Notion-style inline widget addition — Phase 1 Complete                    |
 | [Dashboard Marketplace](requirements/prd/dashboard-marketplace.md)                      | Browse, install, share dashboard configurations — Implemented             |

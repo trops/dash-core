@@ -167,7 +167,7 @@ downstream consequences. The mandatory order is:
 5. Only then update dash-electron to consume the new version.
 6. Run `npm run ci` in dash-electron to confirm end-to-end compatibility before releasing anything.
 7. Never modify dash-electron to work around a missing dash-core change — fix it at the source.
-8. Read `.claude/skills/cross-repo-dev/SKILL.md` before starting any cross-repo task.
+8. Read dash-electron's `.claude/skills/cross-repo-dev/SKILL.md` before starting any cross-repo task.
 
 **Never release dash-core without verifying dash-electron still builds and runs against it.**
 
@@ -205,6 +205,39 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"; // duplicates 
 **Before building any new UI component, check whether @trops/dash-react already provides it.**
 If dash-react is missing something that dash-core needs, the correct fix is to add it to
 dash-react first (cross-repo task), not to build a local substitute in dash-core.
+
+---
+
+## Architecture: bots, checks and jobs
+
+- `electron/bots/` runs bots (`BotRunner`, `botChecks.js`, `checkJobs.js`, `selfTest.js`, `strictMode.js`).
+- `electron/jobs/` records each chain of work as a job: `jobTracker.js` (steps, statuses, `#N`
+  numbers, tries), `jobStore.js` (`<userData>/jobs/<jobId>.json`, `numbers.json`), `jobLog.js`
+  (`<userData>/jobs/logs/<jobId>/<stepId>.jsonl`), `rerunJob.js`, `openChecks.js`.
+- `electron/checks/` runs checks: `checkRunner.js` and `kinds/`; `dashCheck.js` hosts
+  `@trops/dash-check` (helpers, recipes); `FACTORY_HELPERS` in `kinds/helper.js` (and
+  `src/Components/Bots/checksView.js`) is what Bots › Checks offers.
+- `electron/mcp/` has the MCP tools and the guides an AI reads (`botsGuide.js`, `checksGuide.js`;
+  `skills/dash-check-authoring/SKILL.md` must match `checksGuide.js`).
+- `src/Components/Jobs/` is the job UI (JobsPage, JobsRailPanel on the app's right rail,
+  JobBuildLog, JobLog); `src/Components/LeadWorkspace/BuildLogRows.js` holds the Build log's rows.
+
+Read [docs/BOTS_DEVELOPER.md](docs/BOTS_DEVELOPER.md) (and each module's header comment) before
+changing them; [docs/BOTS_AND_JOBS.md](docs/BOTS_AND_JOBS.md) is what the user sees. Change those
+docs in the same PR when the behaviour they describe changes.
+
+## ⚠️ Rules for bots, checks and jobs
+
+- **Repo CI lives in repo scripts** (`npm run ci`, `.dash/checks/validate`), never in a bot's
+  command. A bot or check runs the script.
+- **New deterministic checks go into @trops/dash-check** as a helper (then `FACTORY_HELPERS`
+  here), not as shell typed into a bot or a new check kind. See docs/BOTS_DEVELOPER.md.
+- **Reuse the Build log.** Job and activity UI is built from `LeadWorkspace/BuildLogRows.js`
+  and `Jobs/JobLog.js` (ActivityFeed, CheckList, OutputBox). Don't build another log.
+- **Theme tokens only**: Aurora roles, `currentTheme[...]` tokens, dash-react components. Lint
+  `dash/no-palette-classes` and `dash/no-theme-key-classes` enforce it.
+- **One source for "needs you"**: `jobText.jobsNeedingYou` / `needsYou()`. Never count it
+  anywhere else.
 
 ---
 
@@ -296,7 +329,9 @@ is refused. The user adds it once with `gh auth refresh -h github.com -s workflo
 **Getting it into dash-electron:** after the publish, dash-electron's `bump-deps`
 workflow opens a PR `chore(deps): take @trops/dash-core X` on its own (every 15 minutes, or at
 once when `DASH_BOT_TOKEN` is set here, which lets `release-package.yml` notify it).
-Release that PR in dash-electron like any other; don't bump the version there by hand.
+Release that PR in dash-electron with `npm run ci:release` on its branch, which bumps the app
+version. A dash-electron bump PR made any other way **must bump the app version too**
+(`npm version <next> --no-git-tag-version`), or its release stops on an existing tag.
 
 
 ### ⚠️ After `ci:release` succeeds — HANDS OFF

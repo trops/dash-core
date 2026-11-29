@@ -52,9 +52,11 @@ never shown (DASH-168).
 
 ### LJV-003 (DASH-166): Jobs panel on a dashboard, one Needs you (P1)
 
-- The dashboard header has "Jobs · 1 running · 1 needs you" (spinning while
-  a job runs, amber when one needs you); it opens a right-hand panel beside
-  the dashboard, the bot notifications panel's width.
+- A **Jobs** button (DASH-175; it was in the dashboard header before) on the app's right rail, under the Bots
+  button, with a badge for jobs needing you, opens the panel on the right,
+  built like the bots notifications panel (`JobsRailPanel`, mounted by
+  dash-electron's AssistantDock). It follows the dashboard shown (another dashboard, its jobs), with a
+  "This dashboard / All" toggle.
 - The panel: NEEDS YOU first (each "#43 · Triage asks you a question", the
   job's title under it; a click opens job #43 on the Jobs page at that
   step), RUNNING as each job's compact Build log ("Bot 6 of 9 · running for
@@ -106,7 +108,12 @@ never shown (DASH-168).
   (`jobLogView.compactRows` folds the done and the to-come bots) and
   JobsPage's `JobNumber`, `JobLogHead`, `JobDot`. `openJob(jobId, stepId)`:
   the Jobs page scrolls to that step (`jobLink.stepId` → JobDetail `goTo`).
-  All in dash-core: no dash-electron change.
+- **Right rail (DASH-175):** `Jobs/JobsRailPanel.js` wraps JobsSidePanel
+  with the "This dashboard / All" toggle (`jobsPanelView.railJobsView`) and
+  reports its badge (`onNeedsChange({ count })`); it stays mounted while
+  collapsed so the badge stays live. dash-electron's
+  `src/AssistantDock/AssistantDock.js` mounts it with its rail button. The
+  dashboard header's Jobs button is gone.
 - Known gap: a bot's own shell command shows its output when it finishes (the
   engines don't stream tool output); a check's command streams as it runs.
 
@@ -114,3 +121,4 @@ never shown (DASH-168).
 
 - 2026-11-28: DASH-150 and DASH-168 built.
 - 2026-11-28: DASH-166 built: the Jobs panel, one Needs you.
+- 2026-11-28: DASH-175: the Jobs panel moved from the dashboard header to the app's right rail (JobsRailPanel). LJV-003 updated (DASH-176).

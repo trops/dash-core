@@ -22,10 +22,10 @@ Checks are built from [@trops/dash-check](https://github.com/trops/dash-check), 
 - `ctx`: `ctx.handoff` (the answer's last ```json block, parsed), `ctx.answer`, `ctx.item`, `ctx.workspace`, `ctx.row`, `ctx.settings`, `ctx.env`; `ctx.fs` (exists, read, readJson, list), `ctx.run(cmd)`, `ctx.git` (branch, isClean, commitsSince, changedFiles…), `ctx.github` (pr, checksFor, waitForChecks, with GH_TOKEN) and `ctx.tool(provider, tool, args)`: a read-only call to one of the bot's providers. Dash refuses a tool that could change something.
 
 **Layer 1: helpers** (`require("@trops/dash-check/helpers")`): ready-made, described blocks. Call one as `await git.committedSince(ctx, { base: "main" })`.
-- handoff: has, status, eachHas; plan: hasSections, acceptanceEachHasTest;
-- git: onBranch, committedSince, clean, changedOnly, noChangesTo;
-- files: exist, contain, noneMatch; commands: passes, outputMatches;
-- node: testsPass, lintPasses, noNewDependencies; github: prOpen, ciPassed;
+- handoff: has, status, eachHas; plan: hasSections, acceptanceEachHasTest, evidenceForAcceptance, noOpenDecisions;
+- git: onBranch, committedSince, clean, changedOnly, noChangesTo, changesMatchPlan, commitsScoped, sourceHasTests, noNewMatches, validateLeavesTreeClean;
+- files: exist, contain, noneMatch, maxGrowth; commands: passes, outputMatches;
+- node: testsPass, lintPasses, noNewDependencies, lockfileExplained, testScriptIsReal, newTestsAreRun; github: prOpen, ciPassed;
 - tracker: ticketExists, ticketHasLabel (through ctx.tool).
 
 list_check_helpers lists every helper and matcher with its params and defaults (with `workspace`, the repo's own too). A team's own helper is a `defineHelper` file in `.dash/checks/helpers/`, built only from ctx and expect.
