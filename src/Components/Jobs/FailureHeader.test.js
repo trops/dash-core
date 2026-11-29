@@ -151,7 +151,7 @@ describe("FailureHeader on the Jobs page", () => {
     await waitFor(() => expect(calls.rerun).toEqual([["job_f", "s2", ""]]));
     expect(
       await screen.findByText(
-        "The job is running again from Coder, in this job.",
+        "The job is running again from Coder, in this job: each bot's passed work is checked again and reused when it still passes.",
       ),
     ).toBeInTheDocument();
     // The Jobs page's own Run again (a new job) isn't offered beside it.
@@ -171,12 +171,45 @@ describe("FailureHeader on the Jobs page", () => {
     fireEvent.click(
       within(header).getByRole("button", { name: "Run the job again" }),
     );
-    await waitFor(() => expect(calls).toEqual([["job_f", ""]]));
+    await waitFor(() =>
+      expect(calls).toEqual([["job_f", "", { startOver: false }]]),
+    );
     expect(
       await screen.findByText(
-        "The job is running again from Ticket Bot, in this job.",
+        "The job is running again from Ticket Bot, in this job: each bot's passed work is checked again and reused when it still passes.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("Start over runs every bot for real (DASH-185)", async () => {
+    const job = base([coderStep]);
+    withApi(job, { goal: GOAL, rerun: false });
+    const calls = [];
+    window.mainApi.bots.rerunJob = jest.fn(async (...a) => {
+      calls.push(a);
+      return { ok: true, try: 2, firstBot: "Ticket Bot", startOver: true };
+    });
+    render(<JobsPage workspaces={[]} />);
+    const header = await screen.findByTestId("job-failure");
+    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    await waitFor(() =>
+      expect(calls).toEqual([["job_f", "", { startOver: true }]]),
+    );
+    expect(
+      await screen.findByText(
+        "The job is starting over from Ticket Bot, in this job: every bot runs for real.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("Start over with an older preload sends it as the step id", async () => {
+    const calls = withApi(base([coderStep]), { goal: GOAL });
+    render(<JobsPage workspaces={[]} />);
+    const header = await screen.findByTestId("job-failure");
+    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    await waitFor(() =>
+      expect(calls.rerun).toEqual([["job_f", "start-over", ""]]),
+    );
   });
 
   it("Run again with a note runs the job again with it", async () => {

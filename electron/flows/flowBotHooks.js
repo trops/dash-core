@@ -91,6 +91,12 @@ function flowBotHooks(ctl) {
         : run();
     },
     isBusy: (botId) => ctl._runner.listActive().includes(botId),
+    // A rerun's approval or reviewer verdict, reused when unchanged
+    // (DASH-185).
+    reuseVerdict: (goal, task, step) =>
+      typeof ctl.reuseVerdict === "function"
+        ? ctl.reuseVerdict(goal, task, step)
+        : null,
     // As it runs: its team's settings filled in (DASH-57).
     // `ctx.goalId`: a check's goal — filled from that goal's job (DASH-100),
     // so a {repo.*} or {workspace.*} folder is the job's.

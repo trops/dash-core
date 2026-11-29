@@ -68,13 +68,26 @@ describe("rerunNote (DASH-165)", () => {
     const n = rerunNote({ job, botId: "tb", toolsOf });
     assert.match(
       n,
-      /^This job is running again: this is try 2\. Try 1 failed at Coder: it can't run `npm i`\. The whole job runs again from its first bot, and every bot's checks run again, yours too\./,
+      /^This job is running again: this is try 2\. Try 1 failed at Coder: it can't run `npm i`\. The job runs again from its first bot: Dash checks each bot's earlier work again and reuses what still passes its checks\./,
     );
     assert.match(
       n,
       /same work item: DASH-147 · Link colour\. Work on it, never pick another\./,
     );
     assert.match(n, /"status": "failed" and the reason/);
+  });
+
+  it("says every bot runs for real when the job was started over (DASH-185)", () => {
+    const n = rerunNote({
+      job: { ...job, startOver: true },
+      botId: "tb",
+      toolsOf,
+    });
+    assert.match(
+      n,
+      /It was started over: the whole job runs again from its first bot, and every bot's checks run again, yours too\./,
+    );
+    assert.doesNotMatch(n, /reuses what still passes/);
   });
 
   it("tells the Reporter its comment was posted (and the tools it called)", () => {

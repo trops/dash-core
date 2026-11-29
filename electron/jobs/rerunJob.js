@@ -2,8 +2,9 @@
  * rerunJob.js — what a job's bots are told when it runs again (DASH-165).
  *
  * "Run the job again" restarts the whole chain from its first bot, in the
- * same job, as its next try: every bot runs again and every check runs
- * again. Each bot is told it's a rerun and what the earlier try did, from
+ * same job, as its next try. Each bot's passed work is checked again and
+ * reused when it still passes (DASH-185, reuseStep.js); the bots that run
+ * for real (or every bot, on "Start over") get this note. Each bot is told it's a rerun and what the earlier try did, from
  * the job's record (its steps' answers and handoffs, the tools each bot's
  * run called, what a self-test skipped), so it reuses rather than
  * duplicates outward work: the Ticket Bot takes the same ticket, the PR
@@ -140,7 +141,11 @@ function rerunNote({ job, botId, toolsOf = null, note = "" } = {}) {
     how = "was stopped";
   }
   parts.push(
-    `This job is running again: this is try ${n}. Try ${prev ? prev.try : n - 1} ${how}. The whole job runs again from its first bot, and every bot's checks run again, yours too.`,
+    `This job is running again: this is try ${n}. Try ${prev ? prev.try : n - 1} ${how}. ${
+      job.startOver
+        ? "It was started over: the whole job runs again from its first bot, and every bot's checks run again, yours too."
+        : "The job runs again from its first bot: Dash checks each bot's earlier work again and reuses what still passes its checks. The bots whose work doesn't pass run again for real, you included, and their checks run again."
+    }`,
   );
   const item = job.item || null;
   if (item && item.id) {

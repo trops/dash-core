@@ -105,7 +105,7 @@ describe("botController", () => {
   it("a run still going forgets a goal deleted under it", () => {
     assert.match(
       bots,
-      /this\._runGoals\.set\(botId, goal\);[\s\S]{0,40}const p = this\._runner\.run/,
+      /this\._runGoals\.set\(botId, goal\);[\s\S]{0,40}const runOpts = \{/,
     );
     assert.match(
       bots,

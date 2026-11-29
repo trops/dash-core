@@ -70,7 +70,9 @@ describe("botController — run sources (TEAM-011 gaps)", () => {
     assert.match(ctrl, /source: sourceFromEvent\(bot, event\)/);
     assert.match(
       ctrl,
-      /this\._runner\.run\(botId, \{[\s\S]{0,200}source: opts\.source \|\| null,/,
+      // The runner's options (DASH-185: kept as runOpts, so a reused
+      // bot that runs for real gets the same).
+      /const runOpts = \{[\s\S]{0,200}source: opts\.source \|\| null,/,
     );
   });
 });

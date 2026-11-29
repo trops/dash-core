@@ -3,8 +3,9 @@
  * <plain reason>", one line more, and the button that fixes it, picked by
  * the kind of failure (failureView.js): that bot's settings, Check setup,
  * Turn on a package's check, Raise budget, or Run the job again (DASH-165:
- * the whole chain from its first bot, in the same job, as its next try),
- * with a note if you like. A failing check's output on request.
+ * the whole chain from its first bot, in the same job, as its next try;
+ * DASH-185: each bot's passed work is reused when its checks still pass),
+ * with a note if you like, or Start over (every bot runs for real). A failing check's output on request.
  * The header is the first failure; bots that failed after it (an On
  * Failure listener, say) get a line each: "Then Reporter failed too: …".
  */
@@ -43,23 +44,27 @@ const firstStep = (job) =>
  * (rerunJob, or rerunStep in an older preload: both restart the job). An
  * app without its handler starts the first bot, or the lead, as a new job.
  */
-async function runAgain(job, view, note) {
+async function runAgain(job, view, note, { startOver = false } = {}) {
   const api = botsApi();
   if (!api) return { error: "This version of Dash can't run it again." };
   const restart = api.rerunJob
-    ? () => api.rerunJob(job.id, note)
+    ? () => api.rerunJob(job.id, note, { startOver })
     : api.rerunStep
-      ? () => api.rerunStep(job.id, view.stepId, note)
+      ? () =>
+          api.rerunStep(job.id, startOver ? "start-over" : view.stepId, note)
       : null;
   if (restart) {
     try {
       const r = await restart();
       if (r && r.ok) {
         const first = firstStep(job);
+        const from =
+          (r && r.firstBot) || (first && first.botName) || "its first bot";
         return {
-          note: `The job is running again from ${
-            (r && r.firstBot) || (first && first.botName) || "its first bot"
-          }, in this job.`,
+          // DASH-185: Run again reuses what still passes; Start over doesn't.
+          note: startOver
+            ? `The job is starting over from ${from}, in this job: every bot runs for real.`
+            : `The job is running again from ${from}, in this job: each bot's passed work is checked again and reused when it still passes.`,
         };
       }
       return { error: (r && r.error) || "It couldn't be run again." };
@@ -139,9 +144,9 @@ export const FailureHeader = ({ job, view, onGo }) => {
     }
   };
 
-  const again = (withNote = "") =>
+  const again = (withNote = "", opts = {}) =>
     act(async () => {
-      const r = await runAgain(job, view, withNote);
+      const r = await runAgain(job, view, withNote, opts);
       if (!r.error) {
         setSending(false);
         setText("");
@@ -243,6 +248,15 @@ export const FailureHeader = ({ job, view, onGo }) => {
                 size="sm"
                 disabled={busy}
                 onClick={() => setSending(true)}
+              />
+            ) : null}
+            {view.rerun ? (
+              // DASH-185: every bot runs for real, nothing reused.
+              <Button3
+                title="Start over"
+                size="sm"
+                disabled={busy}
+                onClick={() => again("", { startOver: true })}
               />
             ) : null}
             {onGo ? (

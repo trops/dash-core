@@ -451,6 +451,100 @@ describe("the job view (DASH-168)", () => {
     fireEvent.click(within(earlier).getByText("Show all of try 1"));
     expect(within(earlier).getAllByTestId("job-step")).toHaveLength(2);
   });
+
+  it("a rerun's reused steps fold as reused, and the try says where real work restarted (DASH-185)", async () => {
+    const reused = (id, botName) => ({
+      id,
+      botId: id,
+      botName,
+      status: "done",
+      startedAt: iso(500),
+      endedAt: iso(501),
+      summary: "Did it",
+      reused: {
+        fromTry: 1,
+        checks: [{ name: "On the ticket's branch", pass: true }],
+      },
+    });
+    withApi({
+      goal: GOAL,
+      job: {
+        ...JOB,
+        try: 2,
+        restartedAt: iso(500),
+        realFrom: { botName: "PR Bot", stepId: "s9" },
+        tries: [
+          {
+            try: 1,
+            status: "failed",
+            endedAt: iso(420),
+            failedAt: { botName: "PR Bot", summary: "403" },
+            steps: [JOB.steps[0]],
+          },
+        ],
+        steps: [
+          reused("t1", "Ticket Bot"),
+          reused("t2", "Workspace Bot"),
+          {
+            id: "s9",
+            botId: "pr",
+            botName: "PR Bot",
+            status: "running",
+            startedAt: iso(502),
+            rerunWhy:
+              "Its earlier work couldn't be reused: its last try (try 1) didn't pass.",
+          },
+        ],
+      },
+    });
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const folded = await screen.findByTestId("job-steps-folded");
+    expect(folded).toHaveTextContent("Ticket Bot, Workspace Bot");
+    expect(folded).toHaveTextContent("Reused from try 1 · checks passed again");
+    expect(screen.getByTestId("job-this-try")).toHaveTextContent(
+      "real work restarted at PR Bot (2 bots reused before it)",
+    );
+    expect(screen.getByTestId("job-step-rerun-why")).toHaveTextContent(
+      "Ran for real: Its earlier work couldn't be reused",
+    );
+  });
+
+  it("one reused step opens to the checks that passed again (DASH-185)", async () => {
+    withApi({
+      goal: GOAL,
+      job: {
+        ...JOB,
+        try: 2,
+        status: "running",
+        tries: [{ try: 1, status: "failed", steps: [JOB.steps[0]] }],
+        steps: [
+          {
+            ...JOB.steps[0],
+            reused: {
+              fromTry: 1,
+              checks: [
+                { name: "Ticket is open", pass: true, reason: "exit 0" },
+              ],
+              approvals: ["You approve"],
+            },
+          },
+          { ...JOB.steps[1], status: "running", goalId: null },
+        ],
+      },
+    });
+    render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+    const steps = await screen.findAllByTestId("job-step");
+    expect(steps[0]).toHaveTextContent(
+      "Reused from try 1 · checks passed again",
+    );
+    fireEvent.click(within(steps[0]).getByText("Ticket Bot"));
+    const box = await screen.findByTestId("job-step-reused");
+    expect(box).toHaveTextContent(
+      "Reused from try 1: its checks passed again, so it wasn't run.",
+    );
+    expect(box).toHaveTextContent("Ticket is open · exit 0");
+    expect(box).toHaveTextContent("Approval reused: You approve");
+  });
 });
 
 describe("ActivityFeed (DASH-168)", () => {

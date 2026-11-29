@@ -68,6 +68,25 @@ function logToStep(ctl, where, event) {
 }
 
 const { rerunNote, firstStep } = require("../jobs/rerunJob");
+// Run again reuses each bot's passed work its checks still pass (DASH-185).
+const {
+  reusePlan,
+  answerOf,
+  reusedLine,
+  reusedRecord,
+  recheckNote,
+  reusedVerdict,
+} = require("../jobs/reuseStep");
+const { gitHead } = require("../jobs/gitHead");
+const {
+  checksFlow: botChecksFlow,
+  handedOn: botHandedOn,
+  passedWork: botPassedWork,
+} = require("../bots/botChecks");
+const { splitAnswer } = require("../jobs/stepAnswer");
+// "Start over" (DASH-185) rides the old IPC's step id: the app's handler
+// passes it through unchanged.
+const START_OVER = "start-over";
 const { openCheckGoals, endedJobGoals } = require("../jobs/openChecks");
 const {
   stopBotRun,
@@ -765,6 +784,9 @@ const botController = {
         });
         // Checks waiting on the user show on the job (DASH-31).
         if (info && info.goalId && this._jobs) {
+          // The commit its work passed at (DASH-185).
+          if (info.state === "passed" && info.handOn !== false)
+            this._noteHeadForGoal(info.goalId);
           if (info.handOn === false) this._nothingToHandOn(info);
           // Its checks failed it out (DASH-122): the step fails, with why.
           else if (info.failed)
@@ -3735,15 +3757,17 @@ const botController = {
   /**
    * Run a finished job again (DASH-165): its whole chain restarts from its
    * first bot, for the same work item, in the same job, as its next try.
-   * Every bot runs again and every check runs again (nothing is skipped),
-   * and each bot is told it's a rerun and what the earlier try did
-   * (rerunJob.js), so it reuses what's there. A team with the standard
-   * handoff has its setup checked first, as for a new job. A task given
-   * over MCP follows the new try (DASH-145).
-   * @returns {{ ok: true, try: number, firstBot: string } |
+   * Each bot's passed work is checked again before it runs (DASH-185,
+   * reuseStep.js): reused when its checks still pass, else the bot runs
+   * for real. `startOver`: every bot runs for real and every check runs
+   * again, as before. Each bot that runs is told it's a rerun and what the
+   * earlier try did (rerunJob.js), so it reuses what's there. A team with
+   * the standard handoff has its setup checked first, as for a new job. A
+   * task given over MCP follows the new try (DASH-145).
+   * @returns {{ ok: true, try: number, firstBot: string, startOver: boolean } |
    *           { ok: false, error: string }}
    */
-  rerunJob(jobId, note = "") {
+  rerunJob(jobId, note = "", { startOver = false } = {}) {
     const job = this.getJob(jobId);
     if (!job) return { ok: false, error: "That job is gone." };
     if (job.status !== "failed" && job.status !== "stopped") {
@@ -3776,6 +3800,7 @@ const botController = {
     const restarted = this._jobs.restartJob(job.id, {
       firstAsk: ask,
       note: typeof note === "string" ? note.slice(0, 2000) : "",
+      startOver: startOver === true,
     });
     if (!restarted) return { ok: false, error: "That job can't be run again." };
     const prompt = restarted.firstAsk || ask;
@@ -3825,7 +3850,12 @@ const botController = {
         : Promise.resolve().then(start);
     checked.catch(warn);
     this._followTaskRerun(restarted);
-    return { ok: true, try: restarted.try, firstBot: bot.name };
+    return {
+      ok: true,
+      try: restarted.try,
+      firstBot: bot.name,
+      startOver: startOver === true,
+    };
   },
 
   /**
@@ -3833,8 +3863,9 @@ const botController = {
    * kept so a Dash app that calls it works unchanged. It runs the whole
    * job again (DASH-165); which step was clicked doesn't matter.
    */
-  rerunStep(jobId, _stepId, note = "") {
-    return this.rerunJob(jobId, note);
+  rerunStep(jobId, stepId, note = "") {
+    // "Start over" (DASH-185) rides the step id: every bot runs for real.
+    return this.rerunJob(jobId, note, { startOver: stepId === START_OVER });
   },
 
   /**
@@ -3863,6 +3894,254 @@ const botController = {
         job.title ||
         "",
     );
+  },
+
+  /**
+   * What a job run again does with a bot before it runs (DASH-185): null
+   * when it doesn't apply (a first try, a lead's job, a lead or Dash's own
+   * bot), else reuseStep.reusePlan's answer — reuse its earlier work once
+   * its checks pass again, or run it for real and why.
+   */
+  _reusePlanFor(jobId, bot, opts = {}) {
+    if (!jobId || !bot || !bot.id || !this._jobs || !this._jobs.get) {
+      return null;
+    }
+    const job = this._jobs.get(jobId);
+    if (!job || !(job.try > 1) || job.leadId) return null;
+    if (isLead(bot) || isDashTeam(bot)) return null;
+    let flow = null;
+    try {
+      const resolved =
+        (typeof this.resolvedBot === "function" &&
+          this.resolvedBot(bot.id, { jobId })) ||
+        bot;
+      const handoff =
+        typeof this.usesHandoffs === "function" &&
+        this.usesHandoffs(bot.workspaceId);
+      flow = botChecksFlow(
+        resolved,
+        handoff
+          ? { handoff: true, tables: this._tableKeys(bot.workspaceId) }
+          : {},
+      );
+    } catch (_e) {
+      flow = null;
+    }
+    // A hand-on is matched to the earlier step's (a bot that runs on its
+    // bot before's failure isn't reused for its completion); the first
+    // bot's start is the rerun's own.
+    const why =
+      opts.trigger === "event" ? jobWhy(this._store, bot, opts) : null;
+    const plan = reusePlan({ job, botId: bot.id, flow, why });
+    return plan.reuse
+      ? { ...plan, handsOn: (flow && flow.handsOn) || "answer" }
+      : plan;
+  },
+
+  /**
+   * A reused bot's run (DASH-185): its earlier answer is checked again by
+   * its deterministic checks, in this try's job, and goes on as this run's
+   * answer when they pass ({ status: "completed", output, reused }). A
+   * check that fails, a reviewer's verdict on another commit, or an answer
+   * that isn't kept: the bot runs for real, told why.
+   */
+  async _reuseOrRun(botId, bot, { jobId, stepId, plan, runOpts, selfTest }) {
+    const real = (reason, note = "") => {
+      this._jobs.ranForReal(jobId, stepId, reason);
+      const said = note || recheckNote({ reason });
+      const prompt = said
+        ? runOpts.prompt
+          ? `${runOpts.prompt}\n\n${said}`
+          : said
+        : runOpts.prompt;
+      return this._runner.run(botId, { ...runOpts, prompt });
+    };
+    try {
+      const job = this._jobs.get(jobId);
+      const answer = answerOf(
+        plan.step,
+        this._runOutputOf(botId, plan.step.runAt),
+      );
+      if (!answer) {
+        return real("Its earlier answer isn't kept, so it couldn't be reused.");
+      }
+      const ctx = this._reuseContext(job, bot, answer, jobId);
+      if (plan.reviewers.length && plan.step.head && ctx.workspace) {
+        const head = await gitHead(ctx.workspace.dir);
+        if (head && head !== plan.step.head) {
+          const reason = `${plan.reviewers[0].name} judged commit ${plan.step.head.slice(0, 7)}, and the work is at ${head.slice(0, 7)} now`;
+          return real(
+            `Its earlier work couldn't be reused: ${reason}.`,
+            recheckNote({ reason }),
+          );
+        }
+      }
+      const results =
+        plan.checks.length && typeof flowController.recheck === "function"
+          ? await flowController.recheck({
+              botId,
+              workspaceId: bot.workspaceId,
+              steps: plan.checks,
+              answer,
+              jobContext: ctx,
+              selfTest: !!selfTest,
+              checkLog: (step) =>
+                this._stepCheckLog(
+                  { jobId, stepId },
+                  { id: step.id, name: step.name, round: 1 },
+                ),
+            })
+          : [];
+      const failed = results.find((r) => !r.pass);
+      if (failed) {
+        return real(
+          `"${failed.name}" failed when Dash checked its try ${plan.fromTry} work again: ${failed.reason}`,
+          recheckNote({ fromTry: plan.fromTry, failed }),
+        );
+      }
+      // Stopped while its checks ran: nothing goes on.
+      if (this._jobs.isOpen && !this._jobs.isOpen(jobId)) {
+        return { status: "stopped", trigger: runOpts.trigger };
+      }
+      if (this._events && this._events.onRunEvent) {
+        this._events.onRunEvent(botId, {
+          type: "text",
+          text: botHandedOn({ handsOn: plan.handsOn }, answer),
+        });
+      }
+      return {
+        status: "completed",
+        output: answer,
+        trigger: runOpts.trigger,
+        reused: reusedRecord(plan, results),
+      };
+    } catch (e) {
+      return real(
+        `Dash couldn't check its earlier work again: ${(e && e.message) || e}`,
+      );
+    }
+  },
+
+  /**
+   * The context a reused bot's checks run in (DASH-185): the job's work
+   * item; the workspace its earlier answer names (inside its folders), or
+   * the one this try's bots named so far; the handoff it was handed in
+   * this try; and whether it's a self-test.
+   */
+  _reuseContext(job, bot, answer, jobId) {
+    const now =
+      this._jobs && this._jobs.contextOf ? this._jobs.contextOf(jobId) : {};
+    const ctx = { item: (now && now.item) || (job && job.item) || null };
+    let workspace = (now && now.workspace) || null;
+    try {
+      const named = contextFrom(String(answer), {
+        home: require("os").homedir(),
+      });
+      const folders =
+        (
+          (typeof this.resolvedBot === "function" &&
+            this.resolvedBot(bot.id, { jobId })) ||
+          bot
+        ).projects || [];
+      if (named.workspace && insideFolders(named.workspace.dir, folders)) {
+        workspace = named.workspace;
+      }
+    } catch (_e) {
+      // Its workspace is the job's.
+    }
+    if (workspace) ctx.workspace = workspace;
+    const steps = (job && job.steps) || [];
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const st = steps[i];
+      if (!st || st.botId === bot.id) continue;
+      if (st.handoff && typeof st.handoff === "object") {
+        ctx.handedOn = { from: st.botName || null, handoff: { ...st.handoff } };
+        break;
+      }
+    }
+    if (job && job.test) ctx.test = true;
+    return ctx;
+  },
+
+  /** A run's whole answer, from its run record, or "". */
+  _runOutputOf(botId, runAt) {
+    if (!runAt || !this._store || typeof this._store.getRuns !== "function") {
+      return "";
+    }
+    try {
+      const r = (this._store.getRuns(botId) || []).find(
+        (x) => x && x.startedAt === runAt,
+      );
+      return r && typeof r.output === "string" ? r.output : "";
+    } catch (_e) {
+      return "";
+    }
+  },
+
+  /**
+   * The commit a job step's work passed at (DASH-185), kept on the step:
+   * the job's workspace's HEAD. Fire and forget.
+   */
+  _noteHead(jobId, stepId) {
+    if (!jobId || !stepId || !this._jobs || !this._jobs.setStepHead) return;
+    const ctx = this._jobs.contextOf ? this._jobs.contextOf(jobId) : null;
+    const dir = ctx && ctx.workspace && ctx.workspace.dir;
+    if (!dir) return;
+    gitHead(dir)
+      .then((head) => {
+        if (head) this._jobs.setStepHead(jobId, stepId, head);
+      })
+      .catch(() => {});
+  },
+
+  /** The same, for a step whose checks just passed it. */
+  _noteHeadForGoal(goalId) {
+    const jobId = this._jobs ? this._jobs.jobForGoal(goalId) : null;
+    const job = jobId ? this._jobs.get(jobId) : null;
+    const step = job && (job.steps || []).find((s) => s.goalId === goalId);
+    if (step) this._noteHead(jobId, step.id);
+  },
+
+  /**
+   * A check of a bot that ran for real in a job run again (DASH-185): its
+   * approval, or its reviewer's verdict, reused when its new handoff is
+   * the one approved or reviewed in the earlier try (and, for a reviewer,
+   * the work is at the same commit). { summary } or null. For the flow
+   * runner; synchronous, so a reviewer's commit is the step's last noted.
+   */
+  reuseVerdict(goal, task, step) {
+    if (!goal || !goal.id || !goal.flow || !this._jobs) return null;
+    const jobId = this._jobs.jobForGoal(goal.id);
+    const job = jobId ? this._jobs.get(jobId) : null;
+    if (!job || job.leadId) return null;
+    const answer = botPassedWork(task);
+    const { handoff } = splitAnswer(answer);
+    // A reviewer: the commit the work is at now, read once, quickly.
+    let head = null;
+    if (step && step.kind === "bot" && step.judgment) {
+      const ctx = this._jobs.contextOf ? this._jobs.contextOf(jobId) : null;
+      const dir = ctx && ctx.workspace && ctx.workspace.dir;
+      if (dir) {
+        try {
+          head = String(
+            require("child_process").execFileSync(
+              "git",
+              ["rev-parse", "HEAD"],
+              { cwd: dir, timeout: 3000, stdio: ["ignore", "pipe", "ignore"] },
+            ),
+          ).trim();
+        } catch (_e) {
+          head = null;
+        }
+      }
+    }
+    return reusedVerdict({
+      job,
+      botId: goal.flow.botId,
+      step,
+      handoff,
+      head: head || null,
+    });
   },
 
   /** The tools a job step's run called: its run record's (rerunJob.js). */
@@ -3985,7 +4264,11 @@ const botController = {
    */
   checkLog(goalId, check = {}) {
     const jobId = this._jobs ? this._jobs.jobForGoal(goalId) : null;
-    const where = stepOfGoal(this, jobId, goalId);
+    return this._stepCheckLog(stepOfGoal(this, jobId, goalId), check);
+  },
+
+  /** A check's log on a job step ({ jobId, stepId }), DASH-168/185. */
+  _stepCheckLog(where, check = {}) {
     const base = {
       checkId: String(check.id || ""),
       round: check.round || 1,
@@ -6289,6 +6572,22 @@ const botController = {
         if (extra) prompt = prompt ? `${prompt}\n\n${extra}` : extra;
       }
     }
+    // A job run again re-checks each bot's passed work first (DASH-185):
+    // reused when its checks still pass, else the bot runs for real, told
+    // why.
+    const reuse =
+      jobStep && !alreadyRunning && typeof this._reusePlanFor === "function"
+        ? this._reusePlanFor(jobId, bot, opts)
+        : null;
+    if (reuse && !reuse.reuse) {
+      this._jobs.ranForReal(
+        jobId,
+        jobStep.id,
+        `Its earlier work couldn't be reused: ${reuse.reason}.`,
+      );
+      const why = recheckNote({ reason: reuse.reason });
+      if (why) prompt = prompt ? `${prompt}\n\n${why}` : why;
+    }
     // Who started the bot's current run — a lead asked from outside Dash
     // can't run its bots (leadAsk.js). Only a run that will start counts.
     let viaEntry = null;
@@ -6312,7 +6611,9 @@ const botController = {
         : stepOfGoal(this, jobId, goal.goalId)
       : null;
     const logRole = jobStep
-      ? "work"
+      ? reuse && reuse.reuse
+        ? "recheck"
+        : "work"
       : logStep && logStep.botId === botId
         ? "retry"
         : "review";
@@ -6335,7 +6636,7 @@ const botController = {
       if (!this._runGoals) this._runGoals = new Map();
       this._runGoals.set(botId, goal);
     }
-    const p = this._runner.run(botId, {
+    const runOpts = {
       prompt,
       trigger: opts.trigger,
       // What triggered an event run, for the run record (Bots view).
@@ -6414,7 +6715,19 @@ const botController = {
           }
         }
       },
-    });
+    };
+    // Reused (DASH-185): its earlier work, checked again, goes on as this
+    // run's answer; a check that fails runs it for real.
+    const p =
+      reuse && reuse.reuse
+        ? this._reuseOrRun(botId, bot, {
+            jobId,
+            stepId: jobStep.id,
+            plan: reuse,
+            runOpts,
+            selfTest,
+          })
+        : this._runner.run(botId, runOpts);
     if (selfTest && p && typeof p.finally === "function") {
       p.finally(() => {
         if (this._selfTestRuns && this._selfTestRuns.get(botId) === jobId) {
@@ -6436,7 +6749,18 @@ const botController = {
     }
     Promise.resolve(p)
       .then((record) => {
-        logToStep(this, logStep, endEventOf(record, bot.name || botId));
+        const reusedRun = !!(record && record.reused);
+        logToStep(
+          this,
+          logStep,
+          reusedRun
+            ? {
+                type: "reuse",
+                who: bot.name || botId,
+                text: reusedLine(record.reused),
+              }
+            : endEventOf(record, bot.name || botId),
+        );
         // The run names the step log it's in (DASH-168): its Activity row
         // opens the whole log.
         if (logStep && record && record.startedAt && !record.test) {
@@ -6452,7 +6776,8 @@ const botController = {
         // (bot-checks PRD). Otherwise completed / failed → the bus
         // (skipped runs publish nothing).
         let held = false;
-        if (!alreadyRunning) {
+        // Reused work already passed its checks again: it goes straight on.
+        if (!alreadyRunning && !reusedRun) {
           try {
             held = this._checkJobs.afterRun({ botId, opts, record, jobId });
           } catch (_e) {
@@ -6468,6 +6793,12 @@ const botController = {
             ? { goalId: record.checks.goalId }
             : null,
         );
+        // The commit its work passed at (DASH-185): a rerun reuses its
+        // reviewer's verdict only while the work is still there.
+        if (!held && jobStep && record && record.status === "completed") {
+          this._noteHead(jobId, jobStep.id);
+        }
+        if (reusedRun) return;
         // A failed run notifies (US-018 AC5).
         this._sendNotice(failureNotice(this._store.get(botId), record));
         // What went wrong goes in Issues; a clean run resolves the bot's.
