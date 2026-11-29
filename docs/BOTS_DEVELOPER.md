@@ -1,0 +1,119 @@
+# Bots and Jobs: Developer Guide
+
+How jobs, checks and their logs are built in dash-core, and how to add to them. What the user sees is in [Bots, Checks and Jobs: User Guide](BOTS_AND_JOBS.md). Every module named here starts with a header comment that is the detailed reference; read it before changing the module.
+
+---
+
+## Where things live
+
+| Path                                           | What                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `electron/controller/botController.js`         | Wires it all: runs bots, holds work for checks, owns the job tracker, `stopJob`, `rerunJob`, closing an ended job's checks                                                                                                                                                                                                   |
+| `electron/controller/flowController.js`        | Runs a bot's checks as a flow (`runLoggedCheck`, `teeSpawn` streams a check's output into the job log)                                                                                                                                                                                                                       |
+| `electron/bots/`                               | Bots: `BotRunner`, `botChecks.js` (a bot's checks, cleaned: `{ steps, onFail, maxTries, handsOn }`), `checkJobs.js` (work held while its checks run), `botHandoff.js` (the built-in Handoff check), `selfTest.js`, `strictMode.js`, `retryPolicy.js` (retrying a run on temporary AI trouble)                                |
+| `electron/jobs/`                               | Jobs: tracker, store, log, context, rerun, open checks (below)                                                                                                                                                                                                                                                               |
+| `electron/checks/`                             | Checks: `checkRunner.js` and `kinds/`, `dashCheck.js` (@trops/dash-check inside Dash), `stepInput.js` (a check's input), `commandRules.js` (always-blocked commands), `workspaceGuard.js`, `teamChecks.js`, `addCheck.js`                                                                                                    |
+| `electron/mcp/`                                | MCP tools (`botTools.js`, `teamTools.js`, `guideTools.js`) and the guides an AI reads (`botsGuide.js`, `checksGuide.js`)                                                                                                                                                                                                     |
+| `src/Components/Jobs/`                         | Job UI: `JobsPage`, `JobsRailPanel` (the right-rail panel, mounted by dash-electron's AssistantDock), `JobsSidePanel`, `JobBuildLog`, `JobLog`, `NeedsYouCards`, `FailureHeader`, `SelfTestSummary`, and pure views (`jobLogView`, `jobsPanelView`, `jobRowView`, `failureView`, `needsYouView`, `selfTestView`, `stepView`) |
+| `src/Components/LeadWorkspace/BuildLogRows.js` | The Build log's rows (`BuildLogRow`, `StepMark`, `LogActivity`), shared by the conversation view and the job view                                                                                                                                                                                                            |
+| `src/hooks/useJobs.js`                         | `useJobs`, `useStepLog`, `useJobAhead`                                                                                                                                                                                                                                                                                       |
+
+Each pure view (`*View.js`) has no React and no IPC and is where the words and counts are decided; test it there. The components only draw it.
+
+---
+
+## Jobs
+
+### Tracker (`electron/jobs/jobTracker.js`)
+
+A job is one chain of work, from the first run to the last hand-on:
+
+```
+job:  { id, number, workspaceId, leadId, leadName, title, startedBy,
+        conversationId, status, steps, createdAt, updatedAt, endedAt,
+        picks?, item?, workspace?, try?, tries? }
+step: { id, botId, botName, status, why, runAt, startedAt, endedAt,
+        summary, goalId, conversationId, handoff? }
+```
+
+- **Starts**: from a lead's run, or (`chainJobs.js`) from the first run of any bot whose `completed` or `failed` starts another bot on its team. Every hand-on, check and retry after it joins the job.
+- **Step statuses**: `queued`, `running`, `checking` (its checks are trying the work), `needs-you`, `done`, `failed`, `stopped`, `skipped`. A job is running while any step is queued, running or checking (and for `SETTLE_MS` after, since hand-ons start a tick later); then done, failed or stopped from its steps. Needs-you wins over running.
+- **One job at a time** per team: a job made while its team has one going is `queued` (no steps) and starts when the one before ends.
+- **Number** (DASH-170): given when the job is made, counting up per team, never reused. Kept with the job; a rerun keeps it. Jobs list by start time, newest first.
+- **Item and workspace** (`jobContext.js`): `item { id, title?, url?, source? }` and `workspace { dir, branch? }` come from the task or the first handoff that names them. Once set, `item.id` never changes. Dash fills `{item.*}` and `{workspace.*}` into bots' text and gives checks `DASH_ITEM_*`, `DASH_WORKSPACE`, `DASH_BRANCH`.
+- **Answers** (`stepAnswer.js`): a finished step keeps its prose (Markdown) as `summary` and the JSON block it ended with as `handoff`, found the one way Dash reads a handoff (`bots/answerJson.js`: the whole answer when it's JSON, else its last fenced block).
+
+### Store (`electron/jobs/jobStore.js`)
+
+```
+<userData>/jobs/<jobId>.json          one file per job, sealed at rest (secretBox)
+<userData>/jobs/numbers.json          { v: 1, last: { [workspaceId | ""]: n } }
+<userData>/jobs/logs/<jobId>/<stepId>.jsonl   each step's log
+```
+
+Written to a temp file and renamed into place. Nothing deletes a job by itself; `deleteJob` (the user's) removes it and its logs. A job sealed by a keychain this session can't open is never shown and never overwritten. Jobs from before numbers get theirs on load, by start time.
+
+### Log (`electron/jobs/jobLog.js`)
+
+Each step's log is JSON lines, one sealed batch of events per line, flushed (and broadcast as `bot-job-log`) every 250 ms. Events: `start`, `text`, `tool` (input with secrets hidden), `result`, `refused`, `warning`, `end`, `check`, `check-output`, `check-end`, `cut`. `stepLogEvents.js` maps a bot run's stream events to them; `flowController.runLoggedCheck` logs each check. Caps: 8 MB per step (the events that say what happened are always kept), 2 MB per check run, 16 KB per tool result, 32 KB of what the bot was told. The renderer reads it over `jobs-step-log` and `jobs-ahead` (preload `bots.jobStepLog`, `bots.jobAhead`, `bots.onJobLog`).
+
+Tool inputs in the feed are readable (`Atlassian MCP › getJiraIssue DASH-137`): a key's words and values are shown, and only values that look like secrets are hidden.
+
+### Rerun (`electron/jobs/rerunJob.js`, `botController.rerunJob`)
+
+Only a failed or stopped job runs again. Its steps move to `tries` (the last `MAX_TRIES`), `try` counts up, and the chain restarts from its first bot for the same item. Every bot and check runs again. `rerunNote` tells each bot it's a rerun and what the earlier try did (answers, handoffs, the tools it called, what a self-test skipped), fenced as untrusted data. A team with the standard handoff has its setup checked first, as for a new job. An MCP task follows the new try.
+
+### Closing open checks (`electron/jobs/openChecks.js`)
+
+A step that's `checking` or `needs-you` has an open check job (a goal on the ledger). `stopJob` closes them (`openCheckGoals`) so a stopped job's approval doesn't keep saying "1 needs you". When a job ends, `_closeEndedJobChecks` closes every check job it left open (`endedJobGoals`, all tries), and the same sweep runs a moment after the app starts, for ones left open before.
+
+### Needs you
+
+`src/Components/Jobs/jobText.jobsNeedingYou(jobs, approvals)` is the one definition of a job waiting on you. `needsYou()` turns it into `kind: "job"` items, and the right rail's badge, the panel's NEEDS YOU, the Jobs page and the dashboard's Needs you all read those items, so their counts match. Keep it that way: never count needs-you somewhere else.
+
+---
+
+## Checks
+
+### The runner (`electron/checks/checkRunner.js`)
+
+`runCheck(check, input, deps)` runs one check of any kind on a step's standard input (`stepInput.buildInput`) and answers `{ pass, reason, details, output?, kind, ms }`. Kinds: `rules`, `command`, `script`, `tool`, `repo`, `package`, `recipe`, `helper`, and the built-ins `git-on-branch`, `git-committed`, `pr-ci`, `handoff-has` (`kinds/factory.js`). A bot's check step wraps one (`{ kind: "check", check }`), next to `reviewer` and `you` steps (`bots/botChecks.js`).
+
+- Every kind only looks. A command runs with `commandRules` refusing the always-blocked commands; a script runs sealed (`kinds/sealedRunner.js`); a tool check calls only tools that can't change anything.
+- **Workspace guard** (`workspaceGuard.js`): `command`, `repo`, `package`, `recipe` and `helper` checks (recipes and helpers only when they use a `git.`, `node.` or `files.` helper) fail when the job's workspace is gone, instead of passing on "no changes". `ifNoWorkspace: "run"` opts out (a check that proves the folder was removed runs in the bot's own folder).
+- **Repo checks** (`kinds/repo.js`) read `.dash/checks/<name>` from the repo's base branch, not the workspace, so the branch can't change its judge.
+- **Helpers and recipes** (`kinds/helper.js`, `kinds/recipe.js`, `dashCheck.js`) run @trops/dash-check in Dash's process. `handoffFrom: "handed"` gives the helper the handoff the bot was handed. They're validated when the bot is saved.
+- **Self-tests**: `pr-ci` passes as skipped; outward tools and commands are skipped or blocked (`bots/selfTest.js`); checks get `DASH_TEST=1`.
+
+### Adding a deterministic check
+
+New deterministic checks for the factory go into **@trops/dash-check** as a helper, not as shell in a bot and not as a new kind here:
+
+1. In the [dash-check](https://github.com/trops/dash-check) repo: add the helper (`defineHelper`, typed params with defaults), its tests, an example, and its row in the README's helper reference. Release it (its CLAUDE.md has the steps).
+2. Here: bump `@trops/dash-check` in package.json.
+3. To offer it in Bots › Checks, add its id to `FACTORY_HELPERS` in `electron/checks/kinds/helper.js` and, with its label, in `src/Components/Bots/checksView.js`. Any library helper already works in a `helper` or `recipe` step without this.
+4. Name it in the helper lists of `electron/mcp/botsGuide.js` and `electron/mcp/checksGuide.js`. `skills/dash-check-authoring/SKILL.md` is the same text as the checks guide (a test keeps them equal): change both.
+
+A repo's own rule that only one repo needs belongs in that repo: a `.dash/checks/<name>.check.json` (or `.check.js`) run by a `repo` step. Repo CI lives in the repo's scripts (`npm run ci`); a bot's check runs the script, never a copy of its commands.
+
+---
+
+## MCP
+
+`teamTools.js` and `botTools.js`. A task's view (`get_task_status`, `list_tasks`) has `taskId`, `jobNumber` (the job's `#N`, when it has a job), `task`, `team`, `item`, `status` (`waiting`, `queued` with `position`, `waitingFor` and `waitingForJobNumber`, `running`, `needs`, `done`, `failed`, `expired`), `steps`, `approvals` and, when done, `summary` and `handOns`. `test_team` runs a self-test (`testItem` sets the test item); `check_team_setup` runs Check setup; `list_check_helpers` lists the dash-check palette (with `workspace`, a repo's own helpers too). The switches that offer each tool are in `toolSwitches.js` (bot tools and `answer_approval` are off by default).
+
+---
+
+## UI rules
+
+- **Reuse the Build log.** Job and activity views are built from `LeadWorkspace/BuildLogRows.js` (`BuildLogRow`, `StepMark`, `LogActivity`) and `Jobs/JobLog.js` (`ActivityFeed`, `CheckList`, `OutputBox`). Don't build another log or step list.
+- **Theme tokens only.** Aurora roles (`dr-role-*`), `currentTheme[...]` tokens or dash-react components; lint `dash/no-palette-classes` and `dash/no-theme-key-classes` (a theme key such as `text-primary-medium` is not a class: use `${currentTheme["text-primary-medium"]}`).
+- Components from `@trops/dash-react` only.
+
+---
+
+## Release
+
+- **dash-core**: `npm run ci:release -- -m "type(scope): message"` is the only release path (`scripts/ci.sh`, resumable; see CLAUDE.md). It waits for PR CI, merges, tags; `release-package.yml` publishes to npm and picks the version.
+- **dash-electron**: its `bump-deps` workflow opens `chore(deps): take @trops/dash-core X` on its own. Ship it with `npm run ci:release` on that branch, which bumps the app version. A bump PR made any other way **must bump the app version too** (`npm version <next> --no-git-tag-version`), or the release stops with "Tag v… already exists". A dash-core change that needs dash-electron (a new rail button, say) rides in that bump PR or one like it.
+- **@trops/dash-check**: version bump in a PR, then a `v<version>` tag on the merge commit publishes it.

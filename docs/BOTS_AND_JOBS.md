@@ -1,0 +1,118 @@
+# Bots, Checks and Jobs: User Guide
+
+What you see and do in Dash when bots work for you: teams, what a bot may do, the checks that hold its work, and the jobs that record it. For how it's built, see [Bots and Jobs: Developer Guide](BOTS_DEVELOPER.md). An AI building a team over MCP reads the same rules from `get_setup_guide({ topic: "bots" })` and `get_setup_guide({ topic: "checks" })` (`electron/mcp/botsGuide.js`, `electron/mcp/checksGuide.js`).
+
+---
+
+## Teams and bots
+
+A **team** is a dashboard with bots on it. **Bots** (left nav) lists your teams; open one to see its diagram: each bot as a box, the arrows between them (who hands work to whom), and each bot's checks inside its box.
+
+- **Lead**: talks to you and gives work to its members. A task given over MCP (`give_task`) reaches a team through its lead, and only when the lead's "Takes tasks via MCP" is on.
+- **Members** do the work. A bot starts from a schedule, a widget event, its lead, you, or another bot on its team finishing (a subscription to its `completed` or `failed`).
+- **Standard handoff** ("Bots pass work in a standard format", under How jobs run): every bot ends its answer with one JSON block, the **handoff**, with Dash's own keys (`status`: `ok`, `none`, `ask`, `split` or `failed`; `item`; `workspace`; `summary`; a table pick such as `repo`). Dash checks the block first (the built-in Handoff check), carries the job's work item and workspace to every later bot, and handles the statuses: `none` ends the job quietly, `ask` waits for your answer, `split` ends it saying what it became, `failed` fails the step at once.
+- **One job at a time** (on unless you turn it off): a job that starts while the team is busy waits its turn, in order, on the Jobs page. A scheduled run is skipped instead.
+
+### Set up this team
+
+The top of a team's page is a numbered checklist (`TeamSetupChecklist`):
+
+1. **Bots that need something from you**: each bot with a required setting has a card with its fields. One Save for all.
+2. **Check setup**: finds a provider that doesn't start, an AI sign-in that expired, a setting with no value, a repo the GitHub token can't read or push to, a repo check missing from its repo. Each problem has "Go to it". Commands that came with an installed package are **off** until you turn them on ("Review and turn on").
+3. **Repo checks**: only for a team with repos.
+4. **Run self-test** (see [Self-tests](#self-tests)).
+
+### Settings and tables
+
+A bot's own settings are on its Settings tab; values the bots share are the team's settings. Bots use them as `{name}` in their instructions, folders and checks. A setting with no value stops a run that uses it, saying which. A folder made from a setting shows in words until it's set: "the team's work folder (not set yet)".
+
+A team that works on several repos keeps them in a **table**, one row per repo with a key. The Code Factory's **Repos** table has these columns:
+
+| Column        | Used as              | What it is                                                                                                          |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `url`         | `{repo.url}`         | The repo to clone                                                                                                   |
+| `baseBranch`  | `{repo.baseBranch}`  | Where branches start and PRs go; checks compare with it                                                             |
+| `setupCmd`    | `{repo.setupCmd}`    | Installs what the repo needs (`npm ci`)                                                                             |
+| `ciCmd`       | `{repo.ciCmd}`       | The repo's own CI script (`npm run ci` in the four Dash repos). The Coder runs it to format and validate its change |
+| `validateCmd` | `{repo.validateCmd}` | What a Validate check runs                                                                                          |
+
+Each job uses one row: the first bot that knows which (Triage, in the Code Factory) names it in its handoff (`"repo": "dash-core"`), and every later bot and check in the job is filled from that row. A ticket's text only picks a row by its key, so it never becomes a command. `{repo.rows}` lists every row for the bot that picks.
+
+The commands are the repo's own scripts. Keep a repo's CI in the repo (`npm run ci`), not typed into a bot.
+
+---
+
+## What a bot may do
+
+A bot's box on the diagram opens a side panel; **What it can do** says what its setup lets it touch and run (`canDoView.js`):
+
+- **Files and shell**: its built-in tools (None, Read only, All) and the folders they work in, shown readably (`~` for home; a folder made from a team setting by name, or "(not set yet)").
+- **Approvals**: what its approval policy asks you before: `ask`, `ask-every`, `allow` or `unattended`. An unattended bot never waits for anyone, so it needs folders: inside them everything runs, outside them is refused.
+- **Runs / Never**: its allowed shell commands (each covers the command and anything after it) and any it never runs. A **strict** bot (on by default with the standard handoff) does only what's listed: its providers' listed tools, its allowed commands, files in its folders. Anything else is refused and the run fails with what was refused, why and the fix; it never asks you to grant it.
+- **Providers**: each provider and the tools it may call, by the provider's display name.
+- **Always blocked for every bot**: `git push --force`, `git reset --hard`, `rm -rf`, pushing to the main branch, publishing a package (`electron/checks/commandRules.js`). Flags can't hide them (`rm -Rf`, `git -C . push -fu`), and anything the command splitter can't see into (`$(…)`, backticks, redirection, a background `&`) is never allowed without asking.
+
+A refused command or tool shows on the job as "Failed at <bot>: …" with a button to that bot's settings at the right section.
+
+---
+
+## Checks
+
+A bot's **checks** hold its finished work until they pass; only then is it handed on. They're listed in its box on the diagram (with live state: "Checking #44 · try 1 of 3", "#43 needs you"); a click opens its checks window. **Add check** offers checks the repo already has, built-in ones and packages, or drafts one from your description; **Try it** runs it on the bot's last run and on a bad sample before you save.
+
+Each step is one of:
+
+| Kind                                                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Command** (`command`)                                 | A shell command in the job's workspace (else the bot's first folder). Exit 0 passes; its last line `{"reason": "…"}` says why                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Repo check** (`repo`)                                 | `.dash/checks/<name>` from the repo, read from its **base branch**, so a bot's branch can't change the check that judges it. `ifMissing` (`fail`/`skip`) or a `fallback` when the repo hasn't got it                                                                                                                                                                                                                                                                                                                     |
+| **Helper** (`helper`)                                   | One [@trops/dash-check](https://github.com/trops/dash-check#helper-reference) helper, no code: the factory checks (only planned files changed, commits scoped, gates untouched, lockfile explained, source has tests, new tests run, no new debug lines, file growth, validate leaves the tree clean, the test script is real) and the plan checks (it searched for done work, nothing left to decide). `handoffFrom: "handed"` judges against the handoff the bot was handed, so a Coder can't widen the Planner's plan |
+| **Recipe** (`recipe`)                                   | Several helpers and value checks as JSON, kept on the bot                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **Handoff has** (`handoff-has`) and the other built-ins | `handoff-has` (keys present, not empty), `git-on-branch`, `git-committed`, `pr-ci` (the PR's CI passed, waiting with a deadline)                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Package** (`package`)                                 | A ready-made check: `plan-has-sections`, `node-tests-pass`, `jira-ticket-exists`, `github-issue-exists`, or one from the registry                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Script** (`script`)                                   | `function check(input) { return { pass, reason } }`, sealed off, for checks on the answer itself                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Rules** / **Tool**                                    | Ready-made rules on fields, or a read-only provider tool and rules on its answer                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Reviewer**                                            | Another bot on the team judges the work, item by item                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **You**                                                 | Waits for you to approve or send it back ("You approve")                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+- **When a check fails** (`onFail`): `retry` sends the work back to the bot with what failed, up to `maxTries` (3 by default, at most 10), then to you; `you` asks you at once; `stop` ends the step and its `failed` event goes out.
+- **`when`**: a step that runs only when a team setting says so, such as `"{approvePlans}"` for plan approval.
+- **A folder that's gone**: a check that works in the job's workspace fails when the folder isn't there ("the workspace is gone"), so it can't pass on "no changes". A check that proves the folder was removed sets `ifNoWorkspace: "run"` and runs in the bot's own folder instead.
+- **Off until you turn it on**: a command, repo or package check that came with an installed team doesn't run until you turn it on; until then the work waits for you.
+- Every kind only looks: commands run with the always-blocked list refused, a tool check uses only tools that can't change anything.
+
+Writing your own: `get_setup_guide({ topic: "checks" })`, the `dash-check-authoring` skill, or the [dash-check README](https://github.com/trops/dash-check#readme).
+
+---
+
+## Jobs
+
+A **job** is one chain of work: the first bot's run, every bot it hands on to, their checks and retries, until none is still going.
+
+- **Numbers and order**: each job has a short number in its team, `#42`, counting up and never reused (even after a delete). Jobs list newest first by when they started; nothing that happens in a job moves it. Running it again keeps its number.
+- **Where**: the **Jobs** button on the app's right rail, under Bots, opens a quick panel (`JobsRailPanel`): NEEDS YOU, RUNNING (each job's compact build log, its working bot live), RECENT (`#42 · DASH-141 · Done`), "This dashboard / All", and **Open the Jobs page**. Its badge counts jobs waiting on you. The full **Jobs** page is in the left nav.
+- **A job's row** says where it is: `Running · Coder · checks`, `Needs you · Triage asks you a question`, `Done on try 2 · 31 min`, `Failed at Coder · command refused`, `Queued · Next in line`.
+- **A job's page** reads like the Build log: `#44`, its title and status, "Bot 6 of 9 · running for 12m 40s", and **Stop job** at the top right while it runs. Each bot is a step: a finished one folds to one line with ✓ and its time; the working one is open with its **activity feed** (what it was told, each file it read, each edit, each command and its output, anything refused, then its checks, following live; scroll up to pause; Show everything; Copy) and its **checks** (✓ passed, ✕ failed, a spinner with its time, ○ waiting; the running one's output streams); the bots still to come show as next. A step's answer shows as the bot's message, with its handoff as a card ("Show handoff JSON" for the raw block). Tool lines show readable inputs (`Atlassian MCP › getJiraIssue DASH-137`); only values that look like secrets are hidden.
+- **Needs you**: a step waits on you for a "You approve" check (Approve / Send back with a note), a handoff `ask` (answer box), checks that need a look, a tool approval (Allow once / Always allow / Deny), or a paused bot (Resume). The same cards show on the job, the team page and the conversation, and every "needs you" count comes from one place, so they match.
+- **Stop job**: stops every bot still running and closes the job's open checks, so nothing is left saying it needs you.
+- **Failed**: the top says "Failed at <bot>: <reason>" with the one button that fixes it: that bot's settings, Check setup, turn on a package's check, raise its budget, or **Run the job again**.
+- **Run the job again** (a failed or stopped job): the **whole job** restarts from its first bot, for the same work item, in the same job, as its next try. Every bot and every check runs again; nothing is skipped. Each bot is told it's a rerun and what the earlier try did, so it reuses what's there (the same ticket, the PR that's open, the comment already posted). The earlier try folds above, with where it failed and that check's output.
+- Jobs are your history on this computer: nothing deletes one unless you do.
+
+---
+
+## Self-tests
+
+A **self-test** runs the team's whole chain on a **test item** (a sandbox ticket) with every outward action off:
+
+- a provider tool that could change something (comment, transition, merge, create…) isn't called: it's answered "Skipped in a test" and logged with what it would have sent;
+- shell commands that reach out (`git push`, `gh pr create/merge/comment`, `gh issue`, `gh api`, `npm publish`) are blocked;
+- the `pr-ci` check passes as skipped.
+
+Start it with **Run self-test** (step 4 of the team's checklist) or `test_team` over MCP. The job is marked Self-test; when it ends done, its top says "Self-test passed · N outward actions were skipped" and lists what it would have done ("Open a PR (fix/DASH-97 → main)", "Comment on DASH-97"). A change to a team's bots or settings marks it **Untested change** until a self-test ends done. Checks see `DASH_TEST=1`.
+
+---
+
+## Over MCP
+
+Clients see the team tools under Settings › MCP Server › Tools (bot tools are off by default): `give_task`, `get_task_status`, `list_tasks` (each with `jobNumber`, the job's `#N` in Dash), `test_team`, `check_team_setup`, `list_check_helpers`. See dash-electron's `docs/MCP_DASH_SERVER.md`.
