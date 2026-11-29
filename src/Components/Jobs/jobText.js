@@ -9,6 +9,8 @@ export const JOB_STATUS = {
   running: "Running",
   "needs-you": "Needs you",
   done: "Done",
+  // A done job whose last bot found nothing to do (DASH-179): neutral.
+  nothing: "Nothing to do",
   failed: "Failed",
   stopped: "Stopped",
 };
@@ -23,6 +25,54 @@ export const STEP_STATUS = {
   stopped: "Stopped",
   skipped: "Didn't run",
 };
+
+/**
+ * A done job whose last bot found nothing to do (DASH-179): { botName,
+ * reason } ("DASH-145 is already Done"), or null. Dash keeps it as
+ * step.nothing on that bot's step (electron/jobs/jobTracker.js
+ * nothingToDo); the job's status stays "done".
+ */
+export function nothingToDo(job) {
+  if (!job || job.status !== "done") return null;
+  const ran = (job.steps || []).filter((s) => s && s.status !== "skipped");
+  const last = ran[ran.length - 1];
+  if (!last || last.status !== "done" || !last.nothing) return null;
+  return {
+    botName: last.botName || "",
+    reason: String(last.nothing.reason || ""),
+  };
+}
+
+/** The status a job is shown with: "nothing" for nothing to do (DASH-179). */
+export function shownStatus(job) {
+  if (!job) return "";
+  return nothingToDo(job) ? "nothing" : job.status;
+}
+
+/**
+ * The job the Jobs page shows (DASH-179): the one picked or linked, never
+ * another one in its place. A picked job that's gone (deleted) is
+ * `removed`, said as such; with none picked, the newest.
+ * @returns {{ job: object|null, removed: boolean }}
+ */
+export function pickShownJob({
+  selectedId = null,
+  listed = null,
+  linked = null,
+  linkedGone = false,
+  jobs = [],
+} = {}) {
+  if (listed) return { job: listed, removed: false };
+  if (selectedId) {
+    if (linked && linked.id === selectedId) {
+      return { job: linked, removed: false };
+    }
+    return { job: null, removed: !!linkedGone };
+  }
+  return { job: (jobs && jobs[0]) || null, removed: false };
+}
+
+export const REMOVED_TEXT = "This job was removed.";
 
 /** The status roles a job's dot and pill use (dash-react status tokens). */
 export function statusTone(status) {

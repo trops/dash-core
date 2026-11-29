@@ -183,6 +183,8 @@ function createJobStore({ root, box = null }) {
     remove,
     nextNumber,
     get: (id) => jobs.get(id) || null,
+    /** Every kept job's id, one that can't be read included (DASH-179). */
+    ids: () => [...jobs.keys(), ...unreadable],
     /** Every job, newest change first. */
     list: () =>
       [...jobs.values()].sort((a, b) =>

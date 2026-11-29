@@ -38,7 +38,7 @@ const { normalizeMcpResult } = require("../bots/mcpResult");
 const BotEventPublisher = require("../bots/BotEventPublisher");
 const { createCheckJobs } = require("../bots/checkJobs");
 const { createJobStore } = require("../jobs/jobStore");
-const { createJobTracker } = require("../jobs/jobTracker");
+const { createJobTracker, nothingToDo } = require("../jobs/jobTracker");
 const { PausedQueue, drainBot } = require("../bots/pausedQueue");
 const { BusyQueue } = require("../bots/busyQueue");
 const {
@@ -546,6 +546,27 @@ function pricingFor(providerId, model) {
   return (m && m.pricing) || null;
 }
 
+/**
+ * Why a bot had nothing to do (DASH-179), without the "Nothing to do:"
+ * its handoff check puts in front: "DASH-145 is already Done", or "".
+ */
+function nothingReasonOf(info) {
+  const r = String((info && info.reason) || "").trim();
+  return r.replace(/^nothing to (do|hand on)\s*[:.]?\s*/i, "").trim();
+}
+
+/**
+ * A job that is only an empty poll (DASH-65, DASH-179): a bot on its
+ * schedule or a trigger that found nothing, about no work item. Never a
+ * self-test, and never a job you or a task started.
+ */
+function isEmptyPoll(job) {
+  if (!job || job.test) return false;
+  if (job.item && job.item.id) return false;
+  const by = (job.startedBy && job.startedBy.kind) || "";
+  return !["you", "task", "mcp"].includes(by);
+}
+
 const botController = {
   _ready: false,
 
@@ -776,9 +797,19 @@ const botController = {
         root: path.join(path.dirname(this._botsRoot), "jobs"),
         box: host.secretBox || null,
       }),
+      // A deleted job's step logs go with it (DASH-179).
+      onRemove: (jobId) => {
+        if (this._jobLog) this._jobLog.remove(jobId);
+      },
       onChange: (job) => {
         // A self-test that ended done (DASH-109): the team is tested.
-        if (job.test && job.status === "done" && job.workspaceId != null) {
+        // One that had nothing to do (DASH-179) didn't run the chain: not.
+        if (
+          job.test &&
+          job.status === "done" &&
+          !nothingToDo(job) &&
+          job.workspaceId != null
+        ) {
           const t = this._store.getTeamSettings(job.workspaceId) || {};
           if (t.untested) {
             this._store.setTeamSettings(job.workspaceId, {
@@ -801,6 +832,12 @@ const botController = {
         });
       },
     });
+    // Logs of jobs deleted before their logs went with them (DASH-179).
+    try {
+      this._jobLog.prune(this._jobs.ids());
+    } catch (_e) {
+      // Kept until the next start.
+    }
     this._jobs.interruptLeftovers();
     // And the ones ended jobs left open before this was done: a moment
     // after start, once the goals ledger is open with the app's own key.
@@ -1194,9 +1231,12 @@ const botController = {
 
   /**
    * A bot's checks passed its work with nothing to hand on (DASH-65): its
-   * step is done, saying so. A chain's job that is only that step (a
-   * scheduled Ticket Bot that found no ticket) isn't kept: nothing
-   * happened.
+   * step is done, saying so, and marked "nothing to do" with why
+   * (DASH-179). A chain's job that is only that step is removed only when
+   * it is an empty poll: a scheduled or triggered bot that found nothing
+   * (no work item). A self-test, a job about a work item ("DASH-145 is
+   * already Done"), or one you or a task started is kept: something
+   * happened, and you should see what.
    */
   _nothingToHandOn(info) {
     const jobId = this._jobs.jobForGoal(info.goalId);
@@ -1208,6 +1248,7 @@ const botController = {
       info.ended
         ? info.reason
         : `Nothing to hand on${info.reason ? `: ${info.reason}` : ""}.`,
+      info.ended === "split" ? {} : { nothing: nothingReasonOf(info) },
     );
     const job = jobId ? this._jobs.get(jobId) : null;
     // A split is kept: something happened (the job says what it became).
@@ -1215,7 +1256,8 @@ const botController = {
       job &&
       info.ended !== "split" &&
       !job.leadId &&
-      (job.steps || []).length === 1
+      (job.steps || []).length === 1 &&
+      isEmptyPoll(job)
     ) {
       if (this._jobs.remove(job.id)) {
         this._broadcast(BOT_JOBS_CHANGED, {

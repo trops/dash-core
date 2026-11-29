@@ -233,6 +233,41 @@ describe("jobLog", () => {
     store.remove("job_b");
     assert.equal(fs.existsSync(path.join(root, LOGS, "job_b")), false);
   });
+
+  it("takes nothing for a deleted job after: no orphan folder (DASH-179)", () => {
+    const root = tempDir("joblog-gone-");
+    const log = createJobLog({ root, ...manual() });
+    log.append("job_a", "s", { type: "text", text: "a" });
+    log.remove("job_a");
+    // A check's last lines land a moment after the job went.
+    log.append("job_a", "s", { type: "check-end", name: "Handoff" });
+    log.flush();
+    assert.equal(fs.existsSync(path.join(root, "job_a")), false);
+  });
+
+  it("prune removes the logs of jobs that aren't kept (DASH-179)", () => {
+    const root = tempDir("joblog-prune-");
+    const log = createJobLog({ root, ...manual() });
+    log.append("job_keep", "s", { type: "text", text: "a" });
+    log.append("job_gone", "s", { type: "text", text: "b" });
+    log.flush();
+    fs.writeFileSync(path.join(root, "stray.txt"), "x");
+    assert.equal(log.prune(["job_keep"]), 1);
+    assert.equal(fs.existsSync(path.join(root, "job_keep")), true);
+    assert.equal(fs.existsSync(path.join(root, "job_gone")), false);
+    assert.equal(fs.existsSync(path.join(root, "stray.txt")), true);
+    // No logs folder yet: nothing to do.
+    assert.equal(createJobLog({ root: path.join(root, "none") }).prune([]), 0);
+  });
+
+  it("the job store's ids keep a job it can't read (DASH-179)", () => {
+    const root = tempDir("joblog-ids-");
+    const store = createJobStore({ root, box });
+    store.save({ id: "job_a", steps: [] });
+    fs.writeFileSync(path.join(root, "job_b.json"), "not json");
+    const again = createJobStore({ root, box });
+    assert.deepEqual(again.ids().sort(), ["job_a", "job_b"]);
+  });
 });
 
 describe("cleanInput / resultText", () => {

@@ -186,6 +186,8 @@ function createJobLog({
   // `${jobId}/${stepId}` → { jobId, stepId, n, bytes, cut, pending: [],
   //   checkBytes: Map(stepId → bytes), checkCut: Set }
   const logs = new Map();
+  // Jobs deleted (DASH-179): nothing more is kept for them.
+  const gone = new Set();
   let timer = null;
 
   const fileOf = (jobId, stepId) =>
@@ -301,6 +303,7 @@ function createJobLog({
     )
       return null;
     if (!event || typeof event.type !== "string") return null;
+    if (gone.has(String(jobId))) return null;
     const log = logOf(String(jobId), String(stepId));
     const e = { ...event };
     if (e.type === "text") {
@@ -399,9 +402,13 @@ function createJobLog({
     };
   }
 
-  /** Forget a deleted job's logs. */
+  /**
+   * Forget a deleted job's logs, and take none for it after (DASH-179): a
+   * check's last lines landing a moment later would make its folder again.
+   */
   function remove(jobId) {
     if (!SAFE_ID.test(String(jobId || ""))) return;
+    gone.add(String(jobId));
     for (const [key, log] of logs) {
       if (log.jobId === String(jobId)) logs.delete(key);
     }
@@ -415,13 +422,40 @@ function createJobLog({
     }
   }
 
+  /**
+   * Remove the logs of jobs that are gone (DASH-179): every job folder not
+   * in `keep` (the ids of the jobs kept). How many went.
+   */
+  function prune(keep) {
+    const ids = new Set([...(keep || [])].map(String));
+    let names = [];
+    try {
+      names = fs.readdirSync(root);
+    } catch (_e) {
+      return 0;
+    }
+    let n = 0;
+    for (const name of names) {
+      if (!SAFE_ID.test(name) || ids.has(name)) continue;
+      // Only a log folder: a stray file is left alone.
+      try {
+        if (!fs.statSync(path.join(root, name)).isDirectory()) continue;
+      } catch (_e) {
+        continue;
+      }
+      remove(name);
+      n += 1;
+    }
+    return n;
+  }
+
   /** Drop a finished step from memory (its file stays). */
   function close(jobId, stepId) {
     flush();
     logs.delete(`${jobId}/${stepId}`);
   }
 
-  return { append, read, flush, remove, close };
+  return { append, read, flush, remove, prune, close };
 }
 
 module.exports = {

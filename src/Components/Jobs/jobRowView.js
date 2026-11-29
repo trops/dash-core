@@ -5,6 +5,7 @@
  *   Running · Coder · checks
  *   Needs you · Triage asks you a question
  *   Done · 18 min            Done on try 2 · 31 min
+ *   Nothing to do · DASH-145 is already Done
  *   Failed at Coder · command refused
  *   Stopped at Triage
  *   Queued · Next in line · after “Spool holder”
@@ -16,6 +17,7 @@ import {
   JOB_STATUS,
   needsYouStep,
   needsYouText,
+  nothingToDo,
   queueText,
   tookText,
 } from "./jobText";
@@ -85,6 +87,13 @@ export function rowStatusText(job, { approvals = [], now = Date.now() } = {}) {
   if (status === "stopped") {
     const step = stoppedStep(job);
     return step ? `Stopped at ${step.botName || "a bot"}` : word;
+  }
+  // Nothing to do (DASH-179): neutral, with why.
+  const nothing = nothingToDo(job);
+  if (nothing) {
+    return [JOB_STATUS.nothing, clip(nothing.reason, REASON_MAX)]
+      .filter(Boolean)
+      .join(" · ");
   }
   if (status === "done") {
     const n = Number(job.try) || 1;
