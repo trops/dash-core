@@ -119,6 +119,57 @@ export function shortenMarkdown(text, max = 700) {
   return short;
 }
 
+/**
+ * The text as a link: it, trimmed, when the whole of it is an http(s) URL;
+ * otherwise null (javascript:, data:, prose with a URL in it, ...).
+ */
+export function linkOf(text) {
+  const s = String(text == null ? "" : text).trim();
+  return /^https?:\/\/\S+$/i.test(s) ? s : null;
+}
+
+/**
+ * A URL cut in the middle with an ellipsis, so its start and end show; a
+ * short one is returned as it is.
+ */
+export function shortenMiddle(url, max = 48) {
+  const s = String(url == null ? "" : url);
+  if (s.length <= max) return s;
+  const keep = Math.max(max - 1, 2);
+  const head = Math.ceil(keep / 2);
+  const tail = keep - head;
+  return `${s.slice(0, head)}…${s.slice(s.length - tail)}`;
+}
+
+const MAX_LINK = 48;
+
+/** A row's link fields: { url, display? } for a URL value, else {}. */
+const linkFields = (text) => {
+  const url = linkOf(text);
+  if (!url) return {};
+  const display = shortenMiddle(url, MAX_LINK);
+  return display === url ? { url } : { url, display };
+};
+
+const PR_NUMBER_KEYS = ["pr", "prNumber", "pr_number"];
+const PR_URL_KEYS = ["prUrl", "pr_url"];
+
+/** A pr number plus a pr url in the handoff: { numKey, urlKey, text, url }. */
+const prPairOf = (h, tables) => {
+  const urlKey = PR_URL_KEYS.find(
+    (k) => !tables.has(k) && typeof h[k] === "string" && linkOf(h[k]),
+  );
+  const numKey = PR_NUMBER_KEYS.find(
+    (k) =>
+      !tables.has(k) &&
+      (typeof h[k] === "number" || typeof h[k] === "string") &&
+      /^#?\d+$/.test(String(h[k]).trim()),
+  );
+  if (!urlKey || !numKey) return null;
+  const n = String(h[numKey]).trim().replace(/^#/, "");
+  return { numKey, urlKey, text: `PR #${n}`, url: linkOf(h[urlKey]) };
+};
+
 const STATUS = {
   ok: { label: "Handed on", word: "OK", tone: "success" },
   none: { label: "Handoff", word: "Nothing to do", tone: null },
@@ -252,20 +303,38 @@ export function handoffCard(handoff, job = null) {
   const picks = [];
   if (isObj(h.picks)) {
     for (const [name, v] of Object.entries(h.picks)) {
-      if (plain(v) && String(v).trim()) picks.push({ name, value: String(v) });
+      if (plain(v) && String(v).trim()) {
+        picks.push({ name, value: String(v), ...linkFields(v) });
+      }
     }
   }
+  const pr = prPairOf(h, tables);
   const details = [];
   for (const [key, v] of Object.entries(h)) {
     if (OWN_KEYS.has(key)) continue;
     if (tables.has(key) && plain(v)) {
       if (!picks.some((p) => p.name === key)) {
-        picks.push({ name: key, value: String(v) });
+        picks.push({ name: key, value: String(v), ...linkFields(v) });
       }
       continue;
     }
+    if (pr && key === pr.urlKey) continue;
+    if (pr && key === pr.numKey) {
+      details.push({ key, label: "PR", text: pr.text, url: pr.url });
+      continue;
+    }
     if (plain(v) && String(v).trim()) {
-      details.push({ key, label: keyLabel(key), text: String(v).trim() });
+      const text = String(v).trim();
+      const row = { key, label: keyLabel(key), text, ...linkFields(text) };
+      if (!row.url && jobItem && jobItem.url && text === jobItem.id) {
+        row.url = jobItem.url;
+      }
+      details.push(row);
+    }
+  }
+  for (const p of picks) {
+    if (!p.url && jobItem && jobItem.url && p.value.trim() === jobItem.id) {
+      p.url = jobItem.url;
     }
   }
   const items = Array.isArray(h.items)

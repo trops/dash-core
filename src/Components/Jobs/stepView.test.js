@@ -18,6 +18,8 @@ import {
   handoffJson,
   shortDir,
   keyLabel,
+  linkOf,
+  shortenMiddle,
   shortenMarkdown,
   shortenText,
   splitStepText,
@@ -25,6 +27,7 @@ import {
 } from "./stepView";
 import { startLineText, startedByText, whyText } from "./jobText";
 import { JobsPage } from "./JobsPage";
+import { HandoffCard } from "./StepMessage";
 
 /**
  * Open every folded step of the job shown (DASH-168: a done bot folds to
@@ -205,6 +208,143 @@ describe("stepView", () => {
     expect(shortDir("/a/b/c/")).toBe("…/c");
     expect(shortDir("C:\\x\\y")).toBe("…/y");
     expect(shortDir("sandbox")).toBe("sandbox");
+  });
+});
+
+describe("handoff URLs are links (DASH-186)", () => {
+  const PR = "https://github.com/o/r/pull/1024";
+  const openExternal = jest.fn();
+  beforeEach(() => {
+    openExternal.mockClear();
+    window.mainApi = { shell: { openExternal } };
+  });
+  afterEach(() => {
+    delete window.mainApi;
+  });
+
+  it("linkOf takes only a whole http(s) URL", () => {
+    expect(linkOf(` ${PR} `)).toBe(PR);
+    expect(linkOf("HTTP://X.test/a")).toBe("HTTP://X.test/a");
+    for (const t of [
+      "hello world",
+      "see https://x.test here",
+      "",
+      "ftp://x",
+      "javascript:alert(1)",
+      "JaVaScRiPt:alert(1)",
+      "data:text/html,x",
+      " javascript:x",
+    ]) {
+      expect(linkOf(t)).toBeNull();
+    }
+    expect(linkOf(null)).toBeNull();
+  });
+
+  it("shortenMiddle cuts a long URL in the middle only", () => {
+    const long = `https://example.test/${"a".repeat(80)}/end-of-it`;
+    const short = shortenMiddle(long);
+    expect(short.length).toBeLessThanOrEqual(48);
+    expect(short).toContain("…");
+    expect(short.startsWith("https://example.test/")).toBe(true);
+    expect(short.endsWith("end-of-it")).toBe(true);
+    expect(shortenMiddle(PR)).toBe(PR);
+  });
+
+  it("handoffCard sets url on URL details and picks, not on text", () => {
+    const card = handoffCard(
+      {
+        prUrl: "https://x.test/a",
+        note: "hello world",
+        branchUrl: "javascript:alert(1)",
+        picks: { site: "https://y.test", repo: "r" },
+      },
+      null,
+    );
+    expect(card.details).toEqual([
+      {
+        key: "prUrl",
+        label: "Pr url",
+        text: "https://x.test/a",
+        url: "https://x.test/a",
+      },
+      { key: "note", label: "Note", text: "hello world" },
+      { key: "branchUrl", label: "Branch url", text: "javascript:alert(1)" },
+    ]);
+    expect(card.picks).toEqual([
+      { name: "site", value: "https://y.test", url: "https://y.test" },
+      { name: "repo", value: "r" },
+    ]);
+  });
+
+  it("merges a pr number and a safe prUrl into one link", () => {
+    const card = handoffCard({ status: "ok", pr: 1024, prUrl: PR });
+    expect(card.details).toEqual([
+      { key: "pr", label: "PR", text: "PR #1024", url: PR },
+    ]);
+    const bad = handoffCard({ pr: 1024, prUrl: "javascript:alert(1)" });
+    expect(bad.details.map((d) => d.key)).toEqual(["pr", "prUrl"]);
+    expect(bad.details.every((d) => !d.url)).toBe(true);
+  });
+
+  it("gives the job item's ticket key its url", () => {
+    const job = { item: { id: "DASH-186", url: "https://x.test/DASH-186" } };
+    const card = handoffCard({ ticket: "DASH-186", other: "OTHER-1" }, job);
+    expect(card.details[0].url).toBe("https://x.test/DASH-186");
+    expect(card.details[1].url).toBeUndefined();
+  });
+
+  it("renders a prUrl as a link that opens in the browser", () => {
+    render(<HandoffCard card={handoffCard({ status: "ok", prUrl: PR })} />);
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", PR);
+    expect(link).toHaveAttribute("title", PR);
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(fireEvent.click(link)).toBe(false); // default prevented
+    expect(openExternal).toHaveBeenCalledTimes(1);
+    expect(openExternal).toHaveBeenCalledWith(PR);
+  });
+
+  it("renders a merged pr as one link and a long URL shortened", () => {
+    const long = `https://example.test/${"a".repeat(80)}/end`;
+    render(
+      <HandoffCard card={handoffCard({ pr: 1024, prUrl: PR, build: long })} />,
+    );
+    expect(screen.getByRole("link", { name: "PR #1024" })).toHaveAttribute(
+      "href",
+      PR,
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[1]).toHaveAttribute("href", long);
+    expect(links[1]).toHaveAttribute("title", long);
+    expect(links[1].textContent).toBe(shortenMiddle(long));
+  });
+
+  it("keeps text and javascript: values as plain text", () => {
+    render(
+      <HandoffCard
+        card={handoffCard({
+          status: "ok",
+          note: "hello world",
+          prUrl: "javascript:alert(1)",
+        })}
+      />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("hello world")).toBeInTheDocument();
+    expect(screen.getByText(/javascript:alert\(1\)/)).toBeInTheDocument();
+  });
+
+  it("links a URL pick and leaves the others as text", () => {
+    render(
+      <HandoffCard
+        card={handoffCard({ picks: { site: "https://y.test", repo: "r" } })}
+      />,
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", "https://y.test");
+    expect(screen.getByTestId("handoff-picks").textContent).toBe(
+      "site: https://y.test · repo: r",
+    );
   });
 });
 

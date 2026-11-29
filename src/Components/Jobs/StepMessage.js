@@ -68,10 +68,37 @@ export const StepProse = ({ text }) => {
   );
 };
 
-/** One detail of a handoff, shortened at a word with "Show more". */
-const Detail = ({ text }) => {
+/** A link: opens in the browser through Dash, never in the app's window. */
+const Link = ({ url, children }) => (
+  <a
+    href={url}
+    title={url}
+    rel="noopener noreferrer"
+    target="_blank"
+    className="underline"
+    onClick={(e) => {
+      e.preventDefault();
+      openLink(url);
+    }}
+  >
+    {children}
+  </a>
+);
+
+/**
+ * One detail of a handoff, shortened at a word with "Show more"; a URL is
+ * a link (its `display` is the shortened form).
+ */
+const Detail = ({ text, url, display }) => {
   const [open, setOpen] = useState(false);
   const short = shortenText(text, MAX_DETAIL);
+  if (url) {
+    return (
+      <span className="whitespace-pre-wrap break-words">
+        <Link url={url}>{display || text}</Link>
+      </span>
+    );
+  }
   return (
     <span className="whitespace-pre-wrap break-words">
       {open || !short.cut ? text : short.text}{" "}
@@ -209,12 +236,24 @@ export const HandoffCard = ({ card }) => {
       ) : null}
       {card.picks.length ? (
         <Row label="Picked" testId="handoff-picks">
-          {card.picks.map((p) => `${p.name}: ${p.value}`).join(" · ")}
+          {card.picks.map((p, i) => (
+            <React.Fragment key={p.name}>
+              {i > 0 ? " · " : null}
+              {p.url ? (
+                <>
+                  {`${p.name}: `}
+                  <Link url={p.url}>{p.display || p.value}</Link>
+                </>
+              ) : (
+                `${p.name}: ${p.value}`
+              )}
+            </React.Fragment>
+          ))}
         </Row>
       ) : null}
       {card.details.map((d) => (
         <Row key={d.key} label={d.label} testId="handoff-detail">
-          <Detail text={d.text} />
+          <Detail text={d.text} url={d.url} display={d.display} />
         </Row>
       ))}
       {card.clipped ? (
