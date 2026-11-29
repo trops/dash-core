@@ -11,13 +11,15 @@ import { StreamingText } from "./StreamingText";
 import { ToolCallBlock } from "./ToolCallBlock";
 import { renderSafeMarkdown } from "../../../utils/safeMarkdown";
 import { collapseCodeBlocks } from "../codeBlocks";
+import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 
 function AssistantTextContent({ text }) {
+  const { accent } = useConfigTokens();
   if (!text) return null;
 
   // Sanitized: replies can quote untrusted content (emails, web pages), and
   // this HTML is inserted into the app window.
-  const html = renderSafeMarkdown(text);
+  const html = renderSafeMarkdown(text, { linkClass: accent });
 
   return (
     <div

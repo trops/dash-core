@@ -7,7 +7,7 @@ import React from "react";
 import "@testing-library/jest-dom";
 import { render } from "@testing-library/react";
 import { MessageBubble } from "./MessageBubble";
-import { ThemeContext } from "@trops/dash-react";
+import { ThemeContext, DASH_ROLES } from "@trops/dash-react";
 
 const assistant = (text) => ({ role: "assistant", content: text });
 
@@ -23,6 +23,20 @@ describe("MessageBubble (assistant)", () => {
       "href",
       "https://example.com",
     );
+  });
+
+  it("styles links with the theme's accent, underline on hover and pointer", () => {
+    const { container } = render(
+      <ThemeContext.Provider
+        value={{ currentTheme: { [DASH_ROLES.accent.key]: "text-theme-link" } }}
+      >
+        <MessageBubble message={assistant("[docs](https://example.com)")} />
+      </ThemeContext.Provider>,
+    );
+    const cls = container.querySelector("a").className;
+    expect(cls).toContain("text-theme-link");
+    expect(cls).toContain("hover:underline");
+    expect(cls).toContain("cursor-pointer");
   });
 
   it("strips event handlers and scripts from the reply", () => {
