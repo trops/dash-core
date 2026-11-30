@@ -64,6 +64,10 @@ Tool inputs in the feed are readable (`Atlassian MCP › getJiraIssue DASH-137`)
 
 Only a failed or stopped job runs again. Its steps move to `tries` (the last `MAX_TRIES`), `try` counts up, and the chain restarts from its first bot for the same item. Every bot and check runs again. `rerunNote` tells each bot it's a rerun and what the earlier try did (answers, handoffs, the tools it called, what a self-test skipped), fenced as untrusted data. A team with the standard handoff has its setup checked first, as for a new job. An MCP task follows the new try.
 
+### Repo copies (`electron/jobs/repoCopies.js`, `botController._repoCopiesBefore`)
+
+A team whose settings declare a yes/no `repoCopies` (on), a `repo` table with `url` and `baseBranch` columns and a `workRoot` folder keeps a copy of each row at `<workRoot>/_repos/<key>` (DASH-204). `_run` calls `_repoCopiesBefore` once per try, before the job's first step starts (the job has no steps and no `repoCopies` yet): it notes each row `running` on the job (`jobTracker.noteRepoCopy`), updates them in parallel (`updateRepoCopy`: clone when missing, else `fetch` + `reset --hard origin/<base>` + `worktree prune`; `execFile`, no shell; 5 minutes each; one update per folder at a time), notes each `done` or `failed`, then runs the bot whatever happened. Git is signed in with the first team bot's GitHub token (`gitSignInEnv`); errors are redacted. A job let out of the queue or run again isn't stopped by its pickup timer while a copy is `running`. The Build log shows `job.repoCopies` above the steps (`jobLogView.repoCopyRows`).
+
 ### Closing open checks (`electron/jobs/openChecks.js`)
 
 A step that's `checking` or `needs-you` has an open check job (a goal on the ledger). `stopJob` closes them (`openCheckGoals`) so a stopped job's approval doesn't keep saying "1 needs you". When a job ends, `_closeEndedJobChecks` closes every check job it left open (`endedJobGoals`, all tries), and the same sweep runs a moment after the app starts, for ones left open before.

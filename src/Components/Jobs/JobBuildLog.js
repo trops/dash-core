@@ -23,6 +23,7 @@ import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
 import { ActivityFeed, CheckList } from "./JobLog";
 import {
   actionRows,
+  repoCopyRows,
   compactRows,
   feedLines,
   foldReused,
@@ -488,6 +489,7 @@ export const JobBuildLog = ({
   const { muted, hairline } = useLogTones();
   const all = jobLogRows(job, { now, ahead });
   const actions = actionRows(job, { time: timeOf });
+  const copies = repoCopyRows(job, { time: timeOf });
   // Reused steps in a row fold to one line (DASH-185).
   const rows = compact ? compactRows(all) : foldReused(all);
   const tries = compact ? [] : job.tries || [];
@@ -503,6 +505,17 @@ export const JobBuildLog = ({
         >
           {thisTryParts(job, { time: timeOf }).join(" · ")}
         </span>
+      ) : null}
+      {/* The team's repo copies, updated before its first bot (DASH-204). */}
+      {copies.length ? (
+        <div
+          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
+          data-testid="job-repo-copies"
+        >
+          {copies.map((r, i) => (
+            <BuildLogRow key={r.id} row={r} first={!i} testId="job-repo-copy" />
+          ))}
+        </div>
       ) : null}
       {rows.length ? (
         <StepsCard
