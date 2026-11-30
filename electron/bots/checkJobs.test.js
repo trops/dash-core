@@ -313,6 +313,31 @@ describe("a bot with checks", () => {
     assert.equal(notices[notices.length - 1].state, "stopped");
   });
 
+  it('a step set to "stop" closes the job on a bot that retries (DASH-213)', async () => {
+    bot("bot_w", {
+      checks: { steps: [{ ...NO_TODOS, onFail: "stop" }], onFail: "retry" },
+    });
+    userRun("bot_w", "TODO");
+    assert.ok(await until(() => onlyJob().tasks[0].status === "closed"));
+    assert.equal(started.length, 0);
+    assert.equal(completedEvents().length, 0);
+    assert.equal(failedEvents().length, 1);
+    assert.match(
+      failedEvents()[0].content.error,
+      /Didn't pass "No TODOs" on try 1/,
+    );
+  });
+
+  it('a step set to "you" waits for you on a bot that stops (DASH-213)', async () => {
+    bot("bot_w", {
+      checks: { steps: [{ ...NO_TODOS, onFail: "you" }], onFail: "stop" },
+    });
+    userRun("bot_w", "TODO");
+    assert.ok(await until(() => onlyJob().tasks[0].status === "needs-you"));
+    assert.equal(started.length, 0);
+    assert.equal(failedEvents().length, 0);
+  });
+
   it("its failed event says what it was given and its job's picks (DASH-92)", async () => {
     bot("bot_w", { checks: { steps: [NO_TODOS], onFail: "stop" } });
     // The run started with its input and picks (botController's _run).

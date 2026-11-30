@@ -83,6 +83,7 @@ check("the work is ready for review", async (ctx) => {
 - **One helper on the bot:** { kind: "helper", use: "git.changesMatchPlan", with: { planKeys: "files, tests" }, handoffFrom: "handed" }: a one-step recipe, checked when saved. handoffFrom "handed" reads the handoff the bot was handed (the Planner's, for a Coder) instead of its own; that handoff is also in a check's input as .handedOn { from, handoff }.
 - **A package** (shared, in the registry, or vendored): a folder `.dash/checks/<name>/` with a check.json manifest and its file (section 6).
 - **Built in:** git-on-branch, git-committed, pr-ci, handoff-has and merged-prs-done need no file (get_setup_guide("bots") §5). They run on the same helpers and adapters.
+- **When a step fails:** the bot's onFail decides (retry, you or stop). A check or reviewer step can set its own onFail (and maxTries, 1 to 10) on its step: { kind: "repo", name: "validate", onFail: "stop" } is not retried even on a bot that retries. A step with no onFail uses the bot's.
 
 ## 5. Templates
 

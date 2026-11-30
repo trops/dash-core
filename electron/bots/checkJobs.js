@@ -366,6 +366,14 @@ function createCheckJobs(deps) {
       : "It was closed before it was handed on";
   }
 
+  /** What happens when the step a job waits at fails (DASH-213). */
+  function stepOnFail(goal, task) {
+    const step = ((goal.flow && goal.flow.steps) || []).find(
+      (s) => task && s.id === task.stepId,
+    );
+    return (step && step.onFail) || goal.flow.onFail;
+  }
+
   function settle(goalId, info) {
     settled.add(goalId);
     held.delete(goalId);
@@ -405,7 +413,7 @@ function createCheckJobs(deps) {
       !info.ask &&
       !info.setup &&
       !info.reviewAsk &&
-      goal.flow.onFail !== "you"
+      stepOnFail(goal, job.task) !== "you"
     ) {
       // Out of tries, or "It fails": closed — it failed (below), nothing
       // handed on. Only "It comes to you" waits for you.

@@ -83,6 +83,34 @@ describe("BotChecksModal", () => {
     ).toBeChecked();
   });
 
+  it("'If it fails' sets a step's own onFail; 'Same as the bot' clears it (DASH-213)", async () => {
+    const { onSave } = open();
+    const sel = () => panel().getByLabelText("If it fails");
+    expect(sel()).toHaveValue("");
+    fireEvent.change(sel(), { target: { value: "stop" } });
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].checks.steps[0].onFail).toBe("stop");
+    expect(onSave.mock.calls[0][0].checks.onFail).toBe("retry");
+  });
+
+  it("'Same as the bot' clears a step's onFail (DASH-213)", async () => {
+    const own = {
+      ...writer,
+      checks: {
+        ...writer.checks,
+        steps: [{ ...writer.checks.steps[0], onFail: "stop" }],
+      },
+    };
+    const { onSave } = open({ bot: own, members: [own, sender, editor] });
+    const sel = panel().getByLabelText("If it fails");
+    expect(sel).toHaveValue("stop");
+    fireEvent.change(sel, { target: { value: "" } });
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].checks.steps[0].onFail).toBeUndefined();
+  });
+
   it("one fixed size wherever it opens (DASH-127)", () => {
     open();
     const win = screen.getByTestId("bot-checks-modal");

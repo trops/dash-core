@@ -568,3 +568,21 @@ describe("Who decides and the automatic kinds (DASH-127)", () => {
     }
   });
 });
+
+describe("a step's own onFail (DASH-213)", () => {
+  test("an invalid step onFail is refused with a reason", () => {
+    const bad = { ...cmd, onFail: "explode" };
+    expect(draftError(draftOf({ steps: [bad] }), "b1")).toMatch(
+      /if it fails must be one of retry, you, stop/,
+    );
+    const ok = { ...cmd, onFail: "stop" };
+    expect(draftError(draftOf({ steps: [ok] }), "b1")).toBeNull();
+  });
+
+  test("savedChecks keeps a step's onFail and maxTries", () => {
+    const step = { ...cmd, onFail: "retry", maxTries: 5 };
+    const saved = savedChecks(draftOf({ steps: [step] }));
+    expect(saved.steps[0].onFail).toBe("retry");
+    expect(saved.steps[0].maxTries).toBe(5);
+  });
+});

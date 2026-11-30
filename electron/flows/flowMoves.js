@@ -112,7 +112,11 @@ function afterStep(flow, task, outcome) {
     // the step that made the work.
     const retry = back || inputStep(flow, step.id) || step;
     const round = (task && task.round) || 1;
-    const max = (task && task.maxRounds) || (flow && flow.maxRounds) || 3;
+    const max =
+      step.maxTries ||
+      (task && task.maxRounds) ||
+      (flow && flow.maxRounds) ||
+      3;
     if (!back || round >= max) {
       return {
         stepId: step.id,
