@@ -151,6 +151,8 @@ else
     git fetch --no-tags --quiet origin master 2>/dev/null || echo "(couldn't fetch origin/master: using the local copy)"
 fi
 node scripts/lint.js --check-base origin/master
+# A file's max-lines cap (DASH-209) only goes down, like the baseline above.
+node scripts/maxLinesCaps.js --check-base origin/master
 
 # 3. Build renderer
 step "Building renderer (Rollup)"

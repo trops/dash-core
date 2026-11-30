@@ -5,6 +5,10 @@ repo (repo checks, DASH-102), the same commands this repo's CI runs:
 
 - `setup`: installs what the repo needs.
 - `validate`: what CI checks.
+- `plan-files`: for the Planner (DASH-209). Fails a plan whose file list
+  names a source file with under 30 lines of room under `dash/max-lines`
+  (800 lines, or the file's cap in `scripts/eslint-rules/max-lines-caps.json`)
+  and no new source file to put the work in.
 
 Bots use them by name (`{ kind: "repo", name: "validate" }`), read from the
 base branch, so a branch can't change the check that judges it. By hand:

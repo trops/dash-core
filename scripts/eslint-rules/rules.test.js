@@ -86,3 +86,35 @@ describe("dash/no-palette-classes", () => {
     ],
   });
 });
+
+describe("dash/max-lines (DASH-209)", () => {
+  const path = require("path");
+  const { MAX_LINES, lineCount, limitOf } = require("./maxLines");
+  const lines = (n) =>
+    Array.from({ length: n }, (_, i) => `const a${i} = ${i};`).join("\n") +
+    "\n";
+  const at = (rel) => path.join(process.cwd(), rel);
+  tester.run("max-lines", dash.rules["max-lines"], {
+    valid: [
+      { code: lines(10), filename: at("src/utils/small.js") },
+      { code: lines(MAX_LINES), filename: at("src/utils/full.js") },
+    ],
+    invalid: [
+      {
+        code: lines(MAX_LINES + 1),
+        filename: at("src/utils/big.js"),
+        errors: [{ messageId: "tooLong" }],
+      },
+    ],
+  });
+
+  it("counts lines like wc -l, and caps only apply to files over 800", () => {
+    const assert = require("node:assert/strict");
+    assert.equal(lineCount(""), 0);
+    assert.equal(lineCount("a\nb\n"), 2);
+    assert.equal(lineCount("a\nb"), 2);
+    assert.equal(limitOf("src/nowhere.js", {}), MAX_LINES);
+    assert.equal(limitOf("src/big.js", { "src/big.js": 1200 }), 1200);
+    assert.equal(limitOf("src/odd.js", { "src/odd.js": 300 }), MAX_LINES);
+  });
+});
