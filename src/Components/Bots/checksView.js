@@ -182,7 +182,7 @@ export const BUILT_IN_CHOICES = [
 
 /**
  * The factory helpers a helper check offers (DASH-160): @trops/dash-check
- * 0.3.0's, as electron/checks/kinds/helper.js lists them.
+ * 0.4.0's, as electron/checks/kinds/helper.js lists them.
  */
 export const FACTORY_HELPERS = [
   {
@@ -206,6 +206,8 @@ export const FACTORY_HELPERS = [
     value: "plan.noOpenDecisions",
     label: "Nothing is left for the user to decide",
   },
+  // DASH-212: put it before merging when the repo requires up-to-date PRs.
+  { value: "github.upToDate", label: "The PR has the latest base" },
 ];
 
 /** Which AUTO_KINDS card a check step is on (null for a reviewer or you). */

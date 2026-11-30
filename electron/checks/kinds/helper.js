@@ -40,6 +40,7 @@ const FACTORY_HELPERS = [
   "node.testScriptIsReal",
   "plan.evidenceForAcceptance",
   "plan.noOpenDecisions",
+  "github.upToDate",
 ];
 const HANDOFF_FROM = ["answer", "handed"];
 const MAX_TEXT = 300;
