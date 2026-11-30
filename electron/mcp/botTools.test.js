@@ -1573,6 +1573,38 @@ describe("checks over MCP (DASH-52)", () => {
     );
     assert.match(b3.reasons[0], /checks must be an object/);
   });
+
+  it("a step's own onFail is saved, named in the summary, and a bad one refused (DASH-213)", async () => {
+    const { handlers, state } = setup();
+    const w = body(
+      await handlers.update_bot({
+        bot: "Writer",
+        checks: {
+          steps: [{ ...validate, onFail: "stop" }],
+          onFail: "retry",
+        },
+      }),
+    );
+    assert.equal(w.status, "waiting");
+    assert.match(w.summary, /if it fails: /);
+    const ok = body(
+      await handlers.confirm_bot({
+        requestId: w.requestId,
+        passphrase: "purple otter",
+      }),
+    );
+    assert.equal(ok.status, "changed");
+    assert.equal(state.saves[0].def.checks.steps[0].onFail, "stop");
+    const bad = body(
+      await handlers.update_bot({
+        bot: "Writer",
+        checks: { steps: [{ ...validate, onFail: "later" }] },
+      }),
+    );
+    assert.equal(bad.status, "invalid");
+    assert.match(bad.reasons[0], /onFail of "Validate" must be one of/);
+    assert.equal(state.saves.length, 1);
+  });
 });
 
 describe("provider tool names are checked (DASH-72)", () => {

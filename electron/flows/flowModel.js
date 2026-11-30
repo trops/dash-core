@@ -170,6 +170,11 @@ function cleanStep(s, i) {
       };
     }
   }
+  // What happens when a check or bot step fails (DASH-213).
+  if (kind === "check" || kind === "bot") {
+    if (["retry", "you", "stop"].includes(s.onFail)) step.onFail = s.onFail;
+    if (s.maxTries) step.maxTries = clampRounds(s.maxTries);
+  }
   if (kind === "check") {
     step.check = cleanCheck(s.check);
     // Only makes sense right after its bot runs (DASH-185).

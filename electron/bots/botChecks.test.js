@@ -73,6 +73,39 @@ describe("a bot's checks as saved", () => {
     assert.notEqual(c.steps[0].id, WORK_STEP);
   });
 
+  it("keeps a step's own onFail and tries, and refuses a bad one (DASH-213)", () => {
+    const c = cleanBotChecks({
+      steps: [
+        { kind: "check", check: RULES, onFail: "stop", maxTries: 50 },
+        { kind: "check", check: RULES, onFail: "later" },
+        { kind: "check", check: RULES },
+      ],
+    });
+    assert.equal(c.steps[0].onFail, "stop");
+    assert.equal(c.steps[0].maxTries, 10);
+    assert.equal("onFail" in c.steps[1], false);
+    assert.equal("onFail" in c.steps[2], false);
+    assert.equal("maxTries" in c.steps[2], false);
+    assert.match(
+      checksError({
+        steps: [{ kind: "check", name: "Lint", check: RULES, onFail: "x" }],
+      }),
+      /onFail of "Lint"/,
+    );
+    assert.match(
+      checksError({
+        steps: [{ kind: "check", name: "Lint", check: RULES, maxTries: 0 }],
+      }),
+      /maxTries of "Lint"/,
+    );
+    assert.equal(
+      checksError({
+        steps: [{ kind: "check", check: RULES, onFail: "you", maxTries: 2 }],
+      }),
+      null,
+    );
+  });
+
   it("is validated with the bot", () => {
     const bot = (checks) =>
       validateBotDefinition(
@@ -133,6 +166,51 @@ describe("the flow a job follows", () => {
       const flow = checksFlow({ ...bot, checks: { ...bot.checks, onFail } });
       assert.equal(flow.edges.filter((e) => e.kind === "fail").length, 0);
       assert.equal(flow.onFail, onFail);
+    }
+  });
+
+  it("follows a step's own onFail over the bot's (DASH-213)", () => {
+    const steps = (a, b) => [
+      { kind: "check", name: "A", check: RULES, ...a },
+      { kind: "reviewer", name: "B", botId: "bot_r", ...b },
+    ];
+    // A retry bot: a stop step has no fail arrow.
+    const retry = checksFlow({
+      ...bot,
+      checks: { steps: steps({ onFail: "stop" }, {}), onFail: "retry" },
+    });
+    assert.deepEqual(
+      retry.edges.filter((e) => e.kind === "fail").map((e) => e.from),
+      [retry.steps[2].id],
+    );
+    assert.equal(retry.steps[1].onFail, "stop");
+    assert.equal(retry.steps[2].onFail, undefined);
+    // A stop bot: a retry step gets one, with its own tries.
+    const stop = checksFlow({
+      ...bot,
+      checks: {
+        steps: steps({ onFail: "retry", maxTries: 2 }, {}),
+        onFail: "stop",
+      },
+    });
+    assert.deepEqual(
+      stop.edges.filter((e) => e.kind === "fail").map((e) => e.from),
+      [stop.steps[1].id],
+    );
+    assert.equal(stop.steps[1].maxTries, 2);
+  });
+
+  it("carries no onFail on a step that has none", () => {
+    for (const onFail of ["retry", "stop"]) {
+      const flow = checksFlow({ ...bot, checks: { ...bot.checks, onFail } });
+      for (const s of flow.steps) {
+        assert.equal("onFail" in s, false);
+        assert.equal("maxTries" in s, false);
+      }
+      assert.equal(
+        flow.edges.filter((e) => e.kind === "fail").length,
+        onFail === "retry" ? 2 : 0,
+      );
     }
   });
 

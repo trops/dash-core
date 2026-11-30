@@ -86,6 +86,38 @@ describe("normalizeFlow", () => {
   });
 });
 
+describe("a step's own onFail (DASH-213)", () => {
+  it("is kept on check and bot steps, with tries clamped, and only when valid", () => {
+    const f = normalizeFlow({
+      steps: [
+        { id: "step_a", kind: "bot", name: "A", onFail: "stop" },
+        {
+          id: "step_b",
+          kind: "check",
+          name: "B",
+          check: { kind: "rules", rules: [] },
+          onFail: "retry",
+          maxTries: 50,
+        },
+        {
+          id: "step_c",
+          kind: "check",
+          name: "C",
+          check: { kind: "rules", rules: [] },
+          onFail: "later",
+        },
+        { id: "step_d", kind: "you", name: "D", onFail: "stop" },
+      ],
+    });
+    assert.equal(f.steps[0].onFail, "stop");
+    assert.equal(f.steps[1].onFail, "retry");
+    assert.equal(f.steps[1].maxTries, 10);
+    assert.equal("onFail" in f.steps[2], false);
+    assert.equal("maxTries" in f.steps[2], false);
+    assert.equal("onFail" in f.steps[3], false);
+  });
+});
+
 describe("chain and neighbours", () => {
   it("runs from the source along next edges", () => {
     const f = newsletter();

@@ -375,6 +375,16 @@ const BOT_FIELDS = {
               description:
                 "For kind 'reviewer': the bot that reviews (name or id, on its team).",
             },
+            onFail: {
+              type: "string",
+              enum: ["retry", "you", "stop"],
+              description:
+                "What happens when THIS check fails, instead of the bot's onFail: 'retry', 'you' or 'stop'. Leave out to use the bot's.",
+            },
+            maxTries: {
+              type: "number",
+              description: "Tries for this check's 'retry' (1 to 10).",
+            },
           },
           required: ["kind"],
         },
@@ -1114,9 +1124,14 @@ const ON_FAIL_WORDS = {
 
 /** One check step in words. */
 function checkStepText(step, nameOf) {
-  const text = checkStepWhat(step, nameOf);
+  let text = checkStepWhat(step, nameOf);
   // Only when a team setting says so (DASH-85).
-  return step.when ? `${text} (only when ${oneLine(step.when)})` : text;
+  if (step.when) text += ` (only when ${oneLine(step.when)})`;
+  // Its own rule for a fail (DASH-213); none: the bot's.
+  if (step.onFail) {
+    text += ` (if it fails: ${ON_FAIL_WORDS[step.onFail](step.maxTries || 3)})`;
+  }
+  return text;
 }
 
 function checkStepWhat(step, nameOf) {

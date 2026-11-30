@@ -72,6 +72,12 @@ function cleanCheckStep(s, i) {
   // Only makes sense right after its bot runs (DASH-185): a rerun runs
   // the bot for real rather than reuse its earlier work.
   if (s.once === true) step.once = true;
+  // What happens when this step fails (DASH-213); none: the bot's onFail.
+  if (s.kind !== "you") {
+    if (ON_FAIL.includes(s.onFail)) step.onFail = s.onFail;
+    if (s.maxTries !== undefined && s.maxTries !== null && s.maxTries !== "")
+      step.maxTries = clampRounds(s.maxTries);
+  }
   if (s.kind === "check") {
     const check = s.check && typeof s.check === "object" ? s.check : null;
     if (!check || !CHECK_KINDS.includes(check.kind)) return null;
@@ -174,6 +180,15 @@ function checksError(input, selfId = null) {
     if (s.when !== undefined && typeof s.when !== "string") {
       return 'a check\'s when must be text, like "{approvePlans}"';
     }
+    if (s.onFail !== undefined && !ON_FAIL.includes(s.onFail)) {
+      return `the onFail of "${s.name || s.kind}" must be one of ${ON_FAIL.join(", ")}`;
+    }
+    if (
+      s.maxTries !== undefined &&
+      !(Number.isInteger(s.maxTries) && s.maxTries >= 1 && s.maxTries <= 10)
+    ) {
+      return `the maxTries of "${s.name || s.kind}" must be a whole number from 1 to 10`;
+    }
   }
   if (input.onFail !== undefined && !ON_FAIL.includes(input.onFail)) {
     return `checks.onFail must be one of ${ON_FAIL.join(", ")}`;
@@ -211,6 +226,14 @@ function checksOf(bot) {
 /** A flow a job follows: made from a bot's checks. */
 function isChecksFlow(flow) {
   return !!flow && flow.kind === CHECKS_FLOW_KIND;
+}
+
+/** A check's own onFail and tries, only when set (DASH-213). */
+function stepFail(c) {
+  return {
+    ...(c.onFail ? { onFail: c.onFail } : {}),
+    ...(c.maxTries ? { maxTries: c.maxTries } : {}),
+  };
 }
 
 /**
@@ -280,6 +303,7 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         note: c.note,
         check: c.check,
         ...(c.once ? { once: true } : {}),
+        ...stepFail(c),
       });
     } else if (c.kind === "reviewer") {
       // A bot never reviews its own work.
@@ -291,6 +315,7 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         note: c.note,
         botId: c.botId,
         judgment: true,
+        ...stepFail(c),
       });
     } else {
       steps.push({
@@ -310,9 +335,11 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
   for (let i = 1; i < steps.length; i++) {
     edges.push({ from: steps[i - 1].id, to: steps[i].id, kind: "next" });
     // A handoff that's wrong always goes back to the bot with what's wrong.
+    // Else a step's own onFail, or the bot's (DASH-213).
     if (
       steps[i].id === HANDOFF_STEP ||
-      (checks.onFail === "retry" && steps[i].kind !== "you")
+      ((steps[i].onFail || checks.onFail) === "retry" &&
+        steps[i].kind !== "you")
     ) {
       edges.push({ from: steps[i].id, to: WORK_STEP, kind: "fail" });
     }

@@ -100,3 +100,12 @@ describe("bots guide: failed events (DASH-92)", () => {
     assert.match(g, /rather than guess/);
   });
 });
+
+describe("bots guide: a step's own onFail (DASH-213)", () => {
+  it("explains a step can fail its own way, else the bot's", () => {
+    const { BOTS_GUIDE: g } = require("./botsGuide");
+    assert.match(g, /its own onFail/);
+    assert.match(g, /maxTries \(1 to 10\)/);
+    assert.match(g, /no onFail uses the bot's/);
+  });
+});

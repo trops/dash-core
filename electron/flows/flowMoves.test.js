@@ -74,6 +74,15 @@ describe("afterStep", () => {
     assert.equal(r.retryStepId, "step_writer");
   });
 
+  it("a step's own maxTries limits the rounds before it waits for you (DASH-213)", () => {
+    const flow = brief();
+    flow.steps.find((s) => s.id === "step_check").maxTries = 2;
+    assert.equal(afterStep(flow, at("step_check", 1), "failed").round, 2);
+    const r = afterStep(flow, at("step_check", 2), "failed");
+    assert.equal(r.status, "needs-you");
+    assert.equal(r.stopped, true);
+  });
+
   it("a failed step with nowhere to go back to comes to you", () => {
     const r = afterStep(brief(), at("step_writer"), "failed");
     assert.equal(r.status, "needs-you");

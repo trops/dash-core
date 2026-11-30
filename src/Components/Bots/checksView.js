@@ -23,6 +23,14 @@ export const ON_FAIL = ["retry", "you", "stop"];
 // hands on its answer.
 export const HANDS_ON = ["answer", "summary"];
 export const TRIES = [2, 3, 5];
+// What a step does when it fails (DASH-213): its own rule, or the bot's
+// (an empty value: the step has none).
+export const STEP_ON_FAIL = [
+  { value: "", label: "Same as the bot" },
+  { value: "retry", label: "Try again" },
+  { value: "you", label: "Come to you" },
+  { value: "stop", label: "Stop" },
+];
 
 /**
  * What a step is, for its colour and icon: "rule" (a rule, a compare or a
@@ -493,6 +501,9 @@ export function updateStep(draft, i, patch) {
  */
 export function draftError(draft, selfId) {
   for (const s of draft.steps) {
+    if (s.onFail !== undefined && !ON_FAIL.includes(s.onFail)) {
+      return `"${s.name || "A check"}": if it fails must be one of ${ON_FAIL.join(", ")}.`;
+    }
     if (s.kind === "reviewer" && !s.botId) {
       return `"${s.name || "Reviewer"}" needs the bot that reviews.`;
     }

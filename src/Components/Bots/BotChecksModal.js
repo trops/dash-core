@@ -29,6 +29,7 @@ import {
   AUTO_KINDS,
   BUILT_IN_CHOICES,
   MAX_CHECKS,
+  STEP_ON_FAIL,
   TONE,
   TRIES,
   WHO,
@@ -432,6 +433,33 @@ export const BotChecksModal = ({
           ),
         )}
       </fieldset>
+      {step.kind !== "you" ? (
+        <div className="flex flex-col gap-2 max-w-xs" data-testid="step-onfail">
+          <SelectInput
+            label="If it fails"
+            value={step.onFail || ""}
+            options={STEP_ON_FAIL}
+            onChange={(v) =>
+              patchStep(
+                v ? { onFail: v } : { onFail: undefined, maxTries: undefined },
+              )
+            }
+          />
+          {step.onFail === "retry" ? (
+            <SelectInput
+              label="Tries, at most"
+              value={String(step.maxTries || draft.maxTries)}
+              options={[...new Set([...TRIES, step.maxTries || draft.maxTries])]
+                .sort((a, b) => a - b)
+                .map((n) => ({
+                  value: String(n),
+                  label: `${n}, then it fails`,
+                }))}
+              onChange={(v) => patchStep({ maxTries: Number(v) || 3 })}
+            />
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-row pt-2">
         <span className="flex-1" />
         <Button3
