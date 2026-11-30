@@ -109,6 +109,48 @@ describe("goals on disk", () => {
   });
 });
 
+describe("a handoff's question (DASH-207)", () => {
+  const { checksFlow, HANDOFF_STEP } = require("../bots/botChecks");
+  const { QUESTION_CUT_MARK } = require("../bots/botHandoff");
+
+  function asking(ask) {
+    const { store } = fresh();
+    const flow = checksFlow(
+      { id: "b", name: "Triage", workspaceId: "7", projects: [] },
+      { handoff: true },
+    );
+    const { goal } = store.createGoal({
+      workspaceId: "7",
+      title: "Triage",
+      flow,
+      startAfter: { stepId: "step_work", botId: "b", botName: "Triage" },
+    });
+    const task = store.getGoal(goal.id).tasks[0];
+    const r = store.writeStepRecord(task.id, {
+      stepId: HANDOFF_STEP,
+      status: "needs-you",
+      ask,
+    });
+    return r.record;
+  }
+
+  it("a long multi-line question is stored whole", () => {
+    const q = Array.from(
+      { length: 100 },
+      (_, i) => `Line ${i}: ${"x".repeat(40)}`,
+    ).join("\n");
+    assert.ok(q.length > 4000 && q.length < 8000);
+    assert.equal(asking(q).ask, q);
+  });
+
+  it("the shortened mark survives storing", () => {
+    const q = `${"y".repeat(8000)}${QUESTION_CUT_MARK}`;
+    const ask = asking(q).ask;
+    assert.equal(ask, q);
+    assert.ok(ask.endsWith(QUESTION_CUT_MARK));
+  });
+});
+
 describe("claiming", () => {
   it("two bots can't hold the same task", () => {
     const { store } = fresh();

@@ -60,6 +60,10 @@ import {
   youCheckTitle,
 } from "./needsYouView";
 
+// How a too-long question ends: botHandoff's QUESTION_CUT_MARK (a test keeps
+// the two equal). The renderer can't load electron code.
+export const QUESTION_CUT = "\n… (shortened)";
+
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
@@ -330,17 +334,52 @@ export const BotPassedLine = ({ goal }) => {
 export const AskCard = ({
   botName,
   question,
+  work = "",
   busy = false,
   onAnswer,
   onClose,
 }) => {
+  const { muted, strong, hairline, fieldBg } = useConfigTokens();
   const [answer, setAnswer] = useState("");
+  const [showFull, setShowFull] = useState(false);
+  const cut = typeof question === "string" && question.endsWith(QUESTION_CUT);
+  const shown = cut ? question.slice(0, -QUESTION_CUT.length) : question;
   return (
     <Box testId="job-asking">
       <Head>{`${botName} asks you`}</Head>
-      <span className="text-sm whitespace-pre-wrap" data-testid="job-question">
-        {question}
-      </span>
+      <div
+        className={`max-h-72 overflow-y-auto p-3 rounded-md border text-sm whitespace-pre-wrap break-words ${hairline} ${fieldBg} ${strong}`}
+        data-testid="job-question"
+      >
+        {shown}
+      </div>
+      {cut ? (
+        <span className={`text-xs ${muted}`} data-testid="job-question-cut">
+          The question was shortened.
+          {work ? " Show the full answer to read all of it." : ""}
+        </span>
+      ) : null}
+      {cut && work ? (
+        <span className="flex flex-row">
+          <Button3
+            title={
+              showFull
+                ? `Hide ${botName}'s full answer`
+                : `Show ${botName}'s full answer`
+            }
+            size="sm"
+            onClick={() => setShowFull(!showFull)}
+          />
+        </span>
+      ) : null}
+      {cut && work && showFull ? (
+        <div
+          data-testid="job-question-full"
+          className={`max-h-72 overflow-y-auto p-3 rounded-md border text-sm ${hairline} ${fieldBg} ${strong}`}
+        >
+          <StepProse text={work} />
+        </div>
+      ) : null}
       <TextArea
         label={`Your answer. ${botName} gets it and goes on.`}
         rows={2}
@@ -536,6 +575,7 @@ export const GoalNeedsYouCard = ({
       <AskCard
         botName={bot.name}
         question={need.now.asks}
+        work={need.now.work}
         busy={busy}
         onAnswer={(reason) => onAction(task.id, { type: "answer", reason })}
         onClose={() => onAction(task.id, "close")}

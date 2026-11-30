@@ -51,7 +51,10 @@ const RESERVED = [
   "reason",
 ];
 const MAX_SUMMARY = 300;
-const MAX_QUESTION = 1000;
+const MAX_QUESTION = 8000;
+// What a too-long question ends with, so it's never cut silently (DASH-207).
+// The Ask card looks for it (NeedsYouCards keeps its own copy of these words).
+const QUESTION_CUT_MARK = "\n… (shortened)";
 const MAX_REASON = 1000;
 const MAX_ITEMS = 20;
 const MAX_DATA = 6000;
@@ -63,6 +66,16 @@ const line = (v, n) => {
   if (typeof v !== "string") return "";
   const t = v.replace(/\s+/g, " ").trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/**
+ * A question trimmed but with its line breaks kept (DASH-207). Over the
+ * limit it's cut and ends with QUESTION_CUT_MARK.
+ */
+const keepLines = (v, n) => {
+  if (typeof v !== "string") return "";
+  const t = v.replace(/\r\n?/g, "\n").trim();
+  return t.length > n ? `${t.slice(0, n).trimEnd()}${QUESTION_CUT_MARK}` : t;
 };
 
 /** A split's items: ids, or { id, title } objects, cleaned. */
@@ -122,7 +135,7 @@ function readHandoff(text, { tables = [], home = null } = {}) {
     out.workspaceGiven = true;
     out.workspace = cleanWorkspace(v.workspace, { home });
   }
-  out.question = line(v.question, MAX_QUESTION);
+  out.question = keepLines(v.question, MAX_QUESTION);
   out.reason = line(v.reason, MAX_REASON);
   out.items = splitItems(v.items);
   out.summary = line(v.summary, MAX_SUMMARY);
@@ -365,6 +378,8 @@ function handOnPrompt({
 
 module.exports = {
   BOT_FAILED,
+  QUESTION_CUT_MARK,
+  MAX_QUESTION,
   STATUSES,
   RESERVED,
   lastJsonBlock,
