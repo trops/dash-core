@@ -144,6 +144,16 @@ function createCheckJobs(deps) {
           reason: `It asks: ${last.ask}`,
         };
       }
+      // Its check can't reach its provider (DASH-202): the setup is the
+      // user's to fix, so it waits for them.
+      if (last && last.setup) {
+        return {
+          ...base,
+          state: "needs-you",
+          setup: true,
+          reason: last.summary || "",
+        };
+      }
       return {
         ...base,
         state: "needs-you",
@@ -378,7 +388,13 @@ function createCheckJobs(deps) {
     const botId = goal.flow.botId;
     const bot = getBot(botId);
     // A question waits for its answer (DASH-101), whatever onFail says.
-    if (info.state === "needs-you" && !info.ask && goal.flow.onFail !== "you") {
+    // So does a setup problem (DASH-202): no retry or close can fix it.
+    if (
+      info.state === "needs-you" &&
+      !info.ask &&
+      !info.setup &&
+      goal.flow.onFail !== "you"
+    ) {
       // Out of tries, or "It fails": closed — it failed (below), nothing
       // handed on. Only "It comes to you" waits for you.
       const s = store();

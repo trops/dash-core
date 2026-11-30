@@ -8,6 +8,8 @@
  *   - each connection it uses is one the user has (one that exists but isn't
  *     running is fine — it starts when the bot runs);
  *   - a chosen AI provider is one the app knows;
+ *   - no check that calls a provider's tools names a Claude connector
+ *     (DASH-202): only a bot's AI run can reach one;
  *   - what starts it: a widget event names a widget on that dashboard (and
  *     one that sends that event, when the caller can tell — botController
  *     can't read a widget's events synchronously, so that's checked where
@@ -27,10 +29,12 @@
  *   widgetOnDashboard?: (workspaceId, widgetId, component) => boolean|null,
  *   widgetSends?: (component) => string[]|null,
  *   botExists?: (id) => boolean,
+ *   connectors?: string[]|null,
  * }} ctx
  * @returns {{ errors: string[], warnings: string[] }}
  */
 const { validateBotDefinition, withDefaults } = require("./botSchema");
+const { connectorCheckErrors } = require("../checks/providerReach");
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -93,6 +97,13 @@ function checkBot(def, ctx = {}) {
         );
       }
     }
+  }
+
+  // A check that calls a provider's tools can't reach a Claude connector
+  // (DASH-202): only a bot's AI run can. Refused, so it's fixed before it
+  // runs (a bot that already has one can only be saved without it).
+  if (Array.isArray(ctx.connectors)) {
+    errors.push(...connectorCheckErrors(def.checks, ctx.connectors));
   }
 
   if (

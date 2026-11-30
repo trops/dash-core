@@ -12,6 +12,14 @@ const { isOnTeam } = require("../bots/teams");
 const { normalizeMcpResult } = require("../bots/mcpResult");
 const { ensureBotServers } = require("../bots/toolSources");
 const { READ_NAME } = require("../checks/kinds/toolCall");
+const {
+  CONNECTOR_CLASS,
+  connectorCheckText,
+  notConnectedText,
+  missingText,
+  unreachable,
+  isNotConnected,
+} = require("../checks/providerReach");
 
 // A tool whose name says it reaches outside: sends, posts, changes. (Wider
 // than permissionGate's write pattern, which is about paths.)
@@ -52,8 +60,8 @@ function flowBotHooks(ctl) {
     );
   };
   const startServer = async (server, workspaceId) => {
-    if (!ctl._mcp || !ctl._mcp.startServer || !ctl._providers) return;
-    await ensureBotServers({
+    if (!ctl._mcp || !ctl._mcp.startServer || !ctl._providers) return null;
+    return ensureBotServers({
       bot: { id: "flow-check", mcpServers: [server], workspaceId },
       connected: ctl._connectedServers(),
       getProvider: async (name) =>
@@ -69,6 +77,27 @@ function flowBotHooks(ctl) {
           ctl._appId,
         ),
     });
+  };
+
+  /**
+   * Why a check can't reach this provider (DASH-202), or null: it isn't on
+   * the Providers page, or it's a Claude connector (only a bot's AI run
+   * reaches one).
+   */
+  const reachProblem = async (server) => {
+    if (!ctl._providers || !ctl._providers.getProvider) return null;
+    let got;
+    try {
+      got = await ctl._providers.getProvider(win(), ctl._appId, server);
+    } catch (_e) {
+      return null; // Couldn't ask: the call says what's wrong.
+    }
+    if (!got || got.error) return missingText(server);
+    const provider = got.provider || got;
+    if (provider && provider.providerClass === CONNECTOR_CLASS) {
+      return connectorCheckText(server);
+    }
+    return null;
   };
 
   return {
@@ -142,22 +171,43 @@ function flowBotHooks(ctl) {
       ctl._store.list().filter((b) => isOnTeam(b, workspaceId)),
 
     /** A check's tool call: the provider started if needed, never a write. */
+    // A provider it can't reach answers plainly, marked unreachable: a
+    // setup problem for the user, not the bot (DASH-202).
     callTool: async (server, tool, args, workspaceId = null) => {
+      const problem = await reachProblem(server);
+      if (problem) return unreachable(problem);
       if (!isReadOnlyTool(server, tool)) {
         return { isError: true, text: `${tool} could change something.` };
       }
-      await startServer(server, workspaceId);
-      const result = await ctl._mcp.callTool(
-        win(),
-        server,
-        tool,
-        args,
-        null,
-        null,
-        workspaceId || null,
-        null,
+      const started = await startServer(server, workspaceId);
+      const failed = ((started && started.failed) || []).find(
+        (f) => f && f.serverName === server,
       );
-      return normalizeMcpResult(result);
+      if (failed) {
+        return unreachable(failed.message || notConnectedText(server));
+      }
+      let result;
+      try {
+        result = await ctl._mcp.callTool(
+          win(),
+          server,
+          tool,
+          args,
+          null,
+          null,
+          workspaceId || null,
+          null,
+        );
+      } catch (e) {
+        if (isNotConnected(e && e.message))
+          return unreachable(notConnectedText(server));
+        throw e;
+      }
+      const out = normalizeMcpResult(result);
+      if (out.isError && isNotConnected(out.text)) {
+        return unreachable(notConnectedText(server));
+      }
+      return out;
     },
     isReadOnlyTool,
     // Check packages (DASH-106): one by ref, and a provider of a type.

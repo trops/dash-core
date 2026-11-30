@@ -84,12 +84,25 @@ const KIND_LABELS = {
  *           tmpDir?: string, readScript?: (ref) => string|null,
  *           now?: () => number }} deps
  * @returns {Promise<{ pass: boolean, reason: string, details: any,
- *                     output?: string, kind: string, ms: number }>}
+ *                     output?: string, kind: string, ms: number,
+ *                     stop?: true, setup?: true }>}
  */
 async function runCheck(check, input, deps = {}) {
   const now = deps.now || Date.now;
   const started = now();
   const kind = check && check.kind;
+  // A provider it couldn't reach (DASH-202): what the tool call said.
+  let unreached = null;
+  if (typeof deps.callTool === "function" && !deps.callTool.watched) {
+    const call = deps.callTool;
+    const watched = async (...a) => {
+      const r = await call(...a);
+      if (r && r.unreachable && !unreached) unreached = String(r.text || "");
+      return r;
+    };
+    watched.watched = true;
+    deps = { ...deps, callTool: watched };
+  }
   let res;
   try {
     const gone = workFolderProblem(check, input, deps.cwd);
@@ -226,6 +239,11 @@ async function runCheck(check, input, deps = {}) {
       reason: `The check failed to run: ${(e && e.message) || e}`,
     };
   }
+  // It failed because its provider can't be reached (DASH-202): setup,
+  // which no retry of the bot can fix. Said plainly, for the user.
+  if (res && res.pass !== true && unreached) {
+    res = { ...res, reason: unreached, setup: true };
+  }
   // Its token never stays in what the check keeps (DASH-66).
   if (deps.secret) res = redact(res, deps.secret);
   return {
@@ -243,6 +261,8 @@ async function runCheck(check, input, deps = {}) {
       : {}),
     // A failure no retry can fix (DASH-140): the job stops.
     ...(res.pass !== true && res.stop === true ? { stop: true } : {}),
+    // Its provider can't be reached (DASH-202): the user fixes the setup.
+    ...(res.pass !== true && res.setup === true ? { setup: true } : {}),
     // A handoff that asks a person (DASH-101): the job waits for them.
     ...(res.pass !== true && typeof res.ask === "string" && res.ask
       ? { ask: res.ask.slice(0, 1000) }
