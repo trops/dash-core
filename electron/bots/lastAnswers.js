@@ -11,7 +11,7 @@
  */
 "use strict";
 
-const { completedPayload, truncateText } = require("./botEvents");
+const { completedPayload, truncateAnswer } = require("./botEvents");
 
 /** How many answers bot_answers reads. */
 const MAX_ANSWERS = 3;
@@ -54,7 +54,7 @@ function lastAnswers(runs, count = MAX_ANSWERS) {
     .map(({ run, t }) => ({
       at: new Date(t).toISOString(),
       trigger: run.trigger || null,
-      output: truncateText(run.output),
+      output: truncateAnswer(run.output),
     }));
 }
 
