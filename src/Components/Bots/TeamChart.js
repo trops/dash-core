@@ -143,7 +143,7 @@ export const TeamChart = ({
   // Shown above the diagram, scrolling with it (the host's banners).
   before = null,
 }) => {
-  const { muted, strong, hairline, fieldBg } = useConfigTokens();
+  const { muted, strong, hairline, fieldBg, accent } = useConfigTokens();
   const sel = useSelectionStyles();
   const status = useStatusTokens();
   const canvasRef = useRef(null);
@@ -292,7 +292,7 @@ export const TeamChart = ({
             {usedBy.map((u, i) => (
               <span
                 key={`${u.botId}-${i}`}
-                className="text-xs text-indigo-300 line-clamp-2"
+                className={`text-xs ${accent} line-clamp-2`}
               >
                 {`${u.name} · "${u.check}"`}
               </span>
@@ -406,7 +406,7 @@ export const TeamChart = ({
       return { ...l, ...curveBetween(from, to) };
     })
     .filter(Boolean);
-  const lineClass = (hot) => (hot ? "text-indigo-300" : muted);
+  const lineClass = (hot) => (hot ? accent : muted);
 
   // ── Widgets lane ────────────────────────────────────────────────────
   const widgetCard = (w) => (
@@ -630,7 +630,13 @@ export const TeamChart = ({
             {linePaths.map((p) => (
               <g
                 key={`line-${p.key}`}
-                data-testid={p.widget ? "diagram-widget-edge" : "diagram-edge"}
+                data-testid={
+                  p.widget
+                    ? "diagram-widget-edge"
+                    : p.review
+                      ? "diagram-review-edge"
+                      : "diagram-edge"
+                }
                 data-hot={p.hot ? "true" : undefined}
                 className={lineClass(p.hot)}
                 opacity={shown.dim && !p.hot ? 0.4 : 1}
@@ -642,7 +648,9 @@ export const TeamChart = ({
                   d={p.d}
                   stroke="currentColor"
                   strokeWidth={p.hot ? 2 : 1.5}
-                  strokeDasharray={p.widget || p.action ? "4 4" : undefined}
+                  strokeDasharray={
+                    p.widget || p.action || p.review ? "4 4" : undefined
+                  }
                   fill="none"
                 />
                 <path d={p.head} fill="currentColor" />
@@ -655,7 +663,7 @@ export const TeamChart = ({
                     fill="currentColor"
                     data-testid="diagram-edge-action"
                   >
-                    {p.label.replace(/^.* → /, "→ ")}
+                    {p.review ? "reviews" : p.label.replace(/^.* → /, "→ ")}
                   </text>
                 ) : null}
               </g>

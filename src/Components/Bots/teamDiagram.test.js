@@ -135,6 +135,21 @@ describe("diagramEdges (TEAM-014)", () => {
     ]);
   });
 
+  it("reviewer checks add no edge; a subscription to the same bot still gives its one edge", () => {
+    const reviewed = {
+      ...reader,
+      checks: {
+        steps: [{ id: "s1", kind: "reviewer", name: "R", botId: "planner" }],
+      },
+    };
+    const withReview = diagramEdges([planner, reviewed], null);
+    expect(withReview).toEqual(diagramEdges([planner, reader], null));
+    expect(withReview).toHaveLength(1);
+    expect(withReview[0]).toEqual(
+      expect.objectContaining({ from: "planner", to: "reader" }),
+    );
+  });
+
   it("no members → no edges", () => {
     expect(diagramEdges([], lead)).toEqual([]);
     expect(diagramEdges(undefined, null)).toEqual([]);

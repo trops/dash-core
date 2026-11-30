@@ -292,6 +292,30 @@ export function lineSet({
     action: e.action,
     label: triggerLine(nameOf(e.from), e.event, e, nameOf(e.to)),
   }));
+  // A bot → the bot that reviews it in its checks (DASH-68): one dashed
+  // "reviews" line per pair, the check names joined. Never a run-after edge.
+  const reviewPairs = new Map();
+  for (const [reviewer, users] of reviewerUses(members)) {
+    for (const u of users) {
+      const key = `reviews:${u.botId}:${reviewer}`;
+      if (!reviewPairs.has(key)) {
+        reviewPairs.set(key, { key, from: u.botId, to: reviewer, checks: [] });
+      }
+      reviewPairs.get(key).checks.push(u.check);
+    }
+  }
+  const reviews = [...reviewPairs.values()];
+  const reviewLines = (
+    m === "selected" ? reviews.filter(touches) : reviews
+  ).map((r) => ({
+    key: r.key,
+    from: r.from,
+    to: r.to,
+    kind: "reviews",
+    review: true,
+    hot: touches(r),
+    label: `${nameOf(r.to)} reviews ${nameOf(r.from)}: ${[...new Set(r.checks)].join(", ")}`,
+  }));
   const showWidgets = m === "all";
   const widgetLines = showWidgets
     ? (wEdges || []).map((e) => ({
@@ -322,7 +346,7 @@ export function lineSet({
     }
   }
   return {
-    lines: [...botLines, ...actionLines, ...widgetLines],
+    lines: [...botLines, ...actionLines, ...reviewLines, ...widgetLines],
     showWidgets,
     lit,
     failLit,

@@ -232,7 +232,11 @@ describe("teamFlow — which lines show", () => {
       covered,
       members: team,
     });
-    expect(sel.lines.map((l) => l.to).sort()).toEqual(["notify", "pr"]);
+    expect(sel.lines.map((l) => l.to).sort()).toEqual([
+      "notify",
+      "pr",
+      "reviewer",
+    ]);
     expect(sel.showWidgets).toBe(false);
     expect(sel.failLit.has("reporter")).toBe(true);
     expect(sel.lit.has("reviewer")).toBe(true);
@@ -250,7 +254,8 @@ describe("teamFlow — which lines show", () => {
       members: team,
     });
     expect(flow.lines.every((l) => l.kind !== "failed")).toBe(true);
-    expect(flow.lines).toHaveLength(2);
+    // Two hand-offs and the coder → reviewer reviews line.
+    expect(flow.lines).toHaveLength(3);
     const all = lineSet({ mode: "all", edges, wEdges, covered, members: team });
     expect(all.showWidgets).toBe(true);
     expect(all.lines.filter((l) => l.widget)).toEqual([
@@ -261,6 +266,77 @@ describe("teamFlow — which lines show", () => {
   it("a helper selected lights the bots that use it", () => {
     const s = lineSet({ selectedId: "reviewer", edges, members: team });
     expect(s.lit.has("coder")).toBe(true);
+  });
+
+  it("a bot's reviewer gets a reviews line in every mode, never nothing-selected", () => {
+    const one = (r) => r.lines.filter((l) => l.kind === "reviews");
+    const sel = lineSet({ selectedId: "coder", edges, covered, members: team });
+    expect(one(sel)).toEqual([
+      expect.objectContaining({
+        from: "coder",
+        to: "reviewer",
+        review: true,
+        hot: true,
+      }),
+    ]);
+    const byReviewer = lineSet({
+      selectedId: "reviewer",
+      edges,
+      covered,
+      members: team,
+    });
+    expect(one(byReviewer)).toHaveLength(1);
+    expect(one(lineSet({ edges, covered, members: team }))).toEqual([]);
+    expect(
+      one(lineSet({ selectedId: "ticket", edges, covered, members: team })),
+    ).toEqual([]);
+    for (const mode of ["flow", "all"]) {
+      const r = one(lineSet({ mode, edges, covered, members: team }));
+      expect(r).toHaveLength(1);
+      expect(r[0]).toEqual(
+        expect.objectContaining({ from: "coder", to: "reviewer" }),
+      );
+    }
+  });
+
+  it("reviews lines are not run-after edges: edges, work order and helpers stay as they were", () => {
+    const plain = team.map((b) => ({ ...b, checks: undefined }));
+    expect(diagramEdges(plain, null)).toEqual(edges);
+    expect(edges.some((e) => e.kind === "reviews")).toBe(false);
+    expect(helperIds(team, edges).has("reviewer")).toBe(true);
+    expect(workOrder(team, edges, helperIds(team, edges))).toEqual(
+      workOrder(plain, edges, new Set(["reviewer"])),
+    );
+  });
+
+  it("a bot with a subscription and a reviewer link to the same bot: a hand-off line and a separate reviews line", () => {
+    const a = bot("a", [], {
+      checks: {
+        steps: [
+          { id: "1", kind: "reviewer", name: "Plan check", botId: "b" },
+          { id: "2", kind: "reviewer", name: "Code check", botId: "b" },
+        ],
+      },
+    });
+    const b = bot("b", [ev("a", "completed")]);
+    const c = bot("c", [ev("a", "completed")]);
+    const members = [a, b, c];
+    const es = diagramEdges(members, null);
+    const s = lineSet({ mode: "flow", edges: es, members });
+    expect(s.lines.filter((l) => l.kind === "completed")).toHaveLength(2);
+    const reviews = s.lines.filter((l) => l.kind === "reviews");
+    expect(reviews).toHaveLength(1);
+    expect(reviews[0].label).toContain("Plan check, Code check");
+  });
+
+  it("a reviewer that isn't on the team gets no line", () => {
+    const a = bot("a", [], {
+      checks: {
+        steps: [{ id: "1", kind: "reviewer", name: "R", botId: "gone" }],
+      },
+    });
+    const s = lineSet({ mode: "all", edges: [], members: [a] });
+    expect(s.lines).toEqual([]);
   });
 });
 
