@@ -204,6 +204,43 @@ describe("TeamChart — the readable diagram (DASH-139)", () => {
     // Not in the flow's rows.
     const rows = screen.getAllByTestId("diagram-row");
     expect(within(rows[0]).queryByTestId("diagram-card-rev")).toBeNull();
+    // The "Used by" text uses the theme's accent, not a fixed colour.
+    expect(
+      within(screen.getByTestId("diagram-card-rev")).getByText(
+        `Record Reader · "Reviewer approves"`,
+      ).className,
+    ).toContain("dr-role-accent");
+  });
+
+  it("a dashed reviews line joins a bot to its reviewer (DASH-68)", () => {
+    const reviewer = { id: "rev", name: "Reviewer", subscriptions: [] };
+    const coder = {
+      ...reader,
+      checks: {
+        steps: [
+          {
+            id: "s1",
+            kind: "reviewer",
+            name: "Reviewer approves",
+            botId: "rev",
+          },
+        ],
+      },
+    };
+    const members = [planner, coder, reviewer];
+    const { rerender } = setup({ members, selectedId: "reader" });
+    const edge = screen.getByTestId("diagram-review-edge");
+    expect(edge.querySelector("path")).toHaveAttribute(
+      "stroke-dasharray",
+      "4 4",
+    );
+    expect(edge).toHaveTextContent("reviews");
+    expect(edge.querySelector("title")).toHaveTextContent("Reviewer approves");
+    const props = { lead, members, onSelect: jest.fn(), width: 1000 };
+    rerender(<TeamChart {...props} />);
+    expect(screen.queryByTestId("diagram-review-edge")).toBeNull();
+    rerender(<TeamChart {...props} lines="flow" />);
+    expect(screen.getByTestId("diagram-review-edge")).toBeInTheDocument();
   });
 });
 
