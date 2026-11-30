@@ -37,18 +37,26 @@ function workspace(files, caps = {}) {
   }
   return dir;
 }
-function run(dir, planFiles) {
-  const answer = `Plan.\n\`\`\`json\n${JSON.stringify({ status: "ok", files: planFiles })}\n\`\`\``;
+// As Dash runs it (electron/checks/kinds/command.js): the input JSON in a
+// file named by $DASH_INPUT, and on stdin.
+function runWith(dir, input, { viaStdinOnly = false } = {}) {
+  const json = JSON.stringify(input);
+  const file = path.join(dir, "input.json");
+  fs.writeFileSync(file, json);
+  const env = { ...process.env, DASH_WORKSPACE: dir };
+  delete env.DASH_INPUT;
+  if (!viaStdinOnly) env.DASH_INPUT = file;
   const r = spawnSync(process.execPath, [CHECK], {
-    env: {
-      ...process.env,
-      DASH_WORKSPACE: dir,
-      DASH_INPUT: JSON.stringify({ answer }),
-    },
+    env,
+    input: json,
     encoding: "utf8",
   });
   const last = r.stdout.trim().split("\n").pop();
   return { pass: r.status === 0, ...JSON.parse(last) };
+}
+function run(dir, planFiles, opts) {
+  const answer = `Plan.\n\`\`\`json\n${JSON.stringify({ status: "ok", files: planFiles })}\n\`\`\``;
+  return runWith(dir, { input: { answer } }, opts);
 }
 
 describe("plan-files repo check (DASH-209)", () => {
@@ -90,16 +98,29 @@ describe("plan-files repo check (DASH-209)", () => {
     assert.equal(run(roomy, ["electron/big.js"]).pass, true);
   });
 
-  it("passes a plan with no files list", () => {
-    const dir = workspace({});
-    const r = spawnSync(process.execPath, [CHECK], {
-      env: {
-        ...process.env,
-        DASH_WORKSPACE: dir,
-        DASH_INPUT: JSON.stringify({ answer: "No json." }),
-      },
-      encoding: "utf8",
+  it("reads the input from the file $DASH_INPUT names, or from stdin (DASH-210)", () => {
+    const dir = workspace({ "src/Bots/Chart.js": 790 });
+    assert.equal(run(dir, ["src/Bots/Chart.js"]).pass, false);
+    assert.equal(
+      run(dir, ["src/Bots/Chart.js"], { viaStdinOnly: true }).pass,
+      false,
+    );
+    // The answer at the top level works too.
+    const top = runWith(dir, {
+      answer: '```json\n{"files":["src/Bots/Chart.js"]}\n```',
     });
-    assert.equal(r.status, 0);
+    assert.equal(top.pass, false);
+  });
+
+  it("fails when it can't read the plan at all", () => {
+    const dir = workspace({});
+    const r = runWith(dir, { other: 1 });
+    assert.equal(r.pass, false);
+    assert.match(r.reason, /Couldn't read the plan/);
+  });
+
+  it("passes an answer with no files list", () => {
+    const dir = workspace({});
+    assert.equal(runWith(dir, { input: { answer: "No json." } }).pass, true);
   });
 });
