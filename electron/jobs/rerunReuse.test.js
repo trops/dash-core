@@ -142,6 +142,7 @@ function fakeCtl() {
     "_firstAsk",
     "_followTaskRerun",
     "_rememberContext",
+    "_rememberAnswer",
     "_reusePlanFor",
     "_reuseOrRun",
     "_reuseContext",

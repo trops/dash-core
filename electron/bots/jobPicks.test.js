@@ -121,6 +121,33 @@ describe("a job's picked row reaches its later runs (DASH-84)", () => {
     assert.deepEqual(c._jobs.picksOf(job.id), { repo: "dash-react" });
   });
 
+  it("a finished answer's pick is kept on its job; others aren't (DASH-208)", () => {
+    const c = fake();
+    c._rememberContext = () => {};
+    const job = c._jobs.startJob({ workspaceId: WS, title: "DASH-9" });
+    // Asked first (no pick), then answered again with a plan naming dash-core.
+    c._rememberAnswer(job.id, CODER.id, CODER, {
+      status: "completed",
+      output: answer({ status: "ask", question: "A or B?" }),
+    });
+    assert.deepEqual(c._jobs.picksOf(job.id), {});
+    c._rememberAnswer(job.id, CODER.id, CODER, {
+      status: "completed",
+      output: answer({ status: "ok", repo: "dash-core" }),
+    });
+    assert.deepEqual(c._jobs.picksOf(job.id), { repo: "dash-core" });
+    // A failed or stopped run, or one with no job, changes nothing.
+    c._rememberAnswer(job.id, CODER.id, CODER, {
+      status: "failed",
+      output: answer({ repo: "dash-react" }),
+    });
+    c._rememberAnswer(null, CODER.id, CODER, {
+      status: "completed",
+      output: answer({ repo: "dash-react" }),
+    });
+    assert.deepEqual(c._jobs.picksOf(job.id), { repo: "dash-core" });
+  });
+
   it("checks are filled from the answer's pick, else the job's", () => {
     const c = fake();
     const job = c._jobs.startJob({ workspaceId: WS, title: "DASH-9" });

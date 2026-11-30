@@ -2888,6 +2888,19 @@ const botController = {
     return this.teamValues(workspaceId);
   },
 
+  /**
+   * A finished answer that is the job's work: its picks (DASH-84) and what
+   * it says it's about and where (DASH-100). A bot's own work coming back
+   * from its checks (a retry, or after you answered it) isn't a step of its
+   * own, but its answer counts all the same (DASH-208).
+   */
+  _rememberAnswer(jobId, botId, bot, record) {
+    if (!jobId || !bot || !record || record.status !== "completed") return;
+    if (!record.output) return;
+    this._rememberPicks(jobId, bot.workspaceId, record.output, bot);
+    this._rememberContext(jobId, botId, record.output);
+  },
+
   /** A job remembers the table rows an answer picked (DASH-84). */
   _rememberPicks(jobId, workspaceId, output, bot = null) {
     if (!jobId || workspaceId == null || !this._jobs.setPicks) return;
@@ -6718,16 +6731,10 @@ const botController = {
     }
     let jobStepEnded = false;
     const endJobStep = (record, checking = null) => {
-      if (!jobStep || jobStepEnded) return;
+      if (jobStepEnded || (!jobStep && !opts.ownWork)) return;
       jobStepEnded = true;
-      this._jobs.endStep(jobId, { botId, record, checking });
-      // The rows of the team's tables its answer picked (DASH-84): the
-      // job's later runs fill {repo.*} from them.
-      if (record && record.status === "completed" && record.output) {
-        this._rememberPicks(jobId, bot.workspaceId, record.output, bot);
-        // What it's about and where its files are (DASH-100).
-        this._rememberContext(jobId, botId, record.output);
-      }
+      if (jobStep) this._jobs.endStep(jobId, { botId, record, checking });
+      this._rememberAnswer(jobId, botId, bot, record);
     };
     // A bot with checks holds the results it sends until they pass
     // (bot-checks PRD).

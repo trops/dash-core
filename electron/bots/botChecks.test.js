@@ -335,6 +335,19 @@ describe("a paused bot finishes a job already started (DASH-12)", () => {
     ]);
   });
 
+  it("passes on that a run is the bot's own work again (DASH-208)", async () => {
+    const seen = [];
+    const ctl = {
+      _run: (botId, opts) => {
+        seen.push(opts.ownWork === true);
+        return Promise.resolve({ status: "completed" });
+      },
+    };
+    await flowBotHooks(ctl).runBot("bot_w", { via: "x", ownWork: true });
+    await flowBotHooks(ctl).runBot("bot_r", { via: "x" });
+    assert.deepEqual(seen, [true, false]);
+  });
+
   it("any other run starts as it always did", async () => {
     const ctl = fakeCtl();
     await flowBotHooks(ctl).runBot("bot_w", { via: "flow:flow_123" });

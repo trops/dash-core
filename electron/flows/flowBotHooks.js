@@ -110,6 +110,7 @@ function flowBotHooks(ctl) {
           goal: opts.goal || null,
           ...(opts.workingDir ? { workingDir: opts.workingDir } : {}),
           ...(opts.limits ? { limits: opts.limits } : {}),
+          ...(opts.ownWork ? { ownWork: true } : {}),
         });
       // A bot's checks job (its own retries, a reviewer's verdict) finishes
       // work already started, so a paused bot still does it — like a run
