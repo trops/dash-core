@@ -12,6 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { JobsPage } from "./JobsPage";
+import { QUESTION_CUT } from "./NeedsYouCards";
 
 import { useJobs } from "../../hooks/useJobs";
 import { JobStrip, jobForConversation, stepsLine } from "./JobStrip";
@@ -769,6 +770,45 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
       expect(calls.taskAction).toEqual([
         ["t1", { type: "answer", reason: "main" }],
       ]),
+    );
+  });
+
+  it("a long question scrolls in its own box, and a shortened one says so (DASH-207)", async () => {
+    const { QUESTION_CUT_MARK } = require("../../../electron/bots/botHandoff");
+    expect(QUESTION_CUT).toBe(QUESTION_CUT_MARK);
+    const body = Array.from({ length: 400 }, (_, i) => `Line ${i}: why?`)
+      .join("\n")
+      .slice(0, 8000);
+    liveApi({
+      job: jobWith({ status: "needs-you", goalId: "g1" }),
+      goal: goalFor("needs-you", [
+        {
+          stepId: "step_handoff",
+          status: "needs-you",
+          ask: `${body}${QUESTION_CUT_MARK}`,
+          round: 1,
+          at: T,
+        },
+      ]),
+    });
+    render(<JobsPage workspaces={WORKSPACES} />);
+    const card = await screen.findByTestId("job-asking");
+    const box = within(card).getByTestId("job-question");
+    expect(box).toHaveClass("max-h-72");
+    expect(box).toHaveClass("overflow-y-auto");
+    expect(within(card).getByTestId("job-question-cut")).toHaveTextContent(
+      "shortened",
+    );
+    expect(within(card).getByRole("textbox")).toBeInTheDocument();
+    expect(
+      within(card).getByRole("button", { name: "Send answer" }),
+    ).toBeInTheDocument();
+    expect(within(card).queryByTestId("job-question-full")).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Show PR Bot's full answer" }),
+    );
+    expect(within(card).getByTestId("job-question-full")).toHaveTextContent(
+      "Opened the plan.",
     );
   });
 

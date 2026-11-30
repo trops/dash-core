@@ -38,6 +38,7 @@ const {
 const { stepById } = require("../flows/flowModel");
 const { startOf, afterStep, afterUserInFlow } = require("../flows/flowMoves");
 const { checkOutput, outputProblem } = require("../checks/stepInput");
+const { MAX_QUESTION, QUESTION_CUT_MARK } = require("../bots/botHandoff");
 
 const MAX_OUTPUT_JSON = 64 * 1024;
 
@@ -89,6 +90,8 @@ const MAX_HISTORY = 50;
 const MAX_EVIDENCE = 20;
 const MAX_TEXT = 4000;
 const MAX_TITLE = 200;
+// A handoff's question: up to its limit plus the "shortened" mark (DASH-207).
+const MAX_ASK = MAX_QUESTION + QUESTION_CUT_MARK.length;
 
 const text = (v, max = MAX_TEXT) =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -725,7 +728,7 @@ function createGoalStore({
       ...(done.status === "needs-you" &&
       typeof done.ask === "string" &&
       done.ask
-        ? { ask: text(done.ask, 1000) }
+        ? { ask: text(done.ask, MAX_ASK) }
         : {}),
       // A check that can't reach its provider (DASH-202): setup, for the
       // user, whatever onFail says.

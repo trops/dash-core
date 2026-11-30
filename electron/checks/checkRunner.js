@@ -265,7 +265,7 @@ async function runCheck(check, input, deps = {}) {
     ...(res.pass !== true && res.setup === true ? { setup: true } : {}),
     // A handoff that asks a person (DASH-101): the job waits for them.
     ...(res.pass !== true && typeof res.ask === "string" && res.ask
-      ? { ask: res.ask.slice(0, 1000) }
+      ? { ask: res.ask }
       : {}),
     ...(res.output ? { output: String(res.output).slice(-4000) } : {}),
     ...(res.exitCode !== undefined ? { exitCode: res.exitCode } : {}),

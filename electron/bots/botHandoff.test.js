@@ -21,6 +21,8 @@ const path = require("path");
 
 const {
   BOT_FAILED,
+  MAX_QUESTION,
+  QUESTION_CUT_MARK,
   lastJsonBlock,
   readHandoff,
   handoffProblems,
@@ -122,6 +124,29 @@ describe("readHandoff", () => {
       h.items.map((i) => i.id),
       ["DASH-97", "DASH-98", "5"],
     );
+  });
+});
+
+describe("a long question (DASH-207)", () => {
+  const long = (n) => {
+    let s = "";
+    for (let i = 0; s.length < n; i++) s += `Line ${i}: what about this?\n`;
+    return s.slice(0, n).trim();
+  };
+
+  it("keeps a long multi-line question whole, with its line breaks", () => {
+    const q = long(7900);
+    const h = readHandoff(block({ status: "ask", question: q }));
+    assert.equal(h.question, q);
+    assert.ok(h.question.includes("\n"));
+    const r = handoffCheck(block({ status: "ask", question: q }));
+    assert.equal(r.ask, q);
+  });
+
+  it("marks a too-long question as cut", () => {
+    const h = readHandoff(block({ status: "ask", question: long(9000) }));
+    assert.ok(h.question.length <= MAX_QUESTION + QUESTION_CUT_MARK.length);
+    assert.ok(h.question.endsWith(QUESTION_CUT_MARK));
   });
 });
 
