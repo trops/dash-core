@@ -60,6 +60,7 @@ const {
   connectorNeedsSubscriptionMessage,
   waitForConnectors,
 } = require("../claudeConnectors");
+const { claudeConfigDir, isSpilledResult } = require("./spilledResults");
 
 // The SDK names bridged tools "mcp__<server>__<tool>".
 const BRIDGED_PREFIX = `mcp__${BOT_MCP_SERVER}__`;
@@ -188,11 +189,23 @@ function _allowedBuiltins(ctx) {
 }
 
 /**
+ * The built-ins the CLI offers a run: its own, plus Read always (DASH-203) —
+ * so any bot can read a tool result the CLI saved to a file because it was
+ * too big. canUseTool allows Read beyond the bot's setting only for those.
+ */
+function _toolList(ctx) {
+  const tools = _allowedBuiltins(ctx).slice();
+  return tools.includes("Read") ? tools : ["Read", ...tools];
+}
+
+/**
  * Build the SDK canUseTool hook from the run context. `capture` (DASH-183):
  * a Bash command that's allowed runs with its output also copied to a file
- * of the run's (commandOutput.js), so its end reaches the bot.
+ * of the run's (commandOutput.js), so its end reaches the bot. `run`
+ * (DASH-203): { sessionIds, configDir } — this run's sessions, filled in as
+ * the CLI names them, whose saved tool results any bot may Read.
  */
-function _makeCanUseTool(runCtx, capture = null) {
+function _makeCanUseTool(runCtx, capture = null, run = null) {
   // "unattended" (DASH-54): nobody is there to ask, on any run — its lead's
   // included. It decides as "allow" does on a run of its own: inside its
   // folders everything runs, outside them is refused (the fence below), and
@@ -228,6 +241,17 @@ function _makeCanUseTool(runCtx, capture = null) {
   const decide = async function decideTool(toolName, input) {
     if (ctx.signal && ctx.signal.aborted) {
       return { behavior: "deny", message: "run aborted" };
+    }
+    // A tool result too big for the CLI, saved to a file of this run's
+    // (DASH-203): every bot may Read it in parts, whatever its built-ins or
+    // folders. Any other path goes on to the checks below.
+    if (
+      toolName === "Read" &&
+      run &&
+      input &&
+      isSpilledResult(input.file_path, run)
+    ) {
+      return { behavior: "allow", updatedInput: input };
     }
     // No built-ins for this run (team leads): `tools: []` removes them; this
     // is the backstop if one slips through — denied, never asked, even under
@@ -620,11 +644,17 @@ async function _runAgent(ctx, stream) {
   // Each Bash command's full output (DASH-183), in a folder of this run's.
   const capture = createCapture(ctx.captureRoot || require("os").tmpdir());
   const afterBash = _afterBash(capture);
+  // This run's sessions (DASH-203): the one it resumes, and each the CLI
+  // names (its first message, before any tool runs).
+  const run = {
+    sessionIds: new Set(ctx.session && ctx.session.id ? [ctx.session.id] : []),
+    configDir: claudeConfigDir(env),
+  };
   const options = {
     model: ctx.model,
     systemPrompt: ctx.systemPrompt || { type: "preset", preset: "claude_code" },
     permissionMode: "default",
-    canUseTool: _makeCanUseTool(ctx, capture),
+    canUseTool: _makeCanUseTool(ctx, capture, run),
     hooks: {
       PostToolUse: [{ matcher: "Bash", hooks: [afterBash] }],
       PostToolUseFailure: [{ matcher: "Bash", hooks: [afterBash] }],
@@ -658,8 +688,9 @@ async function _runAgent(ctx, stream) {
   }
   if (cliPath) options.pathToClaudeCodeExecutable = cliPath;
   // Team leads get no built-ins, read-only bots only reads, every other bot
-  // the default list — never the CLI's full set.
-  options.tools = _allowedBuiltins(ctx).slice();
+  // the default list — never the CLI's full set. Read is always there, for
+  // the run's own saved tool results only (DASH-203).
+  options.tools = _toolList(ctx);
   // Run limits and style (Settings › AI): steps, cost on an API key, effort.
   if (ctx.maxTurns) options.maxTurns = ctx.maxTurns;
   if (ctx.maxCostUsd) options.maxBudgetUsd = ctx.maxCostUsd;
@@ -745,7 +776,10 @@ async function _runAgent(ctx, stream) {
   let failure = null;
   try {
     for await (const msg of q) {
-      if (msg && msg.session_id) sessionId = msg.session_id;
+      if (msg && msg.session_id) {
+        sessionId = msg.session_id;
+        run.sessionIds.add(msg.session_id);
+      }
       if (!msg) continue;
       if (msg.type === "assistant" && msg.error) {
         // Its text is the error, not the bot's answer.

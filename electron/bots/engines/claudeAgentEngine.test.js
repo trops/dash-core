@@ -398,10 +398,11 @@ describe("claudeAgentEngine", () => {
     );
   });
 
-  it("builtinTools 'none' disables every SDK built-in (team leads)", async () => {
+  it("builtinTools 'none' disables every SDK built-in but Read (team leads)", async () => {
     stubQuery([{ type: "result", subtype: "success", usage: {} }]);
     await collect(claudeAgentEngine.run(ctx({ builtinTools: "none" })));
-    assert.deepEqual(captured.options.tools, []);
+    // Read stays only for the run's own saved tool results (DASH-203).
+    assert.deepEqual(captured.options.tools, ["Read"]);
   });
 
   it("by default a bot gets only the standard built-ins, named explicitly", async () => {
@@ -1755,5 +1756,173 @@ describe("claudeAgentEngine — long command output (DASH-183)", () => {
     assert.deepEqual(plain.updatedInput, { command: "ls" });
     assert.deepEqual(hookOut, {});
     fs.rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe("claudeAgentEngine — a run's saved tool results (DASH-203)", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const { tempDir } = require("../../testUtils/tempDir");
+
+  const SESSION = "1b792395-914d-48b4-a6dd-448e2f6c2c95";
+  const OTHER = "85dcf7b6-ad21-4997-a75a-dfe60e1ba0d8";
+  let savedConfigDir;
+  let configDir;
+  let spilled;
+  let othersSpilled;
+  let repo;
+
+  beforeEach(() => {
+    savedConfigDir = process.env.CLAUDE_CONFIG_DIR;
+    configDir = tempDir("engine-spill-config-");
+    process.env.CLAUDE_CONFIG_DIR = configDir;
+    const mk = (id, name) => {
+      const dir = path.join(
+        configDir,
+        "projects",
+        "-tmp-bot",
+        id,
+        "tool-results",
+      );
+      fs.mkdirSync(dir, { recursive: true });
+      const f = path.join(dir, name);
+      fs.writeFileSync(f, "x".repeat(1000));
+      return f;
+    };
+    spilled = mk(SESSION, "b8cbg6md2.txt");
+    othersSpilled = mk(OTHER, "zz.txt");
+    repo = tempDir("engine-spill-repo-");
+  });
+
+  afterEach(() => {
+    if (savedConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = savedConfigDir;
+  });
+
+  async function hook(over = {}, messages = null) {
+    stubQuery(
+      messages || [
+        { type: "system", subtype: "init", session_id: SESSION },
+        { type: "result", subtype: "success", session_id: SESSION, usage: {} },
+      ],
+    );
+    const created = [];
+    const refused = [];
+    await collect(
+      claudeAgentEngine.run(
+        ctx({
+          createApproval: (req) => {
+            created.push(req);
+            return { promise: Promise.resolve({ allow: true }) };
+          },
+          onRefused: (info) => {
+            refused.push(info);
+          },
+          ...over,
+        }),
+      ),
+    );
+    return { can: captured.options.canUseTool, created, refused };
+  }
+
+  for (const policy of ["allow", "ask", "unattended"]) {
+    it(`a "none" bot reads its own saved result in parts, and nothing else (${policy})`, async () => {
+      const { can, created } = await hook({
+        builtinTools: "none",
+        approvalPolicy: policy,
+      });
+      assert.deepEqual(captured.options.tools, ["Read"]);
+      const ok = await can("Read", {
+        file_path: spilled,
+        offset: 1,
+        limit: 200,
+      });
+      assert.equal(ok.behavior, "allow");
+      assert.deepEqual(ok.updatedInput, {
+        file_path: spilled,
+        offset: 1,
+        limit: 200,
+      });
+      for (const file of ["/etc/hosts", othersSpilled, path.join(repo, "a")]) {
+        const no = await can("Read", { file_path: file });
+        assert.equal(no.behavior, "deny", file);
+        assert.match(no.message, /This bot has no built-in tools/);
+      }
+      // Everything else on that file stays refused.
+      const dir = path.dirname(spilled);
+      for (const [name, input] of [
+        ["Glob", { pattern: "*", path: dir }],
+        ["Grep", { pattern: "x", path: dir }],
+        ["Grep", { pattern: "x", path: spilled }],
+        ["Write", { file_path: spilled, content: "y" }],
+        ["Edit", { file_path: spilled, old_string: "x", new_string: "y" }],
+        ["Bash", { command: `cat ${spilled}` }],
+      ]) {
+        const no = await can(name, input);
+        assert.equal(no.behavior, "deny", name);
+        assert.match(no.message, /This bot has no built-in tools/);
+      }
+      assert.equal(created.length, 0);
+    });
+  }
+
+  it("a `..` escape from its folder into another session's is refused", async () => {
+    const { can } = await hook({ builtinTools: "none" });
+    const sneaky = path.join(
+      path.dirname(spilled),
+      "..",
+      "..",
+      OTHER,
+      "tool-results",
+      "zz.txt",
+    );
+    assert.equal((await can("Read", { file_path: sneaky })).behavior, "deny");
+  });
+
+  it("before the CLI names the session, no saved result is allowed", async () => {
+    const { can } = await hook({ builtinTools: "none" }, [
+      { type: "result", subtype: "success", usage: {} },
+    ]);
+    assert.equal((await can("Read", { file_path: spilled })).behavior, "deny");
+  });
+
+  it("a resumed run's session counts from the start", async () => {
+    const { can } = await hook(
+      { builtinTools: "none", session: { id: SESSION } },
+      [{ type: "result", subtype: "success", usage: {} }],
+    );
+    assert.equal((await can("Read", { file_path: spilled })).behavior, "allow");
+  });
+
+  it("a read-only bot with folders reads its saved result past the fence, not other paths", async () => {
+    const { can, refused } = await hook({
+      builtinTools: "read-only",
+      projects: [repo],
+      workingDir: repo,
+    });
+    assert.deepEqual(captured.options.tools, ["Read", "Glob", "Grep"]);
+    assert.equal((await can("Read", { file_path: spilled })).behavior, "allow");
+    const inside = await can("Read", { file_path: path.join(repo, "a.js") });
+    assert.equal(inside.behavior, "allow");
+    for (const file of ["/etc/hosts", othersSpilled]) {
+      const no = await can("Read", { file_path: file });
+      assert.equal(no.behavior, "deny", file);
+      assert.match(no.message, /outside this bot's folders/);
+    }
+    const grep = await can("Grep", {
+      pattern: "x",
+      path: path.dirname(spilled),
+    });
+    assert.equal(grep.behavior, "deny");
+    assert.match(grep.message, /outside this bot's folders/);
+    assert.ok(refused.every((r) => r.reason === "outside-folders"));
+  });
+
+  it("a full bot with folders reads its saved result, but can't change it", async () => {
+    const { can } = await hook({ projects: [repo], workingDir: repo });
+    assert.equal((await can("Read", { file_path: spilled })).behavior, "allow");
+    const w = await can("Write", { file_path: spilled, content: "y" });
+    assert.equal(w.behavior, "deny");
+    assert.match(w.message, /outside this bot's folders/);
   });
 });

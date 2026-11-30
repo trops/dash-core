@@ -47,7 +47,7 @@ The commands are the repo's own scripts. Keep a repo's CI in the repo (`npm run 
 
 A bot's box on the diagram opens a side panel; **What it can do** says what its setup lets it touch and run (`canDoView.js`):
 
-- **Files and shell**: its built-in tools (None, Read only, All) and the folders they work in, shown readably (`~` for home; a folder made from a team setting by name, or "(not set yet)").
+- **Files and shell**: its built-in tools (None, Read only, All) and the folders they work in, shown readably (`~` for home; a folder made from a team setting by name, or "(not set yet)"). Whatever the setting, a bot can Read a tool result Claude Code saved to a file because it was too big, in parts: only the files of its own run (that session's `tool-results` folder), nothing else.
 - **Approvals**: what its approval policy asks you before: `ask`, `ask-every`, `allow` or `unattended`. An unattended bot never waits for anyone, so it needs folders: inside them everything runs, outside them is refused.
 - **Runs / Never**: its allowed shell commands (each covers the command and anything after it) and any it never runs. A **strict** bot (on by default with the standard handoff) does only what's listed: its providers' listed tools, its allowed commands, files in its folders. Anything else is refused and the run fails with what was refused, why and the fix; it never asks you to grant it.
 - **Providers**: each provider and the tools it may call, by the provider's display name.
