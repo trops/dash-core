@@ -2125,6 +2125,8 @@ const botController = {
     // The user's connections: none is an empty list (still checked); only
     // when they can't be listed is the check skipped.
     let connections = null;
+    // Its Claude connectors (DASH-202): a check can't reach one.
+    let connectors = null;
     try {
       const listed = this._providers.listProviders(
         this._getMainWindow(),
@@ -2132,13 +2134,18 @@ const botController = {
       );
       if (listed && Array.isArray(listed.providers)) {
         connections = listed.providers.map((p) => p && p.name).filter(Boolean);
+        connectors = listed.providers
+          .filter((p) => p && p.name && p.providerClass === CONNECTOR_CLASS)
+          .map((p) => p.name);
       }
     } catch (_e) {
       connections = null;
+      connectors = null;
     }
     return {
       existing,
       connections,
+      connectors,
       // The registry itself — getProvider falls back to a default.
       knownAiProvider: (id) =>
         Object.prototype.hasOwnProperty.call(AI_PROVIDERS, id),

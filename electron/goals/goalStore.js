@@ -719,6 +719,11 @@ function createGoalStore({
       done.ask
         ? { ask: text(done.ask, 1000) }
         : {}),
+      // A check that can't reach its provider (DASH-202): setup, for the
+      // user, whatever onFail says.
+      ...(done.status === "needs-you" && done.setup === true
+        ? { setup: true }
+        : {}),
       ...(next.stopped ? { stopped: true } : {}),
       at: now(),
     };

@@ -271,13 +271,19 @@ function createFlowRunner(deps) {
       if (!fresh || keyOf(fresh) !== key) return;
       store.writeStepRecord(task.id, {
         stepId: step.id,
-        // A handoff that asks (DASH-101) waits for a person, not a retry.
-        status: res.pass ? "passed" : res.ask ? "needs-you" : "failed",
+        // A handoff that asks (DASH-101) waits for a person, not a retry;
+        // so does a provider the check can't reach (DASH-202): setup.
+        status: res.pass
+          ? "passed"
+          : res.ask || res.setup
+            ? "needs-you"
+            : "failed",
         ...(res.pass && res.handOn === false ? { handOn: false } : {}),
         ...(res.pass && res.handOn === false && res.ended
           ? { ended: res.ended }
           : {}),
         ...(!res.pass && res.ask ? { ask: res.ask } : {}),
+        ...(!res.pass && !res.ask && res.setup ? { setup: true } : {}),
         // No retry can fix it (DASH-140): the job stops.
         ...(!res.pass && res.stop ? { stop: true } : {}),
         summary: res.reason,
