@@ -173,9 +173,26 @@ export const JobCheckRows = ({ goalId, goal: given = null, title = null }) => {
               iconClass={status.warning.icon}
               testId="check-came"
             >
-              <span className={`text-xs ${strong}`}>
-                {`It came to you${r.reason ? `: ${r.reason}` : ""}`}
-              </span>
+              {r.ask ? (
+                <span className={`text-xs ${strong}`}>
+                  <span className="font-semibold">{r.ask.name}</span>
+                  <span className={status.warning.text}>
+                    {" is unsure: it asks you"}
+                  </span>
+                  {r.ask.reviewer !== r.ask.name ? (
+                    <span
+                      className={muted}
+                    >{` · reviewer ${r.ask.reviewer}`}</span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className={`text-xs ${strong}`}>
+                  {`It came to you${r.reason ? `: ${r.reason}` : ""}`}
+                </span>
+              )}
+              {r.ask && r.reason ? (
+                <span className={`text-xs ${muted}`}>{r.reason}</span>
+              ) : null}
             </Line>
           );
         }

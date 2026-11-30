@@ -22,6 +22,30 @@ export function youCheckOf(goal) {
   return { id: step.id, name: step.name || "You approve" };
 }
 
+/**
+ * The reviewer's verdict on an approval card (DASH-206): { tone, text }
+ * for { reviewer, verdict, said }. tone is a status token set's name.
+ * "Plan Reviewer passed it", "Plan Reviewer is unsure", "… failed it".
+ */
+export function reviewVerdictText(review) {
+  if (!review || !review.verdict) return null;
+  const who = review.reviewer || "The reviewer";
+  if (review.verdict === "pass")
+    return { tone: "success", icon: "check", text: `${who} passed it` };
+  if (review.verdict === "ask")
+    return {
+      tone: "warning",
+      icon: "circle-question",
+      text: `${who} is unsure, so it asks you`,
+    };
+  return { tone: "error", icon: "xmark", text: `${who} failed it` };
+}
+
+/** "Plan Reviewer is unsure: is Triage's work right?" (DASH-206). */
+export function reviewAskTitle(reviewer, botName) {
+  return `${reviewer || "The reviewer"} is unsure: is ${botName || "the bot"}'s work right?`;
+}
+
 /** "Your check: is Planner's work right?" — the card's heading. */
 export function youCheckTitle(botName) {
   return `Your check: is ${botName || "the bot"}'s work right?`;

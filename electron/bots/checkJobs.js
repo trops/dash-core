@@ -144,6 +144,16 @@ function createCheckJobs(deps) {
           reason: `It asks: ${last.ask}`,
         };
       }
+      // Its reviewer is unsure (DASH-206): the user decides, whatever
+      // onFail says. Not a failed try.
+      if (last && last.verdict === "ask") {
+        return {
+          ...base,
+          state: "needs-you",
+          reviewAsk: true,
+          reason: `${last.botName || "The reviewer"} asks you: ${last.summary || ""}`,
+        };
+      }
       // Its check can't reach its provider (DASH-202): the setup is the
       // user's to fix, so it waits for them.
       if (last && last.setup) {
@@ -388,11 +398,13 @@ function createCheckJobs(deps) {
     const botId = goal.flow.botId;
     const bot = getBot(botId);
     // A question waits for its answer (DASH-101), whatever onFail says.
-    // So does a setup problem (DASH-202): no retry or close can fix it.
+    // So does a setup problem (DASH-202): no retry or close can fix it. So
+    // does a reviewer's "ask" (DASH-206).
     if (
       info.state === "needs-you" &&
       !info.ask &&
       !info.setup &&
+      !info.reviewAsk &&
       goal.flow.onFail !== "you"
     ) {
       // Out of tries, or "It fails": closed — it failed (below), nothing

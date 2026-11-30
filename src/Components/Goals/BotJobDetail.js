@@ -276,7 +276,9 @@ export const BotJobDetail = ({
             testId="job-came"
           >
             <span className={`text-sm font-semibold ${strong}`}>
-              It came to you
+              {r.ask
+                ? `${r.ask.reviewer} is unsure, so it came to you`
+                : "It came to you"}
             </span>
             {r.reason ? (
               <span className={`text-sm ${muted}`}>{r.reason}</span>

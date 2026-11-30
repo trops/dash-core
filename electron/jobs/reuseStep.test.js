@@ -15,6 +15,7 @@ const {
   reusedRecord,
   recheckNote,
   reusedVerdict,
+  earlierVerdict,
   isOnceCheck,
 } = require("./reuseStep");
 const { checksFlow } = require("../bots/botChecks");
@@ -336,5 +337,71 @@ describe("reusedVerdict: a bot that ran for real (DASH-185)", () => {
     );
     assert.equal(sameHandoff({ a: 1 }, { a: 2 }), false);
     assert.equal(sameHandoff(null, { a: 1 }), false);
+  });
+});
+
+describe("reusedVerdict: a reviewer that asked (DASH-206)", () => {
+  const reviewer = {
+    id: "step_c2",
+    kind: "bot",
+    name: "Plan Reviewer",
+    judgment: true,
+  };
+  const j = () => job({ tries: [{ try: 1, steps: [step({ goalId: "g1" })] }] });
+  const ask = { stepId: "step_c2", status: "needs-you", verdict: "ask" };
+
+  it("an ask nobody answered is judged again", () => {
+    assert.equal(earlierVerdict([ask], "step_c2"), "ask");
+    assert.equal(
+      reusedVerdict({
+        job: j(),
+        botId: "pl",
+        step: reviewer,
+        handoff: plan,
+        recordsOf: () => [ask],
+      }),
+      null,
+    );
+  });
+
+  it("an ask you approved is reused, and says so", () => {
+    const records = [ask, { by: "you", status: "done", stepId: "step_c2" }];
+    assert.equal(earlierVerdict(records, "step_c2"), "ask-answered");
+    assert.match(
+      reusedVerdict({
+        job: j(),
+        botId: "pl",
+        step: reviewer,
+        handoff: plan,
+        recordsOf: () => records,
+      }).summary,
+      /Plan Reviewer asked you about this same work then, and you approved it/,
+    );
+  });
+
+  it("a pass is reused as before; with no records kept, as before too", () => {
+    const passed = [{ stepId: "step_c2", status: "passed" }];
+    assert.equal(earlierVerdict(passed, "step_c2"), "pass");
+    assert.match(
+      reusedVerdict({
+        job: j(),
+        botId: "pl",
+        step: reviewer,
+        handoff: plan,
+        recordsOf: () => passed,
+      }).summary,
+      /passed this same work then/,
+    );
+    assert.match(
+      reusedVerdict({
+        job: j(),
+        botId: "pl",
+        step: reviewer,
+        handoff: plan,
+        recordsOf: () => null,
+      }).summary,
+      /passed this same work then/,
+    );
+    assert.equal(earlierVerdict(null, "step_c2"), null);
   });
 });

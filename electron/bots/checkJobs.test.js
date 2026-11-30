@@ -431,6 +431,37 @@ describe("a reviewer and your approval", () => {
   });
 });
 
+describe("a reviewer that's unsure (DASH-206)", () => {
+  it("an ask waits for you even with onFail retry, then Approve hands it on", async () => {
+    reviewerSays = "ask";
+    bot("bot_reviewer");
+    bot("bot_w", {
+      checks: {
+        steps: [
+          { kind: "reviewer", name: "Plan Reviewer", botId: "bot_reviewer" },
+        ],
+        onFail: "retry",
+      },
+    });
+    userRun("bot_w", "A plan");
+    assert.ok(await until(() => onlyJob().tasks[0].status === "needs-you"));
+    const job = onlyJob();
+    await settle();
+    // Not closed as a failure: it waits for you.
+    assert.ok(!onlyJob().closed);
+    assert.equal(onlyJob().tasks[0].status, "needs-you");
+    const info = jobs.stateOf(job.id);
+    assert.equal(info.state, "needs-you");
+    assert.equal(info.reviewAsk, true);
+    assert.match(info.reason, /asks you: Too vague/);
+    assert.equal(failedEvents().length, 0);
+    const r = goals.userAction(job.tasks[0].id, "done");
+    assert.ok(!r.error, r.error);
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(completedEvents()[0].content.output, "A plan");
+  });
+});
+
 describe("held work after review", () => {
   it("hands on only the results of the try that passed", async () => {
     bot("bot_w", {

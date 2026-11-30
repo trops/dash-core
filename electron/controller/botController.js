@@ -4317,6 +4317,13 @@ const botController = {
       step,
       handoff,
       head: head || null,
+      // What its reviewer said in that try (DASH-206): an "ask" nobody
+      // answered is never reused.
+      recordsOf: (earlierGoalId) => {
+        const g = goalController.store().getGoal(earlierGoalId);
+        const t = g && (g.tasks || [])[0];
+        return t ? t.history || [] : null;
+      },
     });
   },
 

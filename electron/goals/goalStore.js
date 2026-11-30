@@ -578,8 +578,9 @@ function createGoalStore({
   /**
    * A bot finishes its step on a task: a done record, and the task moves on.
    * @param {{ botId: string, botName?: string, workspaceId?: string|number,
-   *           status: "passed"|"failed"|"needs-you",
-   *           summary?: string, evidence?: Array }} done
+   *           status: "passed"|"failed"|"needs-you"|"ask",
+   *           summary?: string, evidence?: Array }} done  "ask": a
+   *   reviewer of a bot's checks is unsure (DASH-206)
    */
   function writeDone(taskId, done = {}) {
     const task = tasks.get(taskId);
@@ -616,10 +617,14 @@ function createGoalStore({
       next = afterDone(task, done.status);
     }
     if (next.error) return { error: next.error };
+    // A reviewer that's unsure (DASH-206): it waits for the user, and the
+    // record says the reviewer asked.
+    const asked = done.status === "ask";
     const record = {
       botId: done.botId || null,
       botName: text(done.botName, 120) || null,
-      status: done.status,
+      status: asked ? "needs-you" : done.status,
+      ...(asked ? { verdict: "ask" } : {}),
       from: task.status,
       to: next.status,
       round: task.round || 1,
@@ -690,11 +695,14 @@ function createGoalStore({
     // A bot's answer Dash records for it (a job's work, bot-checks PRD):
     // still said by the bot, so its checks re-verify it.
     const bot = done.bot && done.bot.botId ? done.bot : null;
+    // A reviewer's "ask" Dash read from its answer (DASH-206).
+    const asked = done.status === "ask";
     const record = {
       botId: bot ? String(bot.botId) : null,
       botName: bot ? text(bot.botName, 120) || null : null,
       ...(bot ? {} : { by: "dash" }),
-      status: done.status,
+      status: asked ? "needs-you" : done.status,
+      ...(asked ? { verdict: "ask" } : {}),
       from: task.status,
       to: next.status,
       round: task.round || 1,

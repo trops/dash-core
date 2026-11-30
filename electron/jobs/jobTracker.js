@@ -750,6 +750,9 @@ function createJobTracker({
     // Passed is final: a mark that lands after it (the reviewer's run ends
     // a moment after its verdict passed the work) never reopens the step.
     if (step.status === "done") return step;
+    // Nor does a reviewer's run ending after its verdict sent the work to
+    // you (its "ask", or a "you" step after it: DASH-206): it still waits.
+    if (state === "review" && step.status === "needs-you") return step;
     step.status = next;
     // Passed: what its checks said is kept apart (DASH-178): the step's
     // summary stays its bot's answer, so a check's words ("Exists (exit
