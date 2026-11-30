@@ -75,8 +75,20 @@ export const JobCheckCard = ({ goalId }) => {
           <div key={i} className="flex flex-col gap-0.5">
             <span className="flex flex-row items-center gap-2 min-w-0">
               <StatusBadge
-                state={r.status === "passed" ? "success" : "error"}
-                label={r.status === "passed" ? "Passed" : "Failed"}
+                state={
+                  r.status === "passed"
+                    ? "success"
+                    : r.status === "ask"
+                      ? "warning"
+                      : "error"
+                }
+                label={
+                  r.status === "passed"
+                    ? "Passed"
+                    : r.status === "ask"
+                      ? "Asks you"
+                      : "Failed"
+                }
               />
               <span className={`text-sm truncate ${strong}`}>{r.name}</span>
               <span className={`text-xs flex-shrink-0 ${muted}`}>

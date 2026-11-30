@@ -192,6 +192,17 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
     const step = steps.get(r.stepId) || {};
     const reviewer = step.kind === "bot";
     const name = step.name || (reviewer ? r.botName : null) || "A check";
+    // Its reviewer is unsure (DASH-206): it came to you with its reason.
+    if (r.verdict === "ask") {
+      flush();
+      rows.push({
+        type: "came",
+        reason: r.summary || "",
+        ask: { name, reviewer: r.botName || "the reviewer" },
+        at: r.at,
+      });
+      return;
+    }
     if (r.status === "passed") {
       const { output } = checkOutputOf(r);
       passed.push({
@@ -257,6 +268,16 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
     failed: !!(last && last.status === "failed"),
     // Its handoff asked you a question (DASH-101).
     asks: state === "needs-you" && last && last.ask ? last.ask : null,
+    // Its reviewer is unsure and waits on you (DASH-206): { name,
+    // reviewer, reason }.
+    reviewAsk:
+      state === "needs-you" && last && last.verdict === "ask"
+        ? {
+            name: (steps.get(last.stepId) || {}).name || "Reviewer",
+            reviewer: last.botName || "the reviewer",
+            reason: last.summary || "",
+          }
+        : null,
     // Closed by Dash because it failed (out of tries, or "It fails"), not
     // by you; either way its Failed event went out.
     failedOut: state === "closed" && dashClosed(history),
@@ -265,6 +286,43 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
     tries,
   });
   return rows;
+}
+
+/**
+ * What the reviewer said on the job's latest try (DASH-206), for the
+ * approval card: { name, reviewer, verdict: "pass"|"fail"|"ask", said }
+ * from its newest record since the bot's last try, or null when no
+ * reviewer judged this try.
+ */
+export function reviewOf(goal) {
+  if (!isBotJob(goal)) return null;
+  const steps = new Map((goal.flow.steps || []).map((s) => [s.id, s]));
+  const task = (goal.tasks || [])[0] || null;
+  const history = (task && task.history) || [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const r = history[i];
+    if (!r) continue;
+    if (r.stepId === WORK_STEP && r.by !== "you") return null;
+    if (r.by === "you") continue;
+    const step = steps.get(r.stepId) || {};
+    if (step.kind !== "bot" || step.id === WORK_STEP) continue;
+    const verdict =
+      r.verdict === "ask"
+        ? "ask"
+        : r.status === "passed"
+          ? "pass"
+          : r.status === "failed"
+            ? "fail"
+            : null;
+    if (!verdict) continue;
+    return {
+      name: step.name || "Reviewer",
+      reviewer: r.botName || step.name || "the reviewer",
+      verdict,
+      said: r.summary || "",
+    };
+  }
+  return null;
 }
 
 /** "48s", "2m 5s", "1h 3m". */
@@ -356,9 +414,11 @@ export function jobLine(goal, nameOf = () => null) {
     waiting: "waiting for you",
     "needs-you": now.asks
       ? "asks you a question"
-      : now.failed
-        ? `didn't pass on try ${Math.max(1, tries)}`
-        : "came to you",
+      : now.reviewAsk
+        ? `${now.reviewAsk.reviewer} is unsure: it asks you`
+        : now.failed
+          ? `didn't pass on try ${Math.max(1, tries)}`
+          : "came to you",
     done: tries > 1 ? `passed on try ${tries}` : "passed first try",
     closed: now.failedOut ? `failed on try ${Math.max(1, tries)}` : "closed",
     working: `trying again (try ${tries + 1})`,
@@ -383,13 +443,15 @@ export function checkResults(goal) {
       continue;
     }
     if (r.by === "you") continue;
-    if (r.status !== "passed" && r.status !== "failed") continue;
+    const asked = r.verdict === "ask";
+    if (r.status !== "passed" && r.status !== "failed" && !asked) continue;
     const step = steps.get(r.stepId) || {};
     out.push({
       name: step.name || r.botName || "A check",
-      status: r.status,
+      // A reviewer that asked you (DASH-206).
+      status: asked ? "ask" : r.status,
       tryN: Math.max(1, tryN),
-      reason: r.status === "failed" ? r.summary || "" : "",
+      reason: r.status === "failed" || asked ? r.summary || "" : "",
     });
   }
   return out;
@@ -405,9 +467,11 @@ export function jobStateText(goal) {
     waiting: "Its work is waiting for you to approve it",
     "needs-you": now.asks
       ? `It asks: ${now.asks}`
-      : now.failed
-        ? `It didn't pass on try ${Math.max(1, tries)}: it's waiting for you`
-        : "It came to you",
+      : now.reviewAsk
+        ? `${now.reviewAsk.reviewer} is unsure, so it asks you: ${now.reviewAsk.reason}`
+        : now.failed
+          ? `It didn't pass on try ${Math.max(1, tries)}: it's waiting for you`
+          : "It came to you",
     done: now.approved ? "Approved and handed on" : "Passed and handed on",
     closed: now.failedOut
       ? `It failed on try ${Math.max(1, tries)}: nothing was handed on`

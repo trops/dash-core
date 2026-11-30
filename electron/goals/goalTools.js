@@ -123,12 +123,15 @@ const GOAL_TOOLS = [
   {
     name: "write_done",
     description:
-      "Finish your step on a task you claimed with a done record. 'passed' moves it to the next step; 'failed' sends it back for another round with your summary as the fix list (or to the user once its rounds are used up); 'needs-you' stops it for the user. Always include evidence: commands run and their exit codes, links, ids, file paths, totals.",
+      "Finish your step on a task you claimed with a done record. 'passed' moves it to the next step; 'failed' sends it back for another round with your summary as the fix list (or to the user once its rounds are used up); 'needs-you' stops it for the user. A reviewer in a bot's checks may also say 'ask' when it's unsure (a choice the work leaves open, a risky change, something it couldn't read): the user decides, with your summary as the reason, and it isn't a failed try. Always include evidence: commands run and their exit codes, links, ids, file paths, totals.",
     inputSchema: {
       type: "object",
       properties: {
         taskId: { type: "string" },
-        status: { type: "string", enum: ["passed", "failed", "needs-you"] },
+        status: {
+          type: "string",
+          enum: ["passed", "failed", "needs-you", "ask"],
+        },
         summary: {
           type: "string",
           description:
@@ -329,13 +332,15 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
         if (r.error) return fail(r.error);
         follow(ctx, r.task.goalId, r.task.id);
         const where =
-          r.task.status === "needs-you"
-            ? r.record.stopped
-              ? "It has used its rounds and now waits for the user."
-              : "It now waits for the user."
-            : r.task.status === "new"
-              ? `It goes back for round ${r.task.round} of ${r.task.maxRounds}.`
-              : `It is now '${r.task.status}'.`;
+          r.record.verdict === "ask"
+            ? "Your ask is saved: the user decides."
+            : r.task.status === "needs-you"
+              ? r.record.stopped
+                ? "It has used its rounds and now waits for the user."
+                : "It now waits for the user."
+              : r.task.status === "new"
+                ? `It goes back for round ${r.task.round} of ${r.task.maxRounds}.`
+                : `It is now '${r.task.status}'.`;
         return ok(`Done record saved. ${where}`);
       }
       default:

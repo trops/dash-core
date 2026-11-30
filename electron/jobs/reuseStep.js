@@ -242,15 +242,53 @@ function recheckNote({ fromTry, failed = null, reason = "" } = {}) {
 }
 
 /**
+ * What a reviewer said in an earlier try's checks (DASH-206), from that
+ * try's records: "pass", "ask-answered" (it asked and you approved), "ask"
+ * (it asked, nobody answered), "fail", or null (no record of it).
+ */
+function earlierVerdict(records, stepId) {
+  const list = Array.isArray(records) ? records : [];
+  let at = -1;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i];
+    if (r && r.stepId === stepId && r.by !== "you") {
+      at = i;
+      break;
+    }
+  }
+  if (at < 0) return null;
+  const r = list[at];
+  if (r.verdict === "ask") {
+    const answered = list
+      .slice(at + 1)
+      .some((x) => x && x.by === "you" && x.status === "done");
+    return answered ? "ask-answered" : "ask";
+  }
+  if (r.status === "passed") return "pass";
+  if (r.status === "failed") return "fail";
+  return null;
+}
+
+/**
  * A check of a bot that ran for real in a rerun, reused when what it
  * judged is unchanged (DASH-185): an approval, or a reviewer's verdict,
  * from the bot's earlier passed step whose handoff is the same as the new
  * one (and, for a reviewer, at the same commit when both are known).
- * { summary } or null (it runs as usual).
+ * A reviewer that said "ask" then (DASH-206) is reused only when you
+ * answered it. { summary } or null (it runs as usual).
  * @param {{ job: object, botId: string, step: object, handoff: object|null,
- *           head?: string|null }} p
+ *           head?: string|null,
+ *           recordsOf?: (goalId) => object[]|null }} p  recordsOf: an
+ *   earlier try's checks records (its goal's task history), when kept
  */
-function reusedVerdict({ job, botId, step, handoff, head = null } = {}) {
+function reusedVerdict({
+  job,
+  botId,
+  step,
+  handoff,
+  head = null,
+  recordsOf = null,
+} = {}) {
   if (!job || !(Number(job.try) > 1) || job.startOver || !step) return null;
   const isYou = step.kind === "you";
   const isReviewer =
@@ -262,10 +300,25 @@ function reusedVerdict({ job, botId, step, handoff, head = null } = {}) {
   if (isReviewer && head && found.step.head && head !== found.step.head) {
     return null;
   }
+  let said = null;
+  if (isReviewer && typeof recordsOf === "function" && found.step.goalId) {
+    let records = null;
+    try {
+      records = recordsOf(found.step.goalId);
+    } catch (_e) {
+      records = null;
+    }
+    said = earlierVerdict(records, step.id);
+    // It asked and nobody answered, or it didn't pass: it judges again.
+    if (said === "ask" || said === "fail") return null;
+  }
+  const name = step.name || "the reviewer";
   return {
     summary: isYou
       ? `Reused from try ${found.fromTry}: you approved this same handoff then.`
-      : `Reused from try ${found.fromTry}: ${step.name || "the reviewer"} passed this same work then.`,
+      : said === "ask-answered"
+        ? `Reused from try ${found.fromTry}: ${name} asked you about this same work then, and you approved it.`
+        : `Reused from try ${found.fromTry}: ${name} passed this same work then.`,
   };
 }
 
@@ -282,5 +335,6 @@ module.exports = {
   reusedLine,
   reusedRecord,
   recheckNote,
+  earlierVerdict,
   reusedVerdict,
 };

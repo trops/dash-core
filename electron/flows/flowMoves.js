@@ -11,7 +11,10 @@
  *
  * A failed step sends the work back along its fail edge for the next round,
  * or — once the rounds are used up, or with nowhere to send it — to
- * needs-you. Rounds are driven by the ledger, never by bots asking each
+ * needs-you. A reviewer in a bot's checks may also say "ask" (DASH-206):
+ * it's unsure, so the user decides — at the "you" step right after it when
+ * there is one, else at the reviewer itself (needs-you), where Approve and
+ * Send back work as they do at a "you" step. An ask is not a failed try. Rounds are driven by the ledger, never by bots asking each
  * other again, so the event chain's limits stay as they are (G4).
  *
  * Pure: no Electron, no I/O.
@@ -28,6 +31,33 @@ const {
   firstWorkStep,
   inputStep,
 } = require("./flowModel");
+
+/** Whether a step is a reviewer of a bot's checks (it can say "ask"). */
+function isChecksReviewer(flow, step) {
+  return (
+    !!step &&
+    step.kind === "bot" &&
+    step.judgment === true &&
+    !!flow &&
+    flow.kind === "bot-checks"
+  );
+}
+
+/**
+ * A task waiting on the user because its reviewer said "ask" (DASH-206):
+ * at the reviewer step, needs-you, its last record the ask. The record or
+ * null.
+ */
+function reviewAskOf(flow, task) {
+  if (!task || task.status !== "needs-you") return null;
+  const step = stepById(flow, task.stepId);
+  if (!isChecksReviewer(flow, step)) return null;
+  const history = task.history || [];
+  const last = history[history.length - 1];
+  return last && last.verdict === "ask" && last.stepId === step.id
+    ? last
+    : null;
+}
 
 /** The status a task has as it reaches `step`. */
 function statusEntering(flow, step) {
@@ -49,12 +79,25 @@ function startOf(flow) {
  * Where a step's outcome takes the task.
  * @param {object} flow   the flow the goal follows (its own copy)
  * @param {{ stepId, round, maxRounds }} task
- * @param {"passed"|"failed"|"needs-you"} outcome
+ * @param {"passed"|"failed"|"needs-you"|"ask"} outcome  "ask": a reviewer
+ *   of a bot's checks is unsure (DASH-206)
  * @returns {{ stepId, status, round?, stopped?, retryStepId?, error? }}
  */
 function afterStep(flow, task, outcome) {
   const step = stepById(flow, task && task.stepId);
   if (!step) return { error: "This task isn't at a step of its flow." };
+  if (outcome === "ask") {
+    if (!isChecksReviewer(flow, step)) {
+      return { error: "Only a reviewer in a bot's checks can ask." };
+    }
+    // A "You approve" step right after it: the user decides there, once,
+    // with the reviewer's reason on the card. Else here.
+    const next = nextStep(flow, step.id);
+    if (next && next.kind === "you" && youModeOf(next) === "approve") {
+      return { stepId: next.id, status: "ready" };
+    }
+    return { stepId: step.id, status: "needs-you", retryStepId: step.id };
+  }
   if (outcome === "passed") {
     const next = nextStep(flow, step.id);
     if (!next) return { stepId: null, status: "done" };
@@ -84,7 +127,7 @@ function afterStep(flow, task, outcome) {
       round: round + 1,
     };
   }
-  return { error: "status must be passed, failed or needs-you." };
+  return { error: "status must be passed, failed, needs-you or ask." };
 }
 
 /**
@@ -94,6 +137,32 @@ function afterStep(flow, task, outcome) {
  */
 function afterUserInFlow(flow, task, action) {
   if (!task) return { error: "No such task." };
+  // Its reviewer asked (DASH-206): Approve goes on past the reviewer, Send
+  // back returns the work to the bot with the user's note, as at a "you"
+  // step.
+  if (
+    (action === "done" || action === "send-back") &&
+    reviewAskOf(flow, task)
+  ) {
+    if (action === "done") {
+      const next = nextStep(flow, task.stepId);
+      if (!next) return { stepId: null, status: "done" };
+      return { stepId: next.id, status: statusEntering(flow, next) };
+    }
+    const target = inputStep(flow, task.stepId);
+    if (!target || target.kind !== "bot") {
+      return {
+        error: "There's no bot step before this one to send it back to.",
+      };
+    }
+    const round = (task.round || 1) + 1;
+    return {
+      stepId: target.id,
+      status: statusEntering(flow, target),
+      round,
+      maxRounds: Math.max(task.maxRounds || 3, round),
+    };
+  }
   if (action === "send-back") {
     const step = stepById(flow, task.stepId);
     if (task.status !== "ready" || !step || step.kind !== "you") {
@@ -166,4 +235,11 @@ function afterUserInFlow(flow, task, action) {
   return { error: "Unknown action." };
 }
 
-module.exports = { statusEntering, startOf, afterStep, afterUserInFlow };
+module.exports = {
+  statusEntering,
+  startOf,
+  afterStep,
+  afterUserInFlow,
+  isChecksReviewer,
+  reviewAskOf,
+};

@@ -5,7 +5,9 @@
  * (BotJobDetail) — so they can't drift apart:
  *
  *   ApproveCard       a "You approve" check: its work, Approve / Send back
- *                     (a note), Edit <bot>'s checks (DASH-124)
+ *                     (a note), Edit <bot>'s checks (DASH-124); also a
+ *                     reviewer's "ask" (DASH-206)
+ *   ReviewVerdict     the reviewer's verdict and reason on that card
  *   ApprovalWork      that work: its handoff's fields as labelled rows,
  *                     its full answer and JSON behind links
  *   AskCard           a handoff "ask": the question and an answer box
@@ -30,6 +32,7 @@ import {
   Button,
   Button2,
   Button3,
+  FontAwesomeIcon,
   TextArea,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -37,7 +40,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { whenText } from "../Issues/issueText";
 import { ApprovalPreview } from "../Bots/ApprovalPreview";
 import { approvalText } from "../Bots/DashTeamApprovals";
-import { jobBot, jobTimeline } from "../Goals/jobTimeline";
+import { jobBot, jobTimeline, reviewOf } from "../Goals/jobTimeline";
 import { jobNumberText, jobTitleText, refusalSectionText } from "./jobText";
 import { useGoal } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
@@ -50,6 +53,8 @@ import {
   canAlwaysAllow,
   jobsNeedingYou,
   looseApprovals,
+  reviewAskTitle,
+  reviewVerdictText,
   youCheckLine,
   youCheckOf,
   youCheckTitle,
@@ -181,6 +186,45 @@ export const ApprovalWork = ({ botName, work, handoff = null }) => {
 };
 
 /**
+ * The reviewer's verdict on an approval card (DASH-206): passed with its
+ * reasons, unsure with its question (or failed), so you can compare it
+ * with your own call. Nothing when no reviewer judged this try.
+ */
+export const ReviewVerdict = ({ review }) => {
+  const status = useStatusTokens();
+  const { strong } = useConfigTokens();
+  const v = reviewVerdictText(review);
+  if (!v) return null;
+  const tone = status[v.tone] || status.warning;
+  return (
+    <div
+      data-testid="job-review-verdict"
+      data-verdict={review.verdict}
+      className={`flex flex-col gap-1 px-3 py-2 rounded-md border ${tone.border} ${tone.bg}`}
+    >
+      <span
+        className={`flex flex-row items-center gap-2 text-sm font-semibold ${tone.text}`}
+      >
+        <FontAwesomeIcon icon={v.icon} />
+        <span className="min-w-0 break-words">
+          {review.name && review.name !== review.reviewer
+            ? `${v.text} · ${review.name}`
+            : v.text}
+        </span>
+      </span>
+      {review.said ? (
+        <span
+          className={`text-sm whitespace-pre-wrap break-words ${strong}`}
+          data-testid="job-review-said"
+        >
+          {review.said}
+        </span>
+      ) : null}
+    </div>
+  );
+};
+
+/**
  * A "you" check (DASH-124): there's no separate approver — the bot's
  * check whose Who decides is "You approve" waits here. Its work, a note for
  * the bot if you send it back, Approve / Send back, and "Edit <bot>'s
@@ -197,6 +241,8 @@ export const ApproveCard = ({
   onApprove,
   onSendBack,
   onEditChecks = null,
+  review = null,
+  title = null,
 }) => {
   const { muted } = useConfigTokens();
   const [reason, setReason] = useState("");
@@ -209,13 +255,14 @@ export const ApproveCard = ({
   return (
     <Box testId="job-waiting">
       <div className="flex flex-col gap-0.5">
-        <Head>{youCheckTitle(botName)}</Head>
+        <Head>{title || youCheckTitle(botName)}</Head>
         {line ? (
           <span className={`text-xs ${muted}`} data-testid="job-waiting-check">
             {line}
           </span>
         ) : null}
       </div>
+      <ReviewVerdict review={review} />
       <ApprovalWork botName={botName} work={work} handoff={handoff} />
       <TextArea
         label={`Note for ${botName} if you send it back`}
@@ -410,7 +457,8 @@ export const PausedCard = ({ title, resumeTitle, busy = false, onResume }) => (
 
 /**
  * What a bot's checks job waits on you for, from its timeline's last row:
- * { kind: "approve"|"ask"|"came", now, task, bot, tries } or null.
+ * { kind: "approve"|"review"|"ask"|"came", now, task, bot, tries } or
+ * null. "review": its reviewer said "ask" (DASH-206).
  */
 export function goalNeedsYou(goal) {
   if (!goal || goal.closed) return null;
@@ -424,6 +472,9 @@ export function goalNeedsYou(goal) {
     return { kind: "approve", now, task, bot, tries, check: youCheckOf(goal) };
   if (now.state === "needs-you" && now.asks)
     return { kind: "ask", now, task, bot, tries };
+  // Its reviewer is unsure (DASH-206): the approval card, with its reason.
+  if (now.state === "needs-you" && now.reviewAsk)
+    return { kind: "review", now, task, bot, tries };
   if (now.state === "needs-you") return { kind: "came", now, task, bot, tries };
   return null;
 }
@@ -444,7 +495,17 @@ export const GoalNeedsYouCard = ({
   const need = goalNeedsYou(goal);
   if (!need) return null;
   const { task, bot, tries } = need;
-  if (need.kind === "approve") {
+  if (need.kind === "approve" || need.kind === "review") {
+    const asked = need.kind === "review" ? need.now.reviewAsk : null;
+    // The reviewer that ran just before (DASH-206): its verdict on the card.
+    const review = asked
+      ? {
+          name: asked.name,
+          reviewer: asked.reviewer,
+          verdict: "ask",
+          said: asked.reason,
+        }
+      : reviewOf(goal);
     return (
       <>
         <ApproveCard
@@ -453,7 +514,9 @@ export const GoalNeedsYouCard = ({
           handoff={handoff}
           since={need.now.since}
           now={now}
-          checkName={need.check ? need.check.name : null}
+          checkName={asked ? asked.name : need.check ? need.check.name : null}
+          title={asked ? reviewAskTitle(asked.reviewer, bot.name) : null}
+          review={review}
           busy={busy}
           onApprove={() => onAction(task.id, "done")}
           onSendBack={(reason) =>

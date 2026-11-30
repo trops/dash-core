@@ -140,6 +140,11 @@ export function checkList(goal, { now = Date.now() } = {}) {
         row.state = "bad";
         row.then = thenOf(rec);
         row.side = ["failed", took].filter(Boolean).join(" · ");
+      } else if (rec.verdict === "ask") {
+        // The reviewer is unsure (DASH-206): it asks you.
+        row.state = "warn";
+        row.verdict = "ask";
+        row.side = ["unsure: asks you", took].filter(Boolean).join(" · ");
       } else {
         row.state = c.kind === "you" ? "you" : "warn";
         row.side = c.kind === "you" ? "waits for your look" : "came to you";

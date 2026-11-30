@@ -153,6 +153,23 @@ describe("a job through the lead", () => {
     assert.equal(t.get(job.id).status, "done");
   });
 
+  it("a step waiting on you stays so when the reviewer's run ends after its verdict (DASH-206)", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "Ticket" });
+    t.startStep(job.id, { botId: "tr", botName: "Triage" });
+    t.endStep(job.id, {
+      botId: "tr",
+      record: done("Planned"),
+      checking: { goalId: "goal_a" },
+    });
+    t.checksMoved("goal_a", "needs-you");
+    // The reviewer's run is marked "review" when it ends, after its ask.
+    t.checksMoved("goal_a", "review");
+    settle();
+    assert.equal(t.get(job.id).steps[0].status, "needs-you");
+    assert.equal(t.get(job.id).status, "needs-you");
+  });
+
   it("a hand-on waiting on a paused bot: needs you, then running once it's on", () => {
     const t = make();
     const job = t.startJob({ leadId: "lead1", title: "Spool shelf" });

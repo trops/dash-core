@@ -25,6 +25,11 @@
 const { stepById } = require("./flowModel");
 const { buildInput, stepKey } = require("../checks/stepInput");
 const { isChecksFlow, retryPrompt, WORK_STEP } = require("../bots/botChecks");
+const {
+  parseVerdict,
+  statusOfVerdict,
+  VERDICT_HELP,
+} = require("./reviewVerdict");
 
 const MAX_INPUT_JSON = 20 * 1024;
 const NO_RECORD_TRIES = 2;
@@ -61,9 +66,14 @@ function stepPrompt({ goal, task, step, input, workFolder }) {
       "Fix that first.",
     );
   }
+  // A reviewer of a bot's checks gives a verdict: pass, fail or ask
+  // (DASH-206).
+  const reviewer = !!step.judgment && isChecksFlow(flow);
   lines.push(
     "",
-    `Start with claim_task ${task.id}. When you're done, call write_done on it: "passed" with what you made, "failed" if it can't be done (say why), or "needs-you" if you need the user.`,
+    reviewer
+      ? `Start with claim_task ${task.id}.`
+      : `Start with claim_task ${task.id}. When you're done, call write_done on it: "passed" with what you made, "failed" if it can't be done (say why), or "needs-you" if you need the user.`,
   );
   if (step.outputs && step.outputs.length) {
     lines.push(
@@ -74,7 +84,12 @@ function stepPrompt({ goal, task, step, input, workFolder }) {
         )}. A record missing one is refused — fill it and call write_done again.`,
     );
   }
-  if (step.judgment) {
+  if (reviewer) {
+    lines.push(
+      VERDICT_HELP,
+      "Match every criterion to its evidence: pass only when each one has proof. You only read: change nothing.",
+    );
+  } else if (step.judgment) {
     lines.push(
       "You judge the work: match every criterion to its evidence. Pass only when each one has proof; otherwise fail with a fix list, one line per thing to fix. You only read: change nothing.",
     );
@@ -240,6 +255,28 @@ function createFlowRunner(deps) {
     // a run ends; doing it here keeps the order certain).
     if (task.holder && task.holder.botId === step.botId)
       store.release(step.botId);
+    // A reviewer of a bot's checks that ended its answer with its verdict
+    // line instead of a done record (DASH-206): Dash records the verdict.
+    if (step.judgment && step.id !== WORK_STEP && record && record.output) {
+      const goal = store.getGoal ? store.getGoal(goalId) : null;
+      const said =
+        goal && isChecksFlow(goal.flow) ? parseVerdict(record.output) : null;
+      if (said) {
+        const w = store.writeStepRecord(taskId, {
+          stepId: step.id,
+          status: statusOfVerdict(said.verdict),
+          summary: said.reason,
+          bot: {
+            botId: step.botId,
+            botName: record.botName || step.name,
+          },
+        });
+        if (w && !w.error) {
+          noRecord.delete(key);
+          return;
+        }
+      }
+    }
     const n = (noRecord.get(key) || 0) + 1;
     noRecord.set(key, n);
     if (n < NO_RECORD_TRIES) return; // Started once more on the next pass.
@@ -324,7 +361,12 @@ function createFlowRunner(deps) {
         if (!task.stepId || task.holder) continue;
         if (task.status === "ready") {
           const at = stepById(goal.flow, task.stepId);
-          if (at && at.kind === "you") reused(goal, task, at);
+          // Its reviewer asked the user (DASH-206): never answered for them
+          // by an earlier try's approval.
+          const history = task.history || [];
+          const last = history[history.length - 1];
+          const asked = !!(last && last.verdict === "ask");
+          if (at && at.kind === "you" && !asked) reused(goal, task, at);
           continue;
         }
         if (["done", "closed", "needs-you"].includes(task.status)) continue;
