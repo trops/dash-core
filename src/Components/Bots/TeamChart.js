@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { SectionLabel, Tag } from "@trops/dash-react";
+import { SectionLabel, Tag, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { BotAvatar } from "./BotAvatar";
 import { ChecksSection } from "./ChecksSection";
@@ -145,6 +145,7 @@ export const TeamChart = ({
 }) => {
   const { muted, strong, hairline, fieldBg } = useConfigTokens();
   const sel = useSelectionStyles();
+  const status = useStatusTokens();
   const canvasRef = useRef(null);
   const rootRef = useRef(null);
   const width = useWidth(canvasRef, fixedWidth);
@@ -194,7 +195,15 @@ export const TeamChart = ({
     if (state === "selected" || state === "failure" || state === "linked") {
       return sel.frame[state];
     }
-    if (live && live.needs) return "border border-amber-400";
+    // The bot working now, waiting on you or failed (DASH-184): a theme
+    // token outline, no animation.
+    if (live && live.state === "needs-you") {
+      return `border ${status.warning.accentBorder}`;
+    }
+    if (live && live.state === "failed") {
+      return `border ${status.error.accentBorder}`;
+    }
+    if (live && live.state === "running") return sel.frame.linked;
     return sel.frame.none;
   };
 
@@ -203,8 +212,8 @@ export const TeamChart = ({
     const isLead = bot.role === "lead";
     const state = cardState(bot.id, selectedId, shown);
     const active = state === "selected";
-    const status = statusOf(bot.id);
-    const dot = STATUS_DOT[status] || STATUS_DOT.Idle;
+    const botStatus = statusOf(bot.id);
+    const dot = STATUS_DOT[botStatus] || STATUS_DOT.Idle;
     const waiting = (approvalsFor(bot.id) || []).length > 0;
     const member = !isLead && isMember(bot.id);
     const live = member ? liveFor(bot.id) : null;
@@ -224,6 +233,12 @@ export const TeamChart = ({
         data-testid={`diagram-card-${bot.id}`}
         data-dim={state === "dimmed" ? "true" : undefined}
         data-state={state || undefined}
+        data-live={(live && live.state) || undefined}
+        aria-current={
+          live && (live.state === "running" || live.state === "needs-you")
+            ? "step"
+            : undefined
+        }
         className={`relative rounded-xl flex flex-col min-w-0 ${frameOf(
           state,
           live,
@@ -252,8 +267,8 @@ export const TeamChart = ({
               </span>
               <span
                 role="img"
-                aria-label={status}
-                title={status}
+                aria-label={botStatus}
+                title={botStatus}
                 className={`mt-1 h-2 w-2 rounded-full flex-shrink-0 ${dot}`}
               />
             </span>
@@ -362,8 +377,14 @@ export const TeamChart = ({
   };
 
   // ── Lines (measured from the cards) ─────────────────────────────────
-  const hotEdge = (e) =>
-    !!selectedId && (e.from === selectedId || e.to === selectedId);
+  const hotEdge = (e) => {
+    if (selectedId && (e.from === selectedId || e.to === selectedId)) {
+      return true;
+    }
+    // The arrow into the bot that's running now (DASH-184).
+    const target = isMember(e.to) ? liveFor(e.to) : null;
+    return !!target && target.state === "running";
+  };
   const arrowPaths = [];
   for (const a of arrows.flat()) {
     for (const e of a.edges) {

@@ -552,6 +552,8 @@ export function savedChecks(draft) {
  *   bot is paused (`paused`), work sent back to it waits: "Paused · try 2
  *   of 3 waits" (`waiting: true`, nothing spins);
  * - `stepId`: the check being run (one job being checked), else null;
+ * - `state` (DASH-184): "needs-you", "running" (checking or being worked
+ *   on), "failed" (its newest job failed) or null — the box's outline;
  * - `goalId`: the job a click opens — one that needs you first, else the
  *   newest being worked on; null when nothing is happening.
  *
@@ -628,7 +630,28 @@ export function liveChecks(
       ? `${num(needing[0])} needs you`
       : `${needing.length} needs you`
     : null;
+  // Failed on its last try (DASH-184): its newest job failed, or Dash closed
+  // it because it failed (a close of yours doesn't count). A newer job, or
+  // the job removed, clears it.
+  const newest = (goals || [])
+    .filter((g) => isBotJob(g) && String(g.flow.botId) === String(botId))
+    .sort((a, b) =>
+      String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
+    )[0];
+  let failedLast = false;
+  if (newest) {
+    const job = jobFor(newest);
+    const rows = jobTimeline(newest);
+    const now = rows[rows.length - 1] || {};
+    failedLast = (!!job && job.status === "failed") || !!now.failedOut;
+  }
+  // What the box shows: needs you, then working now, then failed.
+  let state = null;
+  if (needing.length) state = "needs-you";
+  else if (active.length && !waiting) state = "running";
+  else if (failedLast) state = "failed";
   return {
+    state,
     needs: needing.length,
     needsLabel,
     header,
