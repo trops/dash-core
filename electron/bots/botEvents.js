@@ -34,6 +34,11 @@ const MAX_CHAIN_DEPTH = 5;
 const MAX_CHAIN_HARD_CAP = 25;
 /** Cap on text carried in a payload (final answer / tool result). */
 const PAYLOAD_TEXT_LIMIT = 8 * 1024;
+/**
+ * The most an answer's final ```json handoff may take when the answer is cut
+ * (DASH-216): it's kept whole up to this, however long the text before it.
+ */
+const HANDOFF_KEEP_LIMIT = 64 * 1024;
 
 function slugify(name) {
   const s = String(name || "")
@@ -82,12 +87,29 @@ function truncateText(text, limit = PAYLOAD_TEXT_LIMIT) {
   return "…[truncated]" + s.slice(s.length - limit);
 }
 
+/**
+ * An answer cut like truncateText, but its final ```json handoff is never cut
+ * at its start (DASH-216): a handoff longer than the limit is kept whole (up
+ * to HANDOFF_KEEP_LIMIT) with nothing before it. Otherwise the last `limit`
+ * characters, which already hold a shorter handoff whole.
+ */
+function truncateAnswer(text, limit = PAYLOAD_TEXT_LIMIT) {
+  const s = typeof text === "string" ? text : text == null ? "" : String(text);
+  if (s.length <= limit) return s;
+  const at = s.lastIndexOf("```json");
+  const block = at >= 0 ? s.slice(at) : "";
+  if (block.length > limit && block.length <= HANDOFF_KEEP_LIMIT) {
+    return "…[truncated]\n" + block;
+  }
+  return truncateText(s, limit);
+}
+
 function identity(bot) {
   return { botId: bot.id, ref: botRef(bot), botName: bot.name || "" };
 }
 
 function completedPayload(bot, { trigger, output }) {
-  return { ...identity(bot), trigger, output: truncateText(output) };
+  return { ...identity(bot), trigger, output: truncateAnswer(output) };
 }
 
 /**
@@ -286,6 +308,8 @@ module.exports = {
   resultEventName,
   parseResultEventType,
   truncateText,
+  truncateAnswer,
+  HANDOFF_KEEP_LIMIT,
   completedPayload,
   failedPayload,
   toolPayload,

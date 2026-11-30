@@ -37,6 +37,14 @@ const {
 } = require("./botChecks");
 
 const MAX_BODY = 4000;
+
+/**
+ * The run's whole answer for its checks (DASH-216): the stored `output` is
+ * cut to 8 KB, which can lose the start of a long handoff.
+ */
+function answerOf(record) {
+  return (record && (record.wholeAnswer || record.output)) || "";
+}
 const NOT_DONE = ["failed", "stopped", "interrupted"];
 
 /**
@@ -248,7 +256,7 @@ function createCheckJobs(deps) {
             stepId: WORK_STEP,
             status: "passed",
             summary: `Answered again (try ${task.round || 1})`,
-            output: workOutput(record.output, refusalsOf(record)),
+            output: workOutput(answerOf(record), refusalsOf(record)),
             bot: { botId, botName: bot.name },
           });
         } catch (_e) {
@@ -283,7 +291,7 @@ function createCheckJobs(deps) {
           botId,
           botName: bot.name,
           summary: "Did the work",
-          output: workOutput(record.output, refusalsOf(record)),
+          output: workOutput(answerOf(record), refusalsOf(record)),
         },
       });
     } catch (_e) {
@@ -550,4 +558,7 @@ function createCheckJobs(deps) {
   return { afterRun, onChange, waitFor, stateOf, holdsRun, checkingFor };
 }
 
-module.exports = { createCheckJobs };
+module.exports = {
+  answerOf,
+  createCheckJobs,
+};

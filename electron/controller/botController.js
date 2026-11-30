@@ -2896,9 +2896,11 @@ const botController = {
    */
   _rememberAnswer(jobId, botId, bot, record) {
     if (!jobId || !bot || !record || record.status !== "completed") return;
-    if (!record.output) return;
-    this._rememberPicks(jobId, bot.workspaceId, record.output, bot);
-    this._rememberContext(jobId, botId, record.output);
+    // The whole answer when the stored one was cut (DASH-216).
+    const answer = record.wholeAnswer || record.output;
+    if (!answer) return;
+    this._rememberPicks(jobId, bot.workspaceId, answer, bot);
+    this._rememberContext(jobId, botId, answer);
   },
 
   /** A job remembers the table rows an answer picked (DASH-84). */

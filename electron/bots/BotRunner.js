@@ -44,7 +44,7 @@ const { isStrict, capabilitiesBlock } = require("./strictMode");
 
 const { createRequestPermission } = require("./PermissionGate");
 const { deletesOrSends } = require("./riskyTools");
-const { truncateText } = require("./botEvents");
+const { truncateText, truncateAnswer } = require("./botEvents");
 const { appendAnswerText } = require("./answerText");
 const { answerShape } = require("./answerShape");
 const {
@@ -1182,7 +1182,7 @@ class BotRunner {
             })
           : null,
       error: errorMessage,
-      output: truncateText(answer),
+      output: truncateAnswer(answer),
       // The conversation turn (Bots view, TEAM-011). The store seals the
       // prompt at rest like the answer.
       prompt: truncateText(opts.prompt || ""),
