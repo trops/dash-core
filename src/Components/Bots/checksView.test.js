@@ -159,6 +159,7 @@ describe("checksView", () => {
       tasks: [{ status, stepId, history: history || [work()], maxRounds: 3 }],
     });
     const nothing = {
+      state: null,
       needs: 0,
       needsLabel: null,
       header: null,
@@ -263,6 +264,84 @@ describe("checksView", () => {
       });
       expect(checking.header).toBe("Checking · try 1 of 3");
       expect(checking.waiting).toBe(false);
+    });
+
+    test("its state: needs you wins over running (DASH-184)", () => {
+      const running = liveChecks([g("j1", { stepId: "step_c1" })], "b1");
+      expect(running.state).toBe("running");
+      const sentBack = liveChecks(
+        [g("j1", { stepId: "step_work", history: [work(), failed] })],
+        "b1",
+      );
+      expect(sentBack.state).toBe("running");
+      const both = liveChecks(
+        [
+          g("j1", { stepId: "step_c1" }),
+          g("j2", { status: "needs-you", stepId: "step_c1" }),
+        ],
+        "b1",
+      );
+      expect(both.state).toBe("needs-you");
+      // Paused: nothing is working.
+      const paused = liveChecks(
+        [g("j1", { stepId: "step_work", history: [work(), failed] })],
+        "b1",
+        { paused: true },
+      );
+      expect(paused.state).toBeNull();
+    });
+
+    describe("failed on its last try (DASH-184)", () => {
+      const dashClose = { status: "close", by: "you", dash: true };
+      const userClose = { status: "close", by: "you" };
+      const closedJob = (id, close, at) => ({
+        ...g(id, {
+          status: "closed",
+          history: [work(), failed, close],
+          at,
+        }),
+        closed: true,
+      });
+
+      test("a failed job: failed, and still after it ends", () => {
+        const jobOf = () => ({ id: "job_1", number: 1, status: "failed" });
+        const live = liveChecks(
+          [g("j1", { status: "needs-you", stepId: "step_c1" })],
+          "b1",
+          { jobOf },
+        );
+        // Ended: nothing waiting, so the failure shows.
+        expect(live.needs).toBe(0);
+        expect(live.state).toBe("failed");
+      });
+
+      test("closed by Dash because it failed: failed", () => {
+        const live = liveChecks([closedJob("j1", dashClose)], "b1");
+        expect(live.state).toBe("failed");
+      });
+
+      test("a close of yours stays null", () => {
+        const live = liveChecks([closedJob("j1", userClose)], "b1");
+        expect(live.state).toBeNull();
+      });
+
+      test("a newer job clears it; so does removing the job", () => {
+        const old = closedJob("j1", dashClose, "2026-11-18T09:00:00Z");
+        const newer = g("j2", {
+          stepId: "step_c1",
+          at: "2026-11-18T12:00:00Z",
+        });
+        expect(liveChecks([old, newer], "b1").state).toBe("running");
+        const idle = g("j3", { status: "done", at: "2026-11-18T13:00:00Z" });
+        expect(liveChecks([old, idle], "b1").state).toBeNull();
+        expect(liveChecks([], "b1").state).toBeNull();
+      });
+
+      test("another bot's failure isn't this bot's", () => {
+        const other = closedJob("j1", dashClose);
+        other.flow = { ...other.flow, botId: "b2" };
+        expect(liveChecks([other], "b1").state).toBeNull();
+      });
     });
 
     test("finished, closed, other bots' and old flow jobs don't count", () => {

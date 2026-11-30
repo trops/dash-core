@@ -522,6 +522,7 @@ describe("TeamChart — a bot's checks inside its box (DASH-12)", () => {
   describe("what its checks are doing now", () => {
     const live = (l) => (id) => (id === "planner" ? l : null);
     const base = {
+      state: null,
       needs: 0,
       header: null,
       stepId: null,
@@ -576,16 +577,24 @@ describe("TeamChart — a bot's checks inside its box (DASH-12)", () => {
       expect(section.querySelector(".animate-spin")).toBeNull();
     });
 
-    it("needs you: an amber count and an amber box", () => {
+    it("needs you: an amber count and a warning-token box", () => {
       const { onOpenJob } = draw({
-        liveFor: live({ ...base, needs: 1, goalId: "j2", workspaceId: "ws1" }),
+        liveFor: live({
+          ...base,
+          state: "needs-you",
+          needs: 1,
+          goalId: "j2",
+          workspaceId: "ws1",
+        }),
       });
       const section = screen.getByTestId("checks-section-planner");
       expect(section).toHaveTextContent("Checks · 2");
       expect(section).toHaveTextContent("1 needs you");
-      expect(screen.getByTestId("diagram-card-planner").className).toContain(
-        "border-amber-400",
-      );
+      const card = screen.getByTestId("diagram-card-planner");
+      expect(card).toHaveAttribute("data-live", "needs-you");
+      expect(card).toHaveAttribute("aria-current", "step");
+      expect(card.className).toContain("border-amber-500");
+      expect(card.className).not.toContain("border-amber-400");
       fireEvent.click(section);
       expect(onOpenJob).toHaveBeenCalledWith("j2", "ws1", undefined);
     });
@@ -605,6 +614,53 @@ describe("TeamChart — a bot's checks inside its box (DASH-12)", () => {
       expect(section).toHaveTextContent("#43 needs you");
       fireEvent.click(section);
       expect(onOpenJob).toHaveBeenCalledWith("j2", "ws1", "job_43");
+    });
+
+    it("running: an accent outline (no animation), the arrow into it hot; the others plain (DASH-184)", () => {
+      draw({
+        liveFor: (id) =>
+          id === "reader" ? { ...base, state: "running" } : null,
+      });
+      const card = screen.getByTestId("diagram-card-reader");
+      expect(card).toHaveAttribute("data-live", "running");
+      expect(card).toHaveAttribute("aria-current", "step");
+      expect(card.className).not.toMatch(/animate-/);
+      for (const id of ["planner", "checker"]) {
+        const other = screen.getByTestId(`diagram-card-${id}`);
+        expect(other).not.toHaveAttribute("data-live");
+        expect(other).not.toHaveAttribute("aria-current");
+      }
+      const hot = screen
+        .getAllByTestId("diagram-arrow")
+        .filter((a) => a.getAttribute("data-hot") === "true");
+      expect(hot).toHaveLength(1);
+    });
+
+    it("running: arrows into other bots stay plain", () => {
+      draw({
+        liveFor: (id) =>
+          id === "planner" ? { ...base, state: "running" } : null,
+      });
+      screen
+        .getAllByTestId("diagram-arrow")
+        .forEach((a) => expect(a).not.toHaveAttribute("data-hot"));
+    });
+
+    it("failed: the error-token outline, not the current step", () => {
+      draw({ liveFor: live({ ...base, state: "failed" }) });
+      const card = screen.getByTestId("diagram-card-planner");
+      expect(card).toHaveAttribute("data-live", "failed");
+      expect(card).not.toHaveAttribute("aria-current");
+      expect(card.className).toContain("border-red-500");
+      expect(card.className).not.toContain("border-red-400");
+    });
+
+    it("idle: the hairline, no live marks", () => {
+      draw({ liveFor: live(base) });
+      const card = screen.getByTestId("diagram-card-planner");
+      expect(card).not.toHaveAttribute("data-live");
+      expect(card).not.toHaveAttribute("aria-current");
+      expect(card.className).not.toMatch(/border-(amber|red)-/);
     });
 
     it("nothing happening: no tick or cross, the checks window opens", () => {
