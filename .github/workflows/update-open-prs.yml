@@ -1,0 +1,34 @@
+name: Update Open PRs
+
+# DASH-211: master requires PR branches to be up to date, so each merge leaves
+# the other open PRs behind. After every push to master, update the ones that
+# are behind (scripts/updateOpenPrs.js) so PR CI re-runs on them and they can
+# merge without a manual "Update branch".
+#
+# Needs the repo secret PR_UPDATE_TOKEN: a fine-grained PAT for this repo with
+# Contents and Pull requests read/write. Pushes made with GITHUB_TOKEN start no
+# workflow runs, so CI would not re-run. Without the secret this does nothing.
+on:
+  push:
+    branches:
+      - "master"
+  workflow_dispatch:
+
+concurrency:
+  group: update-open-prs
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Update PR branches that are behind master
+        env:
+          PR_UPDATE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+        run: node scripts/updateOpenPrs.js
