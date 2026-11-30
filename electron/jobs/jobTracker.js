@@ -12,6 +12,8 @@
  *   nothing that happens in a job moves it.
  *   item (DASH-100): { id, title?, url?, source? } what the job is about;
  *   workspace: { dir, branch? } where its files are (jobContext.js).
+ *   repoCopies (DASH-204): [{ key, state, text, at }] the team's repo
+ *   copies brought up to date before this try's first bot (repoCopies.js).
  *   step: { id, botId, botName, status, why, runAt, startedAt, endedAt,
  *           summary, goalId, conversationId, handoff? }
  *   A finished step's summary is its answer's prose (Markdown) and its
@@ -352,6 +354,12 @@ function createJobTracker({
     return queuedFor(workspaceId).length >= MAX_QUEUED;
   }
 
+  /** Look again in a while (a job still preparing, DASH-204). */
+  function later(fn) {
+    const t = setTimer(fn, pickupMs);
+    if (t && typeof t.unref === "function") t.unref();
+  }
+
   function resolveStart(jobId, started) {
     const list = starters.get(jobId) || [];
     starters.delete(jobId);
@@ -377,11 +385,13 @@ function createJobTracker({
     next.queued = false;
     next.startedAt = iso();
     commit(next);
-    const pickup = setTimer(() => {
+    const pickup = setTimer(function check() {
       const job = store.get(next.id);
       if (!job || job.queued || FINAL.has(job.status) || job.steps.length) {
         return;
       }
+      // Its repo copies are being updated (DASH-204): its bot starts after.
+      if (preparing(job)) return later(check);
       const st = addStep(job, {
         botId: job.leadId,
         botName: job.leadName,
@@ -502,6 +512,39 @@ function createJobTracker({
     commit(job);
     return job.actions.length;
   }
+
+  /**
+   * A repo copy brought up to date before the job's first bot (DASH-204,
+   * repoCopies.js): `{ key, state: "running"|"done"|"failed", text }`, one
+   * per repo (a later note for the same key replaces it), on this try.
+   */
+  function noteRepoCopy(jobId, entry) {
+    const job = jobOf(jobId);
+    if (!job || !entry || typeof entry.key !== "string") return null;
+    const list = (job.repoCopies || []).filter((r) => r.key !== entry.key);
+    const row = {
+      key: entry.key.slice(0, 64),
+      state: ["running", "done", "failed"].includes(entry.state)
+        ? entry.state
+        : "failed",
+      text: clip(entry.text, MAX_SUMMARY),
+      at: iso(),
+    };
+    const at = (job.repoCopies || []).findIndex((r) => r.key === entry.key);
+    if (at >= 0) list.splice(at, 0, row);
+    else list.push(row);
+    job.repoCopies = list.slice(0, 30);
+    commit(job);
+    return row;
+  }
+
+  /** Are the job's repo copies still being brought up to date? */
+  const preparing = (job) =>
+    !!(
+      job &&
+      Array.isArray(job.repoCopies) &&
+      job.repoCopies.some((r) => r && r.state === "running")
+    );
 
   /** Has the trigger action `key` fired in this job already? */
   function hasAction(jobId, key) {
@@ -772,6 +815,8 @@ function createJobTracker({
       job.firstAsk = String(firstAsk).slice(0, MAX_REQUEST);
     }
     if (job.test) job.skippedInTest = [];
+    // Its repo copies are updated again for this try (DASH-204).
+    delete job.repoCopies;
     // Run again re-checks each bot's passed work and reuses it (DASH-185);
     // Start over runs every bot for real. Which bot real work restarted
     // at is this try's.
@@ -791,11 +836,12 @@ function createJobTracker({
     // Its first bot's run takes it up; one that never starts can't leave
     // the job open (and its team waiting) for good.
     const n = job.try;
-    const pickup = setTimer(() => {
+    const pickup = setTimer(function check() {
       const now = store.get(job.id);
       if (!now || now.try !== n || FINAL.has(now.status) || now.steps.length) {
         return;
       }
+      if (preparing(now)) return later(check);
       const st = addStep(now, {
         botId: (steps[0] && steps[0].botId) || now.leadId,
         botName: (steps[0] && steps[0].botName) || now.leadName,
@@ -1130,6 +1176,7 @@ function createJobTracker({
     startJob,
     noteSkipped,
     noteAction,
+    noteRepoCopy,
     hasAction,
     isTest,
     setPicks,

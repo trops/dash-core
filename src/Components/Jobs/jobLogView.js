@@ -1158,3 +1158,23 @@ export function actionRows(job, { time = (iso) => iso || "" } = {}) {
     oneLine: true,
   }));
 }
+
+/**
+ * The team's repo copies brought up to date before the job's first bot
+ * (DASH-204): one Build log row each, "Repo copy dash-core up to date
+ * (abc1234)", or what went wrong (the job goes on without it).
+ * @returns {{ id, label, state, side, oneLine }[]}
+ */
+export function repoCopyRows(job, { time = (iso) => iso || "" } = {}) {
+  const list = (
+    job && Array.isArray(job.repoCopies) ? job.repoCopies : []
+  ).filter((r) => r && typeof r.text === "string");
+  return list.map((r, i) => ({
+    id: `repo-copy-${i}`,
+    label: r.text.replace(/\.$/, ""),
+    state:
+      r.state === "running" ? "running" : r.state === "failed" ? "bad" : "done",
+    side: r.at ? time(r.at) : "",
+    oneLine: true,
+  }));
+}

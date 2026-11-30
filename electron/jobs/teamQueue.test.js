@@ -214,6 +214,34 @@ describe("a team's job queue", () => {
     assert.equal(t.get(c.id).status, "running");
   });
 
+  it("a job let out whose repo copies are still updating isn't stopped (DASH-204)", () => {
+    const t = make();
+    const a = job(t, "A", false);
+    t.startStep(a.id, { botId: "lead1", botName: "Print Lead" });
+    const b = job(t, "B", true);
+    runAndEnd(t, a.id);
+    t.noteRepoCopy(b.id, {
+      key: "dash-core",
+      state: "running",
+      text: "Updating",
+    });
+    tick(PICKUP_MS, 1);
+    assert.equal(t.get(b.id).status, "running");
+    assert.equal(t.get(b.id).steps.length, 0);
+    // Done updating, and still nothing starts it: then it's stopped.
+    t.noteRepoCopy(b.id, {
+      key: "dash-core",
+      state: "done",
+      text: "Repo copy dash-core up to date (abc1234)",
+    });
+    tick(PICKUP_MS, 1);
+    assert.equal(t.get(b.id).status, "stopped");
+    assert.deepEqual(
+      t.get(b.id).repoCopies.map((r) => [r.key, r.state]),
+      [["dash-core", "done"]],
+    );
+  });
+
   it("after a restart: a queued task keeps its place, other queued work is stopped, and the next one starts", () => {
     let t = make();
     const a = job(t, "A", false);

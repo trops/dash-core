@@ -41,6 +41,8 @@ Each job uses one row: the first bot that knows which (Triage, in the Code Facto
 
 The commands are the repo's own scripts. Keep a repo's CI in the repo (`npm run ci`), not typed into a bot.
 
+**Repo copies** (DASH-204): a team with a `repo` table (`url` and `baseBranch` columns) and a `workRoot` folder setting can have Dash keep a copy of each repo at `<workRoot>/_repos/<row key>`, kept up to date before each job, with no AI. Turn it on with a yes/no team setting named `repoCopies` ("Keep a copy of each repo") set to yes. Before a job's first bot runs (and before each try of a job run again), every row is updated at once: a missing copy is cloned (a full clone of the base branch, made once), one that's there is fetched and reset to `origin/<baseBranch>`, and stale worktrees are pruned (`git worktree prune`). Git runs signed in with a team bot's GitHub provider. The job shows one row per repo above its bots: `Repo copy dash-core up to date (abc1234)`, or what went wrong; a failed update doesn't stop the job (its bots read GitHub instead). Nothing outside `<workRoot>/_repos` is touched, each copy has a 5-minute limit, and two jobs never update the same copy at once. A bot reads the copies (give it Read only built-in tools with `{workRoot}/_repos` as its folder); bots that change files work in a `git worktree` of a copy, never in the copy itself, since each update resets it.
+
 ---
 
 ## What a bot may do

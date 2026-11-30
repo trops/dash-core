@@ -5,6 +5,7 @@
  */
 import { providerDisplayName } from "../../utils/toolNames";
 import {
+  repoCopyRows,
   inputSummary,
   checkList,
   diffLines,
@@ -781,5 +782,30 @@ describe("a bot row's line (DASH-178)", () => {
     ]);
     expect(latestLine(going)).toBe("running npm test");
     expect(latestLine([])).toBe("");
+  });
+});
+
+describe("repoCopyRows (DASH-204)", () => {
+  it("is one row per repo copy: running, done or bad", () => {
+    const job = {
+      repoCopies: [
+        { key: "a", state: "running", text: "Updating the repo copy a" },
+        { key: "b", state: "done", text: "Repo copy b up to date (abc1234)" },
+        {
+          key: "c",
+          state: "failed",
+          text: "Repo copy c couldn't be updated: git fetch failed: x. Its bots read GitHub instead",
+        },
+      ],
+    };
+    expect(repoCopyRows(job).map((r) => [r.label, r.state])).toEqual([
+      ["Updating the repo copy a", "running"],
+      ["Repo copy b up to date (abc1234)", "done"],
+      [
+        "Repo copy c couldn't be updated: git fetch failed: x. Its bots read GitHub instead",
+        "bad",
+      ],
+    ]);
+    expect(repoCopyRows({})).toEqual([]);
   });
 });

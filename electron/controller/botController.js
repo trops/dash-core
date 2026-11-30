@@ -367,7 +367,21 @@ const {
   CONNECTOR_CLASS,
   checkToolCall,
 } = require("../bots/toolSources");
-const { gitTokenFor } = require("../bots/gitSignIn");
+const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
+// A team's repo copies, kept up to date before its jobs (DASH-204).
+const {
+  repoCopyPlan,
+  updateRepoCopy,
+  copyText,
+} = require("../jobs/repoCopies");
+
+/** A job's first run waits for its repo copies (DASH-204), or null. */
+function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
+  if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
+  return typeof ctl._repoCopiesBefore === "function"
+    ? ctl._repoCopiesBefore(jobId, bot)
+    : null;
+}
 // What a bot with a GitHub provider is told about git (DASH-55).
 const GIT_SIGNED_IN_NOTE =
   "git and gh are signed in to GitHub for this run, from your GitHub provider: clone, push and open pull requests with them as usual (https://github.com/… or git@github.com:… addresses both work). Never print, echo or write down the token.";
@@ -6674,6 +6688,10 @@ const botController = {
       }).id;
     }
     if (jobId) cause.jobId = jobId;
+    // Repo copies updated before the job's first bot (DASH-204).
+    const prep = repoCopiesFirst(this, jobId, bot, willStart, opts);
+    if (prep)
+      return prep.then(() => this._run(botId, { ...opts, jobId, cause }));
     // A check's retry or review is part of its step's checks, not a step.
     let jobStep = null;
     if (jobId && willStart && opts.trigger !== "flow") {
@@ -9598,6 +9616,65 @@ const botController = {
     } finally {
       if (tracked) asked.delete(target.id);
     }
+  },
+
+  /**
+   * Bring the team's repo copies up to date before a job's first bot
+   * (DASH-204, repoCopies.js): a promise that resolves when every row is
+   * done or failed (each one noted on the job), or null when there's
+   * nothing to do — the team keeps no copies, or this try already has.
+   */
+  _repoCopiesBefore(jobId, bot) {
+    if (!this._jobs || !this._jobs.noteRepoCopy || !bot) return null;
+    const job = this._jobs.get(jobId);
+    if (!job || job.repoCopies || (job.steps || []).length) return null;
+    if (job.workspaceId == null) return null;
+    let plan = null;
+    try {
+      plan = repoCopyPlan(this._store.getTeamSettings(job.workspaceId), {
+        home: require("os").homedir(),
+      });
+    } catch (_e) {
+      plan = null;
+    }
+    if (!plan || !plan.rows.length) return null;
+    for (const row of plan.rows) {
+      this._jobs.noteRepoCopy(jobId, {
+        key: row.key,
+        state: "running",
+        text: `Updating the repo copy ${row.key}`,
+      });
+    }
+    const exec = this._repoCopyExec || undefined;
+    return (async () => {
+      // Signed in as the job's bot, else any bot on its team (DASH-66).
+      let token = null;
+      const team = this._store
+        .list()
+        .filter((b) => isOnTeam(b, job.workspaceId) && b.id !== bot.id);
+      for (const b of [bot, ...team]) {
+        token = await this._gitTokenFor(b).catch(() => null);
+        if (token) break;
+      }
+      const env = { ...process.env, ...gitSignInEnv(token, process.env) };
+      await Promise.all(
+        plan.rows.map(async (row) => {
+          const result = await updateRepoCopy(row, { exec, env, token });
+          this._jobs.noteRepoCopy(jobId, {
+            key: row.key,
+            state: result.ok ? "done" : "failed",
+            text: copyText(result),
+          });
+          if (!result.ok) {
+            console.warn(`[jobs] ${jobId}: ${copyText(result)}`);
+          }
+        }),
+      );
+    })().catch((e) => {
+      console.warn(
+        `[jobs] ${jobId}: the repo copies couldn't be updated: ${(e && e.message) || e}`,
+      );
+    });
   },
 
   /** The token of the bot's GitHub provider, or null (DASH-55). Never logged. */
