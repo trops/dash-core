@@ -9,8 +9,8 @@
  * plan's `files` and fails when one has under ROOM_NEEDED lines of room
  * and the plan names no new source file.
  *
- * Input: the Planner's answer in $DASH_INPUT (or stdin), its last ```json
- * block holding `files`. Runs in the job's workspace (DASH_WORKSPACE).
+ * Input: the step's input JSON, in the file $DASH_INPUT names (and on
+ * stdin), with the Planner's answer; its last ```json block holds `files`. Runs in the job's workspace (DASH_WORKSPACE).
  * Exit 0 passes; the last line is {"reason", "details"}.
  */
 "use strict";
@@ -38,22 +38,34 @@ function limits() {
   }
 }
 
+// Dash puts the input JSON in the file $DASH_INPUT names, and on stdin.
 function readInput() {
-  let raw = process.env.DASH_INPUT || "";
-  if (!raw) {
+  const sources = [];
+  const env = process.env.DASH_INPUT || "";
+  if (env) {
     try {
-      raw = fs.readFileSync(0, "utf8");
+      sources.push(fs.readFileSync(env, "utf8"));
     } catch (_e) {
-      raw = "";
+      sources.push(env);
     }
   }
-  let j = {};
-  try {
-    j = JSON.parse(raw);
-  } catch (_e) {
-    j = { answer: raw };
+  if (!sources.length) {
+    try {
+      sources.push(fs.readFileSync(0, "utf8"));
+    } catch (_e) {
+      // No stdin.
+    }
   }
-  return String(j.answer || (j.input && j.input.answer) || "");
+  for (const raw of sources) {
+    try {
+      const j = JSON.parse(raw);
+      const answer = j && (j.answer || (j.input && j.input.answer));
+      if (answer) return String(answer);
+    } catch (_e) {
+      // Not JSON: try the next source.
+    }
+  }
+  return "";
 }
 
 function planFiles(answer) {
@@ -75,7 +87,15 @@ const done = (pass, reason, details) => {
   process.exit(pass ? 0 : 1);
 };
 
-const files = planFiles(readInput());
+const answer = readInput();
+if (!answer) {
+  done(
+    false,
+    "Couldn't read the plan: no answer in $DASH_INPUT or on stdin",
+    {},
+  );
+}
+const files = planFiles(answer);
 if (!files) done(true, "The plan names no files (nothing to measure)", {});
 
 const { lineCount, limitOf } = limits();
