@@ -614,11 +614,6 @@ function stable(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 
-const clip = (s, n = 300) => {
-  const t = String(s || "");
-  return t.length > n ? `${t.slice(0, n)}…` : t;
-};
-
 // Every widget on a dashboard, inside grid containers too — the same walk
 // and id rule as botController's allWidgetItems / itemIdOf.
 const itemIdOf = (item) =>
@@ -1622,7 +1617,7 @@ function describeChanges(
       case "instructions":
         lines.push(
           "- Instructions, before:",
-          block(clip(bot.instructions)),
+          block(bot.instructions),
           "  now, in full:",
           block(next.instructions),
         );

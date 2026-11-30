@@ -662,6 +662,40 @@ describe("update_bot", () => {
     assert.match(bad.reasons.join(" "), /isn't one of this bot's settings/);
   });
 
+  it("shows the whole old instructions, so a change at the end is visible (DASH-45)", async () => {
+    const first = "First line: write the weekly report.";
+    const oldLast = "Final line: keep it short.";
+    const newLast = "Final line: be thorough.";
+    const old = [
+      first,
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `Middle line ${i}: stay on topic.`,
+      ),
+      oldLast,
+    ].join("\n");
+    assert.ok(old.length > 300);
+    const { handlers } = setup({
+      state: {
+        bots: baseBots().map((b) =>
+          b.id === "b_writer" ? { ...b, instructions: old } : b,
+        ),
+      },
+    });
+    const w = body(
+      await handlers.update_bot({
+        bot: "b_writer",
+        instructions: old.replace(oldLast, newLast),
+      }),
+    );
+    assert.equal(w.status, "waiting");
+    assert.match(w.summary, /Instructions, before:/);
+    assert.ok(w.summary.includes(`    | ${first}`));
+    assert.ok(w.summary.includes(`    | ${oldLast}`));
+    assert.ok(w.summary.includes(`    | ${newLast}`));
+    assert.ok(!w.summary.includes("…"));
+  });
+
   it("changes only what's given; the summary says old → new and more access", async () => {
     const { handlers, state } = setup();
     const w = body(
