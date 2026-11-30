@@ -13,6 +13,10 @@
  *                                it renders nothing: look it up instead,
  *                                `${currentTheme["text-primary-medium"]}`.
  *
+ *   dash/max-lines             — a source file over 800 lines (or over its
+ *                                cap in max-lines-caps.json, DASH-209).
+ *                                Put new code in a new file next to it.
+ *
  * The theme map's keys are made by src/Models/ThemeModel.js (and the colour
  * names by dash-react's src/Utils/colors.js: colorTypes, themeVariants).
  */
@@ -245,6 +249,8 @@ module.exports = {
   rules: {
     "no-palette-classes": noPaletteClasses,
     "no-theme-key-classes": noThemeKeyClasses,
+    // A source file's size (DASH-209): ./maxLines.js.
+    "max-lines": require("./maxLines").rule,
   },
   isPaletteClass,
   isThemeKeyClass,

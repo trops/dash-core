@@ -128,6 +128,14 @@ export default [
     },
   },
 
+  // A source file's size (DASH-209): at most 800 lines; files already
+  // bigger have a cap that only goes down (scripts/maxLinesCaps.js).
+  {
+    files: ["src/**/*.js", "src/**/*.jsx", "electron/**/*.js"],
+    plugins: { dash },
+    rules: { "dash/max-lines": "error" },
+  },
+
   // Tests, mocks and stories: console and palette shades are fine there.
   {
     files: [...TESTS, ...STORIES],
@@ -136,6 +144,7 @@ export default [
       "no-restricted-syntax": "off",
       "dash/no-palette-classes": "off",
       "dash/no-theme-key-classes": "off",
+      "dash/max-lines": "off",
     },
   },
 ];
