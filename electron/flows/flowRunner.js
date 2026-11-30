@@ -211,6 +211,9 @@ function createFlowRunner(deps) {
                 workFolder: paths ? paths.work : null,
               }),
           trigger: "flow",
+          // Its own work again (not a reviewer): what it answers is the
+          // job's work, so its picks and context count (DASH-208).
+          ...(again ? { ownWork: true } : {}),
           via: `flow:${goal.flow.id || ""}`,
           goal: { goalId: goal.id, taskId: task.id },
           ...(step.limits ? { limits: step.limits } : {}),

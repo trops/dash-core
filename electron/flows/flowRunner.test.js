@@ -245,6 +245,18 @@ describe("a bot's checks job", () => {
     assert.ok(botRuns.every((r) => !r.opts.leadRequest));
   });
 
+  it("the bot's own work again is marked as its work; the reviewer's run isn't (DASH-208)", async () => {
+    writerBehaviour = "misses";
+    const goal = jobStarts(MISSES);
+    writerBehaviour = "good";
+    await drive(goal, (t) => t.status === "ready");
+    const writer = botRuns.filter((r) => r.botId === "bot_writer");
+    const reviewer = botRuns.filter((r) => r.botId === "bot_rev");
+    assert.ok(writer.length >= 1 && reviewer.length >= 1);
+    assert.ok(writer.every((r) => r.opts.ownWork === true));
+    assert.ok(reviewer.every((r) => !r.opts.ownWork));
+  });
+
   it("work a team lead asked for: every step's run is marked as the lead's request (DASH-29)", async () => {
     writerBehaviour = "misses";
     const r = goals.createGoal({
