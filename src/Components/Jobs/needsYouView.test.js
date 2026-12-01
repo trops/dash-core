@@ -167,6 +167,21 @@ describe("jobsNeedingYou / looseApprovals", () => {
       ["j2"],
     );
   });
+  it("a job stops being listed once its step is checking again (DASH-214)", () => {
+    const asked = {
+      id: "j9",
+      status: "needs-you",
+      createdAt: "2026-11-27T09:00:00Z",
+      steps: [step("s9", "needs-you", "pl")],
+    };
+    expect(jobsNeedingYou([asked]).map((w) => w.job.id)).toEqual(["j9"]);
+    const answered = {
+      ...asked,
+      status: "running",
+      steps: [step("s9", "checking", "pl")],
+    };
+    expect(jobsNeedingYou([answered])).toEqual([]);
+  });
   it("the team's approvals no shown step holds", () => {
     const approvals = [
       { id: "a1", request: { botId: "pl" } },

@@ -134,6 +134,7 @@ beforeEach(() => {
     },
     getRuns: (id) => runs[id] || [],
     notify: (botId, info) => notices.push({ botId, ...info }),
+    handoffFor: (b) => (b.handoffs ? { handoff: true, tables: [] } : null),
   });
   // The runner starts the writer again (or the reviewer) for a job.
   runner = createFlowRunner({
@@ -484,6 +485,35 @@ describe("a reviewer that's unsure (DASH-206)", () => {
     assert.ok(!r.error, r.error);
     assert.ok(await until(() => completedEvents().length === 1));
     assert.equal(completedEvents()[0].content.output, "A plan");
+  });
+});
+
+describe("a bot's question answered (DASH-214)", () => {
+  const block = (obj) => `Done.\n\n\`\`\`json\n${JSON.stringify(obj)}\n\`\`\``;
+
+  it("clears needs-you and runs the bot again, noticing checking once", async () => {
+    bot("bot_w", { handoffs: true });
+    answers.push(block({ summary: "Using the sandbox repo" }));
+    userRun("bot_w", block({ status: "ask", question: "Which repo?" }));
+    assert.ok(await until(() => onlyJob().tasks[0].status === "needs-you"));
+    await settle();
+    const job = onlyJob();
+    assert.equal(jobs.stateOf(job.id).state, "needs-you");
+    assert.equal(notices[notices.length - 1].state, "needs-you");
+    assert.equal(started.length, 0);
+    const r = goals.userAction(job.tasks[0].id, {
+      type: "answer",
+      reason: "code-factory-sandbox",
+    });
+    assert.ok(!r.error, r.error);
+    assert.ok(await until(() => started.length === 1));
+    assert.equal(started[0].botId, "bot_w");
+    assert.notEqual(jobs.stateOf(job.id).state, "needs-you");
+    await settle();
+    assert.deepEqual(
+      notices.map((n) => n.state).filter((s) => s !== "passed"),
+      ["checking", "needs-you", "checking"],
+    );
   });
 });
 
