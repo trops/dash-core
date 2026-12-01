@@ -438,6 +438,9 @@ describe("the job view (DASH-168)", () => {
     const earlier = await screen.findByTestId("job-earlier-try");
     expect(earlier).toHaveTextContent("Try 1 · failed at Coder");
     expect(earlier).toHaveTextContent("1 of 2 bots done");
+    // Folded to one line until it's opened (DASH-217).
+    expect(within(earlier).queryByTestId("check-row-validate")).toBeNull();
+    fireEvent.click(within(earlier).getAllByTestId("build-log-row-head")[0]);
     await waitFor(() =>
       expect(
         within(earlier).getByTestId("check-row-validate").dataset.state,
@@ -457,6 +460,119 @@ describe("the job view (DASH-168)", () => {
     );
     fireEvent.click(within(earlier).getByText("Show all of try 1"));
     expect(within(earlier).getAllByTestId("job-step")).toHaveLength(2);
+  });
+
+  describe("earlier tries collapse (DASH-217)", () => {
+    const failedGoal = {
+      ...GOAL,
+      closed: true,
+      tasks: [
+        {
+          ...GOAL.tasks[0],
+          status: "closed",
+          history: [
+            ...GOAL.tasks[0].history,
+            {
+              stepId: "validate",
+              status: "failed",
+              round: 1,
+              summary: "2 tests fail",
+              at: T0 + 400000,
+            },
+          ],
+        },
+      ],
+    };
+    const failedTry = (n) => ({
+      try: n,
+      status: "failed",
+      endedAt: iso(420),
+      failedAt: { botName: "Coder", summary: "2 tests fail" },
+      steps: [
+        JOB.steps[0],
+        {
+          ...JOB.steps[1],
+          status: "failed",
+          failed: "Didn't pass Validate passes",
+        },
+      ],
+    });
+    const threeTries = {
+      ...JOB,
+      try: 3,
+      restartedAt: iso(500),
+      tries: [failedTry(1), failedTry(2)],
+      steps: [
+        {
+          ...JOB.steps[0],
+          id: "s3",
+          status: "running",
+          endedAt: null,
+          summary: "Try three work",
+        },
+      ],
+    };
+    const headOf = (el) => within(el).getAllByTestId("build-log-row-head")[0];
+
+    it("a 3-try job shows tries 1 and 2 as one line each and try 3 open", async () => {
+      withApi({ goal: failedGoal, job: threeTries });
+      render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+      const rows = await screen.findAllByTestId("job-earlier-try");
+      expect(rows).toHaveLength(2);
+      rows.forEach((r) => {
+        expect(headOf(r)).toHaveAttribute("aria-expanded", "false");
+        expect(within(r).queryByTestId("check-row-validate")).toBeNull();
+      });
+      expect(rows[0]).toHaveTextContent("Try 1 · failed at Coder");
+      expect(rows[1]).toHaveTextContent("Try 2 · failed at Coder");
+      expect(screen.getByTestId("job-this-try")).toBeInTheDocument();
+      expect(screen.getByTestId("job-steps")).toHaveTextContent("Ticket Bot");
+    });
+
+    it("clicking a try opens it to its detail and clicking again folds it", async () => {
+      withApi({ goal: failedGoal, job: threeTries });
+      render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+      const [first] = await screen.findAllByTestId("job-earlier-try");
+      fireEvent.click(headOf(first));
+      expect(headOf(first)).toHaveAttribute("aria-expanded", "true");
+      expect(first).toHaveTextContent("Didn't pass Validate passes");
+      await waitFor(() =>
+        expect(within(first).getByTestId("check-row-validate")).toBeVisible(),
+      );
+      fireEvent.click(headOf(first));
+      expect(headOf(first)).toHaveAttribute("aria-expanded", "false");
+      expect(within(first).queryByTestId("check-row-validate")).toBeNull();
+    });
+
+    it("an open failed try counts the checks that never ran instead of listing them", async () => {
+      withApi({ goal: failedGoal, job: threeTries });
+      render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+      const [first] = await screen.findAllByTestId("job-earlier-try");
+      fireEvent.click(headOf(first));
+      const count = await within(first).findByTestId("check-unrun-count");
+      expect(count).toHaveTextContent(/checks? didn't run/);
+      const offRows = Array.from(
+        first.querySelectorAll('[data-testid^="check-row-"]'),
+      ).filter((n) => n.dataset.state === "off");
+      expect(offRows).toHaveLength(0);
+    });
+
+    it("a default CheckList still shows its checks that never ran", async () => {
+      render(<CheckList goal={failedGoal} now={T0 + 500000} />);
+      expect(screen.queryByTestId("check-unrun-count")).toBeNull();
+      const off = Array.from(
+        document.querySelectorAll('[data-testid^="check-row-"]'),
+      ).filter((n) => n.dataset.state === "off");
+      expect(off.length).toBeGreaterThan(0);
+    });
+
+    it("a job with no earlier tries shows no try rows", async () => {
+      withApi();
+      render(<JobsPage workspaces={[{ id: 1, name: "Factory" }]} />);
+      await screen.findByTestId("job-detail");
+      expect(screen.queryByTestId("job-earlier-try")).toBeNull();
+      expect(screen.queryByTestId("job-this-try")).toBeNull();
+    });
   });
 
   it("a rerun's reused steps fold as reused, and the try says where real work restarted (DASH-185)", async () => {
