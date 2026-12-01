@@ -86,6 +86,9 @@ function createCheckJobs(deps) {
   const settled = new Set();
   // goalId → [resolve] for waitFor.
   const waiters = new Map();
+  // goalId → "needs-you" | "waiting": what the views were last told, so the
+  // job's step and the sidebar clear when the user answers (DASH-214).
+  const lastNotified = new Map();
 
   const store = () => {
     try {
@@ -385,6 +388,7 @@ function createCheckJobs(deps) {
   function settle(goalId, info) {
     settled.add(goalId);
     held.delete(goalId);
+    lastNotified.delete(goalId);
     const list = waiters.get(goalId) || [];
     waiters.delete(goalId);
     for (const resolve of list) resolve(info);
@@ -523,7 +527,15 @@ function createCheckJobs(deps) {
       const list = waiters.get(goal.id) || [];
       waiters.delete(goal.id);
       for (const resolve of list) resolve(info);
+      lastNotified.set(goal.id, info.state);
       notify(botId, { goalId: goal.id, state: info.state });
+      return;
+    }
+    // The user answered (or approved, or sent it back): the bot runs again,
+    // so the job's step and the sidebar stop saying it waits for you.
+    if (info.state === "checking" && lastNotified.has(goal.id)) {
+      lastNotified.delete(goal.id);
+      notify(botId, { goalId: goal.id, state: "checking" });
     }
   }
 

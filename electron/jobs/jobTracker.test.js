@@ -170,6 +170,24 @@ describe("a job through the lead", () => {
     assert.equal(t.get(job.id).status, "needs-you");
   });
 
+  it("a step waiting on your answer goes back to checking once you answer (DASH-214)", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "Ticket" });
+    t.startStep(job.id, { botId: "tb", botName: "Ticket Bot" });
+    t.endStep(job.id, {
+      botId: "tb",
+      record: done("Which repo?"),
+      checking: { goalId: "goal_q" },
+    });
+    t.checksMoved("goal_q", "needs-you");
+    settle();
+    assert.equal(t.get(job.id).steps[0].status, "needs-you");
+    assert.equal(t.get(job.id).status, "needs-you");
+    t.checksMoved("goal_q", "checking");
+    assert.equal(t.get(job.id).steps[0].status, "checking");
+    assert.equal(t.get(job.id).status, "running");
+  });
+
   it("a hand-on waiting on a paused bot: needs you, then running once it's on", () => {
     const t = make();
     const job = t.startJob({ leadId: "lead1", title: "Spool shelf" });
