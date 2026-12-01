@@ -8,7 +8,7 @@
  * next. An earlier try (Run the job again) folds above, with where it
  * failed and that check's output; its steps and logs open on Show all.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button3, FontAwesomeIcon, useStatusTokens } from "@trops/dash-react";
 import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
@@ -31,7 +31,7 @@ import {
   latestLine,
   stepOutcome,
   thisTryParts,
-  tryLine,
+  tryHeader,
 } from "./jobLogView";
 import { earlierRunsLabel, whyText } from "./jobText";
 
@@ -422,52 +422,61 @@ const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
  * steps on Show all.
  */
 const EarlierTry = ({ job, t, now }) => {
-  const { muted, strong } = useLogTones();
   const status = useStatusTokens();
+  const { hairline } = useLogTones();
+  // Folded to one line until you open it (DASH-217).
+  const [isOpen, setIsOpen] = useState(false);
   const [all, setAll] = useState(false);
-  const head = tryLine(t);
   const failed = (t.steps || []).find((s) => s.status === "failed");
-  const { goal } = useGoal((failed && failed.goalId) || null);
+  const { goal } = useGoal((isOpen && failed && failed.goalId) || null);
   const tryJob = { ...job, steps: t.steps || [], status: t.status };
   return (
     <section
       aria-label={`Try ${t.try}`}
-      className="flex flex-col gap-2"
-      data-testid="job-earlier-try"
+      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
     >
-      <span className="flex flex-row flex-wrap items-center gap-2 text-sm">
-        <FontAwesomeIcon
-          icon={t.status === "failed" ? "circle-xmark" : "circle-pause"}
-          className={
-            t.status === "failed" ? status.error.icon : status.warning.icon
-          }
-        />
-        <span className={`font-semibold ${strong}`}>{head.lead}</span>
-        <span className={muted}>{`· ${head.rest}`}</span>
-        <TextLink
-          title={all ? `Hide try ${t.try}` : `Show all of try ${t.try}`}
-          onClick={() => setAll(!all)}
-        />
-      </span>
-      {!all && failed ? (
-        <div className="flex flex-col gap-1 pl-6">
-          {failed.failed || (t.failedAt && t.failedAt.summary) ? (
-            <span className={`text-xs ${status.error.text}`}>
-              {failed.failed || t.failedAt.summary}
-            </span>
+      <BuildLogRow
+        row={tryHeader(t)}
+        first
+        isOpen={isOpen}
+        onToggle={() => setIsOpen(!isOpen)}
+        testId="job-earlier-try"
+      >
+        <div className="flex flex-col gap-2">
+          {!all && failed ? (
+            <div className="flex flex-col gap-1">
+              {failed.failed || (t.failedAt && t.failedAt.summary) ? (
+                <span className={`text-xs ${status.error.text}`}>
+                  {failed.failed || t.failedAt.summary}
+                </span>
+              ) : null}
+              {goal ? (
+                <CheckList
+                  goal={goal}
+                  now={now}
+                  title="Its checks"
+                  hideNotRun
+                />
+              ) : null}
+            </div>
           ) : null}
-          {goal ? <CheckList goal={goal} now={now} title="Its checks" /> : null}
+          <span className="flex flex-row">
+            <TextLink
+              title={all ? `Hide try ${t.try}` : `Show all of try ${t.try}`}
+              onClick={() => setAll(!all)}
+            />
+          </span>
+          {all ? (
+            <StepsCard
+              job={tryJob}
+              rows={jobLogRows(tryJob, { now })}
+              approvals={[]}
+              now={now}
+              testId="job-earlier-try-steps"
+            />
+          ) : null}
         </div>
-      ) : null}
-      {all ? (
-        <StepsCard
-          job={tryJob}
-          rows={jobLogRows(tryJob, { now })}
-          approvals={[]}
-          now={now}
-          testId="job-earlier-try-steps"
-        />
-      ) : null}
+      </BuildLogRow>
     </section>
   );
 };
@@ -493,6 +502,15 @@ export const JobBuildLog = ({
   // Reused steps in a row fold to one line (DASH-185).
   const rows = compact ? compactRows(all) : foldReused(all);
   const tries = compact ? [] : job.tries || [];
+  // With earlier tries folded above, the current try is brought into view.
+  const thisTry = useRef(null);
+  const hasTries = tries.length > 0;
+  useEffect(() => {
+    const el = thisTry.current;
+    if (hasTries && el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "start" });
+    }
+  }, [hasTries]);
   return (
     <div className="flex flex-col gap-3 min-w-0" data-testid="job-build-log">
       {tries.map((t) => (
@@ -500,6 +518,7 @@ export const JobBuildLog = ({
       ))}
       {tries.length ? (
         <span
+          ref={thisTry}
           className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
           data-testid="job-this-try"
         >

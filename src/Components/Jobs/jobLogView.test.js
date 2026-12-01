@@ -25,6 +25,7 @@ import {
   tailLines,
   toolLine,
   toolCount,
+  tryHeader,
   tryLine,
 } from "./jobLogView";
 
@@ -505,6 +506,27 @@ describe("jobLogRows and jobLogHead (DASH-168)", () => {
     ).toEqual({
       lead: "Try 1 · failed at Reporter",
       rest: "1 of 2 bots done · 14m 02s",
+    });
+  });
+
+  it("an earlier try's folded header row (DASH-217)", () => {
+    expect(
+      tryHeader({
+        try: 2,
+        status: "failed",
+        failedAt: { botName: "Reporter", summary: "2 tests fail" },
+        endedAt: new Date(at(842)).toISOString(),
+        steps: [
+          { status: "done", startedAt: new Date(at(0)).toISOString() },
+          { status: "failed" },
+        ],
+      }),
+    ).toEqual({
+      id: "try-2",
+      label: "Try 2 · failed at Reporter",
+      sub: "2 tests fail · 1 of 2 bots done · 14m 02s",
+      state: "warn",
+      oneLine: true,
     });
   });
 });

@@ -1146,6 +1146,24 @@ export function tryLine(t) {
 }
 
 /**
+ * An earlier try as one folded Build log row (DASH-217): "Try 1 · failed at
+ * Reporter" with why it failed and how long it took beside it.
+ * @returns {{ id, label, sub, state, oneLine }}
+ */
+export function tryHeader(t) {
+  const head = tryLine(t);
+  const failed = ((t && t.steps) || []).find((s) => s.status === "failed");
+  const reason = (failed && failed.failed) || (t && t.failedAt?.summary) || "";
+  return {
+    id: `try-${t ? t.try : ""}`,
+    label: head.lead,
+    sub: [reason, head.rest].filter(Boolean).join(" · "),
+    state: "warn",
+    oneLine: true,
+  };
+}
+
+/**
  * The trigger actions that fired after the job's bots (DASH-187): one
  * Build log row each, "Reporter › completed → run Ticket Bot (fresh)", in
  * order. A skipped one (nothing to do, its hourly limit, paused) is off.

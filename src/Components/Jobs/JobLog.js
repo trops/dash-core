@@ -584,6 +584,9 @@ export const CheckList = ({
   title = "Checks",
   // The rail's Jobs panel (DASH-177): each check a line, no output.
   brief = false,
+  // An earlier failed try (DASH-217): the checks that never ran are one
+  // count line, not a grey row each.
+  hideNotRun = false,
 }) => {
   const { muted, strong } = useLogTones();
   const status = useStatusTokens();
@@ -591,7 +594,10 @@ export const CheckList = ({
   const outputs = useMemo(() => checkOutputs(lines), [lines]);
   const review = useMemo(() => reviewLines(lines), [lines]);
   if (!list || !list.rows.length) return null;
-  const rows = foldChecks(list.rows);
+  const unrun = hideNotRun ? list.rows.filter((r) => r.state === "off") : [];
+  const rows = foldChecks(
+    hideNotRun ? list.rows.filter((r) => r.state !== "off") : list.rows,
+  );
   return (
     <div className="flex flex-col gap-1.5 pt-1" data-testid="job-check-list">
       <span
@@ -645,6 +651,13 @@ export const CheckList = ({
           brief={brief}
         />
       ))}
+      {unrun.length ? (
+        <span className={`text-xs ${muted}`} data-testid="check-unrun-count">
+          {unrun.length === 1
+            ? "1 check didn't run"
+            : `${unrun.length} checks didn't run`}
+        </span>
+      ) : null}
     </div>
   );
 };
