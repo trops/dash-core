@@ -192,7 +192,8 @@ const { validateBotDefinition, withDefaults } = require("../bots/botSchema");
 const { answerShape, resultsShape } = require("../bots/answerShape");
 const { readHandoff, handOnPrompt } = require("../bots/botHandoff");
 const { runsProgram } = require("../bots/programBot");
-const { lastJsonObject } = require("../bots/answerJson");
+const { promptSection } = require("../jobs/jobLedger");
+const ledgerMethods = require("./botLedgerMethods");
 const { botUpdatePatch } = require("../bots/botUpdate");
 const { publishFingerprint } = require("../registry/fingerprint");
 const { remixOrigin, checkRemix, checkRemixAll } = require("../registry/remix");
@@ -617,6 +618,8 @@ function isEmptyPoll(job) {
 }
 
 const botController = {
+  // The job ledger (DASH-229): reading it, the start gate, what a step was given.
+  ...ledgerMethods,
   _ready: false,
 
   /**
@@ -1603,35 +1606,26 @@ const botController = {
       (s) => s && s.eventType === event.eventType,
     );
     const note = sub && sub.note;
+    const why = handOnWhy(this._store, event, bot);
+    if (!ledgerMethods._handOnGate.call(this, bot, event, why)) {
+      return Promise.resolve({
+        skipped: true,
+        reason: "blocked: its handoff couldn't be read",
+      });
+    }
     return this._run(bot.id, {
       // A team that uses handoffs (DASH-101) gets the job's context and the
       // bot before's handoff, not the raw event.
       prompt:
         this._handOnPrompt(bot, event, note) || composeEventPrompt(event, note),
       // A program bot (DASH-221) gets the bot before's handoff as data.
-      ...(runsProgram(bot) ? { handedOn: this._handedOnData(event) } : {}),
+      ...(runsProgram(bot)
+        ? { handedOn: ledgerMethods._handedOnData.call(this, event) }
+        : {}),
       trigger: "event",
       cause: causeFromEvent(event),
       source: sourceFromEvent(bot, event),
     });
-  },
-
-  /**
-   * The bot before's handoff as data (DASH-221): its answer's last JSON
-   * object, and who it was. A program bot reads it instead of a prompt.
-   */
-  _handedOnData(event) {
-    try {
-      const c = (event && event.content) || {};
-      const from =
-        event && event.originBotId ? this._store.get(event.originBotId) : null;
-      return {
-        from: (from && from.name) || c.botName || null,
-        handoff: typeof c.output === "string" ? lastJsonObject(c.output) : null,
-      };
-    } catch (_e) {
-      return null;
-    }
   },
 
   /**
@@ -1668,6 +1662,13 @@ const botController = {
         picks,
         handoff,
         note,
+        // The rest of the job, from its ledger (DASH-229).
+        ledgerText: promptSection(
+          ledgerMethods._ledgerOf.call(this, event.jobId),
+          {
+            skip: event.originBotId || null,
+          },
+        ),
       });
     } catch (_e) {
       return null;
@@ -6790,6 +6791,7 @@ const botController = {
         if (extra) prompt = prompt ? `${prompt}\n\n${extra}` : extra;
       }
     }
+    ledgerMethods._noteGiven.call(this, jobId, jobStep, bot, prompt);
     // A job run again re-checks each bot's passed work first (DASH-185):
     // reused when its checks still pass, else the bot runs for real, told
     // why.

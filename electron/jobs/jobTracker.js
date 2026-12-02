@@ -51,6 +51,7 @@
 const { cleanItem, cleanWorkspace, mergeItem } = require("./jobContext");
 const { refusalsOf } = require("../bots/refusals");
 const { stepAnswer } = require("./stepAnswer");
+const { ledgerHandoffOf, givenOf } = require("./jobLedger");
 
 const SETTLE_MS = 2000;
 const MAX_STEPS = 100;
@@ -598,6 +599,7 @@ function createJobTracker({
       step.startedAt = iso();
       step.summary = "";
       delete step.handoff;
+      delete step.ledger;
       if (conversationId) step.conversationId = conversationId;
     } else {
       step = addStep(job, {
@@ -646,6 +648,36 @@ function createJobTracker({
       summary,
     });
     if (step) step.waiting = "busy";
+    commit(job);
+    return step;
+  }
+
+  /** A hand-on that won't start: what it was handed can't be read (DASH-229). */
+  function blockStep(jobId, { botId, botName, why, reason }) {
+    const job = jobOf(jobId);
+    if (!job) return null;
+    const step = addStep(job, {
+      botId,
+      botName,
+      status: "failed",
+      why,
+      summary: clip(reason, MAX_SUMMARY),
+    });
+    if (!step) return null;
+    step.endedAt = iso();
+    step.blocked = { reason: clip(reason, MAX_SUMMARY) };
+    settle(job);
+    commit(job);
+    return step;
+  }
+
+  /** What a step's bot was given when it ran (DASH-229), for the job page. */
+  function noteGiven(jobId, stepId, given) {
+    const job = jobOf(jobId);
+    const step = job && job.steps.find((s) => s.id === stepId);
+    const out = givenOf(given);
+    if (!step || !out) return null;
+    step.given = out;
     commit(job);
     return step;
   }
@@ -704,6 +736,12 @@ function createJobTracker({
     const handoff = handoffOf(record);
     if (handoff) step.handoff = handoff;
     else delete step.handoff;
+    // Its whole handoff, and whether it could be read, for the job's
+    // ledger (DASH-229): every later bot reads it, and the next one only
+    // starts on a handoff that could be read.
+    const ledger = ledgerHandoffOf(record);
+    if (ledger) step.ledger = ledger;
+    else delete step.ledger;
     // What its setup refused (DASH-115): the failed step's Blocked card.
     const refusal = refusalOf(record);
     if (refusal && step.status === "failed") step.refusal = refusal;
@@ -1193,6 +1231,8 @@ function createJobTracker({
     waitStep,
     queueStep,
     skipStep,
+    blockStep,
+    noteGiven,
     endStep,
     checksMoved,
     restartJob,

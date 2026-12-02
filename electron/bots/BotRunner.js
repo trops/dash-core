@@ -782,6 +782,7 @@ class BotRunner {
                 picks: opts.teamPicks || {},
                 handoff: (opts.handedOn && opts.handedOn.handoff) || null,
                 from: (opts.handedOn && opts.handedOn.from) || null,
+                job: (opts.handedOn && opts.handedOn.job) || null,
               },
             }
           : {}),

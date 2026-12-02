@@ -21,6 +21,7 @@ import { failureStep, failureView } from "./failureView";
 import { useApprovals } from "./NeedsYouCards";
 import { rowStatusText } from "./jobRowView";
 import { JobBuildLog, stepAnchor } from "./JobBuildLog";
+import { JobLedger } from "./JobLedger";
 import { jobLogHead } from "./jobLogView";
 import {
   JOB_STATUS,
@@ -310,12 +311,15 @@ export const JobDetail = ({
       </div>
       <div className="flex flex-col">
         {steps.length || (job.tries || []).length ? (
-          <JobBuildLog
-            job={job}
-            approvals={approvals}
-            now={now}
-            ahead={ahead}
-          />
+          <>
+            <JobLedger job={job} />
+            <JobBuildLog
+              job={job}
+              approvals={approvals}
+              now={now}
+              ahead={ahead}
+            />
+          </>
         ) : job.status === "queued" ? (
           <span className={`text-sm ${muted}`} data-testid="job-queue">
             Waiting its turn: {queueText(job)}. It starts when the team is free.
