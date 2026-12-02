@@ -10,6 +10,7 @@ const {
   checkProgramSettings,
 } = require("@trops/dash-check/programs");
 
+const PLACEHOLDER = /\{[\w.]+\}/;
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Does this bot run a program? */
@@ -45,6 +46,55 @@ function stepError(step) {
   return null;
 }
 
+/**
+ * The step a bot runs with its program's {team setting} defaults written in
+ * (DASH-221): a setting left unset whose default names a team setting
+ * ("{workRoot}/_repos") is filled in with the team's values like the rest of
+ * the bot, not by the program, which never sees the team's settings. Other
+ * defaults stay the program's own.
+ */
+function withProgramDefaults(step) {
+  if (!runsProgram({ step })) return step;
+  const p = listPrograms().find((m) => m.id === step.use.trim());
+  if (!p) return step;
+  const given = isObj(step.with) ? step.with : {};
+  const added = {};
+  for (const [name, param] of Object.entries(p.params || {})) {
+    const d = param && param.default;
+    if (
+      given[name] === undefined &&
+      typeof d === "string" &&
+      PLACEHOLDER.test(d)
+    )
+      added[name] = d;
+  }
+  return Object.keys(added).length
+    ? { ...step, with: { ...added, ...given } }
+    : step;
+}
+
+/**
+ * A program's folder settings ("path") with a leading ~ made the home
+ * folder: the program reads them as they are.
+ */
+function expandPaths(step, home) {
+  if (!runsProgram({ step }) || !home || !isObj(step.with)) return step;
+  const p = listPrograms().find((m) => m.id === step.use.trim());
+  if (!p) return step;
+  const out = { ...step.with };
+  for (const [name, param] of Object.entries(p.params || {})) {
+    const v = out[name];
+    if (
+      param &&
+      param.type === "path" &&
+      typeof v === "string" &&
+      (v === "~" || /^~[/\\]/.test(v))
+    )
+      out[name] = home.replace(/[/\\]+$/, "") + v.slice(1);
+  }
+  return { ...step, with: out };
+}
+
 /** Every program a bot can run, with its plain-language explanation. */
 function programChoices() {
   return listPrograms().map((m) => ({
@@ -59,4 +109,10 @@ function programChoices() {
   }));
 }
 
-module.exports = { runsProgram, stepError, programChoices };
+module.exports = {
+  runsProgram,
+  stepError,
+  programChoices,
+  withProgramDefaults,
+  expandPaths,
+};

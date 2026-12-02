@@ -16,7 +16,9 @@
 "use strict";
 
 const { createContext } = require("@trops/dash-check");
+const os = require("os");
 const { runProgram, answerOf } = require("@trops/dash-check/programs");
+const { expandPaths } = require("../programBot");
 
 const STOPPED = "PROGRAM_STOPPED";
 
@@ -50,7 +52,8 @@ const programEngine = {
   capabilities: { builtInTools: false, skills: false, nativeSessions: false },
 
   async *run(ctx) {
-    const step = (ctx && ctx.step) || {};
+    // A folder setting typed as ~/… reads as the home folder.
+    const step = expandPaths((ctx && ctx.step) || {}, os.homedir());
     if (!step.use) {
       yield {
         type: "error",
