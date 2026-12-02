@@ -93,8 +93,9 @@ describe("a helper check's settings", () => {
     assert.equal(checksError(ok), null);
   });
 
-  it("offers dash-check 0.3.0's factory and plan helpers, all of them there", () => {
-    assert.equal(FACTORY_HELPERS.length, 13);
+  it("offers dash-check's factory and plan helpers, all of them there", () => {
+    assert.equal(FACTORY_HELPERS.length, 14);
+    assert.ok(FACTORY_HELPERS.includes("tracker.sinceFiled"));
     for (const id of FACTORY_HELPERS) assert.ok(isBuiltInHelper(id), id);
   });
 

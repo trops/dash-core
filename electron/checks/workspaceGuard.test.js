@@ -212,6 +212,18 @@ describe("plan helpers need no folder", () => {
     }
   });
 
+  it("tracker.sinceFiled is offered and needs no folder (DASH-218)", () => {
+    assert.ok(OFFERED.includes("tracker.sinceFiled"));
+    assert.equal(
+      workFolderProblem(
+        { kind: "helper", use: "tracker.sinceFiled" },
+        inWs(gone),
+        plain,
+      ),
+      null,
+    );
+  });
+
   for (const use of PLAN_HELPERS) {
     it(`helper ${use} runs with no workspace and no folder`, async () => {
       const r = await runCheck({ kind: "helper", use }, plan, {});

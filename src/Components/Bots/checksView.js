@@ -214,6 +214,11 @@ export const FACTORY_HELPERS = [
     value: "plan.noOpenDecisions",
     label: "Nothing is left for the user to decide",
   },
+  // DASH-218: related tickets finished since this one was filed.
+  {
+    value: "tracker.sinceFiled",
+    label: "It accounted for work finished since the ticket was filed",
+  },
   // DASH-212: put it before merging when the repo requires up-to-date PRs.
   { value: "github.upToDate", label: "The PR has the latest base" },
 ];

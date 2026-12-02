@@ -26,7 +26,7 @@ Checks are built from [@trops/dash-check](https://github.com/trops/dash-check), 
 - git: onBranch, committedSince, clean, changedOnly, noChangesTo, changesMatchPlan, commitsScoped, sourceHasTests, noNewMatches, validateLeavesTreeClean;
 - files: exist, contain, noneMatch, maxGrowth; commands: passes, outputMatches;
 - node: testsPass, lintPasses, noNewDependencies, lockfileExplained, testScriptIsReal, newTestsAreRun; github: prOpen, ciPassed, upToDate (before merging, when PRs must be up to date);
-- tracker: ticketExists, ticketHasLabel (through ctx.tool).
+- tracker: ticketExists, ticketHasLabel, sinceFiled (through ctx.tool; sinceFiled is a plan check: every ticket in the same parent, or linked, finished after this one was filed is in the handoff's sinceFiled list as { key, changesPlan, how }).
 
 list_check_helpers lists every helper and matcher with its params and defaults (with `workspace`, the repo's own too). A team's own helper is a `defineHelper` file in `.dash/checks/helpers/`, built only from ctx and expect.
 
