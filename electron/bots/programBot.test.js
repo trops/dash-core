@@ -15,7 +15,13 @@ const BotRunner = require("./BotRunner");
 const programEngine = require("./engines/programEngine");
 const { getEngine } = require("./engines");
 const { validateBotDefinition, withDefaults } = require("./botSchema");
-const { stepError, runsProgram, programChoices } = require("./programBot");
+const {
+  stepError,
+  runsProgram,
+  programChoices,
+  withProgramDefaults,
+  expandPaths,
+} = require("./programBot");
 const { withTeamValues } = require("./teamValues");
 const { classifyError } = require("./retryPolicy");
 
@@ -311,5 +317,53 @@ describe("a program's settings take the team's values", () => {
       use: "repo-check",
       with: { root: "/work/_repos" },
     });
+  });
+});
+
+describe("a program's defaults and folders (the Repo Check bot left at its defaults)", () => {
+  const team = {
+    declared: [{ name: "workRoot", type: "folder" }],
+    values: { workRoot: "~/DashFactoryReal" },
+  };
+
+  it("fills a default that names a team setting, with ~ made the home folder", () => {
+    const { bot, missing } = withTeamValues(
+      { name: "R", step: { use: "repo-check", with: {} } },
+      team,
+      { home: "/Users/me" },
+    );
+    assert.deepEqual(missing, []);
+    assert.equal(bot.step.with.root, "/Users/me/DashFactoryReal/_repos");
+    // Defaults with no team setting stay the program's own.
+    assert.equal(bot.step.with.minLevel, undefined);
+  });
+
+  it("keeps a setting the user gave over the default", () => {
+    const s = withProgramDefaults({ use: "repo-check", with: { root: "/x" } });
+    assert.equal(s.with.root, "/x");
+  });
+
+  it("leaves an AI bot and an unknown program alone", () => {
+    assert.equal(withProgramDefaults(null), null);
+    const odd = { use: "nope", with: {} };
+    assert.equal(withProgramDefaults(odd), odd);
+  });
+
+  it("makes ~ in a folder setting the home folder, and only in folders", () => {
+    const s = expandPaths(
+      { use: "repo-check", with: { root: "~/repos", baseline: "none" } },
+      "/Users/me/",
+    );
+    assert.deepEqual(s.with, { root: "/Users/me/repos", baseline: "none" });
+  });
+
+  it("marks the team setting a default uses as used", () => {
+    const { namesUsed: usedSettings } = require("./teamValues");
+    assert.ok(
+      usedSettings({
+        name: "R",
+        step: { use: "repo-check", with: {} },
+      }).includes("workRoot"),
+    );
   });
 });
