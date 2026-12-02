@@ -132,6 +132,10 @@ function createFlowRunner(deps) {
     // A rerun's approval or reviewer verdict reused when what it judged is
     // unchanged (DASH-185): (goal, task, step) => { summary } | null.
     reuseVerdict = null,
+    // The check a step runs now (DASH-223): the bot's current settings for
+    // that step, so a fixed check runs fixed, even on a job that started
+    // before the fix. (goal, step) => check | null (null: the job's copy).
+    currentCheck = null,
     now = Date.now,
     onError = () => {},
   } = deps;
@@ -306,7 +310,15 @@ function createFlowRunner(deps) {
         ...inputFor(goal, task, step.id),
         ...((ctx && ctx.jobContext) || {}),
       };
-      const res = await runCheck(step.check || {}, input, ctx);
+      let check = step.check || {};
+      if (typeof currentCheck === "function") {
+        try {
+          check = currentCheck(goal, step) || check;
+        } catch (e) {
+          onError(e);
+        }
+      }
+      const res = await runCheck(check, input, ctx);
       const fresh = store.getTask(task.id);
       if (!fresh || keyOf(fresh) !== key) return;
       store.writeStepRecord(task.id, {

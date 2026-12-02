@@ -387,3 +387,112 @@ describe("a rerun's reused verdicts (DASH-185)", () => {
     assert.deepEqual(asked, ["Reviewer", "You approve"]);
   });
 });
+
+describe("a check fixed while its job waits (DASH-223)", () => {
+  // A check that can't run because of its own settings (a Claude connector
+  // as its provider) waits for you. The user fixes the bot's check, then
+  // clicks the card's button (one more round): the check must run with the
+  // fixed settings and the job must go on. Before DASH-223 it ran the job's
+  // own copy again, failed the same way, and the card looked unchanged.
+  const PROVIDER_BOT = {
+    id: "bot_triage",
+    name: "Triage",
+    workspaceId: "ws1",
+    checks: {
+      steps: [
+        {
+          id: "step_since",
+          kind: "check",
+          name: "It accounted for work finished since the ticket was filed",
+          check: { kind: "helper", use: "x", with: { provider: "Connector" } },
+        },
+      ],
+      onFail: "retry",
+      maxTries: 3,
+    },
+  };
+
+  it("runs the bot's current check on one more round, and the job goes on", async () => {
+    let bot = PROVIDER_BOT;
+    const ran = [];
+    const own = createFlowRunner({
+      store: goals,
+      runBot: runBotFn,
+      runCheck: async (check) => {
+        ran.push(check.with.provider);
+        return check.with.provider === "Connector"
+          ? {
+              pass: false,
+              setup: true,
+              reason: "Connector is a Claude connector",
+            }
+          : { pass: true, reason: "No related ticket was finished" };
+      },
+      checkContext: () => ({}),
+      currentCheck: (goal, step) => {
+        const { currentCheckFor } = require("../bots/botChecks");
+        return currentCheckFor(bot, step);
+      },
+    });
+    runner.stop();
+    runner = own;
+    const r = goals.createGoal({
+      workspaceId: "ws1",
+      title: "Triage: DASH-149",
+      createdBy: { botId: bot.id, botName: bot.name },
+      flow: checksFlow(bot),
+      startAfter: {
+        stepId: WORK_STEP,
+        botId: bot.id,
+        botName: bot.name,
+        summary: "Did the work",
+        output: workOutput("The plan"),
+      },
+    });
+    assert.ok(r.goal, r.error);
+    const goal = r.goal;
+    const waits = await drive(goal, (t) => t.status === "needs-you");
+    assert.equal(waits.status, "needs-you");
+    assert.deepEqual(ran, ["Connector"]);
+
+    // The user fixes the check on the bot, then clicks the button.
+    bot = {
+      ...PROVIDER_BOT,
+      checks: {
+        ...PROVIDER_BOT.checks,
+        steps: [
+          {
+            ...PROVIDER_BOT.checks.steps[0],
+            check: { kind: "helper", use: "x", with: { provider: "MCP" } },
+          },
+        ],
+      },
+    };
+    const moved = goals.userAction(waits.id, "one-more-round");
+    assert.ok(!moved.error, moved.error);
+    const after = await drive(goal, (t) => t.status === "done");
+    assert.deepEqual(ran, ["Connector", "MCP"]);
+    assert.equal(after.status, "done");
+  });
+
+  it("a step the bot no longer has runs the job's own copy", () => {
+    const { currentCheckFor } = require("../bots/botChecks");
+    const step = checksFlow(PROVIDER_BOT).steps.find(
+      (s) => s.id === "step_since",
+    );
+    assert.equal(
+      currentCheckFor({ ...PROVIDER_BOT, checks: { steps: [] } }, step),
+      null,
+    );
+    assert.equal(currentCheckFor(null, step), null);
+    assert.deepEqual(
+      currentCheckFor(PROVIDER_BOT, step),
+      PROVIDER_BOT.checks.steps[0].check,
+    );
+    const off = {
+      ...PROVIDER_BOT,
+      checks: { steps: [{ ...PROVIDER_BOT.checks.steps[0], when: "no" }] },
+    };
+    assert.equal(currentCheckFor(off, step), null);
+  });
+});
