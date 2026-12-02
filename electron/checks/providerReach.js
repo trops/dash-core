@@ -14,9 +14,23 @@ const NOT_CONNECTED_RE = /^Server not connected\b/;
 
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 
-/** What a check says when it names a Claude connector. */
-function connectorCheckText(name) {
-  return `${name} is a Claude connector: only a bot's AI run can reach it, not a check. Pick an MCP provider for this check.`;
+/** Up to five names, quoted: ' "A", "B"'. */
+const quotedList = (names) =>
+  (names || [])
+    .slice(0, 5)
+    .map((n) => `"${n}"`)
+    .join(", ");
+
+/**
+ * What a check says when it names a Claude connector, in plain words
+ * (DASH-223), with the providers it could use instead when known.
+ */
+function connectorCheckText(name, choices = []) {
+  const instead =
+    choices && choices.length
+      ? ` Use one of your MCP providers instead: ${quotedList(choices)}.`
+      : " Use one of your MCP providers instead.";
+  return `This check reads "${name}", which is a Claude connector. Only a bot's AI can use a Claude connector; a check can't.${instead}`;
 }
 
 function notConnectedText(name) {
@@ -30,6 +44,40 @@ function missingText(name) {
 /** The provider a check's settings name (`server`), or "". */
 function checkServerOf(check) {
   return check && typeof check === "object" ? str(check.server) : "";
+}
+
+/**
+ * Every provider a check's settings name (DASH-223): a tool or built-in
+ * check's `server`, a helper's `with.provider`, a package's
+ * `inputs.provider`, and each recipe step's `with.provider`.
+ */
+function checkProvidersOf(check) {
+  if (!check || typeof check !== "object") return [];
+  const out = [];
+  const add = (v) => {
+    const s = str(v);
+    if (s && !out.includes(s)) out.push(s);
+  };
+  add(check.server);
+  if (check.with && typeof check.with === "object") add(check.with.provider);
+  if (check.inputs && typeof check.inputs === "object")
+    add(check.inputs.provider);
+  for (const s of Array.isArray(check.steps) ? check.steps : []) {
+    if (s && s.with && typeof s.with === "object") add(s.with.provider);
+  }
+  return out;
+}
+
+/** The tracker helpers a check uses that read a provider (DASH-223). */
+function trackerHelpersOf(check) {
+  if (!check || typeof check !== "object") return [];
+  const steps =
+    check.kind === "helper"
+      ? [{ use: check.use, with: check.with }]
+      : Array.isArray(check.steps)
+        ? check.steps
+        : [];
+  return steps.filter((s) => s && /^tracker\./.test(str(s.use)));
 }
 
 /** A tool call's answer when its provider can't be reached. */
@@ -47,16 +95,37 @@ function isNotConnected(text) {
  * providers with providerClass "connector"): one message per check that
  * names one.
  */
-function connectorCheckErrors(checks, connectors) {
+function connectorCheckErrors(checks, connectors, connections = null) {
   const names = new Set((connectors || []).map((n) => String(n)));
-  if (!names.size || !checks || !Array.isArray(checks.steps)) return [];
+  if (!checks || !Array.isArray(checks.steps)) return [];
+  const all = Array.isArray(connections) ? connections.map(String) : null;
+  // What it could use instead: the user's providers that aren't connectors.
+  const choices = all ? all.filter((n) => !names.has(n)) : [];
   const out = [];
+  const push = (text) => {
+    if (!out.includes(text)) out.push(text);
+  };
   for (const s of checks.steps) {
     if (!s || s.kind !== "check") continue;
-    const server = checkServerOf(s.check);
-    if (server && names.has(server)) {
-      const text = connectorCheckText(server);
-      if (!out.includes(text)) out.push(text);
+    const label = s.name ? `"${s.name}"` : "A check";
+    for (const name of checkProvidersOf(s.check)) {
+      if (names.has(name)) {
+        push(`${label}: ${connectorCheckText(name, choices)}`);
+      } else if (all && !all.includes(name)) {
+        // DASH-223: a provider the user doesn't have can't be reached.
+        push(
+          `${label} reads "${name}", which isn't on your Providers page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
+        );
+      }
+    }
+    // A tracker helper with no provider reads "jira", which is rarely a
+    // provider's name: say which to pick.
+    for (const h of trackerHelpersOf(s.check)) {
+      if (!str(h.with && h.with.provider)) {
+        push(
+          `${label} uses ${str(h.use)}, which needs a provider to read the tracker: set its provider${choices.length ? ` to one of ${quotedList(choices)}` : ""}.`,
+        );
+      }
     }
   }
   return out;
@@ -68,6 +137,7 @@ module.exports = {
   notConnectedText,
   missingText,
   checkServerOf,
+  checkProvidersOf,
   unreachable,
   isNotConnected,
   connectorCheckErrors,

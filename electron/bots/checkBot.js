@@ -103,7 +103,9 @@ function checkBot(def, ctx = {}) {
   // (DASH-202): only a bot's AI run can. Refused, so it's fixed before it
   // runs (a bot that already has one can only be saved without it).
   if (Array.isArray(ctx.connectors)) {
-    errors.push(...connectorCheckErrors(def.checks, ctx.connectors));
+    errors.push(
+      ...connectorCheckErrors(def.checks, ctx.connectors, ctx.connections),
+    );
   }
 
   if (

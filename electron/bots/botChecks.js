@@ -241,6 +241,20 @@ function stepFail(c) {
  * check that fails sends the work back to the bot ("retry"), or to you;
  * a you step sends it back to the bot. Null when the bot has no checks.
  */
+/**
+ * A job's check step as the bot has it now (DASH-223): the check of the
+ * bot's step with the same id, when it's still an active check there. Null
+ * when the bot no longer has it (the job runs its own copy).
+ */
+function currentCheckFor(bot, step) {
+  if (!bot || !step || step.kind !== "check" || !step.id) return null;
+  const own = checksOf(bot);
+  const steps = own && Array.isArray(own.steps) ? own.steps : [];
+  const now = steps.find((c) => c && c.id === step.id);
+  if (!now || now.kind !== "check" || now.held || stepOff(now)) return null;
+  return now.check && typeof now.check === "object" ? now.check : null;
+}
+
 function checksFlow(bot, { handoff = false, tables = [] } = {}) {
   if (!bot) return null;
   const own = checksOf(bot);
@@ -491,6 +505,7 @@ module.exports = {
   checksError,
   checksOf,
   checksFlow,
+  currentCheckFor,
   stepOff,
   isChecksFlow,
   jobTitle,

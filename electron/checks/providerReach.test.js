@@ -35,7 +35,12 @@ const BotEventPublisher = require("../bots/BotEventPublisher");
 const { createCheckJobs } = require("../bots/checkJobs");
 
 const MESSAGE =
-  "Atlassian MCP is a Claude connector: only a bot's AI run can reach it, not a check. Pick an MCP provider for this check.";
+  "This check reads \"Atlassian MCP\", which is a Claude connector. Only a bot's AI can use a Claude connector; a check can't. Use one of your MCP providers instead.";
+// A save's error names the check and the connector (DASH-223).
+const refusesConnector = (errors) =>
+  errors.some((e) =>
+    e.includes('reads "Atlassian MCP", which is a Claude connector'),
+  );
 
 const mergedPrsStep = (server = "Atlassian MCP") => ({
   kind: "check",
@@ -80,19 +85,19 @@ describe("saving a bot whose check names a connector (DASH-202)", () => {
 
   it("a merged-prs-done check on a connector is refused with the message", () => {
     const r = checkBot(ticketBot([mergedPrsStep()]), ctx);
-    assert.ok(r.errors.includes(MESSAGE), r.errors.join("; "));
+    assert.ok(refusesConnector(r.errors), r.errors.join("; "));
   });
 
   it("so is a tool check, and any other kind with an explicit server", () => {
-    assert.ok(checkBot(ticketBot([toolStep()]), ctx).errors.includes(MESSAGE));
+    assert.ok(refusesConnector(checkBot(ticketBot([toolStep()]), ctx).errors));
     const helper = {
       kind: "check",
       name: "Helper",
       check: { kind: "helper", helper: "x", server: "Atlassian MCP" },
     };
     assert.ok(
-      connectorCheckErrors({ steps: [helper] }, ctx.connectors).includes(
-        MESSAGE,
+      refusesConnector(
+        connectorCheckErrors({ steps: [helper] }, ctx.connectors),
       ),
     );
   });
@@ -107,12 +112,12 @@ describe("saving a bot whose check names a connector (DASH-202)", () => {
     );
     const had = ticketBot([mergedPrsStep()]);
     const r = checkBot(had, { ...ctx, existing: { ...had, id: "bot_t" } });
-    assert.ok(r.errors.includes(MESSAGE));
+    assert.ok(refusesConnector(r.errors));
   });
 
   it("with no provider list, nothing is checked", () => {
     assert.ok(
-      !checkBot(ticketBot([mergedPrsStep()]), {}).errors.includes(MESSAGE),
+      !refusesConnector(checkBot(ticketBot([mergedPrsStep()]), {}).errors),
     );
   });
 
@@ -170,12 +175,12 @@ describe("saving a bot whose check names a connector (DASH-202)", () => {
       me,
       ticketBot([mergedPrsStep()]),
     );
-    assert.ok(errors.includes(MESSAGE), errors.join("; "));
+    assert.ok(refusesConnector(errors), errors.join("; "));
     const ok = botController._prepareSave.call(
       me,
       ticketBot([mergedPrsStep("GitHub")]),
     );
-    assert.ok(!ok.errors.includes(MESSAGE));
+    assert.ok(!refusesConnector(ok.errors));
   });
 });
 
@@ -408,4 +413,91 @@ describe("end to end: not retried, the job waits for the user (DASH-202)", () =>
       assert.equal(state.reason, MESSAGE);
     });
   }
+});
+
+describe("saving any check that names a provider (DASH-223)", () => {
+  const ctx = {
+    connectors: ["Atlassian MCP"],
+    connections: ["Atlassian MCP", "Atlassian Official MCP V2", "GitHub"],
+  };
+  const helperStep = (withArgs) => ({
+    kind: "check",
+    name: "It accounted for work finished since the ticket was filed",
+    check: { kind: "helper", use: "tracker.sinceFiled", with: withArgs },
+  });
+
+  it("refuses DASH-149's setting: a helper whose provider is a Claude connector, naming what to use", () => {
+    const r = checkBot(
+      ticketBot([helperStep({ provider: "Atlassian MCP", cloudId: "c" })]),
+      ctx,
+    );
+    const e = r.errors.find((x) => x.includes("Claude connector"));
+    assert.ok(e, r.errors.join("; "));
+    assert.match(
+      e,
+      /^"It accounted for work finished since the ticket was filed": /,
+    );
+    assert.match(e, /"Atlassian Official MCP V2", "GitHub"/);
+  });
+
+  it("accepts the same helper on an MCP provider", () => {
+    const r = checkBot(
+      ticketBot([helperStep({ provider: "Atlassian Official MCP V2" })]),
+      ctx,
+    );
+    assert.deepEqual(
+      r.errors.filter((x) => /provider|connector/i.test(x)),
+      [],
+    );
+  });
+
+  it("refuses a provider the user doesn't have, and a tracker helper with none", () => {
+    const missing = checkBot(
+      ticketBot([helperStep({ provider: "Jira" })]),
+      ctx,
+    );
+    assert.ok(
+      missing.errors.some((x) =>
+        x.includes(`reads "Jira", which isn't on your Providers page`),
+      ),
+      missing.errors.join("; "),
+    );
+    const none = checkBot(ticketBot([helperStep({})]), ctx);
+    assert.ok(
+      none.errors.some((x) =>
+        x.includes("needs a provider to read the tracker"),
+      ),
+      none.errors.join("; "),
+    );
+  });
+
+  it("reads providers from a package's inputs and a recipe's steps too", () => {
+    const pkg = {
+      kind: "check",
+      name: "Pkg",
+      check: {
+        kind: "package",
+        package: "x",
+        inputs: { provider: "Atlassian MCP" },
+      },
+    };
+    const recipe = {
+      kind: "check",
+      name: "Recipe",
+      check: {
+        kind: "recipe",
+        steps: [
+          { use: "tracker.ticketExists", with: { provider: "Atlassian MCP" } },
+        ],
+      },
+    };
+    assert.equal(
+      connectorCheckErrors(
+        { steps: [pkg, recipe] },
+        ctx.connectors,
+        ctx.connections,
+      ).length,
+      2,
+    );
+  });
 });

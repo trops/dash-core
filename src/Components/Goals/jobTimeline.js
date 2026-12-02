@@ -278,6 +278,22 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
             reason: last.summary || "",
           }
         : null,
+    // Why it waits for you, in words (DASH-223): the check it stopped at and
+    // what it said. setup: the check couldn't run because of its own
+    // settings (e.g. a provider checks can't use), so the bot did nothing
+    // wrong: run the check again once it's fixed.
+    stoppedAt:
+      state === "needs-you" && last && !last.ask && last.verdict !== "ask"
+        ? {
+            name:
+              (steps.get(last.stepId) || {}).name ||
+              (last.stepId === WORK_STEP ? bot.name : null) ||
+              "A check",
+            reason: last.summary || "",
+            setup: !!last.setup,
+            isCheck: (steps.get(last.stepId) || {}).kind === "check",
+          }
+        : null,
     // Closed by Dash because it failed (out of tries, or "It fails"), not
     // by you; either way its Failed event went out.
     failedOut: state === "closed" && dashClosed(history),

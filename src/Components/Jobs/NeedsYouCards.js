@@ -45,6 +45,8 @@ import { jobNumberText, jobTitleText, refusalSectionText } from "./jobText";
 import { useGoal } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { JobChecksWindow } from "./JobChecksWindow";
+import { CameCard, cameCardText } from "./CameCard";
+import { Box, Head } from "./CardFrame";
 import { HandoffJson, StepProse } from "./StepMessage";
 import {
   approvalView,
@@ -67,28 +69,6 @@ export const QUESTION_CUT = "\n… (shortened)";
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
-
-/** The card's frame: a warning box. */
-const Box = ({ testId, children }) => {
-  const status = useStatusTokens();
-  return (
-    <div
-      data-testid={testId}
-      className={`flex flex-col gap-3 p-4 rounded-lg border ${status.warning.accentBorder} ${status.warning.bg}`}
-    >
-      {children}
-    </div>
-  );
-};
-
-const Head = ({ children }) => {
-  const status = useStatusTokens();
-  return (
-    <span className={`text-sm font-semibold ${status.warning.strongText}`}>
-      {children}
-    </span>
-  );
-};
 
 /** One row of the plan: its value, a list, and why (muted). */
 const PlanValue = ({ row }) => {
@@ -404,33 +384,6 @@ export const AskCard = ({
   );
 };
 
-/** Checks that need a look: send it back for one more try, or close it. */
-export const CameCard = ({
-  botName,
-  title,
-  busy = false,
-  onRetry,
-  onClose,
-}) => (
-  <Box testId="job-came-card">
-    <Head>{title || "Waiting for you"}</Head>
-    <div className="flex flex-row flex-wrap gap-2">
-      <Button2
-        title={`Send it back to ${botName}`}
-        size="sm"
-        disabled={busy}
-        onClick={() => onRetry()}
-      />
-      <Button3
-        title="Close it (it fails)"
-        size="sm"
-        disabled={busy}
-        onClick={() => onClose()}
-      />
-    </div>
-  </Box>
-);
-
 /**
  * A bot waiting on a tool approval: what it wants, Allow once, Always allow
  * for <bot> (when it can be remembered), or Deny.
@@ -582,18 +535,28 @@ export const GoalNeedsYouCard = ({
       />
     );
   }
+  const text = cameCardText({
+    botName: bot.name,
+    tries,
+    stoppedAt: need.now.stoppedAt,
+  });
   return (
-    <CameCard
-      botName={bot.name}
-      title={
-        need.now.failed
-          ? `Waiting for you · it didn't pass on try ${Math.max(1, tries)}`
-          : "Waiting for you"
-      }
-      busy={busy}
-      onRetry={() => onAction(task.id, "one-more-round")}
-      onClose={() => onAction(task.id, "close")}
-    />
+    <>
+      <CameCard
+        botName={bot.name}
+        title={text.title}
+        why={text.why}
+        means={text.means}
+        retryTitle={text.retry}
+        busy={busy}
+        onRetry={() => onAction(task.id, "one-more-round")}
+        onClose={() => onAction(task.id, "close")}
+        onEditChecks={editChecks && bot.id ? () => setEditing(true) : null}
+      />
+      {editing ? (
+        <JobChecksWindow botId={bot.id} onClose={() => setEditing(false)} />
+      ) : null}
+    </>
   );
 };
 

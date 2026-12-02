@@ -19,7 +19,11 @@ const { createFlowRunner } = require("../flows/flowRunner");
 const { runCheck } = require("../checks/checkRunner");
 const { fetchStatus } = require("../checks/linkStatus");
 const goalController = require("./goalController");
-const { isChecksFlow, workOutput } = require("../bots/botChecks");
+const {
+  isChecksFlow,
+  workOutput,
+  currentCheckFor,
+} = require("../bots/botChecks");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
 const { spawn: nodeSpawn } = require("child_process");
@@ -363,6 +367,12 @@ function startRunner() {
     // judged is unchanged (DASH-185).
     reuseVerdict: (goal, task, step) =>
       bots.reuseVerdict ? bots.reuseVerdict(goal, task, step) : null,
+    // A check runs with the bot's settings as they are now (DASH-223).
+    currentCheck: (goal, step) => {
+      const botId = goal && goal.flow && goal.flow.botId;
+      if (!botId || typeof bots.getBot !== "function") return null;
+      return currentCheckFor(bots.getBot(botId, { goalId: goal.id }), step);
+    },
   });
   if (offGoals) offGoals();
   offGoals = goalController.onChange(() => runner.schedule());
