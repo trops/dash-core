@@ -24,6 +24,8 @@ const PERMANENT_CODES = new Set([
   "CLAUDE_CLI_NOT_FOUND",
   "MODEL_NO_IMAGES",
   "RUNNER_ERROR",
+  // A program bot's stop (DASH-221) says why the job stopped: never retried.
+  "PROGRAM_STOPPED",
 ]);
 
 // Trouble that passes: [label, pattern].

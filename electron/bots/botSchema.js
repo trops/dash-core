@@ -13,6 +13,7 @@
 "use strict";
 
 const { checksError } = require("./botChecks");
+const { runsProgram, stepError } = require("./programBot");
 const { normalizeBotSettings } = require("./teamValues");
 const { subscriptionActionError } = require("./triggerActions");
 
@@ -88,6 +89,9 @@ function withDefaults(def = {}) {
     projects: [],
     // Its own checks (bot-checks PRD): null → its work goes straight on.
     checks: null,
+    // A program it runs instead of an AI (DASH-221): { use, with }; null →
+    // it runs on a model.
+    step: null,
     whilePaused: "queue",
     workspaceId: null,
     session: null,
@@ -112,11 +116,19 @@ function validateBotDefinition(def) {
   // Leads and Dash team bots have built-in instructions
   // (builtinInstructions.js): the user's own may be empty.
   const builtIn = def.role === "lead" || def.system === "dash-team";
+  // A bot that runs a program (DASH-221) has no instructions: no AI reads
+  // them.
+  const program = runsProgram(def);
   if (
     typeof def.instructions !== "string" ||
-    (!builtIn && !def.instructions.trim())
+    (!builtIn && !program && !def.instructions.trim())
   ) {
     errors.push("instructions are required");
+  }
+  const stepErr = stepError(def.step);
+  if (stepErr) errors.push(stepErr);
+  if (program && def.role === "lead") {
+    errors.push("A team lead talks with you, so it can't run a program");
   }
   // provider may be null (use default) or a non-empty string.
   if (def.provider !== null && def.provider !== undefined) {

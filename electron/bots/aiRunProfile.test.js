@@ -447,3 +447,20 @@ describe("setBotSettings — ai", () => {
     assert.equal(ai.defaults.bots.model, "claude-haiku-5-5");
   });
 });
+
+describe("the run profile — a bot that runs a program (DASH-221)", () => {
+  it("needs no provider, model or credentials, and keeps the time limit", () => {
+    const p = profile(fake(), {
+      step: { use: "repo-check" },
+      provider: "anthropic",
+      model: "x",
+    });
+    assert.equal(p.engineId, "program");
+    assert.equal(p.providerId, null);
+    assert.equal(p.model, null);
+    assert.deepEqual(p.credentials, {});
+    assert.equal(p.builtinTools, "none");
+    assert.equal(p.workingDir, "/tmp/bots/bot_1/files");
+    assert.ok(p.maxMinutes > 0);
+  });
+});

@@ -482,6 +482,7 @@ function usedParts(bot) {
     instructions: bot.instructions,
     projects: bot.projects,
     checks: bot.checks,
+    step: bot.step,
     schedules: (bot.schedules || []).map((s) => s && s.prompt),
     notes: (bot.subscriptions || []).map((s) => s && s.note),
   };
@@ -582,6 +583,8 @@ function withTeamValues(
     out.projects = bot.projects.map((p) => fill(p, text, used, tableNames));
   }
   if (bot.checks) out.checks = fillDeep(bot.checks, text, used, tableNames);
+  // A program's settings ({workRoot}/_repos), like its checks (DASH-221).
+  if (bot.step) out.step = fillDeep(bot.step, text, used, tableNames);
   if (Array.isArray(bot.schedules)) {
     out.schedules = bot.schedules.map((s) =>
       s && typeof s.prompt === "string"
