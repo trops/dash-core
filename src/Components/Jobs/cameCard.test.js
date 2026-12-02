@@ -1,7 +1,8 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { GoalNeedsYouCard, cameCardText } from "./NeedsYouCards";
+import { GoalNeedsYouCard } from "./NeedsYouCards";
+import { cameCardText } from "./CameCard";
 
 // DASH-223: a job that waits for you says why, and its button is named for
 // what it does. Seen on DASH-149: a check couldn't run (its provider was a
