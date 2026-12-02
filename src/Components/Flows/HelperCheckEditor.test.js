@@ -28,9 +28,7 @@ describe("a helper check in the checks window (DASH-160)", () => {
     expect(FACTORY_HELPERS.map((h) => h.value)).toContain(
       "git.validateLeavesTreeClean",
     );
-    expect(FACTORY_HELPERS.map((h) => h.value)).toContain(
-      "tracker.sinceFiled",
-    );
+    expect(FACTORY_HELPERS.map((h) => h.value)).toContain("tracker.sinceFiled");
   });
 
   it("reads its params from JSON, or says what's wrong", () => {
