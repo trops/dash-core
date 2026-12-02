@@ -17,6 +17,7 @@ import { useGoal } from "../../hooks/useGoals";
 import { useStepLog } from "../../hooks/useJobs";
 import { HandoffCard, HandoffJson, StepProse } from "./StepMessage";
 import { StepSkips } from "./SelfTestSummary";
+import { StepGiven } from "./JobLedger";
 import { testCard, withoutPlaceholderPrs } from "./selfTestView";
 import { handoffCard, stepParts } from "./stepView";
 import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
@@ -154,6 +155,7 @@ const StepBody = ({
         </span>
       ) : null}
       {handoff && showJson ? <HandoffJson handoff={handoff} job={job} /> : null}
+      <StepGiven step={step} />
       {goal ? (
         <CheckList goal={goal} lines={lines} now={now} live={live} />
       ) : step.status === "running" ? (

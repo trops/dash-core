@@ -331,6 +331,7 @@ function handOnPrompt({
   picks = null,
   handoff = null,
   note = null,
+  ledgerText = "",
 }) {
   const who = from || "The bot before you";
   const lines = [`${who} handed you this job.`, ""];
@@ -361,6 +362,8 @@ function handOnPrompt({
       `<handoff_data>\n${fencedJson(data)}\n</handoff_data>`,
     );
   }
+  // Everything else that happened in the job (DASH-229).
+  if (ledgerText) lines.push(ledgerText);
   lines.push(
     "",
     "Dash carries the work item, workspace and picks for you, so leave them out of your handoff. Follow your instructions, and end your answer with your handoff (one ```json block).",

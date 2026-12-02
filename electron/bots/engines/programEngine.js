@@ -68,6 +68,8 @@ const programEngine = {
       ...(h.handoff && typeof h.handoff === "object"
         ? { handoff: h.handoff }
         : {}),
+      // The job's ledger (DASH-229): ctx.job.from(bot), ctx.job.latest(field).
+      ...(h.job && typeof h.job === "object" ? { job: h.job } : {}),
     };
     const q = eventQueue();
     let calls = 0;
