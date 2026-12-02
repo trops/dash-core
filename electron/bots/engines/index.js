@@ -13,8 +13,11 @@
 const { registerEngine, getEngine, listEngines } = require("./BotEngine");
 const toolLoopEngine = require("./toolLoopEngine");
 const claudeAgentEngine = require("./claudeAgentEngine");
+// A bot set to "None: run a program" (DASH-221): no model.
+const programEngine = require("./programEngine");
 
 registerEngine(toolLoopEngine);
 registerEngine(claudeAgentEngine);
+registerEngine(programEngine);
 
 module.exports = { getEngine, listEngines, registerEngine };

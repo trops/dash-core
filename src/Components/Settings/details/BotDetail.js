@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useContext, useRef } from "react";
 import { keepLatest } from "./botFormMerge";
+import ProgramPicker from "../../Bots/ProgramPicker";
+import { PROGRAM_SOURCE, PROGRAM_SOURCE_OPTION } from "../../Bots/programView";
 import {
   AlertBanner,
   Button,
@@ -319,8 +321,13 @@ export const BotDetail = ({
   // A bot without its own AI model shows (and keeps) the default, Settings ›
   // AI's; a new bot starts on it too.
   const [provider, setProvider] = useState(
-    from?.provider || defaultProviderId(providers),
+    from?.step
+      ? PROGRAM_SOURCE
+      : from?.provider || defaultProviderId(providers),
   );
+  // A bot that runs a program instead of an AI (DASH-221).
+  const [step, setStep] = useState(from?.step || null);
+  const program = provider === PROGRAM_SOURCE;
   // Settings › AI: the backend, each job's default model and style, limits.
   const [ai, setAi] = useState(null);
   useEffect(() => {
@@ -517,6 +524,7 @@ export const BotDetail = ({
     name,
     instructions,
     provider,
+    step,
     model,
     engine,
     style,
@@ -852,7 +860,7 @@ export const BotDetail = ({
   const needsTest = isCreating && !hasBuiltin && testsRun && !testedNow;
   const canSave =
     name.trim() &&
-    (hasBuiltin || instructions.trim()) &&
+    (hasBuiltin || (program ? !!(step && step.use) : instructions.trim())) &&
     !saving &&
     (isCreating || dirty) &&
     !needsTest;
@@ -870,7 +878,7 @@ export const BotDetail = ({
   const canTest =
     !hasBuiltin &&
     !!name.trim() &&
-    !!instructions.trim() &&
+    (program ? !!(step && step.use) : !!instructions.trim()) &&
     botTest.phase !== "testing";
   const handleTest = () => {
     setError(null);
@@ -937,8 +945,9 @@ export const BotDetail = ({
       // A copy keeps what the form doesn't show.
       ...(!bot && initial ? carried(initial) : {}),
       name: name.trim(),
-      instructions: instructions.trim(),
-      provider: provider && !usesDefault ? provider : null,
+      instructions: program ? "" : instructions.trim(),
+      provider: provider && !usesDefault && !program ? provider : null,
+      step: program ? step : null,
       model: model.trim() || null,
       engine: engine || null,
       // Settings › AI's default unless the bot has its own.
@@ -1016,7 +1025,11 @@ export const BotDetail = ({
   // The edit panel: hand each valid change over right away (no Save here).
   useEffect(() => {
     if (!stageChanges || typeof onChange !== "function") return;
-    if (!dirty || !name.trim() || (!hasBuiltin && !instructions.trim())) {
+    if (
+      !dirty ||
+      !name.trim() ||
+      (!hasBuiltin && !program && !instructions.trim())
+    ) {
       return;
     }
     onChange(formDefinition(), openedRef.current);
@@ -1033,7 +1046,8 @@ export const BotDetail = ({
     startOpen({
       focus,
       needs: {
-        instructions: !name.trim() || (!hasBuiltin && !instructions.trim()),
+        instructions:
+          !name.trim() || (!hasBuiltin && !program && !instructions.trim()),
         job:
           !hasBuiltin && missingRequired(ownSettings, settingValues).length > 0,
       },
@@ -1118,7 +1132,7 @@ export const BotDetail = ({
                         data-testid="bot-instructions"
                       />
                     </div>
-                  ) : (
+                  ) : program ? null : (
                     <div className="flex flex-col gap-2">
                       <span className="text-sm font-medium">Instructions</span>
                       <TextArea
@@ -1186,6 +1200,7 @@ export const BotDetail = ({
                         options={[
                           defaultProviderOption(ai),
                           ...providerOptionsFrom(providers),
+                          ...(hasBuiltin ? [] : [PROGRAM_SOURCE_OPTION]),
                         ]}
                       />
                       <span className="text-xs opacity-50">
@@ -1196,40 +1211,46 @@ export const BotDetail = ({
                       </span>
                     </div>
 
-                    <ModelPicker
-                      label="Model"
-                      models={modelOptions}
-                      value={model}
-                      onChange={setModel}
-                      first={[defaultChoice]}
-                    />
+                    {program ? (
+                      <ProgramPicker step={step} onChange={setStep} />
+                    ) : (
+                      <>
+                        <ModelPicker
+                          label="Model"
+                          models={modelOptions}
+                          value={model}
+                          onChange={setModel}
+                          first={[defaultChoice]}
+                        />
 
-                    <SelectInput
-                      label="Style"
-                      value={style}
-                      onChange={setStyle}
-                      options={[
-                        {
-                          value: "",
-                          label: jobStyle
-                            ? `Default · ${STYLE_LABELS[jobStyle]} (from Settings › AI)`
-                            : "Default (from Settings › AI)",
-                        },
-                        ...STYLE_OPTIONS,
-                      ]}
-                    />
-                    <span className="text-xs opacity-50">
-                      How much it thinks and writes. Brief thinks less and
-                      answers in a line or two — the cheapest.
-                    </span>
+                        <SelectInput
+                          label="Style"
+                          value={style}
+                          onChange={setStyle}
+                          options={[
+                            {
+                              value: "",
+                              label: jobStyle
+                                ? `Default · ${STYLE_LABELS[jobStyle]} (from Settings › AI)`
+                                : "Default (from Settings › AI)",
+                            },
+                            ...STYLE_OPTIONS,
+                          ]}
+                        />
+                        <span className="text-xs opacity-50">
+                          How much it thinks and writes. Brief thinks less and
+                          answers in a line or two — the cheapest.
+                        </span>
 
-                    <SelectInput
-                      label="Engine"
-                      value={engine}
-                      onChange={setEngine}
-                      options={ENGINE_OPTIONS}
-                      placeholder="Standard (default)"
-                    />
+                        <SelectInput
+                          label="Engine"
+                          value={engine}
+                          onChange={setEngine}
+                          options={ENGINE_OPTIONS}
+                          placeholder="Standard (default)"
+                        />
+                      </>
+                    )}
                   </div>
                 </>
               )}

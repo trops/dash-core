@@ -45,6 +45,12 @@ const {
 const { deletesOrSends } = require("../bots/riskyTools");
 const { cleanFrom, TASK_EXPIRES_MS } = require("../bots/mcpTasks");
 const { cleanBotChecks, checksError } = require("../bots/botChecks");
+const {
+  cleanStep,
+  stepText,
+  stepFieldSchema,
+  readStep,
+} = require("./botStepField");
 const { mergeBotSettings } = require("../bots/teamValues");
 
 const BUILTIN = ["none", "read-only", "all"];
@@ -180,6 +186,8 @@ const SETTING_ITEM = {
 
 // The fields create_bot and update_bot share.
 const BOT_FIELDS = {
+  // A program it runs instead of an AI (DASH-221).
+  step: stepFieldSchema(),
   settings: {
     type: "object",
     description:
@@ -757,6 +765,8 @@ function botView(bot, { workspaces, grant, paused }) {
     whilePaused: bot.whilePaused || "queue",
     publishes: Array.isArray(bot.publishes) ? bot.publishes : [],
     checks: cleanBotChecks(bot.checks),
+    // The program it runs instead of an AI (DASH-221), or null.
+    step: cleanStep(bot.step),
     // Its own settings (DASH-136), only when it has some.
     ...(Array.isArray(bot.settings) && bot.settings.length
       ? {
@@ -1015,6 +1025,10 @@ function readFields(
       };
     }
   }
+  // Its program (DASH-221): null makes it an AI bot again.
+  const step = readStep(args);
+  if (step.problem) problems.push(step.problem);
+  else if (step.field) fields.step = step.field;
   if (has("checks")) {
     const r = readChecks(args.checks, { members, selfId });
     if (r.problems.length) problems.push(...r.problems);
@@ -1793,6 +1807,9 @@ function describeChanges(
         break;
       case "team":
         line("Team", oneLine(teamName.from), oneLine(teamName.to));
+        break;
+      case "step":
+        line("Runs", stepText(cleanStep(bot.step)), stepText(next.step));
         break;
       case "checks": {
         // Fewer checks, or no longer waiting for the user, hold its work
@@ -2585,6 +2602,7 @@ function makeBotToolHandlers({
         ...pick("whilePaused"),
         ...pick("publishes"),
         ...pick("checks"),
+        ...pick("step"),
         ...pick("settings"),
       };
       // Only tools named in runWithoutAsking ever run without asking.
@@ -2743,6 +2761,7 @@ function makeBotToolHandlers({
         whilePaused: { whilePaused: bot.whilePaused || "queue" },
         publishes: { publishes: bot.publishes || [] },
         checks: { checks: cleanBotChecks(bot.checks) },
+        step: { step: cleanStep(bot.step) },
         settings: {
           settings: Array.isArray(bot.settings) ? bot.settings : [],
           settingValues: bot.settingValues || {},

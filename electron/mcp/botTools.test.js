@@ -1831,3 +1831,54 @@ describe("subscription actions (DASH-187)", () => {
     assert.equal(subs[1].action, "handOn");
   });
 });
+
+describe("a bot that runs a program (DASH-221)", () => {
+  it("update_bot sets and clears its program, says so in the summary, and list_bots shows it", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(
+      await handlers.update_bot({
+        bot: "b_writer",
+        step: { use: "repo-check", with: { root: "{workRoot}/_repos" } },
+      }),
+    );
+    assert.equal(b.status, "changed", JSON.stringify(b));
+    assert.deepEqual(state.saves[0].def, {
+      id: "b_writer",
+      step: { use: "repo-check", with: { root: "{workRoot}/_repos" } },
+    });
+    const listed = body(await handlers.list_bots({})).bots.find(
+      (x) => x.id === "b_writer",
+    );
+    assert.deepEqual(listed.step, {
+      use: "repo-check",
+      with: { root: "{workRoot}/_repos" },
+    });
+    const back = body(
+      await handlers.update_bot({ bot: "b_writer", step: null }),
+    );
+    assert.equal(back.status, "changed");
+    assert.deepEqual(state.saves[1].def, { id: "b_writer", step: null });
+  });
+
+  it("refuses an unknown program or setting in plain words", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(
+      await handlers.update_bot({
+        bot: "b_writer",
+        step: { use: "repo-check", with: { color: "red" } },
+      }),
+    );
+    assert.equal(b.status, "invalid");
+    assert.match(JSON.stringify(b), /Repo Check has no setting \\"color\\"/);
+    assert.equal(state.saves.length, 0);
+  });
+
+  it("the step field lists every program with what it's for", () => {
+    const { BOT_TOOLS } = require("./botTools");
+    const update = BOT_TOOLS.find((t) => t.name === "update_bot");
+    assert.match(
+      update.inputSchema.properties.step.description,
+      /repo-check \(Repo Check: Makes sure each repo can still be tested/,
+    );
+  });
+});

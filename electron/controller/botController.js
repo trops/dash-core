@@ -191,6 +191,8 @@ const {
 const { validateBotDefinition, withDefaults } = require("../bots/botSchema");
 const { answerShape, resultsShape } = require("../bots/answerShape");
 const { readHandoff, handOnPrompt } = require("../bots/botHandoff");
+const { runsProgram } = require("../bots/programBot");
+const { lastJsonObject } = require("../bots/answerJson");
 const { botUpdatePatch } = require("../bots/botUpdate");
 const { publishFingerprint } = require("../registry/fingerprint");
 const { remixOrigin, checkRemix, checkRemixAll } = require("../registry/remix");
@@ -1606,10 +1608,30 @@ const botController = {
       // bot before's handoff, not the raw event.
       prompt:
         this._handOnPrompt(bot, event, note) || composeEventPrompt(event, note),
+      // A program bot (DASH-221) gets the bot before's handoff as data.
+      ...(runsProgram(bot) ? { handedOn: this._handedOnData(event) } : {}),
       trigger: "event",
       cause: causeFromEvent(event),
       source: sourceFromEvent(bot, event),
     });
+  },
+
+  /**
+   * The bot before's handoff as data (DASH-221): its answer's last JSON
+   * object, and who it was. A program bot reads it instead of a prompt.
+   */
+  _handedOnData(event) {
+    try {
+      const c = (event && event.content) || {};
+      const from =
+        event && event.originBotId ? this._store.get(event.originBotId) : null;
+      return {
+        from: (from && from.name) || c.botName || null,
+        handoff: typeof c.output === "string" ? lastJsonObject(c.output) : null,
+      };
+    } catch (_e) {
+      return null;
+    }
   },
 
   /**
@@ -6837,6 +6859,8 @@ const botController = {
       trigger: opts.trigger,
       // What triggered an event run, for the run record (Bots view).
       source: opts.source || null,
+      // The bot before's handoff, for a program bot (DASH-221).
+      ...(opts.handedOn ? { handedOn: opts.handedOn } : {}),
       // The rows of its team's tables this job picked (DASH-84).
       ...(jobId && this._jobs.picksOf
         ? { teamPicks: this._jobs.picksOf(jobId) }
@@ -7361,6 +7385,25 @@ const botController = {
     // default model and style, and the limits on one run.
     const settings = this._store.getSettings();
     const ai = readAi(settings);
+    // A bot that runs a program (DASH-221): no model, no provider, no
+    // credentials; its own time limit still applies.
+    if (runsProgram(bot)) {
+      const limits = runLimitsFor(bot, ai, { paid: false });
+      return {
+        providerId: null,
+        engineId: "program",
+        model: null,
+        credentials: {},
+        maxTurns: limits.maxTurns,
+        maxMinutes: limits.minutes,
+        maxCostUsd: null,
+        instructions: "",
+        builtinTools: "none",
+        workingDir: this._botsRoot
+          ? path.join(this._botsRoot, bot.id, "files")
+          : undefined,
+      };
+    }
     // The bot's own provider, else Settings › AI's, else Claude Code (CLI).
     const followsDefault = !bot.provider;
     const { providerId, model, style, chosen } = this._modelPick(bot, settings);

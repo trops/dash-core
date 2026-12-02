@@ -770,6 +770,21 @@ class BotRunner {
       const ctx = {
         botId,
         prompt: opts.prompt,
+        // A bot that runs a program (DASH-221): the program and its settings
+        // (team values filled in), and the job it was handed as data.
+        ...(bot.step
+          ? {
+              step: bot.step,
+              handedOn: {
+                item: (opts.teamContext && opts.teamContext.item) || null,
+                workspace:
+                  (opts.teamContext && opts.teamContext.workspace) || null,
+                picks: opts.teamPicks || {},
+                handoff: (opts.handedOn && opts.handedOn.handoff) || null,
+                from: (opts.handedOn && opts.handedOn.from) || null,
+              },
+            }
+          : {}),
         model: profile.model,
         credentials: profile.credentials,
         adapterId: profile.adapterId,
