@@ -23,10 +23,13 @@ describe("a helper check in the checks window (DASH-160)", () => {
     );
   });
 
-  it("offers dash-check's ten factory helpers and two plan helpers", () => {
-    expect(FACTORY_HELPERS).toHaveLength(13);
+  it("offers dash-check's factory helpers and three plan helpers", () => {
+    expect(FACTORY_HELPERS).toHaveLength(14);
     expect(FACTORY_HELPERS.map((h) => h.value)).toContain(
       "git.validateLeavesTreeClean",
+    );
+    expect(FACTORY_HELPERS.map((h) => h.value)).toContain(
+      "tracker.sinceFiled",
     );
   });
 
