@@ -19,6 +19,7 @@ const { createContext } = require("@trops/dash-check");
 const os = require("os");
 const { runProgram, answerOf } = require("@trops/dash-check/programs");
 const { expandPaths } = require("../programBot");
+const { runEnv } = require("../runEnv");
 
 const STOPPED = "PROGRAM_STOPPED";
 
@@ -107,8 +108,12 @@ const programEngine = {
         return r ? r.text : null;
       }
     };
+    // Its commands find what the user's Terminal finds, as an AI bot's do
+    // (DASH-53): the login shell's PATH, without Dash's own variables.
+    // Dash started from the Dock has a bare PATH with no npm or nvm's node.
     const dcx = createContext(input, {
       cwd: ctx.workingDir || process.cwd(),
+      env: { ...runEnv(process.env), ...(ctx.env || {}) },
       tool,
     });
     let result = null;
