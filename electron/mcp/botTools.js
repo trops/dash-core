@@ -51,6 +51,7 @@ const {
   stepFieldSchema,
   readStep,
 } = require("./botStepField");
+const stepsField = require("./botStepsField"); // setup, teardown, always (DASH-221)
 const { mergeBotSettings } = require("../bots/teamValues");
 
 const BUILTIN = ["none", "read-only", "all"];
@@ -188,6 +189,7 @@ const SETTING_ITEM = {
 const BOT_FIELDS = {
   // A program it runs instead of an AI (DASH-221).
   step: stepFieldSchema(),
+  ...stepsField.stepsFieldSchemas(),
   settings: {
     type: "object",
     description:
@@ -767,6 +769,7 @@ function botView(bot, { workspaces, grant, paused }) {
     checks: cleanBotChecks(bot.checks),
     // The program it runs instead of an AI (DASH-221), or null.
     step: cleanStep(bot.step),
+    ...stepsField.stepListsOf(bot),
     // Its own settings (DASH-136), only when it has some.
     ...(Array.isArray(bot.settings) && bot.settings.length
       ? {
@@ -1029,6 +1032,7 @@ function readFields(
   const step = readStep(args);
   if (step.problem) problems.push(step.problem);
   else if (step.field) fields.step = step.field;
+  stepsField.readStepListsInto(args, problems, fields);
   if (has("checks")) {
     const r = readChecks(args.checks, { members, selfId });
     if (r.problems.length) problems.push(...r.problems);
@@ -1810,6 +1814,11 @@ function describeChanges(
         break;
       case "step":
         line("Runs", stepText(cleanStep(bot.step)), stepText(next.step));
+        break;
+      case "setup":
+      case "teardown":
+      case "always":
+        line(...stepsField.stepsChange(key, bot, next));
         break;
       case "checks": {
         // Fewer checks, or no longer waiting for the user, hold its work
@@ -2603,6 +2612,7 @@ function makeBotToolHandlers({
         ...pick("publishes"),
         ...pick("checks"),
         ...pick("step"),
+        ...stepsField.pickStepLists(pick),
         ...pick("settings"),
       };
       // Only tools named in runWithoutAsking ever run without asking.
@@ -2762,6 +2772,7 @@ function makeBotToolHandlers({
         publishes: { publishes: bot.publishes || [] },
         checks: { checks: cleanBotChecks(bot.checks) },
         step: { step: cleanStep(bot.step) },
+        ...stepsField.stepListFrags(bot),
         settings: {
           settings: Array.isArray(bot.settings) ? bot.settings : [],
           settingValues: bot.settingValues || {},

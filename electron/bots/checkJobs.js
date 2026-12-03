@@ -68,6 +68,10 @@ function createCheckJobs(deps) {
     // A bot's team uses handoffs (DASH-101): { handoff: true, tables }, or
     // null. Its checks flow starts with the built-in Handoff check.
     handoffFor = () => null,
+    // A bot's teardown (DASH-221): (bot, { goalId, output }) → a promise of
+    // { ok } or { ok: false, error }, or null when it has none. Its work
+    // goes on only once it's done; a failed one fails the work out.
+    beforeRelease = null,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
   } = deps;
@@ -84,6 +88,8 @@ function createCheckJobs(deps) {
   const held = new Map();
   // goalIds already let go (released or stopped), so a change twice is once.
   const settled = new Set();
+  // goalIds whose teardown is running (DASH-221).
+  const releasing = new Set();
   // goalId → [resolve] for waitFor.
   const waiters = new Map();
   // goalId → "needs-you" | "waiting": what the views were last told, so the
@@ -467,16 +473,56 @@ function createCheckJobs(deps) {
         });
         return;
       }
-      if (bot) {
-        publisher.release(bot, {
-          cause: entry.cause,
-          results: entry.results,
-          trigger: entry.trigger,
-          output: info.output,
-        });
+      const release = () => {
+        if (bot) {
+          publisher.release(bot, {
+            cause: entry.cause,
+            results: entry.results,
+            trigger: entry.trigger,
+            output: info.output,
+          });
+        }
+        settle(goal.id, info);
+        notify(botId, { goalId: goal.id, state: "passed" });
+      };
+      // Its teardown first (DASH-221), once: a change while it runs waits.
+      const tearing =
+        bot && typeof beforeRelease === "function" && !releasing.has(goal.id)
+          ? beforeRelease(bot, { goalId: goal.id, output: info.output })
+          : null;
+      if (releasing.has(goal.id)) return;
+      if (tearing && typeof tearing.then === "function") {
+        releasing.add(goal.id);
+        Promise.resolve(tearing)
+          .catch((e) => ({
+            ok: false,
+            error: `Teardown: ${(e && e.message) || e}`,
+          }))
+          .then((r) => {
+            releasing.delete(goal.id);
+            if (r && r.ok === false) {
+              const reason = String(r.error || "Its teardown failed");
+              publisher.fail(bot, {
+                cause: entry.cause,
+                trigger: entry.trigger,
+                error: reason,
+                input: entry.input || (goal && goal.body) || "",
+                picks: entry.picks || null,
+              });
+              settle(goal.id, { ...info, reason });
+              notify(botId, {
+                goalId: goal.id,
+                state: "stopped",
+                failed: true,
+                reason,
+              });
+              return;
+            }
+            release();
+          });
+        return;
       }
-      settle(goal.id, info);
-      notify(botId, { goalId: goal.id, state: "passed" });
+      release();
       return;
     }
     if (info.state === "stopped") {

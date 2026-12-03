@@ -63,6 +63,8 @@ const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const KEY_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 // {name} or {table.field} in a bot's text (other braces, like JSON, are
 // left alone).
+// A bot's fixed steps around its AI work (DASH-221, botSteps.js).
+const LIST_FIELDS = ["setup", "teardown", "always"];
 const USE_RE =
   /\{([A-Za-z][A-Za-z0-9_]{0,39})(?:\.([A-Za-z][A-Za-z0-9_]{0,39}))?\}/g;
 const MAX_SETTINGS = 30;
@@ -484,6 +486,10 @@ function usedParts(bot) {
     projects: bot.projects,
     checks: bot.checks,
     step: withProgramDefaults(bot.step),
+    // Its fixed steps (DASH-221).
+    setup: bot.setup,
+    teardown: bot.teardown,
+    always: bot.always,
     schedules: (bot.schedules || []).map((s) => s && s.prompt),
     notes: (bot.subscriptions || []).map((s) => s && s.note),
   };
@@ -587,6 +593,23 @@ function withTeamValues(
   // A program's settings ({workRoot}/_repos), like its checks (DASH-221).
   if (bot.step)
     out.step = fillDeep(withProgramDefaults(bot.step), text, used, tableNames);
+  // A bot's setup, teardown and always (DASH-221): its team's settings
+  // only. {item.…} and {workspace.…} fill in as each step runs, since its
+  // setup may be what names them (botSteps.js).
+  if (LIST_FIELDS.some((w) => Array.isArray(bot[w]))) {
+    const stepText = {};
+    for (const [k, v] of Object.entries(text)) {
+      if (!CONTEXT_NAMES.some((n) => k.startsWith(`${n}.`))) stepText[k] = v;
+    }
+    const stepTables = new Set(
+      [...tableNames].filter((n) => !CONTEXT_NAMES.includes(n)),
+    );
+    for (const w of LIST_FIELDS) {
+      if (Array.isArray(bot[w])) {
+        out[w] = fillDeep(bot[w], stepText, used, stepTables);
+      }
+    }
+  }
   if (Array.isArray(bot.schedules)) {
     out.schedules = bot.schedules.map((s) =>
       s && typeof s.prompt === "string"

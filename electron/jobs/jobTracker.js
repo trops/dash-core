@@ -751,6 +751,14 @@ function createJobTracker({
     if (problems && step.status === "failed") step.problems = problems;
     else delete step.problems;
     delete step.failed;
+    // Its setup found nothing to do (DASH-221): "Nothing to do", and why.
+    if (
+      record &&
+      typeof record.nothing === "string" &&
+      step.status === "done"
+    ) {
+      step.nothing = { reason: clip(record.nothing, MAX_SUMMARY) };
+    }
     settle(job);
     commit(job);
     return step;

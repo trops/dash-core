@@ -14,6 +14,7 @@
 
 const { checksError } = require("./botChecks");
 const { runsProgram, stepError } = require("./programBot");
+const { botStepsError } = require("./botSteps");
 const { normalizeBotSettings } = require("./teamValues");
 const { subscriptionActionError } = require("./triggerActions");
 
@@ -92,6 +93,11 @@ function withDefaults(def = {}) {
     // A program it runs instead of an AI (DASH-221): { use, with }; null →
     // it runs on a model.
     step: null,
+    // Fixed steps around its AI work (DASH-221, botSteps.js): before it,
+    // after its checks pass, and at every end of its job. null → none.
+    setup: null,
+    teardown: null,
+    always: null,
     whilePaused: "queue",
     workspaceId: null,
     session: null,
@@ -252,6 +258,9 @@ function validateBotDefinition(def) {
   // Its own checks (bot-checks PRD): { steps, onFail, maxTries, handsOn }.
   const checksErr = checksError(def.checks, def.id || null);
   if (checksErr) errors.push(checksErr);
+  // Its setup, teardown and always (DASH-221).
+  const stepsErr = botStepsError(def);
+  if (stepsErr) errors.push(stepsErr);
   return { valid: errors.length === 0, errors };
 }
 

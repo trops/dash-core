@@ -1882,3 +1882,45 @@ describe("a bot that runs a program (DASH-221)", () => {
     );
   });
 });
+
+describe("a bot's setup, teardown and always (DASH-221)", () => {
+  const setupSteps = [
+    {
+      name: "found",
+      tool: "Atlassian › searchJiraIssuesUsingJql",
+      args: { jql: "{ticketQuery}" },
+      ifEmpty: "end",
+    },
+  ];
+  it("update_bot sets and clears them, and list_bots shows them", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(
+      await handlers.update_bot({ bot: "b_writer", setup: setupSteps }),
+    );
+    assert.equal(b.status, "changed", JSON.stringify(b));
+    assert.deepEqual(state.saves[0].def, { id: "b_writer", setup: setupSteps });
+    assert.deepEqual(b.bot.setup, setupSteps);
+    const listed = body(await handlers.list_bots({})).bots.find(
+      (x) => x.id === "b_writer",
+    );
+    assert.equal(listed.teardown, null);
+    const back = body(
+      await handlers.update_bot({ bot: "b_writer", setup: [] }),
+    );
+    assert.equal(back.status, "changed");
+    assert.deepEqual(state.saves[1].def, { id: "b_writer", setup: null });
+  });
+
+  it("refuses a step that runs more than one command, in plain words", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(
+      await handlers.update_bot({
+        bot: "b_writer",
+        setup: [{ name: "install", run: "npm ci && npm test" }],
+      }),
+    );
+    assert.equal(b.status, "invalid");
+    assert.match(JSON.stringify(b), /more than one command/);
+    assert.equal(state.saves.length, 0);
+  });
+});

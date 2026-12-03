@@ -1,0 +1,379 @@
+/**
+ * botStepMethods.test.js — a bot's setup, teardown and always (DASH-221)
+ * as the controller runs them: its own providers only, its job's item and
+ * folder, its step's log, a self-test's skips, and once per job try.
+ */
+"use strict";
+
+const { describe, it, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { __setLoginLookupForTest } = require("../bots/runEnv");
+const {
+  setupThenRun,
+  teardownAfter,
+  alwaysAtEnd,
+} = require("./botStepMethods");
+
+before(() => __setLoginLookupForTest(() => process.env.PATH || ""));
+after(() => __setLoginLookupForTest(null));
+
+const node = JSON.stringify(process.execPath);
+
+function fakeCtl({ bot, job = {}, answers = {} }) {
+  const calls = [];
+  const logs = [];
+  const skipped = [];
+  const state = { id: "job1", try: 1, steps: [], ...job };
+  const ctl = {
+    _store: { get: (id) => (id === bot.id ? bot : null) },
+    resolvedBot: (id) => (id === bot.id ? bot : null),
+    _resolveTools: async () => ({ gitToken: null }),
+    _runContext: () => ({
+      item: state.item || null,
+      workspace: state.workspace || null,
+    }),
+    _jobs: {
+      get: () => state,
+      noteSkipped: (_id, n) => skipped.push(n),
+      setItem: (_id, item) => (state.item = { ...(state.item || {}), ...item }),
+      setWorkspace: (_id, ws) => (state.workspace = ws),
+    },
+    _callTool: async (provider, tool, args) => {
+      calls.push({ provider, tool, args });
+      const a = answers[tool];
+      return typeof a === "function" ? a(args) : a || { text: "{}" };
+    },
+    _stepCheckLog: (_where, c) => ({
+      start: () => logs.push({ type: "start", name: c.name }),
+      output: () => {},
+      end: (r) => logs.push({ type: "end", name: c.name, ...r }),
+    }),
+  };
+  return { ctl, calls, logs, skipped, state };
+}
+
+const ticketAnswers = {
+  searchJiraIssuesUsingJql: {
+    text: JSON.stringify({
+      issues: [
+        {
+          key: "DASH-234",
+          fields: { summary: "formatBytes(1024) shows 1024 B" },
+        },
+      ],
+    }),
+  },
+};
+
+describe("setup before the AI", () => {
+  it("runs its steps, names the job's item, and tells the AI what it found", async () => {
+    const bot = {
+      id: "triage",
+      name: "Triage",
+      mcpServers: ["Atlassian"],
+      setup: [
+        {
+          name: "found",
+          tool: "Atlassian › searchJiraIssuesUsingJql",
+          args: { jql: "project = DASH" },
+          ifEmpty: "end",
+          sets: {
+            item: {
+              id: "{setup.found.issues.0.key}",
+              title: "{setup.found.issues.0.fields.summary}",
+            },
+          },
+        },
+        {
+          name: "start",
+          tool: "Atlassian › transitionJiraIssue",
+          args: { issueIdOrKey: "{item.id}", transitionName: "In Progress" },
+        },
+      ],
+    };
+    const { ctl, calls, logs, state } = fakeCtl({
+      bot,
+      answers: ticketAnswers,
+    });
+    let ranWith = null;
+    const out = await setupThenRun(ctl, {
+      botId: "triage",
+      jobId: "job1",
+      where: { jobId: "job1", stepId: "s1" },
+      runOpts: { prompt: "Plan the ticket" },
+      selfTest: false,
+      run: async (o) => {
+        ranWith = o;
+        return { status: "completed", output: "planned" };
+      },
+    });
+    assert.equal(out.output, "planned");
+    assert.equal(state.item.id, "DASH-234");
+    assert.equal(calls[1].args.issueIdOrKey, "DASH-234");
+    assert.match(
+      ranWith.prompt,
+      /^Plan the ticket\n\n## What your setup found/,
+    );
+    assert.match(ranWith.prompt, /"key": "DASH-234"/);
+    assert.deepEqual(
+      logs.map((l) => l.type),
+      ["start", "end", "start", "end"],
+    );
+    assert.match(
+      logs[0].name,
+      /^Setup › found: Atlassian › searchJiraIssuesUsingJql$/,
+    );
+  });
+
+  it("ends the job quietly with nothing to do, and the AI never runs", async () => {
+    const bot = {
+      id: "triage",
+      name: "Triage",
+      mcpServers: ["Atlassian"],
+      setup: [
+        {
+          name: "found",
+          tool: "Atlassian › searchJiraIssuesUsingJql",
+          ifEmpty: "end",
+        },
+      ],
+    };
+    const { ctl } = fakeCtl({
+      bot,
+      answers: { searchJiraIssuesUsingJql: { text: '{"issues":[]}' } },
+    });
+    let ran = false;
+    const out = await setupThenRun(ctl, {
+      botId: "triage",
+      jobId: "job1",
+      runOpts: { prompt: "" },
+      run: async () => {
+        ran = true;
+      },
+    });
+    assert.equal(ran, false);
+    assert.equal(out.setupEnded, true);
+    assert.equal(out.status, "completed");
+    assert.match(out.nothing, /Nothing to do: found found nothing/);
+  });
+
+  it("fails the run, naming the step and its error, when a command fails", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      setup: [
+        {
+          name: "install",
+          run: `${node} -e "process.stderr.write('lockfile is missing'); process.exit(3)"`,
+        },
+      ],
+    };
+    const { ctl } = fakeCtl({ bot });
+    let ran = false;
+    const out = await setupThenRun(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      runOpts: { prompt: "" },
+      run: async () => {
+        ran = true;
+      },
+    });
+    assert.equal(ran, false);
+    assert.equal(out.status, "failed");
+    assert.match(
+      out.error,
+      /Setup › install: .* failed \(exit 3\):\nlockfile is missing/,
+    );
+  });
+
+  it("says a missing command is the computer's problem (exit 127)", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      setup: [{ name: "install", run: "no-such-tool-dash221 install" }],
+    };
+    const { ctl } = fakeCtl({ bot });
+    const out = await setupThenRun(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      runOpts: { prompt: "" },
+      run: async () => ({}),
+    });
+    assert.equal(out.status, "failed");
+    assert.equal(out.environment, true);
+    assert.match(out.error, /isn't installed or isn't on the PATH/);
+  });
+
+  it("calls only the bot's own providers", async () => {
+    const bot = {
+      id: "triage",
+      name: "Triage",
+      mcpServers: ["Atlassian"],
+      setup: [{ name: "x", tool: "Someone Else's GitHub › get_me" }],
+    };
+    const { ctl, calls } = fakeCtl({ bot });
+    const out = await setupThenRun(ctl, {
+      botId: "triage",
+      jobId: "job1",
+      runOpts: { prompt: "" },
+      run: async () => ({}),
+    });
+    assert.equal(calls.length, 0);
+    assert.equal(out.status, "failed");
+    assert.match(out.error, /isn't one of Triage's providers/);
+  });
+});
+
+describe("a self-test", () => {
+  it("skips outward tools and commands, says so, and still reads", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      mcpServers: ["GitHub", "Atlassian"],
+      teardown: [
+        { name: "push", run: "git push -u origin fix/x" },
+        {
+          name: "pr",
+          tool: "GitHub › create_pull_request",
+          args: { title: "x" },
+        },
+        {
+          name: "read",
+          tool: "Atlassian › getJiraIssue",
+          args: { issueIdOrKey: "DASH-1" },
+        },
+      ],
+    };
+    const { ctl, calls, skipped, logs } = fakeCtl({ bot });
+    const r = await teardownAfter(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      where: { jobId: "job1", stepId: "s1" },
+      answer: "",
+      selfTest: true,
+    });
+    assert.equal(r.ok, true);
+    assert.deepEqual(
+      calls.map((c) => c.tool),
+      ["getJiraIssue"],
+    );
+    assert.equal(skipped.length, 2);
+    const ends = logs.filter((l) => l.type === "end");
+    assert.match(ends[0].reason, /^Skipped: Skipped in a test/);
+    assert.match(ends[1].reason, /^Skipped: Skipped in a test/);
+  });
+});
+
+describe("teardown after the work passed", () => {
+  it("uses the bot's handoff and what its setup found", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      mcpServers: ["GitHub", "Atlassian"],
+      setup: [{ name: "found", tool: "Atlassian › searchJiraIssuesUsingJql" }],
+      teardown: [
+        {
+          name: "pr",
+          tool: "GitHub › create_pull_request",
+          args: {
+            title: "{setup.found.issues.0.key}: fix",
+            body: "{answer.prBody}",
+          },
+        },
+      ],
+    };
+    const { ctl, calls } = fakeCtl({ bot, answers: ticketAnswers });
+    await setupThenRun(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      runOpts: { prompt: "" },
+      run: async () => ({ status: "completed" }),
+    });
+    const r = await teardownAfter(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      answer: 'Done.\n```json\n{"prBody":"Fixes the 1024 edge"}\n```',
+      selfTest: false,
+    });
+    assert.equal(r.ok, true);
+    const pr = calls.find((c) => c.tool === "create_pull_request");
+    assert.deepEqual(pr.args, {
+      title: "DASH-234: fix",
+      body: "Fixes the 1024 edge",
+    });
+  });
+
+  it("fails with the step's name and the provider's error", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      mcpServers: ["GitHub"],
+      teardown: [{ name: "merge", tool: "GitHub › merge_pull_request" }],
+    };
+    const { ctl } = fakeCtl({
+      bot,
+      answers: {
+        merge_pull_request: {
+          text: "Pull Request is not mergeable",
+          isError: true,
+        },
+      },
+    });
+    const r = await teardownAfter(ctl, {
+      botId: "coder",
+      jobId: "job1",
+      answer: "",
+    });
+    assert.equal(r.ok, false);
+    assert.match(
+      r.error,
+      /^Teardown › merge: GitHub › merge_pull_request failed: Pull Request is not mergeable/,
+    );
+  });
+});
+
+describe("always, once a job ended", () => {
+  it("runs each bot's always once per try, told how the job ended", async () => {
+    const bot = {
+      id: "coder",
+      name: "Coder",
+      mcpServers: ["Atlassian"],
+      always: [
+        {
+          name: "comment",
+          tool: "Atlassian › addOrEditJiraIssueComment",
+          args: { issueIdOrKey: "DASH-234", commentBody: "{job.summary}" },
+        },
+      ],
+    };
+    const { ctl, calls } = fakeCtl({ bot });
+    const job = {
+      id: "job1",
+      try: 1,
+      status: "failed",
+      steps: [
+        {
+          id: "s1",
+          botId: "coder",
+          botName: "Coder",
+          status: "failed",
+          failed: "Teardown › merge: not mergeable",
+        },
+      ],
+    };
+    assert.equal(
+      alwaysAtEnd(ctl, { ...job, status: "running" }),
+      null,
+      "not while it runs",
+    );
+    await alwaysAtEnd(ctl, job);
+    assert.equal(alwaysAtEnd(ctl, job), null, "once per try");
+    assert.equal(calls.length, 1);
+    assert.equal(
+      calls[0].args.commentBody,
+      "Coder failed: Teardown › merge: not mergeable",
+    );
+    await alwaysAtEnd(ctl, { ...job, try: 2 });
+    assert.equal(calls.length, 2, "again for the next try");
+  });
+});

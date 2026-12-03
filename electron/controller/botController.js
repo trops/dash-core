@@ -372,12 +372,9 @@ const {
 } = require("../bots/toolSources");
 const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 // A team's repo copies, kept up to date before its jobs (DASH-204).
-const {
-  repoCopyPlan,
-  updateRepoCopy,
-  copyText,
-} = require("../jobs/repoCopies");
+const { repoCopiesBefore } = require("./repoCopyMethods");
 
+const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -806,6 +803,9 @@ const botController = {
       getRuns: (id) => this._store.getRuns(id),
       // Its team uses the standard handoff (DASH-101): its checks start
       // with the built-in Handoff check.
+      // Its teardown, after its checks pass (DASH-221).
+      beforeRelease: (bot, info) =>
+        stepMethods.beforeRelease(this, bot, info, stepOfGoal),
       handoffFor: (bot) =>
         bot && this.usesHandoffs(bot.workspaceId)
           ? { handoff: true, tables: this._tableKeys(bot.workspaceId) }
@@ -880,6 +880,8 @@ const botController = {
         // An ended job leaves no check open (an approval it was waiting
         // on): nothing may say it needs you after it ends.
         this._closeEndedJobChecks(job);
+        // Its bots' always steps, once it ended (DASH-221).
+        stepMethods.alwaysAtEnd(this, job);
         this._broadcast(BOT_JOBS_CHANGED, {
           jobId: job.id,
           workspaceId: job.workspaceId,
@@ -6940,6 +6942,7 @@ const botController = {
     };
     // Reused (DASH-185): its earlier work, checked again, goes on as this
     // run's answer; a check that fails runs it for real.
+    // Its setup first, once per job try (DASH-221; a retry has no step).
     const p =
       reuse && reuse.reuse
         ? this._reuseOrRun(botId, bot, {
@@ -6949,7 +6952,15 @@ const botController = {
             runOpts,
             selfTest,
           })
-        : this._runner.run(botId, runOpts);
+        : !alreadyRunning && jobStep && stepMethods.hasSteps(bot, "setup")
+          ? stepMethods.setupThenRun(this, {
+              botId,
+              jobId,
+              where: logStep,
+              runOpts,
+              selfTest,
+            })
+          : this._runner.run(botId, runOpts);
     if (selfTest && p && typeof p.finally === "function") {
       p.finally(() => {
         if (this._selfTestRuns && this._selfTestRuns.get(botId) === jobId) {
@@ -6969,62 +6980,75 @@ const botController = {
       activeEntry = { jobId, promise: Promise.resolve(p) };
       this._runsInProgress.set(botId, activeEntry);
     }
+    const handle = (record) => {
+      const reusedRun = !!(record && record.reused);
+      logToStep(
+        this,
+        logStep,
+        reusedRun
+          ? {
+              type: "reuse",
+              who: bot.name || botId,
+              text: reusedLine(record.reused),
+            }
+          : endEventOf(record, bot.name || botId),
+      );
+      // The run names the step log it's in (DASH-168): its Activity row
+      // opens the whole log.
+      if (logStep && record && record.startedAt && !record.test) {
+        try {
+          this._store.patchRun(botId, record.startedAt, {
+            log: { jobId: logStep.jobId, stepId: logStep.stepId },
+          });
+        } catch (_e) {
+          // The run still shows, without its log.
+        }
+      }
+      // Its setup found nothing to do (DASH-221): the job ends quietly.
+      if (record && record.setupEnded) return endJobStep(record);
+      // A bot with checks: its work is held as a job until they pass
+      // (bot-checks PRD). Otherwise completed / failed → the bus
+      // (skipped runs publish nothing).
+      let held = false;
+      // Reused work already passed its checks again: it goes straight on.
+      if (!alreadyRunning && !reusedRun) {
+        try {
+          held = this._checkJobs.afterRun({ botId, opts, record, jobId });
+        } catch (_e) {
+          held = false;
+        }
+      }
+      if (!alreadyRunning && !held) {
+        this._events.endRun(this._store.get(botId), record);
+      }
+      endJobStep(
+        record,
+        held && record && record.checks && record.checks.goalId
+          ? { goalId: record.checks.goalId }
+          : null,
+      );
+      // The commit its work passed at (DASH-185): a rerun reuses its
+      // reviewer's verdict only while the work is still there.
+      if (!held && jobStep && record && record.status === "completed") {
+        this._noteHead(jobId, jobStep.id);
+      }
+      if (reusedRun) return;
+      // A failed run notifies (US-018 AC5).
+      this._sendNotice(failureNotice(this._store.get(botId), record));
+      // What went wrong goes in Issues; a clean run resolves the bot's.
+      this._recordRunIssues(this._store.get(botId), record);
+    };
     Promise.resolve(p)
       .then((record) => {
-        const reusedRun = !!(record && record.reused);
-        logToStep(
-          this,
-          logStep,
-          reusedRun
-            ? {
-                type: "reuse",
-                who: bot.name || botId,
-                text: reusedLine(record.reused),
-              }
-            : endEventOf(record, bot.name || botId),
-        );
-        // The run names the step log it's in (DASH-168): its Activity row
-        // opens the whole log.
-        if (logStep && record && record.startedAt && !record.test) {
-          try {
-            this._store.patchRun(botId, record.startedAt, {
-              log: { jobId: logStep.jobId, stepId: logStep.stepId },
-            });
-          } catch (_e) {
-            // The run still shows, without its log.
-          }
-        }
-        // A bot with checks: its work is held as a job until they pass
-        // (bot-checks PRD). Otherwise completed / failed → the bus
-        // (skipped runs publish nothing).
-        let held = false;
-        // Reused work already passed its checks again: it goes straight on.
-        if (!alreadyRunning && !reusedRun) {
-          try {
-            held = this._checkJobs.afterRun({ botId, opts, record, jobId });
-          } catch (_e) {
-            held = false;
-          }
-        }
-        if (!alreadyRunning && !held) {
-          this._events.endRun(this._store.get(botId), record);
-        }
-        endJobStep(
-          record,
-          held && record && record.checks && record.checks.goalId
-            ? { goalId: record.checks.goalId }
-            : null,
-        );
-        // The commit its work passed at (DASH-185): a rerun reuses its
-        // reviewer's verdict only while the work is still there.
-        if (!held && jobStep && record && record.status === "completed") {
-          this._noteHead(jobId, jobStep.id);
-        }
-        if (reusedRun) return;
-        // A failed run notifies (US-018 AC5).
-        this._sendNotice(failureNotice(this._store.get(botId), record));
-        // What went wrong goes in Issues; a clean run resolves the bot's.
-        this._recordRunIssues(this._store.get(botId), record);
+        // Its teardown first, when no checks hold its work (DASH-221).
+        const torn = stepMethods.afterWork(this, record, {
+          botId,
+          opts,
+          jobId,
+          where: logStep,
+          selfTest,
+        });
+        return torn ? torn.then(handle) : handle(record);
       })
       .catch((e) => {
         logToStep(
@@ -9679,63 +9703,9 @@ const botController = {
     }
   },
 
-  /**
-   * Bring the team's repo copies up to date before a job's first bot
-   * (DASH-204, repoCopies.js): a promise that resolves when every row is
-   * done or failed (each one noted on the job), or null when there's
-   * nothing to do — the team keeps no copies, or this try already has.
-   */
+  /** Its repo copies updated before a job's first bot (DASH-204). */
   _repoCopiesBefore(jobId, bot) {
-    if (!this._jobs || !this._jobs.noteRepoCopy || !bot) return null;
-    const job = this._jobs.get(jobId);
-    if (!job || job.repoCopies || (job.steps || []).length) return null;
-    if (job.workspaceId == null) return null;
-    let plan = null;
-    try {
-      plan = repoCopyPlan(this._store.getTeamSettings(job.workspaceId), {
-        home: require("os").homedir(),
-      });
-    } catch (_e) {
-      plan = null;
-    }
-    if (!plan || !plan.rows.length) return null;
-    for (const row of plan.rows) {
-      this._jobs.noteRepoCopy(jobId, {
-        key: row.key,
-        state: "running",
-        text: `Updating the repo copy ${row.key}`,
-      });
-    }
-    const exec = this._repoCopyExec || undefined;
-    return (async () => {
-      // Signed in as the job's bot, else any bot on its team (DASH-66).
-      let token = null;
-      const team = this._store
-        .list()
-        .filter((b) => isOnTeam(b, job.workspaceId) && b.id !== bot.id);
-      for (const b of [bot, ...team]) {
-        token = await this._gitTokenFor(b).catch(() => null);
-        if (token) break;
-      }
-      const env = { ...process.env, ...gitSignInEnv(token, process.env) };
-      await Promise.all(
-        plan.rows.map(async (row) => {
-          const result = await updateRepoCopy(row, { exec, env, token });
-          this._jobs.noteRepoCopy(jobId, {
-            key: row.key,
-            state: result.ok ? "done" : "failed",
-            text: copyText(result),
-          });
-          if (!result.ok) {
-            console.warn(`[jobs] ${jobId}: ${copyText(result)}`);
-          }
-        }),
-      );
-    })().catch((e) => {
-      console.warn(
-        `[jobs] ${jobId}: the repo copies couldn't be updated: ${(e && e.message) || e}`,
-      );
-    });
+    return repoCopiesBefore(this, jobId, bot);
   },
 
   /** The token of the bot's GitHub provider, or null (DASH-55). Never logged. */
