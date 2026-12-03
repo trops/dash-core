@@ -266,7 +266,26 @@ async function setupThenRun(
       ? `${runOpts.prompt}\n\n${found}`
       : found
     : runOpts.prompt;
-  return run({ ...runOpts, prompt });
+  // Setup may have named the job's item or workspace (sets): the run
+  // reads the job as it is now, not as it was before setup.
+  const now =
+    jobId && ctl._jobs && typeof ctl._jobs.contextOf === "function"
+      ? ctl._jobs.contextOf(jobId)
+      : null;
+  const before = runOpts.teamContext || null;
+  const teamContext =
+    now || before
+      ? {
+          item: (now && now.item) || (before && before.item) || null,
+          workspace:
+            (now && now.workspace) || (before && before.workspace) || null,
+        }
+      : undefined;
+  return run({
+    ...runOpts,
+    prompt,
+    ...(teamContext ? { teamContext } : {}),
+  });
 }
 
 /**

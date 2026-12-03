@@ -19,7 +19,7 @@
  *     when: "{mergeWhenGreen}",             // skipped unless true ("!" negates)
  *     ifEmpty: "end" | "fail",              // an empty result ends the job
  *                                           // quietly, or fails it
- *     ifExists: "reuse",                    // "already exists" counts as done
+ *     ifExists: "reuse",                    // "already exists" (or git's "already used by worktree") counts as done
  *     sets: { item: {…}, workspace: {…} },  // names the job's item / folder
  *     timeoutSec: 600 }                     // a command's limit
  *
@@ -148,7 +148,8 @@ function stepsError(list, which) {
       if (typeof s.run !== "string" || !s.run.trim()) {
         return `${label} step "${name}": run must be a command`;
       }
-      if (partsOf(s.run).length > 1) {
+      // A value's filter ({item.title|slug}) isn't a pipe.
+      if (partsOf(s.run.replace(VALUE_RE, "X")).length > 1) {
         return `${label} step "${name}" runs more than one command (&&, ;, |). Make each its own step`;
       }
     }
@@ -258,8 +259,9 @@ function lookup(scope, root, path) {
  * { value, missing: string[] } — the placeholders that had no value (left
  * as they were).
  */
-function fillValues(value, scope) {
+function fillValues(value, scope, opts = {}) {
   const missing = [];
+  const quote = typeof opts.quote === "function" ? opts.quote : null;
   const one = (s) => {
     if (typeof s !== "string" || s.indexOf("{") === -1) return s;
     VALUE_RE.lastIndex = 0;
@@ -272,7 +274,8 @@ function fillValues(value, scope) {
         missing.push(whole[0]);
         return s;
       }
-      return applyFilter(got.value, whole[3]);
+      const v = applyFilter(got.value, whole[3]);
+      return quote ? quote(asText(v)) : v;
     }
     VALUE_RE.lastIndex = 0;
     return s.replace(VALUE_RE, (m, root, rest, filter) => {
@@ -282,7 +285,8 @@ function fillValues(value, scope) {
         missing.push(m);
         return m;
       }
-      return asText(applyFilter(got.value, filter));
+      const t = asText(applyFilter(got.value, filter));
+      return quote ? quote(t) : t;
     });
   };
   const deep = (v) => {
@@ -296,6 +300,17 @@ function fillValues(value, scope) {
     return v;
   };
   return { value: deep(value), missing };
+}
+
+/** What "it's already there" says: a provider's, and git's for a worktree or branch. */
+const ALREADY_RE =
+  /already exists|is already used by worktree|is already checked out at/i;
+
+/** A value as one shell word: bare when it's plainly safe, else quoted. */
+function shellQuote(text) {
+  const t = String(text);
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(t)) return t;
+  return `'${t.replace(/'/g, "'\\''")}'`;
 }
 
 /** Whether a filled `when` lets its step run. */
@@ -315,10 +330,22 @@ function whenTrue(when) {
   return negate ? falsy : !falsy;
 }
 
+/** The lists in an object, and in its objects down to `depth` levels. */
+function listsIn(obj, depth) {
+  const out = [];
+  for (const val of Object.values(obj)) {
+    if (Array.isArray(val)) out.push(val);
+    else if (isObj(val) && depth > 1) out.push(...listsIn(val, depth - 1));
+  }
+  return out;
+}
+
 /**
  * Whether a result is "nothing": no value, empty text, an empty list, an
  * empty object, or an object whose lists are all empty (a search that
- * found nothing: { issues: [], total: 0 }).
+ * found nothing: { issues: [], total: 0 }) — counting lists inside its
+ * objects too, since providers wrap their answers
+ * ({ data: { issues: [], isLast: true } } from Atlassian's MCP).
  */
 function isEmptyResult(v) {
   if (v === null || v === undefined) return true;
@@ -333,9 +360,8 @@ function isEmptyResult(v) {
   }
   if (Array.isArray(v)) return v.length === 0;
   if (isObj(v)) {
-    const vals = Object.values(v);
-    if (!vals.length) return true;
-    const lists = vals.filter(Array.isArray);
+    if (!Object.keys(v).length) return true;
+    const lists = listsIn(v, 3);
     return lists.length > 0 && lists.every((l) => l.length === 0);
   }
   return false;
@@ -436,9 +462,16 @@ async function runSteps(steps, deps) {
       }
     }
     const filled = fillValues(
-      { args: s.args || {}, run: s.run, in: s.in, check: s.check },
+      { args: s.args || {}, in: s.in, check: s.check },
       scope,
     );
+    // A command's values are quoted for the shell: a ticket's title is
+    // text, never more of the command.
+    if (s.run) {
+      const run = fillValues(s.run, scope, { quote: shellQuote });
+      filled.value.run = run.value;
+      filled.missing.push(...run.missing);
+    }
     if (filled.missing.length) {
       const reason = `${label}: ${filled.missing.join(", ")} ${filled.missing.length === 1 ? "has" : "have"} no value`;
       log({ type: "start", which, step: s.name, label, what: what(s) });
@@ -459,7 +492,7 @@ async function runSteps(steps, deps) {
           note = str(r.text) || "Skipped in a test";
         } else if (r.isError || r.refused) {
           const text = str(r.text) || "the tool failed";
-          if (s.ifExists === "reuse" && /already exists/i.test(text)) {
+          if (s.ifExists === "reuse" && ALREADY_RE.test(text)) {
             note = "It already existed: reused";
           } else {
             const reason = `${label}: ${t.provider} › ${t.tool} failed: ${text.slice(0, 600)}`;
@@ -479,6 +512,14 @@ async function runSteps(steps, deps) {
         if (r.skipped) {
           skipped = true;
           note = str(r.note) || "Skipped in a test";
+        } else if (
+          r.code !== 0 &&
+          s.ifExists === "reuse" &&
+          !r.timedOut &&
+          ALREADY_RE.test(`${str(r.stdout)}\n${str(r.stderr)}`)
+        ) {
+          // It was there from an earlier try: reuse it (a rerun).
+          note = "It already existed: reused";
         } else if (r.code !== 0) {
           const out = tail(`${str(r.stdout)}\n${str(r.stderr)}`);
           const environment = r.code === 127;
@@ -569,6 +610,7 @@ function setupPromptSection(values) {
 }
 
 module.exports = {
+  shellQuote,
   LISTS,
   MAX_STEPS,
   cleanStep,
