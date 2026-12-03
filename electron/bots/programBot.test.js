@@ -24,6 +24,7 @@ const {
 } = require("./programBot");
 const { withTeamValues } = require("./teamValues");
 const { classifyError } = require("./retryPolicy");
+const { __setLoginLookupForTest } = require("./runEnv");
 
 const EXPLAINED = {
   label: "Echo",
@@ -365,5 +366,46 @@ describe("a program's defaults and folders (the Repo Check bot left at its defau
         step: { use: "repo-check", with: {} },
       }).includes("workRoot"),
     );
+  });
+});
+
+describe("a program's commands find the user's tools", () => {
+  registerProgram(
+    defineProgram({
+      ...EXPLAINED,
+      id: "test-path",
+      params: {},
+      async run(ctx) {
+        return {
+          summary: "Path",
+          handoff: { path: ctx.env.PATH, esbuild: ctx.env.ESBUILD_BINARY_PATH },
+        };
+      },
+    }),
+  );
+
+  it("runs with the login shell's PATH, without Dash's own variables (Dash from the Dock has no npm)", async () => {
+    __setLoginLookupForTest(() => "/Users/me/.nvm/versions/node/v20/bin");
+    const saved = process.env.ESBUILD_BINARY_PATH;
+    process.env.ESBUILD_BINARY_PATH = "/Applications/Dash.app/esbuild";
+    try {
+      const events = await drain(
+        programEngine.run({ step: { use: "test-path" }, handedOn: {} }),
+      );
+      const text = events
+        .filter((e) => e.type === "text")
+        .map((e) => e.text)
+        .join("");
+      const handoff = JSON.parse(text.match(/```json\n([\s\S]*?)\n```/)[1]);
+      assert.ok(
+        handoff.path.startsWith("/Users/me/.nvm/versions/node/v20/bin:"),
+        handoff.path,
+      );
+      assert.equal(handoff.esbuild, undefined);
+    } finally {
+      __setLoginLookupForTest(null);
+      if (saved === undefined) delete process.env.ESBUILD_BINARY_PATH;
+      else process.env.ESBUILD_BINARY_PATH = saved;
+    }
   });
 });
