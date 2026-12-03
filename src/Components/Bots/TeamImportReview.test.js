@@ -1,7 +1,12 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import { TeamImportReview, wiringText } from "./TeamImportReview";
+import {
+  TeamImportReview,
+  wiringText,
+  stepLines,
+  policyText,
+} from "./TeamImportReview";
 
 const member = (role, name, extra = {}) => ({
   role,
@@ -159,7 +164,7 @@ describe("TeamImportReview (TEAM-007 slice 1)", () => {
     const inbox = screen.getByTestId("team-member-Inbox");
     expect(
       within(inbox).getByText(
-        "Asks before external actions (the file said: Allow without prompting)",
+        "Asks before external actions. The file said \"Allow without prompting\", but a shared file can't switch prompts off: change it in the bot's settings once you trust it.",
       ),
     ).toBeInTheDocument();
     const agenda = screen.getByTestId("team-member-Agenda");
@@ -310,5 +315,76 @@ describe("TeamImportReview — picking bots (TEAM-007 slice 3b)", () => {
     expect(screen.getByText("Install bot: Daily Brief")).toBeInTheDocument();
     expect(screen.getByText("Install bot")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
+// DASH-244: the review says why imported bots ask first, that shell
+// permissions don't come with a file, and what each bot's steps do.
+describe("what an import won't carry, said on the review", () => {
+  it("explains why a bot asks first though the file said otherwise", () => {
+    expect(policyText("ask")).toBe("Asks before external actions");
+    expect(policyText("unattended")).toMatch(
+      /^Asks before external actions\. The file said ".*", but a shared file can't switch prompts off: change it in the bot's settings once you trust it\.$/,
+    );
+  });
+
+  it("puts each step in words, commands as they are", () => {
+    expect(
+      stepLines({
+        setup: [
+          {
+            name: "found",
+            tool: "@atlassian-official-mcp-v2 › searchJiraIssuesUsingJql",
+          },
+        ],
+        teardown: [
+          { name: "push", run: "git push -u origin {workspace.branch}" },
+          { name: "pr", tool: "@github › create_pull_request" },
+        ],
+      }),
+    ).toEqual([
+      {
+        text: "Setup › found: calls searchJiraIssuesUsingJql on your atlassian-official-mcp-v2 provider",
+      },
+      {
+        text: "Teardown › push: runs",
+        command: "git push -u origin {workspace.branch}",
+      },
+      {
+        text: "Teardown › pr: calls create_pull_request on your github provider",
+      },
+    ]);
+  });
+
+  it("shows a bot's steps and its shell note; a program bot says what it runs", () => {
+    const p = JSON.parse(JSON.stringify(preview));
+    p.manifest.members[2].embedded.teardown = [
+      { name: "push", run: "git push" },
+    ];
+    p.manifest.members.push(
+      member("repo-check", "Repo Check", {
+        instructions: "",
+        step: { use: "repo-check" },
+        builtinTools: "none",
+      }),
+    );
+    p.plan.members.push({
+      role: "repo-check",
+      fileApprovalPolicy: "ask",
+      needs: [],
+    });
+    render(
+      <TeamImportReview preview={p} onInstall={() => {}} onCancel={() => {}} />,
+    );
+    const steps = screen.getByTestId("team-member-steps-writer");
+    expect(steps).toHaveTextContent("Teardown › push: runs git push");
+    expect(steps).toHaveTextContent("Commands install switched off");
+    expect(screen.getByTestId("team-member-shell-writer")).toHaveTextContent(
+      "don't come with a file",
+    );
+    expect(screen.queryByTestId("team-member-shell-repo-check")).toBeNull();
+    expect(screen.getByTestId("team-member-Repo Check")).toHaveTextContent(
+      'Runs the program "repo-check" (no AI)',
+    );
   });
 });

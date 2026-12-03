@@ -3,6 +3,7 @@ import { Switch, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { offCommandsLine } from "../../utils/offCommands";
 import { MoreDetail } from "./MoreDetail";
+import { TeamMcpBots } from "./TeamMcpBots";
 
 /**
  * TeamJobSettings — "How jobs run" on a team's page (DASH-120): its "One
@@ -90,7 +91,7 @@ export function setupView(res) {
 export const HANDOFF_TITLE =
   "Bots pass work in a standard format (recommended)";
 
-export const TeamJobSettings = ({ workspaceId }) => {
+export const TeamJobSettings = ({ workspaceId, onOpenMcpSettings = null }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
   const [on, setOn] = useState(true);
@@ -195,6 +196,11 @@ export const TeamJobSettings = ({ workspaceId }) => {
             ariaLabel="Standard handoff"
           />
         </div>
+        {/* Letting MCP clients manage the team's bots (DASH-244). */}
+        <TeamMcpBots
+          workspaceId={workspaceId}
+          onOpenMcpSettings={onOpenMcpSettings}
+        />
       </div>
     </section>
   );

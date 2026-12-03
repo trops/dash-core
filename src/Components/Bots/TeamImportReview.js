@@ -63,6 +63,42 @@ export function checkLines(checks, names = {}) {
   });
 }
 
+const STEP_WHEN = { setup: "Setup", teardown: "Teardown", always: "Always" };
+
+/**
+ * A member's setup, teardown and always in words (DASH-244): a tool step
+ * names the provider type it calls; a command is shown as it is, since it
+ * runs on this computer (it installs switched off, DASH-239).
+ */
+export function stepLines(member) {
+  const out = [];
+  for (const [which, when] of Object.entries(STEP_WHEN)) {
+    const list = Array.isArray(member && member[which]) ? member[which] : [];
+    for (const st of list) {
+      if (!st) continue;
+      const name = `${when} › ${st.name || "a step"}`;
+      if (st.run) out.push({ text: `${name}: runs`, command: String(st.run) });
+      else if (st.tool) {
+        const m = /^@?(.+?)\s*›\s*(.+)$/.exec(String(st.tool));
+        out.push({
+          text: `${name}: calls ${m ? `${m[2]} on your ${m[1]} provider` : st.tool}`,
+        });
+      } else out.push({ text: `${name}: runs a check` });
+    }
+  }
+  return out;
+}
+
+/**
+ * What a member's approval line says (DASH-244): imported bots always ask
+ * first, and why, when the file said otherwise.
+ */
+export function policyText(filePolicy) {
+  if (!filePolicy || filePolicy === "ask")
+    return "Asks before external actions";
+  return `Asks before external actions. The file said "${POLICY_LABELS[filePolicy] || filePolicy}", but a shared file can't switch prompts off: change it in the bot's settings once you trust it.`;
+}
+
 /** "Agenda completes → Inbox runs" */
 export function wiringText(w, names) {
   const from = names[w.on.role] || w.on.role;
@@ -282,10 +318,11 @@ export const TeamImportReview = ({
           )}
           {manifest.members.map(({ role, embedded: e }) => {
             const p = planOf[role] || { needs: [] };
-            const policy =
-              e.approvalPolicy && e.approvalPolicy !== "ask"
-                ? `Asks before external actions (the file said: ${POLICY_LABELS[e.approvalPolicy] || e.approvalPolicy})`
-                : "Asks before external actions";
+            const policy = policyText(e.approvalPolicy);
+            const steps = stepLines(e);
+            // A bot with every built-in tool may run shell commands, but
+            // which ones never come with a file (DASH-244).
+            const shell = !["none", "read-only"].includes(e.builtinTools);
             return (
               <div
                 key={role}
@@ -302,9 +339,11 @@ export const TeamImportReview = ({
                   />
                 )}
                 <span className={`text-xs ${muted}`}>
-                  {e.instructions.length > 280
-                    ? `${e.instructions.slice(0, 280)}…`
-                    : e.instructions}
+                  {e.step && e.step.use
+                    ? `Runs the program "${e.step.use}" (no AI)`
+                    : e.instructions.length > 280
+                      ? `${e.instructions.slice(0, 280)}…`
+                      : e.instructions}
                 </span>
                 <span className={`text-xs ${muted}`}>
                   {[
@@ -317,6 +356,41 @@ export const TeamImportReview = ({
                     .join(" · ")}
                 </span>
                 <span className={`text-xs ${muted}`}>{policy}</span>
+                {shell && !(e.step && e.step.use) ? (
+                  <span
+                    className={`text-xs ${muted}`}
+                    data-testid={`team-member-shell-${role}`}
+                  >
+                    The shell commands it may run without asking don't come with
+                    a file: allow them in its settings (Approval policy, folders
+                    and shell commands).
+                  </span>
+                ) : null}
+                {steps.length ? (
+                  <div
+                    className="flex flex-col gap-0.5"
+                    data-testid={`team-member-steps-${role}`}
+                  >
+                    <span className="text-xs font-medium">
+                      Its setup and teardown
+                    </span>
+                    {steps.map((l, i) => (
+                      <span key={i} className={`text-xs ${muted}`}>
+                        {l.text}
+                        {l.command ? " " : null}
+                        {l.command ? (
+                          <code className="font-mono">{l.command}</code>
+                        ) : null}
+                      </span>
+                    ))}
+                    {steps.some((l) => l.command !== undefined) ? (
+                      <span className={`text-xs ${status.warning.text}`}>
+                        Commands install switched off: nothing runs on this
+                        computer until you turn them on in Check setup.
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
                 {checkLines(e.checks, names).length ? (
                   <div
                     className="flex flex-col gap-0.5"

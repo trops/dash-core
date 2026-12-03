@@ -34,7 +34,10 @@
  * @returns {{ errors: string[], warnings: string[] }}
  */
 const { validateBotDefinition, withDefaults } = require("./botSchema");
-const { connectorCheckErrors } = require("../checks/providerReach");
+const {
+  connectorCheckErrors,
+  connectorStepErrors,
+} = require("../checks/providerReach");
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -105,6 +108,8 @@ function checkBot(def, ctx = {}) {
   if (Array.isArray(ctx.connectors)) {
     errors.push(
       ...connectorCheckErrors(def.checks, ctx.connectors, ctx.connections),
+      // Its setup, teardown and always too (DASH-244).
+      ...connectorStepErrors(def, ctx.connectors, ctx.connections),
     );
   }
 

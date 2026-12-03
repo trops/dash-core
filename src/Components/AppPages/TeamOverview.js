@@ -55,6 +55,8 @@ export const TeamOverview = ({
   setupFocus = null,
   onBotsChanged = null,
   onDirtyChange = null,
+  // Opens a Settings section: "mcp-server" (DASH-244).
+  onOpenSettings = null,
 }) => {
   const { muted, strong, hairline } = useConfigTokens();
   // Team setup (DASH-118): its checklist in view.
@@ -220,7 +222,12 @@ export const TeamOverview = ({
           {hasSetup ? (
             // One job at a time (DASH-81) and the standard handoff: the
             // team's, whatever its bots.
-            <TeamJobSettings workspaceId={team.workspace.id} />
+            <TeamJobSettings
+              workspaceId={team.workspace.id}
+              onOpenMcpSettings={
+                onOpenSettings ? () => onOpenSettings("mcp-server") : null
+              }
+            />
           ) : null}
           <span className="text-sm font-semibold">
             {isEmpty ? "Dashboards" : "Bots on this team"}
