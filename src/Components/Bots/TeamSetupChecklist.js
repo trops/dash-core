@@ -53,7 +53,7 @@ import {
   testItemField,
 } from "../../utils/teamChecklist";
 import { onJobsChanged } from "../../hooks/useJobs";
-import { turnOnAll } from "../../utils/offCommands";
+import { turnOnAll, turnOnSteps } from "../../utils/offCommands";
 
 /** The Jobs page, open on a job (DashboardStage's `dash:open-page`). */
 export function openJob(jobId) {
@@ -365,9 +365,14 @@ export const TeamSetupChecklist = ({
     const errors = [];
     for (const id of ids) {
       const b = byId.get(id);
-      if (!b || !b.checks) continue;
+      if (!b) continue;
       try {
-        await api.save({ id: b.id, checks: turnOnAll(b.checks) });
+        // Its held checks and step commands (DASH-239), both.
+        await api.save({
+          id: b.id,
+          ...(b.checks ? { checks: turnOnAll(b.checks) } : {}),
+          ...turnOnSteps(b),
+        });
       } catch (e) {
         errors.push(
           (e && e.message) || `${b.name || "A bot"}'s checks weren't saved.`,

@@ -96,6 +96,9 @@ function cleanStep(input) {
   if (typeof input.note === "string" && input.note.trim()) {
     s.note = input.note.trim().slice(0, 300);
   }
+  // A command that came with a team file stays off until it's turned on
+  // (DASH-239), like a package's check commands (DASH-125).
+  if (input.held === true && s.run) s.held = true;
   return s;
 }
 
@@ -502,6 +505,10 @@ async function runSteps(steps, deps) {
         } else {
           value = asData(r.text);
         }
+      } else if (s.run && s.held) {
+        const reason = `${label}: \`${s.run}\` came with the team file and is off: turn it on in Check setup (Review and turn on), or in the bot's Setup and teardown`;
+        ended({ pass: false, reason });
+        return { status: "failed", values, step: s.name, reason, held: true };
       } else if (s.run) {
         const cwd = filled.value.in || deps.cwd || null;
         const r =

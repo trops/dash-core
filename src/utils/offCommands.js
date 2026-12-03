@@ -10,6 +10,7 @@
  *   offCommands(bots)       [{ botId, bot, stepId, step, command }]
  *   offCommandsLine(off)    "3 commands that came with the package are off: …"
  *   turnOnAll(checks)       the bot's checks with every one turned on
+ *   turnOnSteps(bot)        its setup/teardown/always with their commands on (DASH-239)
  *
  * Generic: any team, whatever its bots. Pure, no React; the main process's
  * Check setup (electron/bots/preflight.js) uses it too.
@@ -26,10 +27,29 @@ export function offCommandOf(step) {
   );
 }
 
+const STEP_LISTS = [
+  ["setup", "Setup"],
+  ["teardown", "Teardown"],
+  ["always", "Always"],
+];
+
 /** The team's checks that came with a package and are off, bot by bot. */
 export function offCommands(bots) {
   const out = [];
   for (const bot of Array.isArray(bots) ? bots : []) {
+    // Its setup, teardown and always commands from a team file (DASH-239).
+    for (const [which, label] of STEP_LISTS) {
+      for (const s of Array.isArray(bot && bot[which]) ? bot[which] : []) {
+        if (!s || s.held !== true || !s.run) continue;
+        out.push({
+          botId: bot.id == null ? null : String(bot.id),
+          bot: bot.name || "A bot",
+          stepId: `${which}:${s.name || ""}`,
+          step: `${label} › ${s.name || "a step"}`,
+          command: String(s.run),
+        });
+      }
+    }
     const steps =
       (bot && bot.checks && Array.isArray(bot.checks.steps)
         ? bot.checks.steps
@@ -65,7 +85,22 @@ export function offCommandsLine(off) {
     .map((g) => `${g.commands.join(", ")} (${g.bot})`)
     .join(", ");
   const n = list.length;
-  return `${plural(n, "command", "commands")} that came with the package ${n === 1 ? "is" : "are"} off: ${what}. Until ${n === 1 ? "it's" : "they're"} on, ${n === 1 ? "that check waits" : "those checks wait"} for your approval.`;
+  // A check that's off waits for your approval; a setup, teardown or always
+  // step that's off stops its job (DASH-239).
+  const isStep = (o) => /^(setup|teardown|always):/.test(String(o.stepId));
+  const steps = list.filter(isStep).length;
+  const checks = n - steps;
+  const until = [
+    checks
+      ? `${checks === 1 ? "that check waits" : "those checks wait"} for your approval`
+      : null,
+    steps
+      ? `${steps === 1 ? "that step stops" : "those steps stop"} its job`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", and ");
+  return `${plural(n, "command", "commands")} that came with the package ${n === 1 ? "is" : "are"} off: ${what}. Until ${n === 1 ? "it's" : "they're"} on, ${until}.`;
 }
 
 /** A bot's checks with every check that came with a package turned on. */
@@ -79,6 +114,24 @@ export function turnOnAll(checks) {
       return rest;
     }),
   };
+}
+
+/**
+ * A bot's setup, teardown and always with every command from a team file
+ * turned on (DASH-239): { setup, teardown, always } for the lists it has.
+ */
+export function turnOnSteps(bot) {
+  const out = {};
+  for (const [which] of STEP_LISTS) {
+    const list = bot && bot[which];
+    if (!Array.isArray(list)) continue;
+    out[which] = list.map((s) => {
+      if (!s || s.held !== true) return s;
+      const { held: _h, ...rest } = s;
+      return rest;
+    });
+  }
+  return out;
 }
 
 export default offCommands;
