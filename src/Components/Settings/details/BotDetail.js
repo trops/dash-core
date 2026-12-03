@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useContext, useRef } from "react";
 import { keepLatest } from "./botFormMerge";
 import ProgramPicker from "../../Bots/ProgramPicker";
+import { BotStepsSection } from "../../Bots/BotStepsSection";
+import { stepTextsOf, readStepTexts, stepFields } from "../../Bots/stepsView";
 import { PROGRAM_SOURCE, PROGRAM_SOURCE_OPTION } from "../../Bots/programView";
 import {
   AlertBanner,
@@ -327,6 +329,9 @@ export const BotDetail = ({
   );
   // A bot that runs a program instead of an AI (DASH-221).
   const [step, setStep] = useState(from?.step || null);
+  // Its setup, teardown and always (DASH-221), as JSON text.
+  const [stepTexts, setStepTexts] = useState(() => stepTextsOf(from));
+  const stepLists = useMemo(() => readStepTexts(stepTexts), [stepTexts]);
   const program = provider === PROGRAM_SOURCE;
   // Settings › AI: the backend, each job's default model and style, limits.
   const [ai, setAi] = useState(null);
@@ -902,6 +907,8 @@ export const BotDetail = ({
   const handleSave = async () => {
     setError(null);
     setJustSaved(false);
+    // Steps that aren't a JSON list can't be saved (DASH-221).
+    if (stepLists.error) return setError(stepLists.error);
     const edited = formDefinition();
     setSaving(true);
     try {
@@ -997,6 +1004,8 @@ export const BotDetail = ({
       ...(ownSettings.length || (from && Array.isArray(from.settings))
         ? { settings: ownSettings, settingValues }
         : {}),
+      // Its setup, teardown and always (DASH-221).
+      ...stepFields(stepTexts, stepLists, from),
     };
   }
 
@@ -1718,6 +1727,17 @@ export const BotDetail = ({
               )}
             </>,
           )}
+
+          {!hasBuiltin && showAccess
+            ? group(
+                "steps",
+                <BotStepsSection
+                  texts={stepTexts}
+                  onChange={(id, v) => setStepTexts((t) => ({ ...t, [id]: v }))}
+                  error={stepLists.error}
+                />,
+              )
+            : null}
 
           {showSends ? (
             <SettingsSection

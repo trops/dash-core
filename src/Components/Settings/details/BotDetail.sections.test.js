@@ -33,6 +33,7 @@ describe("BotDetail sections", () => {
     ).toEqual([
       "settings-section-instructions",
       "settings-section-access",
+      "settings-section-steps",
       "settings-section-sends",
       "settings-section-budget",
       "settings-section-job",

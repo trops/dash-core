@@ -12,6 +12,7 @@ import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 export const SETTINGS_SECTIONS = [
   { id: "instructions", title: "Instructions, model and engine" },
   { id: "access", title: "Approval policy, folders and shell commands" },
+  { id: "steps", title: "Setup and teardown" },
   { id: "sends", title: "Sends its work to" },
   { id: "budget", title: "Budget and schedule" },
   { id: "job", title: "Settings for its job" },

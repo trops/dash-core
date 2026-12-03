@@ -61,6 +61,8 @@ let started;
 let retryResults;
 let onRetry;
 let clock;
+// A bot's teardown (DASH-221), when a test sets one.
+let teardown;
 
 function bot(id, extra = {}) {
   bots[id] = { id, name: id, workspaceId: "ws1", ...extra };
@@ -112,6 +114,7 @@ beforeEach(() => {
   retryResults = [];
   onRetry = null;
   clock = 0;
+  teardown = null;
   publisher = new BotEventPublisher({
     publish: (msg) => sent.push(msg),
     providerType: () => null,
@@ -135,6 +138,7 @@ beforeEach(() => {
     getRuns: (id) => runs[id] || [],
     notify: (botId, info) => notices.push({ botId, ...info }),
     handoffFor: (b) => (b.handoffs ? { handoff: true, tables: [] } : null),
+    beforeRelease: (b, info) => (teardown ? teardown(b, info) : null),
   });
   // The runner starts the writer again (or the reviewer) for a job.
   runner = createFlowRunner({
@@ -676,5 +680,44 @@ describe("nothing to hand on (DASH-65)", () => {
     userRun("bot_t", "DASH-1: take it");
     assert.ok(await waitFor(() => completedEvents().length === 1));
     assert.equal(started.length, 1, "the reviewer ran");
+  });
+});
+
+describe("a bot's teardown, after its checks pass (DASH-221)", () => {
+  it("hands its work on only once its teardown is done", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    let finish;
+    const seen = [];
+    teardown = (b, info) => {
+      seen.push({ botId: b.id, output: info.output });
+      return new Promise((r) => (finish = r));
+    };
+    userRun("bot_w", "The brief, all done");
+    assert.ok(await until(() => seen.length === 1));
+    assert.equal(seen[0].output, "The brief, all done");
+    await settle();
+    assert.equal(completedEvents().length, 0, "held while teardown runs");
+    finish({ ok: true });
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(seen.length, 1, "teardown ran once");
+  });
+
+  it("a teardown that fails fails the work out, saying why; nothing is handed on", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    teardown = async () => ({
+      ok: false,
+      error:
+        "Teardown › pr: GitHub › create_pull_request failed: Bad credentials",
+    });
+    userRun("bot_w", "The brief, all done");
+    assert.ok(await until(() => failedEvents().length === 1));
+    assert.equal(completedEvents().length, 0);
+    assert.match(
+      failedEvents()[0].content.error,
+      /Teardown › pr: .*Bad credentials/,
+    );
+    const n = notices.find((x) => x.failed);
+    assert.ok(n, "the job's step fails");
+    assert.match(n.reason, /Bad credentials/);
   });
 });
