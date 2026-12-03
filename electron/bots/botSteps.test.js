@@ -15,7 +15,9 @@ const {
   runSteps,
   setupPromptSection,
   toolOf,
+  shellQuote,
 } = require("./botSteps");
+const { execFileSync } = require("child_process");
 
 /** Deps that record every call; tools answer from `answers`. */
 function fakeDeps(over = {}) {
@@ -203,6 +205,16 @@ describe("filling in values", () => {
     assert.equal(isEmptyResult('{"issues":[]}'), true);
     assert.equal(isEmptyResult({ issues: [{ key: "A-1" }] }), false);
     assert.equal(isEmptyResult({ total: 0 }), false);
+    // Providers wrap their answers (Atlassian's MCP: { data: { issues } }).
+    assert.equal(
+      isEmptyResult({ data: { issues: [], isLast: true, nextPageToken: "x" } }),
+      true,
+    );
+    assert.equal(
+      isEmptyResult('{"data":{"issues":[{"key":"DASH-234"}]}}'),
+      false,
+    );
+    assert.equal(isEmptyResult({ data: { isLast: true } }), false);
   });
 });
 
@@ -436,5 +448,105 @@ describe("running steps", () => {
     });
     const r = await runSteps([{ name: "head", run: "node head.js" }], deps);
     assert.deepEqual(r.values.head, { sha: "abc" });
+  });
+});
+
+describe("a command's values (found testing in Dash)", () => {
+  it("lets a value's filter through the one-command rule", () => {
+    assert.equal(
+      stepsError(
+        [
+          {
+            name: "tree",
+            run: "git worktree add -B fix/{item.id|lower}-{item.title|slug} x",
+          },
+        ],
+        "setup",
+      ),
+      null,
+    );
+    assert.match(
+      stepsError([{ name: "two", run: "npm ci | tee log" }], "setup"),
+      /more than one command/,
+    );
+  });
+
+  it("quotes values for the shell, so a title is never more of the command", async () => {
+    const title = 'formatBytes(1024) shows "1024 B"; touch /tmp/pwned $(id)';
+    const { deps, calls } = fakeDeps({
+      deps: { scope: { item: { id: "DASH-234", title } } },
+    });
+    await runSteps(
+      [{ name: "note", run: "git commit -m {item.id}:{item.title}" }],
+      deps,
+    );
+    assert.equal(calls[0].command, `git commit -m DASH-234:'${title}'`);
+    // The shell reads the quoted title back as one plain word.
+    const echoed = execFileSync("/bin/sh", [
+      "-c",
+      `printf %s ${shellQuote(title)}`,
+    ]).toString();
+    assert.equal(echoed, title);
+    assert.equal(
+      execFileSync("/bin/sh", [
+        "-c",
+        `printf %s ${shellQuote("it's")}`,
+      ]).toString(),
+      "it's",
+    );
+  });
+
+  it("leaves plain values bare and tool args unquoted", async () => {
+    const { deps, calls } = fakeDeps({
+      deps: { scope: { item: { id: "DASH-234", title: "a b" } } },
+    });
+    await runSteps(
+      [
+        { name: "cd", run: "git push -u origin fix/{item.id}" },
+        {
+          name: "t",
+          tool: "Jira › addOrEditJiraIssueComment",
+          args: { body: "{item.title}" },
+        },
+      ],
+      deps,
+    );
+    assert.equal(calls[0].command, "git push -u origin fix/DASH-234");
+    assert.equal(calls[1].args.body, "a b");
+  });
+});
+
+describe("a rerun finds what an earlier try made (found testing in Dash)", () => {
+  it("reuses a command's worktree that's already there, with ifExists reuse", async () => {
+    const run = "git worktree add -B fix/x /w/DASH-234 origin/main";
+    const { deps } = fakeDeps({
+      commands: {
+        [run]: {
+          code: 128,
+          stderr: "fatal: 'fix/x' is already used by worktree at '/w/DASH-234'",
+        },
+      },
+    });
+    const r = await runSteps(
+      [
+        {
+          name: "tree",
+          run,
+          ifExists: "reuse",
+          sets: { workspace: { dir: "/w/DASH-234", branch: "fix/x" } },
+        },
+      ],
+      deps,
+    );
+    assert.equal(r.status, "ok");
+  });
+
+  it("still fails a command that's already there without ifExists reuse", async () => {
+    const run = "git worktree add x";
+    const { deps } = fakeDeps({
+      commands: { [run]: { code: 128, stderr: "fatal: 'x' already exists" } },
+    });
+    const r = await runSteps([{ name: "tree", run }], deps);
+    assert.equal(r.status, "failed");
   });
 });
