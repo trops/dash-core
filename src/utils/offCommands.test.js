@@ -7,6 +7,7 @@ import {
   offCommands,
   offCommandsLine,
   turnOnAll,
+  turnOnSteps,
 } from "./offCommands";
 
 const coder = {
@@ -119,5 +120,59 @@ describe("offCommands", () => {
     expect(on.steps[2]).toBe(coder.checks.steps[2]);
     expect(on.onFail).toBe("back");
     expect(turnOnAll(null)).toBe(null);
+  });
+});
+
+// DASH-239: setup, teardown and always commands from a team file are held
+// too; Check setup lists them and turns them on with the checks.
+describe("held step commands", () => {
+  const bot = {
+    id: "cod",
+    name: "Coder",
+    teardown: [
+      { name: "push", run: "git push -u origin x", held: true },
+      { name: "pr", tool: "GitHub › create_pull_request" },
+    ],
+    setup: [{ name: "tree", run: "git worktree add y", held: true }],
+    checks: {
+      steps: [
+        {
+          id: "c1",
+          kind: "check",
+          name: "Tests",
+          held: true,
+          check: { command: "npm test" },
+        },
+      ],
+    },
+  };
+
+  it("lists them with the bot's held checks", () => {
+    const off = offCommands([bot]);
+    expect(off.map((o) => [o.step, o.command])).toEqual([
+      ["Setup › tree", "git worktree add y"],
+      ["Teardown › push", "git push -u origin x"],
+      ["Tests", "npm test"],
+    ]);
+  });
+
+  it("says a step that's off stops its job, and a check waits", () => {
+    expect(offCommandsLine(offCommands([bot]))).toMatch(
+      /Until they're on, that check waits for your approval, and those steps stop its job\.$/,
+    );
+  });
+
+  it("turns them on, leaving the rest as they were", () => {
+    const on = turnOnSteps(bot);
+    expect(on.teardown[0]).toEqual({
+      name: "push",
+      run: "git push -u origin x",
+    });
+    expect(on.teardown[1]).toBe(bot.teardown[1]);
+    expect(on.setup[0].held).toBeUndefined();
+    expect(on.always).toBeUndefined();
+    expect(
+      offCommands([{ ...bot, ...on, checks: turnOnAll(bot.checks) }]),
+    ).toEqual([]);
   });
 });

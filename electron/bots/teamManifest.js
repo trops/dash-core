@@ -36,6 +36,11 @@ const { RESULT_NAME_RE } = require("./botSchema");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
 const { cleanSettings, usesSetting } = require("./teamValues");
+const {
+  exportBotSteps,
+  importBotSteps,
+  installBotSteps,
+} = require("./teamSteps");
 
 const SCHEMA_VERSION = 1;
 const TEAM_TYPE = "bot-team";
@@ -239,6 +244,8 @@ function buildTeamManifest({
         ...(projects.length ? { projects } : {}),
         ...(checks ? { checks } : {}),
         ...(ownSettings.length ? { settings: ownSettings } : {}),
+        // Its program and its setup, teardown and always (DASH-239).
+        ...exportBotSteps(bot, (n) => typeOf.get(n) || null, notIncluded),
       },
     };
   });
@@ -555,7 +562,15 @@ function validateTeamManifest(input) {
       if (!str(e.name, LIMITS.name) || !e.name.trim()) {
         errors.push(`${where}: name is required`);
       }
-      if (!str(e.instructions, LIMITS.instructions) || !e.instructions.trim()) {
+      // A program bot (DASH-239) runs no AI: no instructions needed.
+      const isProgram = e.step != null;
+      if (
+        isProgram
+          ? e.instructions != null &&
+            e.instructions !== "" &&
+            !str(e.instructions, LIMITS.instructions)
+          : !str(e.instructions, LIMITS.instructions) || !e.instructions.trim()
+      ) {
         errors.push(
           `${where}: instructions are required (and under 50,000 characters)`,
         );
@@ -641,6 +656,8 @@ function validateTeamManifest(input) {
       }
       const checksRead = importChecks(e.checks, m.role, allRoles);
       if (checksRead.error) errors.push(`${where}: ${checksRead.error}`);
+      const stepsRead = importBotSteps(e, where);
+      errors.push(...stepsRead.errors);
       members.push({
         role: m.role,
         embedded: {
@@ -672,6 +689,7 @@ function validateTeamManifest(input) {
           ...(projects.length ? { projects } : {}),
           ...(checksRead.checks ? { checks: checksRead.checks } : {}),
           ...(ownRead.settings.length ? { settings: ownRead.settings } : {}),
+          ...stepsRead.fields,
         },
       });
     });
@@ -916,6 +934,12 @@ function planTeamInstall(
           ...(Array.isArray(e.settings) && e.settings.length
             ? { settings: e.settings.map((d) => ({ ...d })) }
             : {}),
+          // Its program and steps; each command held until it's turned on
+          // (DASH-239).
+          ...installBotSteps(e, (type) => {
+            const n = needs.find((x) => x.type === type);
+            return (n && n.chosen) || null;
+          }),
         },
       };
     });
