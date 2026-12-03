@@ -453,7 +453,7 @@ async function preflight(
           kind: "repo-read",
           repo: r.slug,
           message: res.code
-            ? `${who} can't read ${r.slug} (HTTP ${res.code}): ${token ? "add the repo to the token, or check the Repos table's address" : "give a bot on the team a GitHub provider"}`
+            ? `${who} can't read ${r.slug} (HTTP ${res.code}): ${token ? "add the repo to the token, or check the Repos table's address" : noGithubFix(list, pushes)}`
             : `Dash can't reach GitHub to check ${r.slug}: ${res.error}`,
         });
         continue;
@@ -524,6 +524,17 @@ async function preflight(
     }),
   );
   return { ok: problems.length === 0, problems, warnings, off, checked };
+}
+
+/**
+ * What to do when no bot has a GitHub provider and a repo can't be read
+ * (DASH-244): a private repo is read through a team bot's GitHub provider,
+ * so say which bot to give it to.
+ */
+function noGithubFix(list, pushes) {
+  const pusher = (list || []).find((b) => b && pushes(b));
+  const who = pusher ? pusher.name : (list && list[0] && list[0].name) || "";
+  return `if it's private, Dash reads it through a GitHub provider on one of the team's bots. Add one on the Providers page (a token with read access to this repo${pusher ? ", and write to push" : ""}), then tick it on ${who ? `${who}${pusher ? ", which pushes" : ""}` : "a bot on the team"}`;
 }
 
 /** Problems as the lines a failed job (or the Check setup button) shows. */

@@ -295,7 +295,7 @@ describe("preflight", () => {
     );
     assert.match(
       res.problems[0].message,
-      /^Dash \(no bot on the team has a GitHub provider\) can't read trops\/sandbox-2 \(HTTP 404\): give a bot on the team a GitHub provider$/,
+      /^Dash \(no bot on the team has a GitHub provider\) can't read trops\/sandbox-2 \(HTTP 404\): if it's private, Dash reads it through a GitHub provider on one of the team's bots\. Add one on the Providers page \(a token with read access to this repo.*\), then tick it on \S/,
     );
   });
 

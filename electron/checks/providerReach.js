@@ -131,7 +131,45 @@ function connectorCheckErrors(checks, connectors, connections = null) {
   return out;
 }
 
+const STEP_LABELS = { setup: "Setup", teardown: "Teardown", always: "Always" };
+
+/**
+ * The same for a bot's setup, teardown and always steps (DASH-244): a tool
+ * step runs with no AI, so it can't reach a Claude connector either, nor a
+ * provider that isn't on the Providers page. Said at save, not mid-job.
+ */
+function connectorStepErrors(def, connectors, connections = null) {
+  const names = new Set((connectors || []).map((n) => String(n)));
+  const all = Array.isArray(connections) ? connections.map(String) : null;
+  const choices = all ? all.filter((n) => !names.has(n)) : [];
+  const out = [];
+  for (const which of Object.keys(STEP_LABELS)) {
+    const list = def && Array.isArray(def[which]) ? def[which] : [];
+    for (const s of list) {
+      if (!s) continue;
+      const label = `${STEP_LABELS[which]} step "${str(s.name) || "a step"}"`;
+      const providers = [];
+      const m = /^(.+?)\s*›\s*[A-Za-z0-9_.-]+$/.exec(str(s.tool));
+      if (m) providers.push(m[1].trim());
+      providers.push(...checkProvidersOf(s.check));
+      for (const name of providers) {
+        if (names.has(name)) {
+          out.push(
+            `${label} calls "${name}", which is a Claude connector. Only a bot's AI can use a Claude connector; a fixed step can't.${choices.length ? ` Use one of your MCP providers instead: ${quotedList(choices)}.` : " Use one of your MCP providers instead."}`,
+          );
+        } else if (all && !all.includes(name) && !name.startsWith("@")) {
+          out.push(
+            `${label} calls "${name}", which isn't on your Providers page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
+          );
+        }
+      }
+    }
+  }
+  return out;
+}
+
 module.exports = {
+  connectorStepErrors,
   CONNECTOR_CLASS,
   connectorCheckText,
   notConnectedText,

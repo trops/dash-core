@@ -23,6 +23,7 @@ const path = require("path");
 const {
   connectorCheckText,
   connectorCheckErrors,
+  connectorStepErrors,
   unreachable,
   isNotConnected,
 } = require("./providerReach");
@@ -498,6 +499,56 @@ describe("saving any check that names a provider (DASH-223)", () => {
         ctx.connections,
       ).length,
       2,
+    );
+  });
+});
+
+// DASH-244: a setup, teardown or always tool step runs with no AI, so a
+// Claude connector is refused at save, like a check's.
+describe("a bot's fixed steps and Claude connectors", () => {
+  const connectors = ["Atlassian MCP"];
+  const connections = ["Atlassian MCP", "Atlassian Official MCP V2", "GitHub"];
+  it("refuses a step on a Claude connector, naming the ones it can use", () => {
+    const errs = connectorStepErrors(
+      {
+        setup: [
+          { name: "found", tool: "Atlassian MCP › searchJiraIssuesUsingJql" },
+        ],
+        teardown: [{ name: "pr", tool: "GitHub › create_pull_request" }],
+      },
+      connectors,
+      connections,
+    );
+    assert.deepEqual(errs, [
+      'Setup step "found" calls "Atlassian MCP", which is a Claude connector. Only a bot\'s AI can use a Claude connector; a fixed step can\'t. Use one of your MCP providers instead: "Atlassian Official MCP V2", "GitHub".',
+    ]);
+  });
+  it("says when a step's provider isn't on the Providers page", () => {
+    const errs = connectorStepErrors(
+      {
+        always: [{ name: "report", tool: "Jira › addOrEditJiraIssueComment" }],
+      },
+      connectors,
+      connections,
+    );
+    assert.match(
+      errs[0],
+      /^Always step "report" calls "Jira", which isn't on your Providers page/,
+    );
+  });
+  it("leaves commands and a team file's @type refs alone", () => {
+    assert.deepEqual(
+      connectorStepErrors(
+        {
+          teardown: [
+            { name: "push", run: "git push" },
+            { name: "pr", tool: "@github › create_pull_request" },
+          ],
+        },
+        connectors,
+        connections,
+      ),
+      [],
     );
   });
 });

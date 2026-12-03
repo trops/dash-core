@@ -341,6 +341,7 @@ export const BotsPage = ({
           )
         }
         onOpenDashboard={onOpenWorkspace}
+        onOpenSettings={onOpenAppSettings}
         onDashTeamSettings={
           selTeam.kind === "dash" ? () => setDashSettings(true) : null
         }
