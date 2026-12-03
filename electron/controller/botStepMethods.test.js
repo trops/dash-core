@@ -37,6 +37,10 @@ function fakeCtl({ bot, job = {}, answers = {} }) {
       noteSkipped: (_id, n) => skipped.push(n),
       setItem: (_id, item) => (state.item = { ...(state.item || {}), ...item }),
       setWorkspace: (_id, ws) => (state.workspace = ws),
+      contextOf: () => ({
+        item: state.item || null,
+        workspace: state.workspace || null,
+      }),
     },
     _callTool: async (provider, tool, args) => {
       calls.push({ provider, tool, args });
@@ -221,6 +225,42 @@ describe("setup before the AI", () => {
     assert.equal(calls.length, 0);
     assert.equal(out.status, "failed");
     assert.match(out.error, /isn't one of Triage's providers/);
+  });
+});
+
+describe("setup that makes the workspace (found testing in Dash)", () => {
+  it("hands the run the workspace setup just named, not the job as it was before", async () => {
+    const bot = {
+      id: "planner",
+      name: "Planner",
+      setup: [
+        {
+          name: "tree",
+          run: `${node} -e "1"`,
+          sets: { workspace: { dir: "/w/DASH-234", branch: "fix/dash-234" } },
+        },
+      ],
+    };
+    const { ctl, state } = fakeCtl({ bot, job: { item: { id: "DASH-234" } } });
+    let ranWith = null;
+    await setupThenRun(ctl, {
+      botId: "planner",
+      jobId: "job1",
+      runOpts: {
+        prompt: "",
+        teamContext: { item: { id: "DASH-234" }, workspace: null },
+      },
+      run: async (o) => {
+        ranWith = o;
+        return { status: "completed" };
+      },
+    });
+    assert.equal(state.workspace.dir, "/w/DASH-234");
+    assert.deepEqual(ranWith.teamContext.workspace, {
+      dir: "/w/DASH-234",
+      branch: "fix/dash-234",
+    });
+    assert.equal(ranWith.teamContext.item.id, "DASH-234");
   });
 });
 

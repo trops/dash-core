@@ -6943,22 +6943,29 @@ const botController = {
     // Reused (DASH-185): its earlier work, checked again, goes on as this
     // run's answer; a check that fails runs it for real.
     // Its setup first, once per job try (DASH-221; a retry has no step).
+    // Reused work runs its setup first too: setup names this try's
+    // workspace, and the reused work's checks read it.
+    const reuseRun = (o) =>
+      this._reuseOrRun(botId, bot, {
+        jobId,
+        stepId: jobStep.id,
+        plan: reuse,
+        runOpts: o,
+        selfTest,
+      });
+    const setupFirst =
+      !alreadyRunning && jobStep && stepMethods.hasSteps(bot, "setup");
     const p =
-      reuse && reuse.reuse
-        ? this._reuseOrRun(botId, bot, {
-            jobId,
-            stepId: jobStep.id,
-            plan: reuse,
-            runOpts,
-            selfTest,
-          })
-        : !alreadyRunning && jobStep && stepMethods.hasSteps(bot, "setup")
+      reuse && reuse.reuse && !setupFirst
+        ? reuseRun(runOpts)
+        : setupFirst
           ? stepMethods.setupThenRun(this, {
               botId,
               jobId,
               where: logStep,
               runOpts,
               selfTest,
+              ...(reuse && reuse.reuse ? { run: reuseRun } : {}),
             })
           : this._runner.run(botId, runOpts);
     if (selfTest && p && typeof p.finally === "function") {
