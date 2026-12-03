@@ -174,7 +174,10 @@ export function botsTree({
           ? true
           : open[EMPTY_KEY] !== undefined
             ? !!open[EMPTY_KEY]
-            : needs > 0 || selected === EMPTY_KEY,
+            : needs > 0 ||
+              selected === EMPTY_KEY ||
+              // One of its dashboards is picked (DASH-240).
+              shown.some((d) => selected === teamKeyOf(d.id)),
       });
     }
   }
@@ -193,6 +196,35 @@ export function botsTree({
     });
   }
   return teams;
+}
+
+/**
+ * A dashboard with no bots yet, as its own team (DASH-240): what its lead's
+ * row and the Bots view's Team setup open — the team page, so its lead, its
+ * conversation and its settings are there before the first bot is added.
+ * `key` is "team:<dashboard id>"; null unless that dashboard has no bots.
+ */
+export function emptyTeamFor(tree, key) {
+  if (!key || !key.startsWith("team:")) return null;
+  const group = (tree || []).find((t) => t && t.kind === "empty");
+  const d =
+    group &&
+    (group.dashboards || []).find((x) => teamKeyOf(x.id) === String(key));
+  if (!d) return null;
+  return {
+    key,
+    kind: "team",
+    name: d.name,
+    sub: `No bots yet${d.lead ? ` · ${d.lead.name}` : ""}`,
+    lead: d.lead || null,
+    members: [],
+    allMembers: [],
+    workspace: d.workspace,
+    needs: 0,
+    running: 0,
+    setup: null,
+    open: true,
+  };
 }
 
 /**

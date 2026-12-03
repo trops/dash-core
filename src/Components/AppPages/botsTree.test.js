@@ -2,7 +2,14 @@
  * botsTree (lead-workspace release 5, frames 23–26): teams first, closed
  * unless picked or needing the user; search and status open only matches.
  */
-import { botsTree, treeNeeds, DASH_KEY, EMPTY_KEY, LONE_KEY } from "./botsTree";
+import {
+  botsTree,
+  treeNeeds,
+  emptyTeamFor,
+  DASH_KEY,
+  EMPTY_KEY,
+  LONE_KEY,
+} from "./botsTree";
 
 const WS = [
   { id: 7, name: "Kitchen Sink" },
@@ -177,5 +184,35 @@ describe("botsTree — setup status (DASH-119)", () => {
   it("no setupOf: no setup status", () => {
     const teams = botsTree({ bots: BOTS, workspaces: WS });
     expect(teams.every((t) => !t.setup)).toBe(true);
+  });
+});
+
+// DASH-240: a dashboard with no bots yet opens as its own team (its lead's
+// row, and the Bots view's Team setup), not the "no bots" group or another
+// team.
+describe("a dashboard with no bots yet, as its own team", () => {
+  it("is a team page with its lead and dashboard, and no bots", () => {
+    const t = emptyTeamFor(tree(), "team:11");
+    expect(t).toMatchObject({
+      key: "team:11",
+      kind: "team",
+      name: "Calendar",
+      lead: expect.objectContaining({ id: "lead_11" }),
+      members: [],
+      workspace: expect.objectContaining({ id: 11 }),
+    });
+    expect(t.sub).toBe("No bots yet · Calendar Lead");
+  });
+
+  it("is only for dashboards with no bots", () => {
+    expect(emptyTeamFor(tree(), "team:7")).toBeNull(); // has bots
+    expect(emptyTeamFor(tree(), "team:404")).toBeNull(); // no such dashboard
+    expect(emptyTeamFor(tree(), EMPTY_KEY)).toBeNull();
+    expect(emptyTeamFor(tree(), "bot:lead_11")).toBeNull();
+  });
+
+  it("opens the no-bots group when one of its dashboards is picked", () => {
+    const g = tree({ selected: "team:11" }).find((t) => t.kind === "empty");
+    expect(g.open).toBe(true);
   });
 });

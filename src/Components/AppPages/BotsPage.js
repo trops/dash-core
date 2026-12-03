@@ -19,7 +19,13 @@ import { useAllBots } from "./useAllBots";
 import { DashTeamPage } from "../Bots/DashTeamPage";
 import { ManageLayout, OverflowMenu } from "./ManageLayout";
 import { TeamOverview } from "./TeamOverview";
-import { DASH_KEY, EMPTY_KEY, botsTree, treeNeeds } from "./botsTree";
+import {
+  DASH_KEY,
+  botsTree,
+  emptyTeamFor,
+  teamKeyOf,
+  treeNeeds,
+} from "./botsTree";
 import { useProfiles } from "../../hooks/useProfiles";
 import { SpendingView } from "./SpendingView";
 import { AuditLogView } from "./AuditLogView";
@@ -196,7 +202,9 @@ export const BotsPage = ({
     !!key &&
     (key.startsWith("bot:")
       ? [...all.bots, ...dashTeam].some((b) => `bot:${b.id}` === key)
-      : fullTree.some((t) => t.key === key));
+      : fullTree.some((t) => t.key === key) ||
+        // A dashboard with no bots yet is a team too (DASH-240).
+        !!emptyTeamFor(fullTree, key));
   const current =
     (exists(selected) && selected) ||
     (
@@ -223,7 +231,8 @@ export const BotsPage = ({
     : null;
   const selTeam =
     current && current.startsWith("team:")
-      ? fullTree.find((t) => t.key === current) || null
+      ? fullTree.find((t) => t.key === current) ||
+        emptyTeamFor(fullTree, current)
       : null;
   const spentOf = (id) => {
     const row = ((summary && summary.bots) || []).find((b) => b.id === id);
@@ -547,8 +556,10 @@ export const BotsPage = ({
                         key={d.id}
                         type="button"
                         data-testid="bots-tree-bot"
-                        onClick={() => pick(EMPTY_KEY)}
-                        className={rowClass(false, true)}
+                        // Its own team page: lead, conversation, settings
+                        // (DASH-240).
+                        onClick={() => pick(teamKeyOf(d.id))}
+                        className={rowClass(current === teamKeyOf(d.id), true)}
                       >
                         <BotAvatar bot={d.lead || { name: d.name }} />
                         <span className="flex-1 min-w-0 flex flex-col">
