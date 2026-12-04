@@ -53,3 +53,50 @@ describe("alreadyThere (DASH-257)", () => {
     expect(alreadyThere(null, 4, "x")).toBe(false);
   });
 });
+
+describe("followNewWidget (DASH-258)", () => {
+  const { followNewWidget } = require("./cellPlacement");
+  const remix = {
+    userConfig: {
+      label: { type: "text", defaultValue: "Remix v1" },
+      folder: { type: "text", defaultValue: "Alpha" },
+    },
+    userPrefs: { label: "Remix v1", folder: "Alpha" },
+  };
+  const swapped = (extra) => ({
+    id: 4,
+    type: "widget",
+    component: "ai-built.fsprobe2remix.FsProbe2Remix",
+    userPrefs: { label: "Read v14", folder: "Beta" },
+    userPrefsDefaults: { label: "Read v14", folder: "Alpha" },
+    ...extra,
+  });
+  test("a followed default becomes the new widget's; the user's own stays", () => {
+    const [item] = followNewWidget(
+      [swapped({ userPrefsSet: ["folder"] })],
+      4,
+      () => remix,
+    );
+    expect(item.userPrefs.label).toBe("Remix v1");
+    expect(item.userPrefs.folder).toBe("Beta");
+  });
+  test("a label the user set comes along, and the new default is offered", () => {
+    const [item] = followNewWidget(
+      [
+        swapped({
+          userPrefs: { label: "Mine", folder: "Alpha" },
+          userPrefsSet: ["label"],
+        }),
+      ],
+      4,
+      () => remix,
+    );
+    expect(item.userPrefs.label).toBe("Mine");
+    expect(item.defaultChanges.map((c) => c.to)).toEqual(["Remix v1"]);
+  });
+  test("other copies are left as they are", () => {
+    const other = { id: 5, type: "widget", component: "x", userPrefs: {} };
+    const out = followNewWidget([swapped({}), other], 4, () => remix);
+    expect(out[1]).toBe(other);
+  });
+});

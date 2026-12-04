@@ -208,3 +208,17 @@ describe("describeEditChanges", () => {
     expect(r.discarded[8]).toBe("…and 4 more");
   });
 });
+
+test("a copy swapped for another widget says so (DASH-258)", () => {
+  const current = {
+    ...original,
+    layout: [
+      original.layout[0],
+      widget(2, "EmailsRemix", { userPrefs: { title: "New" } }),
+      original.layout[2],
+    ],
+  };
+  expect(describe2(current).discarded).toEqual([
+    "Replaced Emails with EmailsRemix",
+  ]);
+});

@@ -1,3 +1,5 @@
+import { refreshCopy } from "../../../utils/refreshCopyDefaults";
+
 /**
  * cellPlacement.js — whether a widget can go into a grid cell the user is
  * editing (lead-workspace release 6c: an empty cell's conversation). A cell
@@ -24,6 +26,24 @@ export function cellProblem(layout, gridItemId, cellNumber) {
 }
 
 export default cellProblem;
+
+/**
+ * A copy after a swap to another widget (DASH-258): settings it followed
+ * take the new widget's defaults; ones the user set come along. The same
+ * rule as a revised widget (DASH-181), against the widget it is now.
+ *
+ * @param {object[]} layout     the page's layout after the swap
+ * @param {*} widgetId          the swapped copy's id
+ * @param {(item) => object|null} configOf  a widget's config now
+ */
+export function followNewWidget(layout, widgetId, configOf) {
+  if (!Array.isArray(layout)) return layout;
+  return layout.map((item) =>
+    item && String(item.id) === String(widgetId)
+      ? refreshCopy(item, configOf)
+      : item,
+  );
+}
 
 /**
  * Whether a swap would change nothing: the copy is already that widget (the
