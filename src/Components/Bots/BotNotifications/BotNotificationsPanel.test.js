@@ -31,6 +31,7 @@ function setup({
   recents = [],
   runs = [],
   jobs = null,
+  botChanges = null,
 } = {}) {
   window.localStorage.removeItem("dash:botNotifications:seenAt");
   window.localStorage.removeItem("dash:botNotifications:dismissed");
@@ -63,6 +64,15 @@ function setup({
         ? {
             listJobs: jest.fn().mockResolvedValue(jobs),
             onJobsChanged: jest.fn(() => "j"),
+          }
+        : {}),
+      ...(botChanges
+        ? {
+            listWaitingBotChanges: jest.fn().mockResolvedValue(botChanges),
+            onWaitingBotChanges: jest.fn(() => "w"),
+            answerWaitingBotChange: jest
+              .fn()
+              .mockResolvedValue({ status: "changed" }),
           }
         : {}),
       approve: jest.fn().mockResolvedValue({}),
@@ -566,4 +576,78 @@ test("a job waiting on you is listed and opens #N at its step (DASH-166)", async
     jobId: "job_43",
     stepId: "s2",
   });
+});
+
+// DASH-42/43: a bot change an app asked for over MCP is confirmed here, with
+// no passphrase.
+const waitingChange = (over = {}) => ({
+  id: "botreq_1",
+  kind: "update",
+  botId: "inbox",
+  name: "Inbox Watch",
+  teamId: "9",
+  from: "claude-code",
+  summary: 'Change "Inbox Watch" on Algolia Search:\n- Instructions: … → …',
+  createdAt: iso(1),
+  expiresAt: new Date(NOW + 9 * 60000).toISOString(),
+  ...over,
+});
+
+test("a waiting bot change: its summary, Confirm saves it", async () => {
+  setup({ botChanges: [waitingChange()] });
+  const [item] = await screen.findAllByTestId("bot-notifications-item");
+  expect(item).toHaveAttribute("data-kind", "botchange");
+  expect(item).toHaveTextContent("claude-code · over MCP · Algolia Search");
+  expect(item).toHaveTextContent("Change “Inbox Watch”?");
+  expect(item).toHaveTextContent("- Instructions: … → …");
+  expect(item).toHaveTextContent("Nothing is saved until you confirm.");
+  // Not dismissable: it waits on the user.
+  expect(
+    within(item).queryByTestId("bot-notifications-dismiss"),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(item).getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(window.mainApi.bots.answerWaitingBotChange).toHaveBeenCalledWith(
+      "botreq_1",
+      true,
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.queryAllByTestId("bot-notifications-item")).toHaveLength(0),
+  );
+});
+
+test("Deny drops it; a Confirm that couldn't save says why", async () => {
+  setup({
+    botChanges: [
+      waitingChange(),
+      waitingChange({
+        id: "botreq_2",
+        kind: "create",
+        botId: null,
+        name: "Digest",
+        createdAt: iso(2),
+      }),
+    ],
+  });
+  const items = await screen.findAllByTestId("bot-notifications-item");
+  expect(items[1]).toHaveTextContent("Create “Digest”?");
+  fireEvent.click(within(items[0]).getByRole("button", { name: "Deny" }));
+  await waitFor(() =>
+    expect(window.mainApi.bots.answerWaitingBotChange).toHaveBeenCalledWith(
+      "botreq_1",
+      false,
+    ),
+  );
+  window.mainApi.bots.answerWaitingBotChange.mockResolvedValue({
+    status: "failed",
+    error: true,
+    message: "MCP server is not running",
+  });
+  fireEvent.click(within(items[1]).getByRole("button", { name: "Confirm" }));
+  expect(
+    await screen.findByTestId("bot-notifications-change-failed"),
+  ).toHaveTextContent(
+    "Create “Digest” wasn't saved: MCP server is not running",
+  );
 });

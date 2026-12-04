@@ -51,6 +51,33 @@ function useRecents() {
   return entries;
 }
 
+// How often a waiting bot change's list is read again, so one past its
+// time leaves Needs you.
+const BOT_CHANGES_REFRESH_MS = 30 * 1000;
+
+/** Bot changes over MCP waiting for the user (DASH-42), kept current. */
+function useWaitingBotChanges() {
+  const [changes, setChanges] = useState(EMPTY);
+  useEffect(() => {
+    const b = botsApi();
+    if (!b || !b.listWaitingBotChanges) return undefined;
+    let alive = true;
+    const load = () =>
+      Promise.resolve(b.listWaitingBotChanges())
+        .then((l) => alive && setChanges(Array.isArray(l) ? l : EMPTY))
+        .catch(() => {});
+    load();
+    const id = b.onWaitingBotChanges ? b.onWaitingBotChanges(load) : null;
+    const timer = setInterval(load, BOT_CHANGES_REFRESH_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      if (id != null && b.removeListener) b.removeListener(id);
+    };
+  }, []);
+  return changes;
+}
+
 /**
  * useNeedsYou — what needs the user, live (DASH-166): one source for the
  * dashboard's Needs you (BotNotificationsPanel), the Jobs panel's NEEDS YOU
@@ -73,6 +100,7 @@ export function useNeedsYou({
   const dashTeam = useDashTeam();
   const { leads } = useTeamLeads(true);
   const recents = useRecents();
+  const botChanges = useWaitingBotChanges();
   // Every dashboard's recent jobs (DASH-170): what each entry was part of,
   // and the jobs that wait on you (DASH-166).
   const { jobs: recentJobs } = useJobs(null, { limit: 200 });
@@ -97,8 +125,19 @@ export function useNeedsYou({
         seenAt,
         jobOfBot: (botId) => openJobOfBot(recentJobs, botId),
         jobs: recentJobs,
+        botChanges,
       }),
-    [contacts, bots, recents, leads, dashboards, current, seenAt, recentJobs],
+    [
+      contacts,
+      bots,
+      recents,
+      leads,
+      dashboards,
+      current,
+      seenAt,
+      recentJobs,
+      botChanges,
+    ],
   );
   return { needs, contacts, bots, leads, recentJobs };
 }

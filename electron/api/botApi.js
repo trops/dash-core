@@ -103,6 +103,9 @@ const {
   BOTS_MCP_BOT_SETTINGS,
   BOTS_SET_ASKS_BOT_PASSPHRASE,
   BOTS_SET_TAKES_MCP_BOTS,
+  BOTS_LIST_WAITING_CHANGES,
+  BOTS_ANSWER_WAITING_CHANGE,
+  BOT_WAITING_CHANGES_CHANGED,
   BOTS_GET_RUNS,
   BOTS_GET_LATEST_RESULT,
   BOTS_LIST_RECENT_RUNS,
@@ -516,6 +519,13 @@ const botApi = {
   /** A team in "Which teams": MCP clients may list, create and change its bots. */
   setTakesMcpBots: (workspaceId, on) =>
     ipcRenderer.invoke(BOTS_SET_TAKES_MCP_BOTS, { workspaceId, on }),
+  /** Bot changes over MCP waiting for the user (DASH-42). */
+  listWaitingBotChanges: () => ipcRenderer.invoke(BOTS_LIST_WAITING_CHANGES),
+  /** Confirm (allow) or deny one: { status, message }. */
+  answerWaitingBotChange: (id, allow) =>
+    ipcRenderer.invoke(BOTS_ANSWER_WAITING_CHANGE, { id, allow }),
+  onWaitingBotChanges: (callback) =>
+    _addListener(BOT_WAITING_CHANGES_CHANGED, callback),
 
   /** Subscribe to streamed run events: { botId, event }. */
   onStream: (callback) => _addListener(BOT_STREAM, callback),

@@ -264,6 +264,7 @@ describe("create_bot", () => {
     assert.equal(w.status, "waiting");
     assert.equal(w.requestId, "req_1");
     assert.match(w.message, /confirm_bot/);
+    assert.match(w.message, /Dash \(Needs you\)/);
     assert.match(w.summary, /Create "Digest" on Sales/);
     assert.match(
       w.summary,
@@ -306,7 +307,13 @@ describe("create_bot", () => {
     assert.equal(def.role, undefined);
     assert.deepEqual(opts.audit, { via: "mcp", from: "voice-assistant" });
     assert.deepEqual(state.resumed, [ok.bot.id]);
+    // DASH-43: a notice when it starts waiting, then one when it's saved.
     assert.deepEqual(state.notices[0], {
+      kind: "mcp-waiting",
+      title: "A bot change is waiting for you",
+      body: "voice-assistant wants to create Digest. Confirm or deny it in Needs you within 10 minutes.",
+    });
+    assert.deepEqual(state.notices[1], {
       kind: "mcp-created",
       botId: ok.bot.id,
       title: "Bot created over MCP",
@@ -353,18 +360,77 @@ describe("create_bot", () => {
       }),
     );
     assert.equal(right.status, "locked");
-    // A new request while locked is refused at once.
+    assert.match(right.message, /still waits for the user in Dash/);
+    // A new request while locked still waits, for Dash only (DASH-42).
     const fresh = body(await handlers.create_bot(newBot({ name: "Other" })));
-    assert.equal(fresh.status, "locked");
+    assert.equal(fresh.status, "waiting");
+    assert.match(fresh.message, /locked .* confirmed only there/);
     assert.equal(state.saves.length, 0);
   });
 
-  it("no passphrase set: says so and keeps nothing", async () => {
+  it("no passphrase set: it waits for Dash instead of being refused (DASH-41)", async () => {
     const { handlers, state } = setup({ state: { phrase: null } });
     const b = body(await handlers.create_bot(newBot()));
-    assert.equal(b.status, "needs-passphrase");
-    assert.match(b.message, /hasn't set a task passphrase/);
-    assert.equal(b.requestId, undefined);
+    assert.equal(b.status, "waiting");
+    assert.equal(b.requestId, "req_1");
+    assert.match(
+      b.message,
+      /No task passphrase is set, so it's confirmed only there/,
+    );
+    const tried = body(
+      await handlers.confirm_bot({ requestId: "req_1", passphrase: "x" }),
+    );
+    assert.equal(tried.status, "waiting");
+    assert.match(tried.message, /confirmed only in Dash/);
+    assert.equal(state.saves.length, 0);
+    const ok = await handlers.answerInDash("req_1", true);
+    assert.equal(ok.status, "created");
+    assert.equal(state.saves.length, 1);
+  });
+
+  it("Confirm in Dash saves it; confirm_bot then hears so (DASH-42)", async () => {
+    const { handlers, state } = setup();
+    body(await handlers.create_bot(newBot()));
+    const before = body(await handlers.confirm_bot({ requestId: "req_1" }));
+    assert.equal(before.status, "waiting");
+    assert.match(before.message, /hasn't answered it yet/);
+    // Checking with no passphrase doesn't count as a wrong one.
+    assert.equal(state.lock, null);
+    const ok = await handlers.answerInDash("req_1", true);
+    assert.equal(ok.status, "created");
+    assert.equal(state.saves.length, 1);
+    assert.equal(handlers._pendingCount(), 0);
+    const after = body(await handlers.confirm_bot({ requestId: "req_1" }));
+    assert.equal(after.status, "confirmed-in-dash");
+    // Answered already: a second Confirm does nothing.
+    const again = await handlers.answerInDash("req_1", true);
+    assert.equal(again.status, "gone");
+    assert.equal(state.saves.length, 1);
+  });
+
+  it("Deny in Dash keeps nothing and is audited (DASH-42)", async () => {
+    const { handlers, state } = setup();
+    body(await handlers.create_bot(newBot()));
+    const no = await handlers.answerInDash("req_1", false);
+    assert.equal(no.status, "denied");
+    assert.equal(state.saves.length, 0);
+    assert.ok(state.audit.some((e) => e.type === "bot-change-denied"));
+    const after = body(
+      await handlers.confirm_bot({
+        requestId: "req_1",
+        passphrase: "purple otter",
+      }),
+    );
+    assert.equal(after.status, "denied");
+    assert.equal(state.saves.length, 0);
+  });
+
+  it("an expired one can't be confirmed in Dash", async () => {
+    const { handlers, state, tick } = setup();
+    body(await handlers.create_bot(newBot()));
+    tick(10 * 60 * 1000 + 1);
+    const late = await handlers.answerInDash("req_1", true);
+    assert.equal(late.status, "gone");
     assert.equal(state.saves.length, 0);
   });
 
@@ -393,7 +459,8 @@ describe("create_bot", () => {
     const writer = state.bots.find((x) => x.id === "b_writer");
     assert.equal(sub.eventType, botEventType(writer, "completed"));
     assert.equal(sub.source.instanceId, "b_writer");
-    assert.equal(sub.label, "Writer › completed");
+    // As the app labels it (DASH-44).
+    assert.equal(sub.label, "Writer › Completed");
 
     const bad = body(
       await handlers.create_bot(
@@ -736,7 +803,11 @@ describe("update_bot", () => {
       fields: ["builtinTools"],
     });
     assert.deepEqual(state.resumed, []);
-    assert.equal(state.notices[0].body, "Writer was changed by voice.");
+    assert.equal(
+      state.notices[0].body,
+      "voice wants to change Writer. Confirm or deny it in Needs you within 10 minutes.",
+    );
+    assert.equal(state.notices[1].body, "Writer was changed by voice.");
   });
 
   it("names provider tools and folders that widen", async () => {
@@ -1013,6 +1084,49 @@ describe("round 2: folders, file arguments, moves, wording", () => {
     assert.equal(w.status, "changed");
     assert.deepEqual(state.saves[0].def.subscriptions, []);
     assert.equal(state.saves[0].def.workspaceId, "2");
+  });
+
+  it("a trigger's note is set, kept when sent again without one, and cleared with '' (DASH-44)", async () => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const writer = state.bots.find((b) => b.id === "b_writer");
+    const update = async (sub, status = "changed") => {
+      const n = state.saves.length;
+      const r = body(
+        await handlers.update_bot({ bot: "Writer", subscriptions: [sub] }),
+      );
+      assert.equal(r.status, status);
+      if (state.saves[n])
+        writer.subscriptions = state.saves[n].def.subscriptions;
+      return writer.subscriptions[0];
+    };
+    const set = await update({
+      widget: "Inbox",
+      event: "clicked",
+      prompt: "Sort the new mail",
+    });
+    assert.equal(set.note, "Sort the new mail");
+    // Shown in what the user confirms (DASH-44).
+    const asked = body(
+      await setup().handlers.update_bot({
+        bot: "Writer",
+        subscriptions: [
+          { widget: "Inbox", event: "clicked", prompt: "Sort it" },
+        ],
+      }),
+    );
+    assert.match(asked.summary, /Inbox › clicked \(asking "Sort it"\)/);
+    // Sent again without one: nothing to change, the note stays.
+    const kept = await update(
+      { widget: "Inbox", event: "clicked" },
+      "unchanged",
+    );
+    assert.equal(kept.note, "Sort the new mail");
+    const cleared = await update({
+      widget: "Inbox",
+      event: "clicked",
+      prompt: "",
+    });
+    assert.equal(cleared.note, undefined);
   });
 
   it("the move summary lists the triggers it takes off", async () => {

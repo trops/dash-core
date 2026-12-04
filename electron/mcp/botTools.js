@@ -15,12 +15,14 @@
  *   set_team_settings — declare a team's settings and set their values
  *                  (DASH-57): its bots use them as {name}. Waits for the
  *                  passphrase like a change.
- *   confirm_bot  — the passphrase for a waiting create or change (on while
+ *   confirm_bot  — the passphrase for a waiting create or change, or (none
+ *                  given) whether the user answered it in Dash (on while
  *                  create_bot, update_bot or set_team_settings is).
  *
  * A create or change is checked first, exactly as a save is
  * (botController.checkSave): one that wouldn't save returns every reason
- * and nothing waits. Otherwise it waits up to 10 minutes for the passphrase
+ * and nothing waits. Otherwise it waits up to 10 minutes for the user —
+ * Confirm or Deny in Dash's Needs you (waitingBotChanges.js), or the passphrase
  * with a plain summary of everything it saves — or saves now when no
  * passphrase is asked for. Saved: the bot (botController.save), the
  * provider tools it may run without asking (its grant — only the tools
@@ -44,6 +46,7 @@ const {
 } = require("../bots/triggerActions");
 const { deletesOrSends } = require("../bots/riskyTools");
 const { cleanFrom, TASK_EXPIRES_MS } = require("../bots/mcpTasks");
+const waitingChanges = require("./waitingBotChanges");
 const { cleanBotChecks, checksError } = require("../bots/botChecks");
 const {
   cleanStep,
@@ -330,7 +333,7 @@ const BOT_FIELDS = {
       required: ["event"],
     },
     description:
-      "What starts it, pauses it or notifies about it (replaces the list): { bot, event, action?, prompt?, when?, maxPerHour? } or { widget, event }, on its own team only. Existing subscriptions stay handOn.",
+      "What starts it, pauses it or notifies about it (replaces the list): { bot, event, action?, prompt?, when?, maxPerHour? } or { widget, event }, on its own team only. prompt is the trigger's \"Then ask it to\" note; one sent again without a prompt keeps the note it has (send prompt: '' to clear it). Existing subscriptions stay handOn.",
   },
   whilePaused: {
     type: "string",
@@ -481,7 +484,7 @@ const BOT_TOOLS = [
     name: "create_bot",
     defaultOff: true,
     description:
-      "Make a new bot on one of the user's teams (one they let MCP clients change). It's checked the way Dash checks a save; one that wouldn't save comes back with every reason. Usually it then waits for the user: status 'waiting' with a summary and requestId — show the user the whole summary, ask for their task passphrase, and call confirm_bot. Never guess or reuse a passphrase the user didn't just say. A new bot is on once saved (it can take tasks) unless startPaused. Building a team? Read get_setup_guide({ topic: 'bots' }) first.",
+      "Make a new bot on one of the user's teams (one they let MCP clients change). It's checked the way Dash checks a save; one that wouldn't save comes back with every reason. Usually it then waits for the user: status 'waiting' with a summary and requestId — show the user the whole summary; they confirm it in Dash (Needs you), or say their task passphrase for confirm_bot. Never guess or reuse a passphrase the user didn't just say. A new bot is on once saved (it can take tasks) unless startPaused. Building a team? Read get_setup_guide({ topic: 'bots' }) first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -562,7 +565,7 @@ const BOT_TOOLS = [
     // No switch of its own: on while any tool it confirms is.
     onWith: ["create_bot", "update_bot", "set_team_settings"],
     description:
-      "Save a waiting create_bot or update_bot with the task passphrase the user just said.",
+      "Save a waiting create_bot, update_bot or set_team_settings with the task passphrase the user just said. With no passphrase: whether the user confirmed or denied it in Dash.",
     inputSchema: {
       type: "object",
       properties: {
@@ -572,10 +575,11 @@ const BOT_TOOLS = [
         },
         passphrase: {
           type: "string",
-          description: "The user's task passphrase, as they said it.",
+          description:
+            "The user's task passphrase, as they said it. Leave out to check on it.",
         },
       },
-      required: ["requestId", "passphrase"],
+      required: ["requestId"],
     },
   },
 ];
@@ -834,6 +838,15 @@ function nameWords(name) {
   );
 }
 
+/** The note a trigger had, when it's sent again with no prompt (DASH-44). */
+function keptNote(sub, given, had) {
+  const was = had.get(sub.eventType);
+  const sent = given && given.prompt !== undefined && given.prompt !== null;
+  if (sent || sub.note || !was || !was.note) return sub;
+  if ((was.action || "handOn") !== (sub.action || "handOn")) return sub;
+  return { ...sub, note: was.note };
+}
+
 /**
  * Read the fields given, as the bot form's formDefinition() would save
  * them. Only fields given come back. What runs without asking goes apart:
@@ -995,10 +1008,14 @@ function readFields(
       problems.push("subscriptions must be a list.");
     } else {
       const subs = [];
+      // A trigger sent again without a prompt keeps its note (DASH-44).
+      const had = new Map(
+        ((current && current.subscriptions) || []).map((x) => [x.eventType, x]),
+      );
       for (const s of args.subscriptions) {
         const r = resolveSubscription(s, { members, selfId, dashboard });
         if (r.problem) problems.push(r.problem);
-        else subs.push(r.subscription);
+        else subs.push(keptNote(r.subscription, s, had));
       }
       fields.subscriptions = { subscriptions: subs };
     }
@@ -1382,7 +1399,8 @@ function resolveSubscription(s, { members, selfId, dashboard }) {
     return {
       subscription: {
         eventType: botEventType(member, event),
-        label: `${member.name} › ${event}`,
+        // As the app labels it (DASH-44): "Planner › Completed".
+        label: `${member.name} › ${event === "failed" ? "Failed" : "Completed"}`,
         source: {
           kind: "bot",
           ref: botRef(member),
@@ -1427,6 +1445,10 @@ function resolveSubscription(s, { members, selfId, dashboard }) {
         workspaceId: String(dashboard.id),
       },
       label: `${dashboard.name || "Untitled"} › ${widgetName(item)} › ${event}`,
+      // Its "Then ask it to" note (DASH-44).
+      ...(s.prompt != null && String(s.prompt).trim()
+        ? { note: String(s.prompt).trim() }
+        : {}),
     },
   };
 }
@@ -1521,6 +1543,7 @@ const subText = (s) => {
   const extra = [
     a !== "handOn" ? words[a] : null,
     s.when ? `only when ${oneLine(s.when)}` : null,
+    s.note ? `asking "${oneLine(s.note)}"` : null,
   ].filter(Boolean);
   return extra.length ? `${base} (${extra.join(", ")})` : base;
 };
@@ -1999,16 +2022,10 @@ function makeBotToolHandlers({
   maxPending = MAX_PENDING,
   pathArgKeys = PATH_ARG_KEYS,
   homeDir = os.homedir(),
+  // Creates and changes waiting for the user (DASH-42); in memory only.
+  waiting = waitingChanges.createWaitingStore({ now }),
 }) {
-  // Creates and changes waiting for the passphrase; kept in memory only.
-  const pending = new Map();
-  // One past its time is dropped whenever the list is looked at.
-  const dropExpired = () => {
-    const t = now();
-    for (const [id, r] of pending) {
-      if (Date.parse(r.expiresAt) <= t) pending.delete(id);
-    }
-  };
+  const { dropExpired } = waiting;
 
   const off = (name) => json({ status: "off", message: offText(name) }, true);
   const offText = (name) =>
@@ -2113,41 +2130,29 @@ function makeBotToolHandlers({
       asks = true;
     }
     if (!asks) return commit(request);
-    const tasks = bots.tasks();
-    if (!tasks.passphraseSet()) {
-      return json({
-        status: "needs-passphrase",
-        summary: request.summary,
-        message:
-          "The user hasn't set a task passphrase, so nothing was saved. They can set one in Dash: Settings › MCP Server › Task passphrase.",
-      });
-    }
-    const locked = tasks.lockedUntil();
-    if (locked) {
-      return json({
-        status: "locked",
-        message: `Changes over MCP are locked after 5 wrong passphrases until ${timeOf(
-          locked,
-        )}, so nothing was saved. The user can unlock them in Dash: Settings › MCP Server.`,
-      });
-    }
     dropExpired();
-    if (pending.size >= maxPending) {
+    if (waiting.size() >= maxPending) {
       return json({
         status: "busy",
-        message: `${maxPending} changes are already waiting for the passphrase, so this one wasn't kept. Confirm those first or wait 10 minutes for them to expire.`,
+        message: `${maxPending} changes are already waiting for the user, so this one wasn't kept. They can answer those in Dash (Needs you), or wait 10 minutes for them to expire.`,
       });
     }
     const id = newId();
     const expiresAt = new Date(now() + TASK_EXPIRES_MS).toISOString();
-    pending.set(id, { ...request, id, expiresAt });
+    const createdAt = new Date(now()).toISOString();
+    waiting.add({ ...request, id, createdAt, expiresAt });
+    bots.sendNotice(waitingChanges.waitingNotice(request));
+    const tasks = bots.tasks();
     return json({
       status: "waiting",
       requestId: id,
       expiresAt,
       summary: request.summary,
-      message:
-        "Show the user this whole summary, ask for their task passphrase, then call confirm_bot(requestId, passphrase).",
+      message: waitingChanges.waitingMessage({
+        set: !!tasks.passphraseSet(),
+        lockedUntil: tasks.lockedUntil(),
+        clock: timeOf,
+      }),
     });
   };
 
@@ -2869,6 +2874,7 @@ function makeBotToolHandlers({
       return askOrSave({
         kind: "update",
         botId: bot.id,
+        name: bot.name,
         definition,
         grants,
         fields,
@@ -2881,75 +2887,66 @@ function makeBotToolHandlers({
     async confirm_bot(args = {}) {
       if (!isOn("confirm_bot")) return off("confirm_bot");
       const id = String((args && args.requestId) || "");
-      const request = pending.get(id);
+      const request = waiting.get(id);
       if (request && Date.parse(request.expiresAt) <= now()) {
         dropExpired();
         return json({
           requestId: id,
           status: "expired",
           message:
-            "It expired before the passphrase was given; nothing was saved. Call create_bot or update_bot again if the user still wants it.",
+            "It expired before the user answered; nothing was saved. Call create_bot or update_bot again if the user still wants it.",
         });
       }
       dropExpired();
       if (!request) {
+        const answered = waiting.answeredOf(id);
+        if (answered) return json(waitingChanges.answeredReply(id, answered));
         return json(
           { message: "No waiting request with that requestId." },
           true,
         );
       }
-      const tool =
-        request.kind === "create"
-          ? "create_bot"
-          : request.kind === "settings"
-            ? "set_team_settings"
-            : "update_bot";
+      const tool = waitingChanges.toolOf(request);
       if (!isOn(tool)) {
-        pending.delete(id);
+        waiting.take(id, "dropped");
         return off(tool);
       }
-      const check = bots.tasks().verify(args.passphrase);
-      if (check.notSet) {
-        pending.delete(id);
-        return json({
-          requestId: id,
-          status: "needs-passphrase",
-          message:
-            "The user hasn't set a task passphrase, so nothing was saved. They can set one in Dash: Settings › MCP Server › Task passphrase.",
-        });
+      // No passphrase, or one that isn't right: it still waits for Dash.
+      const reply = waitingChanges.passphraseReply({
+        id,
+        request,
+        said: args.passphrase,
+        verify: (said) => bots.tasks().verify(said),
+        clock: timeOf,
+      });
+      if (reply) return json(reply);
+      // Used once; only Dash's answers are remembered for confirm_bot.
+      if (!waiting.take(id, "dropped")) {
+        return json(
+          { message: "No waiting request with that requestId." },
+          true,
+        );
       }
-      if (check.locked) {
-        const why = check.wrong
-          ? "That passphrase isn't right either, and that was 5 wrong ones"
-          : "There were 5 wrong passphrases";
-        return json({
-          requestId: id,
-          status: "locked",
-          message: `${why}: changes over MCP are locked until ${timeOf(
-            check.locked,
-          )}. The user can unlock them in Dash: Settings › MCP Server.`,
-        });
-      }
-      if (check.wrong) {
-        return json({
-          requestId: id,
-          status: "waiting",
-          message: `That passphrase isn't right. ${check.triesLeft} ${
-            check.triesLeft === 1 ? "try" : "tries"
-          } left before changes lock for 15 minutes. Ask the user to say it again.`,
-        });
-      }
-      pending.delete(id);
       return commit(request);
     },
 
+    // The user's Confirm or Deny in Dash's Needs you (DASH-42).
+    answerInDash: waitingChanges.dashAnswer({
+      waiting,
+      isOn,
+      offText,
+      commit: (request) => commit(request),
+      logAudit: (entry) => bots.logAudit(entry),
+    }),
+
     // For tests: how many requests are waiting.
-    _pendingCount: () => pending.size,
+    _pendingCount: () => waiting.size(),
   };
 }
 
 /** Register the bot tools with the Dash MCP server (app startup). */
 function registerBotTools() {
+  const waiting = waitingChanges.createWaitingStore();
   const mcpServer = require("../controller/mcpDashServerController");
   const workspaceController = require("../controller/workspaceController");
   const botController = require("../controller/botController");
@@ -2980,7 +2977,8 @@ function registerBotTools() {
       asksBotPassphrase: () => botController.asksBotPassphrase(),
       tasks: () => botController.mcpTasks(),
       logAudit: (entry) => botController.logAudit(entry),
-      sendNotice: (notice) => botController.sendNotice(notice),
+      // One waiting for the user opens Needs you (DASH-43).
+      sendNotice: waitingChanges.noticeSender(botController),
       afterSave: () => botController.afterSave(),
       // A team's settings (DASH-57).
       teamValues: (id) => botController.teamValues(id),
@@ -3017,7 +3015,10 @@ function registerBotTools() {
       },
     },
     pathArgKeys: require("./permissionGate").PATH_ARG_KEYS,
+    waiting,
   });
+  // Needs you lists and answers them (DASH-42/43).
+  waitingChanges.setupIpc({ store: waiting, answer: handlers.answerInDash });
 
   for (const tool of BOT_TOOLS) {
     mcpServer.registerTool({
@@ -3026,6 +3027,8 @@ function registerBotTools() {
       inputSchema: tool.inputSchema,
       ...(tool.defaultOff ? { defaultOff: true } : {}),
       ...(tool.onWith ? { onWith: tool.onWith } : {}),
+      // No stage remount: bots refresh through their own events (DASH-43).
+      quiet: true,
       handler: (args) => handlers[tool.name](args),
     });
   }

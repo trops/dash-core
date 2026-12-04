@@ -207,6 +207,8 @@ export const BotNotificationsPanel = ({
   // Cards taken off the list with ×, and the Undo line for the last one.
   const [dismissed, setDismissed] = useState(() => readDismissed());
   const [undoLine, setUndoLine] = useState(null);
+  // A bot change confirmed here that couldn't be saved (DASH-42).
+  const [changeNote, setChangeNote] = useState(null);
   useEffect(() => {
     if (!undoLine) return undefined;
     const t = setTimeout(() => setUndoLine(null), UNDO_MS);
@@ -358,6 +360,17 @@ export const BotNotificationsPanel = ({
         : list.map((x) => (x.id === s.id ? { ...x, undoFailed: true } : x)),
     );
   };
+  // A bot change over MCP (DASH-42): Confirm saves it, Deny drops it.
+  const answerChange = (item, allow) =>
+    act(item, async () => {
+      setChangeNote(null);
+      const res = await botsApi().answerWaitingBotChange(item.changeId, allow);
+      if (res && res.error) {
+        setChangeNote(
+          `${item.title.replace(/\?$/, "")} wasn't saved: ${res.message || "Dash couldn't save it."}`,
+        );
+      }
+    });
   const reconnect = (item) => {
     if (typeof window === "undefined") return;
     window.dispatchEvent(
@@ -449,6 +462,15 @@ export const BotNotificationsPanel = ({
             >
               Undo
             </button>
+          </div>
+        ) : null}
+        {changeNote ? (
+          <div
+            role="alert"
+            className={`rounded-xl border px-3 py-2 text-sm ${hairline} ${statusTokens.error.icon}`}
+            data-testid="bot-notifications-change-failed"
+          >
+            {changeNote}
           </div>
         ) : null}
         {saved.map((s) => (
@@ -555,7 +577,15 @@ export const BotNotificationsPanel = ({
               {n.kind === "approval" ? (
                 <ApprovalPreview request={n.request} />
               ) : null}
-              <span className={`text-sm ${muted}`}>{n.text}</span>
+              <span
+                className={`text-sm ${muted} ${
+                  n.kind === "botchange"
+                    ? "whitespace-pre-line max-h-48 overflow-y-auto"
+                    : ""
+                }`}
+              >
+                {n.text}
+              </span>
               {n.convo ? (
                 <span className={`text-xs ${muted}`}>{n.convo}</span>
               ) : null}
@@ -717,6 +747,22 @@ export const BotNotificationsPanel = ({
                     title="Test it"
                     onClick={() => openPlace(n.open)}
                   />
+                ) : n.kind === "botchange" ? (
+                  // No passphrase: the user is at Dash (DASH-42).
+                  <>
+                    <Button2
+                      size="sm"
+                      title="Confirm"
+                      disabled={!!busy[n.id]}
+                      onClick={() => answerChange(n, true)}
+                    />
+                    <Button3
+                      size="sm"
+                      title="Deny"
+                      disabled={!!busy[n.id]}
+                      onClick={() => answerChange(n, false)}
+                    />
+                  </>
                 ) : n.kind === "botform" ? (
                   <>
                     <Button

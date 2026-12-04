@@ -203,11 +203,12 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                 >
                   <div className="flex flex-col min-w-0">
                     <span className={`text-sm font-medium ${strong}`}>
-                      Ask for the task passphrase to create or change a bot
+                      Ask me before an app creates or changes a bot
                     </span>
                     <span className={`text-xs ${muted}`}>
-                      The app shows you what it will do and asks you for your
-                      task passphrase first.
+                      It waits in Needs you until you confirm it there, or until
+                      you say your task passphrase to the app. Off: it&apos;s
+                      saved at once.
                     </span>
                   </div>
                   <Switch
@@ -215,7 +216,7 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                     onChange={(on) =>
                       changeBots(() => bots.setAsksBotPassphrase(on))
                     }
-                    ariaLabel="Ask for the task passphrase to create or change a bot"
+                    ariaLabel="Ask me before an app creates or changes a bot"
                   />
                 </div>
                 <div

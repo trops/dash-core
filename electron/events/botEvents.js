@@ -117,6 +117,11 @@ const BOTS_UNLOCK_MCP_TASKS = "bots-unlock-mcp-tasks";
 const BOTS_MCP_BOT_SETTINGS = "bots-mcp-bot-settings";
 const BOTS_SET_ASKS_BOT_PASSPHRASE = "bots-set-asks-bot-passphrase";
 const BOTS_SET_TAKES_MCP_BOTS = "bots-set-takes-mcp-bots";
+// Bot changes over MCP waiting for the user (DASH-42/43): listed and
+// answered in Needs you; the list changed.
+const BOTS_LIST_WAITING_CHANGES = "bots-list-waiting-changes";
+const BOTS_ANSWER_WAITING_CHANGE = "bots-answer-waiting-change"; // { id, allow }
+const BOT_WAITING_CHANGES_CHANGED = "bot-waiting-changes-changed"; // {}
 // Building an approved plan (create-entry CRE-004, phase 4d).
 const BOTS_START_PLAN_BUILD = "bots-start-plan-build";
 const BOTS_STOP_PLAN_BUILD = "bots-stop-plan-build";
@@ -262,6 +267,9 @@ module.exports = {
   BOTS_MCP_BOT_SETTINGS,
   BOTS_SET_ASKS_BOT_PASSPHRASE,
   BOTS_SET_TAKES_MCP_BOTS,
+  BOTS_LIST_WAITING_CHANGES,
+  BOTS_ANSWER_WAITING_CHANGE,
+  BOT_WAITING_CHANGES_CHANGED,
   BOTS_START_PLAN_BUILD,
   BOTS_STOP_PLAN_BUILD,
   BOTS_GET_PLAN_BUILD,
