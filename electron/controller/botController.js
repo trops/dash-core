@@ -285,6 +285,7 @@ const {
   registryBotsOf,
 } = require("../bots/roleTools");
 const { compareConfigs } = require("../bots/configDiff");
+const { ownSettings: copyOwnSettings } = require("../bots/widgetDefaults");
 const {
   createPlanBuild,
   undoOnDashboard,
@@ -4812,13 +4813,7 @@ const botController = {
         (prefix && low(it.component).startsWith(prefix)));
     let workspaces = [];
     try {
-      workspaces =
-        (
-          require("./workspaceController").listWorkspacesForApplication(
-            this._getMainWindow(),
-            this._appId,
-          ) || {}
-        ).workspaces || [];
+      workspaces = this._workspaces();
     } catch (_e) {
       return null;
     }
@@ -4831,7 +4826,8 @@ const botController = {
       if (it)
         return {
           providers: it.selectedProviders || null,
-          settings: it.userPrefs || null,
+          // Its own: not a value that only holds the default (DASH-252).
+          settings: copyOwnSettings(it),
         };
     }
     return null;
@@ -5803,17 +5799,17 @@ const botController = {
 
   /** A saved dashboard by id, or null. */
   _loadWorkspace(workspaceId) {
-    const workspaceController = require("./workspaceController");
-    const res =
-      workspaceController.listWorkspacesForApplication(
-        this._getMainWindow(),
-        this._appId,
-      ) || {};
-    return (
-      (res.workspaces || []).find(
-        (w) => String(w.id) === String(workspaceId),
-      ) || null
+    const id = String(workspaceId);
+    return this._workspaces().find((w) => String(w.id) === id) || null;
+  },
+
+  /** Every dashboard. */
+  _workspaces() {
+    const res = require("./workspaceController").listWorkspacesForApplication(
+      this._getMainWindow(),
+      this._appId,
     );
+    return (res && res.workspaces) || [];
   },
 
   /** Save a dashboard and tell open windows to reload it. */
@@ -7747,6 +7743,8 @@ const botController = {
             if (this._builderHold === hold) this._builderHold = null;
           };
         },
+        // Every dashboard, for an update's placed copies (DASH-252).
+        workspaces: () => this._workspaces(),
         // A cell build's preview inputs: the draft's (or installed widget's)
         // config source — parsed, never run, in planBuild.
         previewConfig: async ({ draft, component }) => {

@@ -89,6 +89,23 @@ describe("what it says and tells the lead", () => {
     );
   });
 
+  test("the build starts from the copy's own settings, not defaults (DASH-252)", () => {
+    const s = start({ mode: "update" });
+    // Told what it shows now; only units is the copy's own (days follows
+    // the default).
+    expect(s.widget.settingsNow).toEqual({ units: "f", days: 5 });
+    expect(s.widget.settingsOwn).toEqual({ units: "f" });
+  });
+
+  test("in place: a new default reaches copies the user never set (DASH-181)", () => {
+    const s = start({ mode: "update", usedOn: ["Kitchen Sink"] });
+    expect(s.note).toMatch(
+      /reaches every copy where the user never set that setting themselves/,
+    );
+    expect(s.note).toMatch(/never tell the user a copy keeps its old value/);
+    expect(start({ mode: "new" }).note).not.toMatch(/reaches every copy/);
+  });
+
   test("from the Widgets page: no dashboard, no settings change", () => {
     const s = start({}, { ...DOOR, itemId: null, workspaceId: null });
     expect(s.text).toBe("Weather");
@@ -172,7 +189,8 @@ describe("its plan", () => {
         component: "trops.weather.Weather",
         mode: "new",
         displayName: "Weather",
-        settings: { units: "f", days: 5 },
+        // Its own (units); days only held the default (DASH-252).
+        settings: { units: "f" },
         providers: null,
         workspaceId: 7,
       },
@@ -249,6 +267,43 @@ describe("its build in the chat", () => {
       change: { ...W, mode: "update" },
     });
     expect(c.reply).toMatch(/^Weather is updated — everywhere it's used/);
+    expect(c.lines).toBeUndefined();
+  });
+
+  test("a changed default: named, with what its copies did (DASH-252)", () => {
+    const c = buildChat(
+      {
+        status: "done",
+        steps: [
+          {
+            kind: "build",
+            status: "done",
+            label: "Write the change",
+            piece: 0,
+          },
+          { kind: "save", status: "done", label: "Update Weather", piece: 0 },
+        ],
+        made: {
+          0: {
+            defaultChanges: [
+              {
+                key: "units",
+                label: "Units",
+                from: "F",
+                to: "C",
+                follow: 2,
+                keep: 1,
+              },
+            ],
+          },
+        },
+      },
+      { kind: "edit", change: { ...W, mode: "update" } },
+    );
+    const said =
+      "Units now defaults to 'C' (was 'F'): 2 copies show it now; 1 keeps its own value and offers the new one in its settings.";
+    expect(c.reply).toContain(said);
+    expect(c.lines.map((l) => l.label)).toEqual([said]);
   });
 
   test('the update step failed and was left off: never "is updated"', () => {

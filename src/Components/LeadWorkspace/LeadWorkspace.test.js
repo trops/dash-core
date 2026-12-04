@@ -4131,7 +4131,8 @@ describe("Change with AI (release 6c, frame 40)", () => {
         component: "trops.weather.Weather",
         mode: "new",
         displayName: "Weather",
-        settings: { units: "f", days: 5 },
+        // Its own (units); days only held the default (DASH-252).
+        settings: { units: "f" },
         providers: null,
         workspaceId: "7",
       },

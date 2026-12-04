@@ -14,6 +14,7 @@ import {
   isThemeChangeOnly,
   isThemeOnly,
 } from "./workspacePlan";
+import { defaultChangeSummary } from "../../utils/defaultChanges";
 
 const pieces = (plan) =>
   ((plan && Array.isArray(plan.pieces) && plan.pieces) || []).filter(Boolean);
@@ -69,7 +70,9 @@ export function buildOptions(kind, plan = null) {
         component: w.component,
         mode: w.mode,
         displayName: w.displayName || "",
-        settings: w.settingsNow || null,
+        // The copy's own values; a setting it never set shows the widget's
+        // (new) default in the preview (DASH-252).
+        settings: w.settingsOwn || w.settingsNow || null,
         providers: w.providers || null,
         workspaceId: w.workspaceId ?? null,
         // Showing what a bot sends (TD-009): the listener it must have.
@@ -1583,10 +1586,21 @@ function chatFor(
       };
     }
     if (!change || change.mode === "update") {
+      // Settings whose default changed, and what the copies did (DASH-252).
+      const savedMade =
+        made && made.piece != null ? (state.made || {})[made.piece] : null;
+      const defaults = defaultChangeSummary(
+        savedMade && savedMade.defaultChanges,
+      );
       return {
         step: { label: builtLine(), status: "done" },
         card: { kind: "widget", title: was, sub: "Widget · updated" },
-        reply: `${was} is updated — everywhere it's used shows the change.${waitNote}`,
+        ...(defaults.length
+          ? { lines: defaults.map((label) => ({ label, status: "done" })) }
+          : {}),
+        reply: `${was} is updated — everywhere it's used shows the change.${
+          defaults.length ? ` ${defaults.join(" ")}` : ""
+        }${waitNote}`,
         choices: null,
       };
     }

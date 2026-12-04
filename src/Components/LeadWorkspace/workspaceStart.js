@@ -406,6 +406,9 @@ export function widgetStart(
   const dash = dashboardName || "your dashboard";
   const fields = normalizeUserConfig((target.config || {}).userConfig);
   const settingsNow = {};
+  // Only what the copy itself has (not defaults it follows): what a build
+  // starts its preview from (DASH-252).
+  const settingsOwn = {};
   const settingLabels = {};
   const settingOptions = {};
   // A key, token or password: its value isn't told to the AI or saved with
@@ -417,6 +420,7 @@ export function widgetStart(
     const mine = widget.settings && widget.settings[key];
     const value = mine !== undefined ? mine : field && field.defaultValue;
     if (!secret(key, field)) settingsNow[key] = value;
+    if (!secret(key, field) && mine !== undefined) settingsOwn[key] = mine;
     settingLabels[key] = (field && (field.displayName || field.label)) || key;
     const options = Array.isArray(field && field.options) ? field.options : [];
     if (options.length) {
@@ -440,7 +444,7 @@ export function widgetStart(
     mode === "update"
       ? `the change goes into ${target.componentName} itself (in place)${
           usedOn.length ? `, which is on ${usageText(usedOn)}` : ""
-        }: its piece is source "update" with package "${target.package}" and the name "${target.componentName}".`
+        }: its piece is source "update" with package "${target.package}" and the name "${target.componentName}". A setting whose default the change changes reaches every copy where the user never set that setting themselves — those copies show the new default; only a copy where the user set it keeps their value, and its settings offer the new default. A value listed here can be the default the copy follows, so never tell the user a copy keeps its old value because of it.`
       : `the change is saved as a new widget — ${target.componentName} stays as it is: its piece is source "new" with a new name${
           onDashboard ? `, and it takes this copy's place on ${dash}` : ""
         }.`;
@@ -508,6 +512,7 @@ export function widgetStart(
       gridItemId: widget.gridItemId ?? null,
       cellNumber: widget.cellNumber ?? null,
       settingsNow,
+      settingsOwn,
       settingLabels,
       settingOptions,
       canInPlace: !!canInPlace,

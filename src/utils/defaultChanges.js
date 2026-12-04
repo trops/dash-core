@@ -125,4 +125,56 @@ export function defaultChangeText(change) {
   return `Your ${change.label} is still ${show(change.value)}; the new default is ${show(change.to)}.`;
 }
 
+/**
+ * What an update did to the copies on dashboards, one sentence per changed
+ * default (DASH-252): "Button label now defaults to 'Read v2' (was 'Read
+ * v1'): 2 copies show it now; 1 keeps its own and offers it in its
+ * settings." From the build's made.defaultChanges ({ key, label, from, to,
+ * follow, keep }).
+ */
+export function defaultChangeSummary(changes = []) {
+  const show = (v) => (typeof v === "string" ? `'${v}'` : JSON.stringify(v));
+  const copies = (n) => `${n} ${n === 1 ? "copy" : "copies"}`;
+  return (Array.isArray(changes) ? changes : [])
+    .filter((c) => c && c.key)
+    .map((c) => {
+      const follow = Number(c.follow) || 0;
+      const keep = Number(c.keep) || 0;
+      const what = [];
+      if (follow)
+        what.push(
+          `${copies(follow)} ${follow === 1 ? "shows" : "show"} it now`,
+        );
+      if (keep) {
+        what.push(
+          `${keep === 1 ? "1 keeps its own value" : `${keep} keep their own values`} and ${keep === 1 ? "offers" : "offer"} the new one in ${keep === 1 ? "its" : "their"} settings`,
+        );
+      }
+      const head = `${c.label || c.key} now defaults to ${show(c.to)} (was ${show(c.from)})`;
+      return what.length
+        ? `${head}: ${what.join("; ")}.`
+        : `${head}. It isn't on a dashboard yet.`;
+    });
+}
+
+/**
+ * A placed copy's own settings: without values that only hold the default
+ * it follows (the user never set them). What a change to the widget starts
+ * from, so its preview shows a revised default where the dashboard will
+ * (DASH-252). Same rule as electron/bots/widgetDefaults.js ownSettings.
+ */
+export function ownPrefs(item) {
+  const prefs = (item && item.userPrefs) || null;
+  if (!prefs) return null;
+  const recorded = (item && item.userPrefsDefaults) || {};
+  const set = Array.isArray(item.userPrefsSet) ? item.userPrefsSet : [];
+  const out = {};
+  for (const [key, value] of Object.entries(prefs)) {
+    const follows =
+      has(recorded, key) && !set.includes(key) && same(value, recorded[key]);
+    if (!follows) out[key] = value;
+  }
+  return out;
+}
+
 export default applyDefaultChanges;

@@ -82,6 +82,7 @@ function controller(themes, { username = null } = {}) {
     "_themeUsageAll",
     "_workspacesUsing",
     "_loadWorkspace",
+    "_workspaces",
     "_saveWorkspace",
     "_planRestoreTheme",
     "_themeDetails",

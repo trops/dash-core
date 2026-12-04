@@ -62,6 +62,7 @@
 
 const { buildDraft } = require("./botDrafts");
 const { eventNames, settingsOf } = require("./configDiff");
+const { defaultChangesOf } = require("./widgetDefaults");
 const { RESERVED_WIDGET_EVENTS, isReservedEvent } = require("./widgetEvents");
 const { parseDashConfig } = require("../utils/dashConfigParser");
 const { planPages, planTarget } = require("./teamPlan");
@@ -2233,9 +2234,21 @@ function createPlanBuild(plan, deps, opts = {}) {
             "the Builder didn't write a draft with build_widget, so there's nothing checked to install",
           );
         }
+        // An update in place: which defaults change, and what that does to
+        // the copies on dashboards (DASH-252) — read before it's installed.
+        const defaults =
+          opts.edit && opts.edit.mode === "update"
+            ? await defaultChangesOf(deps, {
+                draft: made.draft,
+                component: opts.edit.component,
+              })
+            : [];
         const res = deps.installBuilt
           ? await deps.installBuilt(made.draft)
           : { success: false, error: "installing isn't available here" };
+        if (res && res.success && defaults.length) {
+          made.defaultChanges = defaults;
+        }
         if (!res || !res.success) {
           throw new Error((res && res.error) || "it wasn't installed");
         }
