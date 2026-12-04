@@ -452,17 +452,18 @@ function createCheckJobs(deps) {
         settle(goal.id, info);
         return;
       }
-      runs.forEach((run, i) =>
-        mark(
-          botId,
-          run,
-          goal.id,
-          i === runs.length - 1 ? "passed" : "replaced",
-        ),
-      );
+      // The runs' mark ends the job's step (patchRun → checksMoved), so
+      // it waits for the teardown (DASH-245): a job never ends, or
+      // reports, while its teardown still runs, and a teardown that fails
+      // fails the step ("passed" is final).
+      const markRuns = (state) =>
+        runs.forEach((run, i) =>
+          mark(botId, run, goal.id, i === runs.length - 1 ? state : "replaced"),
+        );
       // Nothing to hand on (DASH-65): no results, no `completed`, no
       // `failed`. What it held is let go.
       if (info.handOn === false) {
+        markRuns("passed");
         settle(goal.id, info);
         notify(botId, {
           goalId: goal.id,
@@ -474,6 +475,7 @@ function createCheckJobs(deps) {
         return;
       }
       const release = () => {
+        markRuns("passed");
         if (bot) {
           publisher.release(bot, {
             cause: entry.cause,
@@ -502,6 +504,7 @@ function createCheckJobs(deps) {
             releasing.delete(goal.id);
             if (r && r.ok === false) {
               const reason = String(r.error || "Its teardown failed");
+              markRuns("stopped");
               publisher.fail(bot, {
                 cause: entry.cause,
                 trigger: entry.trigger,

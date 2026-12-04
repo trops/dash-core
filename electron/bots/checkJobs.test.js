@@ -702,6 +702,32 @@ describe("a bot's teardown, after its checks pass (DASH-221)", () => {
     assert.equal(seen.length, 1, "teardown ran once");
   });
 
+  it("its run is marked passed only after its teardown, so the job's step ends after it (DASH-245)", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    let finish;
+    teardown = () => new Promise((r) => (finish = r));
+    userRun("bot_w", "The brief, all done");
+    assert.ok(await until(() => typeof finish === "function"));
+    await settle();
+    const run = runs.bot_w[runs.bot_w.length - 1];
+    assert.notEqual(
+      run.checks && run.checks.state,
+      "passed",
+      "not passed while its teardown runs",
+    );
+    finish({ ok: true });
+    assert.ok(await until(() => run.checks && run.checks.state === "passed"));
+  });
+
+  it("a teardown that fails marks its run stopped, never passed (DASH-245)", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    teardown = async () => ({ ok: false, error: "Teardown › push failed" });
+    userRun("bot_w", "The brief, all done");
+    assert.ok(await until(() => failedEvents().length === 1));
+    const run = runs.bot_w[runs.bot_w.length - 1];
+    assert.equal(run.checks && run.checks.state, "stopped");
+  });
+
   it("a teardown that fails fails the work out, saying why; nothing is handed on", async () => {
     bot("bot_w", { checks: { steps: [NO_TODOS] } });
     teardown = async () => ({
