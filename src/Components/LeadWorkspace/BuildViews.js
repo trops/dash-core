@@ -46,6 +46,7 @@ import {
   pieceKey,
   withRuns,
 } from "./workspaceBuild";
+import { previewHead } from "./previewHead";
 
 /**
  * A plan built in its conversation (lead-workspace release 3b, frames 3, 4,
@@ -1153,7 +1154,7 @@ export const BuildLogOutput = ({
 };
 
 /** The Check report, opened (frame 7): each widget the Checker looked at. */
-export const CheckReportOutput = ({ state }) => {
+export const CheckReportOutput = ({ state, change = null }) => {
   const { muted, strong, hairline } = useConfigTokens();
   const statusTokens = useStatusTokens();
   const rows = checkRows(state);
@@ -1178,7 +1179,7 @@ export const CheckReportOutput = ({ state }) => {
       <OutputHead
         from="Checker · report"
         title="Check report"
-        sub={checkLine(state)}
+        sub={checkLine(state, change)}
       />
       {chose.length ? (
         <div
@@ -1266,7 +1267,8 @@ export const CheckReportOutput = ({ state }) => {
  * build waits on it — Looks good, or Change something (back to the
  * Builder).
  */
-export const PreviewOutput = ({ state, pb, wire = null }) => {
+export const PreviewOutput = ({ state, pb, wire = null, change = null }) => {
+  const head = previewHead(change);
   const [deciding, setDeciding] = useState(false);
   const steps = (state && state.steps) || [];
   const at = steps.find(
@@ -1284,13 +1286,13 @@ export const PreviewOutput = ({ state, pb, wire = null }) => {
       <OutputHead
         from="Builder · live preview"
         title={name}
-        sub="New widget · not in your widgets yet"
+        sub={head.sub}
       />
       <CellPreview
         made={(state.made || {})[at.piece] || {}}
         name={name}
-        cellLabel="your widgets"
-        approveLabel="Looks good — add it to my widgets"
+        cellLabel={head.cellLabel}
+        approveLabel={head.approveLabel}
         inputsNote="Only for trying it here."
         wire={wire}
         deciding={deciding}

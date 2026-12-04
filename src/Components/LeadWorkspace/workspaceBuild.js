@@ -1024,19 +1024,25 @@ export function heldRows(state) {
   return off.length ? [...off, ...rows.filter((r) => r.ok)] : rows;
 }
 
-/** "2 new widgets checked" — the report's line. */
+/**
+ * "2 new widgets checked" — the report's line. A change to a widget the
+ * user has, made in place, isn't a new widget (DASH-256).
+ */
 // Steps the Checker really looked at (or is looking at) — one skipped
 // because its build didn't finish was never checked.
 const CHECKED = new Set(["running", "done", "failed"]);
 export const checkRan = (state) =>
   stepsOf(state).some((s) => s.kind === "check" && CHECKED.has(s.status));
 
-export function checkLine(state) {
+export function checkLine(state, change = null) {
   const steps = stepsOf(state).filter((s) => s.kind === "check");
   const n = steps.filter(
     (s) => s.status === "done" || s.status === "failed",
   ).length;
   if (!n && steps.some((s) => s.status === "running")) return "Checking…";
+  if (change && change.mode === "update") {
+    return n === 1 ? "1 change checked" : `${n} changes checked`;
+  }
   return n === 1 ? "1 new widget checked" : `${n} new widgets checked`;
 }
 

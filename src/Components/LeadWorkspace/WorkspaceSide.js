@@ -278,7 +278,12 @@ export const WorkspaceSide = ({
     );
   }
   if (open === "check" && build) {
-    return opened(<CheckReportOutput state={buildState} />);
+    return opened(
+      <CheckReportOutput
+        state={buildState}
+        change={plan && plan.widgetChange}
+      />,
+    );
   }
   // The preview, while it waits for a look — once it's past, Outputs.
   // (A bot's test runs in the chat — DASH-21 frame 8.)
@@ -293,6 +298,8 @@ export const WorkspaceSide = ({
       <PreviewOutput
         state={buildState}
         pb={pb}
+        // An in-place change says it's an update (DASH-256).
+        change={(wp && wp.plan && wp.plan.widgetChange) || null}
         // Showing what a bot sends (TD-009): previewed with its last one.
         wire={
           (wp &&
@@ -491,7 +498,7 @@ export const WorkspaceSide = ({
           testId="workspace-output-check"
           icon="clipboard-check"
           title="Check report"
-          sub={checkLine(buildState)}
+          sub={checkLine(buildState, plan && plan.widgetChange)}
           kind="Check"
           onClick={() => onOpen("check")}
         />
