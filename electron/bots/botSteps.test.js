@@ -590,3 +590,149 @@ describe("~ in a step's folder (DASH-242)", () => {
     assert.equal(got, `${os.homedir()}/somewhere`);
   });
 });
+
+describe("a step with each (DASH-248)", () => {
+  // The factory's merge sweep: open tickets → a merged PR for each → close
+  // the ones that have one, all in one run.
+  const sweep = [
+    {
+      name: "stale",
+      tool: "Jira › searchJiraIssuesUsingJql",
+      args: { jql: "status = 'In Progress'" },
+    },
+    {
+      name: "merged",
+      tool: "GitHub › search_issues",
+      args: { q: "is:pr is:merged {each.key} in:title" },
+      each: "{setup.stale.issues}",
+    },
+    {
+      name: "close",
+      tool: "Jira › transitionJiraIssue",
+      args: { issueIdOrKey: "{each.item.key}", transitionName: "Done" },
+      each: "{setup.merged}",
+      when: "{each.value.total_count}",
+    },
+  ];
+
+  it("runs once per item, checks when per item, and keeps { item, value }", async () => {
+    const { deps, calls, lines } = fakeDeps({
+      answers: {
+        searchJiraIssuesUsingJql: {
+          text: JSON.stringify({
+            issues: [
+              { key: "DASH-235" },
+              { key: "DASH-236" },
+              { key: "DASH-246" },
+            ],
+          }),
+        },
+        search_issues: (args) => ({
+          text: JSON.stringify({
+            total_count: /DASH-236/.test(args.q) ? 0 : 1,
+          }),
+        }),
+        transitionJiraIssue: { text: JSON.stringify({ ok: true }) },
+      },
+    });
+    const r = await runSteps(sweep, deps);
+    assert.equal(r.status, "ok");
+    const closed = calls
+      .filter((c) => c.tool === "transitionJiraIssue")
+      .map((c) => c.args.issueIdOrKey);
+    assert.deepEqual(closed, ["DASH-235", "DASH-246"]);
+    assert.deepEqual(
+      r.values.merged.map((m) => [m.item.key, m.value.total_count]),
+      [
+        ["DASH-235", 1],
+        ["DASH-236", 0],
+        ["DASH-246", 1],
+      ],
+    );
+    assert.deepEqual(
+      r.values.close.map((c) => [c.item.item.key, c.value && c.value.ok]),
+      [
+        ["DASH-235", true],
+        ["DASH-236", null],
+        ["DASH-246", true],
+      ],
+    );
+    const skips = lines.filter((l) => l.type === "skip").map((l) => l.label);
+    assert.deepEqual(skips, ["Setup › close [2]"]);
+    assert.ok(
+      lines.some(
+        (l) => l.type === "end" && l.label === "Setup › merged [DASH-235]",
+      ),
+    );
+  });
+
+  it("goes through nothing for an empty list", async () => {
+    const { deps, calls } = fakeDeps({
+      answers: {
+        searchJiraIssuesUsingJql: { text: JSON.stringify({ issues: [] }) },
+      },
+    });
+    const r = await runSteps(sweep, deps);
+    assert.equal(r.status, "ok");
+    assert.deepEqual(r.values.merged, []);
+    assert.equal(calls.length, 1);
+  });
+
+  it("fails, naming the step, when its list isn't there or isn't a list", async () => {
+    const { deps } = fakeDeps({
+      answers: {
+        searchJiraIssuesUsingJql: { text: JSON.stringify({ total: 0 }) },
+      },
+    });
+    const r = await runSteps(sweep, deps);
+    assert.equal(r.status, "failed");
+    assert.equal(r.step, "merged");
+    assert.match(
+      r.reason,
+      /^Setup › merged: \{setup\.stale\.issues\} has no value/,
+    );
+    const notList = fakeDeps({
+      answers: {
+        searchJiraIssuesUsingJql: { text: JSON.stringify({ issues: 3 }) },
+      },
+    });
+    const r2 = await runSteps(sweep, notList.deps);
+    assert.match(r2.reason, /isn't a list/);
+  });
+
+  it("stops at an item that fails", async () => {
+    const { deps } = fakeDeps({
+      answers: {
+        searchJiraIssuesUsingJql: {
+          text: JSON.stringify({
+            issues: [{ key: "DASH-1" }, { key: "DASH-2" }],
+          }),
+        },
+        search_issues: { isError: true, text: "rate limited" },
+      },
+    });
+    const r = await runSteps(sweep, deps);
+    assert.equal(r.status, "failed");
+    assert.equal(r.step, "merged");
+    assert.match(
+      r.reason,
+      /Setup › merged \[DASH-1\]: GitHub › search_issues failed: rate limited/,
+    );
+  });
+
+  it("is checked when saved: one value, and no sets or ifEmpty", () => {
+    const step = { name: "x", tool: "A › b" };
+    assert.equal(
+      stepsError([{ ...step, each: "{setup.found.issues}" }], "setup"),
+      null,
+    );
+    assert.match(
+      stepsError([{ ...step, each: "issues" }], "setup"),
+      /each is one value/,
+    );
+    assert.match(
+      stepsError([{ ...step, each: "{setup.a}", ifEmpty: "end" }], "setup"),
+      /can't have sets or ifEmpty/,
+    );
+  });
+});

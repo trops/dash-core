@@ -50,6 +50,8 @@ function expandHome(dir) {
 const LISTS = ["setup", "teardown", "always"];
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const MAX_STEPS = 20;
+// A step with each goes through at most this many items (DASH-248).
+const MAX_EACH = 50;
 const MAX_TIMEOUT_SEC = 1800;
 // "GitHub Dash Code Factory › create_pull_request" (or ">").
 const TOOL_RE = /^(.+?)\s*(?:›|>)\s*([A-Za-z0-9_.:-]+)$/;
@@ -63,7 +65,7 @@ const SCOPES = [
   "workspace",
 ];
 const VALUE_RE =
-  /\{(setup|teardown|always|answer|job|item|workspace)((?:\.[A-Za-z0-9_-]+)*)(?:\|(slug|lower|upper|json))?\}/g;
+  /\{(setup|teardown|always|answer|job|item|workspace|each)((?:\.[A-Za-z0-9_-]+)*)(?:\|(slug|lower|upper|json))?\}/g;
 // What a step's value may hold in the prompt, at most.
 const MAX_PROMPT_CHARS = 12000;
 
@@ -92,6 +94,9 @@ function cleanStep(input) {
     s.ifEmpty = input.ifEmpty;
   }
   if (input.ifExists === "reuse") s.ifExists = "reuse";
+  if (typeof input.each === "string" && input.each.trim()) {
+    s.each = input.each.trim();
+  }
   if (isObj(input.sets)) {
     const sets = {};
     if (isObj(input.sets.item)) sets.item = input.sets.item;
@@ -188,6 +193,14 @@ function stepsError(list, which) {
     }
     if (s.sets !== undefined && !isObj(s.sets)) {
       return `${label} step "${name}": sets is { item, workspace }`;
+    }
+    if (s.each !== undefined) {
+      if (typeof s.each !== "string" || !VALUE_ONLY_RE.test(s.each.trim())) {
+        return `${label} step "${name}": each is one value that holds a list, e.g. "{setup.found.issues}"`;
+      }
+      if (s.sets !== undefined || s.ifEmpty !== undefined) {
+        return `${label} step "${name}": a step with each can't have sets or ifEmpty`;
+      }
     }
   }
   return null;
@@ -426,6 +439,96 @@ const what = (s) =>
       ? `\`${s.run}\``
       : `the check ${(s.check && s.check.kind) || ""}`.trim();
 
+/** One value and nothing else, e.g. "{setup.found.issues}". */
+const VALUE_ONLY_RE = /^\{[A-Za-z_][\w.]*\}$/;
+
+/** How a list item is named in the log: its key, id or number, else its place. */
+function itemLabel(item, i) {
+  if (isObj(item)) {
+    for (const k of ["key", "id", "number", "name"]) {
+      if (typeof item[k] === "string" || typeof item[k] === "number") {
+        return String(item[k]).slice(0, 60);
+      }
+    }
+  }
+  if (typeof item === "string" || typeof item === "number") {
+    return String(item).slice(0, 60);
+  }
+  return String(i + 1);
+}
+
+/**
+ * A step with `each` (DASH-248): runs once per item of a list, with {each}
+ * as the item and its `when` checked per item. Its value is a list of
+ * { item, value } (value null when the item was skipped), so a later step
+ * can go through it in turn. → { value } or { failed: { step, reason } }.
+ */
+async function runEach(s, label, scope, deps, log) {
+  const filled = fillValues(s.each, scope);
+  if (filled.missing.length) {
+    const reason = `${label}: ${filled.missing.join(", ")} has no value, so there's no list to go through`;
+    log({
+      type: "start",
+      which: deps.which,
+      step: s.name,
+      label,
+      what: what(s),
+    });
+    log({
+      type: "end",
+      which: deps.which,
+      step: s.name,
+      label,
+      ms: 0,
+      pass: false,
+      reason,
+    });
+    return { failed: { step: s.name, reason } };
+  }
+  let list = filled.value;
+  if (typeof list === "string") list = asData(list);
+  if (!Array.isArray(list)) {
+    const reason = `${label}: ${s.each} isn't a list`;
+    log({
+      type: "start",
+      which: deps.which,
+      step: s.name,
+      label,
+      what: what(s),
+    });
+    log({
+      type: "end",
+      which: deps.which,
+      step: s.name,
+      label,
+      ms: 0,
+      pass: false,
+      reason,
+    });
+    return { failed: { step: s.name, reason } };
+  }
+  const { each: _each, ...one } = s;
+  const out = [];
+  for (let i = 0; i < Math.min(list.length, MAX_EACH); i++) {
+    const item = list[i];
+    const name = `${s.name} [${itemLabel(item, i)}]`;
+    const r = await runSteps([{ ...one, name }], {
+      ...deps,
+      scope: { ...scope, each: item },
+      log,
+    });
+    if (r.status === "failed")
+      return { failed: { step: s.name, reason: r.reason } };
+    out.push({
+      item,
+      value: Object.prototype.hasOwnProperty.call(r.values, name)
+        ? r.values[name]
+        : null,
+    });
+  }
+  return { value: out };
+}
+
 /**
  * Run one list of steps in order.
  * @param {object[]} steps   the list (team settings already filled in)
@@ -462,6 +565,12 @@ async function runSteps(steps, deps) {
         ms: Date.now() - started,
         ...res,
       });
+    if (s.each) {
+      const r = await runEach(s, label, scope, deps, log);
+      if (r.failed) return { status: "failed", values, ...r.failed };
+      values[s.name] = r.value;
+      continue;
+    }
     if (s.when !== undefined) {
       const w = fillValues(s.when, scope).value;
       if (!whenTrue(w)) {
