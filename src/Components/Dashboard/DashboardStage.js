@@ -1421,6 +1421,14 @@ const DashboardStageInner = ({
       // live refs first, so the re-seed below doesn't wipe it.
       if (typeof panelFlushRef.current === "function") panelFlushRef.current();
       const configOf = (item) => ComponentManager.config(item.component, item);
+      // The copy taken on entering edit mode too: a followed default isn't
+      // a change the user made, and Cancel puts back today's defaults.
+      if (originalWorkspaceRef.current && !previewModeRef.current) {
+        originalWorkspaceRef.current = refreshWorkspaceDefaults(
+          originalWorkspaceRef.current,
+          configOf,
+        );
+      }
       setOpenTabs((prev) =>
         prev.map((tab) => {
           if (!tab.workspace) return tab;
