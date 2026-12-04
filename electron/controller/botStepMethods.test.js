@@ -12,6 +12,7 @@ const {
   setupThenRun,
   teardownAfter,
   alwaysAtEnd,
+  jobScope,
 } = require("./botStepMethods");
 
 before(() => __setLoginLookupForTest(() => process.env.PATH || ""));
@@ -415,5 +416,95 @@ describe("always, once a job ended", () => {
     );
     await alwaysAtEnd(ctl, { ...job, try: 2 });
     assert.equal(calls.length, 2, "again for the next try");
+  });
+
+  it("says what teardown did, with its links (DASH-245)", async () => {
+    const bot = {
+      id: "triage",
+      name: "Triage",
+      mcpServers: ["Atlassian"],
+      always: [
+        {
+          name: "comment",
+          tool: "Atlassian › addOrEditJiraIssueComment",
+          args: {
+            issueIdOrKey: "DASH-234",
+            commentBody: "{job.summary} PR: {job.teardown.pr.html_url}",
+          },
+        },
+      ],
+    };
+    const { ctl, calls } = fakeCtl({ bot });
+    ctl._stepValues = new Map([
+      [
+        "job2:1:coder",
+        {
+          teardown: {
+            push: { output: "" },
+            pr: { number: 5, html_url: "https://github.com/o/r/pull/5" },
+          },
+        },
+      ],
+    ]);
+    const job = {
+      id: "job2",
+      try: 1,
+      status: "done",
+      steps: [
+        { id: "s1", botId: "triage", botName: "Triage", status: "done" },
+        {
+          id: "s2",
+          botId: "coder",
+          botName: "Coder",
+          status: "done",
+          summary: "Fixed it. Committed, not pushed.",
+        },
+      ],
+    };
+    await alwaysAtEnd(ctl, job);
+    assert.equal(calls.length, 1);
+    assert.equal(
+      calls[0].args.commentBody,
+      "Fixed it. Committed, not pushed.\n\nThen its teardown ran: push, pr. https://github.com/o/r/pull/5 PR: https://github.com/o/r/pull/5",
+    );
+  });
+
+  it("jobScope: no teardown, no change; links found in nested results", () => {
+    const job = {
+      id: "j",
+      status: "done",
+      steps: [{ botId: "b", status: "done", summary: "Done." }],
+    };
+    const plain = jobScope(job);
+    assert.equal(plain.summary, "Done.");
+    assert.equal(plain.links, "");
+    assert.deepEqual(plain.teardown, {});
+    const nested = jobScope(job, [
+      {
+        botName: "B",
+        values: {
+          pr: {
+            data: {
+              webUrl: "https://example.test/mr/1",
+              url: "https://api.x/1",
+            },
+          },
+        },
+      },
+    ]);
+    assert.equal(nested.links, "https://example.test/mr/1");
+    const withChecks = jobScope({
+      ...job,
+      steps: [
+        {
+          botName: "PR Bot",
+          status: "done",
+          summary: "Opened.",
+          checks: [{ checkId: "ci", name: "CI passes", pass: true }],
+        },
+      ],
+    });
+    assert.equal(withChecks.checks, "PR Bot: ✓ CI passes");
+    assert.match(nested.summary, /^Done\.\n\nThen its teardown ran: pr\./);
   });
 });

@@ -831,3 +831,32 @@ describe("repoCopyRows (DASH-204)", () => {
     expect(repoCopyRows({})).toEqual([]);
   });
 });
+
+describe("a skipped step (DASH-242)", () => {
+  it("says skipped and why, not passed", () => {
+    const lines = feedLines([
+      {
+        n: 1,
+        at: at(0),
+        type: "check",
+        checkId: "setup:found",
+        round: 1,
+        name: "Setup › found",
+      },
+      {
+        n: 2,
+        at: at(1),
+        type: "check-end",
+        checkId: "setup:found",
+        round: 1,
+        name: "Setup › found",
+        pass: true,
+        skipped: true,
+        reason: "Skipped: its condition is off",
+      },
+    ]);
+    const end = lines.find((l) => l.kind === "check-end");
+    expect(end.text).toBe("– Setup › found skipped: its condition is off");
+    expect(end.tone).toBe("muted");
+  });
+});

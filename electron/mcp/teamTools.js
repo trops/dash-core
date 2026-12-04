@@ -123,7 +123,7 @@ const TEAM_TOOLS = [
   {
     name: "get_task_status",
     description:
-      "How a task from give_task is going: waiting for the passphrase, queued (its team is doing another job first, one at a time; position 1 is next, waitingFor is that job), running, needs, done (with the team's summary), failed (with why), or expired. A task is running until every bot it set going has finished — the lead, the bots it asked and the ones they handed on to; steps lists each, with its status. While a bot in it waits on the user — a tool approval, or a paused bot — status is 'needs' and approvals lists each, { approvalId, bot, provider, tool, toolTitle, what, askedAt, remote } (a paused bot: { kind: 'paused-bot', bot }); one with remote true can be answered with answer_approval, the rest only in Dash. When done, summary is the lead's answer exactly as it gave it; what the bots it handed on to said is in handOns, each { bot, summary }. jobNumber is its job's number in the team, shown as #N in Dash (the user may name a job that way).",
+      "How a task from give_task is going: waiting for the passphrase, queued (its team is doing another job first, one at a time; position 1 is next, waitingFor is that job), running, needs, done (with the team's summary), failed (with why), or expired. A task is running until every bot it set going has finished — the lead, the bots it asked and the ones they handed on to; steps lists each, with its status. While a bot in it waits on the user — a tool approval, or a paused bot — status is 'needs' and approvals lists each, { approvalId, bot, provider, tool, toolTitle, what, askedAt, remote } (a paused bot: { kind: 'paused-bot', bot }); one with remote true can be answered with answer_approval, the rest only in Dash. When done, summary is how the job ended: the last bot's answer and what its teardown did (a PR link, say); when bots ran after the lead, leadAnswer is the lead's own answer and handOns has what each said, { bot, summary }. jobNumber is its job's number in the team, shown as #N in Dash (the user may name a job that way).",
     inputSchema: {
       type: "object",
       properties: {
@@ -214,6 +214,7 @@ const taskView = (t) => ({
       }
     : {}),
   ...(t.summary ? { summary: t.summary } : {}),
+  ...(t.leadAnswer ? { leadAnswer: t.leadAnswer } : {}),
   ...(t.handOns && t.handOns.length ? { handOns: t.handOns } : {}),
   ...(t.needsYou ? { needsUser: t.needsYou } : {}),
   ...(t.error ? { error: t.error } : {}),
@@ -278,6 +279,15 @@ function afterLead(job) {
         st.summary,
     )
     .map((st) => ({ bot: st.botName, summary: st.summary }));
+}
+
+/** "Coder: " for the bot whose answer ends the job, or "". */
+function lastBotOf(job) {
+  const steps = ((job && job.steps) || []).filter(
+    (st) => st && st.status !== "skipped",
+  );
+  const last = steps[steps.length - 1];
+  return last && last.botName ? `${last.botName}: ` : "";
 }
 
 /** The hand-ons as text: each in its own paragraph, after a blank line. */
@@ -512,7 +522,23 @@ function makeTeamToolHandlers({
         // The lead has answered; the task ends when its job does.
         return Promise.resolve(bots.waitForJob(jobId)).then((job) => {
           if (!job || job.status === "done") {
-            return tasks.done(task.id, { ...lead, handOns: afterLead(job) });
+            const handOns = afterLead(job);
+            // Bots ran after the lead's answer: the summary says how the
+            // job ended, not what the lead guessed early on (DASH-142).
+            const outcome =
+              handOns.length && typeof bots.jobOutcome === "function"
+                ? bots.jobOutcome(job)
+                : null;
+            return tasks.done(task.id, {
+              ...lead,
+              handOns,
+              ...(outcome && outcome.summary
+                ? {
+                    summary: `${lastBotOf(job)}${outcome.summary}`,
+                    leadAnswer: lead.summary,
+                  }
+                : {}),
+            });
           }
           const bad = job.steps.find(
             (st) => st.status === "failed" || st.status === "stopped",

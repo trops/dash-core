@@ -72,6 +72,7 @@ function setup(over = {}) {
       // Jobs (DASH-28): left out, a task follows only the lead's run.
       startTaskJob: over.startTaskJob,
       waitForJob: over.waitForJob,
+      jobOutcome: over.jobOutcome,
       getJob: over.getJob,
       abandonJob: over.abandonJob,
       // One job at a time (DASH-81).
@@ -472,6 +473,54 @@ describe("give_task", () => {
     assert.equal(t.summary.split("\n").pop(), "FILES: /x/y.shz");
     assert.equal(t.handOns[0].bot, "Drafter");
     assert.match(t.handOns[0].summary, /\*\*Files written:\*\*\n- `a\.pdf`/);
+  });
+
+  it("a finished job's summary says how it ended, not the lead's early answer (DASH-142)", async () => {
+    const lead =
+      "I've started it. I haven't confirmed the other bots have run.";
+    const job = {
+      id: "job_10",
+      status: "done",
+      steps: [
+        {
+          botName: "Triage",
+          status: "done",
+          why: { kind: "task" },
+          summary: lead,
+        },
+        {
+          botName: "Coder",
+          status: "done",
+          why: { kind: "handon", by: "Triage" },
+          summary: "Fixed and tested.",
+        },
+      ],
+    };
+    const { handlers, tasks } = setup({
+      asks: [],
+      askLead: async () => ({ status: "completed", output: lead }),
+      startTaskJob: () => "job_10",
+      getJob: () => job,
+      waitForJob: async () => job,
+      jobOutcome: () => ({
+        summary:
+          "Fixed and tested.\n\nThen its teardown ran: push, pr. https://github.com/o/r/pull/6",
+      }),
+    });
+    const r = body(
+      await handlers.give_task({ task: "Next ticket", team: "7" }),
+    );
+    await new Promise((res) => setImmediate(res));
+    const t = tasks.get(r.taskId);
+    assert.equal(t.status, "done");
+    assert.equal(
+      t.summary,
+      "Coder: Fixed and tested.\n\nThen its teardown ran: push, pr. https://github.com/o/r/pull/6",
+    );
+    assert.equal(t.leadAnswer, lead);
+    const st = body(await handlers.get_task_status({ taskId: r.taskId }));
+    assert.equal(st.leadAnswer, lead);
+    assert.match(st.summary, /pull\/6/);
   });
 
   it("no hand-ons: the summary is the lead's answer and there's no handOns (DASH-33)", async () => {

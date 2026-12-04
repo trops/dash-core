@@ -36,7 +36,16 @@
  */
 "use strict";
 
+const os = require("os");
 const { partsOf } = require("../checks/commandRules");
+
+/** "~" or "~/x" → the home folder (DASH-242); anything else as it is. */
+function expandHome(dir) {
+  if (typeof dir !== "string") return dir;
+  if (dir === "~") return os.homedir();
+  if (dir.startsWith("~/")) return `${os.homedir()}${dir.slice(1)}`;
+  return dir;
+}
 
 const LISTS = ["setup", "teardown", "always"];
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
@@ -313,6 +322,8 @@ const ALREADY_RE =
 function shellQuote(text) {
   const t = String(text);
   if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(t)) return t;
+  // A leading ~/ stays outside the quotes, so the shell still expands it.
+  if (t.startsWith("~/")) return `~/${shellQuote(t.slice(2))}`;
   return `'${t.replace(/'/g, "'\\''")}'`;
 }
 
@@ -510,7 +521,7 @@ async function runSteps(steps, deps) {
         ended({ pass: false, reason });
         return { status: "failed", values, step: s.name, reason, held: true };
       } else if (s.run) {
-        const cwd = filled.value.in || deps.cwd || null;
+        const cwd = expandHome(filled.value.in) || deps.cwd || null;
         const r =
           (await deps.runCommand(filled.value.run, {
             cwd,
@@ -617,6 +628,7 @@ function setupPromptSection(values) {
 }
 
 module.exports = {
+  expandHome,
   shellQuote,
   LISTS,
   MAX_STEPS,

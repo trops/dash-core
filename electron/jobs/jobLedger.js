@@ -75,6 +75,29 @@ function ledgerHandoffOf(record) {
   };
 }
 
+/** A step's check results: [{ name, pass, reason }]. */
+function checksOf(step) {
+  return ((step && step.checks) || []).map((c) => ({
+    name: c.name,
+    pass: c.pass === true,
+    ...(c.skipped ? { skipped: true } : {}),
+    ...(c.reason ? { reason: c.reason } : {}),
+  }));
+}
+
+/** Check results as one line: "✓ A; ✗ B (why)". */
+function checksLine(checks) {
+  return (checks || [])
+    .map((c) =>
+      c.skipped
+        ? `– ${c.name} (skipped)`
+        : c.pass
+          ? `✓ ${c.name}`
+          : `✗ ${c.name}${c.reason ? ` (${String(c.reason).slice(0, 120)})` : ""}`,
+    )
+    .join("; ");
+}
+
 /** The job's ledger: the job's context and one entry per bot (its newest step). */
 function ledgerOf(job) {
   if (!job) return null;
@@ -92,6 +115,8 @@ function ledgerOf(job) {
     handoff: s.ledger && s.ledger.read === "ok" ? s.ledger.handoff : null,
     handoffRead: s.ledger ? s.ledger.read : null,
     ...(s.ledger && s.ledger.error ? { handoffError: s.ledger.error } : {}),
+    // What Dash checked on its work (DASH-143): passed or not, from the record.
+    checks: checksOf(s),
   }));
   const history = (job.tries || []).map((t) => ({
     try: t.try,
@@ -211,6 +236,8 @@ function promptSection(ledger, { skip = null, budget = PROMPT_BUDGET } = {}) {
           .slice(0, 300) || "no summary"
       }`,
     );
+    if (e.checks && e.checks.length)
+      lines.push(`  Dash's checks on its work: ${checksLine(e.checks)}`);
     if (e.botId === skip) lines.push("  Its handoff is the one above.");
     else if (full.has(e.botId))
       lines.push(`  Its handoff: ${JSON.stringify(e.handoff)}`);
@@ -255,6 +282,7 @@ module.exports = {
   givenOf,
   ledgerHandoffOf,
   ledgerOf,
+  checksLine,
   from,
   latest,
   gateFor,

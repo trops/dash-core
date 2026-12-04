@@ -217,6 +217,30 @@ function isBasic(part) {
 }
 
 /**
+ * `git -C <dir> <rest>` as `git <rest>`, and `npm --prefix <dir> <rest>` as
+ * `npm <rest>` (DASH-149), so an allowed list keeps meaning what it says:
+ * a bot allowed `git checkout -b` may run it in another folder, and one not
+ * allowed `git push` still can't. Where <dir> points is the folder fence's
+ * call, as for any path in a command. Null when it names no such folder.
+ */
+function withoutFolderOption(w) {
+  const bin = w[0] || "";
+  if (bin === "git") {
+    const { sub, args, globals } = gitCommand(w);
+    if (!sub || !globals.length) return null;
+    // Only -C pairs: any other git option before the subcommand stays.
+    for (let i = 0; i < globals.length; i += 2) {
+      if (globals[i] !== "-C" || !globals[i + 1]) return null;
+    }
+    return ["git", sub, ...args].join(" ");
+  }
+  if (bin === "npm" && w[1] === "--prefix" && w[2] && w[3]) {
+    return ["npm", ...w.slice(3)].join(" ");
+  }
+  return null;
+}
+
+/**
  * A command against a bot's own lists: blocked (always, or the bot's own
  * blocked list), allowed (every part on its allowed list), or ask.
  * @param {string} command
@@ -280,7 +304,10 @@ function commandDecision(command, lists = {}, opts = {}) {
     ) {
       return false;
     }
-    return allowed.some((pre) => p === pre || p.startsWith(`${pre} `));
+    const forms = [p, withoutFolderOption(w)].filter(Boolean);
+    return forms.some((f) =>
+      allowed.some((pre) => f === pre || f.startsWith(`${pre} `)),
+    );
   });
   return all ? { decision: "allowed" } : { decision: "ask" };
 }

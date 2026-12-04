@@ -21,6 +21,7 @@ const { runEnv } = require("../bots/runEnv");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
 const { lastJsonObject } = require("../bots/answerJson");
+const { checksLine } = require("../jobs/jobLedger");
 
 const FINAL = new Set(["done", "failed", "stopped"]);
 const LABEL = { setup: "Setup", teardown: "Teardown", always: "Always" };
@@ -52,6 +53,7 @@ function stepLog(ctl, where) {
     else if (e.type === "end") {
       log.end({
         pass: e.pass === true,
+        ...(e.skipped ? { skipped: true } : {}),
         reason: e.skipped
           ? `Skipped: ${e.reason || "in a self-test"}`
           : e.reason || "",
@@ -61,7 +63,7 @@ function stepLog(ctl, where) {
       });
     } else if (e.type === "skip") {
       log.start();
-      log.end({ pass: true, reason: `Skipped: ${e.reason}` });
+      log.end({ pass: true, skipped: true, reason: `Skipped: ${e.reason}` });
     }
   };
 }
@@ -352,12 +354,64 @@ function beforeRelease(ctl, bot, { goalId, output }, stepOfGoal) {
   });
 }
 
-/** What `always` knows about the job that ended: {job.status}, {job.summary}. */
-function jobScope(job) {
+/** Web links in a step's value: a tool's html_url / web_url / webUrl. */
+const LINK_KEYS = new Set(["html_url", "web_url", "webUrl"]);
+function linksIn(value, depth = 3, out = []) {
+  if (!value || typeof value !== "object" || depth < 0) return out;
+  for (const [k, v] of Object.entries(value)) {
+    if (
+      LINK_KEYS.has(k) &&
+      typeof v === "string" &&
+      /^https?:\/\/\S+$/.test(v) &&
+      !out.includes(v)
+    ) {
+      out.push(v);
+    } else if (v && typeof v === "object") {
+      linksIn(v, depth - 1, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * What its bots' teardowns did (DASH-245): [{ botName, values }] in the
+ * order they ran → { values, links, line }. The last bot's answer was
+ * written before its teardown ran, so the report says what teardown did.
+ */
+function teardownSummary(teardowns) {
+  const values = {};
+  const links = [];
+  const done = [];
+  for (const t of teardowns || []) {
+    for (const [name, v] of Object.entries((t && t.values) || {})) {
+      values[name] = v;
+      done.push(name);
+      for (const l of linksIn(v)) if (!links.includes(l)) links.push(l);
+    }
+  }
+  const line = done.length
+    ? `Then its teardown ran: ${done.join(", ")}.${links.length ? ` ${links.join(" ")}` : ""}`
+    : "";
+  return { values, links, line };
+}
+
+/**
+ * What `always` knows about the job that ended: {job.status}, {job.summary},
+ * {job.links}, {job.teardown.<step>} and {job.checks} (each bot's check
+ * results, from Dash's record: DASH-143).
+ */
+function jobScope(job, teardowns = []) {
   const steps = (job.steps || []).filter((s) => s && s.status !== "skipped");
   const failed = steps.find((s) => s.status === "failed");
   const last = steps[steps.length - 1];
   const nothing = last && last.nothing ? String(last.nothing.reason || "") : "";
+  const td = teardownSummary(teardowns);
+  const base =
+    job.status === "failed" && failed
+      ? `${failed.botName || "A bot"} failed: ${failed.failed || failed.summary || ""}`.trim()
+      : nothing
+        ? `Nothing to do: ${nothing}`
+        : (last && last.summary) || "";
   return {
     id: job.id,
     number: job.number || null,
@@ -365,13 +419,39 @@ function jobScope(job) {
     status: job.status,
     test: !!job.test,
     nothing: !!nothing,
-    summary:
-      job.status === "failed" && failed
-        ? `${failed.botName || "A bot"} failed: ${failed.failed || failed.summary || ""}`.trim()
-        : nothing
-          ? `Nothing to do: ${nothing}`
-          : (last && last.summary) || "",
+    summary: td.line ? (base ? `${base}\n\n${td.line}` : td.line) : base,
+    links: td.links.join(" "),
+    teardown: td.values,
+    checks: steps
+      .filter((s) => Array.isArray(s.checks) && s.checks.length)
+      .map((s) => `${s.botName || "A bot"}: ${checksLine(s.checks)}`)
+      .join(". "),
   };
+}
+
+/** Its bots' teardown values, in the order they ran (DASH-245). */
+function teardownsOf(ctl, job) {
+  const teardowns = [];
+  const seen = new Set();
+  for (const st of (job && job.steps) || []) {
+    if (!st || !st.botId || seen.has(st.botId)) continue;
+    seen.add(st.botId);
+    const saved = ctl._stepValues
+      ? ctl._stepValues.get(`${job.id}:${job.try || 1}:${st.botId}`)
+      : null;
+    if (saved && saved.teardown && Object.keys(saved.teardown).length) {
+      teardowns.push({
+        botName: st.botName || st.botId,
+        values: saved.teardown,
+      });
+    }
+  }
+  return teardowns;
+}
+
+/** How a job ended, with what its teardowns did: jobScope's shape. */
+function jobOutcome(ctl, job) {
+  return jobScope(job, teardownsOf(ctl, job));
 }
 
 /**
@@ -403,7 +483,7 @@ function runAlways(ctl, job) {
   }
   if (!order.length) return null;
   ctl._alwaysRan.add(key);
-  const scope = jobScope(job);
+  const scope = jobOutcome(ctl, job);
   return (async () => {
     for (const { botId, step } of order) {
       try {
@@ -438,4 +518,6 @@ module.exports = {
   beforeRelease,
   alwaysAtEnd,
   jobScope,
+  jobOutcome,
+  teardownSummary,
 };

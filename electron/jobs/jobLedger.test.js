@@ -17,6 +17,7 @@ const {
   latest,
   gateFor,
   promptSection,
+  checksLine,
 } = require("./jobLedger");
 
 const fence = "```";
@@ -284,5 +285,48 @@ describe("a program reads the ledger", () => {
     );
     assert.deepEqual(json.plan, { fix: "f" });
     assert.equal(json.triage, "done");
+  });
+});
+
+describe("check results travel with the job (DASH-143)", () => {
+  it("each step keeps its newest result per check, and later bots are told them", () => {
+    const t = tracker();
+    const job = jobOf(t, [
+      ["coder", "Coder", answer("Fixed.", { status: "ok" })],
+      ["pr", "PR Bot", answer("Opened.", { status: "ok" })],
+    ]);
+    const coder = job.steps.find((s) => s.botId === "coder");
+    const pr = job.steps.find((s) => s.botId === "pr");
+    t.noteCheck(job.id, coder.id, {
+      checkId: "v",
+      name: "Validate passes",
+      pass: false,
+      reason: "lint",
+    });
+    t.noteCheck(job.id, coder.id, {
+      checkId: "v",
+      name: "Validate passes",
+      pass: true,
+    });
+    t.noteCheck(job.id, pr.id, {
+      checkId: "ci",
+      name: "The PR's CI passes",
+      pass: true,
+      reason: "3 checks green",
+    });
+    assert.equal(t.noteCheck(job.id, "nope", { checkId: "x" }), null);
+    const ledger = ledgerOf(t.get(job.id));
+    assert.deepEqual(from(ledger, "Coder").checks, [
+      { name: "Validate passes", pass: true },
+    ]);
+    assert.deepEqual(from(ledger, "PR Bot").checks, [
+      { name: "The PR's CI passes", pass: true, reason: "3 checks green" },
+    ]);
+    const text = promptSection(ledger);
+    assert.match(text, /Dash's checks on its work: ✓ The PR's CI passes/);
+    assert.equal(
+      checksLine([{ name: "A", pass: false, reason: "why" }]),
+      "✗ A (why)",
+    );
   });
 });

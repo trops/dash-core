@@ -3937,6 +3937,11 @@ const botController = {
     return this._jobs ? this._jobs.waitForEnd(jobId) : Promise.resolve(null);
   },
 
+  /** How an ended job came out, teardown included (DASH-142, DASH-245). */
+  jobOutcome(job) {
+    return job ? stepMethods.jobOutcome(this, job) : null;
+  },
+
   /** Close the check jobs an ended job left open (see endedJobGoals). */
   _closeEndedJobChecks(job) {
     for (const goalId of endedJobGoals(job)) {
@@ -4505,12 +4510,27 @@ const botController = {
         }),
       output: (text) =>
         logToStep(this, where, { type: "check-output", ...base, text }),
-      end: (res = {}) =>
-        logToStep(this, where, {
+      end: (res = {}) => {
+        // Its result travels with the job (DASH-143).
+        if (where && this._jobs && typeof this._jobs.noteCheck === "function") {
+          try {
+            this._jobs.noteCheck(where.jobId, where.stepId, {
+              checkId: base.checkId,
+              name: check.name || "",
+              pass: res.pass === true,
+              ...(res.skipped ? { skipped: true } : {}),
+              reason: res.reason || "",
+            });
+          } catch (_e) {
+            // A note that can't be kept never stops the work.
+          }
+        }
+        return logToStep(this, where, {
           type: "check-end",
           ...base,
           name: check.name || "",
           pass: res.pass === true,
+          ...(res.skipped ? { skipped: true } : {}),
           reason: res.reason || "",
           ms: typeof res.ms === "number" ? res.ms : null,
           exitCode:
@@ -4518,7 +4538,8 @@ const botController = {
               ? null
               : res.exitCode,
           output: res.output || "",
-        }),
+        });
+      },
     };
   },
 
