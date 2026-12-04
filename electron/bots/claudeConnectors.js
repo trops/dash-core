@@ -147,16 +147,29 @@ function connectorDisallowList(allServers, grantedServers) {
     .map((s) => `mcp__${connectorServerKey(s)}`);
 }
 
-/** The granted connector a CLI tool name belongs to, with the bare tool name. */
+/**
+ * The granted connector a CLI tool name belongs to, with the bare tool name.
+ *
+ * The server key turns every other character into "_", so a granted "Foo"
+ * is a prefix of a sibling "Foo (x)"'s tools: "mcp__Foo__x___tool" (DASH-39).
+ * The longest granted prefix wins, whatever the order, and what's left must
+ * be a bare tool name: a sibling's leaves "<its suffix>__<tool>" (or starts
+ * with "_"), which matches nothing — so the sibling's tools are never taken
+ * for the granted connector's.
+ */
 function connectorForTool(connectors, toolName) {
   if (typeof toolName !== "string") return null;
+  let best = null;
   for (const c of connectors || []) {
     const prefix = connectorToolPrefix(c.server);
-    if (toolName.startsWith(prefix)) {
-      return { connector: c, tool: toolName.slice(prefix.length) };
-    }
+    if (!toolName.startsWith(prefix)) continue;
+    if (best && best.prefix.length >= prefix.length) continue;
+    best = { connector: c, prefix };
   }
-  return null;
+  if (!best) return null;
+  const tool = toolName.slice(best.prefix.length);
+  if (!tool || tool.startsWith("_") || tool.includes("__")) return null;
+  return { connector: best.connector, tool };
 }
 
 /**
