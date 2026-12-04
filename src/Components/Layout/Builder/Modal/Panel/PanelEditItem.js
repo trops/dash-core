@@ -18,6 +18,7 @@ import {
 } from "../../../../../utils/userConfigValidation";
 import { useConfigTokens } from "../../../../Dashboard/ConfigListRow";
 import { ModelField } from "../../../../Settings/ModelField";
+import { markUserSet } from "../../../../../utils/defaultChanges";
 
 // How long typing stops before a field's check shows.
 const TYPING_PAUSE_MS = 800;
@@ -214,6 +215,8 @@ export const PanelEditItem = ({
       newItem["userPrefs"] = {};
     }
     newItem["userPrefs"][key] = value;
+    // Theirs now: a later new default doesn't replace it (DASH-181).
+    newItem["userPrefsSet"] = markUserSet(newItem["userPrefsSet"], key);
     // Update LOCAL state synchronously so the controlled InputText
     // reflects the typed character on the very next render. The
     // expensive workspace clone + parent-tree re-render is DEFERRED
