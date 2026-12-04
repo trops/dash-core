@@ -1,13 +1,7 @@
 import React from "react";
-import {
-  Button2,
-  Button3,
-  InputText,
-  SelectMenu,
-  Switch,
-} from "@trops/dash-react";
+import { InputText, SelectMenu, Switch } from "@trops/dash-react";
 import { normalizeOptions } from "../../../utils/userConfigFields";
-import { defaultChangeText } from "../../../utils/defaultChanges";
+import { DefaultChangeOffer } from "./DefaultChangeOffer";
 
 /**
  * PanelEditForm
@@ -61,22 +55,7 @@ export const PanelEditForm = ({
         return (
           <div key={`config-item-${key}`} className="flex flex-col">
             {field}
-            <div
-              className="flex flex-row flex-wrap items-center gap-2 px-2 pb-2 text-xs"
-              data-testid={`default-change-${key}`}
-            >
-              <span className="opacity-70">{defaultChangeText(offer)}</span>
-              <Button2
-                size="sm"
-                title="Use the new one"
-                onClick={() => onUseDefault(offer, true)}
-              />
-              <Button3
-                size="sm"
-                title="Keep mine"
-                onClick={() => onUseDefault(offer, false)}
-              />
-            </div>
+            <DefaultChangeOffer change={offer} onAnswer={onUseDefault} />
           </div>
         );
       })}

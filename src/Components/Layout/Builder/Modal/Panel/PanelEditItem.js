@@ -18,7 +18,11 @@ import {
 } from "../../../../../utils/userConfigValidation";
 import { useConfigTokens } from "../../../../Dashboard/ConfigListRow";
 import { ModelField } from "../../../../Settings/ModelField";
-import { markUserSet } from "../../../../../utils/defaultChanges";
+import {
+  answerDefaultChange,
+  markUserSet,
+} from "../../../../../utils/defaultChanges";
+import { DefaultChangeOffer } from "../../../../../Context/Modal/Panel/DefaultChangeOffer";
 
 // How long typing stops before a field's check shows.
 const TYPING_PAUSE_MS = 800;
@@ -156,7 +160,7 @@ export const PanelEditItem = ({
             const configItem = userConfig[key];
             const { instructions, displayName, required } = configItem;
 
-            return renderFormItem(
+            const field = renderFormItem(
               displayName,
               key,
               instructions,
@@ -164,6 +168,21 @@ export const PanelEditItem = ({
               userPrefs[key],
               handleTextChangeCustom,
               configItem,
+            );
+            // A revised widget's new default for a setting they changed
+            // (DASH-252): offered right under it.
+            const offer = (itemSelected.defaultChanges || []).find(
+              (c) => c && c.key === key,
+            );
+            if (!offer) return field;
+            return (
+              <div key={`config-item-${key}`} className="flex flex-col">
+                {field}
+                <DefaultChangeOffer
+                  change={offer}
+                  onAnswer={handleUseDefault}
+                />
+              </div>
             );
           }
           return null;
@@ -208,6 +227,18 @@ export const PanelEditItem = ({
         )
       : {};
   });
+
+  // Use the new default, or keep theirs (DASH-252): saved like an edit.
+  function handleUseDefault(change, use) {
+    const newItem = JSON.parse(JSON.stringify(itemSelected));
+    Object.assign(newItem, answerDefaultChange(newItem, change, use));
+    newItem.defaultChanges = (newItem.defaultChanges || []).filter(
+      (c) => c && c.key !== change.key,
+    );
+    setItemSelected(() => newItem);
+    dirtyRef.current = true;
+    if (onDraft) onDraft(newItem.userPrefs);
+  }
 
   function handleTextChangeCustom(key, value) {
     const newItem = JSON.parse(JSON.stringify(itemSelected));
