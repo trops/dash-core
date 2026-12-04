@@ -522,6 +522,37 @@ export const useMcpProvider = (providerType, options = {}) => {
     });
   }, [dashApi, selectedProviderName, workspace]);
 
+  // A placed widget calls through its own bound api (MountTokenWrapper),
+  // which adds its mount token: the gate then knows which copy calls and
+  // uses that copy's grant, asking for a folder it doesn't cover (DASH-82).
+  // The app-wide dashApi sends no token, so every copy shared one grant.
+  // Dash's own calls (internal) and a widget not mounted yet use dashApi.
+  const boundMcp = internal ? null : widgetContext?.api?.mcp || null;
+  const sendCall = useCallback(
+    (server, tool, args, allowed, onSuccess, onError, wsId, widgetId) => {
+      if (boundMcp && typeof boundMcp.callTool === "function") {
+        Promise.resolve()
+          .then(() =>
+            boundMcp.callTool(server, tool, args, allowed, widgetId, wsId),
+          )
+          .then((result) => onSuccess(null, result))
+          .catch((err) => onError(null, err));
+        return true;
+      }
+      return dashApi.mcpCallTool(
+        server,
+        tool,
+        args,
+        allowed,
+        onSuccess,
+        onError,
+        wsId,
+        widgetId,
+      );
+    },
+    [boundMcp, dashApi],
+  );
+
   /**
    * One call to the server; a failed call is recorded as an issue.
    * `retrying`: a server stopped under it is started and called again, so
@@ -551,7 +582,7 @@ export const useMcpProvider = (providerType, options = {}) => {
           );
         }, CALL_TOOL_TIMEOUT_MS);
 
-        dashApi.mcpCallTool(
+        sendCall(
           selectedProviderName,
           toolName,
           args,
@@ -618,7 +649,7 @@ export const useMcpProvider = (providerType, options = {}) => {
       });
     },
     [
-      dashApi,
+      sendCall,
       selectedProviderName,
       effectiveAllowedTools,
       widgetData,
