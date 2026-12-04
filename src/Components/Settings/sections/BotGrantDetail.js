@@ -7,7 +7,7 @@
  * A bot has no manifest, so nothing here is ever "stale".
  */
 import React, { useState } from "react";
-import { Button3, SubHeading3 } from "@trops/dash-react";
+import { Button3, SubHeading3, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { AlwaysAllowedList } from "../../Bots/AlwaysAllowedList";
 import { openBotSettings } from "../../Jobs/NeedsYouCards";
@@ -21,6 +21,7 @@ const api = () => (typeof window !== "undefined" ? window.mainApi : null);
  */
 export const BotGrantDetail = ({ grant, onChanged = null }) => {
   const { muted, strong } = useConfigTokens();
+  const statusTokens = useStatusTokens();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!grant) return null;
@@ -126,7 +127,7 @@ export const BotGrantDetail = ({ grant, onChanged = null }) => {
         </div>
       )}
       {failed ? (
-        <span role="alert" className="text-xs text-red-400">
+        <span role="alert" className={`text-xs ${statusTokens.error.icon}`}>
           Dash couldn&apos;t change it. Try again.
         </span>
       ) : null}
