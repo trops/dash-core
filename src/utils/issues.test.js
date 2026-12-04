@@ -78,6 +78,17 @@ describe("a call that works", () => {
     expect(api.resolveWorked).not.toHaveBeenCalled();
   });
 
+  it("a call from a widget that had unmounted isn't a problem (DASH-260)", async () => {
+    const api = mockApi([]);
+    noteWidgetCallFailed(facts, {
+      ...call,
+      args: null,
+      error:
+        "Widget permission gate: MCP gate: the widget was unmounted before its call ran",
+    });
+    expect(api.record).not.toHaveBeenCalled();
+  });
+
   it("resolves once after it failed", async () => {
     const api = mockApi([]);
     noteWidgetCallFailed(facts, { ...call, args: null, error: "x" });

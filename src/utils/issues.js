@@ -125,10 +125,15 @@ export function _resetOpenCalls() {
   openCalls = null;
 }
 
+// A call from a widget that unmounted before it ran (DASH-260): the copy
+// is gone or remounted, so it isn't a problem with the widget.
+const UNMOUNTED = /the widget was unmounted before its call ran/;
+
 /** A widget's provider call failed. */
 export function noteWidgetCallFailed(facts, { provider, tool, args, error }) {
   const issues = api();
   if (!issues || !facts || !facts.component) return;
+  if (UNMOUNTED.test(String(error || ""))) return;
   loadOpenCalls(issues);
   openCalls.add(
     callKey(facts.component, facts.itemId, facts.workspaceId, provider, tool),
