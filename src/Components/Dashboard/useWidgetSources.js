@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useWidgetRegistryVersion } from "../../hooks/useWidgetRegistryVersion";
 
 /**
  * useWidgetSources — the code a widget runs now and when it was built, for
@@ -82,8 +83,15 @@ export function useWidgetSources(pkg, component) {
     version: null,
     builtAt: null,
   });
+  // A widget updated while it's selected: read again, so its version line
+  // isn't the one before the update (DASH-257).
+  const registry = useWidgetRegistryVersion();
+  const shownRef = useRef(null);
   useEffect(() => {
     let alive = true;
+    const key = `${pkg || ""}|${component || ""}`;
+    const same = shownRef.current === key;
+    shownRef.current = key;
     const api =
       typeof window !== "undefined" && window.mainApi && window.mainApi.widgets;
     if (!pkg || !api || typeof api.readSources !== "function") {
@@ -96,14 +104,17 @@ export function useWidgetSources(pkg, component) {
       });
       return undefined;
     }
-    // Never the last widget's version while this one's loads.
-    setState({
-      loading: true,
-      error: null,
-      files: [],
-      version: null,
-      builtAt: null,
-    });
+    // Never the last widget's version while this one's loads (the same
+    // widget, read again after an update, keeps its line until then).
+    if (!same) {
+      setState({
+        loading: true,
+        error: null,
+        files: [],
+        version: null,
+        builtAt: null,
+      });
+    }
     Promise.resolve(api.readSources(pkg, component))
       .then((res) => {
         if (!alive) return;
@@ -132,6 +143,6 @@ export function useWidgetSources(pkg, component) {
     return () => {
       alive = false;
     };
-  }, [pkg, component]);
+  }, [pkg, component, registry]);
   return state;
 }

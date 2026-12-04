@@ -33,3 +33,23 @@ test("no such grid or cell: gone", () => {
   expect(cellProblem(layout, 3, "x")).toBe("gone");
   expect(cellProblem(null, 3, "1.1")).toBe("gone");
 });
+
+describe("alreadyThere (DASH-257)", () => {
+  const { alreadyThere } = require("./cellPlacement");
+  const layout = [
+    { id: 4, component: "ai-built.fsprobe2.FsProbe2" },
+    { id: 5, component: "ai-built.other.Other" },
+  ];
+  test("an in-place update: the copy already is that widget", () => {
+    expect(alreadyThere(layout, 4, "ai-built.fsprobe2.FsProbe2")).toBe(true);
+    expect(alreadyThere(layout, "4", "ai-built.fsprobe2.FsProbe2")).toBe(true);
+  });
+  test("a remix: another widget takes the copy's place", () => {
+    expect(alreadyThere(layout, 4, "ai-built.fsprobe3.FsProbe3")).toBe(false);
+  });
+  test("no such copy, or nothing named", () => {
+    expect(alreadyThere(layout, 9, "ai-built.fsprobe2.FsProbe2")).toBe(false);
+    expect(alreadyThere(layout, 4, null)).toBe(false);
+    expect(alreadyThere(null, 4, "x")).toBe(false);
+  });
+});

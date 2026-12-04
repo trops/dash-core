@@ -24,3 +24,17 @@ export function cellProblem(layout, gridItemId, cellNumber) {
 }
 
 export default cellProblem;
+
+/**
+ * Whether a swap would change nothing: the copy is already that widget (the
+ * Widget Builder updated it in place). Swapping then would only write the
+ * page back as the builder last saw it, putting back defaults the update
+ * just changed (DASH-257). Pure.
+ */
+export function alreadyThere(layout, widgetId, component) {
+  if (!component || widgetId == null) return false;
+  const copy = (Array.isArray(layout) ? layout : []).find(
+    (item) => item && String(item.id) === String(widgetId),
+  );
+  return !!copy && copy.component === component;
+}
