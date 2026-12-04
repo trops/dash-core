@@ -65,3 +65,19 @@ describe("widget names and packages for people (QA 2026-10-23)", () => {
     expect(widgetPackageLabel("Clock")).toBeNull();
   });
 });
+
+// The config model's placeholder name isn't a widget's name: every widget
+// with no name of its own showed as "My Workspace" in the edit panel and
+// the unsaved-changes list.
+test("pickWidgetDisplayName skips the 'My Workspace' placeholder", () => {
+  const { pickWidgetDisplayName } = require("./widgetIdentity");
+  expect(
+    pickWidgetDisplayName(
+      { component: "ai-built.fsprobe2.FsProbe2" },
+      { name: "My Workspace" },
+    ),
+  ).not.toBe("My Workspace");
+  expect(
+    pickWidgetDisplayName({ component: "x.y.Z" }, { name: "Weather" }),
+  ).toBe("Weather");
+});

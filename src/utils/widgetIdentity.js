@@ -51,7 +51,9 @@ export function pickWidgetDisplayName(item, cfg) {
     typeof item?.component === "string"
       ? item.component.split(".").pop()
       : null;
-  if (cfg?.name) {
+  // ComponentConfigModel's placeholder for a widget with no name isn't a
+  // name: it showed every such widget as "My Workspace".
+  if (cfg?.name && cfg.name !== "My Workspace") {
     return cfg.name === bare ? humanizeIdentifier(cfg.name) : cfg.name;
   }
   if (typeof item?.component === "string") {
