@@ -89,6 +89,14 @@ describe("what it says and tells the lead", () => {
     );
   });
 
+  test("the build starts from the copy's own settings, not defaults (DASH-252)", () => {
+    const s = start({ mode: "update" });
+    // Told what it shows now; only units is the copy's own (days follows
+    // the default).
+    expect(s.widget.settingsNow).toEqual({ units: "f", days: 5 });
+    expect(s.widget.settingsOwn).toEqual({ units: "f" });
+  });
+
   test("in place: a new default reaches copies the user never set (DASH-181)", () => {
     const s = start({ mode: "update", usedOn: ["Kitchen Sink"] });
     expect(s.note).toMatch(
@@ -181,7 +189,8 @@ describe("its plan", () => {
         component: "trops.weather.Weather",
         mode: "new",
         displayName: "Weather",
-        settings: { units: "f", days: 5 },
+        // Its own (units); days only held the default (DASH-252).
+        settings: { units: "f" },
         providers: null,
         workspaceId: 7,
       },

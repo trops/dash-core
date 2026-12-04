@@ -406,6 +406,9 @@ export function widgetStart(
   const dash = dashboardName || "your dashboard";
   const fields = normalizeUserConfig((target.config || {}).userConfig);
   const settingsNow = {};
+  // Only what the copy itself has (not defaults it follows): what a build
+  // starts its preview from (DASH-252).
+  const settingsOwn = {};
   const settingLabels = {};
   const settingOptions = {};
   // A key, token or password: its value isn't told to the AI or saved with
@@ -417,6 +420,7 @@ export function widgetStart(
     const mine = widget.settings && widget.settings[key];
     const value = mine !== undefined ? mine : field && field.defaultValue;
     if (!secret(key, field)) settingsNow[key] = value;
+    if (!secret(key, field) && mine !== undefined) settingsOwn[key] = mine;
     settingLabels[key] = (field && (field.displayName || field.label)) || key;
     const options = Array.isArray(field && field.options) ? field.options : [];
     if (options.length) {
@@ -508,6 +512,7 @@ export function widgetStart(
       gridItemId: widget.gridItemId ?? null,
       cellNumber: widget.cellNumber ?? null,
       settingsNow,
+      settingsOwn,
       settingLabels,
       settingOptions,
       canInPlace: !!canInPlace,

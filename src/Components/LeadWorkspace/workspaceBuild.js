@@ -70,7 +70,9 @@ export function buildOptions(kind, plan = null) {
         component: w.component,
         mode: w.mode,
         displayName: w.displayName || "",
-        settings: w.settingsNow || null,
+        // The copy's own values; a setting it never set shows the widget's
+        // (new) default in the preview (DASH-252).
+        settings: w.settingsOwn || w.settingsNow || null,
         providers: w.providers || null,
         workspaceId: w.workspaceId ?? null,
         // Showing what a bot sends (TD-009): the listener it must have.

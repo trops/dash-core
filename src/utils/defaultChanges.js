@@ -157,4 +157,24 @@ export function defaultChangeSummary(changes = []) {
     });
 }
 
+/**
+ * A placed copy's own settings: without values that only hold the default
+ * it follows (the user never set them). What a change to the widget starts
+ * from, so its preview shows a revised default where the dashboard will
+ * (DASH-252). Same rule as electron/bots/widgetDefaults.js ownSettings.
+ */
+export function ownPrefs(item) {
+  const prefs = (item && item.userPrefs) || null;
+  if (!prefs) return null;
+  const recorded = (item && item.userPrefsDefaults) || {};
+  const set = Array.isArray(item.userPrefsSet) ? item.userPrefsSet : [];
+  const out = {};
+  for (const [key, value] of Object.entries(prefs)) {
+    const follows =
+      has(recorded, key) && !set.includes(key) && same(value, recorded[key]);
+    if (!follows) out[key] = value;
+  }
+  return out;
+}
+
 export default applyDefaultChanges;

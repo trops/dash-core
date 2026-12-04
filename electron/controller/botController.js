@@ -285,6 +285,7 @@ const {
   registryBotsOf,
 } = require("../bots/roleTools");
 const { compareConfigs } = require("../bots/configDiff");
+const { ownSettings: copyOwnSettings } = require("../bots/widgetDefaults");
 const {
   createPlanBuild,
   undoOnDashboard,
@@ -4812,13 +4813,7 @@ const botController = {
         (prefix && low(it.component).startsWith(prefix)));
     let workspaces = [];
     try {
-      workspaces =
-        (
-          require("./workspaceController").listWorkspacesForApplication(
-            this._getMainWindow(),
-            this._appId,
-          ) || {}
-        ).workspaces || [];
+      workspaces = this._workspaces();
     } catch (_e) {
       return null;
     }
@@ -4831,7 +4826,8 @@ const botController = {
       if (it)
         return {
           providers: it.selectedProviders || null,
-          settings: it.userPrefs || null,
+          // Its own: not a value that only holds the default (DASH-252).
+          settings: copyOwnSettings(it),
         };
     }
     return null;

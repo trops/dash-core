@@ -9,6 +9,7 @@ import {
   markUserSet,
   defaultChangeText,
   defaultChangeSummary,
+  ownPrefs,
 } from "./defaultChanges";
 
 const V1 = {
@@ -167,5 +168,21 @@ describe("defaultChangeSummary (DASH-252)", () => {
       "Button label now defaults to 'Read v2' (was 'Read v1'). It isn't on a dashboard yet.",
     ]);
     expect(defaultChangeSummary()).toEqual([]);
+  });
+});
+
+describe("ownPrefs: a change starts from what the copy owns (DASH-252)", () => {
+  test("a value that only holds the default it follows is left out", () => {
+    expect(
+      ownPrefs({
+        userPrefs: { folder: "Alpha", label: "Read v2" },
+        userPrefsDefaults: { folder: "Alpha", label: "Read v2" },
+        userPrefsSet: ["folder"],
+      }),
+    ).toEqual({ folder: "Alpha" });
+  });
+  test("saved before defaults were tracked: everything; none: null", () => {
+    expect(ownPrefs({ userPrefs: { label: "x" } })).toEqual({ label: "x" });
+    expect(ownPrefs({})).toBeNull();
   });
 });

@@ -107,4 +107,33 @@ async function defaultChangesOf(deps, { draft, component }) {
   }
 }
 
-module.exports = { changedDefaults, copiesOf, withCopies, defaultChangesOf };
+/**
+ * A placed copy's settings without the ones that only hold the default it
+ * follows (DASH-181): a value it saved because it was the default — the
+ * user never set it — isn't the copy's own, so a preview of a revised
+ * widget shows the new default there, as the dashboard will. A copy saved
+ * before defaults were tracked keeps everything.
+ */
+function ownSettings(item) {
+  const prefs = (item && item.userPrefs) || null;
+  if (!prefs) return null;
+  const recorded = (item && item.userPrefsDefaults) || {};
+  const set = Array.isArray(item.userPrefsSet) ? item.userPrefsSet : [];
+  const out = {};
+  for (const [key, value] of Object.entries(prefs)) {
+    const follows =
+      Object.prototype.hasOwnProperty.call(recorded, key) &&
+      !set.includes(key) &&
+      same(value, recorded[key]);
+    if (!follows) out[key] = value;
+  }
+  return out;
+}
+
+module.exports = {
+  changedDefaults,
+  copiesOf,
+  withCopies,
+  defaultChangesOf,
+  ownSettings,
+};

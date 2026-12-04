@@ -39,6 +39,7 @@ import { LayoutPageContext } from "./WorkspaceScopeContext";
 import { ProviderSelector } from "../../Provider/ProviderSelector";
 import { cellProblem } from "./cellPlacement";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
+import { ownPrefs } from "../../../utils/defaultChanges";
 
 // import LayoutBuilderEditItemModal from "./Modal/LayoutBuilderEditItemModal";
 // import LayoutBuilderEventModal from "./Modal/LayoutBuilderEventModal";
@@ -551,7 +552,8 @@ export const LayoutBuilder = ({
             widgetComponentName: item.component,
             widgetId: item.id,
             selectedProviders: item.selectedProviders || null,
-            userPrefs: item.userPrefs || null,
+            // Its own values, not the defaults it follows (DASH-252).
+            userPrefs: ownPrefs(item),
             sourcePackage:
               ComponentManager.config(item.component, item)?._sourcePackage ||
               null,

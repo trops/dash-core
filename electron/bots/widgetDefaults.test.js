@@ -100,3 +100,33 @@ describe("copies on dashboards", () => {
     );
   });
 });
+
+describe("ownSettings: a preview starts from what the copy owns (DASH-252)", () => {
+  const { ownSettings } = require("./widgetDefaults");
+  it("drops a value that only holds the default it follows", () => {
+    assert.deepEqual(
+      ownSettings({
+        userPrefs: { folder: "Alpha", label: "Read v2" },
+        userPrefsDefaults: { folder: "Alpha", label: "Read v2" },
+        userPrefsSet: [],
+      }),
+      {},
+    );
+  });
+  it("keeps what the user set, even when it equals the default", () => {
+    assert.deepEqual(
+      ownSettings({
+        userPrefs: { folder: "Beta", label: "Read v2" },
+        userPrefsDefaults: { folder: "Alpha", label: "Read v2" },
+        userPrefsSet: ["label"],
+      }),
+      { folder: "Beta", label: "Read v2" },
+    );
+  });
+  it("a copy saved before defaults were tracked keeps everything", () => {
+    assert.deepEqual(ownSettings({ userPrefs: { label: "Read v2" } }), {
+      label: "Read v2",
+    });
+    assert.equal(ownSettings({}), null);
+  });
+});
