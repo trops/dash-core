@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { SelectMenu, InputText, Button } from "@trops/dash-react";
 import { tailwindHeightFractions } from "@trops/dash-react";
 import { LayoutContainer } from "../../../../Components/Layout";
+import { markUserSet } from "../../../../utils/defaultChanges";
 
 export const WidgetConfigPanel = ({
   onSave = null,
@@ -92,6 +93,8 @@ export const WidgetConfigPanel = ({
       newItem["userPrefs"] = {};
     }
     newItem["userPrefs"][key] = value;
+    // Theirs now: a later new default doesn't replace it (DASH-181).
+    newItem["userPrefsSet"] = markUserSet(newItem["userPrefsSet"], key);
     // Update local state immediately so the input reflects each
     // keystroke without waiting for the parent round-trip to come
     // back through props. Without this the InputText's `value` prop

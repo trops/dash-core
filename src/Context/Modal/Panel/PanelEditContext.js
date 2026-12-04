@@ -3,6 +3,10 @@ import { Panel, InputText } from "@trops/dash-react";
 import deepEqual from "deep-equal";
 import { ThemeContext } from "../../";
 import { PanelEditForm } from "./PanelEditForm";
+import {
+  answerDefaultChange,
+  markUserSet,
+} from "../../../utils/defaultChanges";
 
 /**
  * Build the scoped registry identifier for a widget instance, using
@@ -77,8 +81,20 @@ export const PanelEditContext = ({ onUpdate, item }) => {
         userConfig={itemSelected.userConfig}
         userPrefs={itemSelected.userPrefs || {}}
         onFieldChange={handleTextChangeCustom}
+        defaultChanges={itemSelected.defaultChanges || []}
+        onUseDefault={handleUseDefault}
       />
     );
+  }
+
+  // A new default offered for a setting the user changed (DASH-181).
+  function handleUseDefault(change, use) {
+    const newItem = JSON.parse(JSON.stringify(itemSelected));
+    Object.assign(newItem, answerDefaultChange(newItem, change, use));
+    newItem.defaultChanges = (newItem.defaultChanges || []).filter(
+      (c) => c.key !== change.key,
+    );
+    onUpdate(newItem);
   }
 
   function handleTextChangeCustom(key, value) {
@@ -95,6 +111,8 @@ export const PanelEditContext = ({ onUpdate, item }) => {
       newItem["userPrefs"] = {};
     }
     newItem["userPrefs"][key] = resolvedValue;
+    // Theirs now: a later new default doesn't replace it (DASH-181).
+    newItem["userPrefsSet"] = markUserSet(newItem["userPrefsSet"], key);
     onUpdate(newItem);
   }
 

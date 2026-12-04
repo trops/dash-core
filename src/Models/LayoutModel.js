@@ -3,6 +3,7 @@ import { deepCopy } from "@trops/dash-react";
 import { getNearestParentWorkspace } from "../utils/layout";
 import { migrateBareComponentName } from "../utils/migrateBareComponentName";
 import { layoutItemUuid } from "../utils/layoutItemUuid";
+import { applyDefaultChanges } from "../utils/defaultChanges";
 /**
  * The model for all layout components used primarily in the renderLayout method
  * @param {Object} layoutItem an object containing various attributes of the layout item
@@ -211,12 +212,35 @@ export const LayoutModel = (layoutItem, workspaceLayout, dashboardId) => {
       }
     }
 
+    // What the user set themselves (DASH-181): kept over a new default.
+    layout.userPrefsSet = Array.isArray(obj.userPrefsSet)
+      ? [...obj.userPrefsSet]
+      : [];
     // Merge user-entered config values (from EnhancedWidgetDropdown) into userPrefs
     if ("userConfigValues" in obj && obj.userConfigValues) {
       layout.userPrefs = {
         ...layout.userPrefs,
         ...obj.userConfigValues,
       };
+      for (const key of Object.keys(obj.userConfigValues)) {
+        if (!layout.userPrefsSet.includes(key)) layout.userPrefsSet.push(key);
+      }
+    }
+
+    // A revised widget's new defaults reach this copy where the user never
+    // changed the setting; one they changed is kept and offered the new
+    // default in its settings (DASH-181).
+    if (widgetConfig && widgetConfig.userConfig) {
+      const next = applyDefaultChanges({
+        userConfig: widgetConfig.userConfig,
+        userPrefs: layout.userPrefs,
+        savedPrefs: obj.userPrefs || {},
+        recorded: obj.userPrefsDefaults || null,
+        userSet: layout.userPrefsSet,
+      });
+      layout.userPrefs = next.userPrefs;
+      layout.userPrefsDefaults = next.userPrefsDefaults;
+      layout.defaultChanges = next.defaultChanges;
     }
 
     // Preserve provider selections for this widget

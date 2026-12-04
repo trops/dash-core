@@ -1,6 +1,13 @@
 import React from "react";
-import { InputText, SelectMenu, Switch } from "@trops/dash-react";
+import {
+  Button2,
+  Button3,
+  InputText,
+  SelectMenu,
+  Switch,
+} from "@trops/dash-react";
 import { normalizeOptions } from "../../../utils/userConfigFields";
+import { defaultChangeText } from "../../../utils/defaultChanges";
 
 /**
  * PanelEditForm
@@ -17,8 +24,20 @@ import { normalizeOptions } from "../../../utils/userConfigFields";
  *                                     Called when a field value changes. Callers persist by
  *                                     writing `value` into userPrefs[key] and saving.
  */
-export const PanelEditForm = ({ userConfig, userPrefs, onFieldChange }) => {
+export const PanelEditForm = ({
+  userConfig,
+  userPrefs,
+  onFieldChange,
+  // A revised widget's new defaults for settings the user changed
+  // (DASH-181): offered under each, answered with onUseDefault(change, use).
+  defaultChanges = [],
+  onUseDefault = null,
+}) => {
   if (!userConfig || Object.keys(userConfig).length === 0) return null;
+  const offerFor = (key) =>
+    onUseDefault
+      ? (defaultChanges || []).find((c) => c && c.key === key) || null
+      : null;
 
   return (
     <>
@@ -28,7 +47,8 @@ export const PanelEditForm = ({ userConfig, userPrefs, onFieldChange }) => {
         // A field written with `label` (or neither) still gets a label.
         const displayName = configItem.displayName || configItem.label || key;
         const value = userPrefs?.[key] ?? "";
-        return renderFormItem(
+        const offer = offerFor(key);
+        const field = renderFormItem(
           displayName,
           key,
           instructions,
@@ -36,6 +56,28 @@ export const PanelEditForm = ({ userConfig, userPrefs, onFieldChange }) => {
           value,
           onFieldChange,
           configItem,
+        );
+        if (!offer) return field;
+        return (
+          <div key={`config-item-${key}`} className="flex flex-col">
+            {field}
+            <div
+              className="flex flex-row flex-wrap items-center gap-2 px-2 pb-2 text-xs"
+              data-testid={`default-change-${key}`}
+            >
+              <span className="opacity-70">{defaultChangeText(offer)}</span>
+              <Button2
+                size="sm"
+                title="Use the new one"
+                onClick={() => onUseDefault(offer, true)}
+              />
+              <Button3
+                size="sm"
+                title="Keep mine"
+                onClick={() => onUseDefault(offer, false)}
+              />
+            </div>
+          </div>
         );
       })}
     </>
