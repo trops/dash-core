@@ -139,7 +139,7 @@ test("the passphrase switch and Which teams call the bots API", async () => {
   const { bots } = installApi();
   render(<McpToolsSection workspaces={workspaces} />);
   const ask = await screen.findByRole("switch", {
-    name: "Ask for the task passphrase to create or change a bot",
+    name: "Ask me before an app creates or changes a bot",
   });
   expect(ask).toBeChecked();
   fireEvent.click(ask);
@@ -175,7 +175,7 @@ test("bot settings that can't be loaded say so", async () => {
   ).toHaveTextContent("Couldn't load the passphrase and team settings");
   expect(
     screen.queryByRole("switch", {
-      name: "Ask for the task passphrase to create or change a bot",
+      name: "Ask me before an app creates or changes a bot",
     }),
   ).toBeNull();
 });

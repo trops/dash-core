@@ -87,12 +87,14 @@ function placeOf(bot, { leads, dashboards }) {
  * @param {number} p.seenAt        when the user last looked (for NEW)
  * @param {Function} [p.jobOfBot]  botId → the open job it works in
  *   (DASH-170): an approval names it, `job: { id, number, stepId }`
+ * @param {object[]} [p.botChanges] bot creates and changes an app asked
+ *   for over MCP, waiting for the user (DASH-42): listWaitingBotChanges()
  * @param {object[]} [p.jobs]      listJobs() (DASH-166): every job that
  *   waits on you (jobsNeedingYou: a check waiting for your look, a
  *   question, a paused bot) is an item of its own, `kind: "job"`, unless
  *   an approval already names that job
  * @returns {object[]} items: { id, kind: "approval" | "job" | "failed" |
- *   "plan" | "test" | "botform",
+ *   "plan" | "test" | "botform" | "botchange",
  *   at, who, where, dashboard, title, text, convo?, isNew, open, … } —
  *   `dashboard`: the dashboard's id it's on, or null
  */
@@ -109,6 +111,7 @@ export function needsYou({
   seenAt = 0,
   jobOfBot = null,
   jobs = [],
+  botChanges = [],
 } = {}) {
   const byId = new Map((bots || []).map((b) => [String(b.id), b]));
   const here = current == null ? null : String(current);
@@ -158,6 +161,35 @@ export function needsYou({
       title: approvalText(req, name).replace(/\.$/, ""),
       text: req.reason ? String(req.reason) : "It waits for your answer.",
       open: place.open,
+    });
+  }
+
+  // Bot changes an app asked for over MCP (DASH-42): confirmed or denied
+  // here, so the passphrase never has to go through the app.
+  for (const c of botChanges || []) {
+    if (!c || !c.id || ms(c.expiresAt) <= now) continue;
+    const dashboard = c.teamId == null ? null : String(c.teamId);
+    const team = dashboard ? (dashboards && dashboards[dashboard]) || "" : "";
+    const who = c.from ? `${c.from} · over MCP` : "An app over MCP";
+    const name = c.name ? `“${clip(String(c.name), 40)}”` : "a bot";
+    items.push({
+      id: `botchange:${c.id}`,
+      kind: "botchange",
+      changeId: c.id,
+      botId: c.botId || null,
+      dashboard,
+      at: ms(c.createdAt) || now,
+      who: team ? `${who} · ${team}` : who,
+      where: dashboard && dashboard !== here ? team : "",
+      title:
+        c.kind === "create"
+          ? `Create ${name}?`
+          : c.kind === "settings"
+            ? `Change ${team || "a team"}'s settings?`
+            : `Change ${name}?`,
+      text: c.summary || "",
+      convo: `Waits until ${whenText(c.expiresAt, now)}. Nothing is saved until you confirm.`,
+      open: c.botId ? { botId: c.botId } : null,
     });
   }
 

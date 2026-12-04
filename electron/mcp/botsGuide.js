@@ -99,6 +99,6 @@ A team that works on several repos (or apps, or stores) keeps them in a **table*
 - **Test with a sandbox first.** A small repo and a query that only matches test tickets, before pointing the team at real work.
 
 ## 9. Saving
-create_bot, update_bot and set_team_settings usually wait for confirm_bot: show the user the whole summary and ask for their task passphrase. Never guess or reuse one. update_bot's checks and providers replace the whole list, so send all of them.`;
+create_bot, update_bot and set_team_settings usually wait for the user: show them the whole summary. They confirm or deny it in Dash (Needs you), or say their task passphrase for confirm_bot; confirm_bot(requestId) with no passphrase says whether they answered in Dash. Never guess or reuse a passphrase. update_bot's checks and providers replace the whole list, so send all of them.`;
 
 module.exports = { BOTS_GUIDE };

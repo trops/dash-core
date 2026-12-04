@@ -199,8 +199,11 @@ function applyRegistrations(server) {
           };
     // Wrap mutating tool handlers so a successful invocation broadcasts
     // "dash-mcp:state-changed" to all renderer windows. Read-only tools
-    // (list_, get_, search_) are passed through unwrapped.
-    const mutating = isMutatingTool(tool.name);
+    // (list_, get_, search_) are passed through unwrapped, and so are
+    // tools registered `quiet` (the bot tools): what they change reaches
+    // the app through its own events, and the broadcast remounts the
+    // whole stage (closing Needs you as a bot change arrives, DASH-43).
+    const mutating = !tool.quiet && isMutatingTool(tool.name);
     const handler = mutating
       ? async (...args) => {
           const result = await guarded(...args);

@@ -349,3 +349,34 @@ test("a tool approval names the job its bot works in (DASH-170)", () => {
   });
   expect(items[0].job).toEqual({ id: "job_43", number: 43, stepId: null });
 });
+
+test("a bot change waiting over MCP (DASH-42); an expired one is left out", () => {
+  const change = {
+    id: "botreq_1",
+    kind: "settings",
+    botId: null,
+    name: null,
+    teamId: "7",
+    from: "voice",
+    summary: "Settings of Kitchen Sink:\n- {repo}: … → …",
+    createdAt: at(9, 58),
+    expiresAt: at(10, 8),
+  };
+  const items = needsYou({
+    ...base,
+    botChanges: [change, { ...change, id: "botreq_old", expiresAt: at(9, 59) }],
+  });
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({
+    id: "botchange:botreq_1",
+    kind: "botchange",
+    changeId: "botreq_1",
+    dashboard: "7",
+    who: "voice · over MCP · Kitchen Sink",
+    where: "",
+    title: "Change Kitchen Sink's settings?",
+    text: change.summary,
+    open: null,
+  });
+  expect(items[0].convo).toMatch(/^Waits until .+\. Nothing is saved/);
+});
