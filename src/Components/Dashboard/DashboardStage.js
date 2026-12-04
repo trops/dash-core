@@ -132,6 +132,10 @@ import { describeEditChanges, withPendingSettings } from "./editChanges";
 import { DiscardList } from "./DiscardList";
 import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
 import { saveErrorText } from "../../utils/saveErrorText";
+import {
+  refreshWorkspaceDefaults,
+  withLiveLayouts,
+} from "../../utils/refreshCopyDefaults";
 
 /**
  * DashboardStage - Main application wrapper component
@@ -1405,6 +1409,37 @@ const DashboardStageInner = ({
     const handler = () => openAppSettingsRef.current("profiles");
     window.addEventListener("dash:open-profile-sync", handler);
     return () => window.removeEventListener("dash:open-profile-sync", handler);
+  }, []);
+
+  // ─── A widget updated while dashboards are open (DASH-254) ──────
+  // Their copies follow its new defaults now, not after a reload. The one
+  // being edited keeps its unsaved edits: read from the live refs and
+  // written back to them, and the editor re-seeds from the tab.
+  useEffect(() => {
+    const handler = () => {
+      // A setting still being typed in the widget panel goes into the
+      // live refs first, so the re-seed below doesn't wipe it.
+      if (typeof panelFlushRef.current === "function") panelFlushRef.current();
+      const configOf = (item) => ComponentManager.config(item.component, item);
+      setOpenTabs((prev) =>
+        prev.map((tab) => {
+          if (!tab.workspace) return tab;
+          const editing =
+            tab.id === activeTabIdRef.current && !previewModeRef.current;
+          const base = editing
+            ? withLiveLayouts(tab.workspace, pageRefsMap, sidebarWorkspaceRef)
+            : tab.workspace;
+          const next = refreshWorkspaceDefaults(base, configOf);
+          if (next === base) return tab;
+          if (editing)
+            syncLayoutRefs(next, { pageRefsMap, sidebarWorkspaceRef });
+          return { ...tab, workspace: next };
+        }),
+      );
+    };
+    window.addEventListener("dash:widgets-updated", handler);
+    return () => window.removeEventListener("dash:widgets-updated", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ─── Listen for "dashboards changed on disk" ─────────────────────
