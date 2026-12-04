@@ -39,6 +39,7 @@ import { useConfigTokens } from "./ConfigListRow";
 import { ListensFor } from "./ListensFor";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { versionLine } from "./useWidgetSources";
+import { refreshCopy } from "../../utils/refreshCopyDefaults";
 import { useWidgetIssues, useWidgetMutedIssues } from "../../hooks/useIssues";
 import { widgetItemId } from "../../utils/issues";
 import { MutedList, WidgetProblems } from "../Issues/IssueParts";
@@ -177,6 +178,12 @@ export const WidgetPanel = ({
     committedLayoutRef.current = layout;
     setLocal({ item, workspace });
     setDraftPrefs(null);
+    // The widget was updated (DASH-257): what it was when selected follows
+    // the new defaults too, so a followed default isn't "1 unsaved change"
+    // and Cancel doesn't put the old one back.
+    openedRef.current = refreshCopy(openedRef.current, (it) =>
+      ComponentManager.config(it.component, it),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace && workspace.layout]);
 

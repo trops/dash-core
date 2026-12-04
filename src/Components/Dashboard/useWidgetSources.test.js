@@ -107,3 +107,43 @@ describe("reading them", () => {
     );
   });
 });
+
+describe("after the widget is updated (DASH-257)", () => {
+  const { act } = require("@testing-library/react");
+  afterEach(() => {
+    delete window.mainApi;
+  });
+  test("reads its version again, keeping the old line until then", async () => {
+    let version = "1.0.8";
+    const seen = [];
+    window.mainApi = {
+      widgets: {
+        readSources: jest.fn(async () => ({
+          success: true,
+          componentName: "Player",
+          componentCode: "x",
+          configCode: "y",
+          manifest: { version },
+        })),
+      },
+    };
+    const Show = () => {
+      const s = useWidgetSources("@ai-built/player", "ai-built.player.Player");
+      seen.push(s.loading ? "loading" : s.version);
+      return <span data-testid="v">{s.loading ? "loading" : s.version}</span>;
+    };
+    render(<Show />);
+    await waitFor(() =>
+      expect(screen.getByTestId("v").textContent).toBe("1.0.8"),
+    );
+    seen.length = 0;
+    version = "1.0.9";
+    act(() => {
+      window.dispatchEvent(new Event("dash:widgets-updated"));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("v").textContent).toBe("1.0.9"),
+    );
+    expect(seen).not.toContain("loading");
+  });
+});

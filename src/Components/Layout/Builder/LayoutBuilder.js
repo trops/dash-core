@@ -37,7 +37,7 @@ import {
 import { WorkspaceScopeContext } from "./LayoutGridContainer";
 import { LayoutPageContext } from "./WorkspaceScopeContext";
 import { ProviderSelector } from "../../Provider/ProviderSelector";
-import { cellProblem } from "./cellPlacement";
+import { alreadyThere, cellProblem } from "./cellPlacement";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
 import { ownPrefs } from "../../../utils/defaultChanges";
 
@@ -399,6 +399,15 @@ export const LayoutBuilder = ({
           `[LayoutBuilder] Widget ${widgetComponentName} not found in ComponentManager`,
         );
         told("unknown-widget");
+        return;
+      }
+
+      // The copy already is that widget (the Widget Builder updated it in
+      // place): nothing to swap. Committing would write this page as it was
+      // before the update, putting back the old defaults it just left
+      // (DASH-257).
+      if (alreadyThere(ws.layout, widgetId, widgetComponentName)) {
+        told(true);
         return;
       }
 

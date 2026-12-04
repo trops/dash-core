@@ -495,3 +495,46 @@ describe("Problems (issues PRD)", () => {
     );
   });
 });
+
+describe("the widget is updated while its panel is open (DASH-257)", () => {
+  // A copy that follows the label's default, "Read v10".
+  const following = {
+    ...item,
+    userPrefs: { title: "Read v10" },
+    userPrefsDefaults: { title: "Read v10" },
+    userPrefsSet: [],
+  };
+  test("a followed default isn't an unsaved change, and Cancel keeps it", () => {
+    mockConfig = {
+      userConfig: { title: { type: "text", defaultValue: "Read v10" } },
+    };
+    const onCommit = jest.fn();
+    const { rerender } = render(
+      <WidgetPanel
+        item={following}
+        workspace={{ id: 7, layout: [following] }}
+        name="Fs Probe 2"
+        onCommit={onCommit}
+      />,
+    );
+    // The update: the default is "Read v11"; the dashboard refreshed the copy.
+    mockConfig = {
+      userConfig: { title: { type: "text", defaultValue: "Read v11" } },
+    };
+    const updated = {
+      ...following,
+      userPrefs: { title: "Read v11" },
+      userPrefsDefaults: { title: "Read v11" },
+    };
+    rerender(
+      <WidgetPanel
+        item={updated}
+        workspace={{ id: 7, layout: [updated] }}
+        name="Fs Probe 2"
+        onCommit={onCommit}
+      />,
+    );
+    expect(screen.queryByText("1 unsaved change")).toBeNull();
+    expect(screen.queryByTestId("widget-save-bar")).toBeNull();
+  });
+});
