@@ -187,6 +187,20 @@ describe("BotRunner.run — happy path", () => {
     const { runner } = makeRunner(engine);
     const record = await runner.run("bot_1", { prompt: "go" });
     assert.equal(record.output, "I'll check what you prefer.\n\nDone");
+    // Its final answer is the text after its last tool (DASH-249).
+    assert.equal(record.answerFrom, "I'll check what you prefer.\n\n".length);
+  });
+
+  it("marks no final answer when text goes on mid-sentence after a tool (DASH-249)", async () => {
+    const engine = mockEngine([
+      { type: "text", text: "Found " },
+      { type: "tool_call", name: "x" },
+      { type: "text", text: "3 important emails." },
+      { type: "done", stopReason: "end_turn" },
+    ]);
+    const { runner } = makeRunner(engine);
+    const record = await runner.run("bot_1", { prompt: "go" });
+    assert.equal(record.answerFrom, undefined);
   });
 
   it("caps a long answer to its last 8 KB", async () => {

@@ -46,6 +46,7 @@ const { createRequestPermission } = require("./PermissionGate");
 const { deletesOrSends } = require("./riskyTools");
 const { truncateText, truncateAnswer } = require("./botEvents");
 const { appendAnswerText } = require("./answerText");
+const { finalAnswerFrom } = require("./finalAnswer");
 const { answerShape } = require("./answerShape");
 const {
   connectorForTool,
@@ -553,6 +554,9 @@ class BotRunner {
     // reads back. Capped to the last 8 KB; the store seals it at rest.
     let answer = "";
     let afterTool = false;
+    // Where its final answer starts in `answer`: the text after its last
+    // tool call (DASH-249), so a job's step isn't its progress notes.
+    let finalFrom = 0;
     // Tool-call summary for the conversation view: tool, provider, ok —
     // never arguments or results (they can hold email content).
     const toolCalls = [];
@@ -921,6 +925,10 @@ class BotRunner {
           emit(event);
           if (event.type === "text" && event.text) {
             answer = appendAnswerText(answer, event.text, { afterTool });
+            // A new paragraph after a tool starts the final answer; text
+            // that goes on mid-sentence ("Found " … "3 emails.") doesn't.
+            if (afterTool && /\n\s*$/.test(answer.slice(0, -event.text.length)))
+              finalFrom = answer.length - event.text.length;
             afterTool = false;
           }
           if (event.type === "tool_call") {
@@ -1064,6 +1072,7 @@ class BotRunner {
             profile.model = next;
             answer = "";
             afterTool = false;
+            finalFrom = 0;
             continue;
           }
         }
@@ -1095,6 +1104,7 @@ class BotRunner {
         // The next attempt starts the answer over.
         answer = "";
         afterTool = false;
+        finalFrom = 0;
         emit({
           type: "retrying",
           reason: label,
@@ -1199,6 +1209,11 @@ class BotRunner {
           : null,
       error: errorMessage,
       output: truncateAnswer(answer),
+      // Its final answer starts here in output (DASH-249); only when output
+      // is the whole answer and it said something after its last tool.
+      ...(finalAnswerFrom(answer, finalFrom)
+        ? { answerFrom: finalAnswerFrom(answer, finalFrom) }
+        : {}),
       // The conversation turn (Bots view, TEAM-011). The store seals the
       // prompt at rest like the answer.
       prompt: truncateText(opts.prompt || ""),

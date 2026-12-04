@@ -507,4 +507,26 @@ describe("always, once a job ended", () => {
     assert.equal(withChecks.checks, "PR Bot: ✓ CI passes");
     assert.match(nested.summary, /^Done\.\n\nThen its teardown ran: pr\./);
   });
+
+  it("jobScope: a PR's own link, not its user's or repo's (DASH-249)", () => {
+    const job = { id: "j", status: "done", steps: [] };
+    const s = jobScope(job, [
+      {
+        botName: "Coder",
+        values: {
+          push: { stdout: "" },
+          pr: {
+            html_url: "https://github.com/o/r/pull/8",
+            user: { html_url: "https://github.com/o" },
+            head: { repo: { html_url: "https://github.com/o/r" } },
+          },
+        },
+      },
+    ]);
+    assert.equal(s.links, "https://github.com/o/r/pull/8");
+    assert.equal(
+      s.summary,
+      "Then its teardown ran: push, pr. https://github.com/o/r/pull/8",
+    );
+  });
 });

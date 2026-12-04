@@ -254,6 +254,20 @@ describe("a job through the lead", () => {
   });
 });
 
+describe("a step's summary (DASH-249)", () => {
+  it("is the bot's final answer, not its progress notes", () => {
+    const t = make();
+    const job = t.startJob({ leadId: "l", title: "A" });
+    t.startStep(job.id, { botId: "cod", botName: "Coder" });
+    const output = "Tests pass; now committing.\n\nI fixed formatCount.";
+    t.endStep(job.id, {
+      botId: "cod",
+      record: { ...done(output), answerFrom: output.indexOf("I fixed") },
+    });
+    assert.equal(t.get(job.id).steps[0].summary, "I fixed formatCount.");
+  });
+});
+
 describe("after the review", () => {
   it("a hand-on whose event was replaced, or whose bot was deleted, is skipped so its job ends", () => {
     const t = make();
