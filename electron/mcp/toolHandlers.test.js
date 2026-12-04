@@ -514,6 +514,28 @@ describe("MCP Tool Handlers", () => {
       assert.equal(data.config.format, "24h");
     });
 
+    it("saves them as the widget's settings, set by the user (DASH-253)", async () => {
+      await handlers.handleConfigureWidget({
+        widgetId: "2",
+        config: { format: "24h" },
+      });
+      const clock = mockWorkspaces
+        .flatMap((w) => w.layout || [])
+        .find((i) => i.id === 2 && i.component === "Clock");
+      // What the widget and its settings panel read, the old ignored
+      // `config` folded in, and every key the user's (DASH-181).
+      assert.deepEqual(clock.userPrefs, { timezone: "UTC", format: "24h" });
+      assert.deepEqual(clock.userPrefsSet.sort(), ["format", "timezone"]);
+      assert.equal(clock.config, undefined);
+      // Again: merged, not doubled.
+      await handlers.handleConfigureWidget({
+        widgetId: "2",
+        config: { format: "12h" },
+      });
+      assert.equal(clock.userPrefs.format, "12h");
+      assert.deepEqual(clock.userPrefsSet.sort(), ["format", "timezone"]);
+    });
+
     it("rejects missing widgetId", async () => {
       const result = await handlers.handleConfigureWidget({
         config: { x: 1 },
@@ -1738,9 +1760,9 @@ describe("Layout tools on dashboards with pages (3c)", () => {
       config: { title: "Mine" },
     });
     const notes = page("p2").layout.find((i) => i.id === 2);
-    assert.equal(notes.config.title, "Mine");
+    assert.equal(notes.userPrefs.title, "Mine");
     const clock = page("p1").layout.find((i) => i.id === 2);
-    assert.equal(clock.config.title, undefined);
+    assert.equal((clock.userPrefs || {}).title, undefined);
   });
 
   it("set_layout, update_layout and move_widget work on the shown page's grid", async () => {
