@@ -8,6 +8,7 @@ import {
   answerDefaultChange,
   markUserSet,
   defaultChangeText,
+  defaultChangeSummary,
 } from "./defaultChanges";
 
 const V1 = {
@@ -143,5 +144,28 @@ describe("answering and marking", () => {
     expect(defaultChangeText(change)).toBe(
       "Your Button label is still 'Ship it'; the new default is 'Add factory-dash'.",
     );
+  });
+});
+
+describe("defaultChangeSummary (DASH-252)", () => {
+  const c = {
+    key: "label",
+    label: "Button label",
+    from: "Read v1",
+    to: "Read v2",
+  };
+  test("who follows, who keeps theirs", () => {
+    expect(defaultChangeSummary([{ ...c, follow: 1, keep: 2 }])).toEqual([
+      "Button label now defaults to 'Read v2' (was 'Read v1'): 1 copy shows it now; 2 keep their own values and offer the new one in their settings.",
+    ]);
+    expect(defaultChangeSummary([{ ...c, follow: 3, keep: 0 }])).toEqual([
+      "Button label now defaults to 'Read v2' (was 'Read v1'): 3 copies show it now.",
+    ]);
+  });
+  test("not placed anywhere, or nothing given", () => {
+    expect(defaultChangeSummary([{ ...c, follow: 0, keep: 0 }])).toEqual([
+      "Button label now defaults to 'Read v2' (was 'Read v1'). It isn't on a dashboard yet.",
+    ]);
+    expect(defaultChangeSummary()).toEqual([]);
   });
 });

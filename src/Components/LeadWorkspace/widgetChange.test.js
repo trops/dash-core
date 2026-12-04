@@ -249,6 +249,43 @@ describe("its build in the chat", () => {
       change: { ...W, mode: "update" },
     });
     expect(c.reply).toMatch(/^Weather is updated — everywhere it's used/);
+    expect(c.lines).toBeUndefined();
+  });
+
+  test("a changed default: named, with what its copies did (DASH-252)", () => {
+    const c = buildChat(
+      {
+        status: "done",
+        steps: [
+          {
+            kind: "build",
+            status: "done",
+            label: "Write the change",
+            piece: 0,
+          },
+          { kind: "save", status: "done", label: "Update Weather", piece: 0 },
+        ],
+        made: {
+          0: {
+            defaultChanges: [
+              {
+                key: "units",
+                label: "Units",
+                from: "F",
+                to: "C",
+                follow: 2,
+                keep: 1,
+              },
+            ],
+          },
+        },
+      },
+      { kind: "edit", change: { ...W, mode: "update" } },
+    );
+    const said =
+      "Units now defaults to 'C' (was 'F'): 2 copies show it now; 1 keeps its own value and offers the new one in its settings.";
+    expect(c.reply).toContain(said);
+    expect(c.lines.map((l) => l.label)).toEqual([said]);
   });
 
   test('the update step failed and was left off: never "is updated"', () => {
