@@ -10,6 +10,8 @@ import { AppContext } from "../../../Context/App/AppContext";
 import { SectionLayout } from "../SectionLayout";
 import { groupRowsByPackage } from "./groupRowsByPackage";
 import { PrivacySecurityList } from "./PrivacySecurityList";
+import { botKey, splitBotGrants } from "./botGrants";
+import { BotGrantDetail } from "./BotGrantDetail";
 import { WidgetPackageDetail } from "../details/WidgetPackageDetail";
 import { WidgetGrantRow, GrantOriginBadge } from "./WidgetGrantRow";
 import { normalizeGrantsByProviderType } from "../../../utils/normalizeGrantsByProviderType";
@@ -53,10 +55,19 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
   // packageId.
   const [selectedPackageKey, setSelectedPackageKey] = useState("__settings__");
 
+  // The bots, so their grants show by name and apart (DASH-96).
+  const [bots, setBots] = useState([]);
   const reload = useCallback(async () => {
     setError(null);
     try {
       const api = typeof window !== "undefined" ? window.mainApi : null;
+      if (api?.bots?.list) {
+        const [mine, team] = await Promise.all([
+          Promise.resolve(api.bots.list()).catch(() => []),
+          Promise.resolve(api.bots.listDashTeam?.()).catch(() => []),
+        ]);
+        setBots([...(mine || []), ...(team || [])]);
+      }
       if (!api?.widgetMcp?.listAll) {
         setRows([]);
         setLoading(false);
@@ -289,10 +300,13 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
   // instances. Without this normalization step the WidgetGrantRow
   // server-name comparison thinks every grant is on a different
   // server than the manifest declares and paints them all stale.
-  const normalizedRows = normalizeGrantsByProviderType(rows, providers);
+  const { widgetRows, botGrants } = splitBotGrants(rows, bots);
+  const normalizedRows = normalizeGrantsByProviderType(widgetRows, providers);
   const packageGroups = groupRowsByPackage(normalizedRows);
   const isSettingsSelected = selectedPackageKey === "__settings__";
   const isHelpSelected = selectedPackageKey === "__help__";
+  const selectedBot =
+    botGrants.find((b) => botKey(b.botId) === selectedPackageKey) || null;
   const selectedGroup =
     selectedPackageKey == null || isSettingsSelected || isHelpSelected
       ? null
@@ -311,6 +325,7 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
       onSearchChange={setSearchQuery}
       viewMode={viewMode}
       onViewModeChange={setViewMode}
+      botGrants={botGrants}
     />
   );
 
@@ -333,6 +348,8 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
         <HowThisWorksPanel />
       </div>
     );
+  } else if (selectedBot) {
+    detailContent = <BotGrantDetail grant={selectedBot} onChanged={reload} />;
   } else if (selectedGroup) {
     detailContent = (
       <WidgetPackageDetail
@@ -353,10 +370,11 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="flex-shrink-0 flex flex-col space-y-2 px-6 pt-6 pb-3 border-b border-gray-800">
-        <SubHeading3 title="Widget MCP permissions" padding={false} />
+        <SubHeading3 title="Widget and bot permissions" padding={false} />
         <span className="text-xs opacity-60">
-          Granting access here is a trust signal about the widget — not a
-          per-dashboard switch.
+          A widget&apos;s grant is a trust signal about the widget — not a
+          per-dashboard switch. A bot&apos;s is what it may use without asking,
+          the same as on its page.
         </span>
         {error && (
           <div className="text-xs text-red-400 bg-red-900 bg-opacity-20 border border-red-700 rounded p-3">
