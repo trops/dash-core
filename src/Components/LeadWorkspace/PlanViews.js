@@ -1388,7 +1388,7 @@ export const PlanOutput = ({
                 onChange={(on) => onWidgetMode(on ? "update" : "new")}
               />
               <span className={`text-xs ${muted}`}>
-                Off: it's saved as a new widget, and ${wc.name} stays as it is.
+                Off: it's saved as a new widget, and {wc.name} stays as it is.
               </span>
             </>
           ) : (

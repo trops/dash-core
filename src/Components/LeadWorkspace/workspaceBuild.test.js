@@ -917,6 +917,9 @@ describe("the Check report only once the Checker looked", () => {
     expect(checkLine(st("running"))).toBe("Checking…");
     expect(checkRan(st("failed"))).toBe(true);
     expect(checkLine(st("done"))).toBe("1 new widget checked");
+    // An in-place change isn't a new widget (DASH-256).
+    expect(checkLine(st("done"), { mode: "update" })).toBe("1 change checked");
+    expect(checkLine(st("done"), { mode: "new" })).toBe("1 new widget checked");
   });
 });
 
