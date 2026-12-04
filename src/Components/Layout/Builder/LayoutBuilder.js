@@ -37,11 +37,7 @@ import {
 import { WorkspaceScopeContext } from "./LayoutGridContainer";
 import { LayoutPageContext } from "./WorkspaceScopeContext";
 import { ProviderSelector } from "../../Provider/ProviderSelector";
-import {
-  alreadyThere,
-  cellProblem,
-  followNewWidget,
-} from "./cellPlacement";
+import { alreadyThere, cellProblem, followNewWidget } from "./cellPlacement";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
 import { ownPrefs } from "../../../utils/defaultChanges";
 
