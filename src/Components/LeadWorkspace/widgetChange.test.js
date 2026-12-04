@@ -89,6 +89,15 @@ describe("what it says and tells the lead", () => {
     );
   });
 
+  test("in place: a new default reaches copies the user never set (DASH-181)", () => {
+    const s = start({ mode: "update", usedOn: ["Kitchen Sink"] });
+    expect(s.note).toMatch(
+      /reaches every copy where the user never set that setting themselves/,
+    );
+    expect(s.note).toMatch(/never tell the user a copy keeps its old value/);
+    expect(start({ mode: "new" }).note).not.toMatch(/reaches every copy/);
+  });
+
   test("from the Widgets page: no dashboard, no settings change", () => {
     const s = start({}, { ...DOOR, itemId: null, workspaceId: null });
     expect(s.text).toBe("Weather");
