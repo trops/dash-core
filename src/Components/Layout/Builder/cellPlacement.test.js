@@ -99,4 +99,12 @@ describe("followNewWidget (DASH-258)", () => {
     const out = followNewWidget([swapped({}), other], 4, () => remix);
     expect(out[1]).toBe(other);
   });
+  test("the copy's componentName names the new widget too", () => {
+    const [item] = followNewWidget(
+      [swapped({ componentName: "ai-built.fsprobe2.FsProbe2" })],
+      4,
+      () => remix,
+    );
+    expect(item.componentName).toBe("ai-built.fsprobe2remix.FsProbe2Remix");
+  });
 });

@@ -38,11 +38,17 @@ export default cellProblem;
  */
 export function followNewWidget(layout, widgetId, configOf) {
   if (!Array.isArray(layout)) return layout;
-  return layout.map((item) =>
-    item && String(item.id) === String(widgetId)
-      ? refreshCopy(item, configOf)
-      : item,
-  );
+  return layout.map((item) => {
+    if (!item || String(item.id) !== String(widgetId)) return item;
+    // A saved copy also names its widget in `componentName`, which
+    // LayoutModel reads over `component`: left as the old one, the copy
+    // turned back into the old widget in the panel and after a reload.
+    const named =
+      "componentName" in item && item.componentName !== item.component
+        ? { ...item, componentName: item.component }
+        : item;
+    return refreshCopy(named, configOf);
+  });
 }
 
 /**
