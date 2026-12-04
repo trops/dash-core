@@ -244,3 +244,76 @@ describe("review fixes", () => {
     ).toEqual({ rows: 3 });
   });
 });
+
+// DASH-252: the edit panel itself offers a revised widget's new default.
+describe("a new default for a setting you changed", () => {
+  const change = {
+    key: "label",
+    label: "Button label",
+    value: "My label",
+    from: "Read v1",
+    to: "Read v2",
+  };
+  const item = (over = {}) => ({
+    ...itemWith({ label: "My label" }),
+    userPrefsDefaults: { label: "Read v1" },
+    userPrefsSet: ["label"],
+    defaultChanges: [change],
+    ...over,
+  });
+  beforeEach(() => {
+    mockUserConfig = {
+      label: {
+        type: "text",
+        displayName: "Button label",
+        defaultValue: "Read v2",
+      },
+    };
+  });
+
+  test("is offered under it; Use the new one takes it", () => {
+    const onDraft = jest.fn();
+    render(
+      <PanelEditItem
+        item={item()}
+        workspace={workspace}
+        onUpdate={() => {}}
+        onDraft={onDraft}
+      />,
+    );
+    expect(screen.getByTestId("default-change-label")).toHaveTextContent(
+      "Your Button label is still 'My label'; the new default is 'Read v2'.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use the new one" }));
+    expect(onDraft).toHaveBeenLastCalledWith({ label: "Read v2" });
+    expect(field("Button label")).toHaveValue("Read v2");
+    expect(screen.queryByTestId("default-change-label")).toBeNull();
+  });
+
+  test("Keep mine keeps it and the offer goes", () => {
+    const onDraft = jest.fn();
+    render(
+      <PanelEditItem
+        item={item()}
+        workspace={workspace}
+        onUpdate={() => {}}
+        onDraft={onDraft}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(onDraft).toHaveBeenLastCalledWith({ label: "My label" });
+    expect(field("Button label")).toHaveValue("My label");
+    expect(screen.queryByTestId("default-change-label")).toBeNull();
+  });
+
+  test("nothing changed: no offer", () => {
+    render(
+      <PanelEditItem
+        item={item({ defaultChanges: [] })}
+        workspace={workspace}
+        onUpdate={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("default-change-label")).toBeNull();
+  });
+});
