@@ -151,7 +151,7 @@ async function handleGetDashboard({ dashboardId, page }) {
     .map((item) => ({
       id: String(item.id),
       type: item.component,
-      config: item.config || {},
+      config: widgetSettings(item),
     }));
 
   const detail = {
@@ -736,7 +736,7 @@ async function handleAddWidget({ dashboardId, widgetName, row, col, page }) {
     // A widget, so the editor shows its Listeners (src/utils/widgetSections.js).
     type: "widget",
     parent: parentContainerId,
-    config: {},
+    userPrefs: {},
   };
 
   const nextLayout = [...layout, newItem];
@@ -900,6 +900,14 @@ async function handleRemoveWidget({ dashboardId, widgetId, page }) {
 /**
  * configure_widget — Update widget settings (partial merge).
  */
+/** A placed widget's settings, as the app uses them (DASH-253). */
+function widgetSettings(item) {
+  return {
+    ...((item && item.config) || {}),
+    ...((item && item.userPrefs) || {}),
+  };
+}
+
 async function handleConfigureWidget({ dashboardId, widgetId, config, page }) {
   if (!widgetId || typeof widgetId !== "string") {
     return {
@@ -963,8 +971,23 @@ async function handleConfigureWidget({ dashboardId, widgetId, config, page }) {
     };
   }
 
-  // Merge config
-  item.config = { ...(item.config || {}), ...config };
+  // A widget's settings are its userPrefs: what it and its settings panel
+  // read (DASH-253). Values an older configure_widget left in `config`
+  // (never read) come along, and every key set here counts as the user's,
+  // so a revised widget's new default doesn't replace it (DASH-181).
+  item.userPrefs = {
+    ...(item.config || {}),
+    ...(item.userPrefs || {}),
+    ...config,
+  };
+  const set = Array.isArray(item.userPrefsSet) ? item.userPrefsSet : [];
+  item.userPrefsSet = [
+    ...set,
+    ...Object.keys({ ...(item.config || {}), ...config }).filter(
+      (k) => !set.includes(k),
+    ),
+  ];
+  delete item.config;
 
   withLayout(workspace, layout, target.page);
 
@@ -996,7 +1019,7 @@ async function handleConfigureWidget({ dashboardId, widgetId, config, page }) {
           {
             widgetId,
             component: item.component,
-            config: item.config,
+            config: widgetSettings(item),
           },
           null,
           2,

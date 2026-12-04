@@ -80,7 +80,8 @@ async function handleActiveDashboard(uri) {
     .map((item) => ({
       id: String(item.id),
       type: item.component,
-      config: item.config || {},
+      // Its settings as the app uses them (DASH-253).
+      config: { ...(item.config || {}), ...(item.userPrefs || {}) },
     }));
 
   return resourceResponse(uri.href, {
