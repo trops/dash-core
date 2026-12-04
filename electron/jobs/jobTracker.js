@@ -50,7 +50,7 @@
 
 const { cleanItem, cleanWorkspace, mergeItem } = require("./jobContext");
 const { refusalsOf } = require("../bots/refusals");
-const { stepAnswer } = require("./stepAnswer");
+const { stepAnswer, finalAnswerOf } = require("./stepAnswer");
 const { ledgerHandoffOf, givenOf } = require("./jobLedger");
 const { noteCheckOn } = require("./stepChecks");
 
@@ -194,8 +194,8 @@ function summaryOf(record) {
       MAX_SUMMARY,
     );
   }
-  // An answer keeps its Markdown, without the handoff (DASH-123).
-  return stepAnswer(record.output || "").summary;
+  // Its final answer (DASH-249), with its Markdown, without the handoff (DASH-123).
+  return stepAnswer(finalAnswerOf(record)).summary;
 }
 
 /** The handoff a finished run's answer ends with (DASH-123), or null. */

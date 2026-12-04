@@ -354,23 +354,32 @@ function beforeRelease(ctl, bot, { goalId, output }, stepOfGoal) {
   });
 }
 
-/** Web links in a step's value: a tool's html_url / web_url / webUrl. */
+/**
+ * Web links in a step's value: a tool's html_url / web_url / webUrl, from
+ * the shallowest level that has any (DASH-249), so a PR's own link counts
+ * and not its user's or repo's.
+ */
 const LINK_KEYS = new Set(["html_url", "web_url", "webUrl"]);
-function linksIn(value, depth = 3, out = []) {
-  if (!value || typeof value !== "object" || depth < 0) return out;
-  for (const [k, v] of Object.entries(value)) {
-    if (
-      LINK_KEYS.has(k) &&
-      typeof v === "string" &&
-      /^https?:\/\/\S+$/.test(v) &&
-      !out.includes(v)
-    ) {
-      out.push(v);
-    } else if (v && typeof v === "object") {
-      linksIn(v, depth - 1, out);
+function linksIn(value, depth = 3) {
+  let level = value && typeof value === "object" ? [value] : [];
+  for (let d = 0; d <= depth && level.length; d++) {
+    const out = [];
+    const next = [];
+    for (const node of level) {
+      for (const [k, v] of Object.entries(node)) {
+        if (
+          LINK_KEYS.has(k) &&
+          typeof v === "string" &&
+          /^https?:\/\/\S+$/.test(v)
+        ) {
+          if (!out.includes(v)) out.push(v);
+        } else if (v && typeof v === "object") next.push(v);
+      }
     }
+    if (out.length) return out;
+    level = next;
   }
-  return out;
+  return [];
 }
 
 /**

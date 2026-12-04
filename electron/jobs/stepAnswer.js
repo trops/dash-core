@@ -104,4 +104,13 @@ function stepAnswer(output) {
   return { summary: cleanProse(prose), handoff: keepHandoff(handoff) };
 }
 
-module.exports = { splitAnswer, cleanProse, keepHandoff, stepAnswer };
+// A run's final answer (DASH-249), for its step's summary.
+const { finalAnswerOf } = require("../bots/finalAnswer");
+
+module.exports = {
+  splitAnswer,
+  cleanProse,
+  keepHandoff,
+  stepAnswer,
+  finalAnswerOf,
+};
