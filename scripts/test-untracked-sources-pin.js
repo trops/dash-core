@@ -109,9 +109,10 @@ const preCommitAt = releaseSrc.search(
   /run\("bash",\s*\["-c",\s*opts\.preCommit\]\)/,
 );
 // DASH-153: release.js stages named files (`git add -- ...files`), never
-// `git add -u`.
+// `git add -u`. DASH-167: the named files still on disk or in the index
+// (`...toAdd`): one removed with `git rm` is already staged.
 const gitAddAt = releaseSrc.search(
-  /run\("git",\s*\["add",\s*"--",\s*\.\.\.files\]\)/,
+  /run\("git",\s*\["add",\s*"--",\s*\.\.\.(files|toAdd)\]\)/,
 );
 assert.ok(
   gitAddAt !== -1,
