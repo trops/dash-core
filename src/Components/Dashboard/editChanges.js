@@ -173,6 +173,12 @@ export function describeEditChanges({
   stillThere.forEach((k) => {
     const a = after.get(k).widget;
     const b = before.get(k).widget;
+    // Swapped for another widget (a remix): that's the change; its
+    // settings moving with it are part of it (DASH-258).
+    if (a.component !== b.component) {
+      discarded.push(`Replaced ${nameOf(b)} with ${nameOf(a)}`);
+      return;
+    }
     if (SETTINGS.some((f) => !same(a[f], b[f]))) {
       // Named as saved: the edited title is among what's discarded.
       discarded.push(`Changed ${nameOf(b)}'s settings`);

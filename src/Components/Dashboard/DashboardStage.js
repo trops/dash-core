@@ -131,6 +131,7 @@ import { syncLayoutRefs } from "./editStaging";
 import { describeEditChanges, withPendingSettings } from "./editChanges";
 import { DiscardList } from "./DiscardList";
 import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
+import { useSelectionFollowsSwap } from "./useSelectionFollowsSwap";
 import { saveErrorText } from "../../utils/saveErrorText";
 import {
   refreshWorkspaceDefaults,
@@ -517,6 +518,8 @@ const DashboardStageInner = ({
       },
     };
   }, [editSelection, workspaceSelected]);
+  // A remix swapped the selected copy: the panel names it (DASH-258).
+  useSelectionFollowsSwap(editConfigTarget, editSelection, setEditSelection);
   // The selected widget's header: whose it is, whether a change can go in
   // place, and — while edits wait for Save — why Change waits
   // (consolidation Phase 3P).
