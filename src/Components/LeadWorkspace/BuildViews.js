@@ -1283,11 +1283,7 @@ export const PreviewOutput = ({ state, pb, wire = null, change = null }) => {
   };
   return (
     <div className="flex flex-col gap-4" data-testid="workspace-preview">
-      <OutputHead
-        from="Builder · live preview"
-        title={name}
-        sub={head.sub}
-      />
+      <OutputHead from="Builder · live preview" title={name} sub={head.sub} />
       <CellPreview
         made={(state.made || {})[at.piece] || {}}
         name={name}

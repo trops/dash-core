@@ -31,7 +31,13 @@ describe("previewHead (DASH-256)", () => {
 describe("PreviewOutput header (DASH-256)", () => {
   const state = {
     steps: [
-      { id: "preview:w1", kind: "preview", piece: "w1", status: "needs-you", label: "Preview FS Probe 2" },
+      {
+        id: "preview:w1",
+        kind: "preview",
+        piece: "w1",
+        status: "needs-you",
+        label: "Preview FS Probe 2",
+      },
     ],
     made: { w1: {} },
   };
