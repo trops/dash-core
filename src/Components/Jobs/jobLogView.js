@@ -575,10 +575,12 @@ export function feedLines(events = []) {
           kind: "check-end",
           checkId: e.checkId,
           round: e.round || 1,
-          tone: e.pass ? "ok" : "bad",
-          text: e.pass
-            ? `✓ ${e.name || "The check"} passed${took ? ` in ${took}` : ""}`
-            : `✕ ${e.name || "The check"} failed${e.reason ? `: ${short(e.reason, 200)}` : ""}`,
+          tone: e.skipped ? "muted" : e.pass ? "ok" : "bad",
+          text: e.skipped
+            ? `– ${e.name || "The step"} skipped${e.reason ? `: ${short(String(e.reason).replace(/^Skipped:\s*/, ""), 200)}` : ""}`
+            : e.pass
+              ? `✓ ${e.name || "The check"} passed${took ? ` in ${took}` : ""}`
+              : `✕ ${e.name || "The check"} failed${e.reason ? `: ${short(e.reason, 200)}` : ""}`,
         });
         break;
       }

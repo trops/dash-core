@@ -52,6 +52,7 @@ const { cleanItem, cleanWorkspace, mergeItem } = require("./jobContext");
 const { refusalsOf } = require("../bots/refusals");
 const { stepAnswer } = require("./stepAnswer");
 const { ledgerHandoffOf, givenOf } = require("./jobLedger");
+const { noteCheckOn } = require("./stepChecks");
 
 const SETTLE_MS = 2000;
 const MAX_STEPS = 100;
@@ -1246,6 +1247,7 @@ function createJobTracker({
     restartJob,
     ranForReal,
     setStepHead,
+    noteCheck: noteCheckOn(jobOf, commit),
     jobForGoal,
     handedTo,
     isOpen,

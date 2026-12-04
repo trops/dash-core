@@ -550,3 +550,43 @@ describe("a rerun finds what an earlier try made (found testing in Dash)", () =>
     assert.equal(r.status, "failed");
   });
 });
+
+describe("~ in a step's folder (DASH-242)", () => {
+  const os = require("os");
+  const { expandHome } = require("./botSteps");
+  it("expands ~ and ~/ to the home folder, and leaves the rest", () => {
+    assert.equal(expandHome("~"), os.homedir());
+    assert.equal(
+      expandHome("~/DashFactoryTest/_repos/x"),
+      `${os.homedir()}/DashFactoryTest/_repos/x`,
+    );
+    assert.equal(expandHome("/abs/~/x"), "/abs/~/x");
+    assert.equal(expandHome("~other/x"), "~other/x");
+    assert.equal(expandHome(null), null);
+  });
+  it("a quoted value keeps a leading ~/ where the shell expands it", () => {
+    assert.equal(shellQuote("~/a b"), "~/'a b'");
+    assert.equal(shellQuote("~/plain"), "~/plain");
+    assert.equal(
+      execFileSync("bash", [
+        "-c",
+        `printf %s ${shellQuote("~/a b")}`,
+      ]).toString(),
+      `${os.homedir()}/a b`,
+    );
+  });
+  it("a command step runs in ~/… expanded", async () => {
+    let got = null;
+    await runSteps([{ name: "here", run: "pwd", in: "~/somewhere" }], {
+      which: "setup",
+      scope: {},
+      runCommand: async (_c, { cwd }) => {
+        got = cwd;
+        return { code: 0, stdout: "" };
+      },
+      callTool: async () => ({}),
+      log: () => {},
+    });
+    assert.equal(got, `${os.homedir()}/somewhere`);
+  });
+});

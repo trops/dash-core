@@ -232,3 +232,36 @@ describe("commandDecision — what a command has that can't be checked", () => {
     assert.equal(commandDecision("echo 'a > b'", lists).decision, "allowed");
   });
 });
+
+describe("git -C and npm --prefix (DASH-149)", () => {
+  const lists = { allowed: ["git checkout -b", "git status", "npm test"] };
+  it("match the allowed list by their real subcommand", () => {
+    assert.equal(
+      commandDecision("git -C /w/DASH-147 checkout -b fix/x", lists).decision,
+      "allowed",
+    );
+    assert.equal(
+      commandDecision("git -C a -C b status", lists).decision,
+      "allowed",
+    );
+    assert.equal(
+      commandDecision("npm --prefix /w/app test", lists).decision,
+      "allowed",
+    );
+  });
+  it("still refuse what isn't allowed, or anything git -c could run", () => {
+    assert.equal(commandDecision("git -C /w push", lists).decision, "ask");
+    assert.equal(
+      commandDecision("git -C /w -c core.pager=x status", lists).decision,
+      "ask",
+    );
+    assert.equal(
+      commandDecision("npm --prefix /w publish", lists).decision,
+      "blocked",
+    );
+    assert.equal(
+      commandDecision("git -C /w push --force", lists).decision,
+      "blocked",
+    );
+  });
+});

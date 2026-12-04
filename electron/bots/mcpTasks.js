@@ -291,10 +291,18 @@ function createMcpTasks({
      * Finished. `needsYou`: what's left for the user in Dash (a bot that
      * was paused, so it never ran) — done, but not all of it. `handOns`:
      * what the bots it set off said, apart from the lead's answer (DASH-33).
+     * `leadAnswer`: the lead's own answer, when `summary` is how the whole
+     * job ended instead (DASH-142).
      */
     done(
       id,
-      { summary = "", runAt = null, needsYou = null, handOns = null } = {},
+      {
+        summary = "",
+        runAt = null,
+        needsYou = null,
+        handOns = null,
+        leadAnswer = null,
+      } = {},
     ) {
       const after = (Array.isArray(handOns) ? handOns : [])
         .filter((h) => h && h.summary)
@@ -310,6 +318,9 @@ function createMcpTasks({
         ...(runAt ? { runAt } : {}),
         ...(needsYou ? { needsYou: String(needsYou).slice(0, 500) } : {}),
         ...(after.length ? { handOns: after } : {}),
+        ...(leadAnswer
+          ? { leadAnswer: String(leadAnswer).slice(0, MAX_TASK_CHARS) }
+          : {}),
       });
     },
 
