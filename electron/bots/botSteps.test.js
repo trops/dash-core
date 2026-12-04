@@ -658,7 +658,7 @@ describe("a step with each (DASH-248)", () => {
       ],
     );
     const skips = lines.filter((l) => l.type === "skip").map((l) => l.label);
-    assert.deepEqual(skips, ["Setup › close [2]"]);
+    assert.deepEqual(skips, ["Setup › close [DASH-236]"]);
     assert.ok(
       lines.some(
         (l) => l.type === "end" && l.label === "Setup › merged [DASH-235]",
@@ -718,6 +718,17 @@ describe("a step with each (DASH-248)", () => {
       r.reason,
       /Setup › merged \[DASH-1\]: GitHub › search_issues failed: rate limited/,
     );
+  });
+
+  it("a big early result is cut in the prompt, not the steps after it (found in Dash Test job #11)", () => {
+    const huge = { items: [{ body: "x".repeat(40000) }] };
+    const text = setupPromptSection({
+      merged: [{ item: { key: "DASH-235" }, value: huge }],
+      found: { issues: [{ key: "DASH-251" }] },
+    });
+    assert.match(text, /\{setup\.found\}:\n```json\n[\s\S]*"DASH-251"/);
+    assert.match(text, /… \(cut\)/);
+    assert.ok(text.length < 13000);
   });
 
   it("is checked when saved: one value, and no sets or ifEmpty", () => {

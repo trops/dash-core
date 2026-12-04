@@ -444,6 +444,10 @@ const VALUE_ONLY_RE = /^\{[A-Za-z_][\w.]*\}$/;
 
 /** How a list item is named in the log: its key, id or number, else its place. */
 function itemLabel(item, i) {
+  // An { item, value } from an earlier each step: named by its item.
+  if (isObj(item) && "item" in item && "value" in item) {
+    return itemLabel(item.item, i);
+  }
   if (isObj(item)) {
     for (const k of ["key", "id", "number", "name"]) {
       if (typeof item[k] === "string" || typeof item[k] === "number") {
@@ -721,19 +725,34 @@ async function runSteps(steps, deps) {
   return { status: "ok", values };
 }
 
-/** What setup found, for the bot's prompt (capped). */
+/**
+ * What setup found, for the bot's prompt (capped). Each step's result gets
+ * a fair share of the cap (DASH-248): a big early result (a search, a list
+ * a step went through with each) is cut, not the steps after it.
+ */
 function setupPromptSection(values) {
   if (!isObj(values) || !Object.keys(values).length) return "";
-  let body;
+  let parts;
   try {
-    body = JSON.stringify(values, null, 2);
+    parts = Object.entries(values).map(([name, v]) => ({
+      name,
+      text: JSON.stringify(v === undefined ? null : v, null, 2),
+    }));
   } catch (_e) {
     return "";
   }
-  if (body.length > MAX_PROMPT_CHARS) {
-    body = `${body.slice(0, MAX_PROMPT_CHARS)}\n… (cut)`;
-  }
-  return `## What your setup found\nDash ran these steps before you started. Use them; don't fetch them again.\n\`\`\`json\n${body}\n\`\`\``;
+  // Small results whole; what's left is shared by the big ones.
+  let left = MAX_PROMPT_CHARS;
+  const bySize = [...parts].sort((a, b) => a.text.length - b.text.length);
+  bySize.forEach((p, i) => {
+    const share = Math.floor(left / (bySize.length - i));
+    if (p.text.length > share) p.text = `${p.text.slice(0, share)}\n… (cut)`;
+    left -= Math.min(p.text.length, share);
+  });
+  const body = parts
+    .map((p) => `{setup.${p.name}}:\n\`\`\`json\n${p.text}\n\`\`\``)
+    .join("\n\n");
+  return `## What your setup found\nDash ran these steps before you started. Use them; don't fetch them again.\n\n${body}`;
 }
 
 module.exports = {
