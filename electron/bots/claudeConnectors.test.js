@@ -99,6 +99,94 @@ describe("connectorDisallowList", () => {
   });
 });
 
+describe("connectorForTool: siblings whose names extend a granted one (DASH-39)", () => {
+  const google = {
+    provider: "Google",
+    server: "claude.ai Google",
+    allowed: null,
+  };
+  const workspace = {
+    provider: "Workspace",
+    server: "claude.ai Google (Workspace)",
+    allowed: null,
+  };
+  const dashed = {
+    provider: "Dashed",
+    server: "claude.ai Google: Workspace",
+    allowed: null,
+  };
+  it('a granted "Foo" doesn\'t match "Foo (x)" or "Foo: x" tools', () => {
+    assert.equal(
+      connectorForTool([google], "mcp__claude_ai_Google__Workspace___x"),
+      null,
+    );
+    assert.equal(
+      connectorForTool([google], "mcp__claude_ai_Google__Workspace__x"),
+      null,
+    );
+    const own = connectorForTool([google], "mcp__claude_ai_Google__search");
+    assert.equal(own.connector, google);
+    assert.equal(own.tool, "search");
+  });
+  it("granted both: each tool goes to its own connector, in either order", () => {
+    for (const list of [
+      [google, workspace, dashed],
+      [dashed, workspace, google],
+    ]) {
+      const w = connectorForTool(list, "mcp__claude_ai_Google__Workspace___x");
+      assert.equal(w.connector, workspace);
+      assert.equal(w.tool, "x");
+      const d = connectorForTool(list, "mcp__claude_ai_Google__Workspace__y");
+      assert.equal(d.connector, dashed);
+      assert.equal(d.tool, "y");
+      const g = connectorForTool(list, "mcp__claude_ai_Google__search");
+      assert.equal(g.connector, google);
+    }
+  });
+  it("today's names still match: Gmail, Google Calendar, Slack, Atlassian MCP", () => {
+    const list = [
+      { server: "claude.ai Gmail" },
+      { server: "claude.ai Google" },
+      { server: "claude.ai Google Calendar" },
+      { server: "claude.ai Slack" },
+      { server: "claude.ai Atlassian" },
+      { server: "claude.ai Atlassian MCP" },
+    ];
+    const cases = [
+      [
+        "mcp__claude_ai_Gmail__search_threads",
+        "claude.ai Gmail",
+        "search_threads",
+      ],
+      [
+        "mcp__claude_ai_Google_Calendar__list_events",
+        "claude.ai Google Calendar",
+        "list_events",
+      ],
+      [
+        "mcp__claude_ai_Slack__slack_send_message",
+        "claude.ai Slack",
+        "slack_send_message",
+      ],
+      [
+        "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+        "claude.ai Atlassian MCP",
+        "getJiraIssue",
+      ],
+      [
+        "mcp__claude_ai_Atlassian__getJiraIssue",
+        "claude.ai Atlassian",
+        "getJiraIssue",
+      ],
+    ];
+    for (const [name, server, tool] of cases) {
+      const hit = connectorForTool(list, name);
+      assert.equal(hit.connector.server, server, name);
+      assert.equal(hit.tool, tool, name);
+    }
+  });
+});
+
 describe("connectorForTool", () => {
   const granted = [
     {
