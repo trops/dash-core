@@ -32,6 +32,7 @@
  * @param {Array<{widgetId: string|number, key: string, value: any}>} changes
  * @returns {Object} new workspace with patched userPrefs
  */
+import { markUserSet } from "./defaultChanges";
 export function applyBulkUserPrefs(workspace, changes) {
   if (!workspace) return workspace;
   if (!Array.isArray(changes) || changes.length === 0) return workspace;
@@ -56,6 +57,10 @@ export function applyBulkUserPrefs(workspace, changes) {
     if (!matchedKey) return;
     const patch = byWidget.get(matchedKey);
     item.userPrefs = { ...(item.userPrefs || {}), ...patch };
+    // Set by the user: kept over a later new default (DASH-181).
+    let set = item.userPrefsSet;
+    for (const key of Object.keys(patch)) set = markUserSet(set, key);
+    item.userPrefsSet = set;
   };
 
   // Reference-only walker. WeakSet prevents infinite loops on
