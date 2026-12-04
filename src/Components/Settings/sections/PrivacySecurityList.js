@@ -19,6 +19,7 @@ import {
   themeObjects,
   FontAwesomeIcon,
 } from "@trops/dash-react";
+import { botKey } from "./botGrants";
 
 function _matchesQuery(group, query) {
   if (!query) return true;
@@ -39,6 +40,8 @@ export const PrivacySecurityList = ({
   onSearchChange,
   viewMode,
   onViewModeChange,
+  // Bots with "Always allow" grants (DASH-96), apart from the widgets.
+  botGrants = [],
 }) => {
   const { currentTheme } = useContext(ThemeContext);
   const headerStyles = getStylesForItem(
@@ -48,6 +51,11 @@ export const PrivacySecurityList = ({
   );
 
   const filtered = packageGroups.filter((g) => _matchesQuery(g, searchQuery));
+  const shownBots = (botGrants || []).filter(
+    (b) =>
+      !searchQuery ||
+      String(b.name).toLowerCase().includes(searchQuery.toLowerCase()),
+  );
   const withGrants = filtered.filter((g) => g.hasAnyGrant);
   const withoutGrants = filtered.filter((g) => !g.hasAnyGrant);
 
@@ -150,6 +158,32 @@ export const PrivacySecurityList = ({
             </Sidebar.Item>
           </Sidebar.Group>
 
+          {shownBots.length > 0 && (
+            <Sidebar.Group label="Bots">
+              {shownBots.map((b) => {
+                const key = botKey(b.botId);
+                const isSelected = selectedPackageKey === key;
+                return (
+                  <Sidebar.Item
+                    key={key}
+                    icon={
+                      <FontAwesomeIcon
+                        icon={b.exists ? "robot" : "triangle-exclamation"}
+                        className="h-3.5 w-3.5"
+                      />
+                    }
+                    active={isSelected}
+                    onClick={() => onSelectPackage(key)}
+                    badge={String(b.servers.length)}
+                    className={isSelected ? "bg-white/10 opacity-100" : ""}
+                  >
+                    {b.exists ? b.name : `${b.name} (deleted)`}
+                  </Sidebar.Item>
+                );
+              })}
+            </Sidebar.Group>
+          )}
+
           {viewMode === "grouped" ? (
             <>
               {withGrants.length > 0 && (
@@ -168,7 +202,7 @@ export const PrivacySecurityList = ({
               {filtered.map(renderPackageItem)}
             </Sidebar.Group>
           )}
-          {filtered.length === 0 && (
+          {filtered.length === 0 && shownBots.length === 0 && (
             <span className="text-sm opacity-40 py-8 text-center block">
               {searchQuery
                 ? "No packages match your search"
