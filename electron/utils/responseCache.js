@@ -19,6 +19,35 @@
 const cache = new Map(); // key → { data, timestamp, ttl }
 const inflight = new Map(); // key → Promise
 
+// Bounded (DASH-262). An entry used to go only when its own key was asked
+// for again after it expired, so a call whose arguments change (a time, a
+// search, an id) left one entry per call for as long as Dash ran — days
+// for an app left open. Expired entries are swept as new ones are stored
+// (at most once a minute), and the oldest go past MAX_ENTRIES.
+const MAX_ENTRIES = 500;
+const SWEEP_EVERY_MS = 60 * 1000;
+let lastSweep = 0;
+
+function sweep(now = Date.now()) {
+  if (now - lastSweep >= SWEEP_EVERY_MS) {
+    lastSweep = now;
+    for (const [k, e] of cache) {
+      if (now - e.timestamp >= e.ttl) cache.delete(k);
+    }
+  }
+  // Oldest first: Map keeps insertion order, and a refreshed entry is
+  // stored again (below), so it moves to the end.
+  while (cache.size > MAX_ENTRIES) {
+    cache.delete(cache.keys().next().value);
+  }
+}
+
+function store(key, entry) {
+  cache.delete(key);
+  cache.set(key, entry);
+  sweep(entry.timestamp);
+}
+
 function stableHash(obj) {
   const str = JSON.stringify(obj, Object.keys(obj).sort());
   let hash = 5381;
@@ -52,7 +81,7 @@ const responseCache = {
     try {
       const data = await promise;
       if (data && !data.error) {
-        cache.set(key, { data, timestamp: Date.now(), ttl });
+        store(key, { data, timestamp: Date.now(), ttl });
       }
       return data;
     } finally {
@@ -102,7 +131,10 @@ const responseCache = {
   clear() {
     cache.clear();
     inflight.clear();
+    lastSweep = 0;
   },
+
+  MAX_ENTRIES,
 
   stats() {
     return {

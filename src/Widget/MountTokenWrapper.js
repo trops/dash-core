@@ -21,6 +21,7 @@
 import React, { useEffect, useState } from "react";
 import { WidgetContext } from "../Context/WidgetContext";
 import { makeBoundApi } from "../Api/makeBoundApi";
+import { DashboardPublisher } from "../DashboardPublisher";
 
 export const MountTokenWrapper = ({
   widgetId,
@@ -83,6 +84,14 @@ export const MountTokenWrapper = ({
       }
     };
   }, [widgetId, instanceId]);
+
+  // Its event handlers go when it unmounts (DASH-262): nothing else took
+  // them out, so every widget ever shown stayed subscribed.
+  const uuid = widgetData && widgetData.uuid;
+  useEffect(() => {
+    if (uuid == null) return undefined;
+    return () => DashboardPublisher.unsubWidget(uuid);
+  }, [uuid]);
 
   // Build the per-mount bound API only when we actually have a token.
   // Re-memoizing on token change keeps the proxy stable across renders.
