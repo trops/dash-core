@@ -38,7 +38,7 @@ export function publishedText(res, packageName = null) {
  * widget instead of the AI-built one).
  */
 export const PublishBuiltWidget = ({ appId, packageName, onPublished }) => {
-  const { muted, hairline } = useConfigTokens();
+  const { muted, hairline, strong } = useConfigTokens();
   const { ensureAuthed, authGate, isAuthGateOpen } = useRegistryAuthGate();
   const [plan, setPlan] = useState(null);
   const [reload, setReload] = useState(0);
@@ -124,7 +124,9 @@ export const PublishBuiltWidget = ({ appId, packageName, onPublished }) => {
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-lg border p-4 max-w-md text-sm text-left ${hairline}`}
+      // Its own text colour (DASH-261): inside the Widget Builder it
+      // inherited black, unreadable on the dark panel.
+      className={`flex flex-col gap-3 rounded-lg border p-4 max-w-md text-sm text-left ${hairline} ${strong}`}
       data-testid="publish-built-widget"
     >
       {result ? (

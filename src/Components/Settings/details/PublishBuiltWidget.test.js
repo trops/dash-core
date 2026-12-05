@@ -55,6 +55,13 @@ afterEach(() => {
 });
 
 describe("PublishBuiltWidget", () => {
+  test("its text has the theme's text colour, not the builder's black (DASH-261)", async () => {
+    mount();
+    await screen.findByLabelText("Private — only you");
+    const box = screen.getByTestId("publish-built-widget");
+    expect(box.className).toMatch(/\btext-gray-200\b/);
+  });
+
   test("private by default, and publishes with that", async () => {
     const { onPublished } = mount();
     const priv = await screen.findByLabelText("Private — only you");
