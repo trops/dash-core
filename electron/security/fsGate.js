@@ -37,7 +37,11 @@
 const { getGrant, setGrant } = require("../mcp/grantedPermissions");
 const { requestApproval } = require("../mcp/jitConsent");
 const { approvalErrorReason } = require("../mcp/approvalErrorReason");
-const { lookup: lookupMountToken } = require("./mountTokenRegistry");
+const {
+  lookup: lookupMountToken,
+  wasUnmounted,
+  UNMOUNTED_REASON,
+} = require("./mountTokenRegistry");
 const { resolveSiblings } = require("./resolveSiblings");
 const { isOwnDataFile } = require("./ownDataFile");
 
@@ -100,6 +104,13 @@ function _filenameMatches(filename, allowedList) {
  */
 function gateFsCall({ widgetId, token, action, args }) {
   const resolved = _resolveIdentity({ token, widgetId });
+  if (resolved.source === "token-unknown" && wasUnmounted(token)) {
+    return {
+      allow: false,
+      code: "unmounted",
+      reason: "fs gate: " + UNMOUNTED_REASON,
+    };
+  }
   if (resolved.source === "token-unknown") {
     return {
       allow: false,

@@ -119,3 +119,16 @@ test("register without an instanceId stores instanceId: null", () => {
   unregister(token);
   assert.strictEqual(lookupIdentity(token), null);
 });
+
+// DASH-260: a call that reaches a gate just after its widget unmounted.
+test("an unregistered token is remembered as unmounted for a while", () => {
+  _resetForTests();
+  const { wasUnmounted } = require("./mountTokenRegistry");
+  const token = register("@trops/widget-a");
+  assert.strictEqual(wasUnmounted(token), false);
+  unregister(token);
+  assert.strictEqual(lookup(token), null);
+  assert.strictEqual(wasUnmounted(token), true);
+  assert.strictEqual(wasUnmounted(token, Date.now() + 61 * 1000), false);
+  assert.strictEqual(wasUnmounted("never-registered"), false);
+});

@@ -101,12 +101,40 @@ function lookupIdentity(token) {
  */
 function unregister(token) {
   if (typeof token !== "string") return;
-  _byToken.delete(token);
+  if (_byToken.delete(token)) _noteUnmounted(token);
 }
+
+// Tokens dropped in the last minute (DASH-260). A widget that unmounts —
+// a save that remounts the dashboard, a remix swapping a copy — can have a
+// call still on its way; it reaches the gate after its token is gone.
+// That isn't an unverifiable widget: the gates say it was unmounted, and
+// the renderer doesn't record it as a widget problem.
+const UNMOUNTED_FOR_MS = 60 * 1000;
+const UNMOUNTED_MAX = 500;
+const _unmounted = new Map();
+
+function _noteUnmounted(token, now = Date.now()) {
+  _unmounted.set(token, now);
+  for (const [t, at] of _unmounted) {
+    if (_unmounted.size <= UNMOUNTED_MAX && now - at <= UNMOUNTED_FOR_MS) break;
+    _unmounted.delete(t);
+  }
+}
+
+/** Whether this token belonged to a widget that unmounted a moment ago. */
+function wasUnmounted(token, now = Date.now()) {
+  if (typeof token !== "string") return false;
+  const at = _unmounted.get(token);
+  return typeof at === "number" && now - at <= UNMOUNTED_FOR_MS;
+}
+
+/** The refusal for a call whose widget unmounted before it ran. */
+const UNMOUNTED_REASON = "the widget was unmounted before its call ran";
 
 /** Test-only — clears the registry between cases. */
 function _resetForTests() {
   _byToken.clear();
+  _unmounted.clear();
 }
 
 module.exports = {
@@ -114,5 +142,7 @@ module.exports = {
   lookup,
   lookupIdentity,
   unregister,
+  wasUnmounted,
+  UNMOUNTED_REASON,
   _resetForTests,
 };
