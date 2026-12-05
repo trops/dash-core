@@ -54,6 +54,22 @@ const event = {
   },
 
   // publish events...
+  /**
+   * Every handler a widget registered, on every event (DASH-262). A widget
+   * that unmounts — a dashboard switched, a save remounting it, a remix
+   * swapping its copy — left its handlers (and the closures holding its
+   * whole component) here for as long as Dash ran.
+   */
+  offWidget(uuid) {
+    if (uuid == null) return this;
+    for (const [eventType, subscribers] of this.list) {
+      const kept = subscribers.filter((s) => s.uuid !== uuid);
+      if (kept.length) this.list.set(eventType, kept);
+      else this.list.delete(eventType);
+    }
+    return this;
+  },
+
   emit(eventType, ...args) {
     const subscriptionsToEvent = this.list.get(eventType);
     if (subscriptionsToEvent && subscriptionsToEvent.length > 0) {
@@ -286,6 +302,11 @@ export const DashboardPublisher = {
         });
       }
     }
+  },
+
+  /** A widget unmounted: its handlers go (DASH-262). */
+  unsubWidget: (uuid) => {
+    event.offWidget(uuid);
   },
 
   removeAllListeners: () => {

@@ -589,3 +589,20 @@ describe("DashboardPublisher — latest bot results (team-dashboards TD-002)", (
     expect(handler).not.toHaveBeenCalled();
   });
 });
+
+describe("a widget's handlers go when it unmounts (DASH-262)", () => {
+  test("unsubWidget removes that widget's handlers from every event", () => {
+    const a = jest.fn();
+    const b = jest.fn();
+    DashboardPublisher.sub("Clock[1].tick", a, "w-a");
+    DashboardPublisher.sub("Clock[1].tick", b, "w-b");
+    DashboardPublisher.sub("Clock[1].tock", a, "w-a");
+    DashboardPublisher.unsubWidget("w-a");
+    const list = DashboardPublisher.listeners();
+    expect((list.get("Clock[1].tick") || []).map((s) => s.uuid)).toEqual([
+      "w-b",
+    ]);
+    expect(list.has("Clock[1].tock")).toBe(false);
+    DashboardPublisher.unsubWidget("w-b");
+  });
+});

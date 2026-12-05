@@ -81,3 +81,29 @@ describe("gateInstanceId", () => {
     expect(gateInstanceId(null)).toBeNull();
   });
 });
+
+describe("its event handlers (DASH-262)", () => {
+  const { DashboardPublisher } = require("../DashboardPublisher");
+  beforeEach(() => {
+    window.mainApi = {
+      framework: {
+        registerMount: jest.fn(async () => "t"),
+        unregisterMount: jest.fn(),
+      },
+    };
+  });
+  afterEach(() => {
+    delete window.mainApi;
+  });
+  test("go when the widget unmounts", () => {
+    const { unmount } = render(
+      <MountTokenWrapper widgetId="x.y.Z" widgetData={{ uuid: "w-gone" }}>
+        <span>child</span>
+      </MountTokenWrapper>,
+    );
+    DashboardPublisher.sub("Other[2].changed", () => {}, "w-gone");
+    expect(DashboardPublisher.listeners().has("Other[2].changed")).toBe(true);
+    unmount();
+    expect(DashboardPublisher.listeners().has("Other[2].changed")).toBe(false);
+  });
+});
