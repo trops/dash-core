@@ -50,6 +50,8 @@ const { requestApproval } = require("./jitConsent");
 const { approvalErrorReason } = require("./approvalErrorReason");
 const {
   lookupIdentity: lookupMountIdentity,
+  wasUnmounted,
+  UNMOUNTED_REASON,
 } = require("../security/mountTokenRegistry");
 const { resolveSiblings } = require("../security/resolveSiblings");
 const { getWidgetMcpPermissions } = require("./widgetPermissions");
@@ -250,6 +252,13 @@ function _evaluateGrant({
  */
 function gateToolCall({ widgetId, token, serverName, toolName, args }) {
   const resolved = _resolveIdentity({ token, widgetId });
+  if (resolved.source === "token-unknown" && wasUnmounted(token)) {
+    return {
+      allow: false,
+      code: "unmounted",
+      reason: "MCP gate: " + UNMOUNTED_REASON,
+    };
+  }
   if (resolved.source === "token-unknown") {
     return {
       allow: false,
