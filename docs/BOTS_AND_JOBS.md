@@ -72,6 +72,11 @@ it loads the full instructions when the task needs them, so its prompt stays sma
 - Give a bot skills in its Settings › Skills, or give them to the whole team: every bot on the
   team gets the team's skills (its lead doesn't: it only hands work out).
 - Deleting a skill that bots use takes it off them too, after you confirm.
+- **Make with AI** (Skills page) or **Create › A skill**: describe the work, or name bots whose
+  instructions repeat the same steps. The Dash team plans the skill — its text, which bots (or the
+  whole team) get it, and the exact text it takes out of their instructions — and shows all of it
+  before you say yes. Then Dash saves it, gives it out and trims the instructions; text that isn't
+  there word for word is left alone and the build says so.
 - A run's activity and its job log say "Loaded skill <name>" for each skill it loaded.
 - Dash ships some built-in skills (read-only). Your own live in `skills/` in Dash's data folder, one
   folder each with a `SKILL.md`.

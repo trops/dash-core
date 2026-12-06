@@ -7685,6 +7685,7 @@ const botController = {
         useDashboard: (id) => this._planUseDashboard(id),
         applyTheme: (req) => this._planApplyTheme(req),
         makeTheme: (req) => this._planMakeTheme({ ...req, madeIn: planId }),
+        ...skillMethods.planSkillDeps(this), // skills in Create (DASH-270)
         changeTheme: (req) => this._planChangeTheme({ ...req, madeIn: planId }),
         setWidgetSettings: (req) => this._planSetWidgetSettings(req),
         // A cell build's own Builder / Checker: while they run, the Dash
@@ -9164,6 +9165,7 @@ const botController = {
         : {}),
       compareConfigs,
       listDashboards: () => this._dashboardsWithBots(),
+      ...skillMethods.roleSkillDeps(this), // list_skills, read_bot (DASH-270)
       listThemes: () => this._themeDetails(),
       botResults: () => this._botResultsForTeam(),
       botRuns: () => this._botRunsForTeam(),
@@ -10046,9 +10048,7 @@ const botController = {
     };
   },
 
-  async _callTool(serverName, toolName, args, opts = {}) {
-    if (serverName === skillMethods.SKILLS_SERVER)
-      return this._skillTool(toolName, args, opts);
+  async _callToolBase(serverName, toolName, args, opts = {}) {
     // In-process memory tools bypass MCP; scoped to the calling bot's workspace.
     if (serverName === MEMORY_SERVER) {
       // A test reads memory but changes none: team memory is shared, and a

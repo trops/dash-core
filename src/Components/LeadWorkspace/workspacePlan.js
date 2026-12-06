@@ -150,9 +150,19 @@ export function themeChangeRows(piece, raw) {
   });
 }
 
+/** A plan that only makes or changes skills (DASH-270). */
+export function isSkillOnly(plan) {
+  const pieces = (plan && Array.isArray(plan.pieces) ? plan.pieces : []).filter(
+    Boolean,
+  );
+  return pieces.length > 0 && pieces.every((p) => p.kind === "skill");
+}
+
 /** The plan's name: its layout's, the dashboard it changes, or its summary. */
 export function planName(plan) {
   if (!plan) return "";
+  // Skills (DASH-270): their names, even on a dashboard.
+  if (isSkillOnly(plan)) return plan.pieces.map((p) => p.name).join(", ");
   // A change to one widget (release 6c): that widget.
   if (plan.widgetChange) return plan.widgetChange.displayName || "The widget";
   const pieces = Array.isArray(plan.pieces) ? plan.pieces : [];
@@ -720,6 +730,38 @@ const BUILTIN_WORDS = {
   "read-only": "reads files, can't change them",
   all: "can use files and shell commands",
 };
+/** A skill piece's rows on the plan (DASH-270). */
+export function skillRows(p) {
+  const rows = [
+    {
+      main: p.name,
+      sub: `${p.source === "update" ? "Your skill, changed" : "New skill"} — ${String(p.description || "").trim()}`,
+    },
+    {
+      main: "Its instructions",
+      sub: String(p.instructions || "").trim(),
+      skill: true,
+    },
+  ];
+  const to = Array.isArray(p.attachTo) ? p.attachTo.filter(Boolean) : [];
+  if (to.length) {
+    rows.push({
+      main: "Given to",
+      sub: to
+        .map((t) => (/^team$/i.test(t) ? "every bot on the team" : t))
+        .join(", "),
+    });
+  }
+  for (const [bot, text] of Object.entries(p.replaces || {})) {
+    rows.push({
+      main: `Taken out of ${bot}'s instructions`,
+      sub: String(text || "").trim(),
+      skill: true,
+    });
+  }
+  return rows;
+}
+
 function newBotLine(p) {
   const parts = [];
   if (BUILTIN_WORDS[p.builtinTools]) parts.push(BUILTIN_WORDS[p.builtinTools]);
@@ -754,6 +796,11 @@ export function planRows(
       const sub = what ? `${source} — ${what}` : source;
       return { main: p.name, sub: botLine ? `${sub} · ${botLine}` : sub };
     });
+  // A skill (DASH-270): what it's for, its instructions, who gets it and
+  // what leaves their instructions — all of it before the user says yes.
+  for (const p of pieces.filter((x) => x && x.kind === "skill" && x.name)) {
+    rows.push(...skillRows(p));
+  }
   // A new theme: its colors (theme round).
   if (isThemeOnly(plan)) rows.push(...themeColorRows(newTheme(plan)));
   // A change to a saved theme: each color, before and after (frame 49).
