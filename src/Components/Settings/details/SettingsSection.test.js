@@ -34,6 +34,7 @@ describe("startOpen / toggleOpen", () => {
   it("the sections, in order", () => {
     expect(SETTINGS_SECTIONS.map((s) => s.title)).toEqual([
       "Instructions, model and engine",
+      "Skills",
       "Approval policy, folders and shell commands",
       "Setup and teardown",
       "Sends its work to",

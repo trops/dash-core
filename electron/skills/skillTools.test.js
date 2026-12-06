@@ -87,6 +87,13 @@ describe("attachedSkillNames", () => {
     );
     assert.deepEqual(attachedSkillNames({}, null), []);
   });
+
+  it("a team's lead gets none of the team's skills, only its own", () => {
+    assert.deepEqual(
+      attachedSkillNames({ role: "lead", skills: ["a"] }, { skills: ["b"] }),
+      ["a"],
+    );
+  });
 });
 
 describe("skillsForRun", () => {

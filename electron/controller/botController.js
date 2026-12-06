@@ -752,6 +752,7 @@ const botController = {
     // Scoped, durable bot memory (P1: FR-010), served as in-process memory_*
     // tools that every bot can use without a consent prompt.
     this._memory = new BotMemory({ persistence: host.memoryPersistence });
+    skillMethods.setupSkillIpc(this); // Settings › Skills IPC (DASH-269)
     // Create's Recent (4e-1): conversations and builds survive a restart; a
     // build that was running when the app closed is "interrupted".
     this._recent = new CreateRecent({

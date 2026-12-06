@@ -99,9 +99,35 @@ const methods = {
   },
 };
 
-// Read by botController (internal servers, _callTool), never spread in.
+/**
+ * Settings › Skills IPC (DASH-269), once, from botController.init: the
+ * handlers live in dash-core (like waitingBotChanges), so the host app
+ * needs no change. Without Electron (tests) it does nothing.
+ */
+let ipcSet = false;
+function setupSkillIpc(ctl) {
+  if (ipcSet) return;
+  let ipcMain = null;
+  try {
+    ({ ipcMain } = require("electron"));
+  } catch (_e) {
+    return;
+  }
+  if (!ipcMain || typeof ipcMain.handle !== "function") return;
+  ipcSet = true;
+  require("./skillController").registerSkillHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
+  );
+}
+
+// Read by botController (internal servers, _callTool, init), never spread in.
 Object.defineProperty(methods, "SKILLS_SERVER", {
   value: SKILLS_SERVER,
+  enumerable: false,
+});
+Object.defineProperty(methods, "setupSkillIpc", {
+  value: setupSkillIpc,
   enumerable: false,
 });
 
