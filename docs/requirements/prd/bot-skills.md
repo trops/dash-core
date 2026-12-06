@@ -1,6 +1,6 @@
 # PRD: Bot skills
 
-**Status:** In Progress (phase 1, DASH-268)
+**Status:** In Progress (phases 1-4 on epic/DASH-267-bot-skills)
 **Last Updated:** 2026-12-06
 **Owner:** John Giatropoulos
 **Related PRDs:** [bot-factory](bot-factory.md), [bot-teams](bot-teams.md), [bot-checks](bot-checks.md)
@@ -84,3 +84,21 @@ The phase tickets hold the details:
   - `jira-ticket-work`
   - `handoff-and-results`
 - Version freeze is per run. A later bot in the same job loads the version current at that time.
+
+### Trim and measure (DASH-271)
+
+The Planner's rules for a change to one widget and for a widget that shows a bot are built-in skills now (`dash-change-widget`, `dash-wire-bot-to-widget`), word for word. Its always-on text went from 18,708 to 17,014 characters.
+
+Rules for themes and new bots stay in the prompt. In Dash Test, moving them made bot plans cost a whole extra step, about 9k tokens, because loading a skill re-sends the prompt. A skill saves tokens only when most runs don't need it.
+
+Dash Test runs, before → after:
+
+| Request | Before (tokens) | After (tokens) |
+|---|---|---|
+| Theme | 21,365 | 21,206 |
+| Bot | 10,595 | 10,269 |
+| Dashboard | 34,126 | 33,905 |
+
+The plans were the same. The full report is in Task Management `dash/skills/TRIM-REPORT.md`.
+
+The skill list now tells a bot to load a skill in the same step as its first other tool calls.

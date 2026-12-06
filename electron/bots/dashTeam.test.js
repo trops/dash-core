@@ -39,6 +39,27 @@ const upgrades = (bots) =>
       instructions: step.instructions,
     }));
 
+/**
+ * What the Planner knows: its built-in text and its built-in skills' text
+ * (DASH-271: its rules for themes, widget changes, bots on widgets and new
+ * bots are skills it loads when it needs them, the same words).
+ */
+function plannerWithSkills() {
+  const { SkillLibrary, defaultBuiltinDir } = require("../skills/skillLibrary");
+  const lib = new SkillLibrary({
+    builtinDir: defaultBuiltinDir(),
+    userDir: null,
+  });
+  const spec = ROLES.find((r) => r.role === "planner");
+  return {
+    ...spec,
+    instructions: [
+      spec.instructions,
+      ...(spec.skills || []).map((n) => lib.get(n).body.trim()),
+    ].join("\n\n"),
+  };
+}
+
 describe("Dash team roles", () => {
   it("has the Planner, Scout, Builder, Checker and their lead", () => {
     assert.deepEqual(ROLE_IDS, [
@@ -240,7 +261,7 @@ describe("mergeDashTeamSettings", () => {
 
 describe("Dash team instructions (slice 3a)", () => {
   it("the Planner knows its tools and the plan format; the slice 2 text upgrades", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /search_library/);
     assert.match(planner.instructions, /ask_role/);
     assert.match(planner.instructions, /<plan><\/plan>/);
@@ -322,16 +343,16 @@ describe("Dash team instructions (slice 4)", () => {
 
 describe("Dash team instructions (phase 4a)", () => {
   it("the Planner's plan says what bots can and can't do, with tappable questions", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /"access": \[string\]/);
     assert.match(planner.instructions, /short tappable options/);
-    assert.equal(planner.history.length, 27);
+    assert.equal(planner.history.length, 28);
   });
 });
 
 describe("Dash team instructions (phase 4d-2)", () => {
   it("the Planner plans bots in full and wires them through widget events", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(
       planner.instructions,
       /"on": \[\{"widget": string, "event": string\}\]/,
@@ -350,7 +371,7 @@ describe("Dash team instructions (phase 4d-2)", () => {
 
 describe("Dash team instructions (phase 5d)", () => {
   it("the Planner adds made-up sample data for the preview", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /"sample": \[string\]/);
     assert.match(planner.instructions, /never the user's real data/);
     // The 4d-2 text is kept so an unedited Planner upgrades.
@@ -361,7 +382,7 @@ describe("Dash team instructions (phase 5d)", () => {
 
 describe("Dash team instructions (phase 5e)", () => {
   it("the Planner answers questions from bot results, without a plan", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /bot_results/);
     assert.match(planner.instructions, /A question gets no plan/);
     assert.match(
@@ -376,7 +397,7 @@ describe("Dash team instructions (phase 5e)", () => {
 
 describe("Dash team instructions (screen audit: typed answers)", () => {
   it("a question only the user can type gets no options, never an 'I'll type it' option", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /give that question no options/);
     assert.match(
       planner.instructions,
@@ -390,7 +411,7 @@ describe("Dash team instructions (screen audit: typed answers)", () => {
 
 describe("Dash team instructions (5e-2b: changing a dashboard you have)", () => {
   it("the Planner targets a dashboard by id, applies saved themes, and leaves edits to Edit", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(
       planner.instructions,
       /"dashboard": \{"id": string, "name": string\}/,
@@ -411,7 +432,7 @@ describe("Dash team instructions (5e-2b: changing a dashboard you have)", () => 
 
 describe("Dash team instructions — which widget of a package (Create build fixes)", () => {
   const { ROLES } = require("./dashTeam");
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("the Planner names the component for a package with several widgets", () => {
     assert.match(planner.instructions, /"component": string/);
     assert.match(
@@ -432,7 +453,7 @@ describe("Dash team instructions — which widget of a package (Create build fix
 
 describe("Dash team instructions — pages, connections and answers (Create build fixes 2)", () => {
   const { ROLES } = require("./dashTeam");
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("the plan can carry pages, a widget's connection and its settings", () => {
     assert.match(
       planner.instructions,
@@ -495,7 +516,7 @@ describe("Dash team instructions (Create build fixes 3)", () => {
 
 describe("Dash team instructions (plan grids)", () => {
   it("the Planner puts positions in the page's grid, not in notes", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /"grid": \{"cols": number/);
     assert.match(planner.instructions, /colSpan/);
     assert.match(planner.instructions, /never only in notes/);
@@ -512,7 +533,7 @@ describe("Dash team instructions (plan grids)", () => {
 
 describe("Dash team instructions (dashboards can be apps)", () => {
   it("the Planner reuses what fits the experience and offers one new widget for an app-like request", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /A dashboard can be a whole small app/);
     assert.match(
       planner.instructions,
@@ -545,7 +566,7 @@ describe("Dash team instructions (dashboards can be apps)", () => {
 
 describe("Dash team instructions (bot results cards are the user's call)", () => {
   it("the Planner asks whether to show bot results on the dashboard, unless the user said", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(
       planner.instructions,
       /ask whether to show each bot's results on the dashboard/,
@@ -570,8 +591,17 @@ describe("Dash team instructions (bot results cards are the user's call)", () =>
 
 describe("Dash team instructions (consolidation Phase 3: a change to one widget)", () => {
   const role = (r) => ROLES.find((x) => x.role === r);
+  it("the Planner's rules moved into its skills word for word, nothing lost (DASH-271)", () => {
+    const spec = ROLES.find((r) => r.role === "planner");
+    const before = spec.history[spec.history.length - 1].split("\n\n");
+    const now = plannerWithSkills().instructions.split("\n\n");
+    for (const para of before) assert.ok(now.includes(para), para.slice(0, 80));
+    // And its always-on text is smaller by those rules.
+    assert.ok(spec.instructions.length < before.join("\n\n").length - 1500);
+  });
   it("the Planner plans that one widget, saying what it adds and keeps", () => {
-    const planner = role("planner");
+    // Its rule is the dash-change-widget skill now (DASH-271).
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /a change to one widget the user has/);
     assert.match(
       planner.instructions,
@@ -630,7 +660,7 @@ describe("Dash team instructions (design guide)", () => {
     assert.match(planner.instructions, /each widget is its own panel/);
     // (the latest three are release 6c's and the theme round's, which
     // already had the rules)
-    const before = planner.history[planner.history.length - 14];
+    const before = planner.history[planner.history.length - 15];
     assert.doesNotMatch(before, /one main area/);
     assert.match(before, /<plan><\/plan>/);
   });
@@ -713,16 +743,16 @@ describe("Dash team instructions (design guide)", () => {
 
 describe("Dash team instructions (lead-workspace 6c: no Create window)", () => {
   it("no Create in the text; the text before upgrades", () => {
-    const planner = ROLES.find((x) => x.role === "planner");
+    const planner = plannerWithSkills();
     assert.doesNotMatch(planner.instructions, /in Create/);
-    const before = planner.history[planner.history.length - 13];
+    const before = planner.history[planner.history.length - 14];
     assert.match(before, /choose Theme in Create/);
   });
 });
 
 describe("Dash team instructions (lead-workspace theme round)", () => {
   it("the Planner plans a new theme from four colors; the text before upgrades", () => {
-    const planner = ROLES.find((x) => x.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(
       planner.instructions,
       /"source": "new", "colors": \{"primary"/,
@@ -733,7 +763,7 @@ describe("Dash team instructions (lead-workspace theme round)", () => {
       planner.instructions,
       /use New Theme on the Themes page/,
     );
-    const before = planner.history[planner.history.length - 12];
+    const before = planner.history[planner.history.length - 13];
     assert.match(before, /use New Theme on the Themes page/);
     assert.notEqual(before, planner.instructions);
   });
@@ -741,12 +771,12 @@ describe("Dash team instructions (lead-workspace theme round)", () => {
 
 describe("Dash team instructions (theme round: color names)", () => {
   it("the Planner names each color; the text before upgrades", () => {
-    const planner = ROLES.find((x) => x.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(
       planner.instructions,
       /"colorNames": \{"primary": a one- or two-word name/,
     );
-    const before = planner.history[planner.history.length - 11];
+    const before = planner.history[planner.history.length - 12];
     assert.match(before, /"source": "new", "colors"/);
     assert.doesNotMatch(before, /colorNames/);
   });
@@ -754,7 +784,7 @@ describe("Dash team instructions (theme round: color names)", () => {
 
 describe("Dash team instructions (theme change round)", () => {
   it("the Planner plans a change to a saved theme; the text before upgrades", () => {
-    const planner = ROLES.find((x) => x.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /"source": "update"/);
     assert.match(
       planner.instructions,
@@ -764,7 +794,7 @@ describe("Dash team instructions (theme change round)", () => {
       planner.instructions,
       /Changing a saved theme isn't something a plan does/,
     );
-    const before = planner.history[planner.history.length - 10];
+    const before = planner.history[planner.history.length - 11];
     assert.match(before, /Changing a saved theme isn't something a plan does/);
     assert.match(before, /colorNames/);
   });
@@ -810,9 +840,9 @@ describe("Dash team instructions (plan → build: never stuck)", () => {
   });
 
   it("a new theme doesn't ask where it goes; the Planner before it upgrades", () => {
-    const planner = ROLES.find((r) => r.role === "planner");
+    const planner = plannerWithSkills();
     assert.match(planner.instructions, /don't ask where it goes/);
-    const before = planner.history[planner.history.length - 9];
+    const before = planner.history[planner.history.length - 10];
     assert.doesNotMatch(before, /don't ask where it goes/);
     const bots = ROLE_IDS.map((r) => teamBot(r));
     bots[0].instructions = before;
@@ -823,7 +853,7 @@ describe("Dash team instructions (plan → build: never stuck)", () => {
 });
 
 describe("Dash team instructions (bots in Create)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("a bot goes on one of the user's dashboards or none — never a new one", () => {
     assert.match(planner.instructions, /never makes a dashboard/);
     assert.match(planner.instructions, /No dashboard as the options/);
@@ -834,14 +864,14 @@ describe("Dash team instructions (bots in Create)", () => {
     assert.match(planner.instructions, /\(Claude connector\)/);
   });
   it("keeps the text before so an unedited Planner's copy is recognized", () => {
-    const last = planner.history[planner.history.length - 8];
+    const last = planner.history[planner.history.length - 9];
     assert.match(last, /A new theme is saved to their themes either way/);
     assert.doesNotMatch(last, /never offer a new dashboard/);
   });
 });
 
 describe("Dash team instructions (a widget shows what a bot sends, TD-009)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("the Planner reads the bot's real answers and asks when they differ", () => {
     assert.match(planner.instructions, /its answers with bot_answers/);
     assert.match(planner.instructions, /that result with bot_results/);
@@ -851,14 +881,14 @@ describe("Dash team instructions (a widget shows what a bot sends, TD-009)", () 
     assert.match(planner.instructions, /read every shape \(recommended\)/);
   });
   it("keeps the text before so an unedited Planner's copy is recognized", () => {
-    const last = planner.history[planner.history.length - 7];
+    const last = planner.history[planner.history.length - 8];
     assert.match(last, /\(Claude connector\)/);
     assert.doesNotMatch(last, /bot_answers/);
   });
 });
 
 describe("Dash team instructions (widget step by step, release 1)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("the user always picks a widget's provider — the Planner never does", () => {
     assert.match(planner.instructions, /never pick one for them/);
     assert.match(planner.instructions, /"pick": "providers"/);
@@ -869,14 +899,14 @@ describe("Dash team instructions (widget step by step, release 1)", () => {
     assert.match(planner.instructions, /"forBots": true/);
   });
   it("keeps the released text so an unedited Planner's copy upgrades", () => {
-    const last = planner.history[planner.history.length - 6];
+    const last = planner.history[planner.history.length - 7];
     assert.doesNotMatch(last, /"pick": "providers"/);
     assert.match(last, /<plan><\/plan>/);
   });
 });
 
 describe("Dash team instructions (open choices)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("what the user will see is always asked — never decided for them", () => {
     assert.match(
       planner.instructions,
@@ -887,27 +917,27 @@ describe("Dash team instructions (open choices)", () => {
     assert.match(planner.instructions, /Put the default first/);
   });
   it("keeps the text before so an unedited Planner's copy upgrades", () => {
-    const last = planner.history[planner.history.length - 5];
+    const last = planner.history[planner.history.length - 6];
     assert.doesNotMatch(last, /theirs to choose/);
     assert.match(last, /"pick": "providers"/);
   });
 });
 
 describe("Dash team instructions (typed defaults)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("a typed question carries its suggested answer — never 'leave blank for'", () => {
     assert.match(planner.instructions, /can carry "default"/);
     assert.match(planner.instructions, /Never write "leave blank for/);
   });
   it("keeps the text before so an unedited Planner's copy upgrades", () => {
-    const last = planner.history[planner.history.length - 4];
+    const last = planner.history[planner.history.length - 5];
     assert.match(last, /theirs to choose/);
     assert.doesNotMatch(last, /can carry "default"/);
   });
 });
 
 describe("Dash team instructions (a widget the user has)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("no provider question for a widget the user already has — the app asks", () => {
     assert.match(
       planner.instructions,
@@ -916,14 +946,14 @@ describe("Dash team instructions (a widget the user has)", () => {
     assert.match(planner.instructions, /"yours", "ai-built" or "registry"/);
   });
   it("keeps the text before so an unedited Planner's copy upgrades", () => {
-    const last = planner.history[planner.history.length - 3];
+    const last = planner.history[planner.history.length - 4];
     assert.match(last, /can carry "default"/);
     assert.doesNotMatch(last, /don't ask which provider it reads from/);
   });
 });
 
 describe("Dash team instructions (Review & build)", () => {
-  const planner = ROLES.find((r) => r.role === "planner");
+  const planner = plannerWithSkills();
   it("the Planner says what each new widget will be, part by part", () => {
     for (const field of [
       '"shows"',
@@ -943,7 +973,7 @@ describe("Dash team instructions (Review & build)", () => {
     );
   });
   it("the released text stays the last history entry", () => {
-    const last = planner.history[planner.history.length - 6];
+    const last = planner.history[planner.history.length - 7];
     assert.doesNotMatch(last, /"whenEmpty"/);
   });
 });
