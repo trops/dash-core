@@ -59,6 +59,20 @@ A refused command or tool shows on the job as "Failed at <bot>: …" with a butt
 
 ---
 
+## Skills
+
+A skill is a short set of instructions for one kind of work ("open a pull request", "work on a Jira
+ticket") that several bots can share. A bot sees only each skill's name and one-line description;
+it loads the full instructions when the task needs them, so its prompt stays small.
+
+- Give a bot skills in its settings (`skills`), or give them to the whole team: every bot on the
+  team gets the team's skills.
+- Dash ships some built-in skills (read-only). Your own live in `skills/` in Dash's data folder, one
+  folder each with a `SKILL.md`.
+- A skill can't give a bot tools, folders or permissions it doesn't already have.
+- Each time a bot loads a skill, its job log shows which one, its version and a short hash of its
+  text.
+
 ## Checks
 
 A bot's **checks** hold its finished work until they pass; only then is it handed on. They're listed in its box on the diagram (with live state: "Checking #44 · try 1 of 3", "#43 needs you"); a click opens its checks window. **Add check** offers checks the repo already has, built-in ones and packages, or drafts one from your description; **Try it** runs it on the bot's last run and on a bad sample before you save.
