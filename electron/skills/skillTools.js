@@ -85,6 +85,28 @@ function attachedSkillNames(bot, team) {
   return out;
 }
 
+/**
+ * A bot's Always load skills (DASH-274): its own skills it ticked, never a
+ * team's. Their text goes in its prompt; no use_skill step.
+ */
+function alwaysSkillNames(bot) {
+  const own = namesIn(bot && bot.skills);
+  return namesIn(bot && bot.alwaysSkills).filter((n) => own.includes(n));
+}
+
+/** The prompt block with the Always load skills' text, team values filled. */
+function preloadBlock(skills, team, home) {
+  if (!skills.length) return null;
+  const { text } = settingTexts(team, { home: home || null });
+  return [
+    "Skills loaded for you. Follow them:",
+    ...skills.map(
+      (s) =>
+        `<skill name="${s.name}" version="${s.version}">\n${fill(s.body, text).trim()}\n</skill>`,
+    ),
+  ].join("\n");
+}
+
 /** The prompt block that lists a run's skills. */
 function skillsIndex(skills) {
   if (!skills.length) return null;
@@ -105,10 +127,17 @@ function skillsIndex(skills) {
  *   names with no usable skill. No skills → no tools and no note, so the
  *   run's prompt is what it was before skills.
  */
-function skillsForRun(library, bot, team) {
+function skillsForRun(library, bot, team, { home = null } = {}) {
   const attached = attachedSkillNames(bot, team);
   if (!attached.length || !library) {
-    return { names: [], skills: [], missing: [], tools: [], note: null };
+    return {
+      names: [],
+      skills: [],
+      missing: [],
+      tools: [],
+      note: null,
+      preloaded: [],
+    };
   }
   const skills = [];
   const missing = [];
@@ -118,12 +147,30 @@ function skillsForRun(library, bot, team) {
     else missing.push(name);
   }
   const listed = skills.slice(0, MAX_SKILLS);
+  // Always load (DASH-274): in the prompt now; the rest load when needed.
+  const always = alwaysSkillNames(bot);
+  const preloaded = listed.filter((s) => always.includes(s.name));
+  const onDemand = listed.filter((s) => !always.includes(s.name));
+  const note = [preloadBlock(preloaded, team, home), skillsIndex(onDemand)]
+    .filter(Boolean)
+    .join("\n\n");
   return {
     names: listed.map((s) => s.name),
     skills: listed,
     missing,
-    tools: listed.length ? SKILL_TOOLS : [],
-    note: skillsIndex(listed),
+    // use_skill only for skills it may still need to load; read_skill_file
+    // for an Always load skill's references/.
+    tools: onDemand.length
+      ? SKILL_TOOLS
+      : preloaded.length
+        ? SKILL_TOOLS.filter((t) => t.name === "read_skill_file")
+        : [],
+    note: note || null,
+    preloaded: preloaded.map((s) => ({
+      name: s.name,
+      version: s.version,
+      hash: s.hash,
+    })),
   };
 }
 
@@ -195,6 +242,7 @@ module.exports = {
   MAX_SKILLS,
   SKILLS_SERVER,
   SKILL_TOOLS,
+  alwaysSkillNames,
   attachedSkillNames,
   handleSkillTool,
   skillsForRun,

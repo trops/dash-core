@@ -72,6 +72,11 @@ it loads the full instructions when the task needs them, so its prompt stays sma
 - Give a bot skills in its Settings › Skills, or give them to the whole team: every bot on the
   team gets the team's skills (its lead doesn't: it only hands work out).
 - Deleting a skill that bots use takes it off them too, after you confirm.
+- **Always load** (a bot's Settings › Skills, one box per skill, off by default): the skill's text
+  goes in that bot's prompt every run, so it never spends a step loading it. Tick it for a skill
+  the bot uses on nearly every run (a PR bot's `git-pr-workflow`); leave the rest unticked so they
+  cost one line until needed. A skill the bot loaded in most of its recent runs says so with a hint.
+  Only a bot's own skills can be ticked, not its team's.
 - **Find shared text** (Skills page) lists paragraphs two or more of your bots carry, exact or
   nearly the same. **Make a skill from it** saves one copy as a skill, gives it to each bot you
   tick and takes that bot's own copy out of its instructions (you see exactly what leaves each

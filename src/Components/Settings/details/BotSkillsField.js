@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button3, SelectInput } from "@trops/dash-react";
+import { Button3, Checkbox, SelectInput } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 
 /**
@@ -19,6 +19,11 @@ export const BotSkillsField = ({
   workspaceId = null,
   // A team lead gets none of its team's skills (skillTools).
   lead = false,
+  // Always load (DASH-274): which of its own skills go in its prompt every
+  // run, and the bot (for the hint from its recent runs).
+  always = [],
+  onAlwaysChange = null,
+  botId = null,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const [skills, setSkills] = useState([]);
@@ -53,14 +58,22 @@ export const BotSkillsField = ({
       ? s.description
       : "Not in your skills: it's skipped when the bot runs.";
   };
+  // The Always load hint (DASH-274): this bot loaded it in most of its
+  // recent runs (decided in skillUsage.suggestsAlways).
+  const hintFor = (n) => {
+    const s = skills.find((x) => x.name === n);
+    const row =
+      s && botId ? (s.usedBy || []).find((b) => b.id === botId) : null;
+    return row && row.suggestAlways ? row.recent : null;
+  };
   const addable = skills.filter(
     (s) => !mine.includes(s.name) && !teamSkills.includes(s.name),
   );
   return (
     <div className="flex flex-col gap-2" data-testid="bot-skills-field">
       <span className={`text-xs ${muted}`}>
-        Instructions for one kind of work, loaded only when this bot needs them.
-        Manage them in Skills.
+        Instructions for one kind of work. A skill loads when this bot needs it,
+        or every run if you tick Always load. Manage them in Skills.
       </span>
       {[
         ...mine.map((n) => ({ n, team: false })),
@@ -76,13 +89,43 @@ export const BotSkillsField = ({
               {team ? <span className={muted}> · from its team</span> : null}
             </span>
             <span className={`text-xs ${muted}`}>{describe(n)}</span>
+            {team ? null : always.includes(n) ? (
+              <span className={`text-xs ${muted}`}>
+                In its prompt every run: no step to load it.
+              </span>
+            ) : hintFor(n) ? (
+              <span className="text-xs" data-testid="always-hint">
+                Loaded in {hintFor(n).loads} of its last {hintFor(n).runs} runs.
+                Always load it to save a step each run.
+              </span>
+            ) : null}
           </span>
           {team ? null : (
-            <Button3
-              title="Remove"
-              size="sm"
-              onClick={() => onChange(mine.filter((x) => x !== n))}
-            />
+            <span className="flex flex-col items-end gap-1">
+              <Button3
+                title="Remove"
+                size="sm"
+                onClick={() => {
+                  onChange(mine.filter((x) => x !== n));
+                  if (onAlwaysChange && always.includes(n)) {
+                    onAlwaysChange(always.filter((x) => x !== n));
+                  }
+                }}
+              />
+              {onAlwaysChange ? (
+                <Checkbox
+                  label="Always load"
+                  checked={always.includes(n)}
+                  onChange={(on) =>
+                    onAlwaysChange(
+                      on
+                        ? [...always.filter((x) => x !== n), n]
+                        : always.filter((x) => x !== n),
+                    )
+                  }
+                />
+              ) : null}
+            </span>
           )}
         </div>
       ))}
@@ -124,15 +167,25 @@ export const BotSkillsField = ({
  */
 export function useBotSkills(from, team) {
   const [skills, setSkills] = useState((from && from.skills) || []);
+  const [always, setAlways] = useState((from && from.alwaysSkills) || []);
   const skillsField = (
     <BotSkillsField
       value={skills}
       onChange={setSkills}
       workspaceId={team || null}
       lead={!!from && from.role === "lead"}
+      always={always}
+      onAlwaysChange={setAlways}
+      botId={(from && from.id) || null}
     />
   );
-  return { skills, skillsField };
+  // What the form saves (and compares for unsaved changes): only its own
+  // skills can be Always load.
+  const skillsDef = {
+    skills,
+    alwaysSkills: always.filter((n) => skills.includes(n)),
+  };
+  return { skillsDef, skillsField };
 }
 
 export default BotSkillsField;

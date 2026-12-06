@@ -103,6 +103,31 @@ describe("skillController", () => {
     assert.equal(s.dir, undefined, "no folder paths go to the UI");
   });
 
+  it("Always load hint: a bot that loaded a skill in most recent runs (DASH-274)", () => {
+    const now = Date.now();
+    const load = { tool: "use_skill", skill: "git-pr-workflow", ok: true };
+    runs.b1 = Array.from({ length: 8 }, (_, i) => ({
+      startedAt: new Date(now - i * 60000).toISOString(),
+      toolCalls: i < 6 ? [load] : [],
+    }));
+    let row = ctl.get("git-pr-workflow").usedBy.find((b) => b.id === "b1");
+    assert.deepEqual(row.recent, { runs: 8, loads: 6 });
+    // A retry after a failed check isn't a run of its own.
+    runs.b1.push({
+      startedAt: new Date(now).toISOString(),
+      prompt:
+        '"Short answer" failed: too long\nFix that, then answer again in full.',
+      toolCalls: [],
+    });
+    row = ctl.get("git-pr-workflow").usedBy.find((b) => b.id === "b1");
+    assert.deepEqual(row.recent, { runs: 8, loads: 6 });
+    assert.equal(row.suggestAlways, true);
+    // Only now and then: no hint.
+    runs.b1 = runs.b1.map((r, i) => ({ ...r, toolCalls: i < 2 ? [load] : [] }));
+    row = ctl.get("git-pr-workflow").usedBy.find((b) => b.id === "b1");
+    assert.equal(row.suggestAlways, false);
+  });
+
   it("a team's skill counts every bot on the team", () => {
     ctl.save({
       name: "handoffs",
