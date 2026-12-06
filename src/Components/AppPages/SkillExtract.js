@@ -231,6 +231,10 @@ export const FromBotPicker = ({ bots, workspaces, onPick }) => {
   const text = paras.filter((_, i) => ticked.includes(i)).join("\n\n");
   return (
     <div className="flex flex-col gap-3" data-testid="from-bot">
+      <span className={`text-sm ${muted}`}>
+        Turn part of one bot's instructions into a skill: pick the bot, tick the
+        paragraphs, then name it. They leave its instructions when you save.
+      </span>
       <SelectInput
         label="Bot"
         value={botId}

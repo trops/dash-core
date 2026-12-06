@@ -14,6 +14,7 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { ManageLayout } from "./ManageLayout";
+import { StepProse } from "../Jobs/StepMessage";
 import {
   FromBotPicker,
   SharedTextList,
@@ -222,9 +223,8 @@ const TryIt = ({ skill, bots, workspaces = [] }) => {
                   }
                 />
               </span>
-              <pre className="text-sm whitespace-pre-wrap">
-                {result.answer || ""}
-              </pre>
+              {/* Its answer as Markdown, like a job step's. */}
+              <StepProse text={result.answer || ""} />
             </>
           )}
         </div>
@@ -406,7 +406,13 @@ const SkillDetail = ({ skill, bots, workspaces, onChanged, onDelete }) => {
       {skill.problems && skill.problems.length ? null : (
         <div className="flex flex-col gap-2">
           <SectionLabel text="Try it" />
-          <TryIt skill={skill} bots={bots} workspaces={workspaces} />
+          {/* Its own Try it per skill: nothing carries over. */}
+          <TryIt
+            key={skill.name}
+            skill={skill}
+            bots={bots}
+            workspaces={workspaces}
+          />
         </div>
       )}
     </div>
@@ -451,8 +457,17 @@ export const SkillsPage = ({
     reload();
     const api = skillsApi();
     const off = api && api.onChanged ? api.onChanged(() => reload()) : null;
+    // A bot made, renamed or deleted elsewhere: Try it and From a bot see it.
+    const b = botsApi();
+    const botsId =
+      b && typeof b.onListChanged === "function"
+        ? b.onListChanged(() => reload())
+        : null;
     return () => {
       if (typeof off === "function") off();
+      if (botsId && b && typeof b.removeListener === "function") {
+        b.removeListener(botsId);
+      }
     };
   }, [reload]);
 
@@ -466,8 +481,11 @@ export const SkillsPage = ({
     () => filterSkills(skills, { query, filter }),
     [skills, query, filter],
   );
-  const current =
-    skills.find((s) => s.name === selected) || (mode ? null : shown[0]);
+  // The detail follows the list: a skill the search or filter hides isn't
+  // shown beside "No skills match".
+  const current = mode
+    ? null
+    : shown.find((s) => s.name === selected) || shown[0] || null;
 
   const importFolder = async () => {
     const dialog = window.mainApi && window.mainApi.dialog;

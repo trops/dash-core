@@ -17,6 +17,8 @@ export const BotSkillsField = ({
   value = [],
   onChange,
   workspaceId = null,
+  // A team lead gets none of its team's skills (skillTools).
+  lead = false,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const [skills, setSkills] = useState([]);
@@ -35,7 +37,7 @@ export const BotSkillsField = ({
   }, []);
   const mine = Array.isArray(value) ? value : [];
   const teamSkills =
-    workspaceId == null || workspaceId === ""
+    lead || workspaceId == null || workspaceId === ""
       ? []
       : skills
           .filter((s) =>
@@ -127,6 +129,7 @@ export function useBotSkills(from, team) {
       value={skills}
       onChange={setSkills}
       workspaceId={team || null}
+      lead={!!from && from.role === "lead"}
     />
   );
   return { skills, skillsField };
