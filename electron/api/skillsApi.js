@@ -11,6 +11,8 @@ const {
   SKILLS_REMOVE,
   SKILLS_IMPORT,
   SKILLS_SET_TEAM,
+  SKILLS_FIND_SHARED,
+  SKILLS_EXTRACT,
   SKILLS_CHANGED,
 } = require("../events/skillEvents");
 
@@ -28,6 +30,14 @@ const skillsApi = {
   /** A team's skills: every bot on the dashboard gets them. */
   setTeamSkills: (workspaceId, names) =>
     ipcRenderer.invoke(SKILLS_SET_TEAM, { workspaceId, names }),
+  /** Text two or more of your bots share: [{ text, chars, near, bots }]. */
+  findShared: () => ipcRenderer.invoke(SKILLS_FIND_SHARED),
+  /**
+   * Save as skill: { name, description, body, bots: [{ id, remove }] } —
+   * saves it, gives it to each bot and takes `remove` out of its
+   * instructions.
+   */
+  extract: (skill) => ipcRenderer.invoke(SKILLS_EXTRACT, { skill }),
   /** Called when skills or who uses them change; returns an unsubscribe. */
   onChanged: (callback) => {
     const fn = () => callback();

@@ -231,7 +231,7 @@ function planSkillDeps(ctl) {
       changed();
       return { attached, missing, team: teamDone };
     },
-    trimInstructions({ replaces = {}, dashboardId = null }) {
+    trimInstructions({ name, replaces = {}, dashboardId = null }) {
       const trimmed = [];
       const notFound = [];
       for (const [botName, quote] of Object.entries(replaces || {})) {
@@ -240,7 +240,12 @@ function planSkillDeps(ctl) {
         for (const b of found) {
           const next = without(b.instructions, quote);
           if (next === null) continue;
-          ctl._store.update(b.id, { instructions: next });
+          ctl._store.update(b.id, {
+            // All of it was the skill's: one line points there.
+            instructions:
+              next.trim() ||
+              `Load the ${name} skill with use_skill and follow it.`,
+          });
           any = true;
         }
         (any ? trimmed : notFound).push(botName);

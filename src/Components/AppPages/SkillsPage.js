@@ -15,6 +15,11 @@ import {
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { ManageLayout } from "./ManageLayout";
 import {
+  FromBotPicker,
+  SharedTextList,
+  SkillExtractForm,
+} from "./SkillExtract";
+import {
   SKILL_FILTERS,
   filterSkills,
   loadsText,
@@ -423,7 +428,10 @@ export const SkillsPage = ({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState(null);
-  const [mode, setMode] = useState(null); // "new" | null
+  // "new" | "shared" | "frombot" | "extract" | null (a skill's detail)
+  const [mode, setMode] = useState(null);
+  // Save as skill (DASH-272): what it starts from { body, targets }.
+  const [extract, setExtract] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [status, setStatus] = useState(null);
 
@@ -491,8 +499,38 @@ export const SkillsPage = ({
     } else if (r && r.error) setStatus(r.error);
   };
 
+  const startExtract = (x) => {
+    setExtract(x);
+    setMode("extract");
+  };
   const detail =
-    mode === "new" ? (
+    mode === "shared" ? (
+      <SharedTextList workspaces={workspaces} onPick={startExtract} />
+    ) : mode === "frombot" ? (
+      <FromBotPicker
+        bots={bots}
+        workspaces={workspaces}
+        onPick={startExtract}
+      />
+    ) : mode === "extract" && extract ? (
+      <SkillExtractForm
+        body={extract.body}
+        targets={extract.targets}
+        onDone={(r) => {
+          const trimmed = (r.bots || []).filter((b) => b.trimmed).length;
+          setStatus(
+            `Saved ${r.skill.name}: given to ${(r.bots || []).length}, trimmed ${trimmed}.`,
+          );
+          setMode(null);
+          setExtract(null);
+          reload(r.skill.name);
+        }}
+        onCancel={() => {
+          setMode(null);
+          setExtract(null);
+        }}
+      />
+    ) : mode === "new" ? (
       <SkillForm
         initial={EMPTY}
         isNew
@@ -544,6 +582,18 @@ export const SkillsPage = ({
           />
           <span className="flex-1" />
           {status ? <span className={`text-sm ${muted}`}>{status}</span> : null}
+          {/* Save as skill (DASH-272): from text your bots share, or part
+              of one bot's instructions. */}
+          <Button3
+            title="Find shared text"
+            size="sm"
+            onClick={() => setMode("shared")}
+          />
+          <Button3
+            title="From a bot…"
+            size="sm"
+            onClick={() => setMode("frombot")}
+          />
           <Button3 title="Import folder…" size="sm" onClick={importFolder} />
           {/* Skills in Create (DASH-270): the Dash team plans one with you. */}
           <Button3

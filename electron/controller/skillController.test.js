@@ -169,6 +169,8 @@ describe("skillController", () => {
       _store: fakeStore(bots, teams),
     });
     assert.deepEqual(channels.sort(), [
+      "skills-extract",
+      "skills-find-shared",
       "skills-get",
       "skills-import",
       "skills-list",
