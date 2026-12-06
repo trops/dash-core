@@ -37,6 +37,7 @@ const sessionApi = require("./sessionApi");
 const notificationApi = require("./notificationApi");
 const issuesApi = require("./issuesApi");
 const goalsApi = require("./goalsApi");
+const skillsApi = require("./skillsApi");
 const flowsApi = require("./flowsApi");
 const schedulerApi = require("./schedulerApi");
 const themeFromUrlApi = require("./themeFromUrlApi");
@@ -163,6 +164,7 @@ function createMainApi(extensions = {}) {
     notifications: notificationApi,
     issues: issuesApi,
     goals: goalsApi,
+    skills: skillsApi,
     flows: flowsApi,
     scheduler: schedulerApi,
     themeFromUrl: themeFromUrlApi,

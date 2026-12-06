@@ -376,6 +376,7 @@ const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
+const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -618,6 +619,7 @@ function isEmptyPoll(job) {
 const botController = {
   // The job ledger (DASH-229): reading it, the start gate, what a step was given.
   ...ledgerMethods,
+  ...skillMethods,
   _ready: false,
 
   /**
@@ -750,6 +752,7 @@ const botController = {
     // Scoped, durable bot memory (P1: FR-010), served as in-process memory_*
     // tools that every bot can use without a consent prompt.
     this._memory = new BotMemory({ persistence: host.memoryPersistence });
+    skillMethods.setupSkillIpc(this); // Settings › Skills IPC (DASH-269)
     // Create's Recent (4e-1): conversations and builds survive a restart; a
     // build that was running when the app closed is "interrupted".
     this._recent = new CreateRecent({
@@ -935,6 +938,7 @@ const botController = {
         ROLE_SERVER,
         // The dashboard's own goals ledger (goals-ledger PRD).
         GOALS_SERVER,
+        skillMethods.SKILLS_SERVER, // its own skills (DASH-268)
       ],
       resolveRunProfile: (bot) => this._resolveRunProfile(bot),
       // A built-in tool call the user chose Always allow for.
@@ -7681,6 +7685,7 @@ const botController = {
         useDashboard: (id) => this._planUseDashboard(id),
         applyTheme: (req) => this._planApplyTheme(req),
         makeTheme: (req) => this._planMakeTheme({ ...req, madeIn: planId }),
+        ...skillMethods.planSkillDeps(this), // skills in Create (DASH-270)
         changeTheme: (req) => this._planChangeTheme({ ...req, madeIn: planId }),
         setWidgetSettings: (req) => this._planSetWidgetSettings(req),
         // A cell build's own Builder / Checker: while they run, the Dash
@@ -9160,6 +9165,7 @@ const botController = {
         : {}),
       compareConfigs,
       listDashboards: () => this._dashboardsWithBots(),
+      ...skillMethods.roleSkillDeps(this), // list_skills, read_bot (DASH-270)
       listThemes: () => this._themeDetails(),
       botResults: () => this._botResultsForTeam(),
       botRuns: () => this._botRunsForTeam(),
@@ -9762,7 +9768,7 @@ const botController = {
    * event-triggered bot doesn't silently run without its tools. Start
    * failures are surfaced in the run feed as warnings.
    */
-  async _resolveTools(bot, runOpts = {}) {
+  async _resolveToolsBase(bot, runOpts = {}) {
     // Asked only to answer from its prompt (a task routed via MCP before any
     // passphrase, TEAM-016): no tools at all.
     if (runOpts && runOpts.noTools) {
@@ -10042,7 +10048,7 @@ const botController = {
     };
   },
 
-  async _callTool(serverName, toolName, args, opts = {}) {
+  async _callToolBase(serverName, toolName, args, opts = {}) {
     // In-process memory tools bypass MCP; scoped to the calling bot's workspace.
     if (serverName === MEMORY_SERVER) {
       // A test reads memory but changes none: team memory is shared, and a

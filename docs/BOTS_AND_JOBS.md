@@ -59,6 +59,42 @@ A refused command or tool shows on the job as "Failed at <bot>: …" with a butt
 
 ---
 
+## Skills
+
+A skill is a short set of instructions for one kind of work ("open a pull request", "work on a Jira
+ticket") that several bots can share. A bot sees only each skill's name and one-line description;
+it loads the full instructions when the task needs them, so its prompt stays small.
+
+- **Skills** in the left nav lists every skill: built-in and yours, which bots use it, and how often
+  it was loaded in the last 30 days. Make one (New Skill), import a skill folder, edit or delete
+  yours, give one to a dashboard's team, and **Try it**: run one of your bots on a task with the
+  skill added (a test: nothing is saved or sent) and see whether it loaded it.
+- Give a bot skills in its Settings › Skills, or give them to the whole team: every bot on the
+  team gets the team's skills (its lead doesn't: it only hands work out).
+- Deleting a skill that bots use takes it off them too, after you confirm.
+- **Find shared text** (Skills page) lists paragraphs two or more of your bots carry, exact or
+  nearly the same. **Make a skill from it** saves one copy as a skill, gives it to each bot you
+  tick and takes that bot's own copy out of its instructions (you see exactly what leaves each
+  one before you save). **From a bot…** does the same for paragraphs you tick in one bot. A bot
+  whose whole instructions become the skill keeps one line telling it to load the skill.
+- **Suggestions** (Skills page): bots that keep failing the same check and then fixing it on a
+  later try (3 of their last 10 jobs), with what those tries cost and what the check said. **Make
+  a skill with AI** opens Create with that evidence; the Dash team plans the fix — a skill, or
+  says when a check, a setting or the bot's own instructions are the better fix — and nothing
+  changes until you say yes. Once the bot has the new skill, **Did it help?** compares its first
+  tries and tokens per job before and after. **Dismiss** hides one for 30 days.
+- **Make with AI** (Skills page) or **Create › A skill**: describe the work, or name bots whose
+  instructions repeat the same steps. The Dash team plans the skill — its text, which bots (or the
+  whole team) get it, and the exact text it takes out of their instructions — and shows all of it
+  before you say yes. Then Dash saves it, gives it out and trims the instructions; text that isn't
+  there word for word is left alone and the build says so.
+- A run's activity and its job log say "Loaded skill <name>" for each skill it loaded.
+- Dash ships some built-in skills (read-only). Your own live in `skills/` in Dash's data folder, one
+  folder each with a `SKILL.md`.
+- A skill can't give a bot tools, folders or permissions it doesn't already have.
+- Each time a bot loads a skill, its job log shows which one, its version and a short hash of its
+  text.
+
 ## Checks
 
 A bot's **checks** hold its finished work until they pass; only then is it handed on. They're listed in its box on the diagram (with live state: "Checking #44 · try 1 of 3", "#43 needs you"); a click opens its checks window. **Add check** offers checks the repo already has, built-in ones and packages, or drafts one from your description; **Try it** runs it on the bot's last run and on a bad sample before you save.

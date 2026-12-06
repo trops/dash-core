@@ -16,7 +16,7 @@
  *       // Which of the user's providers: { question, pick: "providers",
  *       // options: [exact provider names], reasons?: { name: what it reads },
  *       // forBots?: true } — ticked, never chosen for them.
- *     pieces:    [{ kind: "widget" | "bot" | "layout" | "theme",
+ *     pieces:    [{ kind: "widget" | "bot" | "layout" | "theme" | "skill",
  *                   name,
  *                   source: "yours" | "ai-built" | "registry" | "new" | "update"
  *                     | "settings",  // settings: only that widget's settings (6c)
@@ -67,7 +67,7 @@
  * The Planner ends its answer with the plan as JSON inside <plan></plan>.
  * Pure (NFR-006).
  */
-const KINDS = ["widget", "bot", "layout", "theme"];
+const KINDS = ["widget", "bot", "layout", "theme", "skill"];
 // "settings": a change to only the settings of the widget being changed
 // (lead-workspace release 6c, context.settings).
 const SOURCES = ["yours", "ai-built", "registry", "new", "update", "settings"];
@@ -631,6 +631,39 @@ function validatePlan(plan, context = {}) {
           errors.push(`${at}: there's no saved theme called "${p.name}".`);
         }
       }
+      // A skill (bot-skills DASH-270): a new one or a change to one of
+      // the user's, with its instructions; who gets it and what it takes
+      // out of their instructions are optional.
+      if (p.kind === "skill") {
+        if (!["new", "update"].includes(p.source)) {
+          errors.push(`${at} (a skill) is a new skill or a change to yours.`);
+        }
+        if (isStr(p.name) && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.name.trim())) {
+          errors.push(
+            `${at}: a skill's name is lowercase letters, digits and hyphens.`,
+          );
+        }
+        if (!isStr(p.description)) {
+          errors.push(`${at} (a skill) needs a description: when to use it.`);
+        }
+        if (!isStr(p.instructions)) {
+          errors.push(`${at} (a skill) needs its instructions.`);
+        }
+        if (
+          p.attachTo !== undefined &&
+          !(Array.isArray(p.attachTo) && p.attachTo.every(isStr))
+        ) {
+          errors.push(`${at}.attachTo must be a list of bot names, or "team".`);
+        }
+        if (
+          p.replaces !== undefined &&
+          !(isObject(p.replaces) && Object.values(p.replaces).every(isStr))
+        ) {
+          errors.push(
+            `${at}.replaces maps a bot's name to the text it takes out of its instructions.`,
+          );
+        }
+      }
       if (p.component !== undefined && !isStr(p.component)) {
         errors.push(`${at}.component must be the component's name.`);
       }
@@ -893,6 +926,16 @@ function validatePlan(plan, context = {}) {
     });
   }
 
+  // A skill plan is only skills (DASH-270): nothing else is built with it.
+  if (
+    Array.isArray(pieces) &&
+    pieces.some((p) => p && p.kind === "skill") &&
+    pieces.some((p) => p && p.kind !== "skill")
+  ) {
+    errors.push(
+      "A plan that makes skills has only skill pieces — make the rest in another plan.",
+    );
+  }
   if (
     Array.isArray(pieces) &&
     pieces.filter((p) => p && p.kind === "theme").length > 1
@@ -905,7 +948,11 @@ function validatePlan(plan, context = {}) {
   } else if (
     Array.isArray(pieces) &&
     pieces.some(
-      (p) => p && p.kind !== "theme" && ["new", "update"].includes(p.source),
+      (p) =>
+        p &&
+        p.kind !== "theme" &&
+        p.kind !== "skill" &&
+        ["new", "update"].includes(p.source),
     ) &&
     !(plan.checks || []).length
   ) {

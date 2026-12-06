@@ -16,6 +16,8 @@
  *   check_widget    Checker               compile, code checks, scorecard, config
  *   list_dashboards Planner, Builder      the user's dashboards and their bots
  *   list_themes     Planner               the user's saved themes (5e-2b)
+ *   list_skills     Planner               the user's skills (DASH-270)
+ *   read_bot        Planner               a bot's instructions and skills
  *   place_widget    Builder               put an installed widget on a dashboard
  *   bot_results     Planner               the latest result each bot sent (5e)
  *   bot_runs        Planner               recent bot runs and their answers (5e)
@@ -32,6 +34,11 @@
  * Result shape: { text, isError }.
  */
 "use strict";
+
+const {
+  SKILL_ROLE_TOOLS,
+  handleSkillRoleTool,
+} = require("../skills/skillRoleTools");
 
 const { markedSpotsResult } = require("./markedSpots");
 const {
@@ -277,6 +284,8 @@ const TOOL_DEFS = {
       "List the user's saved themes: each one's name, its four colors, whose it is (theirs, or downloaded from someone) and where it's used. A plan applies one of these, changes one, or makes a new one.",
     inputSchema: { type: "object", properties: {} },
   },
+  // Skills in Create (DASH-270): list_skills, read_bot.
+  ...SKILL_ROLE_TOOLS,
   ask_role: {
     name: "ask_role",
     description: `Hand a request to another Dash team role and get its answer: "scout" to find what the user already has, "builder" to build, "checker" to check what was built. Be specific — the role sees only your request. At most ${MAX_HANDOFFS} per run.`,
@@ -312,6 +321,8 @@ const ROLE_TOOL_NAMES = {
     "list_providers",
     "list_dashboards",
     "list_themes",
+    "list_skills",
+    "read_bot",
     "ask_role",
     "bot_results",
     "bot_runs",
@@ -1082,6 +1093,9 @@ async function handleRoleTool(deps, ctx, toolName, args = {}) {
           ? { text: fence(r.text), images: r.images, isError: false }
           : ok(r.text);
       }
+      case "list_skills":
+      case "read_bot":
+        return handleSkillRoleTool(deps, toolName, a, { ok, fail });
       case "list_dashboards": {
         const dashboards = (deps.listDashboards && deps.listDashboards()) || [];
         if (!dashboards.length) return ok("The user has no dashboards yet.");

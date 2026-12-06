@@ -374,8 +374,9 @@ export const RunDetails = ({
           {run.toolCalls.map((c, j) => (
             <span key={j} className="font-mono">
               {[
-                c.tool,
-                c.provider,
+                // A skill it loaded (DASH-269), by name.
+                c.skill ? `Loaded skill ${c.skill}` : c.tool,
+                c.skill ? null : c.provider,
                 c.skipped === "self-test"
                   ? "skipped in this self-test"
                   : c.ok === false

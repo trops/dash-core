@@ -64,6 +64,7 @@ const { redactArgs } = require("../issues/issueStore");
 const { missingTool, needsMessage } = require("./runEnv");
 const { signInProblem } = require("./gitSignIn");
 const { withTeamValues, missingMessage, pickFrom } = require("./teamValues");
+const { skillOfCall } = require("../skills/skillUsage");
 const { withBotSettings } = require("../../src/utils/botSettings");
 const os = require("os");
 
@@ -694,6 +695,8 @@ class BotRunner {
         gate: this._gate,
       });
 
+      // This run's loaded skills (DASH-268), so it keeps their version.
+      const skillCache = new Map();
       const executeTool = async (toolName, input) => {
         const serverName = resolveServer(toolName);
         if (!serverName) {
@@ -713,6 +716,8 @@ class BotRunner {
           botId,
           // A Dash team run inside a Create plan: its memory (4e-1).
           ...(opts.planId ? { planId: opts.planId } : {}),
+          // The skills this run loaded (DASH-268): it keeps their version.
+          skillCache,
           // The goal this run works on (goals ledger): the goal tools set
           // it when the bot creates a goal or claims a task.
           ...(opts.goal ? { goal: opts.goal } : {}),
@@ -947,6 +952,8 @@ class BotRunner {
               tool,
               provider: linked ? linked.connector.provider : providerOf(tool),
               ok: null,
+              // Which skill it loaded (DASH-269: Settings › Skills counts).
+              ...skillOfCall(tool, event.input),
             });
             callInputs.set(event.id, event.input);
           } else if (event.type === "tool_result" && callIndex.has(event.id)) {

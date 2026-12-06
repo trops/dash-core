@@ -119,10 +119,11 @@ describe("botController — role tools (CRE-011, slice 3a)", () => {
       ctrl,
       /const roleTools = roleToolsFor\(bot\.role\)\.filter\([\s\S]*?const tools = \[\.\.\.roleTools, \.\.\.memory\];/,
     );
-    // (The goals ledger's server follows it — goals-ledger PRD.)
+    // (The goals ledger's server follows it — goals-ledger PRD — then a
+    // bot's own skills, DASH-268.)
     assert.match(
       ctrl,
-      /RESULTS_SERVER,\s*ROLE_SERVER,\s*(?:\/\/[^\n]*\n\s*)?(?:GOALS_SERVER,\s*)?\]/,
+      /RESULTS_SERVER,\s*ROLE_SERVER,\s*(?:\/\/[^\n]*\n\s*)?(?:GOALS_SERVER,\s*)?(?:skillMethods\.SKILLS_SERVER,[^\n]*\n\s*)?\]/,
     );
   });
 
