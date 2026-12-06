@@ -135,6 +135,64 @@ describe("skillsForRun", () => {
   });
 });
 
+describe("Always load (DASH-274)", () => {
+  it("a ticked skill's text is in the prompt; the others stay on demand", () => {
+    const run = skillsForRun(
+      lib,
+      {
+        skills: ["git-pr-workflow", "jira-ticket-work"],
+        alwaysSkills: ["git-pr-workflow"],
+      },
+      TEAM,
+    );
+    // Its text, with team values filled in — no use_skill step needed.
+    assert.match(run.note, /Skills loaded for you/);
+    assert.match(run.note, /<skill name="git-pr-workflow" version="1.2">/);
+    assert.match(run.note, /Branch from master\./);
+    // The other is only listed: name and description, loaded when needed.
+    assert.match(run.note, /- jira-ticket-work: Read and update/);
+    assert.doesNotMatch(run.note, /comments too/);
+    assert.doesNotMatch(run.note, /- git-pr-workflow:/);
+    assert.deepEqual(
+      run.tools.map((t) => t.name),
+      ["use_skill", "read_skill_file"],
+    );
+    assert.deepEqual(
+      run.preloaded.map((p) => p.name),
+      ["git-pr-workflow"],
+    );
+  });
+
+  it("all of them ticked: no use_skill, only read_skill_file for references", () => {
+    const run = skillsForRun(
+      lib,
+      { skills: ["git-pr-workflow"], alwaysSkills: ["git-pr-workflow"] },
+      TEAM,
+    );
+    assert.deepEqual(
+      run.tools.map((t) => t.name),
+      ["read_skill_file"],
+    );
+    assert.doesNotMatch(run.note, /load one with use_skill/);
+  });
+
+  it("only its own skills can be ticked, never a team's", () => {
+    const run = skillsForRun(
+      lib,
+      { skills: [], alwaysSkills: ["jira-ticket-work"] },
+      { skills: ["jira-ticket-work"] },
+    );
+    assert.doesNotMatch(run.note, /Skills loaded for you/);
+    assert.match(run.note, /- jira-ticket-work:/);
+  });
+
+  it("a bot without the setting gets what it got before", () => {
+    const run = skillsForRun(lib, { skills: ["git-pr-workflow"] }, TEAM);
+    assert.doesNotMatch(run.note, /Skills loaded for you/);
+    assert.deepEqual(run.preloaded, []);
+  });
+});
+
 describe("handleSkillTool", () => {
   const ctx = (over = {}) => ({
     allowed: ["git-pr-workflow", "jira-ticket-work"],

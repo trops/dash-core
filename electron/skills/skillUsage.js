@@ -15,6 +15,20 @@
 const { isSkillName } = require("./skillFormat");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const isFixRun = (r) =>
+  /Fix that, then answer again in full\.\s*$/.test(
+    String((r && r.prompt) || ""),
+  );
+/** Runs the Always load hint looks back over. */
+const RECENT = 10;
+
+/**
+ * Should a bot's row suggest Always load for a skill? It loaded it in at
+ * least 7 of its last 10 runs (and has had at least 5).
+ */
+function suggestsAlways(recent) {
+  return !!recent && recent.runs >= 5 && recent.loads / recent.runs >= 0.7;
+}
 
 /** { skill: name } for a use_skill call, else {}. */
 function skillOfCall(tool, input) {
@@ -95,8 +109,28 @@ function skillUsage({
         }
       }
     }
+    // For the Always load hint (DASH-274): of this bot's last RECENT runs
+    // (tests left out), how many loaded each of its skills.
+    // A retry after a failed check (its prompt ends "Fix that, …") is part
+    // of the same job, not a run of its own.
+    const recent = runs
+      .filter((r) => r && r.trigger !== "test" && !isFixRun(r))
+      .slice(-RECENT);
+    for (const b of [...own, ...team]) {
+      const row = (out[b] && out[b].bots.find((x) => x.id === bot.id)) || null;
+      if (!row) continue;
+      row.recent = {
+        runs: recent.length,
+        loads: recent.filter((r) =>
+          ((r && r.toolCalls) || []).some(
+            (c) => c && c.tool === "use_skill" && c.skill === b,
+          ),
+        ).length,
+      };
+      row.suggestAlways = suggestsAlways(row.recent);
+    }
   }
   return out;
 }
 
-module.exports = { skillOfCall, skillUsage };
+module.exports = { skillOfCall, skillUsage, suggestsAlways, RECENT };

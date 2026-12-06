@@ -77,6 +77,7 @@ const methods = {
       this._skillLibrary(),
       withRoleSkills(bot),
       teamOf(this, bot),
+      { home: os.homedir() },
     );
     for (const name of run.missing) {
       this._runWarning(bot, runOpts, {

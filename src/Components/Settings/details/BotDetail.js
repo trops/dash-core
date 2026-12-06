@@ -462,7 +462,7 @@ export const BotDetail = ({
     const id = bot ? bot.workspaceId : defaultWorkspaceId;
     return id === undefined || id === null || id === "" ? "" : String(id);
   });
-  const { skills, skillsField } = useBotSkills(from, team); // DASH-269
+  const { skillsDef, skillsField } = useBotSkills(from, team); // DASH-269
   const teamOptions = useMemo(
     () => [{ value: "", label: "Unassigned" }, ...dashboardOptions(workspaces)],
     [workspaces],
@@ -540,7 +540,7 @@ export const BotDetail = ({
     minutesLimit,
     approvalPolicy,
     builtinTools,
-    skills,
+    skillsDef,
     strict,
     whilePaused,
     selectedServers,
@@ -956,7 +956,7 @@ export const BotDetail = ({
       ...(!bot && initial ? carried(initial) : {}),
       name: name.trim(),
       instructions: program ? "" : instructions.trim(),
-      skills,
+      ...skillsDef, // its skills and Always load (DASH-274)
       provider: provider && !usesDefault && !program ? provider : null,
       step: program ? step : null,
       model: model.trim() || null,

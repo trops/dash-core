@@ -84,6 +84,84 @@ describe("BotSkillsField", () => {
   });
 });
 
+describe("Always load (DASH-274)", () => {
+  const withUsage = [
+    {
+      ...SKILLS[0],
+      usedBy: [
+        { id: "b1", recent: { runs: 8, loads: 7 }, suggestAlways: true },
+      ],
+    },
+    { ...SKILLS[2], usedBy: [{ id: "b1", recent: { runs: 8, loads: 1 } }] },
+  ];
+  function renderAlways(props) {
+    window.mainApi = { skills: { list: jest.fn(async () => withUsage) } };
+    const onChange = jest.fn();
+    const onAlwaysChange = jest.fn();
+    render(
+      <ThemeContext.Provider value={{ currentTheme: {} }}>
+        <BotSkillsField
+          onChange={onChange}
+          onAlwaysChange={onAlwaysChange}
+          botId="b1"
+          {...props}
+        />
+      </ThemeContext.Provider>,
+    );
+    return { onChange, onAlwaysChange };
+  }
+
+  it("each of its own skills has an Always load box; the hint only on one it loads most runs", async () => {
+    const { onAlwaysChange } = renderAlways({
+      value: ["git-pr-workflow", "repo-map"],
+      always: [],
+    });
+    const hint = await screen.findByTestId("always-hint");
+    expect(hint).toHaveTextContent(
+      "Loaded in 7 of its last 8 runs. Always load it to save a step each run.",
+    );
+    expect(screen.getAllByTestId("always-hint")).toHaveLength(1);
+    const boxes = screen.getAllByLabelText("Always load");
+    expect(boxes).toHaveLength(2);
+    fireEvent.click(boxes[0]);
+    expect(onAlwaysChange).toHaveBeenCalledWith(["git-pr-workflow"]);
+  });
+
+  it("ticked: says it's in the prompt; removing the skill unticks it", async () => {
+    const { onChange, onAlwaysChange } = renderAlways({
+      value: ["git-pr-workflow"],
+      always: ["git-pr-workflow"],
+    });
+    expect(
+      await screen.findByText("In its prompt every run: no step to load it."),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("always-hint")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Remove"));
+    expect(onChange).toHaveBeenCalledWith([]);
+    expect(onAlwaysChange).toHaveBeenCalledWith([]);
+  });
+
+  it("a team's skill has no Always load box", async () => {
+    window.mainApi = {
+      skills: {
+        list: jest.fn(async () => [{ ...SKILLS[1], usedBy: [] }]),
+      },
+    };
+    render(
+      <ThemeContext.Provider value={{ currentTheme: {} }}>
+        <BotSkillsField
+          value={[]}
+          onChange={jest.fn()}
+          onAlwaysChange={jest.fn()}
+          workspaceId="ws1"
+        />
+      </ThemeContext.Provider>,
+    );
+    expect(await screen.findByText("· from its team")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Always load")).not.toBeInTheDocument();
+  });
+});
+
 describe("job log lines for skills", () => {
   it("names the skill a bot loaded, or the file it read", () => {
     expect(toolLine("mcp__bot-mcp__use_skill", { name: "repo-map" })).toBe(

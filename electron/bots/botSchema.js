@@ -196,6 +196,15 @@ function validateBotDefinition(def) {
       errors.push(`${field} must be an array`);
     }
   }
+  // alwaysSkills (DASH-274): which of its skills go in its prompt every run.
+  if (def.alwaysSkills !== undefined && def.alwaysSkills !== null) {
+    if (
+      !Array.isArray(def.alwaysSkills) ||
+      def.alwaysSkills.some((n) => !isSkillName(n))
+    ) {
+      errors.push("alwaysSkills must be a list of skill names");
+    }
+  }
   // skills (DASH-268): skill names, loaded only when the bot needs one.
   // Left out → none.
   if (def.skills !== undefined && def.skills !== null) {
