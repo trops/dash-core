@@ -376,6 +376,7 @@ const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
+const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -618,6 +619,7 @@ function isEmptyPoll(job) {
 const botController = {
   // The job ledger (DASH-229): reading it, the start gate, what a step was given.
   ...ledgerMethods,
+  ...skillMethods,
   _ready: false,
 
   /**
@@ -935,6 +937,7 @@ const botController = {
         ROLE_SERVER,
         // The dashboard's own goals ledger (goals-ledger PRD).
         GOALS_SERVER,
+        skillMethods.SKILLS_SERVER, // its own skills (DASH-268)
       ],
       resolveRunProfile: (bot) => this._resolveRunProfile(bot),
       // A built-in tool call the user chose Always allow for.
@@ -9762,7 +9765,7 @@ const botController = {
    * event-triggered bot doesn't silently run without its tools. Start
    * failures are surfaced in the run feed as warnings.
    */
-  async _resolveTools(bot, runOpts = {}) {
+  async _resolveToolsBase(bot, runOpts = {}) {
     // Asked only to answer from its prompt (a task routed via MCP before any
     // passphrase, TEAM-016): no tools at all.
     if (runOpts && runOpts.noTools) {
@@ -10043,6 +10046,8 @@ const botController = {
   },
 
   async _callTool(serverName, toolName, args, opts = {}) {
+    if (serverName === skillMethods.SKILLS_SERVER)
+      return this._skillTool(toolName, args, opts);
     // In-process memory tools bypass MCP; scoped to the calling bot's workspace.
     if (serverName === MEMORY_SERVER) {
       // A test reads memory but changes none: team memory is shared, and a

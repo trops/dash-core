@@ -694,6 +694,8 @@ class BotRunner {
         gate: this._gate,
       });
 
+      // This run's loaded skills (DASH-268), so it keeps their version.
+      const skillCache = new Map();
       const executeTool = async (toolName, input) => {
         const serverName = resolveServer(toolName);
         if (!serverName) {
@@ -713,6 +715,8 @@ class BotRunner {
           botId,
           // A Dash team run inside a Create plan: its memory (4e-1).
           ...(opts.planId ? { planId: opts.planId } : {}),
+          // The skills this run loaded (DASH-268): it keeps their version.
+          skillCache,
           // The goal this run works on (goals ledger): the goal tools set
           // it when the bot creates a goal or claims a task.
           ...(opts.goal ? { goal: opts.goal } : {}),
