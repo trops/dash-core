@@ -113,6 +113,14 @@ describe("without", () => {
       "Intro.\n\nEnd.",
     );
     assert.equal(without("Intro.", SHARED), null);
+    // A cut inside a line leaves one space, not two.
+    assert.equal(
+      without(
+        "You explain topics, clearly and completely, with an example.",
+        "clearly and completely,",
+      ),
+      "You explain topics, with an example.",
+    );
   });
 });
 

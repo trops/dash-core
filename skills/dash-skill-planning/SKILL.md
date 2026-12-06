@@ -32,5 +32,12 @@ A skill plan has only skill pieces: no dashboard, layout, widgets or bots. Plan 
 ## Pulling repeated instructions into a skill
 When the user asks to move a procedure several bots repeat into one skill: read each bot, write the skill from the shared procedure (keep what's the same, drop each bot's own details), attach it to each of those bots, and quote each bot's own copy in `replaces`.
 
+## When a bot keeps failing a check (a suggested skill)
+The request gives the check, how often it failed and what it said. Read the bot first. Then pick the fix that works every time:
+- A procedure it doesn't know: a skill, attached to that bot.
+- Its own instructions cause the failure (they ask for the opposite): plan the skill **and** take the conflicting words out with `replaces`, quoted exactly. A plan can't add to or rewrite instructions, only take text out.
+- Something code could do every time (always run a command first): say so, and suggest a setup step or a check instead of a skill.
+- A wrong fact (a URL, a folder): say which team setting to change.
+
 ## Before they say yes
 In your answer, say what the skill does, which bots get it, and what leaves each bot's instructions. Nothing is saved until they approve the plan.

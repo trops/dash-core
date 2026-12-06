@@ -177,6 +177,8 @@ describe("skillController", () => {
       "skills-remove",
       "skills-save",
       "skills-set-team",
+      "skills-suggestion-act",
+      "skills-suggestions",
     ]);
   });
 });

@@ -135,6 +135,13 @@ Agent Skills format (frontmatter `name`, `description`, optional `metadata.versi
   matches; near matches by word 3-gram overlap for longer ones; consecutive paragraphs join one
   group). `skillController.extract` saves the skill, attaches it and removes each bot's own copy
   (`remove`: a string, or paragraphs one by one).
+- Suggested skills (DASH-273): `skills/failurePatterns.js` reads bots' runs (no AI): an episode
+  is the runs sharing `run.checks.goalId`; a fix run's prompt ends with the failed check and its
+  reason (`"<check>" failed: <reason>` … `Fix that, then answer again in full.`, botChecks.js). A
+  pattern is the same check (reasons alike, numbers ignored) in ≥3 of the last 10 episodes that
+  passed in the end; test runs, leads and Dash team bots are left out. `skills/skillSuggestions.js`
+  keeps dismissed/started in `<userData>/skills/.suggestions.json` and, once a started bot has a
+  new skill, `outcomeSince` compares before and after. UI: `AppPages/SkillSuggestions.js`.
 - Skill in Create (DASH-270): plan pieces `{ kind: "skill", source: "new"|"update", name,
   description, instructions, attachTo?, replaces? }` (validated in both `teamPlan.js` copies; a skill
   plan is only skills). `skills/skillPlan.js` makes the build's fixed steps (makeskill, attachskill,

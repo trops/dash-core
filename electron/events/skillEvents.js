@@ -9,6 +9,8 @@ const SKILLS_IMPORT = "skills-import";
 const SKILLS_SET_TEAM = "skills-set-team";
 const SKILLS_FIND_SHARED = "skills-find-shared";
 const SKILLS_EXTRACT = "skills-extract";
+const SKILLS_SUGGESTIONS = "skills-suggestions";
+const SKILLS_SUGGESTION_ACT = "skills-suggestion-act";
 const SKILLS_CHANGED = "skills-changed";
 
 module.exports = {
@@ -20,5 +22,7 @@ module.exports = {
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,
+  SKILLS_SUGGESTIONS,
+  SKILLS_SUGGESTION_ACT,
   SKILLS_CHANGED,
 };

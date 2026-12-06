@@ -77,6 +77,12 @@ it loads the full instructions when the task needs them, so its prompt stays sma
   tick and takes that bot's own copy out of its instructions (you see exactly what leaves each
   one before you save). **From a bot…** does the same for paragraphs you tick in one bot. A bot
   whose whole instructions become the skill keeps one line telling it to load the skill.
+- **Suggestions** (Skills page): bots that keep failing the same check and then fixing it on a
+  later try (3 of their last 10 jobs), with what those tries cost and what the check said. **Make
+  a skill with AI** opens Create with that evidence; the Dash team plans the fix — a skill, or
+  says when a check, a setting or the bot's own instructions are the better fix — and nothing
+  changes until you say yes. Once the bot has the new skill, **Did it help?** compares its first
+  tries and tokens per job before and after. **Dismiss** hides one for 30 days.
 - **Make with AI** (Skills page) or **Create › A skill**: describe the work, or name bots whose
   instructions repeat the same steps. The Dash team plans the skill — its text, which bots (or the
   whole team) get it, and the exact text it takes out of their instructions — and shows all of it
