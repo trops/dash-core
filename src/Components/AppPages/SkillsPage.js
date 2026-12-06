@@ -545,6 +545,21 @@ export const SkillsPage = ({
           <span className="flex-1" />
           {status ? <span className={`text-sm ${muted}`}>{status}</span> : null}
           <Button3 title="Import folder…" size="sm" onClick={importFolder} />
+          {/* Skills in Create (DASH-270): the Dash team plans one with you. */}
+          <Button3
+            title="Make with AI"
+            size="sm"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dash:open-workspace", {
+                  detail: {
+                    key: "role:dashlead",
+                    making: { kind: "skill", from: "skills" },
+                  },
+                }),
+              )
+            }
+          />
         </>
       }
       list={

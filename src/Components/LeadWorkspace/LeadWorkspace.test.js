@@ -1204,6 +1204,7 @@ describe("release 3a: matches the mockup", () => {
       "A widgetOne tile that shows or does one thing“A widget that shows my calendar”",
       "A botWorks on its own — on a schedule, an event or a click“A bot that sums up my email each morning”",
       "A themeColors for the app or one dashboard“A Halloween theme”",
+      "A skillKnow-how your bots load only when they need it“A skill for opening pull requests”",
       "A changeTo a dashboard, widget, bot or theme you have“Change one of my dashboards”",
     ]);
     fireEvent.click(within(kinds).getByRole("button", { name: /A theme/ }));

@@ -740,6 +740,7 @@ export function countsLine(plan) {
   }
   const parts = [];
   for (const [kind, one, many] of [
+    ["skill", "skill", "skills"],
     ["bot", "bot", "bots"],
     ["widget", "widget", "widgets"],
     ["layout", "layout", "layouts"],

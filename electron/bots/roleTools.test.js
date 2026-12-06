@@ -118,6 +118,9 @@ describe("roleToolsFor", () => {
         "list_providers",
         "list_dashboards",
         "list_themes",
+        // Skills in Create (DASH-270).
+        "list_skills",
+        "read_bot",
         "ask_role",
         "bot_results",
         "bot_runs",

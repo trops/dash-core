@@ -131,6 +131,12 @@ Agent Skills format (frontmatter `name`, `description`, optional `metadata.versi
   botController.init — no dash-electron change), and `mainApi.skills` (`api/skillsApi.js`). Runs
   record `{ tool: "use_skill", skill }` in `toolCalls` so loads can be counted. UI:
   `AppPages/SkillsPage.js`, `Settings/details/BotSkillsField.js`.
+- Skill in Create (DASH-270): plan pieces `{ kind: "skill", source: "new"|"update", name,
+  description, instructions, attachTo?, replaces? }` (validated in both `teamPlan.js` copies; a skill
+  plan is only skills). `skills/skillPlan.js` makes the build's fixed steps (makeskill, attachskill,
+  trimskill) and runs them through `botSkillMethods.planSkillDeps`. The Planner gets `list_skills` and
+  `read_bot` (`skills/skillRoleTools.js`) and a built-in skill, `dash-skill-planning`, from its role
+  spec (`dashTeam.js` `skills`, added at run time like its instructions).
 
 ## MCP
 
