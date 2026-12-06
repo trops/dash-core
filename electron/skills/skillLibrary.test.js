@@ -125,6 +125,9 @@ describe("defaultBuiltinDir", () => {
       "git-pr-workflow",
       "jira-ticket-work",
       "handoff-and-results",
+      "dash-skill-planning",
+      "dash-change-widget",
+      "dash-wire-bot-to-widget",
     ]) {
       const s = list.find((x) => x.name === name);
       assert.ok(s, `${name} is shipped`);

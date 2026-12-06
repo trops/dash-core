@@ -89,7 +89,7 @@ function attachedSkillNames(bot, team) {
 function skillsIndex(skills) {
   if (!skills.length) return null;
   return [
-    "Skills you can use. Each is instructions for one kind of work; load one with use_skill when the task needs it, then follow it:",
+    "Skills you can use. Each is instructions for one kind of work; load one with use_skill when the task needs it — in the same step as your first other tool calls, not a step of its own — then follow it:",
     ...skills.map((s) => `- ${s.name}: ${s.description.replace(/\s+/g, " ")}`),
   ].join("\n");
 }

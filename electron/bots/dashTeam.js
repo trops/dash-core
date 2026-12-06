@@ -154,6 +154,31 @@ const SHOW_A_BOT =
 const LAYOUT_RULES =
   "Lay a dashboard out the way the Dash design guide does: one main area that holds what the dashboard is for, with supporting widgets beside or above it — not a wall of equal tiles; keep related controls together (filters beside the results they filter, a search bar above them); and each widget is its own panel, so don't plan a widget whose only job is to frame or label others.";
 
+// The Planner's whole text before DASH-271 (kept for its history): its
+// rules for a change to one widget and a widget showing a bot are built-in
+// skills now (skills/dash-change-widget, dash-wire-bot-to-widget), the same
+// words, loaded on demand.
+const PLANNER_BEFORE_SKILLS = [
+  PLANNER_INTRO,
+  PLANNER_TASK,
+  PLANNER_QUESTIONS,
+  PROVIDER_CHOICE,
+  OPEN_CHOICES,
+  TYPED_DEFAULTS,
+  REUSED_PROVIDERS,
+  WIDGET_SPEC,
+  PLANNER_ONLY_ROLE,
+  PLAN_FORMAT,
+  LAYOUT_RULES,
+  EXISTING_DASHBOARDS,
+  NEW_THEMES,
+  CHANGE_A_WIDGET,
+  SHOW_A_BOT,
+  BOT_SETTINGS,
+  BOT_PLACEMENT,
+  SHARED_RULES,
+].join("\n\n");
+
 /**
  * The roles. `instructions` is each role's built-in text, added at run time
  * (builtinInstructions.js); `history` keeps earlier versions so the copies
@@ -167,8 +192,17 @@ const ROLES = [
     builtinTools: "none",
     // Built-in skills it loads when it needs them (DASH-270): how to plan a
     // skill lives there, not in every Planner run.
-    skills: ["dash-skill-planning"],
+    skills: [
+      "dash-skill-planning",
+      "dash-change-widget",
+      "dash-wire-bot-to-widget",
+    ],
     summary: "Turns a request into a plan and talks with you about it.",
+    // Its rules for a change to one widget and a widget showing a bot are
+    // built-in skills now (DASH-271): few requests need them, so it loads
+    // one when one does. Themes and new bots stay here: most Create
+    // requests need them, and loading a skill costs the run a step
+    // (measured in Dash Test: Task Management/dash/skills/TRIM-REPORT.md).
     instructions: [
       PLANNER_INTRO,
       PLANNER_TASK,
@@ -183,8 +217,6 @@ const ROLES = [
       LAYOUT_RULES,
       EXISTING_DASHBOARDS,
       NEW_THEMES,
-      CHANGE_A_WIDGET,
-      SHOW_A_BOT,
       BOT_SETTINGS,
       BOT_PLACEMENT,
       SHARED_RULES,
@@ -403,6 +435,8 @@ const ROLES = [
         BOT_PLACEMENT,
         SHARED_RULES,
       ].join("\n\n"),
+      // Before its request-specific rules became built-in skills (DASH-271).
+      PLANNER_BEFORE_SKILLS,
     ],
   },
   {
