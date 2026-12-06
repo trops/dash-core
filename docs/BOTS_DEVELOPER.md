@@ -131,6 +131,10 @@ Agent Skills format (frontmatter `name`, `description`, optional `metadata.versi
   botController.init — no dash-electron change), and `mainApi.skills` (`api/skillsApi.js`). Runs
   record `{ tool: "use_skill", skill }` in `toolCalls` so loads can be counted. UI:
   `AppPages/SkillsPage.js`, `Settings/details/BotSkillsField.js`.
+- Save as skill (DASH-272): `skills/sharedText.js` finds paragraphs bots share (normalised exact
+  matches; near matches by word 3-gram overlap for longer ones; consecutive paragraphs join one
+  group). `skillController.extract` saves the skill, attaches it and removes each bot's own copy
+  (`remove`: a string, or paragraphs one by one).
 - Skill in Create (DASH-270): plan pieces `{ kind: "skill", source: "new"|"update", name,
   description, instructions, attachTo?, replaces? }` (validated in both `teamPlan.js` copies; a skill
   plan is only skills). `skills/skillPlan.js` makes the build's fixed steps (makeskill, attachskill,

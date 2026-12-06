@@ -22,8 +22,17 @@ const {
   SKILLS_REMOVE,
   SKILLS_IMPORT,
   SKILLS_SET_TEAM,
+  SKILLS_FIND_SHARED,
+  SKILLS_EXTRACT,
   SKILLS_CHANGED,
 } = require("../events/skillEvents");
+const { findShared } = require("../skills/sharedText");
+const { without } = require("../skills/skillPlan");
+const { isDashTeam } = require("../bots/dashTeam");
+
+/** What a bot keeps when all its instructions became a skill. */
+const pointerTo = (name) =>
+  `Load the ${name} skill with use_skill and follow it.`;
 
 /** A skill as the UI sees it: no folder paths. */
 function shown(s, usage) {
@@ -178,6 +187,91 @@ function createSkillController(bots) {
       return { skill: this.get(skill.name) };
     },
 
+    /**
+     * Text two or more of the user's bots share (Save as skill, DASH-272):
+     * each group with every bot's own copy, biggest saving first.
+     */
+    findShared() {
+      const bots = store()
+        .list()
+        .filter((b) => b && b.role !== "lead" && !isDashTeam(b));
+      return findShared(bots);
+    },
+
+    /**
+     * Save as skill (DASH-272): save the skill, give it to each bot, and
+     * take that bot's copy (`remove`, its exact words) out of its
+     * instructions. Nothing changes when the skill can't be saved.
+     * @param {{ name, description, body, bots: Array<{ id, remove? }> }} def
+     * @returns {{ skill, bots: Array<{ id, name, attached, trimmed }> }|
+     *   { problems: string[] }}
+     */
+    extract(def) {
+      const d = def || {};
+      const has = lib()
+        .list()
+        .some((s) => s.name === d.name);
+      if (has) {
+        return {
+          problems: [
+            `There's already a skill called "${d.name}": pick another name.`,
+          ],
+        };
+      }
+      const saved = lib().save({
+        name: d.name,
+        description: d.description,
+        body: d.body,
+      });
+      if (saved.problems) return { problems: saved.problems };
+      const out = [];
+      for (const want of Array.isArray(d.bots) ? d.bots : []) {
+        const bot = store()
+          .list()
+          .find((b) => b.id === (want && want.id));
+        if (!bot || bot.role === "lead" || isDashTeam(bot)) continue;
+        const own = Array.isArray(bot.skills) ? bot.skills : [];
+        const patch = own.includes(d.name) ? {} : { skills: [...own, d.name] };
+        // Its copy, or its paragraphs one by one: each must be there.
+        const quotes = Array.isArray(want.remove)
+          ? want.remove
+          : want.remove
+            ? [want.remove]
+            : [];
+        let next = quotes.length ? String(bot.instructions || "") : null;
+        for (const q of quotes) {
+          next = next === null ? null : without(next, q);
+        }
+        // All of it was the skill's: it keeps one line that points there
+        // (a bot needs instructions).
+        if (next !== null) {
+          patch.instructions = next.trim() || pointerTo(d.name);
+        }
+        if (Object.keys(patch).length) {
+          try {
+            store().update(bot.id, patch);
+          } catch (e) {
+            out.push({
+              id: bot.id,
+              name: bot.name,
+              attached: false,
+              trimmed: false,
+              error: (e && e.message) || String(e),
+            });
+            continue;
+          }
+        }
+        out.push({
+          id: bot.id,
+          name: bot.name,
+          attached: true,
+          trimmed: next !== null,
+        });
+      }
+      changed();
+      return { skill: this.get(d.name), bots: out };
+    },
+
     /** A team's skills (every bot on the dashboard gets them). */
     setTeamSkills(workspaceId, names) {
       if (workspaceId == null || workspaceId === "") {
@@ -209,6 +303,8 @@ function registerSkillHandlers(handle, bots) {
     ctl.remove(msg && msg.name, { detach: !!(msg && msg.detach) }),
   );
   handle(SKILLS_IMPORT, (_e, msg) => ctl.importFolder(msg && msg.dir));
+  handle(SKILLS_FIND_SHARED, () => ctl.findShared());
+  handle(SKILLS_EXTRACT, (_e, msg) => ctl.extract(msg && msg.skill));
   handle(SKILLS_SET_TEAM, (_e, msg) =>
     ctl.setTeamSkills(msg && msg.workspaceId, msg && msg.names),
   );

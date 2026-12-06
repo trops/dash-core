@@ -72,6 +72,11 @@ it loads the full instructions when the task needs them, so its prompt stays sma
 - Give a bot skills in its Settings › Skills, or give them to the whole team: every bot on the
   team gets the team's skills (its lead doesn't: it only hands work out).
 - Deleting a skill that bots use takes it off them too, after you confirm.
+- **Find shared text** (Skills page) lists paragraphs two or more of your bots carry, exact or
+  nearly the same. **Make a skill from it** saves one copy as a skill, gives it to each bot you
+  tick and takes that bot's own copy out of its instructions (you see exactly what leaves each
+  one before you save). **From a bot…** does the same for paragraphs you tick in one bot. A bot
+  whose whole instructions become the skill keeps one line telling it to load the skill.
 - **Make with AI** (Skills page) or **Create › A skill**: describe the work, or name bots whose
   instructions repeat the same steps. The Dash team plans the skill — its text, which bots (or the
   whole team) get it, and the exact text it takes out of their instructions — and shows all of it
