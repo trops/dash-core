@@ -24,8 +24,11 @@ const {
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,
+  SKILLS_SUGGESTIONS,
+  SKILLS_SUGGESTION_ACT,
   SKILLS_CHANGED,
 } = require("../events/skillEvents");
+const { suggestionsFor, actOn } = require("../skills/skillSuggestions");
 const { findShared } = require("../skills/sharedText");
 const { without } = require("../skills/skillPlan");
 const { isDashTeam } = require("../bots/dashTeam");
@@ -272,6 +275,27 @@ function createSkillController(bots) {
       return { skill: this.get(d.name), bots: out };
     },
 
+    /** Suggested skills (DASH-273): open ones and ones you acted on. */
+    suggestions() {
+      return suggestionsFor({
+        dir: lib().userDir,
+        bots: store().list(),
+        runsOf: (id) => store().getRuns(id),
+      });
+    },
+
+    /** Start (making a skill for it) or dismiss a suggestion. */
+    actOnSuggestion(key, action) {
+      const r = actOn({
+        dir: lib().userDir,
+        key,
+        action,
+        bots: store().list(),
+      });
+      changed();
+      return r;
+    },
+
     /** A team's skills (every bot on the dashboard gets them). */
     setTeamSkills(workspaceId, names) {
       if (workspaceId == null || workspaceId === "") {
@@ -305,6 +329,10 @@ function registerSkillHandlers(handle, bots) {
   handle(SKILLS_IMPORT, (_e, msg) => ctl.importFolder(msg && msg.dir));
   handle(SKILLS_FIND_SHARED, () => ctl.findShared());
   handle(SKILLS_EXTRACT, (_e, msg) => ctl.extract(msg && msg.skill));
+  handle(SKILLS_SUGGESTIONS, () => ctl.suggestions());
+  handle(SKILLS_SUGGESTION_ACT, (_e, msg) =>
+    ctl.actOnSuggestion(msg && msg.key, msg && msg.action),
+  );
   handle(SKILLS_SET_TEAM, (_e, msg) =>
     ctl.setTeamSkills(msg && msg.workspaceId, msg && msg.names),
   );

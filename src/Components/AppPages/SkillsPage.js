@@ -19,6 +19,7 @@ import {
   SharedTextList,
   SkillExtractForm,
 } from "./SkillExtract";
+import { SkillSuggestions } from "./SkillSuggestions";
 import {
   SKILL_FILTERS,
   filterSkills,
@@ -430,6 +431,7 @@ export const SkillsPage = ({
   const [selected, setSelected] = useState(null);
   // "new" | "shared" | "frombot" | "extract" | null (a skill's detail)
   const [mode, setMode] = useState(null);
+  const [suggestNonce, setSuggestNonce] = useState(0);
   // Save as skill (DASH-272): what it starts from { body, targets }.
   const [extract, setExtract] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -504,7 +506,10 @@ export const SkillsPage = ({
     setMode("extract");
   };
   const detail =
-    mode === "shared" ? (
+    mode === "suggest" ? (
+      // A fresh read each time it's opened.
+      <SkillSuggestions key={suggestNonce} />
+    ) : mode === "shared" ? (
       <SharedTextList workspaces={workspaces} onPick={startExtract} />
     ) : mode === "frombot" ? (
       <FromBotPicker
@@ -584,6 +589,15 @@ export const SkillsPage = ({
           {status ? <span className={`text-sm ${muted}`}>{status}</span> : null}
           {/* Save as skill (DASH-272): from text your bots share, or part
               of one bot's instructions. */}
+          {/* Suggested skills (DASH-273): checks a bot keeps failing. */}
+          <Button3
+            title="Suggestions"
+            size="sm"
+            onClick={() => {
+              setSuggestNonce((n) => n + 1);
+              setMode("suggest");
+            }}
+          />
           <Button3
             title="Find shared text"
             size="sm"

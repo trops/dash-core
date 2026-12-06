@@ -79,9 +79,11 @@ function without(text, quote) {
   if (!q) return null;
   const at = t.indexOf(q);
   if (at === -1) return null;
-  return (t.slice(0, at) + t.slice(at + q.length))
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  let before = t.slice(0, at);
+  const after = t.slice(at + q.length);
+  // A cut inside a line leaves two spaces where it was: keep one.
+  if (/ $/.test(before) && /^ /.test(after)) before = before.slice(0, -1);
+  return (before + after).replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /**

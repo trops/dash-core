@@ -13,6 +13,8 @@ const {
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,
+  SKILLS_SUGGESTIONS,
+  SKILLS_SUGGESTION_ACT,
   SKILLS_CHANGED,
 } = require("../events/skillEvents");
 
@@ -38,6 +40,14 @@ const skillsApi = {
    * instructions.
    */
   extract: (skill) => ipcRenderer.invoke(SKILLS_EXTRACT, { skill }),
+  /**
+   * Suggested skills (DASH-273): { open: [pattern + evidence], added:
+   * [pattern + the skill added + outcome before/after] }.
+   */
+  suggestions: () => ipcRenderer.invoke(SKILLS_SUGGESTIONS),
+  /** "start" (you're making a skill for it) or "dismiss" (30 days). */
+  actOnSuggestion: (key, action) =>
+    ipcRenderer.invoke(SKILLS_SUGGESTION_ACT, { key, action }),
   /** Called when skills or who uses them change; returns an unsubscribe. */
   onChanged: (callback) => {
     const fn = () => callback();
