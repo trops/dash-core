@@ -68,6 +68,12 @@ describe("BotSkillsField", () => {
     );
   });
 
+  it("a team lead isn't shown its team's skills: it doesn't get them", async () => {
+    renderField({ value: [], workspaceId: "ws1", lead: true });
+    await screen.findByDisplayValue("Choose a skill…");
+    expect(screen.queryByText("· from its team")).not.toBeInTheDocument();
+  });
+
   it("says when an attached skill isn't in your skills", async () => {
     renderField({ value: ["gone"] });
     expect(

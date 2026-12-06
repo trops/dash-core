@@ -4,7 +4,13 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { ThemeContext } from "@trops/dash-react";
 import { SkillsPage } from "./SkillsPage";
 import {
@@ -79,6 +85,13 @@ function setup({ skills = [BUILTIN, MINE, BROKEN], props = {} } = {}) {
       toolCalls: [{ tool: "use_skill", skill: "repo-map", ok: true }],
     })),
   };
+  // Bot list changes (a bot made elsewhere): the page listens.
+  const botsChanged = { fire: null };
+  bots.onListChanged = jest.fn((cb) => {
+    botsChanged.fire = cb;
+    return "listener-1";
+  });
+  bots.removeListener = jest.fn();
   window.mainApi = { skills: api, bots, dialog: { chooseFile: jest.fn() } };
   const utils = render(
     <ThemeContext.Provider value={{ currentTheme: {} }}>
@@ -88,7 +101,7 @@ function setup({ skills = [BUILTIN, MINE, BROKEN], props = {} } = {}) {
       />
     </ThemeContext.Provider>,
   );
-  return { ...utils, api, bots };
+  return { ...utils, api, bots, botsChanged };
 }
 
 afterEach(() => {
@@ -142,6 +155,32 @@ describe("SkillsPage", () => {
     expect(detail).toHaveTextContent("1. Branch.");
     expect(screen.queryByText("Edit")).not.toBeInTheDocument();
     expect(screen.queryByText("Delete")).not.toBeInTheDocument();
+  });
+
+  it("with a search that matches nothing, no skill's detail is shown", async () => {
+    setup();
+    await screen.findByTestId("skill-detail");
+    fireEvent.change(screen.getByPlaceholderText("Search skills…"), {
+      target: { value: "zzzz" },
+    });
+    expect(await screen.findByText("No skills match.")).toBeInTheDocument();
+    expect(screen.queryByTestId("skill-detail")).not.toBeInTheDocument();
+  });
+
+  it("a bot made while the page is open shows up in Try it", async () => {
+    const { bots, botsChanged } = setup();
+    fireEvent.click(await screen.findByText("repo-map"));
+    await screen.findByTestId("skill-try-it");
+    bots.list.mockResolvedValue([
+      { id: "b1", name: "Coder", skills: ["git-pr-workflow"] },
+      { id: "b9", name: "Fresh Bot", skills: [] },
+    ]);
+    await act(async () => {
+      await botsChanged.fire();
+    });
+    expect(
+      await screen.findByRole("option", { name: "Fresh Bot" }),
+    ).toBeInTheDocument();
   });
 
   it("shows why a broken skill can't be used, with no Try it", async () => {
@@ -201,6 +240,31 @@ describe("SkillsPage", () => {
     await waitFor(() =>
       expect(api.remove).toHaveBeenCalledWith("repo-map", { detach: true }),
     );
+  });
+
+  it("Try it starts empty on another skill, and its answer is Markdown", async () => {
+    const { bots } = setup();
+    bots.test.mockResolvedValueOnce({
+      status: "completed",
+      answer: "Checks live in **dash-core**.",
+      toolCalls: [{ tool: "use_skill", skill: "repo-map", ok: true }],
+    });
+    fireEvent.click(await screen.findByText("repo-map"));
+    const first = await screen.findByTestId("skill-try-it");
+    fireEvent.change(first.querySelector("textarea"), {
+      target: { value: "Where do checks live?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try it" }));
+    const bold = await screen.findByText("dash-core");
+    expect(bold.tagName).toBe("STRONG");
+    expect(screen.queryByText(/\*\*dash-core\*\*/)).not.toBeInTheDocument();
+    // Another skill: no prompt, no result from the last one.
+    fireEvent.click(screen.getByText("git-pr-workflow"));
+    const next = await screen.findByTestId("skill-try-it");
+    expect(next.querySelector("textarea").value).toBe("");
+    expect(screen.queryByText("It loaded repo-map")).not.toBeInTheDocument();
+    expect(screen.queryByText(/didn't load/)).not.toBeInTheDocument();
+    expect(screen.queryByText("dash-core")).not.toBeInTheDocument();
   });
 
   it("Try it tests a bot with the skill added and says whether it loaded it", async () => {
