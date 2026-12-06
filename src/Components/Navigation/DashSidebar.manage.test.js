@@ -139,6 +139,7 @@ describe("DashSidebar — Manage group", () => {
       "Dashboards",
       "Bots",
       "Providers",
+      "Skills",
       "Widgets",
       "Jobs",
       "Issues",

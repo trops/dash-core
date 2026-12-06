@@ -65,8 +65,14 @@ A skill is a short set of instructions for one kind of work ("open a pull reques
 ticket") that several bots can share. A bot sees only each skill's name and one-line description;
 it loads the full instructions when the task needs them, so its prompt stays small.
 
-- Give a bot skills in its settings (`skills`), or give them to the whole team: every bot on the
-  team gets the team's skills.
+- **Skills** in the left nav lists every skill: built-in and yours, which bots use it, and how often
+  it was loaded in the last 30 days. Make one (New Skill), import a skill folder, edit or delete
+  yours, give one to a dashboard's team, and **Try it**: run one of your bots on a task with the
+  skill added (a test: nothing is saved or sent) and see whether it loaded it.
+- Give a bot skills in its Settings › Skills, or give them to the whole team: every bot on the
+  team gets the team's skills (its lead doesn't: it only hands work out).
+- Deleting a skill that bots use takes it off them too, after you confirm.
+- A run's activity and its job log say "Loaded skill <name>" for each skill it loaded.
 - Dash ships some built-in skills (read-only). Your own live in `skills/` in Dash's data folder, one
   folder each with a `SKILL.md`.
 - A skill can't give a bot tools, folders or permissions it doesn't already have.

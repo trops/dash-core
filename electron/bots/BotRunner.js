@@ -64,6 +64,7 @@ const { redactArgs } = require("../issues/issueStore");
 const { missingTool, needsMessage } = require("./runEnv");
 const { signInProblem } = require("./gitSignIn");
 const { withTeamValues, missingMessage, pickFrom } = require("./teamValues");
+const { skillOfCall } = require("../skills/skillUsage");
 const { withBotSettings } = require("../../src/utils/botSettings");
 const os = require("os");
 
@@ -951,6 +952,8 @@ class BotRunner {
               tool,
               provider: linked ? linked.connector.provider : providerOf(tool),
               ok: null,
+              // Which skill it loaded (DASH-269: Settings › Skills counts).
+              ...skillOfCall(tool, event.input),
             });
             callInputs.set(event.id, event.input);
           } else if (event.type === "tool_result" && callIndex.has(event.id)) {

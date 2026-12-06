@@ -125,6 +125,12 @@ Agent Skills format (frontmatter `name`, `description`, optional `metadata.versi
 - They're plain tools, so every engine gets them the same way. The Claude Agent SDK's own `Skill`
   tool stays off (`claudeAgentEngine.js`), as do the user's `~/.claude` skills.
 - A bot with no skills gets exactly the prompt and tools it got before.
+- Settings › Skills (DASH-269): `controller/skillController.js` (list with usage from
+  `skills/skillUsage.js`, save, remove with detach, import a folder, team skills), its IPC channels in
+  `events/skillEvents.js` registered by dash-core itself (`botSkillMethods.setupSkillIpc`, from
+  botController.init — no dash-electron change), and `mainApi.skills` (`api/skillsApi.js`). Runs
+  record `{ tool: "use_skill", skill }` in `toolCalls` so loads can be counted. UI:
+  `AppPages/SkillsPage.js`, `Settings/details/BotSkillsField.js`.
 
 ## MCP
 

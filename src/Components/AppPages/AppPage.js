@@ -6,6 +6,7 @@ import { DashboardsPage } from "./DashboardsPage";
 import { BotsPage } from "./BotsPage";
 import { WidgetsPage } from "./WidgetsPage";
 import { ThemesPage } from "./ThemesPage";
+import { SkillsPage } from "./SkillsPage";
 import { ProvidersSection } from "../Settings/sections/ProvidersSection";
 import { IssuesPage } from "../Issues/IssuesPage";
 import { JobsPage } from "../Jobs/JobsPage";
@@ -23,6 +24,7 @@ const CREATE_LABEL = {
   dashboards: "New Dashboard",
   bots: "New Bot",
   providers: "New Provider",
+  skills: "New Skill",
   widgets: "New Widget",
   themes: "New Theme",
 };
@@ -120,6 +122,8 @@ export const AppPage = ({
         {...createProps}
       />
     );
+  } else if (section === "skills") {
+    body = <SkillsPage workspaces={workspaces} {...createProps} />;
   } else if (section === "providers") {
     const link = providerLink || {};
     body = (

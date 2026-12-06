@@ -33,6 +33,14 @@ export const APP_PAGES = [
     settingsSections: ["providers"],
   },
   {
+    key: "skills",
+    label: "Skills",
+    icon: "wand-magic-sparkles",
+    description:
+      "Instructions for one kind of work that bots load only when they need it.",
+    settingsSections: [],
+  },
+  {
     key: "widgets",
     label: "Widgets",
     icon: "puzzle-piece",

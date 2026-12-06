@@ -75,10 +75,11 @@ const namesIn = (v) =>
  */
 function attachedSkillNames(bot, team) {
   const out = [];
-  for (const n of [
-    ...namesIn(bot && bot.skills),
-    ...namesIn(team && team.skills),
-  ]) {
+  // A team's skills are for its working bots: its lead only hands work out
+  // (it has no tools of its own), so it gets none of them.
+  const fromTeam =
+    bot && bot.role === "lead" ? [] : namesIn(team && team.skills);
+  for (const n of [...namesIn(bot && bot.skills), ...fromTeam]) {
     if (!out.includes(n)) out.push(n);
   }
   return out;
