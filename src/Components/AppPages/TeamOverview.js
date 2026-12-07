@@ -6,6 +6,7 @@ import { DASH_TEAM_CONTACT } from "../Bots/dashTeamContact";
 import { triggerSummary } from "../Bots/teamUtils";
 import { TeamJobSettings } from "../Bots/TeamJobSettings";
 import { TeamSetupChecklist } from "../Bots/TeamSetupChecklist";
+import { TeamSkills } from "../Bots/TeamSkills";
 import { TeamSetupBadge, TeamSetupBanner } from "../Bots/TeamSetupBanner";
 import { TeamNeedsYouCards } from "../Jobs/NeedsYouCards";
 
@@ -228,6 +229,10 @@ export const TeamOverview = ({
                 onOpenSettings ? () => onOpenSettings("mcp-server") : null
               }
             />
+          ) : null}
+          {hasSetup ? (
+            // The team's skills (DASH-275): its bots load them while here.
+            <TeamSkills workspaceId={team.workspace.id} />
           ) : null}
           <span className="text-sm font-semibold">
             {isEmpty ? "Dashboards" : "Bots on this team"}

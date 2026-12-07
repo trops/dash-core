@@ -89,7 +89,14 @@ export const BotSkillsField = ({
               {team ? <span className={muted}> · from its team</span> : null}
             </span>
             <span className={`text-xs ${muted}`}>{describe(n)}</span>
-            {team ? null : always.includes(n) ? (
+            {team ? (
+              <span
+                className={`text-xs ${muted}`}
+                data-testid="team-skill-where"
+              >
+                Set on the team&apos;s page, under Skills: remove it there.
+              </span>
+            ) : always.includes(n) ? (
               <span className={`text-xs ${muted}`}>
                 In its prompt every run: no step to load it.
               </span>

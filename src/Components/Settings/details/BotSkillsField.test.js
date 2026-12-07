@@ -48,6 +48,9 @@ describe("BotSkillsField", () => {
     });
     expect(await screen.findByText("Open a PR.")).toBeInTheDocument();
     expect(screen.getByText("· from its team")).toBeInTheDocument();
+    expect(screen.getByTestId("team-skill-where")).toHaveTextContent(
+      "Set on the team's page, under Skills: remove it there.",
+    );
     expect(screen.getAllByText("Remove")).toHaveLength(1);
     fireEvent.click(screen.getByText("Remove"));
     expect(onChange).toHaveBeenCalledWith([]);
