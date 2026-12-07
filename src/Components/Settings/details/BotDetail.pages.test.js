@@ -1,0 +1,250 @@
+import React, { useRef, useState } from "react";
+import "@testing-library/jest-dom";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import { BotDetail } from "./BotDetail";
+
+// BotDetail in the Bot settings window (DASH-287): one page at a time, the
+// edits kept across pages, its status for the window's footer, and Save
+// through formRef.
+
+const triage = {
+  id: "t1",
+  name: "Triage",
+  instructions: "Sort incoming work.",
+  workspaceId: 7,
+  mcpServers: ["jira"],
+  skills: ["sizing"],
+  alwaysSkills: [],
+  commands: { allowed: ["npm test"], blocked: [] },
+};
+
+const SKILLS = [
+  {
+    name: "sizing",
+    description: "Sizes work S, M or L.",
+    body: "# Sizing\n\n1\n2\n3\n4\n5\n6\n7",
+    source: "yours",
+    usedBy: [{ id: "t1", name: "Triage" }],
+    teams: [],
+    problems: [],
+  },
+  {
+    name: "labels",
+    description: "Which label fits.",
+    body: "# Labels",
+    source: "built-in",
+    usedBy: [],
+    teams: [{ workspaceId: 7 }],
+    problems: [],
+  },
+  {
+    name: "dupes",
+    description: "Spots duplicates.",
+    body: "# Dupes",
+    source: "yours",
+    usedBy: [],
+    teams: [],
+    problems: [],
+  },
+];
+
+function Window({ initialPage = "soul", bot = triage, onSave }) {
+  const [page, setPage] = useState(initialPage);
+  const [status, setStatus] = useState(null);
+  const formRef = useRef(null);
+  return (
+    <div>
+      {["soul", "skills", "tools", "cmds", "model", "activity"].map((p) => (
+        <button key={p} onClick={() => setPage(p)}>{`go-${p}`}</button>
+      ))}
+      <span data-testid="changes">{status ? status.changes : "-"}</span>
+      <span data-testid="can-save">
+        {status && status.canSave ? "yes" : "no"}
+      </span>
+      <button onClick={() => formRef.current.save()}>window-save</button>
+      <BotDetail
+        bot={bot}
+        bots={[bot]}
+        page={page}
+        formRef={formRef}
+        onStatus={setStatus}
+        onSave={onSave}
+      />
+    </div>
+  );
+}
+
+function setup(props = {}) {
+  window.mainApi = {
+    bots: {
+      listToolSources: jest.fn().mockResolvedValue([
+        {
+          name: "jira",
+          running: true,
+          toolCount: 3,
+          tools: ["search_issues", "get_issue", "create_issue"],
+        },
+        { name: "github", running: false, tools: null },
+      ]),
+      getSettings: jest.fn().mockResolvedValue({
+        aiResolved: {
+          backend: "cli",
+          defaults: { bots: { model: "", style: "standard" } },
+          limits: { steps: 40, costPerRun: 2, minutes: 30, createSteps: 80 },
+        },
+      }),
+      get: jest.fn().mockResolvedValue(triage),
+    },
+    skills: { list: jest.fn().mockResolvedValue(SKILLS) },
+  };
+  const onSave = jest.fn().mockResolvedValue({ id: "t1" });
+  render(<Window onSave={onSave} {...props} />);
+  return { onSave };
+}
+const go = (p) => fireEvent.click(screen.getByText(`go-${p}`));
+
+afterEach(() => {
+  delete window.mainApi;
+});
+
+describe("BotDetail pages (DASH-287)", () => {
+  it("SOUL.md: its name and instructions, no accordion and no footer", () => {
+    setup();
+    expect(screen.getByTestId("bot-settings-soul")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Triage");
+    expect(screen.getByTestId("bot-instructions")).toHaveValue(
+      "Sort incoming work.",
+    );
+    expect(screen.queryByTestId(/^settings-section-/)).toBeNull();
+    expect(screen.queryByTestId("bot-detail-footer")).toBeNull();
+    expect(screen.getByRole("button", { name: "Test" })).toBeInTheDocument();
+  });
+
+  it("a Watch page shows none of the form", () => {
+    setup({ initialPage: "activity" });
+    expect(screen.queryByTestId(/^bot-settings-/)).toBeNull();
+  });
+
+  it("edits wait across pages; the status counts them; Save saves them all", async () => {
+    const { onSave } = setup();
+    expect(screen.getByTestId("changes")).toHaveTextContent("0");
+    expect(screen.getByTestId("can-save")).toHaveTextContent("no");
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Triage 2" },
+    });
+    go("cmds");
+    fireEvent.click(screen.getByRole("button", { name: "+ git status" }));
+    go("soul");
+    expect(screen.getByLabelText("Name")).toHaveValue("Triage 2");
+    expect(screen.getByTestId("changes")).toHaveTextContent("2");
+    expect(screen.getByTestId("can-save")).toHaveTextContent("yes");
+    await act(async () => {
+      fireEvent.click(screen.getByText("window-save"));
+    });
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.name).toBe("Triage 2");
+    expect(saved.commands.allowed).toEqual(["npm test", "git status"]);
+    await waitFor(() =>
+      expect(screen.getByTestId("changes")).toHaveTextContent("0"),
+    );
+  });
+
+  it("Skills: one list, attached on top; attach, Always load, details", async () => {
+    setup({ initialPage: "skills" });
+    const list = await screen.findByTestId("skills-list");
+    const attached = within(list).getByRole("group", {
+      name: "Attached to Triage",
+    });
+    expect(within(attached).getByText("sizing")).toBeInTheDocument();
+    // Its team's skill: attached, from its team.
+    expect(within(attached).getByText("labels")).toBeInTheDocument();
+    expect(within(attached).getByText("· from its team")).toBeInTheDocument();
+    const library = within(list).getByRole("group", { name: "Your library" });
+    fireEvent.click(within(library).getByLabelText("Attach dupes"));
+    expect(
+      within(
+        within(list).getByRole("group", { name: "Attached to Triage" }),
+      ).getByText("dupes"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByTestId("skill-sizing")).getByRole("switch"),
+    );
+    expect(screen.getByText(/Always loaded: about/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Show sizing"));
+    expect(screen.getByText("Sizes work S, M or L.")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show the whole skill (9 lines)" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Show less" }),
+    ).toBeInTheDocument();
+    // Its skills are one setting.
+    expect(screen.getByTestId("changes")).toHaveTextContent("1");
+  });
+
+  it("Tools: the ask level, the services it uses on top, its tools", async () => {
+    setup({ initialPage: "tools" });
+    const ask = screen.getByRole("radiogroup", { name: "Approval policy" });
+    fireEvent.click(within(ask).getByRole("radio", { name: "Don't ask" }));
+    const list = await screen.findByTestId("services-list");
+    const uses = within(list).getByRole("group", { name: "Triage uses" });
+    expect(within(uses).getByText("Jira")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Show Jira tools"));
+    fireEvent.click(screen.getByLabelText("Create issue"));
+    expect(screen.getByText("2 of 3 tools")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Use GitHub"));
+    expect(
+      within(
+        within(list).getByRole("group", { name: "Triage uses" }),
+      ).getByText("GitHub"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("bot-work-folders")).toBeInTheDocument();
+    expect(screen.getByTestId("changes")).toHaveTextContent("3");
+  });
+
+  it("Commands: remove one, add one, never-runs", () => {
+    setup({ initialPage: "cmds" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove npm test" }));
+    expect(
+      screen.getByText("None yet: it asks before every command."),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Add a command to Never runs"), {
+      target: { value: "curl" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add to Never runs" }));
+    expect(screen.getByText("curl")).toBeInTheDocument();
+  });
+
+  it("Commands: without all its built-in tools, says so and offers to allow them", () => {
+    setup({ initialPage: "cmds", bot: { ...triage, builtinTools: "none" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Let it run commands" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Let it run commands" }),
+    ).toBeNull();
+  });
+
+  it("Model: Max turns steps by 5 from the default, and back", async () => {
+    setup({ initialPage: "model" });
+    await waitFor(() =>
+      expect(screen.getByTestId("stepper-value")).toHaveTextContent("40"),
+    );
+    expect(screen.getByText("Dash default")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fewer turns" }));
+    expect(screen.getByTestId("stepper-value")).toHaveTextContent("35");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use Dash default (40)" }),
+    );
+    expect(screen.getByTestId("stepper-value")).toHaveTextContent("40");
+    expect(screen.getByTestId("changes")).toHaveTextContent("0");
+  });
+});

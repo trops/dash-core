@@ -21,6 +21,9 @@ export const BotFlowSummary = ({
   onOpen,
   onRunNow,
   onOpenChecks = null,
+  // In place of Run now: the bot's run controls (BotRunControls), for a
+  // view that runs it itself (the Bots view's list, DASH-287).
+  runControls = null,
 }) => {
   const { muted, strong, hairline } = useConfigTokens();
   if (!bot) return null;
@@ -123,9 +126,11 @@ export const BotFlowSummary = ({
 
       <div className="flex flex-row flex-wrap gap-2">
         {/* Run now first, so it's the one that never wraps away (DASH-182). */}
-        {!isLead ? (
-          <Button title="Run now" size="sm" onClick={onRunNow} />
-        ) : null}
+        {!isLead
+          ? runControls || (
+              <Button title="Run now" size="sm" onClick={onRunNow} />
+            )
+          : null}
         {/* Only the lead is asked — in its conversation (release 6b). */}
         {isLead ? (
           <Button3

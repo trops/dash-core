@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Button3 } from "@trops/dash-react";
+import { Button3, ButtonIcon3 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useBotContacts } from "./useBotContacts";
 import { useTeamSetup } from "./useTeamSetup";
@@ -117,8 +117,47 @@ export function useBotRun(bot, c, onChanged = null) {
  *
  * @param {object} run  useBotRun()
  */
-export const BotRunButtons = ({ run }) => {
+export const BotRunButtons = ({ run, icons = false }) => {
   if (!run || (!run.canRun && !run.canPause && !run.canStop)) return null;
+  // The Bot settings window's title bar (DASH-287): the same controls as
+  // icon buttons, Run now first and filled.
+  if (icons) {
+    return (
+      <div
+        className="flex flex-row flex-nowrap flex-shrink-0 items-center gap-2"
+        data-testid="bot-run-controls"
+      >
+        {run.canRun ? (
+          <ButtonIcon3
+            icon="play"
+            variant="primary"
+            ariaLabel="Run now"
+            tooltip="Run now"
+            disabled={run.isRunning || run.isOver}
+            onClick={run.runNow}
+          />
+        ) : null}
+        {run.canStop ? (
+          <ButtonIcon3
+            icon="stop"
+            variant="outline"
+            ariaLabel="Stop"
+            tooltip="Stop"
+            onClick={run.stop}
+          />
+        ) : null}
+        {run.canPause ? (
+          <ButtonIcon3
+            icon={run.isPaused ? "power-off" : "pause"}
+            variant="outline"
+            ariaLabel={run.isPaused ? "Turn on" : "Pause"}
+            tooltip={run.isPaused ? "Turn on" : "Pause"}
+            onClick={run.togglePause}
+          />
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div
       className="flex flex-row flex-nowrap flex-shrink-0 items-center gap-2"
