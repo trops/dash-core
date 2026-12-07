@@ -367,7 +367,6 @@ export const RegistryThemeDetail = ({
               bgColor="bg-blue-600"
               hoverBackgroundColor={isInstalling ? "" : "hover:bg-blue-700"}
               textSize="text-sm"
-              padding="py-1.5 px-4"
               onClick={handleInstall}
               disabled={isInstalling}
             />

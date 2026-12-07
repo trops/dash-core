@@ -24,11 +24,11 @@ export function RegistrySignInBanner({ visible, onSignIn, noun = "package" }) {
         </Paragraph>
       </div>
       <Button
+        size="sm"
         title="Sign in"
         bgColor="bg-indigo-600"
         hoverBackgroundColor="hover:bg-indigo-500"
         textSize="text-xs"
-        padding="py-1 px-3"
         onClick={onSignIn}
       />
     </div>

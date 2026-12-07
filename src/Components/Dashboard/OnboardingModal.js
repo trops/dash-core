@@ -363,7 +363,6 @@ function WelcomeBody({ onInstall, onSkip, onLoadProfile, textMuted }) {
           onClick={onSkip}
           title="Skip for now"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-gray-700"
           textColor="text-gray-300"
           hoverTextColor="hover:text-white"
@@ -374,7 +373,6 @@ function WelcomeBody({ onInstall, onSkip, onLoadProfile, textMuted }) {
           onClick={onLoadProfile}
           title="Load a profile from my account"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-gray-700"
           textColor="text-gray-300"
           hoverTextColor="hover:text-white"
@@ -386,7 +384,6 @@ function WelcomeBody({ onInstall, onSkip, onLoadProfile, textMuted }) {
           onClick={onInstall}
           title="Install Kitchen Sink"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-blue-600"
           textColor="text-white"
           hoverTextColor="hover:text-white"
@@ -479,7 +476,6 @@ function DoneBody({ onOpen, textMuted }) {
           onClick={onOpen}
           title="Open Kitchen Sink"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-green-600"
           textColor="text-white"
           hoverTextColor="hover:text-white"
@@ -510,7 +506,6 @@ function ErrorBody({ message, onRetry, onSkip, textMuted }) {
           onClick={onSkip}
           title="Skip for now"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-gray-700"
           textColor="text-gray-300"
           hoverTextColor="hover:text-white"
@@ -521,7 +516,6 @@ function ErrorBody({ message, onRetry, onSkip, textMuted }) {
           onClick={onRetry}
           title="Try again"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-blue-600"
           textColor="text-white"
           hoverTextColor="hover:text-white"
@@ -593,7 +587,6 @@ function AuthRequiredBody({
             onClick={onCancelAuth}
             title="Cancel"
             textSize="text-sm"
-            padding="py-2 px-4"
             backgroundColor="bg-gray-700"
             textColor="text-gray-300"
             hoverTextColor="hover:text-white"
@@ -654,7 +647,6 @@ function AuthRequiredBody({
           onClick={onSkip}
           title="Skip for now"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-gray-700"
           textColor="text-gray-300"
           hoverTextColor="hover:text-white"
@@ -665,7 +657,6 @@ function AuthRequiredBody({
           onClick={onSignIn}
           title="Sign in to Registry"
           textSize="text-sm"
-          padding="py-2 px-4"
           backgroundColor="bg-blue-600"
           textColor="text-white"
           hoverTextColor="hover:text-white"

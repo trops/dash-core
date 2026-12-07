@@ -955,11 +955,11 @@ export const EnhancedWidgetDropdown = ({
         <div className="p-6 text-center">
           <Paragraph className="text-red-400 mb-3">{registryError}</Paragraph>
           <Button
+            size="sm"
             title="Retry"
             bgColor="bg-gray-700"
             hoverBackgroundColor="hover:bg-gray-600"
             textSize="text-sm"
-            padding="py-1 px-3"
             onClick={loadRegistryWidgets}
           />
         </div>
@@ -2268,7 +2268,6 @@ export const EnhancedWidgetDropdown = ({
                     title={"Cancel"}
                     bgColor={"bg-gray-800"}
                     textSize={"text-lg"}
-                    padding={"py-2 px-4"}
                     onClick={onClose}
                   />
                   <Button
@@ -2292,7 +2291,6 @@ export const EnhancedWidgetDropdown = ({
                         : ""
                     }
                     textSize={"text-lg"}
-                    padding={"py-2 px-4"}
                     onClick={handleAddWidget}
                     disabled={!isAddButtonEnabled() || isInstalling}
                   />

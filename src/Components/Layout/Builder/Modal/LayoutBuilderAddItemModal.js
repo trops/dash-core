@@ -366,7 +366,6 @@ export const LayoutBuilderAddItemModal = ({
                   title={"Cancel"}
                   bgColor={"bg-gray-800"}
                   textSize={"text-lg"}
-                  padding={"py-2 px-4"}
                   onClick={() => setIsOpen(false)}
                 />
                 <Button
@@ -374,7 +373,6 @@ export const LayoutBuilderAddItemModal = ({
                   bgColor={"bg-gray-800"}
                   hoverBackgroundColor={"hover:bg-green-700"}
                   textSize={"text-lg"}
-                  padding={"py-2 px-4"}
                   onClick={handleAddItem}
                 />
               </div>

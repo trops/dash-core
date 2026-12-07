@@ -305,7 +305,6 @@ export const MissingWidgetsModal = ({
                 bgColor="bg-blue-600"
                 hoverBackgroundColor="hover:bg-blue-700"
                 textSize="text-sm"
-                padding="py-1.5 px-4"
                 onClick={handleInstallAll}
                 disabled={isLookingUp}
               />

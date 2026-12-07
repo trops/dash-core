@@ -325,7 +325,6 @@ export const ProviderForm = ({
           backgroundColor="bg-gray-100"
           textColor="text-gray-700"
           hoverBackgroundColor="hover:bg-gray-200"
-          padding="px-4 py-2"
           textSize="text-sm"
         />
         {onTestConnection && (
@@ -345,7 +344,6 @@ export const ProviderForm = ({
           backgroundColor="bg-blue-600"
           textColor="text-white"
           hoverBackgroundColor="hover:bg-blue-700"
-          padding="px-4 py-2"
           textSize="text-sm"
         />
       </div>

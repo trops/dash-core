@@ -377,7 +377,7 @@ export const ContextSettingsModal = ({
                         <div className="flex flex-row space-x-2">
                             <Button onClick={() => setIsOpen(false)} title="Cancel" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
                             <Button onClick={() => setIsEditing(true)} title="Edit" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
-                            <Button onClick={handleActivateTheme} title="Activate" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
+                            <Button onClick={handleActivateTheme} title="Activate" textSize="text-base xl:text-lg" backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
                         </div>
                     )}
                     {isEditing === true && (
@@ -394,7 +394,6 @@ export const ContextSettingsModal = ({
               title={"Cancel"}
               bgColor={"bg-gray-800"}
               textSize={"text-lg"}
-              padding={"py-2 px-4"}
               onClick={() => setIsOpen(false)}
             />
             <Button
@@ -402,7 +401,6 @@ export const ContextSettingsModal = ({
               bgColor={"bg-gray-800"}
               hoverBackgroundColor={"hover:bg-green-700"}
               textSize={"text-lg"}
-              padding={"py-2 px-4"}
               onClick={() => console.log("Save Changes clicked")}
             />
           </div>
