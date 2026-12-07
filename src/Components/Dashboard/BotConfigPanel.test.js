@@ -2,6 +2,7 @@
  * BotConfigPanel — a selected bot in the edit panel: Instructions · Runs ·
  * Access (create-entry PRD CRE-006 AC5). Instructions and Access are one
  * form, kept mounted so edits survive switching; Runs is the run history.
+ * The form shows Bot settings pages, one under another (DASH-288).
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -17,7 +18,8 @@ jest.mock("../Settings/details/BotDetail", () => {
       }, []);
       return (
         <div data-testid="bot-form">
-          section={props.section} stage={String(props.stageChanges)}
+          page={[].concat(props.page).join(",")} stage=
+          {String(props.stageChanges)}
           <button onClick={() => props.onChange({ name: "x" }, { name: "o" })}>
             change
           </button>
@@ -58,17 +60,17 @@ describe("BotConfigPanel", () => {
     setup();
     expect(tab("Instructions")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("bot-form")).toHaveTextContent(
-      "section=instructions stage=true",
+      "page=soul,skills,model,runs stage=true",
     );
     expect(
       screen.getByText(/wait for the dashboard's Save/),
     ).toBeInTheDocument();
   });
 
-  test("Access shows the same form (no remount) on its access part", () => {
+  test("Access shows the same form (no remount) on its Tools and Commands pages", () => {
     setup();
     go("Access");
-    expect(screen.getByTestId("bot-form")).toHaveTextContent("section=access");
+    expect(screen.getByTestId("bot-form")).toHaveTextContent("page=tools,cmds");
     expect(mockMounts).toBe(1);
   });
 
@@ -85,5 +87,21 @@ describe("BotConfigPanel", () => {
     const { onStage } = setup();
     fireEvent.click(screen.getByText("change"));
     expect(onStage).toHaveBeenCalledWith({ name: "x" }, { name: "o" });
+  });
+});
+
+describe("BotConfigPanel — a Dash team role", () => {
+  test("only the pages a role has (no Commands, no When it runs)", () => {
+    render(
+      <BotConfigPanel
+        bot={{ id: "r1", name: "Planner", system: "dash-team" }}
+        onStage={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId("bot-form")).toHaveTextContent(
+      "page=soul,skills,model",
+    );
+    go("Access");
+    expect(screen.getByTestId("bot-form")).toHaveTextContent("page=tools ");
   });
 });

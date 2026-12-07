@@ -5,7 +5,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
-import { BotDetail } from "./BotDetail";
+import { BotDetail } from "./BotDetail.harness";
 
 const BOT = {
   id: "bot_1",
@@ -17,14 +17,14 @@ const WARNING = /No folders yet: its built-in tools aren't limited/;
 
 describe("BotDetail — folders it works in (DASH-47)", () => {
   test("says its built-in tools stay in its folders", () => {
-    render(<BotDetail bot={BOT} providers={{}} section="access" />);
+    render(<BotDetail bot={BOT} providers={{}} />);
     expect(
       screen.getByText(/can only read, change and run commands/),
     ).toBeInTheDocument();
   });
 
   test("warns when built-in tools are on and it has no folders", () => {
-    render(<BotDetail bot={BOT} providers={{}} section="access" />);
+    render(<BotDetail bot={BOT} providers={{}} />);
     expect(screen.getByText(WARNING)).toBeInTheDocument();
   });
 
@@ -33,20 +33,13 @@ describe("BotDetail — folders it works in (DASH-47)", () => {
       <BotDetail
         bot={{ ...BOT, projects: ["/Users/x/dev/repo"] }}
         providers={{}}
-        section="access"
       />,
     );
     expect(screen.queryByText(WARNING)).toBeNull();
   });
 
   test("no warning for a bot without built-in tools", () => {
-    render(
-      <BotDetail
-        bot={{ ...BOT, builtinTools: "none" }}
-        providers={{}}
-        section="access"
-      />,
-    );
+    render(<BotDetail bot={{ ...BOT, builtinTools: "none" }} providers={{}} />);
     expect(screen.queryByText(WARNING)).toBeNull();
   });
 });

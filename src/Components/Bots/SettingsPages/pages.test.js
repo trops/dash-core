@@ -8,7 +8,6 @@ import {
   pageText,
   tabOfPage,
 } from "./pages";
-import { visibleRows } from "./parts";
 import { skillRows, skillTokens } from "./SkillsPage";
 import { turnsState } from "./ModelPage";
 import { commandLines } from "./CommandsPage";
@@ -140,18 +139,6 @@ describe("changedCount / changesText", () => {
 });
 
 describe("the pages' helpers", () => {
-  it("visibleRows: the first N, then Show N more", () => {
-    const sections = [
-      { label: "A", items: [{ key: 1 }, { key: 2 }] },
-      { label: "B", items: [{ key: 3 }, { key: 4 }] },
-      { label: "C", items: [] },
-    ];
-    const { parts, hidden } = visibleRows(sections, 3);
-    expect(parts.map((p) => p.rows.length)).toEqual([2, 1]);
-    expect(hidden).toBe(1);
-    expect(visibleRows(sections, 3, true).hidden).toBe(0);
-  });
-
   it("skillRows: attached on top (its own, then its team's), the rest below", () => {
     const library = [
       { name: "a", body: "x" },

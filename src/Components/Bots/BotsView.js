@@ -7,23 +7,19 @@ import React, {
   useMemo,
 } from "react";
 import {
-  AlertBanner,
   Button,
   Button3,
   ButtonIcon,
   ConfirmationModal,
-  ResizeHandle,
   SegmentedControl,
   SelectInput,
   ThemeContext,
-  useResizableWidth,
 } from "@trops/dash-react";
 import { BotAvatar } from "./BotAvatar";
 import { TeamChart } from "./TeamChart";
 import { BotPageModal } from "./BotPageModal";
 import { BotFlowSummary } from "./BotFlowSummary";
 import { BotRunControls } from "./BotRunControls";
-import { BotDetail } from "../Settings/details/BotDetail";
 import { PublishBotDialog } from "./PublishBotDialog";
 import { TeamBudgetDialog } from "./TeamBudgetDialog";
 import { useRegistryAuthGate } from "../../hooks/useRegistryAuthGate";
@@ -53,7 +49,6 @@ import { jobIndex } from "../Jobs/jobText";
 import { applyWiringChanges } from "../../utils/listenerResolution";
 import { applyBulkUserPrefs } from "../../utils/applyBulkUserPrefs";
 import { findWidgetTarget } from "../LeadWorkspace/useWidgetTarget";
-import { dropBotForm, keepBotForm } from "./botFormDrafts";
 import { useTeamSetup } from "./useTeamSetup";
 import { TeamSetupBadge, TeamSetupBanner } from "./TeamSetupBanner";
 import { needsSetupIds } from "../../utils/teamSetupStatus";
@@ -87,12 +82,10 @@ import { OverflowMenu } from "../AppPages/ManageLayout";
  * registry, a copy, a blank form or a file (lead-workspace "make it in
  * Create").
  */
+// The bot picker's "+ Add bot" (Create's ways, then Add bot).
 const NEW_BOT = "__new__";
 const NARROW_PX = 900;
 const DOT = STATUS_DOT;
-
-const getWidgetConfig = (name) =>
-  (name && ComponentManager.config(name)) || null;
 
 function api() {
   return typeof window !== "undefined" && window.mainApi
@@ -114,28 +107,6 @@ function useNarrow(ref, forced) {
   }, [ref, forced]);
   return typeof forced === "boolean" ? forced : narrow;
 }
-
-/** The view's content width (px), or 0 until measured. */
-function useContentWidth(ref) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(([entry]) => {
-      setWidth(Math.round(entry.contentRect.width));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return width;
-}
-
-// The bot panel beside the diagram (TEAM-014): the user drags its edge.
-// Starts at half; the diagram keeps DIAGRAM_MIN, the panel PANEL_MIN.
-const PANEL_WIDTH_KEY = "dash:botsView:panelWidth";
-const PANEL_GAP = 16; // gap-4 between the diagram and the panel
-const PANEL_MIN = 360;
-const DIAGRAM_MIN = 320;
 
 // A bot's page has no conversation (lead-workspace release 6b): the lead
 // is asked in the lead workspace.
@@ -184,9 +155,6 @@ export const BotsView = ({
   focus = null,
   onDirtyChange = null,
   onOpenSettings = null,
-  // A new bot's form request was used (its seq): the host lets it go, so
-  // coming back to this view never opens it again.
-  onFocusApplied = null,
   // A change to this dashboard made from the diagram (a line from a bot to
   // a widget, TD-009): (change(ws) => ws, what) => Promise — saved right
   // away, or refused with the reason (unsaved edits).
@@ -194,7 +162,6 @@ export const BotsView = ({
 }) => {
   const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
   const appContext = useContext(AppContext);
-  const providers = appContext?.providers || {};
   const muted = `${currentTheme["text-neutral-medium"] || "text-gray-400"} dr-role-muted`;
   const hairline = `${currentTheme["border-neutral-dark"] || "border-gray-700"} dr-role-hairline`;
   const selectedBg = `${currentTheme["bg-neutral-very-dark"] || "bg-gray-800"} dr-role-surface`;
@@ -204,15 +171,6 @@ export const BotsView = ({
 
   const rootRef = useRef(null);
   const isNarrow = useNarrow(rootRef, narrow);
-  const contentWidth = useContentWidth(rootRef);
-  const panelRoom = Math.max(0, contentWidth - PANEL_GAP);
-  const { width: panelWidth, handleProps: panelHandle } = useResizableWidth({
-    defaultWidth: Math.round(panelRoom / 2),
-    min: PANEL_MIN,
-    max: panelRoom - DIAGRAM_MIN,
-    edge: "left",
-    storageKey: PANEL_WIDTH_KEY,
-  });
 
   const lead = team ? team.lead : null;
   const members = team ? team.members : [];
@@ -253,8 +211,6 @@ export const BotsView = ({
   };
   // Team export (TEAM-006): the last outcome ({ text, details?: string[] }).
   const [teamNote, setTeamNote] = useState(null);
-  // A new bot's form from Create: a copy's values and what came along.
-  const [newFrom, setNewFrom] = useState(null);
   // Registry publish (TEAM-006 slice 3a): what's being published and how
   // it went.
   const { ensureAuthed, authGate } = useRegistryAuthGate();
@@ -278,8 +234,6 @@ export const BotsView = ({
     dirtyRef.current = d;
     if (onDirtyRef.current) onDirtyRef.current(d);
   }, []);
-  // Bumped by "Discard changes" to remount the form from the saved bot.
-  const [formKey, setFormKey] = useState(0);
   // Bumped when the view picks a bot or tab (a click, Open in Bots view), so
   // the bot page reopens on it.
   const [pageSeq, setPageSeq] = useState(0);
@@ -321,17 +275,13 @@ export const BotsView = ({
 
   // Fall back to the lead when the selection disappears (deleted elsewhere).
   useEffect(() => {
-    if (selectedId === NEW_BOT) return;
     if (!all.some((b) => b.id === selectedId)) {
       setSelectedId((lead && lead.id) || (members[0] && members[0].id) || null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team && team.bots]);
 
-  const selected =
-    selectedId === NEW_BOT
-      ? null
-      : all.find((b) => b.id === selectedId) || null;
+  const selected = all.find((b) => b.id === selectedId) || null;
   const isLead = !!(selected && selected.role === "lead");
 
   // Navigation that would drop unsaved Settings edits asks first.
@@ -341,16 +291,15 @@ export const BotsView = ({
   }, []);
 
   // Another bot while one's window is open: the window asks (DASH-287).
-  const guardedBot = (nav) =>
-    detailOpen && selected && selectedId !== NEW_BOT ? nav() : guarded(nav);
+  const guardedBot = (nav) => (detailOpen && selected ? nav() : guarded(nav));
   const select = (id) =>
     guardedBot(() => {
       setDirty(false);
       setSelectedId(id);
-      setTab(id === NEW_BOT ? "settings" : "activity");
+      setTab("activity");
       reopenPage();
       setMenuOpen(false);
-      // Its window opens (DASH-287); a new bot's form opens beside.
+      // Its window opens (DASH-287).
       setDetailOpen(true);
     });
 
@@ -396,21 +345,6 @@ export const BotsView = ({
         }),
       ),
     );
-  const closeDetail = () =>
-    guarded(() => {
-      setDirty(false);
-      setDetailOpen(false);
-      // Back to its connections panel (a new bot has none).
-      setPanelOpen(selectedId !== NEW_BOT);
-      // A new bot has no summary — back to the lead (or first bot).
-      if (selectedId === NEW_BOT) {
-        setSelectedId(
-          (lead && lead.id) || (members[0] && members[0].id) || null,
-        );
-        setTab("activity");
-      }
-    });
-
   // An existing bot's window (BotPageModal, DASH-287): a new request on
   // each pick, so it reopens on the page asked for.
   const botRequest = useMemo(
@@ -433,36 +367,6 @@ export const BotsView = ({
   const appliedSeq = useRef(focusTarget ? focus.seq : null);
   useEffect(() => {
     if (!focus || focus.seq === appliedSeq.current) return;
-    // A new bot's form (Create's blank bot or copy), filled in if a copy.
-    if (focus.botId === NEW_BOT) {
-      // Only for this dashboard (the stage keeps one focus for all of them).
-      if (
-        focus.workspaceId != null &&
-        !(workspace && String(workspace.id) === String(focus.workspaceId))
-      )
-        return;
-      appliedSeq.current = focus.seq;
-      guarded(() => {
-        setDirty(false);
-        setNewFrom(
-          focus.initial
-            ? {
-                initial: focus.initial,
-                note: focus.note,
-                // A form kept in Recent, picked up again (TST-003).
-                draftId: focus.draftId || null,
-              }
-            : null,
-        );
-        setSelectedId(NEW_BOT);
-        setTab("settings");
-        setFormKey((k) => k + 1);
-        setMenuOpen(false);
-        setDetailOpen(true);
-      });
-      if (onFocusApplied) onFocusApplied(focus.seq);
-      return;
-    }
     if (!all.some((b) => b.id === focus.botId)) return;
     appliedSeq.current = focus.seq;
     // A job's "See its checks" (bot-checks CHK-003): the bot selected on
@@ -765,28 +669,6 @@ export const BotsView = ({
     });
   };
 
-  const saveBot = async (definition, opts = {}) => {
-    const bots = api();
-    const saved = await bots.save(definition);
-    // Created: a form kept in Recent for it goes (TST-003).
-    if (selectedId === NEW_BOT && newFrom && newFrom.draftId) {
-      dropBotForm(newFrom.draftId);
-    }
-    setNewFrom(null);
-    if (opts.showOnDashboard && saved && saved.id) {
-      await showOnDashboard("results", saved);
-    }
-    setDirty(false);
-    afterChange();
-    // A new bot: the form closes, back to the team with it selected.
-    if (selectedId === NEW_BOT && saved && saved.id) {
-      setSelectedId(saved.id);
-      setTab("activity");
-      setDetailOpen(false);
-    }
-    return saved;
-  };
-
   const removeFromTeam = async () => {
     const bots = api();
     if (!bots || !selected) return;
@@ -1059,8 +941,7 @@ export const BotsView = ({
       setPanelOpen(true);
     });
   };
-  const diagramSelected =
-    (panelOpen || detailOpen) && selectedId !== NEW_BOT ? selectedId : null;
+  const diagramSelected = panelOpen || detailOpen ? selectedId : null;
   const teamDiagram = (
     <section
       aria-label="Team"
@@ -1170,9 +1051,6 @@ export const BotsView = ({
   // The diagram with the summary / bot detail beside it (wide windows only;
   // narrow windows keep the bot picker).
   const sideBySide = diagramMode && !isNarrow;
-  // Its width is the user's once the view has been measured and has room
-  // for both minimums.
-  const resizable = sideBySide && panelRoom >= PANEL_MIN + DIAGRAM_MIN;
 
   const picker = (
     <div className="flex flex-row items-end gap-2">
@@ -1211,126 +1089,25 @@ export const BotsView = ({
         teamList
       )}
 
-      {/* Diagram: the selected bot's connections panel is in the diagram;
-          its page opens here, beside it. */}
-      {/* An existing bot opens in its window (BotPageModal, DASH-287);
-          beside the list its summary stays, and a new bot's form shows. */}
-      {selectedId === NEW_BOT ||
-      (selectedId && !selected && (detailOpen || !sideBySide)) ||
-      (!sideBySide && selected) ? (
-        <>
-          {resizable ? (
-            // Sits in the gap: the negative margins keep the gap 16px.
-            <div className="flex flex-row" style={{ margin: "0 -12px" }}>
-              <ResizeHandle {...panelHandle} ariaLabel="Resize bot panel" />
-            </div>
-          ) : null}
-          <section
-            aria-label="Selected bot"
-            className={`${
-              resizable
-                ? "flex-shrink-0"
-                : sideBySide
-                  ? "w-1/2 flex-shrink-0"
-                  : "flex-1"
-            } min-w-0 min-h-0 flex flex-col rounded-xl border ${hairline}`}
-            style={resizable ? { width: panelWidth } : undefined}
-          >
-            {selected ? (
-              <BotFlowSummary
-                bot={selected}
-                team={all}
-                nameOf={nameOf}
-                status={team ? team.statusOf(selected.id) : "Idle"}
-                onOpen={(t) => openBot(selected.id, t)}
-                runControls={<BotRunControls bot={selected} />}
-                onOpenChecks={() => setChecksFor(selected.id)}
-              />
-            ) : selectedId && selectedId !== NEW_BOT ? (
-              // Just created: shown once the team has it (not the empty form).
-              <p
-                className={`p-5 text-sm ${muted}`}
-                data-testid="bots-view-loading"
-              >
-                Loading…
-              </p>
-            ) : (
-              // A new bot: the form, to save it first.
-              <>
-                <div className="flex flex-row items-start justify-between gap-4 px-5 pt-4">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-semibold truncate">
-                      {newFrom && !newFrom.draftId
-                        ? "New bot — a copy"
-                        : "New bot"}
-                    </h2>
-                    <div className={`text-sm ${muted}`}>
-                      {`Joins the ${workspace ? workspace.name : "dashboard"} team`}
-                    </div>
-                  </div>
-                  {sideBySide ? (
-                    <ButtonIcon
-                      icon="xmark"
-                      size="sm"
-                      ariaLabel="Close"
-                      onClick={closeDetail}
-                    />
-                  ) : null}
-                </div>
-                <div
-                  role="tablist"
-                  className={`flex flex-row gap-6 px-5 mt-3 border-b ${hairline}`}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="true"
-                    className="py-2.5 text-sm font-medium -mb-px border-b-2 border-indigo-400"
-                  >
-                    New bot
-                  </button>
-                </div>
-                <div className="flex-1 min-h-0 flex flex-col">
-                  <BotDetail
-                    key={`${selectedId || NEW_BOT}-${formKey}`}
-                    bot={null}
-                    isCreating
-                    initial={newFrom ? newFrom.initial : null}
-                    header={
-                      newFrom && newFrom.note ? (
-                        <div className="px-5 pt-3" data-testid="bot-copy-note">
-                          <AlertBanner
-                            variant="info"
-                            size="compact"
-                            message={newFrom.note}
-                          />
-                        </div>
-                      ) : null
-                    }
-                    defaultWorkspaceId={workspace ? workspace.id : null}
-                    providers={providers}
-                    workspaces={workspaces}
-                    getWidgetConfig={getWidgetConfig}
-                    bots={allBots}
-                    onSave={saveBot}
-                    canShowOnDashboard={!!workspace}
-                    // Leaving a new bot's form loses nothing — it's kept
-                    // in Recent (TST-003) — so it never asks to discard.
-                    onLeave={(definition) =>
-                      keepBotForm({
-                        definition,
-                        workspaceId: workspace
-                          ? workspace.id
-                          : definition.workspaceId,
-                        draftId: newFrom ? newFrom.draftId : null,
-                      })
-                    }
-                  />
-                </div>
-              </>
-            )}
-          </section>
-        </>
+      {/* Beside the list (or under the picker), the selected bot's
+          summary; beside the diagram, its connections panel is in the
+          diagram. Its settings open in its window (BotPageModal, DASH-287),
+          a new bot in Add bot (DASH-288). */}
+      {!sideBySide && selected ? (
+        <section
+          aria-label="Selected bot"
+          className={`flex-1 min-w-0 min-h-0 flex flex-col rounded-xl border ${hairline}`}
+        >
+          <BotFlowSummary
+            bot={selected}
+            team={all}
+            nameOf={nameOf}
+            status={team ? team.statusOf(selected.id) : "Idle"}
+            onOpen={(t) => openBot(selected.id, t)}
+            runControls={<BotRunControls bot={selected} />}
+            onOpenChecks={() => setChecksFor(selected.id)}
+          />
+        </section>
       ) : null}
 
       <BotPageModal

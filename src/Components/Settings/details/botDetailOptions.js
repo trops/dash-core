@@ -5,11 +5,6 @@
  */
 
 // Friendly, Title-case provider labels for the dropdown.
-// The Instructions box's floor (about three lines): an auto-growing box
-// measured while its Settings section was closed would otherwise collapse
-// to a sliver (DASH-127 follow-up).
-export const INSTRUCTIONS_MIN_HEIGHT = { minHeight: "4.5rem" };
-
 export const PROVIDER_LABELS = {
   anthropic: "Anthropic",
   openai: "OpenAI",

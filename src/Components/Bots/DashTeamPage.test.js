@@ -34,14 +34,26 @@ jest.mock("../AppPages/DashTeamPanel", () => ({
     </div>
   ),
 }));
+// The form itself is BotDetail's (BotDetail tests); here the page it shows,
+// its status and Save through formRef.
 jest.mock("../Settings/details/BotDetail", () => ({
-  BotDetail: ({ bot, onCancel, onDirtyChange }) => (
-    <div data-testid="bot-detail">
-      form for {bot.name}
-      <button onClick={onCancel}>cancel-form</button>
-      <button onClick={() => onDirtyChange(true)}>make-dirty</button>
-    </div>
-  ),
+  BotDetail: ({ bot, page, onDirtyChange, onStatus, formRef, onSave }) => {
+    if (formRef)
+      formRef.current = { save: () => onSave({ id: bot.id, name: bot.name }) };
+    return (
+      <div data-testid="bot-detail">
+        form for {bot.name} on {page}
+        <button
+          onClick={() => {
+            onDirtyChange(true);
+            onStatus({ changes: 1, canSave: true, saving: false, error: null });
+          }}
+        >
+          make-dirty
+        </button>
+      </div>
+    );
+  },
 }));
 jest.mock("../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
@@ -67,7 +79,7 @@ const ROLES = [
   { id: "t_planner", role: "planner", name: "Planner", summary: "Plans" },
   { id: "t_scout", role: "scout", name: "Scout", summary: "Finds" },
   { id: "t_builder", role: "builder", name: "Builder", summary: "Builds" },
-];
+].map((r) => ({ ...r, system: "dash-team" }));
 
 beforeEach(() => {
   mockTeam = ROLES;
@@ -135,8 +147,19 @@ test("Settings: the four roles in order; one opens its panel, Edit its form", ()
     "panel for Scout",
   );
   fireEvent.click(screen.getByText("Edit"));
-  expect(screen.getByTestId("bot-detail")).toHaveTextContent("form for Scout");
-  fireEvent.click(screen.getByText("cancel-form"));
+  // Its Bot settings pages (DASH-288): the ones a role has.
+  expect(screen.getByTestId("bot-detail")).toHaveTextContent(
+    "form for Scout on soul",
+  );
+  expect(
+    within(screen.getByRole("radiogroup", { name: "Page" }))
+      .getAllByRole("radio")
+      .map((r) => r.textContent),
+  ).toEqual(["SOUL.md", "Skills", "Tools and permissions", "Model"]);
+  fireEvent.click(screen.getByRole("radio", { name: "Model" }));
+  expect(screen.getByTestId("bot-detail")).toHaveTextContent("on model");
+  expect(screen.getByRole("heading", { name: "Model" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Back to Scout" }));
   expect(screen.getByTestId("dash-team-panel")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Back to all roles" }));
   expect(screen.getByTestId("dash-team-roles")).toBeInTheDocument();
@@ -173,7 +196,11 @@ describe("review fixes", () => {
     expect(screen.getByTestId("bot-detail")).toBeInTheDocument();
     // Close: asks; Discard closes and clears the host's flag.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByRole("button", {
+        name: "Discard",
+      }),
+    );
     expect(onClose).toHaveBeenCalled();
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
@@ -238,4 +265,36 @@ test("a role has no Open conversation; the team's Settings keep the Dash team he
   ).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "Settings" })).toBeChecked();
   expect(screen.queryByTestId("dash-team-member-note")).toBeNull();
+});
+
+test("a role's edit: Save saves it through the form and goes back to its panel", async () => {
+  window.mainApi.bots.save = jest.fn().mockResolvedValue({ id: "t_scout" });
+  render(<DashTeamPage initialTab="settings" />);
+  fireEvent.click(
+    screen.getAllByTestId("dash-team-role")[1].querySelector("button"),
+  );
+  fireEvent.click(screen.getByText("Edit"));
+  expect(screen.getByText("Save")).toBeDisabled();
+  expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+    "No unsaved changes",
+  );
+  fireEvent.click(screen.getByText("make-dirty"));
+  expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+    "1 unsaved change",
+  );
+  // Discard drops the edits (the form starts again).
+  fireEvent.click(screen.getByText("Discard"));
+  expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+    "No unsaved changes",
+  );
+  fireEvent.click(screen.getByText("make-dirty"));
+  fireEvent.click(screen.getByText("Save"));
+  await waitFor(() =>
+    expect(screen.getByTestId("dash-team-panel")).toBeInTheDocument(),
+  );
+  expect(window.mainApi.bots.save).toHaveBeenCalledWith({
+    id: "t_scout",
+    name: "Scout",
+  });
+  expect(mockRefresh).toHaveBeenCalled();
 });

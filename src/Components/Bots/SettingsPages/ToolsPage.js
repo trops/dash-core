@@ -6,7 +6,9 @@ import {
   ButtonIcon3,
   Card,
   Checkbox,
+  Field,
   ListRow,
+  OneList,
   SearchInput,
   SegmentedControl,
   StatusBadge,
@@ -22,7 +24,7 @@ import {
   backendProviderOf,
   prettyTool,
 } from "../../Settings/details/botDetailOptions";
-import { ClearAll, Field, OneList, SEARCH, bold } from "./parts";
+import { SEARCH, bold } from "./parts";
 
 // The approval policies, strictest first, as the ask level's options.
 export const ASK_OPTIONS = [
@@ -366,7 +368,7 @@ function Services({ form }) {
                 label: `${botName} uses`,
                 items: used.map((s) => ({ ...s, key: s.serverName })),
                 action: (
-                  <ClearAll
+                  <OneList.ClearAll
                     ariaLabel="Clear all services"
                     onClick={() =>
                       used.forEach((s) => toggleServer(s.serverName))

@@ -23,6 +23,9 @@ export function ModelPicker({
   disabled = false,
   // A compact field's padding (the Bot settings window, DASH-287).
   padding = null,
+  // One line: the chosen model's name only, its description in the open
+  // list (the Bot settings window's 36px field, DASH-288).
+  singleLine = false,
 }) {
   return (
     <SelectInput
@@ -33,6 +36,7 @@ export function ModelPicker({
       className={className}
       disabled={disabled}
       padding={padding}
+      singleLine={singleLine}
       options={modelOptions(models, {
         value: value || "",
         first,

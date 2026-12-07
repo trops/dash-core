@@ -6,6 +6,7 @@ import {
   ButtonIcon3,
   ChatAvatar,
   ConfirmationModal,
+  PageHead,
   SearchInput,
   SettingsModal,
   Sidebar,
@@ -17,7 +18,7 @@ import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { AuditLogView } from "../AppPages/AuditLogView";
-import { approvalText } from "../AppPages/botSummary";
+import { approvalText, avatarFamily } from "../AppPages/botSummary";
 import { ApprovalPreview } from "./ApprovalPreview";
 import { BotRunHistory } from "./BotRunHistory";
 import { BotSpending } from "./BotSpending";
@@ -26,7 +27,6 @@ import { OverflowMenu } from "../AppPages/ManageLayout";
 import { botStatus } from "./botConversation";
 import { useBotContacts } from "./useBotContacts";
 import { BotRunButtons, useBotRun } from "./BotRunControls";
-import { PageHead } from "./SettingsPages/parts";
 import { UsedInPage } from "./SettingsPages/UsedInPage";
 import {
   WATCH_PAGES,
@@ -362,7 +362,11 @@ export const BotPage = ({
         <SettingsModal.Title
           padding="px-5 py-4"
           closeIconSize="h-[13px] w-[13px]"
-          avatar={<ChatAvatar size="lg">{initialsOf(bot.name)}</ChatAvatar>}
+          avatar={
+            <ChatAvatar size="lg" color={avatarFamily(bot)}>
+              {initialsOf(bot.name)}
+            </ChatAvatar>
+          }
           title={bot.name || "Untitled bot"}
           status={<span data-testid="bot-page-status">{statusLine}</span>}
           actions={
@@ -498,7 +502,13 @@ export const BotPage = ({
                   <ApprovalPreview request={a.request} />
                 </div>
               ))}
-              <PageHead key={shown} title={title} what={what} when={when} />
+              <PageHead
+                key={shown}
+                title={title}
+                what={what}
+                when={when}
+                testId="bot-page-head"
+              />
               {WATCH_PAGES.includes(shown) ? (
                 <div
                   className={`${t.text} ${shown === "log" ? "flex flex-col flex-1 min-h-0" : ""}`}

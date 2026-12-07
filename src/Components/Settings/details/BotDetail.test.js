@@ -8,7 +8,17 @@ import {
   act,
   within,
 } from "@testing-library/react";
-import { BotDetail } from "./BotDetail";
+import { BotDetail } from "./BotDetail.harness";
+
+// Model source and Engine sit behind the Model page's More.
+const openMore = () => {
+  const more = screen.queryByText(/^More: model source/);
+  if (more) fireEvent.click(more);
+};
+const modelSource = () => {
+  openMore();
+  return screen.getByLabelText("Model source");
+};
 
 describe("BotDetail (create)", () => {
   it("keeps Create disabled until name + instructions are filled", () => {
@@ -25,9 +35,12 @@ describe("BotDetail (create)", () => {
       target: { value: "PR Digest" },
     });
     expect(screen.getByText("Create")).toBeDisabled(); // instructions still empty
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Summarize PRs" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Summarize PRs" },
+      },
+    );
     expect(screen.getByText("Create")).not.toBeDisabled();
   });
 
@@ -43,20 +56,23 @@ describe("BotDetail (create)", () => {
         onSave={onSave}
       />,
     );
-    expect(screen.getByLabelText("Model source")).toHaveValue("default");
+    expect(modelSource()).toHaveValue("default");
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].provider).toBeNull();
   });
 
   it("offers Claude Code (CLI) as a provider option", () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(screen.getByLabelText("Model source")).toHaveValue("default");
+    expect(modelSource()).toHaveValue("default");
     expect(
       screen.getByRole("option", { name: "Claude Code (CLI) — no API key" }),
     ).toBeInTheDocument();
@@ -65,7 +81,7 @@ describe("BotDetail (create)", () => {
   it("does not label the AI dropdown 'Provider' (that word means Dash MCP providers)", () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
     expect(screen.queryByLabelText("Provider")).toBeNull();
-    expect(screen.getByText("AI model")).toBeInTheDocument();
+    expect(modelSource()).toBeInTheDocument();
   });
 
   it("builds a definition with a schedule from the friendly dropdowns", () => {
@@ -81,9 +97,12 @@ describe("BotDetail (create)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "PR Digest" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Summarize PRs" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Summarize PRs" },
+      },
+    );
     // Schedule: Every weekday at 07:00 → "0 7 * * 1-5"
     fireEvent.change(screen.getByLabelText("Runs"), {
       target: { value: "weekday" },
@@ -116,9 +135,12 @@ describe("BotDetail (create)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].schedules).toEqual([]);
   });
@@ -129,9 +151,13 @@ describe("BotDetail (create)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
+    openMore();
     fireEvent.change(screen.getByLabelText("Engine"), {
       target: { value: "claude-agent" },
     });
@@ -145,9 +171,12 @@ describe("BotDetail (create)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].engine).toBeNull();
   });
@@ -177,9 +206,12 @@ describe("BotDetail — event picker", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
   };
 
   it("has no free-text event input", () => {
@@ -299,12 +331,16 @@ describe("BotDetail — event picker", () => {
     expect(screen.getByText("pr.opened")).toBeInTheDocument();
     // Mark the form changed (Save is disabled until it is); saved
     // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: {
-        value:
-          screen.getByPlaceholderText("What should this bot do?").value + " ",
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: {
+          value:
+            screen.getByPlaceholderText("Who this bot is and how it works.")
+              .value + " ",
+        },
       },
-    });
+    );
     fireEvent.click(screen.getByText("Save"));
     expect(onSave.mock.calls[0][0].subscriptions).toEqual([
       { eventType: "pr.opened" },
@@ -371,55 +407,36 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Inbox triage" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Summarize unread mail" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Summarize unread mail" },
+      },
+    );
   };
 
   it("lists every configured MCP provider — including ones not running", async () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(await screen.findByLabelText("Gmail")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Use Gmail")).toBeInTheDocument();
     // Not running, but configured → still offered.
-    expect(screen.getByLabelText("Notion")).toBeInTheDocument();
+    expect(screen.getByLabelText("Use Notion")).toBeInTheDocument();
     expect(listToolSources).toHaveBeenCalled();
   });
 
   it("shows running status / tool count for each provider", async () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    await screen.findByLabelText("Gmail");
+    await screen.findByLabelText("Use Gmail");
     expect(screen.getByText(/17 tools/)).toBeInTheDocument();
     expect(screen.getByText(/starts when the bot runs/i)).toBeInTheDocument();
-  });
-
-  it("tags each provider with its kind; no filters for a short list", async () => {
-    render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    await screen.findByLabelText("Gmail");
-    const tags = screen
-      .getAllByTestId("status-badge")
-      .filter((b) => b.textContent === "MCP");
-    expect(tags).toHaveLength(2);
-    expect(screen.queryByPlaceholderText("Search providers…")).toBeNull();
-    expect(screen.queryByLabelText("Picked only")).toBeNull();
   });
 
   it("saves the selected providers as mcpServers", async () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     fillRequired();
-    fireEvent.click(await screen.findByLabelText("Notion"));
+    fireEvent.click(await screen.findByLabelText("Use Notion"));
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].mcpServers).toEqual(["notion"]);
-  });
-
-  it("puts the AI model before Providers: it decides which it can use", async () => {
-    render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    await screen.findByLabelText("Gmail");
-    const providersHeading = screen.getByText("Providers");
-    const aiHeading = screen.getByText("AI model");
-    expect(
-      aiHeading.compareDocumentPosition(providersHeading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
   });
 
   it("checking a provider expands its declared tools, all allowed by default", async () => {
@@ -428,7 +445,8 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     fillRequired();
     // Tools stay hidden until the provider is selected.
     expect(screen.queryByLabelText("Search emails")).toBeNull();
-    fireEvent.click(await screen.findByLabelText("Gmail"));
+    fireEvent.click(await screen.findByLabelText("Use Gmail"));
+    fireEvent.click(screen.getByLabelText("Show Gmail tools"));
     expect(screen.getByLabelText("Search emails")).toBeChecked();
     expect(screen.getByLabelText("Read email")).toBeChecked();
     expect(screen.getByLabelText("Send email")).toBeChecked();
@@ -443,7 +461,8 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     fillRequired();
-    fireEvent.click(await screen.findByLabelText("Gmail"));
+    fireEvent.click(await screen.findByLabelText("Use Gmail"));
+    fireEvent.click(screen.getByLabelText("Show Gmail tools"));
     fireEvent.click(screen.getByLabelText("Send email"));
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].toolSelections).toEqual({
@@ -453,7 +472,8 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
 
   it("a provider with no declared tool limit says it allows every tool", async () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    fireEvent.click(await screen.findByLabelText("Notion"));
+    fireEvent.click(await screen.findByLabelText("Use Notion"));
+    fireEvent.click(screen.getByLabelText("Show Notion tools"));
     expect(
       screen.getByText(/All tools this provider offers/i),
     ).toBeInTheDocument();
@@ -474,7 +494,8 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
         onSave={jest.fn()}
       />,
     );
-    expect(await screen.findByLabelText("Read email")).toBeChecked();
+    fireEvent.click(await screen.findByLabelText("Show Gmail tools"));
+    expect(screen.getByLabelText("Read email")).toBeChecked();
     expect(screen.getByLabelText("Search emails")).not.toBeChecked();
   });
 
@@ -582,7 +603,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     it("a new (unsaved) bot doesn't look up remembered approvals", async () => {
       window.mainApi.bots.listAlwaysAllowed = jest.fn().mockResolvedValue([]);
       render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-      await screen.findByLabelText("Gmail");
+      await screen.findByLabelText("Use Gmail");
       expect(window.mainApi.bots.listAlwaysAllowed).not.toHaveBeenCalled();
     });
   });
@@ -599,28 +620,23 @@ describe("BotDetail (edit)", () => {
     schedules: [],
   };
 
-  it("shows Save + Delete and preserves id + attached servers", () => {
+  it("preserves id + attached servers", () => {
     const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={bot}
-        providers={{}}
-        onSave={onSave}
-        onDelete={jest.fn()}
-      />,
-    );
-    expect(screen.getByText("Save")).toBeInTheDocument();
-    expect(screen.getByText("Delete")).toBeInTheDocument();
+    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
     // An attached-but-not-connected server still renders, checked, and is kept.
-    expect(screen.getByLabelText("GitHub")).toBeChecked();
+    expect(screen.getByLabelText("Use GitHub")).toBeChecked();
     // Mark the form changed (Save is disabled until it is); saved
     // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: {
-        value:
-          screen.getByPlaceholderText("What should this bot do?").value + " ",
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: {
+          value:
+            screen.getByPlaceholderText("Who this bot is and how it works.")
+              .value + " ",
+        },
       },
-    });
+    );
     fireEvent.click(screen.getByText("Save"));
     const def = onSave.mock.calls[0][0];
     expect(def.id).toBe("bot_1");
@@ -637,7 +653,6 @@ describe("BotDetail (edit)", () => {
         }}
         providers={{}}
         onSave={onSave}
-        onDelete={jest.fn()}
       />,
     );
     expect(screen.getByLabelText("Runs")).toHaveValue("weekday");
@@ -651,7 +666,6 @@ describe("BotDetail (edit)", () => {
         bot={{ ...bot, schedules: [{ cron: "*/5 * * * *", prompt: "" }] }}
         providers={{}}
         onSave={onSave}
-        onDelete={jest.fn()}
       />,
     );
     expect(screen.getByPlaceholderText("Cron, e.g. 0 7 * * 1-5")).toHaveValue(
@@ -659,12 +673,16 @@ describe("BotDetail (edit)", () => {
     );
     // Mark the form changed (Save is disabled until it is); saved
     // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: {
-        value:
-          screen.getByPlaceholderText("What should this bot do?").value + " ",
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: {
+          value:
+            screen.getByPlaceholderText("Who this bot is and how it works.")
+              .value + " ",
+        },
       },
-    });
+    );
     fireEvent.click(screen.getByText("Save"));
     expect(onSave.mock.calls[0][0].schedules).toEqual([
       { cron: "*/5 * * * *", prompt: "" },
@@ -689,12 +707,14 @@ describe("BotDetail (edit)", () => {
         bot={{ ...bot, subscriptions: [] }}
         providers={{}}
         onSave={onSave}
-        onDelete={jest.fn()}
       />,
     );
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "do it better" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "do it better" },
+      },
+    );
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const saved = onSave.mock.calls[0][0];
@@ -716,10 +736,9 @@ describe("BotDetail (edit)", () => {
         }}
         providers={{}}
         onSave={jest.fn()}
-        onDelete={jest.fn()}
       />,
     );
-    expect(screen.getByTestId("trigger-note")).toHaveTextContent(
+    expect(screen.getByTestId("trigger-action")).toHaveTextContent(
       "Then: Summarise it.",
     );
   });
@@ -731,27 +750,12 @@ describe("BotDetail (edit)", () => {
         bot={{ ...bot, subscriptions: [{ eventType: "pr.opened" }] }}
         providers={{}}
         onSave={onSave}
-        onDelete={jest.fn()}
       />,
     );
     expect(screen.getByText("pr.opened")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Remove pr.opened"));
     fireEvent.click(screen.getByText("Save"));
     expect(onSave.mock.calls[0][0].subscriptions).toEqual([]);
-  });
-
-  it("Delete triggers onDelete", () => {
-    const onDelete = jest.fn();
-    render(
-      <BotDetail
-        bot={bot}
-        providers={{}}
-        onSave={jest.fn()}
-        onDelete={onDelete}
-      />,
-    );
-    fireEvent.click(screen.getByText("Delete"));
-    expect(onDelete).toHaveBeenCalled();
   });
 });
 
@@ -780,9 +784,12 @@ describe("BotDetail — bot events in the picker", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Notifier" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Notify me" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Notify me" },
+      },
+    );
   };
 
   it("picks another bot's event from Runs when… and saves it", async () => {
@@ -882,9 +889,12 @@ describe("BotDetail — Team", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "X" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Y" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Y" },
+      },
+    );
   };
 
   it("offers Unassigned + every dashboard; a new bot defaults to Unassigned", () => {
@@ -1056,7 +1066,7 @@ describe("BotDetail (a bot with no AI model of its own)", () => {
         onSave={jest.fn()}
       />,
     );
-    const select = screen.getByLabelText("Model source");
+    const select = modelSource();
     expect(select).toHaveValue("default");
     expect(
       screen.getByRole("option", {
@@ -1074,7 +1084,7 @@ describe("BotDetail (a bot with no AI model of its own)", () => {
         onSave={onSave}
       />,
     );
-    expect(screen.getByLabelText("Model source")).toHaveValue("default");
+    expect(modelSource()).toHaveValue("default");
     expect(
       screen.getByRole("option", {
         name: "Default — Claude Code (CLI) (from Settings › AI)",
@@ -1085,12 +1095,16 @@ describe("BotDetail (a bot with no AI model of its own)", () => {
     ).not.toBeInTheDocument();
     // Mark the form changed (Save is disabled until it is); saved
     // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: {
-        value:
-          screen.getByPlaceholderText("What should this bot do?").value + " ",
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: {
+          value:
+            screen.getByPlaceholderText("Who this bot is and how it works.")
+              .value + " ",
+        },
       },
-    });
+    );
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].provider).toBeNull();
@@ -1105,7 +1119,7 @@ describe("BotDetail (a bot with no AI model of its own)", () => {
         onSave={onSave}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Model source"), {
+    fireEvent.change(modelSource(), {
       target: { value: "claude-code" },
     });
     fireEvent.click(screen.getByText("Save"));
@@ -1129,12 +1143,16 @@ describe("BotDetail (approval policy)", () => {
         onSave={onSave}
       />,
     );
-    const select = screen.getByLabelText("Approval policy");
-    expect(select).toHaveValue("ask");
+    const policy = screen.getByRole("radiogroup", { name: "Approval policy" });
+    expect(
+      within(policy).getByRole("radio", { name: "Ask before writes" }),
+    ).toHaveAttribute("aria-checked", "true");
     expect(
       screen.getByText(/read-only tools run without asking/i),
     ).toBeInTheDocument();
-    fireEvent.change(select, { target: { value: "ask-every" } });
+    fireEvent.click(
+      within(policy).getByRole("radio", { name: "Ask me every time" }),
+    );
     expect(
       screen.getByText(/asks before every tool, reads included/i),
     ).toBeInTheDocument();
@@ -1151,9 +1169,12 @@ describe("BotDetail (save feedback)", () => {
     provider: "claude-code",
   };
   const edit = () =>
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Read today's calendar." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Read today's calendar." },
+      },
+    );
 
   it("keeps Save disabled until something changes", () => {
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
@@ -1200,100 +1221,6 @@ describe("BotDetail (save feedback)", () => {
   });
 });
 
-describe("BotDetail (show results on the dashboard, TEAM-012)", () => {
-  const fill = () => {
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Inbox" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Scan mail" },
-    });
-  };
-
-  it("offers 'Show results on this dashboard', ticked, when creating on a dashboard", () => {
-    const onSave = jest.fn().mockResolvedValue({ id: "bot_new" });
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        onSave={onSave}
-        canShowOnDashboard
-      />,
-    );
-    const box = screen.getByRole("checkbox", {
-      name: "Show results on this dashboard",
-    });
-    expect(box).toBeChecked();
-    fill();
-    fireEvent.click(screen.getByText("Create"));
-    expect(onSave.mock.calls[0][1]).toEqual({ showOnDashboard: true });
-    expect(onSave.mock.calls[0][0].showOnDashboard).toBeUndefined();
-  });
-
-  it("passes the choice when unticked", () => {
-    const onSave = jest.fn().mockResolvedValue({ id: "bot_new" });
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        onSave={onSave}
-        canShowOnDashboard
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Show results on this dashboard" }),
-    );
-    fill();
-    fireEvent.click(screen.getByText("Create"));
-    expect(onSave.mock.calls[0][1]).toEqual({ showOnDashboard: false });
-  });
-
-  it("isn't offered outside a dashboard, or when editing", () => {
-    const { unmount } = render(
-      <BotDetail isCreating providers={{}} onSave={jest.fn()} />,
-    );
-    expect(screen.queryByText("Show results on this dashboard")).toBeNull();
-    unmount();
-    render(
-      <BotDetail
-        bot={{ id: "b1", name: "X", instructions: "Y" }}
-        providers={{}}
-        onSave={jest.fn()}
-        canShowOnDashboard
-      />,
-    );
-    expect(screen.queryByText("Show results on this dashboard")).toBeNull();
-  });
-});
-
-describe("BotDetail — Instructions grows to fit", () => {
-  it("asks the TextArea to grow instead of scrolling inside the form", () => {
-    render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(
-      screen.getByPlaceholderText("What should this bot do?"),
-    ).toHaveAttribute("data-autogrow", "true");
-  });
-});
-
-describe("BotDetail — header scrolls with the form", () => {
-  it("renders the header inside the scroll area, above Name", () => {
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        onSave={jest.fn()}
-        header={<div data-testid="draft-header">Drafted by your team lead</div>}
-      />,
-    );
-    const header = screen.getByTestId("draft-header");
-    const scroller = header.closest(".overflow-y-auto");
-    expect(scroller).not.toBeNull();
-    expect(scroller).toContainElement(
-      screen.getByPlaceholderText("e.g. PR Digest"),
-    );
-  });
-});
-
 describe("BotDetail — Results (team-dashboards TD-001)", () => {
   const bot = {
     id: "bot_r",
@@ -1313,15 +1240,13 @@ describe("BotDetail — Results (team-dashboards TD-001)", () => {
   };
   const renderEdit = (b = bot) => {
     const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail bot={b} providers={{}} onSave={onSave} onDelete={jest.fn()} />,
-    );
+    render(<BotDetail bot={b} providers={{}} onSave={onSave} />);
     return onSave;
   };
 
   it("explains results when the bot has none", () => {
     renderEdit({ ...bot, publishes: [] });
-    expect(screen.getByText("Results")).toBeInTheDocument();
+    expect(screen.getByText("Results it reports")).toBeInTheDocument();
     expect(
       screen.getByText(/doesn.t report any results yet/),
     ).toBeInTheDocument();
@@ -1391,7 +1316,7 @@ describe("BotDetail — Results (team-dashboards TD-001)", () => {
 });
 
 describe("BotDetail — Dash team role (CRE-011)", () => {
-  it("has no Team, Schedule or events, and no Delete without onDelete", () => {
+  it("has no Team, Schedule or events", () => {
     render(
       <BotDetail
         bot={{
@@ -1411,8 +1336,7 @@ describe("BotDetail — Dash team role (CRE-011)", () => {
     expect(screen.getByDisplayValue("Scout")).toBeInTheDocument();
     expect(screen.queryByLabelText("Team")).toBeNull();
     expect(screen.queryByText("Schedule")).toBeNull();
-    expect(screen.queryByText("Run on events")).toBeNull();
-    expect(screen.queryByText("Delete")).toBeNull();
+    expect(screen.queryByText("Runs on events")).toBeNull();
   });
 });
 
@@ -1428,7 +1352,7 @@ describe("BotDetail — While paused (US-011 AC8)", () => {
   it("shows for a bot with triggers, defaults to running them later, and saves", () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail bot={withTrigger} providers={{}} onSave={onSave} />);
-    const select = screen.getByLabelText("While paused");
+    const select = screen.getByLabelText("While it's paused");
     expect(select).toHaveValue("queue");
     fireEvent.change(select, { target: { value: "drop" } });
     fireEvent.click(screen.getByText("Save"));
@@ -1484,14 +1408,18 @@ describe("BotDetail — Settings › AI defaults", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Weekend Weather" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Post the weekend forecast." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Post the weekend forecast." },
+      },
+    );
   };
 
   it("a new bot starts on the defaults and says where they come from", async () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
+    openMore();
     expect(
       await screen.findByRole("option", {
         name: "Default — Anthropic API key (from Settings › AI)",
@@ -1507,11 +1435,10 @@ describe("BotDetail — Settings › AI defaults", () => {
         name: "Default · Brief (from Settings › AI)",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Steps")).toHaveAttribute(
-      "placeholder",
-      "Default · 25",
-    );
-    expect(screen.getByLabelText("Cost per run (API key)")).toHaveAttribute(
+    // Max turns starts on Settings › AI's 25.
+    expect(screen.getByTestId("stepper-value")).toHaveTextContent("25");
+    expect(screen.getByText("Dash default")).toBeInTheDocument();
+    expect(screen.getByLabelText("Cost per run")).toHaveAttribute(
       "placeholder",
       "Default · $1",
     );
@@ -1531,13 +1458,15 @@ describe("BotDetail — Settings › AI defaults", () => {
       name: "Default · Brief (from Settings › AI)",
     });
     fill();
-    fireEvent.change(screen.getByLabelText("Style"), {
+    fireEvent.change(screen.getByLabelText("How much it thinks"), {
       target: { value: "thorough" },
     });
-    fireEvent.change(screen.getByLabelText("Steps"), {
-      target: { value: "60" },
-    });
-    fireEvent.change(screen.getByLabelText("Cost per run (API key)"), {
+    // 25 → 60 in steps of 5.
+    for (let i = 0; i < 7; i++)
+      fireEvent.click(screen.getByLabelText("More turns"));
+    expect(screen.getByTestId("stepper-value")).toHaveTextContent("60");
+    openMore();
+    fireEvent.change(screen.getByLabelText("Cost per run"), {
       target: { value: "$2.50" },
     });
     // Not a whole number: ignored, so the default stays.
@@ -1599,12 +1528,8 @@ describe("BotDetail — Claude connectors", () => {
   it("shows as a Claude connector, with no warning on the subscription", async () => {
     withBackend("subscription");
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
-    expect(await screen.findByText("Connected · 9 tools")).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByTestId("status-badge")
-        .some((b) => b.textContent === "Claude connector"),
-    ).toBe(true);
+    expect(await screen.findByLabelText("Use Google Calendar")).toBeChecked();
+    expect(screen.getByText(/· Claude connector/)).toBeInTheDocument();
     expect(
       screen.queryByText(
         /only works when this bot runs on your Claude subscription/,
@@ -1642,7 +1567,7 @@ describe("BotDetail — Claude connectors", () => {
     expect(
       await screen.findByText("Needs your Claude subscription"),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Google Calendar")).toBeDisabled();
+    expect(screen.getByLabelText("Use Google Calendar")).toBeDisabled();
     unmount();
     withBackend("subscription");
     render(
@@ -1653,134 +1578,10 @@ describe("BotDetail — Claude connectors", () => {
       />,
     );
     expect(await screen.findByText("Connected · 9 tools")).toBeInTheDocument();
-    expect(screen.getByLabelText("Google Calendar")).not.toBeDisabled();
+    expect(screen.getByLabelText("Use Google Calendar")).not.toBeDisabled();
   });
 });
 
-describe("BotDetail — Providers search and filters (many providers)", () => {
-  const mcp = (name) => ({
-    name,
-    type: name,
-    running: false,
-    toolCount: null,
-    declared: false,
-    tools: null,
-  });
-  const cc = (name) => ({
-    name,
-    type: "claude-connector",
-    connector: true,
-    server: "claude.ai " + name,
-    status: "connected",
-    running: true,
-    toolCount: 3,
-    declared: true,
-    tools: ["a", "b", "c"],
-  });
-  const sources = [
-    mcp("algolia"),
-    mcp("filesystem"),
-    mcp("github"),
-    mcp("notion"),
-    cc("Gmail"),
-    cc("Google Calendar"),
-    cc("Google Drive"),
-  ];
-  beforeEach(() => {
-    window.mainApi = {
-      bots: { listToolSources: jest.fn().mockResolvedValue(sources) },
-    };
-  });
-  afterEach(() => {
-    delete window.mainApi;
-  });
-  const shown = () =>
-    screen
-      .queryAllByRole("checkbox")
-      .map((c) => c.closest("label").textContent)
-      .filter((t) => t !== "Picked only");
-  const renderIt = (props = {}) =>
-    render(
-      <BotDetail isCreating providers={{}} onSave={jest.fn()} {...props} />,
-    );
-
-  it("shows search, the kind switch with counts and Picked only", async () => {
-    renderIt();
-    await screen.findByLabelText("Algolia");
-    expect(
-      screen.getByPlaceholderText("Search providers…"),
-    ).toBeInTheDocument();
-    const kinds = screen.getByRole("radiogroup", { name: "Kind" });
-    expect(
-      Array.from(kinds.querySelectorAll("button")).map((b) => b.textContent),
-    ).toEqual(["All 7", "MCP 4", "Claude connectors 3"]);
-    expect(screen.getByLabelText("Picked only")).toBeInTheDocument();
-    expect(screen.getByText("0 picked · showing 7 of 7")).toBeInTheDocument();
-  });
-
-  it("the kind switch shows only that kind", async () => {
-    renderIt();
-    await screen.findByLabelText("Algolia");
-    fireEvent.click(screen.getByText("Claude connectors 3"));
-    expect(shown()).toEqual(["Gmail", "Google Calendar", "Google Drive"]);
-  });
-
-  it("search narrows the list", async () => {
-    renderIt();
-    await screen.findByLabelText("Algolia");
-    fireEvent.change(screen.getByPlaceholderText("Search providers…"), {
-      target: { value: "goo" },
-    });
-    expect(shown()).toEqual(["Google Calendar", "Google Drive"]);
-  });
-
-  it("Picked only shows what the bot uses; hidden picked ones stay on and Show all clears", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    renderIt({ onSave });
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Brief" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Morning brief" },
-    });
-    fireEvent.click(await screen.findByLabelText("Filesystem"));
-    fireEvent.click(screen.getByLabelText("Picked only"));
-    expect(shown()).toEqual(["Filesystem"]);
-    fireEvent.click(screen.getByLabelText("Picked only"));
-    fireEvent.click(screen.getByText("Claude connectors 3"));
-    expect(
-      screen.getByText("1 picked provider is hidden by the filter — still on"),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Create"));
-    expect(onSave.mock.calls[0][0].mcpServers).toEqual(["filesystem"]);
-    fireEvent.click(screen.getByText("Show all"));
-    expect(shown()).toHaveLength(7);
-  });
-
-  it("unticking under Picked only leaves the provider there to tick again", async () => {
-    renderIt();
-    fireEvent.click(await screen.findByLabelText("Filesystem"));
-    fireEvent.click(screen.getByLabelText("Picked only"));
-    fireEvent.click(screen.getByLabelText("Filesystem"));
-    expect(shown()).toEqual(["Filesystem"]);
-    expect(screen.getByLabelText("Filesystem")).not.toBeChecked();
-  });
-
-  it("nothing matches: one line and Clear filters", async () => {
-    renderIt();
-    await screen.findByLabelText("Algolia");
-    fireEvent.change(screen.getByPlaceholderText("Search providers…"), {
-      target: { value: "jira" },
-    });
-    expect(
-      screen.getByText("No providers match these filters."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Clear filters"));
-    expect(shown()).toHaveLength(7);
-  });
-});
-
-// Copy one of your bots (making a bot in Create): the form starts filled in.
 describe("BotDetail — a copy of another bot", () => {
   const initial = {
     name: "Morning Inbox (Life HQ)",
@@ -1806,9 +1607,9 @@ describe("BotDetail — a copy of another bot", () => {
     expect(screen.getByPlaceholderText("e.g. PR Digest")).toHaveValue(
       "Morning Inbox (Life HQ)",
     );
-    expect(screen.getByPlaceholderText("What should this bot do?")).toHaveValue(
-      "List what needs a reply.",
-    );
+    expect(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+    ).toHaveValue("List what needs a reply.");
     fireEvent.click(screen.getByText("Create"));
     const saved = onSave.mock.calls[0][0];
     expect(saved.id).toBeUndefined();
@@ -1851,9 +1652,12 @@ describe("BotDetail — Test", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Deal Finder" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Find three deals. Answer with JSON." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Find three deals. Answer with JSON." },
+      },
+    );
   };
 
   it("tests the unsaved form, shows what came back, and Create keeps the sample", async () => {
@@ -1861,7 +1665,7 @@ describe("BotDetail — Test", () => {
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     expect(screen.getByText("Test")).toBeDisabled();
     fill();
-    fireEvent.change(screen.getByPlaceholderText("What to ask it"), {
+    fireEvent.change(screen.getByPlaceholderText(/What to ask it/), {
       target: { value: "Only knives" },
     });
     fireEvent.click(screen.getByText("Test"));
@@ -1904,9 +1708,7 @@ describe("BotDetail — Test", () => {
     });
     expect(screen.getByText("Didn't finish")).toBeInTheDocument();
     expect(screen.getByText("Create")).toBeDisabled();
-    fireEvent.click(
-      within(screen.getByTestId("bot-detail-footer")).getByText("Test again"),
-    );
+    fireEvent.click(screen.getAllByText("Test again")[0]);
     await act(async () => {
       resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
     });
@@ -1931,9 +1733,12 @@ describe("BotDetail — Test", () => {
     };
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
     expect(screen.queryByTestId("bot-test-note")).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Find five deals." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Find five deals." },
+      },
+    );
     expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
       "Changed since its last test.",
     );
@@ -1955,9 +1760,12 @@ describe("BotDetail — Test", () => {
       workspaceId: null,
     };
     render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Find five deals." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Find five deals." },
+      },
+    );
     fireEvent.click(screen.getByText("Test"));
     const [definition] = window.mainApi.bots.test.mock.calls[0];
     expect(definition).toMatchObject({
@@ -2085,17 +1893,22 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "PR Bot" },
     });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Open the PR." },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Open the PR." },
+      },
+    );
   };
 
   it("left alone, the bot keeps its team's default (nothing saved)", () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
-    expect(screen.getByTestId("bot-strict")).toHaveTextContent(
-      "Strict: only what's listed",
-    );
+    expect(
+      within(screen.getByTestId("bot-strict")).getByRole("switch", {
+        name: "Strict: only what's listed",
+      }),
+    ).toBeInTheDocument();
     fill();
     fireEvent.click(screen.getByText("Create"));
     expect(onSave.mock.calls[0][0].strict).toBeUndefined();

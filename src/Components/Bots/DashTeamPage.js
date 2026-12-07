@@ -1,9 +1,11 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   Button,
+  Button2,
   ButtonIcon3,
   ConfirmationModal,
   ListRow,
+  PageHead,
   PanelHeader,
   SegmentedControl,
   StatusBadge,
@@ -21,6 +23,12 @@ import { DASH_TEAM_CONTACT } from "./dashTeamContact";
 import { DashTeamApprovals } from "./DashTeamApprovals";
 import { BotRunHistory } from "./BotRunHistory";
 import { McpRoutingLog } from "./McpTasksPanel";
+import {
+  changesText,
+  pageContext,
+  pageGroups,
+  pageText,
+} from "./SettingsPages/pages";
 
 // Managing only (lead-workspace releases 5, 6b): the role's runs and the
 // team's settings; the team is talked to in the Dash Lead's conversations.
@@ -61,6 +69,100 @@ export function roleLine(bot, lastRun, now = Date.now()) {
     .join(" · ");
 }
 
+const NO_FORM = { changes: 0, canSave: false, saving: false, error: null };
+
+/**
+ * A role's edit (DASH-288): its Bot settings pages (SOUL.md, Skills, Tools
+ * and permissions, Model: the ones a Dash team role has), one form across
+ * them, with its unsaved changes, Discard and Save under the page.
+ */
+const RoleForm = ({
+  role,
+  all,
+  workspaces,
+  setDirty,
+  guard,
+  onDone,
+  providers,
+}) => {
+  const { muted } = useConfigTokens();
+  const pages = pageGroups(pageContext(role))
+    .filter((g) => g.label === "The bot")
+    .flatMap((g) => g.items);
+  const [page, setPage] = useState(pages[0] ? pages[0].key : "soul");
+  const [form, setForm] = useState(NO_FORM);
+  const [formKey, setFormKey] = useState(0);
+  const formRef = useRef(null);
+  const [title, what, when] = pageText(page, role.name);
+  const discard = () => {
+    setForm(NO_FORM);
+    setDirty(false);
+    setFormKey((k) => k + 1);
+  };
+  return (
+    <div className="flex flex-col flex-1 min-h-0">
+      <div className="flex flex-col flex-1 min-h-0 px-5 pb-4 gap-3 overflow-y-auto">
+        <PanelHeader
+          title="Edit"
+          onBack={() => guard(onDone)}
+          backLabel={`Back to ${role.name}`}
+        />
+        <div>
+          <SegmentedControl
+            ariaLabel="Page"
+            value={page}
+            onChange={setPage}
+            options={pages.map((p) => ({ value: p.key, label: p.label }))}
+          />
+        </div>
+        <PageHead key={page} title={title} what={what} when={when} />
+        <BotDetail
+          key={`${role.id}-${formKey}`}
+          bot={role}
+          page={page}
+          formRef={formRef}
+          onStatus={setForm}
+          providers={providers}
+          workspaces={workspaces}
+          getWidgetConfig={getWidgetConfig}
+          bots={all.bots}
+          onDirtyChange={setDirty}
+          onSave={async (definition) => {
+            const b = botsApi();
+            const saved = b && b.save ? await b.save(definition) : null;
+            await all.refresh();
+            onDone();
+            return saved;
+          }}
+        />
+      </div>
+      <div
+        className="flex-shrink-0 flex flex-row items-center justify-end gap-2 px-5 py-3"
+        data-testid="dash-team-role-footer"
+      >
+        {form.error ? (
+          <span className="flex-1 text-sm" role="alert">
+            {form.error}
+          </span>
+        ) : null}
+        <span className={`text-sm ${muted}`} data-testid="bot-page-changes">
+          {changesText(form.changes)}
+        </span>
+        <Button2
+          title="Discard"
+          disabled={!form.changes || form.saving}
+          onClick={discard}
+        />
+        <Button
+          title={form.saving ? "Saving…" : "Save"}
+          disabled={!form.canSave}
+          onClick={() => formRef.current && formRef.current.save()}
+        />
+      </div>
+    </div>
+  );
+};
+
 const Settings = ({ all, workspaces, setDirty, guard }) => {
   const { muted } = useConfigTokens();
   const appContext = useContext(AppContext) || {};
@@ -76,32 +178,17 @@ const Settings = ({ all, workspaces, setDirty, guard }) => {
   };
 
   if (role && editing) {
-    // BotDetail names the bot; the header is only the way back.
     return (
-      <div className="flex flex-col flex-1 min-h-0 px-5 pb-4 gap-2">
-        <PanelHeader
-          title="Edit"
-          onBack={() => guard(stopEditing)}
-          backLabel={`Back to ${role.name}`}
-        />
-        <BotDetail
-          key={role.id}
-          bot={role}
-          providers={appContext.providers || {}}
-          workspaces={workspaces}
-          getWidgetConfig={getWidgetConfig}
-          bots={all.bots}
-          onDirtyChange={setDirty}
-          onSave={async (definition) => {
-            const b = botsApi();
-            const saved = b && b.save ? await b.save(definition) : null;
-            await all.refresh();
-            stopEditing();
-            return saved;
-          }}
-          onCancel={stopEditing}
-        />
-      </div>
+      <RoleForm
+        key={role.id}
+        role={role}
+        all={all}
+        workspaces={workspaces}
+        setDirty={setDirty}
+        guard={guard}
+        onDone={stopEditing}
+        providers={appContext.providers || {}}
+      />
     );
   }
   if (role) {

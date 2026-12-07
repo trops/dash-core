@@ -253,3 +253,49 @@ export function changesText(n) {
   if (!n) return "No unsaved changes";
   return `${n} unsaved change${n === 1 ? "" : "s"}`;
 }
+
+/**
+ * Add bot's steps (DASH-288, dash-react's `Screens/Add bot` story): the
+ * pages a new bot shares with Bot settings, first its name and SOUL.md.
+ * [key, menu label, what this is, when you'd change it]; `key` is the
+ * form page (BotSettingsPage) each one shows.
+ */
+export const ADD_BOT_STEPS = [
+  [
+    "soul",
+    "Name and SOUL.md",
+    "What the bot is called, who it is and how it works, in general terms. No repos or tickets: the dashboard brief and the task supply those.",
+    "Always: this is the one thing a new bot needs.",
+  ],
+  [
+    "skills",
+    "Skills",
+    "Packaged know-how it loads only when needed.",
+    "You want it to follow a known recipe.",
+  ],
+  [
+    "tools",
+    "Tools and permissions",
+    "Kinds of services it can use and what it may do without asking.",
+    "It needs GitHub, Jira or another service.",
+  ],
+  [
+    "cmds",
+    "Commands",
+    "Shell commands it may run without asking you.",
+    "It needs to run tests or git without asking each time.",
+  ],
+  [
+    "model",
+    "Model",
+    "Which AI model runs it and how hard it thinks.",
+    "You want it cheaper, or better on hard work.",
+  ],
+];
+
+/** The step after (+1) or before (-1) `key`, or null at either end. */
+export function nextStep(key, dir = 1) {
+  const i = ADD_BOT_STEPS.findIndex(([k]) => k === key);
+  const next = ADD_BOT_STEPS[i + dir];
+  return i < 0 || !next ? null : next[0];
+}

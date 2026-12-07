@@ -2,13 +2,22 @@ import React, { useState } from "react";
 import { Tabs3 } from "@trops/dash-react";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { BotRunHistory } from "../Bots/BotRunHistory";
+import { pageContext, pageKeys } from "../Bots/SettingsPages/pages";
+
+// Each tab's Bot settings pages (DASH-288), those this bot has.
+const TAB_PAGES = {
+  instructions: ["soul", "skills", "model", "runs"],
+  access: ["tools", "cmds"],
+};
 
 /**
  * BotConfigPanel — a selected bot in the edit panel (create-entry PRD
  * CRE-006 AC5): Instructions · Runs · Access.
  *
  * Instructions and Access are one bot form (BotDetail) showing different
- * parts, so switching between them never loses what was typed. The form
+ * Bot settings pages (DASH-288): Instructions its SOUL.md, Skills, Model
+ * and When it runs; Access its Tools and permissions and Commands. One
+ * form, so switching between them never loses what was typed. The form
  * has no Save of its own here: each valid change goes to `onStage` and
  * waits for the dashboard's Save. Runs is the bot's run history (live,
  * nothing to stage).
@@ -20,7 +29,10 @@ import { BotRunHistory } from "../Bots/BotRunHistory";
  */
 export const BotConfigPanel = ({ bot, onStage, formProps = {} }) => {
   const [tab, setTab] = useState("instructions");
-  const formSection = tab === "access" ? "access" : "instructions";
+  const has = pageKeys(pageContext(bot, { hasDashboard: true }));
+  const pages = TAB_PAGES[tab === "access" ? "access" : "instructions"].filter(
+    (p) => has.includes(p),
+  );
 
   return (
     <Tabs3
@@ -39,13 +51,15 @@ export const BotConfigPanel = ({ bot, onStage, formProps = {} }) => {
       {/* One form for Instructions and Access — kept mounted (hidden on
           Runs) so its edits survive switching tabs. */}
       <div
-        className={tab === "runs" ? "hidden" : "flex flex-col flex-1 min-h-0"}
+        className={
+          tab === "runs" ? "hidden" : "flex-1 min-h-0 overflow-y-auto px-4 py-3"
+        }
         data-testid="bot-config-form"
       >
         <BotDetail
           {...formProps}
           bot={bot}
-          section={formSection}
+          page={pages}
           stageChanges
           onChange={onStage}
         />

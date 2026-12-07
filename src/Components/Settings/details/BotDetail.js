@@ -1,106 +1,42 @@
-import React, { useState, useEffect, useMemo, useContext, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { keepLatest } from "./botFormMerge";
-import ProgramPicker from "../../Bots/ProgramPicker";
-import { BotStepsSection } from "../../Bots/BotStepsSection";
 import { stepTextsOf, readStepTexts, stepFields } from "../../Bots/stepsView";
-import { PROGRAM_SOURCE, PROGRAM_SOURCE_OPTION } from "../../Bots/programView";
-import {
-  AlertBanner,
-  Button,
-  Button3,
-  InputText,
-  TextArea,
-  SelectInput,
-  Checkbox,
-  EmptyState,
-  SearchInput,
-  SegmentedControl,
-  StatusBadge,
-  Switch,
-  ThemeContext,
-} from "@trops/dash-react";
-import {
-  KIND_ALL,
-  FILTER_MIN_PROVIDERS,
-  filterBotProviders,
-  kindOptions,
-  filterSummary,
-  hiddenPickedNote,
-} from "./botProviderFilter";
-import {
-  FREQUENCIES,
-  DAYS_OF_WEEK,
-  DAYS_OF_MONTH,
-  TIME_OPTIONS,
-  DEFAULT_SCHEDULE,
-  buildCron,
-  parseCron,
-} from "./cronBuilder";
+import { PROGRAM_SOURCE } from "../../Bots/programView";
+import { PageHead } from "@trops/dash-react";
+import { DEFAULT_SCHEDULE, buildCron, parseCron } from "./cronBuilder";
 import {
   buildWidgetEventCatalog,
-  describeSubscription,
   buildBotEventCatalog,
   buildTriggerOptions,
 } from "./eventCatalog";
 import { dashboardOptions, offTeamSubscriptions } from "../../Bots/teamUtils";
-import { actionText, isHandOnSub } from "../../Bots/triggerActionView";
 import { resultNameFor } from "./resultNames";
-import { BotBudgetSection } from "../../Bots/BotBudgetSection";
-import {
-  JOB_ROWS,
-  STYLE_LABELS,
-  STYLE_OPTIONS,
-  effectiveJobModel,
-} from "../sections/aiSettingsText";
-import { ModelPicker } from "../ModelPicker";
+import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
 import { cleanIpcError } from "../../../utils/errorUtils";
-import { BuiltinInstructions } from "./BuiltinInstructions";
-import { AlwaysAllowedList } from "../../Bots/AlwaysAllowedList";
 import { useBotTest } from "../../Bots/useBotTest";
-import { TestResult } from "../../Bots/TestResult";
-import { BotOwnSettings, missingRequired } from "../../Bots/BotSettings";
-import { SendsWorkTo } from "../../Bots/SendsWorkTo";
-import {
-  SETTINGS_SECTIONS,
-  SettingsSection,
-  startOpen,
-  toggleOpen,
-} from "./SettingsSection";
 import { useBotSkills } from "./BotSkillsField";
 import {
-  INSTRUCTIONS_MIN_HEIGHT,
   USE_DEFAULT_PROVIDER,
   backendProviderOf,
-  defaultProviderOption,
   jobOfBot,
   limitValue,
-  providerOptionsFrom,
   FOCUS_IDS,
   defaultProviderId,
-  APPROVAL_HINTS,
-  BUILTIN_OPTIONS,
-  BUILTIN_HINTS,
-  APPROVAL_OPTIONS,
-  WHILE_PAUSED_OPTIONS,
-  ENGINE_OPTIONS,
   prettyServer,
-  prettyTool,
 } from "./botDetailOptions";
 import { BotSettingsPage } from "../../Bots/SettingsPages/BotSettingsPage";
-import { changedCount } from "../../Bots/SettingsPages/pages";
+import { changedCount, pageText } from "../../Bots/SettingsPages/pages";
 import { useStagedExtras } from "../../Bots/SettingsPages/staged";
 
-export { INSTRUCTIONS_MIN_HEIGHT };
-
 /**
- * BotDetail — create/edit form for a Bot Factory bot (Settings → Bots).
- *
- * Built for a non-technical user: Providers (the user's Dash MCP providers —
- * what the bot can use), the AI model, and the schedule are all
- * pick-from-a-list, never free text. "Provider" always means a Dash provider;
- * the LLM choice is labelled "Model source". The raw cron lives behind an "Advanced"
- * toggle for power users. All inputs are @trops/dash-react primitives.
+ * BotDetail — a bot's form: every field's state, its save and its test,
+ * shown one page at a time by the Bot settings pages (SettingsPages). It has
+ * no layout of its own (DASH-288 retired the old accordion): the Bot
+ * settings window (BotPage), Add bot (NewBotModal), the edit panel
+ * (BotConfigPanel) and a Dash team role's edit (DashTeamPage) each put its
+ * pages in their own frame and save through `formRef` / `onStatus`, or
+ * stage changes with `stageChanges`.
  */
 
 // Stable default so the event-catalog memo doesn't recompute every render.
@@ -129,31 +65,14 @@ export const BotDetail = ({
   // A new bot created from a dashboard joins that dashboard's team.
   defaultWorkspaceId = null,
   onSave,
-  onCancel,
-  onDelete,
   // (dirty: boolean) — unsaved-changes signal for hosts that guard leaving
-  // the form (the Bots view's inline Settings tab).
+  // the form.
   onDirtyChange = null,
-  // Optional "Discard changes" (the Bots view's inline Settings tab): the
-  // host resets the form; enabled only with unsaved changes.
-  onDiscard = null,
-  // In a dashboard's Bots view: a new bot can show its results on that
-  // dashboard (TEAM-012). Passed to onSave as { showOnDashboard }.
-  canShowOnDashboard = false,
-  // Optional content at the top of the form's scroll area — scrolls with
-  // the form instead of staying pinned above it.
-  header = null,
-  // The edit panel's bot tabs (create-entry PRD CRE-006 AC5): show only
-  // "instructions" (name, instructions, team, model, schedule, events,
-  // results) or "access" (providers + tools, approval policy). null = all.
-  section = null,
-  // The edit panel: no Save/Discard/Delete — each valid change goes to
+  // The edit panel: no Save — each valid change goes to
   // onChange(definition, opened) right away and waits for the dashboard's
   // Save, which merges it over the latest copy (keepLatest).
   stageChanges = false,
   onChange = null,
-  // The bot page shows the budget on its Spending tab instead (NAV-016).
-  showBudget = true,
   // A new bot filled in from a copy of another (botCopy's `initial`): the
   // form starts from it; nothing is saved until Create.
   initial = null,
@@ -163,12 +82,17 @@ export const BotDetail = ({
   // A section to scroll to on open (DASH-115: a Blocked card's fix):
   // "commands", "folders", "tools" or "providers".
   focus = null,
-  // The Bot settings window (DASH-287): show only this page of the form
-  // (BotSettingsPage), with no footer; `onStatus` gets its unsaved changes
-  // and save state, and `formRef.current.save()` saves it.
-  page = null,
+  // The page of the form to show (SettingsPages, DASH-287), or a list of
+  // pages one under another (the edit panel). The form has no footer of its
+  // own (DASH-288): `onStatus` gets its unsaved changes and save state, and
+  // `formRef.current.save()` saves it.
+  page = "soul",
   onStatus = null,
   formRef = null,
+  // Add bot (DASH-288): its template and "Show its results" choice, held by
+  // the window across pages — { template, setTemplate, dashboardName,
+  // showOnDashboard, setShowOnDashboard }.
+  newBot = null,
 }) => {
   const from = bot || initial;
   useEffect(() => {
@@ -180,15 +104,12 @@ export const BotDetail = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
-  const showInstructions = !section || section === "instructions";
-  const showAccess = !section || section === "access";
   // A Dash team role (CRE-011) is never on a dashboard and only runs when
   // Dash hands it work — no Team, Schedule, events or Results.
   const isTeamRole = !!bot && bot.system === "dash-team";
   // Leads and Dash team roles have built-in instructions (TEAM-017): the
   // user's own are optional.
   const hasBuiltin = isTeamRole || (!!bot && bot.role === "lead");
-  const [showOnDashboard, setShowOnDashboard] = useState(true);
   const [name, setName] = useState(from?.name || "");
   const [instructions, setInstructions] = useState(from?.instructions || "");
   // A bot without its own AI model shows (and keeps) the default, Settings ›
@@ -234,7 +155,6 @@ export const BotDetail = ({
   const [approvalPolicy, setApprovalPolicy] = useState(
     from?.approvalPolicy || "ask",
   );
-  const approvalHint = APPROVAL_HINTS[approvalPolicy] || null;
   // Left out on a bot → all of them (DASH-27).
   const [builtinTools, setBuiltinTools] = useState(
     from?.builtinTools === "none" || from?.builtinTools === "read-only"
@@ -288,11 +208,6 @@ export const BotDetail = ({
   );
   const [toolSources, setToolSources] = useState([]);
   const [sourcesLoaded, setSourcesLoaded] = useState(false);
-  // The list's filters — what shows, never what's picked.
-  const [providerQuery, setProviderQuery] = useState("");
-  const [providerKind, setProviderKind] = useState(KIND_ALL);
-  const [pickedOnly, setPickedOnly] = useState(false);
-  const [pickedOnlyNames, setPickedOnlyNames] = useState(null);
   // --- Model options (fetched per provider) ---
   const [modelOptions, setModelOptions] = useState([]);
 
@@ -389,8 +304,6 @@ export const BotDetail = ({
   const [pickTrigger, setPickTrigger] = useState("");
   const [triggerAdded, setTriggerAdded] = useState(false);
 
-  const { currentTheme = {} } = useContext(ThemeContext) || {};
-  const hairline = `${currentTheme["border-neutral-dark"] || "border-gray-700"} dr-role-hairline`;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   // "Saved" shows after a successful save until the next edit.
@@ -434,7 +347,7 @@ export const BotDetail = ({
   });
   const [baseline, setBaseline] = useState(snapshot);
   // The window's staged extras (sends to, team tasks) count too (DASH-287).
-  const extras = useStagedExtras(bot, bots, !!page);
+  const extras = useStagedExtras(bot, bots, !stageChanges);
   const dirty = snapshot !== baseline || extras.dirty;
   useEffect(() => {
     if (dirty) setJustSaved(false);
@@ -546,31 +459,6 @@ export const BotDetail = ({
           ? `Running · ${s.toolCount ?? 0} tools`
           : "Starts when the bot runs",
   }));
-  const showProviderFilters = availableServers.length >= FILTER_MIN_PROVIDERS;
-  const providerKinds = kindOptions(availableServers);
-  const providerFilter = filterBotProviders(
-    availableServers,
-    showProviderFilters
-      ? {
-          query: providerQuery,
-          kind: providerKinds ? providerKind : KIND_ALL,
-          pickedOnly,
-          pickedOnlyNames,
-          picked: selectedServers,
-        }
-      : { picked: selectedServers },
-  );
-  // Picked only lists what was picked when it was turned on, so unticking
-  // one there leaves it in place to tick again.
-  const togglePickedOnly = (checked) => {
-    setPickedOnly(checked);
-    setPickedOnlyNames(checked ? [...selectedServers] : null);
-  };
-  const clearProviderFilters = () => {
-    setProviderQuery("");
-    setProviderKind(KIND_ALL);
-    togglePickedOnly(false);
-  };
   // Claude connectors only work on the Claude subscription (Claude Code CLI).
   const onSubscription = effectiveProvider === "claude-code";
   const pickedConnectors = availableServers.filter(
@@ -800,11 +688,7 @@ export const BotDetail = ({
         definition = keepLatest(edited, openedRef.current, latest);
       }
       if (testSample) definition = { ...definition, sample: testSample };
-      if (isCreating && canShowOnDashboard) {
-        await onSave(definition, { showOnDashboard });
-      } else {
-        await onSave(definition);
-      }
+      await onSave(definition);
       if (extras.dirty) await extras.save();
       if (isCreating) createdRef.current = true;
       openedRef.current = edited;
@@ -925,1114 +809,70 @@ export const BotDetail = ({
 
   const scheduleOn = advanced || frequency !== "off";
 
-  // The bot's Settings tab (DASH-127, screen 7b): accordion sections, all
-  // closed but one with something to fill in. Not in the edit panel's
-  // one-section tabs or while staging changes.
-  const accordion = !section && !stageChanges;
-  const [openSections, setOpenSections] = useState(() =>
-    startOpen({
-      focus,
-      needs: {
-        instructions:
-          !name.trim() || (!hasBuiltin && !program && !instructions.trim()),
-        job:
-          !hasBuiltin && missingRequired(ownSettings, settingValues).length > 0,
-      },
-    }),
-  );
-  const toggleSection = (id) => setOpenSections((o) => toggleOpen(o, id));
-  const group = (id, content) => {
-    if (!accordion) return content;
-    const s = SETTINGS_SECTIONS.find((x) => x.id === id);
-    return (
-      <SettingsSection
-        id={id}
-        title={s ? s.title : id}
-        open={openSections.includes(id)}
-        onToggle={toggleSection}
-      >
-        {content}
-      </SettingsSection>
-    );
-  };
   // The Bot settings window (DASH-287): this page's fields; the window's
   // footer shows the unsaved changes and saves through formRef.
-  const changes = page ? changedCount(snapshot, baseline) + extras.count : 0;
-  const status = { changes, canSave: !!canSave, saving, error, justSaved };
+  const changes = changedCount(snapshot, baseline) + extras.count;
+  // Add bot's title and the dot on its first step (DASH-288).
+  const needsJob =
+    !name.trim() ||
+    (!hasBuiltin && (program ? !(step && step.use) : !instructions.trim()));
+  const status = {
+    changes,
+    canSave: !!canSave,
+    saving,
+    error,
+    justSaved,
+    name: name.trim(),
+    needsJob,
+  };
   const statusKey = `${JSON.stringify(status)}|${testNote}`;
   useEffect(() => {
     if (typeof onStatus === "function") onStatus({ ...status, testNote });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusKey]);
   if (formRef) formRef.current = { save: handleSave };
-  if (page) {
+  const form = {
+    ...{ bot, from, isCreating, hasBuiltin, isTeamRole, program, ai },
+    ...{ name, setName, instructions, setInstructions },
+    ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
+    ...{ testRef, schedulePrompt, skillsState, team, setTeam },
+    ...{ approvalPolicy, setApprovalPolicy, availableServers },
+    ...{ selectedServers, toggleServer, isToolOn, toggleTool },
+    ...{ setAllTools, missingTools, dropMissingTools, onSubscription },
+    ...{ connectorWarning, sourcesLoaded, builtinTools, setBuiltinTools },
+    ...{ projects, setProjects, strict, setStrict, teamStrict },
+    ...{ allowedCommands, setAllowedCommands, blockedCommands },
+    ...{ setBlockedCommands, provider, setProvider, providers, step },
+    ...{ setStep, modelOptions, model, setModel, defaultChoice },
+    ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
+    ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
+    ...{ setMinutesLimit, runDefaults, teamOptions, offTeam },
+    ...{ frequency, setFrequency, time, setTime, dayOfWeek },
+    ...{ setDayOfWeek, dayOfMonth, setDayOfMonth, advanced },
+    ...{ setAdvanced, advancedCron, setAdvancedCron, setSchedulePrompt },
+    ...{ scheduleOn, subscriptions, eventCatalog, botCatalog },
+    ...{ removeSubscription, triggerOptions, pickTrigger },
+    ...{ setPickTrigger, pickedTrigger, addSubscription, triggerAdded },
+    ...{ dirty, whilePaused, setWhilePaused, publishes, relabelResult },
+    ...{ removeResult, newResultLabel, setNewResultLabel, addResult },
+    ...{ newResultDescription, setNewResultDescription, stepTexts },
+    ...{ setStepTexts, stepLists, ownSettings, settingValues },
+    ...{ setOwnSettings, setSettingValues, saving, extras },
+    ...{ toolSelections, setToolSelections, newBot },
+  };
+  // Several pages, one under another (the edit panel's tabs): each under
+  // its title.
+  if (Array.isArray(page)) {
     return (
-      <BotSettingsPage
-        page={page}
-        form={{
-          ...{ bot, from, isCreating, hasBuiltin, isTeamRole, program, ai },
-          ...{ name, setName, instructions, setInstructions },
-          ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
-          ...{ testRef, schedulePrompt, skillsState, team, setTeam },
-          ...{ approvalPolicy, setApprovalPolicy, availableServers },
-          ...{ selectedServers, toggleServer, isToolOn, toggleTool },
-          ...{ setAllTools, missingTools, dropMissingTools, onSubscription },
-          ...{ connectorWarning, sourcesLoaded, builtinTools, setBuiltinTools },
-          ...{ projects, setProjects, strict, setStrict, teamStrict },
-          ...{ allowedCommands, setAllowedCommands, blockedCommands },
-          ...{ setBlockedCommands, provider, setProvider, providers, step },
-          ...{ setStep, modelOptions, model, setModel, defaultChoice },
-          ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
-          ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
-          ...{ setMinutesLimit, runDefaults, teamOptions, offTeam },
-          ...{ frequency, setFrequency, time, setTime, dayOfWeek },
-          ...{ setDayOfWeek, dayOfMonth, setDayOfMonth, advanced },
-          ...{ setAdvanced, advancedCron, setAdvancedCron, setSchedulePrompt },
-          ...{ scheduleOn, subscriptions, eventCatalog, botCatalog },
-          ...{ removeSubscription, triggerOptions, pickTrigger },
-          ...{ setPickTrigger, pickedTrigger, addSubscription, triggerAdded },
-          ...{ dirty, whilePaused, setWhilePaused, publishes, relabelResult },
-          ...{ removeResult, newResultLabel, setNewResultLabel, addResult },
-          ...{ newResultDescription, setNewResultDescription, stepTexts },
-          ...{ setStepTexts, stepLists, ownSettings, settingValues },
-          ...{ setOwnSettings, setSettingValues, saving, extras },
-          ...{ toolSelections, setToolSelections },
-        }}
-      />
+      <div className="flex flex-col gap-6">
+        {page.map((p) => (
+          <div key={p} className="flex flex-col gap-3">
+            <PageHead title={pageText(p, name.trim())[0]} />
+            <BotSettingsPage page={p} form={form} />
+          </div>
+        ))}
+      </div>
     );
   }
-  // Where its work goes (was "Hands on" in its checks window): a saved
-  // bot on a team, not its lead or a Dash team role.
-  const showSends =
-    accordion &&
-    !isCreating &&
-    !!bot &&
-    !!bot.id &&
-    !isTeamRole &&
-    bot.role !== "lead" &&
-    bot.workspaceId !== null &&
-    bot.workspaceId !== undefined;
-
-  return (
-    <div className="flex flex-col flex-1 min-h-0">
-      {/* The fields keep their size and the area scrolls: a short window
-          (the no-dashboard bot window) never squeezes them. */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4">
-        <div className="flex flex-col gap-4">
-          {header}
-          {group(
-            "instructions",
-            <>
-              {showInstructions && (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">Name</span>
-                    <InputText
-                      value={name}
-                      onChange={setName}
-                      placeholder="e.g. PR Digest"
-                    />
-                  </div>
-
-                  {/* Dash's built-in instructions always apply; the user's own
-                add to them (TEAM-017). A lead's or role's built-in part is
-                its job, so it comes first; another bot's own instructions
-                are its job, with the shared rules under them. */}
-                  {hasBuiltin ? (
-                    <div className="flex flex-col gap-2">
-                      <span className="text-sm font-medium">Instructions</span>
-                      <BuiltinInstructions
-                        botId={bot.id}
-                        kind={isTeamRole ? "role" : "lead"}
-                      />
-                      <span className="text-sm font-medium">
-                        Your instructions
-                      </span>
-                      <span className="text-xs opacity-50">
-                        {isTeamRole
-                          ? "Added after the built-in ones. Add duties, preferences or tone. The built-in ones decide what this role can do and the format of its answers, which Dash reads."
-                          : "Added after the built-in ones. Add duties, preferences or tone — you decide style and format. The built-in ones decide what this bot can do."}
-                      </span>
-                      <TextArea
-                        value={instructions}
-                        onChange={setInstructions}
-                        placeholder="Add duties, preferences or tone. Built-in instructions always apply."
-                        rows={3}
-                        autoGrow
-                        // Never a sliver, even if measured while its
-                        // section was closed.
-                        style={INSTRUCTIONS_MIN_HEIGHT}
-                        data-testid="bot-instructions"
-                      />
-                    </div>
-                  ) : program ? null : (
-                    <div className="flex flex-col gap-2">
-                      <span className="text-sm font-medium">Instructions</span>
-                      <TextArea
-                        value={instructions}
-                        onChange={setInstructions}
-                        placeholder="What should this bot do?"
-                        rows={5}
-                        // Grow with the text — the form already scrolls; no scroll
-                        // inside a scroll.
-                        autoGrow
-                        // Never a sliver, even if measured while its
-                        // section was closed.
-                        style={INSTRUCTIONS_MIN_HEIGHT}
-                        data-testid="bot-instructions"
-                      />
-                      <BuiltinInstructions botId={bot?.id || null} kind="bot" />
-                    </div>
-                  )}
-
-                  {isTeamRole ? null : (
-                    <div className="flex flex-col gap-2">
-                      <SelectInput
-                        label="Team"
-                        value={team}
-                        onChange={setTeam}
-                        options={teamOptions}
-                      />
-                      <span className="text-xs opacity-50">
-                        The dashboard this bot works for. A bot on a team only
-                        runs on its own dashboard&apos;s events; Unassigned bots
-                        hear every dashboard.
-                      </span>
-                      {isCreating && canShowOnDashboard ? (
-                        <Checkbox
-                          label="Show results on this dashboard"
-                          checked={showOnDashboard}
-                          onChange={(on) => setShowOnDashboard(!!on)}
-                        />
-                      ) : null}
-                      {offTeam.length ? (
-                        <span className="text-xs opacity-70">
-                          {offTeam.length === 1
-                            ? "1 event this bot runs on comes"
-                            : `${offTeam.length} events this bot runs on come`}{" "}
-                          from another dashboard and won&apos;t fire while
-                          it&apos;s on this team.
-                        </span>
-                      ) : null}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* The model source decides which providers it can use (Claude
-            connectors only on the subscription), so it comes first. */}
-              {showInstructions && (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">AI model</span>
-                    <div className="flex flex-col gap-1">
-                      <SelectInput
-                        label="Model source"
-                        value={provider}
-                        onChange={setProvider}
-                        options={[
-                          defaultProviderOption(ai),
-                          ...providerOptionsFrom(providers),
-                          ...(hasBuiltin ? [] : [PROGRAM_SOURCE_OPTION]),
-                        ]}
-                      />
-                      <span className="text-xs opacity-50">
-                        Which AI powers the bot — an API key from your
-                        Anthropic, OpenAI or xAI providers, or &quot;Claude Code
-                        (CLI)&quot;, which uses your Claude login with no API
-                        key.
-                      </span>
-                    </div>
-
-                    {program ? (
-                      <ProgramPicker step={step} onChange={setStep} />
-                    ) : (
-                      <>
-                        <ModelPicker
-                          label="Model"
-                          models={modelOptions}
-                          value={model}
-                          onChange={setModel}
-                          first={[defaultChoice]}
-                        />
-
-                        <SelectInput
-                          label="Style"
-                          value={style}
-                          onChange={setStyle}
-                          options={[
-                            {
-                              value: "",
-                              label: jobStyle
-                                ? `Default · ${STYLE_LABELS[jobStyle]} (from Settings › AI)`
-                                : "Default (from Settings › AI)",
-                            },
-                            ...STYLE_OPTIONS,
-                          ]}
-                        />
-                        <span className="text-xs opacity-50">
-                          How much it thinks and writes. Brief thinks less and
-                          answers in a line or two — the cheapest.
-                        </span>
-
-                        <SelectInput
-                          label="Engine"
-                          value={engine}
-                          onChange={setEngine}
-                          options={ENGINE_OPTIONS}
-                          placeholder="Standard (default)"
-                        />
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-              {showInstructions && !isTeamRole && (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">Results</span>
-                    {publishes.length ? (
-                      <div className="flex flex-col gap-2">
-                        {publishes.map((p) => (
-                          <div key={p.name} className="flex flex-col gap-1">
-                            <div className="flex flex-row items-center gap-2">
-                              <InputText
-                                value={p.label || ""}
-                                onChange={(v) => relabelResult(p.name, v)}
-                                placeholder={p.name}
-                              />
-                              <span className="text-xs opacity-50">
-                                {p.name}
-                              </span>
-                              <Button3
-                                title="Remove"
-                                size="xs"
-                                ariaLabel={`Remove result ${p.label || p.name}`}
-                                onClick={() => removeResult(p.name)}
-                              />
-                            </div>
-                            {p.description ? (
-                              <span className="text-xs opacity-60">
-                                {p.description}
-                              </span>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-xs opacity-50">
-                        This bot doesn&apos;t report any results yet.
-                      </span>
-                    )}
-                    <InputText
-                      value={newResultLabel}
-                      onChange={setNewResultLabel}
-                      placeholder="Result, e.g. Important emails"
-                    />
-                    <InputText
-                      value={newResultDescription}
-                      onChange={setNewResultDescription}
-                      placeholder="What it holds (optional)"
-                    />
-                    <Button
-                      title="Add result"
-                      onClick={addResult}
-                      size="sm"
-                      disabled={!newResultLabel.trim()}
-                    />
-                    <span className="text-xs opacity-50">
-                      Lists this bot reports to its dashboard, like the
-                      important emails it found. Widgets on the dashboard can
-                      show them (Configure › Listeners), and other bots can run
-                      when one arrives.
-                    </span>
-                  </div>
-                </>
-              )}
-            </>,
-          )}
-
-          {program ? null : group("skills", skillsField)}
-          {group(
-            "access",
-            <>
-              {showAccess && (
-                <>
-                  <div
-                    className="flex flex-col gap-2"
-                    data-testid="bot-providers"
-                  >
-                    <span className="text-sm font-medium">Providers</span>
-                    <span className="text-xs opacity-50">
-                      What this bot can use — your providers from Settings →
-                      Providers. The bot starts any that aren&apos;t running
-                      when it runs.
-                    </span>
-                    {showProviderFilters ? (
-                      <div
-                        role="search"
-                        className="flex flex-row flex-wrap items-center gap-3"
-                      >
-                        <div className="w-64">
-                          <SearchInput
-                            value={providerQuery}
-                            onChange={setProviderQuery}
-                            placeholder="Search providers…"
-                          />
-                        </div>
-                        {providerKinds ? (
-                          <SegmentedControl
-                            ariaLabel="Kind"
-                            options={providerKinds}
-                            value={providerKind}
-                            onChange={setProviderKind}
-                          />
-                        ) : null}
-                        <Checkbox
-                          label="Picked only"
-                          checked={pickedOnly}
-                          onChange={togglePickedOnly}
-                        />
-                      </div>
-                    ) : null}
-                    {connectorWarning ? (
-                      <div className="flex flex-col gap-2">
-                        <AlertBanner
-                          variant="warning"
-                          size="compact"
-                          message={connectorWarning}
-                        />
-                        <div>
-                          <Button3
-                            title="Run this bot on my Claude subscription"
-                            size="xs"
-                            onClick={() =>
-                              setProvider(
-                                backendProviderOf(ai) === "claude-code"
-                                  ? USE_DEFAULT_PROVIDER
-                                  : "claude-code",
-                              )
-                            }
-                          />
-                        </div>
-                      </div>
-                    ) : null}
-                    {availableServers.length && !providerFilter.shown.length ? (
-                      <div role="status">
-                        <EmptyState
-                          testId="bot-providers-no-match"
-                          title="No providers match these filters."
-                        >
-                          <Button3
-                            title="Clear filters"
-                            size="xs"
-                            onClick={clearProviderFilters}
-                          />
-                        </EmptyState>
-                      </div>
-                    ) : null}
-                    {availableServers.length ? (
-                      <div className="flex flex-col gap-1">
-                        {providerFilter.shown.map((s) => {
-                          const on = selectedServers.includes(s.serverName);
-                          return (
-                            <div
-                              key={s.serverName}
-                              className="flex flex-col gap-1"
-                            >
-                              <div className="flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                                <div className="flex flex-row items-center gap-2 min-w-0">
-                                  <Checkbox
-                                    label={s.label}
-                                    checked={on}
-                                    disabled={
-                                      s.connector && !onSubscription && !on
-                                    }
-                                    onChange={() => toggleServer(s.serverName)}
-                                  />
-                                  {s.missing ? null : (
-                                    <StatusBadge
-                                      state={s.connector ? "info" : "neutral"}
-                                      label={
-                                        s.connector ? "Claude connector" : "MCP"
-                                      }
-                                      className="whitespace-nowrap flex-shrink-0"
-                                    />
-                                  )}
-                                </div>
-                                <span className="text-xs opacity-50">
-                                  {s.connector && !onSubscription && !on
-                                    ? "Needs your Claude subscription"
-                                    : s.status}
-                                </span>
-                              </div>
-                              {on ? (
-                                <div className="flex flex-col gap-1 pl-7 pb-2">
-                                  {s.tools && s.tools.length ? (
-                                    <>
-                                      <div className="flex flex-row items-center gap-2">
-                                        <span className="text-xs opacity-50">
-                                          Tools this bot may use (from the
-                                          provider&apos;s allowed tools):
-                                        </span>
-                                        <Button3
-                                          title="All"
-                                          size="xs"
-                                          onClick={() =>
-                                            setAllTools(s.serverName, true)
-                                          }
-                                        />
-                                        <Button3
-                                          title="None"
-                                          size="xs"
-                                          onClick={() =>
-                                            setAllTools(s.serverName, false)
-                                          }
-                                        />
-                                      </div>
-                                      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                                        {s.tools.map((tool) => (
-                                          <div
-                                            key={tool}
-                                            className="flex flex-row items-center gap-2"
-                                          >
-                                            <Checkbox
-                                              label={prettyTool(tool)}
-                                              checked={isToolOn(
-                                                s.serverName,
-                                                tool,
-                                              )}
-                                              onChange={() =>
-                                                toggleTool(
-                                                  s.serverName,
-                                                  s.tools,
-                                                  tool,
-                                                )
-                                              }
-                                            />
-                                          </div>
-                                        ))}
-                                      </div>
-                                      {missingTools(s).length ? (
-                                        <div className="flex flex-row flex-wrap items-center gap-2">
-                                          <span className="text-xs text-red-500">
-                                            Not a tool on this provider (it
-                                            won&apos;t run):{" "}
-                                            {missingTools(s).join(", ")}
-                                          </span>
-                                          <Button3
-                                            title="Remove"
-                                            size="xs"
-                                            onClick={() =>
-                                              dropMissingTools(
-                                                s.serverName,
-                                                s.tools,
-                                              )
-                                            }
-                                          />
-                                        </div>
-                                      ) : null}
-                                    </>
-                                  ) : (
-                                    <span className="text-xs opacity-50">
-                                      All tools this provider offers — it has no
-                                      tool limit set on the Providers page.
-                                    </span>
-                                  )}
-                                </div>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : sourcesLoaded ? (
-                      <span className="text-xs opacity-50">
-                        You haven&apos;t set up any MCP providers yet. Add one
-                        on the Providers page, then it will appear here.
-                      </span>
-                    ) : null}
-                    {showProviderFilters ? (
-                      <div className="flex flex-row flex-wrap items-center gap-2">
-                        <span className="text-xs opacity-50">
-                          {filterSummary({
-                            pickedCount: providerFilter.pickedCount,
-                            shownCount: providerFilter.shown.length,
-                            total: availableServers.length,
-                          })}
-                        </span>
-                        {providerFilter.hiddenPicked ? (
-                          <>
-                            <StatusBadge
-                              state="info"
-                              label={hiddenPickedNote(
-                                providerFilter.hiddenPicked,
-                              )}
-                            />
-                            <Button3
-                              title="Show all"
-                              size="xs"
-                              onClick={clearProviderFilters}
-                            />
-                          </>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    <span className="text-xs opacity-50">
-                      Each tool call follows the approval policy below.
-                    </span>
-                  </div>
-                </>
-              )}
-              {showAccess && (
-                <>
-                  <SelectInput
-                    label="Approval policy"
-                    value={approvalPolicy}
-                    onChange={setApprovalPolicy}
-                    options={APPROVAL_OPTIONS}
-                  />
-                  {approvalHint ? (
-                    <span className="text-xs opacity-50">{approvalHint}</span>
-                  ) : null}
-                  {!hasBuiltin ? (
-                    <div
-                      className="flex flex-col gap-2"
-                      data-testid="bot-builtin-tools"
-                    >
-                      <span className="text-sm font-medium">
-                        Built-in tools
-                      </span>
-                      <SegmentedControl
-                        ariaLabel="Built-in tools"
-                        options={BUILTIN_OPTIONS}
-                        value={builtinTools}
-                        onChange={setBuiltinTools}
-                      />
-                      <span className="text-xs opacity-50">
-                        {BUILTIN_HINTS[builtinTools]}
-                      </span>
-                    </div>
-                  ) : null}
-                  {!isTeamRole ? (
-                    <div
-                      className="flex flex-col gap-2"
-                      data-testid="bot-work-folders"
-                    >
-                      <span className="text-sm font-medium">
-                        Folders it works in
-                      </span>
-                      <span className="text-xs opacity-50">
-                        Its built-in tools can only read, change and run
-                        commands in these folders, where they are. Inside them,
-                        reading never asks. Its checks' commands run in the
-                        first one.
-                      </span>
-                      {!hasBuiltin &&
-                      builtinTools !== "none" &&
-                      projects.length === 0 ? (
-                        <AlertBanner
-                          variant="warning"
-                          size="compact"
-                          message="No folders yet: its built-in tools aren't limited to any folder, and reading files asks every time. Add the folders it works in."
-                        />
-                      ) : null}
-                      {projects.map((f, i) => (
-                        <div
-                          key={f}
-                          className="flex flex-row items-center gap-2"
-                        >
-                          <span className="text-sm font-mono flex-1 min-w-0 truncate">
-                            {f}
-                          </span>
-                          <Button3
-                            title="Remove"
-                            size="sm"
-                            onClick={() =>
-                              setProjects((list) =>
-                                list.filter((_, n) => n !== i),
-                              )
-                            }
-                          />
-                        </div>
-                      ))}
-                      <div>
-                        <Button3
-                          title="Choose a folder…"
-                          size="sm"
-                          onClick={async () => {
-                            const api = window.mainApi && window.mainApi.flows;
-                            const r = api
-                              ? await api.pickFolder({
-                                  title: "A folder it works in",
-                                })
-                              : null;
-                            if (r && r.path) {
-                              setProjects((list) =>
-                                list.includes(r.path)
-                                  ? list
-                                  : [...list, r.path],
-                              );
-                            }
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-                  {!isTeamRole && !hasBuiltin ? (
-                    <div
-                      className="flex flex-col gap-1"
-                      data-testid="bot-strict"
-                    >
-                      <div className="flex flex-row items-center gap-2">
-                        <Switch
-                          checked={strict === null ? teamStrict : strict}
-                          onChange={(v) => setStrict(!!v)}
-                          ariaLabel="Strict: only what's listed"
-                        />
-                        <span className="text-sm font-medium">
-                          Strict: only what&apos;s listed
-                        </span>
-                      </div>
-                      <span className="text-xs opacity-50">
-                        {`Its runs may use only its providers' listed tools, its allowed shell commands and files in its folders. Anything else is refused and the run fails, saying what to change.${
-                          strict === null
-                            ? teamStrict
-                              ? " On because its team uses the standard handoff."
-                              : " Off by default for a team without the standard handoff."
-                            : ""
-                        }`}
-                      </span>
-                    </div>
-                  ) : null}
-                  {/* Shell commands only matter with all its built-ins. */}
-                  {!isTeamRole && builtinTools === "all" ? (
-                    <div
-                      className="flex flex-col gap-2"
-                      data-testid="bot-commands"
-                    >
-                      <span className="text-sm font-medium">
-                        Shell commands
-                      </span>
-                      <span className="text-xs opacity-50">
-                        One per line; a line covers the command and anything
-                        after it (git covers git status). Always blocked,
-                        whatever is listed: git push --force, git reset --hard,
-                        rm -rf, pushing to the main branch, and publishing a
-                        package.
-                      </span>
-                      <div className="flex flex-row flex-wrap gap-3">
-                        <div className="flex-1 min-w-48">
-                          <TextArea
-                            label="Runs without asking"
-                            rows={3}
-                            value={allowedCommands}
-                            onChange={(v) => setAllowedCommands(v)}
-                            placeholder={"git\nnpm run ci"}
-                          />
-                        </div>
-                        <div className="flex-1 min-w-48">
-                          <TextArea
-                            label="Never runs"
-                            rows={3}
-                            value={blockedCommands}
-                            onChange={(v) => setBlockedCommands(v)}
-                            placeholder="curl"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-                  {!isCreating && bot && bot.id ? (
-                    <AlwaysAllowedList
-                      botId={bot.id}
-                      providers={isTeamRole ? [] : bot.mcpServers || []}
-                    />
-                  ) : null}
-                </>
-              )}
-            </>,
-          )}
-
-          {!hasBuiltin && showAccess
-            ? group(
-                "steps",
-                <BotStepsSection
-                  texts={stepTexts}
-                  onChange={(id, v) => setStepTexts((t) => ({ ...t, [id]: v }))}
-                  error={stepLists.error}
-                />,
-              )
-            : null}
-
-          {showSends ? (
-            <SettingsSection
-              id="sends"
-              title="Sends its work to"
-              open={openSections.includes("sends")}
-              onToggle={toggleSection}
-            >
-              <SendsWorkTo bot={bot} bots={bots} />
-            </SettingsSection>
-          ) : null}
-
-          {group(
-            "budget",
-            <>
-              {showAccess && (
-                <>
-                  {/* A saved bot's monthly limit and spending (US-019 AC2). */}
-                  {showBudget && !isCreating && bot && bot.id && !isTeamRole ? (
-                    <BotBudgetSection
-                      bot={bot}
-                      defaultLimit={
-                        ai && job === "bots" ? ai.limits.perBot || null : null
-                      }
-                    />
-                  ) : null}
-                  <div
-                    className="flex flex-col gap-2"
-                    data-testid="bot-run-limits"
-                  >
-                    <span className="text-sm font-medium">Run limits</span>
-                    <span className="text-xs opacity-50" role="status">
-                      {[
-                        [stepsLimit, false],
-                        [costLimit, true],
-                        [minutesLimit, false],
-                      ].some(
-                        ([t, decimal]) =>
-                          String(t || "").trim() &&
-                          limitValue(t, decimal) === undefined,
-                      )
-                        ? "Steps and minutes are whole numbers; cost is an amount like 1 or 2.50. A field that isn't uses the default."
-                        : "Stops one run that goes on too long. Leave a field empty to use the default from Settings › AI."}
-                    </span>
-                    <div className="flex flex-row flex-wrap gap-3">
-                      <div className="w-40">
-                        <InputText
-                          label="Steps"
-                          value={stepsLimit}
-                          onChange={setStepsLimit}
-                          placeholder={defaultHint(
-                            runDefaults && runDefaults.steps,
-                          )}
-                          inputMode="numeric"
-                        />
-                      </div>
-                      <div className="w-40">
-                        <InputText
-                          label="Cost per run (API key)"
-                          value={costLimit}
-                          onChange={setCostLimit}
-                          placeholder={defaultHint(
-                            runDefaults && runDefaults.cost,
-                            "$",
-                          )}
-                          inputMode="decimal"
-                        />
-                      </div>
-                      <div className="w-40">
-                        <InputText
-                          label="Minutes"
-                          value={minutesLimit}
-                          onChange={setMinutesLimit}
-                          placeholder={defaultHint(
-                            runDefaults && runDefaults.minutes,
-                          )}
-                          inputMode="numeric"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-              {showInstructions && !isTeamRole && (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">Schedule</span>
-
-                    {!advanced ? (
-                      <>
-                        <SelectInput
-                          label="Runs"
-                          value={frequency}
-                          onChange={setFrequency}
-                          options={FREQUENCIES}
-                        />
-                        {frequency !== "off" && frequency !== "hourly" ? (
-                          <SelectInput
-                            label="Time"
-                            value={time}
-                            onChange={setTime}
-                            options={TIME_OPTIONS}
-                          />
-                        ) : null}
-                        {frequency === "weekly" ? (
-                          <SelectInput
-                            label="Day of week"
-                            value={dayOfWeek}
-                            onChange={setDayOfWeek}
-                            options={DAYS_OF_WEEK}
-                          />
-                        ) : null}
-                        {frequency === "monthly" ? (
-                          <SelectInput
-                            label="Day of month"
-                            value={dayOfMonth}
-                            onChange={setDayOfMonth}
-                            options={DAYS_OF_MONTH}
-                          />
-                        ) : null}
-                      </>
-                    ) : (
-                      <InputText
-                        label="Cron expression"
-                        value={advancedCron}
-                        onChange={setAdvancedCron}
-                        placeholder="Cron, e.g. 0 7 * * 1-5"
-                      />
-                    )}
-
-                    {scheduleOn ? (
-                      <InputText
-                        value={schedulePrompt}
-                        onChange={setSchedulePrompt}
-                        placeholder="Task prompt for the scheduled run"
-                      />
-                    ) : null}
-
-                    <button
-                      type="button"
-                      onClick={() => setAdvanced((v) => !v)}
-                      className="text-xs opacity-60 hover:opacity-100 self-start"
-                    >
-                      {advanced ? "Use simple schedule" : "Advanced (cron)"}
-                    </button>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium">Run on events</span>
-                    {subscriptions.length ? (
-                      <div className="flex flex-col gap-1">
-                        {subscriptions.map((sub) => {
-                          const { label, missing, kind } = describeSubscription(
-                            sub,
-                            eventCatalog,
-                            botCatalog,
-                          );
-                          return (
-                            <div
-                              key={sub.eventType}
-                              className="flex flex-row items-center justify-between gap-2"
-                            >
-                              <span className="text-sm flex flex-col">
-                                <span>
-                                  {label}
-                                  {missing ? (
-                                    <span className="text-xs opacity-60">
-                                      {" "}
-                                      ({kind === "bot" ? "bot" : "widget"}{" "}
-                                      missing)
-                                    </span>
-                                  ) : null}
-                                </span>
-                                {/* The owner's note for this trigger (TEAM-014) —
-                          edited from the team diagram. */}
-                                {sub.note ? (
-                                  <span
-                                    data-testid="trigger-note"
-                                    className="text-xs opacity-60"
-                                  >
-                                    {`Then: ${sub.note}`}
-                                  </span>
-                                ) : null}
-                                {/* What it does when it fires, and when
-                                    (DASH-187): changed on the team diagram. */}
-                                {!isHandOnSub(sub) || sub.when ? (
-                                  <span
-                                    data-testid="trigger-action"
-                                    className="text-xs opacity-60"
-                                  >
-                                    {`→ ${actionText(sub, "this bot")}${
-                                      sub.when ? ` · only when ${sub.when}` : ""
-                                    }`}
-                                  </span>
-                                ) : null}
-                              </span>
-                              <Button3
-                                title="Remove"
-                                size="xs"
-                                ariaLabel={`Remove ${label}`}
-                                onClick={() =>
-                                  removeSubscription(sub.eventType)
-                                }
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="text-xs opacity-50">
-                        This bot doesn&apos;t run on any events yet.
-                      </span>
-                    )}
-                    {triggerOptions.length ? (
-                      <div className="flex flex-col gap-2">
-                        <SelectInput
-                          label="Runs when…"
-                          value={pickTrigger}
-                          onChange={setPickTrigger}
-                          placeholder="Choose what triggers this bot…"
-                          options={triggerOptions.map((o) => ({
-                            value: o.value,
-                            label: o.label,
-                            group: o.group,
-                          }))}
-                        />
-                        <Button
-                          title="Add trigger"
-                          onClick={addSubscription}
-                          size="sm"
-                          disabled={!pickedTrigger}
-                        />
-                        {triggerAdded && dirty ? (
-                          <span className="text-xs opacity-70">
-                            Save to keep this trigger.
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <span className="text-xs opacity-50">
-                        {team
-                          ? "Nothing can trigger this bot yet. Add a widget that publishes events to this dashboard, or another bot to its team."
-                          : "Nothing can trigger this bot yet. Add a widget that publishes events to a dashboard, or create another bot."}
-                      </span>
-                    )}
-                    <span className="text-xs opacity-50">
-                      The bot runs automatically when one of these events fires.
-                    </span>
-                    {subscriptions.length ? (
-                      <SelectInput
-                        label="While paused"
-                        value={whilePaused}
-                        onChange={setWhilePaused}
-                        options={WHILE_PAUSED_OPTIONS}
-                      />
-                    ) : null}
-                  </div>
-                </>
-              )}
-            </>,
-          )}
-
-          {showInstructions && !isTeamRole && !hasBuiltin
-            ? group(
-                "job",
-                <>
-                  {!hasBuiltin ? (
-                    <BotOwnSettings
-                      botName={name.trim()}
-                      settings={ownSettings}
-                      values={settingValues}
-                      workspaceId={team || null}
-                      disabled={saving}
-                      showLabel={!accordion}
-                      onChange={({ settings: next, values: nextValues }) => {
-                        setOwnSettings(next);
-                        setSettingValues(nextValues);
-                      }}
-                    />
-                  ) : null}
-                </>,
-              )
-            : null}
-          {!stageChanges && botTest.phase !== "idle" ? (
-            <div ref={testRef}>
-              <TestResult
-                test={botTest}
-                botName={name.trim()}
-                isCreating={isCreating}
-                onStop={botTest.stop}
-                onTestAgain={handleTest}
-              />
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {!stageChanges && (
-        <div
-          data-testid="bot-detail-footer"
-          className={`flex-shrink-0 flex flex-col gap-3 px-6 py-4 border-t ${hairline}`}
-        >
-          {!hasBuiltin ? (
-            <InputText
-              label="Test it with (optional)"
-              value={testPrompt}
-              onChange={setTestPrompt}
-              placeholder={
-                schedulePrompt.trim()
-                  ? `What it's asked on its schedule: ${schedulePrompt.trim()}`
-                  : "What to ask it"
-              }
-            />
-          ) : null}
-          <div className="flex flex-row justify-between gap-2">
-            <div>
-              {!isCreating && onDelete ? (
-                <Button title="Delete" onClick={onDelete} size="sm" />
-              ) : null}
-            </div>
-            <div className="flex flex-row items-center gap-2">
-              {error ? (
-                <span className="text-sm text-red-500 whitespace-pre-line">
-                  {error}
-                </span>
-              ) : justSaved ? (
-                <span className="text-sm opacity-70">Saved</span>
-              ) : testNote ? (
-                <span
-                  className="text-xs opacity-70"
-                  data-testid="bot-test-note"
-                >
-                  {testNote}
-                </span>
-              ) : null}
-              {isCreating && onCancel ? (
-                <Button title="Cancel" onClick={onCancel} size="sm" />
-              ) : null}
-              {onDiscard && !isCreating ? (
-                <Button
-                  title="Discard changes"
-                  onClick={onDiscard}
-                  size="sm"
-                  disabled={!dirty || saving}
-                />
-              ) : null}
-              {!hasBuiltin ? (
-                <Button
-                  title={
-                    botTest.phase === "testing"
-                      ? "Testing…"
-                      : botTest.phase === "idle"
-                        ? "Test"
-                        : "Test again"
-                  }
-                  onClick={handleTest}
-                  size="sm"
-                  disabled={!canTest}
-                />
-              ) : null}
-              <Button
-                title={saving ? "Saving…" : isCreating ? "Create" : "Save"}
-                onClick={handleSave}
-                size="sm"
-                disabled={!canSave}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <BotSettingsPage page={page} form={form} />;
 };

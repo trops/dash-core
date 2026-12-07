@@ -1,7 +1,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { BotDetail } from "./BotDetail";
+import { BotDetail } from "./BotDetail.harness";
 
 // Bot settings: Dash's built-in instructions (read-only) and the user's own
 // (bot-teams TEAM-017).

@@ -748,53 +748,29 @@ const DashboardStageInner = ({
       window.removeEventListener("dash:open-dash-team", onDashTeam);
     };
   }, []);
-  // A new bot's form from Create (making a bot: a blank bot or a copy).
-  // On a dashboard: that dashboard's Bots view; on none: the bot form in a
-  // window. detail: { workspaceId | null, initial?, note?, draftId? }
+  // Add bot (DASH-288) from Create (making a bot: a blank bot or a copy),
+  // the Bots view or a form kept in Recent: one window, on any page. A bot
+  // for a dashboard joins its team; a dashboard that's gone means none.
+  // detail: { workspaceId | null, initial?, note?, draftId? }
   const [newBotRequest, setNewBotRequest] = useState(null);
   const newBotRef = useRef(null);
   newBotRef.current = (d) => {
-    const extra = {
+    const ws =
+      d.workspaceId === undefined ||
+      d.workspaceId === null ||
+      d.workspaceId === ""
+        ? null
+        : (workspaceConfig || []).find(
+            (w) => w && String(w.id) === String(d.workspaceId),
+          ) || null;
+    setNewBotRequest({
       initial: d.initial || null,
       note: d.note || null,
       // A form kept in Recent, picked up again (bot-test-run TST-003).
       draftId: d.draftId || null,
-    };
-    if (
-      d.workspaceId === undefined ||
-      d.workspaceId === null ||
-      d.workspaceId === ""
-    ) {
-      setNewBotRequest({ ...extra, seq: Date.now() });
-      return;
-    }
-    const ws = (workspaceConfig || []).find(
-      (w) => w && String(w.id) === String(d.workspaceId),
-    );
-    if (!ws) {
-      // A kept form whose dashboard is gone (TST-003): on no dashboard.
-      if (d.draftId) setNewBotRequest({ ...extra, seq: Date.now() });
-      return;
-    }
-    // Unsaved edits, or the dashboard being edited: say so instead of
-    // asking — a form waiting behind a question could open later, by itself.
-    const here =
-      workspaceSelected && String(workspaceSelected.id) === String(ws.id);
-    if ((isDirty && !here) || (here && !previewMode) || botsDirtyRef.current) {
-      window.dispatchEvent(
-        new CustomEvent("dash:notify", {
-          detail: {
-            type: "info",
-            title: "Save or cancel your edits first",
-            message: `Then make the bot again — its form opens in ${ws.name || "the dashboard"}'s Bots view.`,
-            duration: 8000,
-          },
-        }),
-      );
-      return;
-    }
-    focusBot(ws.id, "__new__", "settings", extra);
-    handleOpenTab(ws);
+      workspaceId: ws ? ws.id : null,
+      seq: Date.now(),
+    });
   };
   useEffect(() => {
     const handler = (e) => newBotRef.current((e && e.detail) || {});
@@ -3589,14 +3565,6 @@ const DashboardStageInner = ({
                         workspaces={workspaceConfig}
                         team={team}
                         focus={botsFocus}
-                        // A new bot's form opens once (make it in Create).
-                        onFocusApplied={(seq) =>
-                          setBotsFocus((prev) =>
-                            prev && prev.seq === seq && prev.botId === "__new__"
-                              ? null
-                              : prev,
-                          )
-                        }
                         onDirtyChange={(d) => {
                           botsDirtyRef.current = d;
                         }}

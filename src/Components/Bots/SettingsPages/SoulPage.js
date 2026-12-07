@@ -1,17 +1,87 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertBanner,
   Button2,
+  Checkbox,
+  ConfirmationModal,
+  Field,
   InputText,
+  SelectableCard,
   TextArea,
   useDashTokens,
 } from "@trops/dash-react";
 import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions";
 import { TestResult } from "../TestResult";
-import { Field } from "./parts";
+import {
+  BOT_TEMPLATES,
+  editedSinceTemplate,
+  templateOf,
+} from "../botTemplates";
 
 export const SOUL_BOX = { height: "220px", resize: "vertical" };
 const LEAD_BOX = { height: "128px", resize: "vertical" };
+
+/**
+ * Add bot's templates (DASH-288): picking one fills in the name and SOUL.md.
+ * Over something the user wrote (not what a template put there) it asks
+ * before replacing it.
+ */
+function TemplatePicker({ form }) {
+  const { name, setName, instructions, setInstructions, newBot } = form;
+  const [asking, setAsking] = useState(null);
+  const apply = (key) => {
+    const t = templateOf(key);
+    if (!t) return;
+    setName(t.name);
+    setInstructions(t.soul);
+    newBot.setTemplate(key);
+  };
+  const pick = (key) => {
+    if (key === newBot.template) return;
+    if (editedSinceTemplate(newBot.template, name, instructions))
+      setAsking(key);
+    else apply(key);
+  };
+  const asked = templateOf(asking);
+  return (
+    <Field
+      label="Or start from a template"
+      hint="Fills in the name and SOUL.md. You can change any of it."
+      testId="bot-templates"
+    >
+      <div className="grid grid-cols-3 gap-2.5">
+        {BOT_TEMPLATES.map((t) => (
+          <SelectableCard
+            key={t.key}
+            label={t.label}
+            description={t.line}
+            align="start"
+            selected={newBot.template === t.key}
+            onSelect={() => pick(t.key)}
+          />
+        ))}
+      </div>
+      {asked ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setAsking(null)}
+          title="Replace what you wrote?"
+          message={
+            asked.key === "blank"
+              ? "Blank clears the name and SOUL.md you wrote."
+              : `${asked.label} replaces the name and SOUL.md you wrote with its own.`
+          }
+          confirmLabel="Replace"
+          onConfirm={() => {
+            setAsking(null);
+            apply(asked.key);
+          }}
+          onCancel={() => setAsking(null)}
+        />
+      ) : null}
+    </Field>
+  );
+}
 
 /**
  * SOUL.md: its name and its instructions (a lead's or a Dash team role's
@@ -37,6 +107,7 @@ export const SoulPage = ({ form }) => {
     testRef,
     schedulePrompt,
     isCreating,
+    newBot,
   } = form;
   const soul = (
     <TextArea
@@ -57,8 +128,17 @@ export const SoulPage = ({ form }) => {
   );
   return (
     <>
-      <Field label="Name">
+      <Field
+        label="Name"
+        hint={
+          newBot
+            ? "Everything else already has a sensible default: change it now or later."
+            : null
+        }
+        hintBelow
+      >
         <InputText
+          autoFocus={!!newBot}
           value={name}
           onChange={setName}
           placeholder="e.g. PR Digest"
@@ -90,10 +170,19 @@ export const SoulPage = ({ form }) => {
         </AlertBanner>
       ) : (
         <>
-          {soul}
+          {newBot ? <Field label="SOUL.md">{soul}</Field> : soul}
+          {/* Add bot: the templates right under what they fill in. */}
+          {newBot ? <TemplatePicker form={form} /> : null}
           <BuiltinInstructions botId={(bot && bot.id) || null} kind="bot" />
         </>
       )}
+      {newBot && newBot.dashboardName ? (
+        <Checkbox
+          label={`Show its results on ${newBot.dashboardName}`}
+          checked={newBot.showOnDashboard}
+          onChange={(on) => newBot.setShowOnDashboard(!!on)}
+        />
+      ) : null}
       {hasBuiltin ? null : (
         <Field
           label="Test it"

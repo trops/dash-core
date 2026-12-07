@@ -1,13 +1,13 @@
 /**
  * BotDetail in the edit panel's bot tabs (create-entry PRD CRE-006 AC5):
- * `section` shows only the Instructions or Access parts, and
+ * `page` as a list shows only the Instructions or Access pages, and
  * `stageChanges` drops the form's own Save — each valid change goes to
  * onChange(definition, opened) for the dashboard's Save.
  */
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { BotDetail } from "./BotDetail";
+import { BotDetail } from "./BotDetail.harness";
 
 const BOT = {
   id: "bot_1",
@@ -16,44 +16,35 @@ const BOT = {
   provider: "claude-code",
 };
 
-describe("BotDetail — sections", () => {
+// The edit panel's tabs (DASH-288): Instructions shows the SOUL.md, Model
+// and When it runs pages; Access shows Tools and permissions and Commands.
+describe("BotDetail — a list of pages", () => {
   test("instructions shows the bot's job, not its access", () => {
-    render(<BotDetail bot={BOT} providers={{}} section="instructions" />);
-    expect(screen.getByText("Name")).toBeInTheDocument();
-    expect(screen.getByText("Instructions")).toBeInTheDocument();
-    expect(screen.getByText("AI model")).toBeInTheDocument();
+    render(
+      <BotDetail bot={BOT} providers={{}} page={["soul", "model", "runs"]} />,
+    );
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    expect(screen.getByText("SOUL.md")).toBeInTheDocument();
+    expect(screen.getByLabelText("Model")).toBeInTheDocument();
     expect(screen.getByText("Schedule")).toBeInTheDocument();
-    expect(screen.getByText("Results")).toBeInTheDocument();
-    expect(screen.queryByText("Providers")).toBeNull();
+    expect(screen.getByText("Results it reports")).toBeInTheDocument();
+    expect(screen.queryByText("Services")).toBeNull();
     expect(screen.queryByLabelText("Approval policy")).toBeNull();
   });
 
-  test("access shows providers and the approval policy only", () => {
-    render(<BotDetail bot={BOT} providers={{}} section="access" />);
-    expect(screen.getByText("Providers")).toBeInTheDocument();
+  test("access shows its services and the approval policy only", () => {
+    render(<BotDetail bot={BOT} providers={{}} page={["tools", "cmds"]} />);
+    expect(screen.getByText("Services")).toBeInTheDocument();
     expect(screen.getByLabelText("Approval policy")).toBeInTheDocument();
-    expect(screen.queryByText("Name")).toBeNull();
+    expect(screen.queryByLabelText("Name")).toBeNull();
     expect(screen.queryByText("Schedule")).toBeNull();
-  });
-
-  test("no section shows everything, with Save, as before", () => {
-    render(<BotDetail bot={BOT} providers={{}} onSave={jest.fn()} />);
-    expect(screen.getByText("Name")).toBeInTheDocument();
-    expect(screen.getByText("Providers")).toBeInTheDocument();
-    expect(screen.getByTestId("bot-detail-footer")).toBeInTheDocument();
   });
 });
 
 describe("BotDetail — staged changes", () => {
   test("no Save/Discard/Delete footer", () => {
     render(
-      <BotDetail
-        bot={BOT}
-        providers={{}}
-        stageChanges
-        onChange={jest.fn()}
-        onDelete={jest.fn()}
-      />,
+      <BotDetail bot={BOT} providers={{}} stageChanges onChange={jest.fn()} />,
     );
     expect(screen.queryByTestId("bot-detail-footer")).toBeNull();
     expect(screen.queryByText("Save")).toBeNull();
@@ -66,9 +57,12 @@ describe("BotDetail — staged changes", () => {
       <BotDetail bot={BOT} providers={{}} stageChanges onChange={onChange} />,
     );
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Sort my inbox and flag invoices" },
-    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Sort my inbox and flag invoices" },
+      },
+    );
     const [definition, opened] = onChange.mock.calls.at(-1);
     expect(definition.instructions).toBe("Sort my inbox and flag invoices");
     expect(opened.instructions).toBe("Sort my inbox");
