@@ -68,6 +68,30 @@ import {
   toggleOpen,
 } from "./SettingsSection";
 import { useBotSkills } from "./BotSkillsField";
+import {
+  INSTRUCTIONS_MIN_HEIGHT,
+  USE_DEFAULT_PROVIDER,
+  backendProviderOf,
+  defaultProviderOption,
+  jobOfBot,
+  limitValue,
+  providerOptionsFrom,
+  FOCUS_IDS,
+  defaultProviderId,
+  APPROVAL_HINTS,
+  BUILTIN_OPTIONS,
+  BUILTIN_HINTS,
+  APPROVAL_OPTIONS,
+  WHILE_PAUSED_OPTIONS,
+  ENGINE_OPTIONS,
+  prettyServer,
+  prettyTool,
+} from "./botDetailOptions";
+import { BotSettingsPage } from "../../Bots/SettingsPages/BotSettingsPage";
+import { changedCount } from "../../Bots/SettingsPages/pages";
+import { useStagedExtras } from "../../Bots/SettingsPages/staged";
+
+export { INSTRUCTIONS_MIN_HEIGHT };
 
 /**
  * BotDetail — create/edit form for a Bot Factory bot (Settings → Bots).
@@ -78,166 +102,6 @@ import { useBotSkills } from "./BotSkillsField";
  * the LLM choice is labelled "Model source". The raw cron lives behind an "Advanced"
  * toggle for power users. All inputs are @trops/dash-react primitives.
  */
-
-// Friendly, Title-case provider labels for the dropdown.
-// The Instructions box's floor (about three lines): an auto-growing box
-// measured while its Settings section was closed would otherwise collapse
-// to a sliver (DASH-127 follow-up).
-export const INSTRUCTIONS_MIN_HEIGHT = { minHeight: "4.5rem" };
-
-const PROVIDER_LABELS = {
-  anthropic: "Anthropic",
-  openai: "OpenAI",
-  xai: "xAI",
-};
-const AI_PROVIDER_TYPES = Object.keys(PROVIDER_LABELS);
-
-function presentProviderTypes(providers) {
-  const present = [];
-  for (const p of Object.values(providers || {})) {
-    if (p && AI_PROVIDER_TYPES.includes(p.type) && !present.includes(p.type)) {
-      present.push(p.type);
-    }
-  }
-  return present;
-}
-
-// Model source of a bot with no AI model of its own (provider: null): it
-// runs on what Settings › AI says — Claude Code (CLI) or the Anthropic API
-// key (electron/bots/runProvider.js).
-const USE_DEFAULT_PROVIDER = "default";
-
-const backendProviderOf = (ai) =>
-  ai && ai.backend === "api" ? "anthropic" : "claude-code";
-
-function defaultProviderOption(ai) {
-  return {
-    value: USE_DEFAULT_PROVIDER,
-    label: `Default — ${
-      backendProviderOf(ai) === "anthropic"
-        ? "Anthropic API key"
-        : "Claude Code (CLI)"
-    } (from Settings › AI)`,
-  };
-}
-
-// The job whose defaults a bot follows (electron/bots/aiDefaults.js jobOf).
-function jobOfBot(bot) {
-  if (bot && bot.system === "dash-team") {
-    return bot.role === "dashlead" ? "dashLead" : bot.role;
-  }
-  return bot && bot.role === "lead" ? "leads" : "bots";
-}
-
-// A run limit field's text → its saved value (empty = the default).
-const limitValue = (text, decimal) => {
-  const t = String(text || "")
-    .trim()
-    .replace(/^\$/, "");
-  if (!t) return undefined;
-  const n = Number(t);
-  return n > 0 && (decimal || Number.isInteger(n)) ? n : undefined;
-};
-
-function providerOptionsFrom(providers) {
-  return [
-    ...presentProviderTypes(providers).map((t) => ({
-      value: t,
-      label: PROVIDER_LABELS[t] || t,
-    })),
-    // Auth via the logged-in Claude Code CLI — no API key needed. Runs on the
-    // Claude Agent engine (native tools).
-    { value: "claude-code", label: "Claude Code (CLI) — no API key" },
-  ];
-}
-
-// The settings section a refusal's fix names (DASH-115), by its test id.
-const FOCUS_IDS = {
-  commands: "bot-commands",
-  folders: "bot-work-folders",
-  tools: "bot-builtin-tools",
-  providers: "bot-providers",
-};
-
-/**
- * The model source to pre-select for a new bot: the default (Settings › AI).
- * An API key of its own is used only when the user picks it for the bot.
- */
-function defaultProviderId() {
-  return USE_DEFAULT_PROVIDER;
-}
-
-const APPROVAL_HINTS = {
-  ask: "Read-only tools run without asking; anything that sends, changes or deletes asks first, unless you chose Always allow.",
-  "ask-every":
-    "Asks before every tool, reads included, unless you chose Always allow.",
-  allow:
-    "Runs every tool without asking. When its team lead asks it, these still ask first: tools that delete or send (unless you chose Always allow), and file changes, shell commands and web fetches.",
-  unattended:
-    "Never asks, on any run, its lead's included: inside its folders it reads, writes, deletes and runs commands; anything outside them is refused. Its checks still hold its work. Needs at least one folder.",
-};
-
-// What a bot may do on the computer itself (DASH-27).
-const BUILTIN_OPTIONS = [
-  { value: "none", label: "None" },
-  { value: "read-only", label: "Read files" },
-  { value: "all", label: "All" },
-];
-const BUILTIN_HINTS = {
-  none: "Uses only its providers' tools: no files, no shell commands, no web fetches.",
-  "read-only":
-    "Can read and search files (Read, Glob, Grep). It can't write files or run shell commands.",
-  all: "Can read, write and edit files, run shell commands and fetch web pages, as its approval policy allows.",
-};
-
-const APPROVAL_OPTIONS = [
-  { value: "ask", label: "Ask before external actions" },
-  { value: "ask-every", label: "Ask before every tool" },
-  { value: "allow", label: "Allow without prompting" },
-  { value: "unattended", label: "Unattended (never asks; only its folders)" },
-];
-
-// Events that arrive while the bot is paused or over budget (US-011 AC8).
-const WHILE_PAUSED_OPTIONS = [
-  { value: "queue", label: "Run them when it's resumed" },
-  { value: "drop", label: "Skip them" },
-];
-
-// "" → derive the engine from the provider (tool-loop). The Claude Agent engine
-// gives the bot native file/shell/code tools.
-const ENGINE_OPTIONS = [
-  { value: "", label: "Standard (default)" },
-  { value: "claude-agent", label: "Claude Agent (native tools)" },
-];
-
-// Server ids are lower-case; show a friendlier label without changing the value
-// the runner resolves against.
-const SERVER_LABELS = {
-  github: "GitHub",
-  gitlab: "GitLab",
-  openai: "OpenAI",
-  gmail: "Gmail",
-  slack: "Slack",
-  notion: "Notion",
-  linear: "Linear",
-};
-function prettyServer(name) {
-  if (SERVER_LABELS[name]) return SERVER_LABELS[name];
-  return String(name || "")
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-// "search_emails" / "list-calendars" → "Search emails" / "List calendars".
-function prettyTool(name) {
-  const words = String(name || "")
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .join(" ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 // Stable default so the event-catalog memo doesn't recompute every render.
 const EMPTY_LIST = [];
@@ -299,6 +163,12 @@ export const BotDetail = ({
   // A section to scroll to on open (DASH-115: a Blocked card's fix):
   // "commands", "folders", "tools" or "providers".
   focus = null,
+  // The Bot settings window (DASH-287): show only this page of the form
+  // (BotSettingsPage), with no footer; `onStatus` gets its unsaved changes
+  // and save state, and `formRef.current.save()` saves it.
+  page = null,
+  onStatus = null,
+  formRef = null,
 }) => {
   const from = bot || initial;
   useEffect(() => {
@@ -462,7 +332,8 @@ export const BotDetail = ({
     const id = bot ? bot.workspaceId : defaultWorkspaceId;
     return id === undefined || id === null || id === "" ? "" : String(id);
   });
-  const { skillsDef, skillsField } = useBotSkills(from, team); // DASH-269
+  const skillsState = useBotSkills(from, team); // DASH-269
+  const { skillsDef, skillsField } = skillsState;
   const teamOptions = useMemo(
     () => [{ value: "", label: "Unassigned" }, ...dashboardOptions(workspaces)],
     [workspaces],
@@ -562,7 +433,9 @@ export const BotDetail = ({
     settingValues,
   });
   const [baseline, setBaseline] = useState(snapshot);
-  const dirty = snapshot !== baseline;
+  // The window's staged extras (sends to, team tasks) count too (DASH-287).
+  const extras = useStagedExtras(bot, bots, !!page);
+  const dirty = snapshot !== baseline || extras.dirty;
   useEffect(() => {
     if (dirty) setJustSaved(false);
   }, [dirty]);
@@ -932,6 +805,7 @@ export const BotDetail = ({
       } else {
         await onSave(definition);
       }
+      if (extras.dirty) await extras.save();
       if (isCreating) createdRef.current = true;
       openedRef.current = edited;
       setBaseline(snapshot);
@@ -1081,6 +955,52 @@ export const BotDetail = ({
       </SettingsSection>
     );
   };
+  // The Bot settings window (DASH-287): this page's fields; the window's
+  // footer shows the unsaved changes and saves through formRef.
+  const changes = page ? changedCount(snapshot, baseline) + extras.count : 0;
+  const status = { changes, canSave: !!canSave, saving, error, justSaved };
+  const statusKey = `${JSON.stringify(status)}|${testNote}`;
+  useEffect(() => {
+    if (typeof onStatus === "function") onStatus({ ...status, testNote });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusKey]);
+  if (formRef) formRef.current = { save: handleSave };
+  if (page) {
+    return (
+      <BotSettingsPage
+        page={page}
+        form={{
+          ...{ bot, from, isCreating, hasBuiltin, isTeamRole, program, ai },
+          ...{ name, setName, instructions, setInstructions },
+          ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
+          ...{ testRef, schedulePrompt, skillsState, team, setTeam },
+          ...{ approvalPolicy, setApprovalPolicy, availableServers },
+          ...{ selectedServers, toggleServer, isToolOn, toggleTool },
+          ...{ setAllTools, missingTools, dropMissingTools, onSubscription },
+          ...{ connectorWarning, sourcesLoaded, builtinTools, setBuiltinTools },
+          ...{ projects, setProjects, strict, setStrict, teamStrict },
+          ...{ allowedCommands, setAllowedCommands, blockedCommands },
+          ...{ setBlockedCommands, provider, setProvider, providers, step },
+          ...{ setStep, modelOptions, model, setModel, defaultChoice },
+          ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
+          ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
+          ...{ setMinutesLimit, runDefaults, teamOptions, offTeam },
+          ...{ frequency, setFrequency, time, setTime, dayOfWeek },
+          ...{ setDayOfWeek, dayOfMonth, setDayOfMonth, advanced },
+          ...{ setAdvanced, advancedCron, setAdvancedCron, setSchedulePrompt },
+          ...{ scheduleOn, subscriptions, eventCatalog, botCatalog },
+          ...{ removeSubscription, triggerOptions, pickTrigger },
+          ...{ setPickTrigger, pickedTrigger, addSubscription, triggerAdded },
+          ...{ dirty, whilePaused, setWhilePaused, publishes, relabelResult },
+          ...{ removeResult, newResultLabel, setNewResultLabel, addResult },
+          ...{ newResultDescription, setNewResultDescription, stepTexts },
+          ...{ setStepTexts, stepLists, ownSettings, settingValues },
+          ...{ setOwnSettings, setSettingValues, saving, extras },
+          ...{ toolSelections, setToolSelections },
+        }}
+      />
+    );
+  }
   // Where its work goes (was "Hands on" in its checks window): a saved
   // bot on a team, not its lead or a Dash team role.
   const showSends =

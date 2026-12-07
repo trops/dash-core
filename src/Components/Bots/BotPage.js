@@ -1,53 +1,78 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
+  Button2,
   Button3,
   ButtonIcon3,
+  ChatAvatar,
   ConfirmationModal,
-  SegmentedControl,
-  StatusBadge,
+  SearchInput,
+  SettingsModal,
+  Sidebar,
+  ThemeContext,
+  useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
-import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { AuditLogView } from "../AppPages/AuditLogView";
 import { approvalText } from "../AppPages/botSummary";
 import { ApprovalPreview } from "./ApprovalPreview";
-import { BotAvatar } from "./BotAvatar";
 import { BotRunHistory } from "./BotRunHistory";
 import { BotSpending } from "./BotSpending";
-import { LeadActivity, McpTaskSettings } from "./McpTasksPanel";
+import { LeadActivity } from "./McpTasksPanel";
+import { OverflowMenu } from "../AppPages/ManageLayout";
 import { botStatus } from "./botConversation";
-import { STATUS_DOT } from "./teamUtils";
 import { useBotContacts } from "./useBotContacts";
 import { BotRunButtons, useBotRun } from "./BotRunControls";
+import { PageHead } from "./SettingsPages/parts";
+import { UsedInPage } from "./SettingsPages/UsedInPage";
+import {
+  WATCH_PAGES,
+  changesText,
+  initialPage,
+  pageContext,
+  pageGroups,
+  pageKeys,
+  pageText,
+  tabOfPage,
+} from "./SettingsPages/pages";
 
 /**
- * BotPage — everything about one bot in one place (app-navigation NAV-016):
- * a header with Run now / Turn on·Pause / Stop, then Activity · Log ·
- * Spending · Settings. Managing only (lead-workspace releases 5, 6b): a
- * lead, or a bot on no dashboard, has Open conversation (the lead
- * workspace); a team member says it's talked to through its lead. The same page in Manage › Bots, in the large
- * modal opened from the Bots panel, and in a dashboard's Bots view.
+ * BotPage — everything about one bot in one window (DASH-287, the Bot
+ * settings mockup; dash-react's `Screens/Bot settings`): a SettingsModal
+ * surface with the bot in its title bar (status, Run now / Pause / Stop),
+ * a menu of pages in groups (Watch: Activity, Log, Spending, Used in; The
+ * bot: SOUL.md, Skills, Tools and permissions, Commands, Model; How it
+ * runs: When it runs, Results, Setup and teardown, its own settings, a
+ * lead's team tasks), one page at a time, and a footer with its unsaved
+ * changes, Discard and Save. "Delete bot…" is at the foot of the menu.
+ *
+ * The bot's form (BotDetail) stays mounted while pages switch, so edits on
+ * one page wait for Save with edits on another. BotPageModal shows it in a
+ * modal; every host (Manage › Bots, the Bots view) opens that modal.
  *
  * @param {string} botId
- * @param {string} [initialTab]  "activity" (default) | "log" | "spending" |
- *   "settings" — anything else (an old "conversation") opens Activity
+ * @param {string} [initialTab]  a page key, or an old tab name ("activity"
+ *   | "log" | "spending" | "settings"); anything else opens Activity
+ * @param {string} [focus]  a field to open on (DASH-115): "commands",
+ *   "folders", "tools" or "providers"
  * @param {object[]} [workspaces]  dashboards (team names, event picker)
- * @param {(workspace, botId) => void} [onOpenInBotsView]  a team bot's Bots view
- * @param {() => void} [onClose]  the modal's close (×)
+ * @param {(workspace, botId) => void} [onOpenInBotsView]
+ * @param {() => void} [onClose]  the window's ✕ (asks first with unsaved
+ *   changes)
  * @param {(botId) => void} [onDeleted]
- * @param {() => void} [onChanged]  after Turn on / Pause / Save (the host's list)
- * @param {(dirty: boolean) => void} [onDirtyChange]  Settings has unsaved edits
- * @param {(tab: string) => void} [onTabChange]  the tab now showing
+ * @param {() => void} [onChanged]  after Turn on / Pause / Save
+ * @param {(dirty: boolean) => void} [onDirtyChange]
+ * @param {(tab: string) => void} [onTabChange]  the old tab name of the page
+ *   now showing
  * @param {(section: string) => void} [onOpenSettings]  an error's next step
- * @param {(botId, tab) => void} [onOpenBot]  another bot's page (Run now on
- *   a team that isn't set up: "Finish setup ›"); else a dash:open-bot event
- *   ("Open Settings › Providers") — the app's settings, not this bot's
- * @param {React.ReactNode} [actions]  more header buttons (the Bots view's ⋯)
- * @param {React.ReactNode} [below]  shown under the header (that menu's row)
+ * @param {(botId, tab) => void} [onOpenBot]  another bot's window
+ * @param {React.ReactNode} [actions]  more title bar buttons (the Bots
+ *   view's ⋯)
+ * @param {React.ReactNode} [below]  shown at the top of the page (that
+ *   menu's row)
  */
 export const BOT_PAGE_TABS = [
   { value: "activity", label: "Activity" },
@@ -59,12 +84,22 @@ export const BOT_PAGE_TABS = [
 const EMPTY = [];
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
+const GUTTER = { scrollbarGutter: "stable" };
+/** "Triage" → "Tr"; "Code Factory Lead" → "CF". */
+export const initialsOf = (name) => {
+  const words = String(name || "?")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0] || "?";
+  return w.charAt(0).toUpperCase() + w.charAt(1).toLowerCase();
+};
+const NO_STATUS = { changes: 0, canSave: false, saving: false, error: null };
 
 export const BotPage = ({
   botId,
   initialTab = "activity",
-  // A section of its settings to scroll to (DASH-115): "commands",
-  // "folders", "tools" or "providers".
   focus = null,
   workspaces = EMPTY,
   onOpenInBotsView = null,
@@ -76,69 +111,19 @@ export const BotPage = ({
   onOpenSettings = null,
   onOpenBot = null,
   actions = null,
+  // More ⋯ menu items from the host: [{ label, icon?, onClick }].
+  menuItems = null,
   below = null,
 }) => {
-  const { muted, strong, hairline, selectedBg } = useConfigTokens();
+  const t = useDashTokens();
+  const { themeVariant } = useContext(ThemeContext) || {};
   const statusTokens = useStatusTokens();
   const appContext = useContext(AppContext) || {};
   const c = useBotContacts();
-  const tabs = BOT_PAGE_TABS;
-  const [tab, setTabState] = useState(
-    tabs.some((t) => t.value === initialTab) ? initialTab : tabs[0].value,
-  );
-  const setTab = (next) => {
-    setTabState(next);
-    if (onTabChange) onTabChange(next);
-  };
-  const [dirty, setDirtyState] = useState(false);
-  const setDirty = (v) => {
-    setDirtyState(v);
-    if (onDirtyChange) onDirtyChange(v);
-  };
-  // A tab (or "close") waiting on "Discard unsaved changes?".
-  const [leaveTo, setLeaveTo] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // Remounts Settings to drop unsaved edits.
-  const [formKey, setFormKey] = useState(0);
-  const logBotIds = useMemo(() => [botId], [botId]);
-
   const bots = c.bots || EMPTY;
   const bot = bots.find((b) => b.id === botId) || null;
-  // Run now / Pause / Stop, and what Run now said (DASH-182: shared with
-  // the panel beside the team diagram).
-  const run = useBotRun(bot, c, onChanged);
-  const { runStatus, setRunStatus, runFix, setRunFix } = run;
-  // Deleted elsewhere mid-edit: its unsaved edits went with it.
-  const gone = !bot && !c.loading;
-  useEffect(() => {
-    if (gone && dirty) setDirty(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gone, dirty]);
-
-  if (!bot) {
-    return (
-      <div
-        className={`flex flex-row items-center gap-3 p-6 text-sm ${muted}`}
-        data-testid="bot-page-missing"
-      >
-        <span className="flex-1">
-          {c.loading ? "Loading…" : "This bot no longer exists."}
-        </span>
-        {onClose ? (
-          <ButtonIcon3 icon="xmark" ariaLabel="Close" onClick={onClose} />
-        ) : null}
-      </div>
-    );
-  }
-
-  const approvals = (c.approvals || EMPTY).filter(
-    (a) => a && a.request && a.request.botId === bot.id,
-  );
-  const running = (c.running || EMPTY).map((r) => (r && r.id) || r);
-  const { isPaused, isOver } = run;
-  const isLead = bot.role === "lead";
   const ws =
-    bot.workspaceId === null || bot.workspaceId === undefined
+    !bot || bot.workspaceId === null || bot.workspaceId === undefined
       ? null
       : workspaces.find((w) => String(w.id) === String(bot.workspaceId)) ||
         null;
@@ -146,9 +131,68 @@ export const BotPage = ({
   // Without the dashboards passed in, its workspaceId is all there is.
   const hasDashboard = workspaces.length
     ? !!ws
-    : bot.workspaceId !== null &&
+    : !!bot &&
+      bot.workspaceId !== null &&
       bot.workspaceId !== undefined &&
       bot.workspaceId !== "";
+  const ctx = pageContext(bot, { hasDashboard });
+  const [page, setPageState] = useState(() =>
+    initialPage(initialTab, focus, ctx),
+  );
+  const [query, setQuery] = useState("");
+  // The form's unsaved changes and save state (BotDetail's onStatus).
+  const [form, setForm] = useState(NO_STATUS);
+  const formRef = useRef(null);
+  // "close" | "workspace" waiting on "Discard unsaved changes?".
+  const [leaveTo, setLeaveTo] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Remounts the form to drop unsaved edits.
+  const [formKey, setFormKey] = useState(0);
+  const logBotIds = useMemo(() => [botId], [botId]);
+  const run = useBotRun(bot, c, onChanged);
+  const { runStatus, setRunStatus, runFix, setRunFix } = run;
+  const dirty = form.changes > 0;
+  useEffect(() => {
+    if (onDirtyChange) onDirtyChange(dirty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty]);
+  // A page this bot no longer has (it became a lead…) falls back.
+  const keys = pageKeys(ctx);
+  const shown = keys.includes(page) ? page : "activity";
+  // Deleted elsewhere mid-edit: its unsaved edits went with it.
+  const gone = !bot && !c.loading;
+  useEffect(() => {
+    if (gone && dirty) setForm(NO_STATUS);
+  }, [gone, dirty]);
+
+  if (!bot) {
+    return (
+      <SettingsModal inline>
+        <SettingsModal.Title
+          title={c.loading ? "Loading…" : "This bot no longer exists."}
+          onClose={onClose}
+          closable={!!onClose}
+        />
+        <div
+          className={`p-6 text-sm ${t.muted}`}
+          data-testid="bot-page-missing"
+        >
+          {c.loading ? "Loading…" : "This bot no longer exists."}
+        </div>
+      </SettingsModal>
+    );
+  }
+
+  const setPage = (next) => {
+    setPageState(next);
+    if (onTabChange) onTabChange(tabOfPage(next));
+  };
+  const approvals = (c.approvals || EMPTY).filter(
+    (a) => a && a.request && a.request.botId === bot.id,
+  );
+  const running = (c.running || EMPTY).map((r) => (r && r.id) || r);
+  const { isPaused, isOver } = run;
+  const { isLead } = ctx;
   const status = isOver
     ? "Over budget"
     : botStatus({
@@ -171,25 +215,33 @@ export const BotPage = ({
             String(b.workspaceId) === String(bot.workspaceId),
         ) || null
       : null;
-  const toSettings = () => go("settings");
+  const talkLine = isLead
+    ? "you talk to it in its conversation"
+    : !hasDashboard
+      ? "you talk to it directly"
+      : teamLead
+        ? `you talk to it through ${teamLead.name}`
+        : "its dashboard has no lead yet";
+  const statusLine = [
+    isLead ? "Lead" : null,
+    status,
+    ws ? ws.name : "No dashboard",
+    talkLine,
+    bot.installedFrom
+      ? `From ${bot.installedFrom.package} v${bot.installedFrom.version}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-  function go(next) {
-    if (next === tab) return;
-    if (tab === "settings" && dirty) {
-      setLeaveTo(next);
-      return;
-    }
-    setTab(next);
-  }
   function close() {
-    if (tab === "settings" && dirty) {
+    if (dirty) {
       setLeaveTo("close");
       return;
     }
     if (onClose) onClose();
   }
-  // The lead workspace (release 2) — after "Discard unsaved changes?" when
-  // Settings has edits.
+  // The lead workspace (release 2), after "Discard unsaved changes?".
   function openWorkspace() {
     window.dispatchEvent(
       new CustomEvent("dash:open-workspace", {
@@ -198,30 +250,30 @@ export const BotPage = ({
     );
   }
   function talk() {
-    if (tab === "settings" && dirty) {
+    if (dirty) {
       setLeaveTo("workspace");
       return;
     }
     openWorkspace();
   }
+  function discard() {
+    setForm(NO_STATUS);
+    setFormKey((k) => k + 1);
+  }
   function discardAndLeave() {
     const next = leaveTo;
     setLeaveTo(null);
-    setDirty(false);
-    setFormKey((k) => k + 1);
+    discard();
     if (next === "close") {
       if (onClose) onClose();
     } else if (next === "workspace") {
       openWorkspace();
-    } else if (next) {
-      setTab(next);
     }
   }
 
   async function save(definition) {
     const b = window.mainApi && window.mainApi.bots;
     const saved = await b.save(definition);
-    setDirty(false);
     if (onChanged) onChanged();
     return saved;
   }
@@ -240,254 +292,285 @@ export const BotPage = ({
     if (onDeleted) onDeleted(bot.id);
   }
 
-  const dot = STATUS_DOT[status] || STATUS_DOT.Idle;
+  const [title, what, when] = pageText(shown, bot.name);
+  const watch = {
+    activity:
+      isLead && hasDashboard ? (
+        <LeadActivity
+          lead={bot}
+          bots={bots}
+          approvals={c.approvals || EMPTY}
+          nameOf={nameOf}
+          onApprove={(id, allow) => c.approve(id, { allow })}
+          onOpenTaskSettings={() => setPage("runs")}
+          onOpenSettings={onOpenSettings}
+          onChangeModel={() => setPage("model")}
+        />
+      ) : (
+        <BotRunHistory
+          variant="cards"
+          bot={bot}
+          isLead={isLead}
+          nameOf={nameOf}
+          onOpenSettings={onOpenSettings}
+          onChangeModel={() => setPage("model")}
+        />
+      ),
+    log: (
+      <div className="flex flex-col flex-1 min-h-0">
+        <AuditLogView bots={bots} botIds={logBotIds} hideBotFilter />
+      </div>
+    ),
+    spend: <BotSpending bot={bot} />,
+    used: (
+      <UsedInPage
+        bot={bot}
+        bots={bots}
+        workspaces={workspaces}
+        onOpenInBotsView={onOpenInBotsView}
+        onChange={keys.includes("runs") ? () => setPage("runs") : null}
+      />
+    ),
+  }[shown];
+  // The ⋯ menu: Open in its Bots view, then the host's items.
+  const moreItems = [
+    ws && onOpenInBotsView
+      ? {
+          label: `Open in ${ws.name}'s Bots view`,
+          icon: "diagram-project",
+          onClick: () => onOpenInBotsView(ws, bot.id),
+        }
+      : null,
+    ...(menuItems || []),
+  ].filter(Boolean);
+  const groups = pageGroups(ctx, query);
+  const footNote = form.error ? (
+    <span className={statusTokens.error.text} role="alert">
+      {form.error}
+    </span>
+  ) : form.justSaved ? (
+    "Saved. Changes apply from its next run."
+  ) : form.testNote ? (
+    <span data-testid="bot-test-note">{form.testNote}</span>
+  ) : (
+    "Changes apply from its next run. Its runs are the proof: see Activity."
+  );
 
   return (
-    <div
-      className={`flex flex-col flex-1 min-h-0 ${strong}`}
-      data-testid="bot-page"
-    >
-      {/* Header */}
-      <div
-        className={`flex-shrink-0 flex flex-row flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3 border-b ${hairline}`}
-      >
-        <div className="flex flex-row items-center gap-3 min-w-0">
-          <BotAvatar bot={bot} large />
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="flex flex-row items-center gap-2 min-w-0">
-              <h3 className="text-lg font-semibold truncate">
-                {bot.name || "Untitled bot"}
-              </h3>
-              {isLead ? <StatusBadge state="neutral" label="Lead" /> : null}
-            </span>
-            <span
-              className={`flex flex-row items-center gap-1.5 text-xs ${muted}`}
-              data-testid="bot-page-status"
-            >
-              <span className={`inline-block h-2 w-2 rounded-full ${dot}`} />
-              {status} · {ws ? ws.name : "No dashboard"}
-              {bot.installedFrom
-                ? ` · From ${bot.installedFrom.package} v${bot.installedFrom.version}`
-                : null}
-            </span>
-          </div>
-        </div>
-        <div className="flex flex-row flex-wrap items-center gap-2 min-w-0">
-          {/* First, and never shrinking: Run now, Turn on / Pause, Stop
-              (DASH-182). The secondary actions after them wrap. */}
-          <BotRunButtons run={run} />
-          {ws && onOpenInBotsView ? (
-            <Button3
-              title={`Open in ${ws.name}'s Bots view`}
-              size="sm"
-              onClick={() => onOpenInBotsView(ws, bot.id)}
-            />
-          ) : null}
-          {/* A lead, or a bot on no dashboard, is talked to in the lead
-              workspace (lead-workspace release 2). */}
-          {isLead || !hasDashboard ? (
-            <Button title="Open conversation" size="sm" onClick={talk} />
-          ) : null}
-          {actions}
-          {onClose ? (
-            <ButtonIcon3 icon="xmark" ariaLabel="Close" onClick={close} />
-          ) : null}
-        </div>
-      </div>
-      {below}
-      {runStatus ? (
-        <span
-          className={`flex-shrink-0 px-5 pt-2 text-xs ${muted}`}
-          data-testid="bot-page-run-status"
-        >
-          {runStatus}
-          {runFix ? (
+    <div className="flex flex-col h-full w-full min-h-0" data-testid="bot-page">
+      <SettingsModal inline>
+        <SettingsModal.Title
+          padding="px-5 py-4"
+          closeIconSize="h-[13px] w-[13px]"
+          avatar={<ChatAvatar size="lg">{initialsOf(bot.name)}</ChatAvatar>}
+          title={bot.name || "Untitled bot"}
+          status={<span data-testid="bot-page-status">{statusLine}</span>}
+          actions={
             <>
-              {" "}
-              <button
-                type="button"
-                data-testid="bot-page-run-fix"
-                className={`underline ${strong}`}
-                onClick={() => {
-                  const id = runFix.botId;
-                  setRunFix(null);
-                  setRunStatus(null);
-                  if (String(id) === String(bot.id)) go("settings");
-                  else if (onOpenBot) onOpenBot(id, "settings");
-                  else
-                    window.dispatchEvent(
-                      new CustomEvent("dash:open-bot", {
-                        detail: { botId: id, tab: "settings" },
-                      }),
-                    );
-                }}
-              >
-                Finish setup ›
-              </button>
-            </>
-          ) : null}
-        </span>
-      ) : null}
-
-      {/* Waiting approvals. */}
-      {approvals.length ? (
-        <div className="flex-shrink-0 flex flex-col gap-2 px-5 pt-3">
-          {approvals.map((a) => (
-            <div
-              key={a.id}
-              className={`flex flex-col gap-2 rounded-lg border px-4 py-3 ${statusTokens.warning.bg} ${statusTokens.warning.border}`}
-            >
-              <div className="flex flex-row flex-wrap items-center justify-between gap-3">
-                <span
-                  className={`flex flex-row items-center gap-2 text-sm ${statusTokens.warning.text}`}
-                >
-                  {approvalText(a)}
-                </span>
-                <span className="flex flex-row gap-2">
-                  <Button
-                    title="Allow"
-                    size="sm"
-                    onClick={() => c.approve(a.id, { allow: true })}
-                  />
-                  <Button3
-                    title="Deny"
-                    size="sm"
-                    onClick={() => c.approve(a.id, { allow: false })}
-                  />
-                </span>
-              </div>
-              <ApprovalPreview request={a.request} />
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="flex-shrink-0 px-5 py-3">
-        <SegmentedControl
-          ariaLabel="Show"
-          value={tab}
-          onChange={go}
-          options={tabs}
-        />
-      </div>
-      {!isLead && hasDashboard && !teamLead ? (
-        <div className="flex-shrink-0 px-5 pb-1">
-          <div
-            data-testid="bot-page-member-note"
-            className={`rounded-lg px-4 py-3 text-sm ${muted} ${selectedBg}`}
-          >
-            This dashboard has no lead, so its bots aren&apos;t talked to yet.
-            Turn on &ldquo;Create team leads automatically&rdquo; on the Bots
-            page to give it one.
-          </div>
-        </div>
-      ) : null}
-      {teamLead ? (
-        <div className="flex-shrink-0 px-5 pb-1">
-          <div
-            data-testid="bot-page-member-note"
-            className={`rounded-lg px-4 py-3 text-sm ${muted} ${selectedBg}`}
-          >
-            {`You talk to this team through ${teamLead.name}. Each run below links to the conversation it came from.`}
-          </div>
-        </div>
-      ) : null}
-
-      <div
-        className="flex flex-col flex-1 min-h-0"
-        data-testid={`bot-page-${tab}`}
-      >
-        {tab === "activity" ? (
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-6">
-            {/* A team lead: one list of its runs and its tasks via MCP
-                (TEAM-016). Other bots: their runs. */}
-            {isLead && hasDashboard ? (
-              <LeadActivity
-                lead={bot}
-                bots={bots}
-                approvals={c.approvals || EMPTY}
-                nameOf={nameOf}
-                onApprove={(id, allow) => c.approve(id, { allow })}
-                onOpenTaskSettings={toSettings}
-                onOpenSettings={onOpenSettings}
-                onChangeModel={toSettings}
-              />
-            ) : (
-              <BotRunHistory
-                bot={bot}
-                isLead={isLead}
-                nameOf={nameOf}
-                onOpenSettings={onOpenSettings}
-                onChangeModel={toSettings}
-              />
-            )}
-          </div>
-        ) : null}
-        {tab === "log" ? (
-          <div className="flex flex-col flex-1 min-h-0 px-5">
-            <AuditLogView bots={bots} botIds={logBotIds} hideBotFilter />
-          </div>
-        ) : null}
-        {tab === "spending" ? (
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-6">
-            <BotSpending bot={bot} />
-          </div>
-        ) : null}
-        {tab === "settings" ? (
-          <div className="flex flex-col flex-1 min-h-0 px-5 pb-4">
-            {/* The team's task settings: apply right away, apart from Save. */}
-            {isLead && hasDashboard ? (
-              <div className="flex-shrink-0 pb-4">
-                <McpTaskSettings
-                  workspaceId={bot.workspaceId}
-                  onOpenMcpSettings={
-                    onOpenSettings ? () => onOpenSettings("mcp-server") : null
-                  }
+              {/* First, and never shrinking: Run now, Stop, Pause / Turn
+                  on (DASH-182). */}
+              <BotRunButtons run={run} icons />
+              {/* A lead, or a bot on no dashboard, is talked to in the
+                  lead workspace (lead-workspace release 2). */}
+              {isLead || !hasDashboard ? (
+                <ButtonIcon3
+                  icon="comments"
+                  variant="outline"
+                  ariaLabel="Open conversation"
+                  tooltip="Open conversation"
+                  onClick={talk}
                 />
-              </div>
-            ) : null}
-            <BotDetail
-              key={`${bot.id}-${formKey}`}
-              bot={bot}
-              providers={appContext.providers || {}}
-              workspaces={workspaces}
-              getWidgetConfig={getWidgetConfig}
-              bots={bots}
-              onSave={save}
-              onCancel={() => setFormKey((k) => k + 1)}
-              onDelete={() => setConfirmDelete(true)}
-              onDirtyChange={setDirty}
-              onDiscard={() => {
-                setDirty(false);
-                setFormKey((k) => k + 1);
-              }}
-              showBudget={false}
-              focus={focus}
+              ) : null}
+              {actions}
+              {moreItems.length ? <OverflowMenu items={moreItems} /> : null}
+            </>
+          }
+          onClose={onClose ? close : null}
+          closable={!!onClose}
+        />
+        <Sidebar width="w-[260px]">
+          <Sidebar.Header className="pb-0">
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Find a setting, e.g. shell"
+              ariaLabel="Find a setting"
             />
+          </Sidebar.Header>
+          <Sidebar.Content className="px-3">
+            {groups.map((g) => (
+              <Sidebar.Group
+                key={g.label}
+                label={g.label}
+                className="space-y-0.5"
+              >
+                {g.items.map((p) => (
+                  <Sidebar.Item
+                    key={p.key}
+                    active={p.key === shown}
+                    onClick={() => setPage(p.key)}
+                  >
+                    {p.label}
+                  </Sidebar.Item>
+                ))}
+              </Sidebar.Group>
+            ))}
+            {groups.length === 0 ? (
+              <span className={`block px-3 py-2 text-sm ${t.muted}`}>
+                No setting matches.
+              </span>
+            ) : null}
+          </Sidebar.Content>
+          <Sidebar.Footer border={false} className="px-3 pb-3">
+            <Sidebar.Item danger onClick={() => setConfirmDelete(true)}>
+              Delete bot…
+            </Sidebar.Item>
+          </Sidebar.Footer>
+        </Sidebar>
+        {/* The page scrolls here, its gutter kept so nothing shifts when
+            a page gets long; the Log scrolls itself (no scroll inside a
+            scroll). */}
+        <SettingsModal.Body padding="p-0" scrollable={false}>
+          <div
+            className={`h-full min-h-0 px-6 py-5 ${shown === "log" ? "flex flex-col overflow-hidden" : `overflow-y-auto scrollbar scrollbar-thin scrollbar-track-transparent ${themeVariant === "light" ? "scrollbar-thumb-gray-300" : "scrollbar-thumb-gray-700"}`}`}
+            style={GUTTER}
+            data-testid="bot-page-body"
+          >
+            <div
+              className={`flex flex-col gap-3 ${shown === "log" ? "flex-1 min-h-0" : ""}`}
+              data-testid={`bot-page-${shown}`}
+            >
+              {below}
+              {runStatus ? (
+                <span
+                  className={`text-sm ${t.muted}`}
+                  data-testid="bot-page-run-status"
+                >
+                  {runStatus}
+                  {runFix ? (
+                    <>
+                      {" "}
+                      <Button3
+                        title="Finish setup ›"
+                        size="xs"
+                        testId="bot-page-run-fix"
+                        onClick={() => {
+                          const id = runFix.botId;
+                          setRunFix(null);
+                          setRunStatus(null);
+                          if (String(id) === String(bot.id))
+                            setPage(keys.includes("job") ? "job" : "soul");
+                          else if (onOpenBot) onOpenBot(id, "settings");
+                          else
+                            window.dispatchEvent(
+                              new CustomEvent("dash:open-bot", {
+                                detail: { botId: id, tab: "settings" },
+                              }),
+                            );
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+              {approvals.map((a) => (
+                <div
+                  key={a.id}
+                  className={`flex flex-col gap-2 rounded-lg border px-4 py-3 ${statusTokens.warning.bg} ${statusTokens.warning.border}`}
+                >
+                  <div className="flex flex-row flex-wrap items-center justify-between gap-3">
+                    <span className={`text-sm ${statusTokens.warning.text}`}>
+                      {approvalText(a)}
+                    </span>
+                    <span className="flex flex-row gap-2">
+                      <Button
+                        title="Allow"
+                        size="sm"
+                        onClick={() => c.approve(a.id, { allow: true })}
+                      />
+                      <Button3
+                        title="Deny"
+                        size="sm"
+                        onClick={() => c.approve(a.id, { allow: false })}
+                      />
+                    </span>
+                  </div>
+                  <ApprovalPreview request={a.request} />
+                </div>
+              ))}
+              <PageHead key={shown} title={title} what={what} when={when} />
+              {WATCH_PAGES.includes(shown) ? (
+                <div
+                  className={`${t.text} ${shown === "log" ? "flex flex-col flex-1 min-h-0" : ""}`}
+                >
+                  {watch}
+                </div>
+              ) : null}
+              {/* Mounted on every page, so edits wait for Save across pages;
+                a Watch page shows none of it. */}
+              <BotDetail
+                key={`${bot.id}-${formKey}`}
+                bot={bot}
+                page={shown}
+                formRef={formRef}
+                onStatus={setForm}
+                providers={appContext.providers || {}}
+                workspaces={workspaces}
+                getWidgetConfig={getWidgetConfig}
+                bots={bots}
+                onSave={save}
+                showBudget={false}
+                focus={focus}
+              />
+            </div>
           </div>
-        ) : null}
-      </div>
+        </SettingsModal.Body>
+        <SettingsModal.Footer note={footNote}>
+          <span
+            className={`text-sm ${dirty ? t.text : t.muted}`}
+            data-testid="bot-page-changes"
+          >
+            {changesText(form.changes)}
+          </span>
+          <Button2
+            title="Discard"
+            disabled={!dirty || form.saving}
+            onClick={discard}
+          />
+          <Button
+            title={form.saving ? "Saving…" : "Save"}
+            disabled={!form.canSave}
+            onClick={() => formRef.current && formRef.current.save()}
+          />
+        </SettingsModal.Footer>
+      </SettingsModal>
 
-      <ConfirmationModal
-        isOpen={!!leaveTo}
-        setIsOpen={() => setLeaveTo(null)}
-        title="Discard unsaved changes?"
-        message={`Your changes to ${bot.name || "this bot"} haven't been saved.`}
-        confirmLabel="Discard"
-        variant="danger"
-        onConfirm={discardAndLeave}
-        onCancel={() => setLeaveTo(null)}
-      />
-      <ConfirmationModal
-        isOpen={confirmDelete}
-        setIsOpen={() => setConfirmDelete(false)}
-        title="Delete bot?"
-        message="This removes the bot, its run history, and its working directory."
-        confirmLabel="Delete"
-        variant="danger"
-        onConfirm={deleteBot}
-        onCancel={() => setConfirmDelete(false)}
-      />
+      {/* Mounted only while asking: a dialog's layer is placed when it
+          mounts, and one mounted with the window would sit beneath it. */}
+      {leaveTo ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setLeaveTo(null)}
+          title="Discard unsaved changes?"
+          message={`Your changes to ${bot.name || "this bot"} haven't been saved.`}
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={discardAndLeave}
+          onCancel={() => setLeaveTo(null)}
+        />
+      ) : null}
+      {confirmDelete ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setConfirmDelete(false)}
+          title="Delete bot?"
+          message="This removes the bot, its run history, and its working directory."
+          confirmLabel="Delete"
+          variant="danger"
+          onConfirm={deleteBot}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      ) : null}
     </div>
   );
 };

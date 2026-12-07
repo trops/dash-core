@@ -1,0 +1,255 @@
+/**
+ * The Bot settings window's pages (DASH-287): the menu's groups, each
+ * page's heading and its "What this is / When you'd change it" text, the
+ * words a menu search matches, and how the old tabs and focus targets map
+ * onto pages. Pure, so it's tested on its own.
+ */
+
+// Pages BotPage shows itself, read-only; the rest are the bot form's
+// (BotDetail), saved by the footer. Two groups so the menu never scrolls:
+// the settings the mockup has no page for live on "When it runs".
+export const WATCH_PAGES = ["activity", "log", "spend", "used"];
+
+/**
+ * [key, label, extra search words]. `when(ctx)` hides a page that doesn't
+ * apply to this bot.
+ */
+const ALL_GROUPS = [
+  {
+    label: "Watch",
+    items: [
+      { key: "activity", label: "Activity", words: "runs history jobs" },
+      { key: "log", label: "Log", words: "audit tools calls" },
+      { key: "spend", label: "Spending", words: "cost budget money cap" },
+      { key: "used", label: "Used in", words: "dashboard team workflow" },
+    ],
+  },
+  {
+    label: "The bot",
+    items: [
+      {
+        key: "soul",
+        label: "SOUL.md",
+        words: "instructions name prompt test",
+      },
+      {
+        key: "skills",
+        label: "Skills",
+        words: "know-how always load",
+        when: (c) => !c.program,
+      },
+      {
+        key: "tools",
+        label: "Tools and permissions",
+        words:
+          "providers services mcp approval ask folders built-in strict allow",
+      },
+      {
+        key: "cmds",
+        label: "Commands",
+        words: "shell terminal allow deny block",
+        when: (c) => !c.isTeamRole,
+      },
+      {
+        key: "model",
+        label: "Model",
+        words: "ai engine style turns steps limits minutes cost program",
+      },
+      {
+        key: "runs",
+        label: "When it runs",
+        words:
+          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
+        when: (c) => !c.isTeamRole,
+      },
+      {
+        key: "steps",
+        label: "Setup and teardown",
+        words: "steps setup teardown always",
+        when: (c) => !c.hasBuiltin,
+      },
+      {
+        key: "job",
+        label: "Its own settings",
+        words: "settings values job",
+        when: (c) => !c.isTeamRole && !c.hasBuiltin,
+      },
+    ],
+  },
+];
+
+/** What decides which pages a bot has. */
+export function pageContext(bot, { hasDashboard = false } = {}) {
+  const isTeamRole = !!bot && bot.system === "dash-team";
+  const isLead = !!bot && bot.role === "lead";
+  return {
+    isTeamRole,
+    isLead,
+    hasBuiltin: isTeamRole || isLead,
+    program: !!(bot && bot.step),
+    hasDashboard,
+  };
+}
+
+/**
+ * The menu for a bot: its groups with the pages that apply, filtered by a
+ * search (a page's label or its words).
+ * @returns {Array<{ label, items: Array<{ key, label }> }>}
+ */
+export function pageGroups(ctx = {}, query = "") {
+  const q = String(query || "")
+    .trim()
+    .toLowerCase();
+  return ALL_GROUPS.map((g) => ({
+    label: g.label,
+    items: g.items
+      .filter((p) => !p.when || p.when(ctx))
+      .filter(
+        (p) =>
+          !q ||
+          p.label.toLowerCase().includes(q) ||
+          (p.words || "").includes(q),
+      )
+      .map(({ key, label }) => ({ key, label })),
+  })).filter((g) => g.items.length > 0);
+}
+
+/** Every page key a bot has, in menu order. */
+export function pageKeys(ctx = {}) {
+  return pageGroups(ctx).flatMap((g) => g.items.map((p) => p.key));
+}
+
+// The old tab names (hosts, notifications, "Finish setup ›") → pages.
+const TAB_PAGES = {
+  // Pages folded into When it runs (DASH-287 review).
+  results: "runs",
+  team: "runs",
+  activity: "activity",
+  conversation: "activity",
+  log: "log",
+  spending: "spend",
+  settings: "soul",
+};
+// A refusal's fix (DASH-115) → the page with that field.
+const FOCUS_PAGES = {
+  commands: "cmds",
+  folders: "tools",
+  tools: "tools",
+  providers: "tools",
+};
+
+/**
+ * The page to open on: a focus target's page, else a page key or old tab
+ * name, else Activity. A page this bot doesn't have opens Activity.
+ */
+export function initialPage(tab, focus = null, ctx = {}) {
+  const keys = pageKeys(ctx);
+  const want =
+    (focus && FOCUS_PAGES[focus]) ||
+    (keys.includes(tab) ? tab : TAB_PAGES[tab]) ||
+    "activity";
+  return keys.includes(want) ? want : "activity";
+}
+
+/** A page as the old tabs name it (hosts that remember the tab). */
+export function tabOfPage(page) {
+  if (page === "activity" || page === "log") return page;
+  if (page === "spend") return "spending";
+  return "settings";
+}
+
+/** [title, what this is, when you'd change it] for a page of bot `name`. */
+export function pageText(page, name = "this bot") {
+  const n = name || "this bot";
+  const T = {
+    activity: [
+      "Activity",
+      `What ${n} did recently, run by run.`,
+      "You want to know why it did something, or skipped it.",
+    ],
+    log: [
+      "Log",
+      `Every tool ${n} called and what you allowed or denied.`,
+      "You want to check exactly what it touched.",
+    ],
+    spend: [
+      "Spending",
+      `How much ${n} costs, and its monthly limit.`,
+      "It is costing more than you expect, or you want a limit.",
+    ],
+    used: [
+      "Used in",
+      `Where ${n} works: its dashboard, what runs it and what it hands its work to. Changes to the bot apply everywhere it runs.`,
+      "Before a change, to see what it affects. Change these in When it runs.",
+    ],
+    soul: [
+      "SOUL.md",
+      `Who ${n} is and how it works, in general terms. Repos, tickets and project names come from the dashboard and the task.`,
+      "It keeps doing the wrong kind of thing, or works in a way you don't like.",
+    ],
+    skills: [
+      "Skills",
+      "Packaged know-how it loads only when a task needs it, shared with other bots.",
+      "You keep repeating the same advice in its SOUL.md.",
+    ],
+    tools: [
+      "Tools and permissions",
+      "Which services it can use, what it may do with each without asking you, and the folders it works in.",
+      "It says it can't reach something, asks too often, or should ask before something risky.",
+    ],
+    cmds: [
+      "Commands",
+      "Shell commands it may run without asking you, like npm test or git status, and ones it never runs.",
+      "It keeps asking before a safe command, or should never run one.",
+    ],
+    model: [
+      "Model",
+      `Which AI model runs ${n}, how much it thinks, and how long one run may go on.`,
+      "You want it cheaper and faster, or better on tricky work.",
+    ],
+    runs: [
+      "When it runs",
+      `The dashboard ${n} works for, its schedule, the events that start it, what it reports and where its work goes next.`,
+      "It should run at another time or on something else, or hand its work to another bot.",
+    ],
+    steps: [
+      "Setup and teardown",
+      "Steps that run before and after its work, and always at the end.",
+      "It needs something ready before it starts, or cleaned up after.",
+    ],
+    job: [
+      "Its own settings",
+      "Values this bot asks for, kept on the bot, like a label or a channel.",
+      "Its job needs a value it doesn't have yet.",
+    ],
+  };
+  return T[page] || [page, "", ""];
+}
+
+/**
+ * How many of the form's fields differ from when it opened (or was last
+ * saved): both are the form's JSON snapshots.
+ */
+export function changedCount(snapshot, baseline) {
+  if (snapshot === baseline) return 0;
+  let a;
+  let b;
+  try {
+    a = JSON.parse(snapshot);
+    b = JSON.parse(baseline);
+  } catch (_e) {
+    return 1;
+  }
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  let n = 0;
+  keys.forEach((k) => {
+    if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) n += 1;
+  });
+  return n;
+}
+
+/** "No unsaved changes" / "1 unsaved change" / "3 unsaved changes". */
+export function changesText(n) {
+  if (!n) return "No unsaved changes";
+  return `${n} unsaved change${n === 1 ? "" : "s"}`;
+}

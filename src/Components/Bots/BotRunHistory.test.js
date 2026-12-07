@@ -520,3 +520,21 @@ test("a retry from its checks says Retry, not Flow (DASH-13)", async () => {
   expect(row).not.toHaveTextContent("Flow");
   delete window.mainApi;
 });
+
+describe("BotRunHistory cards (the Bot settings window, DASH-287)", () => {
+  it("Recent runs as rows: time · what it did, its status; one opens below", async () => {
+    window.mainApi = {
+      bots: { getRuns: jest.fn().mockResolvedValue(runs) },
+    };
+    render(<BotRunHistory bot={bot} variant="cards" />);
+    expect(await screen.findByText("Recent runs")).toBeInTheDocument();
+    const rows = screen.getAllByTestId("run-row");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Found 2 urgent emails from Acme.");
+    expect(screen.queryByTestId("run-open")).toBeNull();
+    fireEvent.click(rows[0]);
+    expect(screen.getByTestId("run-open")).toBeInTheDocument();
+    fireEvent.click(rows[0]);
+    expect(screen.queryByTestId("run-open")).toBeNull();
+  });
+});

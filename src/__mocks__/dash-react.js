@@ -216,7 +216,7 @@ function SearchInput({ value, onChange, placeholder }) {
   });
 }
 
-function Checkbox({ label, checked, onChange, disabled }) {
+function Checkbox({ label, checked, onChange, disabled, ariaLabel }) {
   return React.createElement(
     "label",
     null,
@@ -226,7 +226,7 @@ function Checkbox({ label, checked, onChange, disabled }) {
       checked: !!checked,
       disabled: disabled,
       onChange: (e) => onChange(e.target.checked),
-      "aria-label": label,
+      "aria-label": label || ariaLabel,
     }),
   );
 }
@@ -240,7 +240,15 @@ function Button2({ title, children, onClick, disabled, ariaLabel }) {
   );
 }
 
-function Button3({ title, children, onClick, disabled, ariaLabel, tooltip }) {
+function Button3({
+  title,
+  children,
+  onClick,
+  disabled,
+  ariaLabel,
+  tooltip,
+  testId,
+}) {
   // Mirrors dash-react ≥1.0.58: ariaLabel → aria-label, tooltip → title attr.
   return React.createElement(
     "button",
@@ -249,6 +257,7 @@ function Button3({ title, children, onClick, disabled, ariaLabel, tooltip }) {
       disabled: disabled,
       "aria-label": ariaLabel,
       title: tooltip,
+      "data-testid": testId,
     },
     children !== undefined ? children : title,
   );
@@ -835,14 +844,93 @@ function Sidebar({ children }) {
 Sidebar.Content = function SidebarContent({ children }) {
   return React.createElement("div", null, children);
 };
-Sidebar.Item = function SidebarItem({ children, onClick, badge }) {
+Sidebar.Item = function SidebarItem({
+  children,
+  onClick,
+  badge,
+  active = false,
+  danger = false,
+}) {
   return React.createElement(
     "button",
-    { type: "button", onClick },
+    {
+      type: "button",
+      onClick,
+      "aria-current": active ? "page" : undefined,
+      "data-danger": danger ? "true" : undefined,
+    },
     children,
     badge ? React.createElement("span", null, badge) : null,
   );
 };
+const passThrough = (tag) =>
+  function Part({ children }) {
+    return React.createElement(tag, null, children);
+  };
+Sidebar.Header = passThrough("div");
+Sidebar.Footer = passThrough("div");
+Sidebar.Group = function SidebarGroup({ label, children }) {
+  return React.createElement(
+    "div",
+    { role: "group", "aria-label": label },
+    children,
+  );
+};
+
+// dash-react SettingsModal (inline): title bar, menu, body, footer.
+function SettingsModal({ children }) {
+  return React.createElement(
+    "div",
+    { "data-testid": "settings-modal" },
+    children,
+  );
+}
+SettingsModal.Title = function SettingsModalTitle({
+  title,
+  status,
+  avatar,
+  actions,
+  onClose,
+  closable,
+  closeLabel = "Close",
+}) {
+  return React.createElement(
+    "header",
+    null,
+    avatar,
+    title ? React.createElement("h2", null, title) : null,
+    status ? React.createElement("div", null, status) : null,
+    actions,
+    onClose && closable !== false
+      ? React.createElement("button", {
+          type: "button",
+          "aria-label": closeLabel,
+          onClick: onClose,
+        })
+      : null,
+  );
+};
+SettingsModal.Body = passThrough("main");
+SettingsModal.Header = passThrough("div");
+SettingsModal.Sidebar = passThrough("nav");
+SettingsModal.Footer = function SettingsModalFooter({ note, children }) {
+  return React.createElement(
+    "footer",
+    null,
+    note ? React.createElement("div", null, note) : null,
+    children,
+  );
+};
+function SubHeading({ title, children }) {
+  return React.createElement(
+    "h1",
+    null,
+    children !== undefined ? children : title,
+  );
+}
+function ChatAvatar({ children }) {
+  return React.createElement("span", null, children);
+}
 
 // dash-react ≥1.0.65 ResizeHandle + useResizableWidth stand-ins: same
 // width rules (clamp, remembered under storageKey, ← / → step 16px in the
@@ -1214,12 +1302,44 @@ function ListRow({
   title,
   meta = null,
   icon = null,
+  leading = null,
+  control = null,
   trailing = null,
+  details = null,
+  expanded = false,
+  onToggle = null,
+  expandLabel = "Show details",
   selected = false,
   onClick = null,
   ariaLabel = null,
   testId,
 }) {
+  // dash-react ≥1.0.121: leading control, row control, expand arrow and
+  // details (DASH-280).
+  if (leading || control || onToggle) {
+    return React.createElement(
+      "div",
+      { "data-testid": testId },
+      leading,
+      React.createElement(
+        onClick ? "button" : "div",
+        onClick ? { type: "button", onClick } : null,
+        title,
+        meta ? React.createElement("span", null, meta) : null,
+      ),
+      control,
+      trailing,
+      onToggle
+        ? React.createElement("button", {
+            type: "button",
+            "aria-label": expandLabel,
+            "aria-expanded": !!expanded,
+            onClick: () => onToggle(!expanded),
+          })
+        : null,
+      expanded && details ? React.createElement("div", null, details) : null,
+    );
+  }
   // A node icon (e.g. a status dot) renders; a string icon name doesn't.
   const iconNode = icon && typeof icon !== "string" ? icon : null;
   const main = onClick
@@ -1315,6 +1435,10 @@ module.exports = {
   PanelHeader,
   SectionLabel,
   SubHeading3,
+  SubHeading,
+  SettingsModal,
+  ChatAvatar,
+  useDashTokens: () => getDashTokens({}),
   Sidebar,
   ResizeHandle,
   useResizableWidth,

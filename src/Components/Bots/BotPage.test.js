@@ -1,6 +1,7 @@
 /**
- * BotPage — everything about one bot in one place (app-navigation NAV-016):
- * header actions, the five tabs, approvals, unsaved-changes guard, delete.
+ * BotPage — everything about one bot in one window (NAV-016, DASH-287): the
+ * title bar's actions, the menu of pages, approvals, the footer's unsaved
+ * changes / Discard / Save, the unsaved-changes guard, Delete bot.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -36,18 +37,39 @@ jest.mock("../AppPages/AuditLogView", () => ({
   },
 }));
 let mockDetailProps;
-jest.mock("../Settings/details/BotDetail", () => ({
-  BotDetail: (props) => {
-    mockDetailProps = props;
-    return (
-      <div>
-        settings for {props.bot.name}
-        <button onClick={() => props.onDirtyChange(true)}>make-dirty</button>
-        <button onClick={props.onDelete}>settings-delete</button>
-      </div>
-    );
-  },
-}));
+const mockSave = jest.fn();
+let mockMounts = 0;
+jest.mock("../Settings/details/BotDetail", () => {
+  const { useEffect } = require("react");
+  const WATCH = ["activity", "log", "spend", "used", "team"];
+  return {
+    BotDetail: (props) => {
+      mockDetailProps = props;
+      if (props.formRef) props.formRef.current = { save: mockSave };
+      useEffect(() => {
+        mockMounts += 1;
+      }, []);
+      if (WATCH.includes(props.page)) return null;
+      return (
+        <div>
+          {props.page} settings for {props.bot.name}
+          <button
+            onClick={() =>
+              props.onStatus({
+                changes: 2,
+                canSave: true,
+                saving: false,
+                error: null,
+              })
+            }
+          >
+            make-dirty
+          </button>
+        </div>
+      );
+    },
+  };
+});
 jest.mock("../../ComponentManager", () => ({
   ComponentManager: { config: jest.fn(() => null) },
 }));
@@ -105,7 +127,17 @@ function setup(props = {}, contacts = {}) {
 }
 let rerenderPage;
 
-const tab = (name) => fireEvent.click(screen.getByRole("radio", { name }));
+// A page from the window's menu.
+const tab = (name) =>
+  fireEvent.click(
+    within(screen.getByTestId("settings-modal"))
+      .getAllByRole("button", { name })
+      .find((b) => b.closest('[role="group"]')),
+  );
+const current = () =>
+  screen
+    .getAllByRole("button")
+    .find((b) => b.getAttribute("aria-current") === "page");
 
 afterEach(() => {
   delete window.mainApi;
@@ -132,9 +164,8 @@ describe("BotPage header", () => {
     expect(
       within(controls).getByRole("button", { name: "Pause" }),
     ).toBeInTheDocument();
-    const openIn = screen.getByRole("button", {
-      name: "Open in Kitchen Sink's Bots view",
-    });
+    // The ⋯ menu (Open in its Bots view, the host's items) comes after.
+    const openIn = screen.getByRole("button", { name: "More actions" });
     // The controls precede the secondary actions in the header.
     expect(
       controls.compareDocumentPosition(openIn) &
@@ -144,7 +175,7 @@ describe("BotPage header", () => {
 
   it('an old "conversation" tab request opens Activity', () => {
     setup({ initialTab: "conversation" });
-    expect(screen.getByRole("radio", { name: "Activity" })).toBeChecked();
+    expect(current()).toHaveTextContent("Activity");
   });
 
   it("Run now on a paused bot is a test run that offers Turn on", async () => {
@@ -189,17 +220,33 @@ describe("BotPage header", () => {
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   });
 
-  it("Open in Bots view only for a bot on a dashboard", () => {
+  it("Open in Bots view only for a bot on a dashboard (in the ⋯ menu)", () => {
     const { onOpenInBotsView } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Open in Kitchen Sink's Bots view" }),
+      screen.getByRole("menuitem", {
+        name: "Open in Kitchen Sink's Bots view",
+      }),
     );
     expect(onOpenInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
   });
 
-  it("no Bots view button for an unassigned bot", () => {
+  it("no Bots view item for an unassigned bot (and no empty ⋯)", () => {
     setup({ botId: "b2" });
-    expect(screen.queryByRole("button", { name: /Bots view/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  });
+
+  it("the host's ⋯ items join Open in its Bots view", () => {
+    const remove = jest.fn();
+    setup({ menuItems: [{ label: "Remove from team", onClick: remove }] });
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from team" }));
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it("the title's avatar is the bot's initials", () => {
+    setup();
+    expect(screen.getByText("IW")).toBeInTheDocument();
   });
 
   it("a close button only in the modal", () => {
@@ -252,7 +299,7 @@ describe("BotPage in a dashboard's Bots view (NAV-016 AC6)", () => {
       },
     );
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-      "Idle · Kitchen Sink · From trops/inbox v1.0.0",
+      "Idle · Kitchen Sink · its dashboard has no lead yet · From trops/inbox v1.0.0",
     );
   });
 
@@ -268,8 +315,10 @@ describe("BotPage in a dashboard's Bots view (NAV-016 AC6)", () => {
   it("tells the host which tab is showing", () => {
     const onTabChange = jest.fn();
     setup({ onTabChange });
-    tab("Settings");
+    tab("Model");
     expect(onTabChange).toHaveBeenLastCalledWith("settings");
+    tab("Spending");
+    expect(onTabChange).toHaveBeenLastCalledWith("spending");
   });
 
   it("an error's next step opens the app's settings, not the bot's", () => {
@@ -288,25 +337,113 @@ describe("BotPage in a dashboard's Bots view (NAV-016 AC6)", () => {
   });
 });
 
-describe("BotPage tabs", () => {
-  it("Activity, Log, Spending and Settings each show this bot", () => {
+describe("BotPage pages (DASH-287)", () => {
+  it("the menu's groups and pages, one page at a time, each of this bot", () => {
     setup();
+    const watch = screen.getByRole("group", { name: "Watch" });
+    expect(
+      within(watch)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Activity", "Log", "Spending", "Used in"]);
+    expect(
+      within(screen.getByRole("group", { name: "The bot" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "SOUL.md",
+      "Skills",
+      "Tools and permissions",
+      "Commands",
+      "Model",
+      "When it runs",
+      "Setup and teardown",
+      "Its own settings",
+    ]);
+    // Two groups: the menu fits without a scroll (DASH-287 review).
+    expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
     tab("Activity");
     expect(screen.getByText("runs of Inbox Watch")).toBeInTheDocument();
     tab("Log");
     expect(mockLogProps.botIds).toEqual(["b1"]);
     expect(mockLogProps.hideBotFilter).toBe(true);
+    expect(screen.queryByText("runs of Inbox Watch")).toBeNull();
     tab("Spending");
     expect(screen.getByText("spending of Inbox Watch")).toBeInTheDocument();
-    tab("Settings");
-    expect(screen.getByText("settings for Inbox Watch")).toBeInTheDocument();
+    tab("Used in");
+    expect(screen.getByTestId("bot-used-in")).toBeInTheDocument();
+    // Read-only: changes are made on When it runs.
+    expect(screen.queryByTestId("sends-work-to")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change these in When it runs ›" }),
+    );
+    expect(current()).toHaveTextContent("When it runs");
+    tab("Skills");
+    expect(
+      screen.getByText("skills settings for Inbox Watch"),
+    ).toBeInTheDocument();
+    expect(current()).toHaveTextContent("Skills");
+    // Each page has its heading and its what / when boxes.
+    expect(screen.getByRole("heading", { name: "Skills" })).toBeInTheDocument();
+    expect(screen.getByTestId("bot-page-head")).toHaveTextContent(
+      "What this is",
+    );
     // The budget lives on Spending, not twice.
     expect(mockDetailProps.showBudget).toBe(false);
   });
 
-  it("opens on the tab asked for", () => {
+  it("opens on the page asked for: an old tab name, a page, or a focus", () => {
     setup({ initialTab: "settings" });
-    expect(screen.getByText("settings for Inbox Watch")).toBeInTheDocument();
+    expect(
+      screen.getByText("soul settings for Inbox Watch"),
+    ).toBeInTheDocument();
+    rerenderPage({ botId: "b2", initialTab: "model" });
+  });
+
+  it("a focus opens the page with that field (DASH-115)", () => {
+    setup({ initialTab: "settings", focus: "commands" });
+    expect(
+      screen.getByText("cmds settings for Inbox Watch"),
+    ).toBeInTheDocument();
+    expect(mockDetailProps.focus).toBe("commands");
+  });
+
+  it("the menu search finds a page by its words", () => {
+    setup();
+    fireEvent.change(
+      screen.getByPlaceholderText("Find a setting, e.g. shell"),
+      {
+        target: { value: "shell" },
+      },
+    );
+    expect(
+      within(screen.getByTestId("settings-modal"))
+        .getAllByRole("button")
+        .filter((b) => b.closest('[role="group"]'))
+        .map((b) => b.textContent),
+    ).toEqual(["Commands"]);
+  });
+
+  it("a lead's menu: When it runs (with its team tasks), no setup steps or own settings", () => {
+    setup({ botId: "lead7" });
+    expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
+    expect(
+      within(screen.getByRole("group", { name: "The bot" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "SOUL.md",
+      "Skills",
+      "Tools and permissions",
+      "Commands",
+      "Model",
+      "When it runs",
+    ]);
+  });
+
+  it("an old Team tasks or Results request opens When it runs", () => {
+    setup({ botId: "lead7", initialTab: "team" });
+    expect(current()).toHaveTextContent("When it runs");
   });
 
   it("waiting approvals show above every tab", () => {
@@ -329,17 +466,68 @@ describe("BotPage tabs", () => {
   });
 });
 
-describe("BotPage settings", () => {
-  it("asks before leaving unsaved changes", () => {
+describe("BotPage unsaved changes (DASH-287)", () => {
+  it("the footer counts them; edits wait across pages (one form, kept mounted)", () => {
+    setup({ initialTab: "settings" });
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
+    const mounts = mockMounts;
+    fireEvent.click(screen.getByText("make-dirty"));
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+      "2 unsaved changes",
+    );
+    tab("Activity");
+    tab("Model");
+    // No question on switching pages, and the form wasn't remounted.
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(mockMounts).toBe(mounts);
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+      "2 unsaved changes",
+    );
+  });
+
+  it("Save saves the form; Discard drops the edits (a fresh form)", () => {
     setup({ initialTab: "settings" });
     fireEvent.click(screen.getByText("make-dirty"));
-    tab("Activity");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(mockSave).toHaveBeenCalled();
+    const mounts = mockMounts;
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(mockMounts).toBe(mounts + 1);
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+  });
+
+  it("closing with unsaved changes asks first; Discard closes", () => {
+    const onClose = jest.fn();
+    setup({ initialTab: "settings", onClose });
+    fireEvent.click(screen.getByText("make-dirty"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).not.toHaveBeenCalled();
     const modal = screen.getByTestId("confirmation-modal");
     expect(
       within(modal).getByText("Discard unsaved changes?"),
     ).toBeInTheDocument();
     fireEvent.click(within(modal).getByText("Discard"));
-    expect(screen.getByText("runs of Inbox Watch")).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("closing with unsaved changes: Cancel keeps them", () => {
+    const onClose = jest.fn();
+    setup({ initialTab: "settings", onClose });
+    fireEvent.click(screen.getByText("make-dirty"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Cancel"),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent(
+      "2 unsaved changes",
+    );
   });
 
   it("tells the host when Settings has unsaved changes", () => {
@@ -352,7 +540,7 @@ describe("BotPage settings", () => {
   it("a failed delete says so and keeps the bot", async () => {
     const { botsApi, onDeleted } = setup({ initialTab: "settings" });
     botsApi.delete.mockRejectedValue(new Error("its folder is in use"));
-    fireEvent.click(screen.getByText("settings-delete"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete bot…" }));
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Delete"),
     );
@@ -364,7 +552,7 @@ describe("BotPage settings", () => {
 
   it("delete asks first, then removes the bot", async () => {
     const { botsApi, onDeleted } = setup({ initialTab: "settings" });
-    fireEvent.click(screen.getByText("settings-delete"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete bot…" }));
     const modal = screen.getByTestId("confirmation-modal");
     expect(within(modal).getByText("Delete bot?")).toBeInTheDocument();
     fireEvent.click(within(modal).getByText("Delete"));
@@ -378,11 +566,10 @@ describe("BotPage settings", () => {
 describe("BotPage — manage only (the Bots page)", () => {
   it("no Conversation tab; opens on Activity; a team member is talked to through its lead", () => {
     setup();
-    expect(screen.queryByRole("radio", { name: "Conversation" })).toBeNull();
-    expect(screen.getByRole("radio", { name: "Activity" })).toBeChecked();
+    expect(current()).toHaveTextContent("Activity");
     expect(screen.queryByTestId("chat-stub")).toBeNull();
-    expect(screen.getByTestId("bot-page-member-note")).toHaveTextContent(
-      "You talk to this team through Kitchen Sink Lead. Each run below links to the conversation it came from.",
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+      "you talk to it through Kitchen Sink Lead",
     );
     expect(
       screen.queryByRole("button", { name: "Open conversation" }),
@@ -394,12 +581,16 @@ describe("BotPage — manage only (the Bots page)", () => {
     expect(
       screen.getByRole("button", { name: "Open conversation" }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("bot-page-member-note")).toBeNull();
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+      "Lead · Idle · Kitchen Sink · you talk to it in its conversation",
+    );
     rerenderPage({ botId: "b2" });
     expect(
       screen.getByRole("button", { name: "Open conversation" }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("bot-page-member-note")).toBeNull();
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+      "you talk to it directly",
+    );
   });
 });
 
@@ -408,7 +599,9 @@ test("manage only: a bot whose dashboard is gone is talked to directly", () => {
   expect(
     screen.getByRole("button", { name: "Open conversation" }),
   ).toBeInTheDocument();
-  expect(screen.queryByTestId("bot-page-member-note")).toBeNull();
+  expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+    "No dashboard · you talk to it directly",
+  );
 });
 
 test("a member on a dashboard with no lead says how to give it one", () => {
@@ -419,8 +612,8 @@ test("a member on a dashboard with no lead says how to give it one", () => {
     },
     { bots: [...BOTS, { id: "b5", name: "Cal Bot", workspaceId: 11 }] },
   );
-  expect(screen.getByTestId("bot-page-member-note")).toHaveTextContent(
-    "This dashboard has no lead",
+  expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+    "its dashboard has no lead yet",
   );
   expect(
     screen.queryByRole("button", { name: "Open conversation" }),
@@ -448,11 +641,13 @@ describe("BotPage — Run now on a team that isn't set up (DASH-119)", () => {
     expect(onOpenBot).toHaveBeenCalledWith("b3", "settings");
   });
 
-  it("the bot that needs it: Finish setup opens its own Settings tab", () => {
+  it("the bot that needs it: Finish setup opens its own settings", () => {
     setup({ botId: "b3" }, { bots: [...BOTS, folder] });
     fireEvent.click(screen.getByRole("button", { name: "Run now" }));
     fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    expect(screen.getByText("settings for Workspace Bot")).toBeInTheDocument();
+    expect(
+      screen.getByText("job settings for Workspace Bot"),
+    ).toBeInTheDocument();
   });
 
   it("with no host to open it, asks the app to open that bot's Settings", () => {

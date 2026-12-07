@@ -10,6 +10,8 @@ import { BotPage } from "./BotPage";
 import { DashTeamPage } from "./DashTeamPage";
 
 const EMPTY = [];
+const BOT_WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))]";
+const BOT_WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
 
 /**
  * BotPageModal — the bot page (BotPage) in a large modal, opened from the
@@ -37,6 +39,10 @@ export const BotPageModal = ({
   workspaces = EMPTY,
   onOpenInBotsView = null,
   onOpenSettings = null,
+  // More for the bot's window from a host (Manage › Bots, the Bots view):
+  // onChanged, onDeleted, onTabChange, onOpenBot, actions, below,
+  // onDirtyChange (DASH-287).
+  pageProps = {},
 }) => {
   const { currentTheme } = useContext(ThemeContext) || {};
   const panelStyles = getStylesForItem(themeObjects.PANEL, currentTheme, {
@@ -45,6 +51,8 @@ export const BotPageModal = ({
   // What's on screen, and a newer request waiting on "Discard unsaved changes?".
   const [shown, setShown] = useState(request);
   const [pending, setPending] = useState(null);
+  // Escape or a click outside with unsaved edits: asked, like ✕ (DASH-287).
+  const [asksClose, setAsksClose] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
@@ -60,14 +68,19 @@ export const BotPageModal = ({
 
   if (!shown || !(shown.botId || shown.dashTeam)) return null;
 
-  const close = () => {
+  const clean = () => {
     setDirty(false);
+    if (pageProps.onDirtyChange) pageProps.onDirtyChange(false);
+  };
+  const close = () => {
+    clean();
+    setAsksClose(false);
     setPending(null);
     setShown(null);
     onClose();
   };
   const showPending = () => {
-    setDirty(false);
+    clean();
     setShown(pending);
     setPending(null);
   };
@@ -76,15 +89,23 @@ export const BotPageModal = ({
     <Modal
       isOpen
       setIsOpen={(open) => {
-        if (!open && !dirty) close();
+        if (open) return;
+        if (dirty) setAsksClose(true);
+        else close();
       }}
-      width="w-11/12 max-w-5xl"
-      height="h-5/6"
+      // The Bot settings window (DASH-287): 1160 × 844 at most, as the
+      // mockup draws it; a Dash team page keeps the old size.
+      width={shown.dashTeam ? "w-11/12 max-w-5xl" : BOT_WINDOW_WIDTH}
+      height={shown.dashTeam ? "h-5/6" : BOT_WINDOW_HEIGHT}
     >
       <div
-        className={`flex flex-col h-full w-full rounded-lg overflow-clip border ${
-          panelStyles.backgroundColor || ""
-        } ${panelStyles.borderColor || ""} ${panelStyles.textColor || ""}`}
+        className={
+          shown.dashTeam
+            ? `flex flex-col h-full w-full rounded-lg overflow-clip border ${
+                panelStyles.backgroundColor || ""
+              } ${panelStyles.borderColor || ""} ${panelStyles.textColor || ""}`
+            : "flex flex-col h-full w-full"
+        }
         data-testid="bot-page-modal"
       >
         {shown.dashTeam ? (
@@ -97,7 +118,8 @@ export const BotPageModal = ({
           />
         ) : (
           <BotPage
-            key={`${shown.botId}-${shown.tab || "activity"}`}
+            {...pageProps}
+            key={`${shown.botId}-${shown.tab || "activity"}-${shown.seq || 0}`}
             botId={shown.botId}
             initialTab={shown.tab || "activity"}
             focus={shown.focus || null}
@@ -119,8 +141,14 @@ export const BotPageModal = ({
                 : null
             }
             onClose={close}
-            onDeleted={close}
-            onDirtyChange={setDirty}
+            onDeleted={(id) => {
+              close();
+              if (pageProps.onDeleted) pageProps.onDeleted(id);
+            }}
+            onDirtyChange={(d) => {
+              setDirty(d);
+              if (pageProps.onDirtyChange) pageProps.onDirtyChange(d);
+            }}
           />
         )}
         {/* Mounted only while asking: a dialog's layer is placed when it
@@ -134,7 +162,23 @@ export const BotPageModal = ({
             confirmLabel="Discard"
             variant="danger"
             onConfirm={showPending}
-            onCancel={() => setPending(null)}
+            onCancel={() => {
+              setPending(null);
+              // Still unsaved: a host that was told otherwise hears again.
+              if (pageProps.onDirtyChange) pageProps.onDirtyChange(true);
+            }}
+          />
+        ) : null}
+        {asksClose ? (
+          <ConfirmationModal
+            isOpen
+            setIsOpen={() => setAsksClose(false)}
+            title="Discard unsaved changes?"
+            message="Your changes to this bot haven't been saved."
+            confirmLabel="Discard"
+            variant="danger"
+            onConfirm={close}
+            onCancel={() => setAsksClose(false)}
           />
         ) : null}
       </div>

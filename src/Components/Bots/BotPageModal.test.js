@@ -109,12 +109,23 @@ test("deleting the bot closes the modal", () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("clicking outside closes it, unless Settings has unsaved edits", () => {
+test("Escape or a click outside with unsaved edits asks, like ✕ (DASH-287)", () => {
   const { onClose } = setup();
   fireEvent.click(screen.getByText("make-dirty"));
   act(() => mockModalProps.setIsOpen(false));
   expect(onClose).not.toHaveBeenCalled();
+  const confirm = screen.getByTestId("confirmation-modal");
+  expect(
+    within(confirm).getByText("Discard unsaved changes?"),
+  ).toBeInTheDocument();
+  fireEvent.click(within(confirm).getByText("Cancel"));
   expect(screen.getByTestId("bot-page-modal")).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  act(() => mockModalProps.setIsOpen(false));
+  fireEvent.click(
+    within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test("clicking outside with nothing unsaved closes it", () => {
@@ -187,5 +198,42 @@ describe("the Dash team (consolidation Phase 4a)", () => {
     setup({ dashTeam: true });
     expect(mockDashTeamProps.initialTab).toBe("settings");
     expect(mockDashTeamProps.onOpenPlan).toBeUndefined();
+  });
+});
+
+describe("the Bot settings window's hosts (DASH-287)", () => {
+  test("a host's pageProps reach the page; deleted and dirty reach the host too", () => {
+    const onDeleted = jest.fn();
+    const onDirtyChange = jest.fn();
+    const actions = <button>host-action</button>;
+    setup(
+      { botId: "b1", tab: "activity" },
+      { pageProps: { actions, onDeleted, onDirtyChange } },
+    );
+    expect(mockPageProps.actions).toBe(actions);
+    fireEvent.click(screen.getByText("make-dirty"));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByText("page-deleted"));
+    expect(onDeleted).toHaveBeenCalledWith("b1");
+    // Closed: the host hears nothing is unsaved.
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("the window is the mockup's size; a Dash team page keeps the old one", () => {
+    setup({ botId: "b1" });
+    expect(mockModalProps.width).toBe("w-[min(1160px,calc(100vw-32px))]");
+    expect(mockModalProps.height).toBe("h-[min(844px,calc(100vh-56px))]");
+  });
+
+  test("Cancel on another bot tells the host it's still unsaved", () => {
+    const onDirtyChange = jest.fn();
+    setup({ botId: "b1", tab: "settings" }, { pageProps: { onDirtyChange } });
+    fireEvent.click(screen.getByText("make-dirty"));
+    ask({ botId: "b2" });
+    onDirtyChange.mockClear();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Cancel"),
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
 });

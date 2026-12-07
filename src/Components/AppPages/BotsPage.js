@@ -29,7 +29,7 @@ import {
 import { useProfiles } from "../../hooks/useProfiles";
 import { SpendingView } from "./SpendingView";
 import { AuditLogView } from "./AuditLogView";
-import { BotPage } from "../Bots/BotPage";
+import { BotPageModal } from "../Bots/BotPageModal";
 import { useTeamSetups } from "../Bots/useTeamSetup";
 import { TeamSetupBadge } from "../Bots/TeamSetupBanner";
 
@@ -239,9 +239,10 @@ export const BotsPage = ({
     return money(row ? row.usd : 0);
   };
 
-  // Leaving a bot page with unsaved edits asks first (NAV-016 AC3).
-  function guard(leave) {
-    if (pageDirty) setPendingLeave(() => leave);
+  // Leaving a bot page with unsaved edits asks first (NAV-016 AC3). Another
+  // bot while one's window is open: the window asks itself (DASH-287).
+  function guard(leave, toBot = false) {
+    if (pageDirty && !(toBot && botRequest)) setPendingLeave(() => leave);
     else leave();
   }
   function discardAndLeave() {
@@ -255,7 +256,7 @@ export const BotsPage = ({
       setDashSettings(false);
       setBotTab("activity");
       setSelected(key);
-    });
+    }, key.startsWith("bot:"));
   // A team row: picks it and opens or closes it (frame 23's Play).
   const pickTeam = (team) =>
     guard(() => {
@@ -272,7 +273,32 @@ export const BotsPage = ({
       setBotTab(tab);
       setSelected(`bot:${botId}`);
       if (teamKey) setOpenTeams((o) => ({ ...o, [teamKey]: true }));
-    });
+    }, true);
+
+  // A picked bot opens its window (BotPageModal, DASH-287) over its team's
+  // overview: the team it's in, or its empty dashboard's.
+  const ownBot = selBot && !isDashTeamBot(selBot) ? selBot : null;
+  const botTeam = ownBot
+    ? fullTree.find(
+        (t) =>
+          (t.lead && t.lead.id === ownBot.id) ||
+          (t.allMembers || []).some((b) => b.id === ownBot.id),
+      ) ||
+      (ownBot.workspaceId != null
+        ? emptyTeamFor(fullTree, teamKeyOf(ownBot.workspaceId))
+        : null)
+    : null;
+  const shownTeam = selTeam || botTeam;
+  const botRequest = useMemo(
+    () => (ownBot ? { botId: ownBot.id, tab: botTab } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownBot && ownBot.id, botTab],
+  );
+  const closeBot = () => {
+    setPageDirty(false);
+    setBotTab("activity");
+    setSelected(botTeam ? botTeam.key : null);
+  };
 
   let detail;
   if (dashSettings || (selBot && isDashTeamBot(selBot))) {
@@ -286,64 +312,31 @@ export const BotsPage = ({
         onDirtyChange={setPageDirty}
       />
     );
-  } else if (selBot) {
-    // Management only (frames 14, 15, 24).
-    detail = (
-      <BotPage
-        key={`${selBot.id}:${botTab}`}
-        botId={selBot.id}
-        initialTab={botTab}
-        workspaces={workspaces}
-        onOpenInBotsView={onOpenBotInBotsView}
-        onOpenSettings={onOpenAppSettings}
-        onOpenBot={(id, tab) => pickBot(id, `team:${selBot.workspaceId}`, tab)}
-        actions={
-          profiles.hasProfiles ? (
-            <OverflowMenu
-              items={[
-                {
-                  label: `Remove from ${profiles.active?.name || "this profile"}`,
-                  icon: "circle-minus",
-                  onClick: () => setRemoveTarget(selBot),
-                },
-              ]}
-            />
-          ) : null
-        }
-        onChanged={all.refresh}
-        onDirtyChange={setPageDirty}
-        onDeleted={() => {
-          setPageDirty(false);
-          setSelected(null);
-          all.refresh();
-        }}
-      />
-    );
-  } else if (selTeam) {
+  } else if (shownTeam) {
     detail = (
       <TeamOverview
-        team={selTeam}
+        team={shownTeam}
         statusOf={all.statusOf}
         spentOf={spentOf}
         approvals={all.approvals}
-        onPickBot={(id) => pickBot(id, selTeam.key)}
-        setup={selTeam.setup}
-        onOpenBotSettings={(id) => pickBot(id, selTeam.key, "settings")}
+        onPickBot={(id) => pickBot(id, shownTeam.key)}
+        setup={shownTeam.setup}
+        onOpenBotSettings={(id) => pickBot(id, shownTeam.key, "settings")}
         setupFocus={setupFocus}
         onBotsChanged={all.refresh}
         // Unsaved settings on the team page: leaving asks first (DASH-128).
         onDirtyChange={setPageDirty}
         onOpenConversation={() =>
           openWorkspace(
-            selTeam.kind === "dash"
+            shownTeam.kind === "dash"
               ? "role:dashlead"
-              : `lead:${selTeam.lead && selTeam.lead.id}`,
+              : `lead:${shownTeam.lead && shownTeam.lead.id}`,
           )
         }
         onOpenDashboard={onOpenWorkspace}
         onOpenSettings={onOpenAppSettings}
         onDashTeamSettings={
-          selTeam.kind === "dash" ? () => setDashSettings(true) : null
+          shownTeam.kind === "dash" ? () => setDashSettings(true) : null
         }
       />
     );
@@ -609,6 +602,39 @@ export const BotsPage = ({
       }
       detail={detail}
     >
+      {/* A bot's window (DASH-287): management only (frames 14, 15, 24). */}
+      <BotPageModal
+        request={botRequest}
+        onClose={closeBot}
+        workspaces={workspaces}
+        onOpenInBotsView={onOpenBotInBotsView}
+        onOpenSettings={onOpenAppSettings}
+        pageProps={{
+          // The window asks before dropping unsaved edits itself.
+          onOpenBot: (id, tab) => {
+            setDashSettings(false);
+            setBotTab(tab || "activity");
+            setSelected(`bot:${id}`);
+          },
+          menuItems:
+            profiles.hasProfiles && ownBot
+              ? [
+                  {
+                    label: `Remove from ${profiles.active?.name || "this profile"}`,
+                    icon: "circle-minus",
+                    onClick: () => setRemoveTarget(ownBot),
+                  },
+                ]
+              : null,
+          onChanged: all.refresh,
+          onDirtyChange: setPageDirty,
+          onDeleted: () => {
+            setPageDirty(false);
+            setSelected(null);
+            all.refresh();
+          },
+        }}
+      />
       <ConfirmationModal
         isOpen={!!pendingLeave}
         setIsOpen={() => setPendingLeave(null)}

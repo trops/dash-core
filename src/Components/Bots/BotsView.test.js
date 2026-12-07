@@ -26,6 +26,23 @@ jest.mock("../../ComponentManager", () => ({
 // The bot page has its own tests (BotPage.test.js); here, what the view
 // hands it. Its tab buttons stand in for its tabs.
 let mockPageProps;
+// The window's ⋯ (OverflowMenu): a button that shows its items.
+function MockMenu({ items }) {
+  const [open, setOpen] = React.useState(false);
+  if (!items || !items.length) return null;
+  return (
+    <>
+      <button aria-label="More actions" onClick={() => setOpen(!open)} />
+      {open
+        ? items.map((i) => (
+            <button key={i.label} onClick={i.onClick}>
+              {i.label}
+            </button>
+          ))
+        : null}
+    </>
+  );
+}
 jest.mock("./BotPage", () => ({
   BotPage: (props) => {
     mockPageProps = props;
@@ -50,6 +67,7 @@ jest.mock("./BotPage", () => ({
         ) : null}
         {props.actions}
         {props.below}
+        <MockMenu items={props.menuItems} />
       </div>
     );
   },
@@ -261,17 +279,20 @@ describe("BotsView — team diagram (TEAM-014, DASH-139)", () => {
       global.ResizeObserver = RealRO;
     });
 
-    const openActivity = () => {
-      openPanel("Inbox Watch");
-      fullPage("Inbox Watch");
-      fireEvent.click(screen.getByText("page-tab-activity"));
-    };
+    // The panel beside the diagram is a new bot's form (an existing
+    // bot opens in its window, DASH-287).
+    const openActivity = () => {};
+    const setupWide = () =>
+      setup({
+        mode: null,
+        focus: { botId: "__new__", tab: "settings", seq: 1 },
+      });
     const panel = () => screen.getByRole("region", { name: "Selected bot" });
     const handle = () =>
       screen.getByRole("separator", { name: "Resize bot panel" });
 
     it("has a handle; the panel starts at half and steps with the arrow keys", () => {
-      setup({ mode: null });
+      setupWide();
       openActivity();
       expect(panel().style.width).toBe("592px");
       fireEvent.keyDown(handle(), { key: "ArrowLeft" });
@@ -279,7 +300,7 @@ describe("BotsView — team diagram (TEAM-014, DASH-139)", () => {
     });
 
     it("the width is remembered; double-click goes back to half", () => {
-      setup({ mode: null });
+      setupWide();
       openActivity();
       fireEvent.keyDown(handle(), { key: "ArrowLeft" });
       expect(window.localStorage.getItem("dash:botsView:panelWidth")).toBe(
@@ -293,7 +314,7 @@ describe("BotsView — team diagram (TEAM-014, DASH-139)", () => {
     });
 
     it("keeps the diagram at least 320px and the panel at least 360px", () => {
-      setup({ mode: null });
+      setupWide();
       openActivity();
       for (let i = 0; i < 60; i++) {
         fireEvent.keyDown(handle(), { key: "ArrowLeft" });
@@ -382,8 +403,14 @@ describe("BotsView — team list", () => {
     expect(within(teamList()).getByLabelText("Failed")).toBeInTheDocument();
   });
 
-  it("opens on the lead's bot page, with Turn off lead — no Drafts (2c-2)", () => {
+  it("opens on the lead's summary; its window has Turn off lead — no Drafts (2c-2)", () => {
     setup();
+    // Nothing opens by itself: the lead's summary sits beside the list.
+    expect(screen.queryByTestId("bot-page")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Selected bot" }),
+    ).toHaveTextContent("Kitchen Lead");
+    fireEvent.click(within(teamList()).getByText("Kitchen Lead"));
     expect(pageShows()).toBe("lead_7 on activity");
     expect(mockPageProps.chatProps).toBeUndefined();
     expect(screen.queryByText("Drafts")).toBeNull();
@@ -397,12 +424,7 @@ describe("BotsView — team list", () => {
     expect(pageShows()).toBe("b1 on activity");
     expect(mockPageProps.workspaces).toEqual([workspace]);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    for (const a of [
-      "Show on dashboard",
-      "Publish bot…",
-      "Remove from team",
-      "Delete",
-    ]) {
+    for (const a of ["Show on dashboard", "Publish bot…", "Remove from team"]) {
       expect(screen.getByText(a)).toBeInTheDocument();
     }
   });
@@ -495,8 +517,9 @@ describe("BotsView — unsaved changes", () => {
     fireEvent.click(within(teamList()).getByText("Inbox Watch"));
     fireEvent.click(screen.getByText("page-dirty"));
     fireEvent.click(within(teamList()).getByText("CRM Sync"));
-    expect(screen.getByText("Discard unsaved changes?")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Keep editing"));
+    // The bot's window asks, once.
+    expect(screen.getAllByText("Discard unsaved changes?")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Cancel"));
     expect(pageShows()).toBe("b1 on activity");
     fireEvent.click(within(teamList()).getByText("CRM Sync"));
     fireEvent.click(screen.getByText("Discard"));
@@ -525,8 +548,9 @@ describe("BotsView — narrow windows", () => {
     const picker = screen.getByLabelText("Bot");
     fireEvent.change(picker, { target: { value: "b2" } });
     expect(pageShows()).toBe("b2 on activity");
-    // No summary to go back to: the page has no ×.
-    expect(screen.queryByText("page-close")).toBeNull();
+    // Its window closes back to the picker and the bot's summary.
+    fireEvent.click(screen.getByText("page-close"));
+    expect(screen.queryByTestId("bot-page")).toBeNull();
   });
 });
 
@@ -607,7 +631,7 @@ describe("BotsView — focus requests (B3 monitor)", () => {
   });
   it("an unknown bot is ignored", () => {
     renderWithFocus({ botId: "nope", tab: "activity", seq: 1 });
-    expect(pageShows()).toBe("lead_7 on activity");
+    expect(screen.queryByTestId("bot-page")).toBeNull();
   });
 });
 

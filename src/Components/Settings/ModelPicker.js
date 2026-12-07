@@ -21,6 +21,8 @@ export function ModelPicker({
   newIds = [],
   className = "",
   disabled = false,
+  // A compact field's padding (the Bot settings window, DASH-287).
+  padding = null,
 }) {
   return (
     <SelectInput
@@ -30,6 +32,7 @@ export function ModelPicker({
       onChange={onChange}
       className={className}
       disabled={disabled}
+      padding={padding}
       options={modelOptions(models, {
         value: value || "",
         first,

@@ -339,7 +339,7 @@ describe("BotsPage — a team's overview (frame 23)", () => {
     fireEvent.click(
       within(overview).getByRole("button", { name: "Inbox Watch" }),
     );
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
   });
 
   it("Needs you on top opens that bot inside its team", () => {
@@ -352,7 +352,7 @@ describe("BotsPage — a team's overview (frame 23)", () => {
     fireEvent.click(
       within(screen.getByTestId("bots-tree-needs")).getByRole("button"),
     );
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
     expect(teamButton("Kitchen Sink")).toHaveAttribute("aria-expanded", "true");
   });
 });
@@ -363,8 +363,8 @@ describe("BotsPage — a bot: management only (frames 14, 15, 24)", () => {
   it("opens the bot's page without its conversation", () => {
     setup();
     fireEvent.click(within(list()).getByText("Inbox Watch"));
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
-    expect(within(detail()).getByText("opens on activity")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("opens on activity")).toBeInTheDocument();
   });
 
   it("passes Open in Bots view through", () => {
@@ -378,9 +378,7 @@ describe("BotsPage — a bot: management only (frames 14, 15, 24)", () => {
     setup();
     fireEvent.click(within(list()).getByText("Inbox Watch"));
     fireEvent.click(screen.getByText("stub-deleted"));
-    await waitFor(() =>
-      expect(within(detail()).queryByText("bot page b1")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("bot page b1")).toBeNull());
   });
 
   it("refreshes when the bot's page changes it", () => {
@@ -401,7 +399,7 @@ describe("BotsPage — unsaved changes on a bot's page (NAV-016 AC3)", () => {
     expect(
       within(modal).getByText("Discard unsaved changes?"),
     ).toBeInTheDocument();
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
     fireEvent.click(within(modal).getByText("Discard"));
     expect(screen.getByTestId("team-overview")).toHaveTextContent("Mail");
   });
@@ -422,7 +420,7 @@ describe("BotsPage — unsaved changes on a bot's page (NAV-016 AC3)", () => {
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "digest" },
     });
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
   });
 });
 
@@ -514,7 +512,7 @@ describe("BotsPage — the pick goes away, and leaving unsaved edits from anywhe
   it("a picked bot that's gone (deleted elsewhere) falls back to the default", () => {
     const { rerender } = setup();
     fireEvent.click(within(list()).getByText("Inbox Watch"));
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
     mockBots = MOCK_BOTS.filter((b) => b.id !== "b1");
     rerender(
       <AppContext.Provider value={{ providers: {} }}>
@@ -524,7 +522,7 @@ describe("BotsPage — the pick goes away, and leaving unsaved edits from anywhe
         />
       </AppContext.Provider>,
     );
-    expect(within(detail()).queryByText("bot page b1")).toBeNull();
+    expect(screen.queryByText("bot page b1")).toBeNull();
     expect(screen.getByTestId("team-overview")).toBeInTheDocument();
   });
 
@@ -537,9 +535,9 @@ describe("BotsPage — the pick goes away, and leaving unsaved edits from anywhe
       within(screen.getByTestId("bots-tree-needs")).getByRole("button"),
     );
     expect(screen.getByTestId("confirmation-modal")).toBeInTheDocument();
-    expect(within(detail()).getByText("bot page b2")).toBeInTheDocument();
+    expect(screen.getByText("bot page b2")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Discard"));
-    expect(within(detail()).getByText("bot page b1")).toBeInTheDocument();
+    expect(screen.getByText("bot page b1")).toBeInTheDocument();
   });
 });
 

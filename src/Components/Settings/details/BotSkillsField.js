@@ -192,7 +192,8 @@ export function useBotSkills(from, team) {
     skills,
     alwaysSkills: always.filter((n) => skills.includes(n)),
   };
-  return { skillsDef, skillsField };
+  // The Bot settings window's Skills page (DASH-287) edits them itself.
+  return { skillsDef, skillsField, skills, setSkills, always, setAlways };
 }
 
 export default BotSkillsField;

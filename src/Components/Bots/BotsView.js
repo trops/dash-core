@@ -20,7 +20,9 @@ import {
 } from "@trops/dash-react";
 import { BotAvatar } from "./BotAvatar";
 import { TeamChart } from "./TeamChart";
-import { BotPage } from "./BotPage";
+import { BotPageModal } from "./BotPageModal";
+import { BotFlowSummary } from "./BotFlowSummary";
+import { BotRunControls } from "./BotRunControls";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { PublishBotDialog } from "./PublishBotDialog";
 import { TeamBudgetDialog } from "./TeamBudgetDialog";
@@ -338,15 +340,18 @@ export const BotsView = ({
     else nav();
   }, []);
 
+  // Another bot while one's window is open: the window asks (DASH-287).
+  const guardedBot = (nav) =>
+    detailOpen && selected && selectedId !== NEW_BOT ? nav() : guarded(nav);
   const select = (id) =>
-    guarded(() => {
+    guardedBot(() => {
       setDirty(false);
       setSelectedId(id);
       setTab(id === NEW_BOT ? "settings" : "activity");
       reopenPage();
       setMenuOpen(false);
-      // A new bot has no summary — its form opens (diagram).
-      if (id === NEW_BOT) setDetailOpen(true);
+      // Its window opens (DASH-287); a new bot's form opens beside.
+      setDetailOpen(true);
     });
 
   // Diagram: open a bot's tab beside the diagram / back to its summary.
@@ -363,7 +368,7 @@ export const BotsView = ({
       );
       return;
     }
-    guarded(() => {
+    guardedBot(() => {
       setDirty(false);
       setSelectedId(id);
       setTab(TABS.includes(nextTab) ? nextTab : "activity");
@@ -405,6 +410,22 @@ export const BotsView = ({
         setTab("activity");
       }
     });
+
+  // An existing bot's window (BotPageModal, DASH-287): a new request on
+  // each pick, so it reopens on the page asked for.
+  const botRequest = useMemo(
+    () =>
+      detailOpen && selected ? { botId: selected.id, tab, seq: pageSeq } : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [detailOpen, selected && selected.id, pageSeq],
+  );
+  const closeBotWindow = () => {
+    setDirty(false);
+    setDetailOpen(false);
+    setMenuOpen(false);
+    // Back to its connections panel on the diagram.
+    if (mode === "diagram") setPanelOpen(true);
+  };
 
   // A new focus request (seq) from the Bot monitor re-selects its bot.
   // Only a request that found its bot at mount counts as applied; otherwise
@@ -456,7 +477,7 @@ export const BotsView = ({
       });
       return;
     }
-    guarded(() => {
+    guardedBot(() => {
       setDirty(false);
       setSelectedId(focus.botId);
       setTab(TABS.includes(focus.tab) ? focus.tab : "activity");
@@ -1192,7 +1213,11 @@ export const BotsView = ({
 
       {/* Diagram: the selected bot's connections panel is in the diagram;
           its page opens here, beside it. */}
-      {sideBySide && !detailOpen ? null : (
+      {/* An existing bot opens in its window (BotPageModal, DASH-287);
+          beside the list its summary stays, and a new bot's form shows. */}
+      {selectedId === NEW_BOT ||
+      (selectedId && !selected && (detailOpen || !sideBySide)) ||
+      (!sideBySide && selected) ? (
         <>
           {resizable ? (
             // Sits in the gap: the negative margins keep the gap 16px.
@@ -1212,64 +1237,14 @@ export const BotsView = ({
             style={resizable ? { width: panelWidth } : undefined}
           >
             {selected ? (
-              // The same bot page as Manage › Bots (NAV-016 AC6), plus this
-              // team's actions under ⋯.
-              <BotPage
-                key={`${selected.id}-${pageSeq}`}
-                botId={selected.id}
-                initialTab={tab}
-                workspaces={workspaces}
-                onChanged={afterChange}
-                onDeleted={afterChange}
-                onDirtyChange={setDirty}
-                onTabChange={setTab}
-                onOpenSettings={onOpenSettings}
-                onOpenBot={(id, t) => openBot(id, t)}
-                onClose={sideBySide ? closeDetail : null}
-                actions={
-                  <Button3
-                    title="⋯"
-                    size="sm"
-                    ariaLabel="More actions"
-                    onClick={() => setMenuOpen((v) => !v)}
-                  />
-                }
-                below={
-                  menuOpen ? (
-                    <div className="flex flex-row flex-wrap justify-end gap-2 px-5 pt-2">
-                      {isLead ? (
-                        <Button3
-                          title="Turn off lead"
-                          size="sm"
-                          onClick={turnOffLead}
-                        />
-                      ) : (
-                        <>
-                          <Button3
-                            title="Show on dashboard"
-                            size="sm"
-                            onClick={() => showOnDashboard("results", selected)}
-                          />
-                          <Button3
-                            title="Publish bot…"
-                            size="sm"
-                            onClick={() => openPublish("bot")}
-                          />
-                          <Button3
-                            title="Remove from team"
-                            size="sm"
-                            onClick={removeFromTeam}
-                          />
-                          <Button3
-                            title="Delete"
-                            size="sm"
-                            onClick={() => setConfirmDelete(true)}
-                          />
-                        </>
-                      )}
-                    </div>
-                  ) : null
-                }
+              <BotFlowSummary
+                bot={selected}
+                team={all}
+                nameOf={nameOf}
+                status={team ? team.statusOf(selected.id) : "Idle"}
+                onOpen={(t) => openBot(selected.id, t)}
+                runControls={<BotRunControls bot={selected} />}
+                onOpenChecks={() => setChecksFor(selected.id)}
               />
             ) : selectedId && selectedId !== NEW_BOT ? (
               // Just created: shown once the team has it (not the empty form).
@@ -1356,24 +1331,67 @@ export const BotsView = ({
             )}
           </section>
         </>
-      )}
+      ) : null}
 
-      <ConfirmationModal
-        isOpen={!!pendingNav}
-        setIsOpen={(open) => !open && setPendingNav(null)}
-        title="Discard unsaved changes?"
-        message="Your changes to this bot's settings haven't been saved."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        variant="danger"
-        onConfirm={() => {
-          const nav = pendingNav;
-          setPendingNav(null);
-          setDirty(false);
-          if (nav) nav();
+      <BotPageModal
+        request={botRequest}
+        onClose={closeBotWindow}
+        workspaces={workspaces}
+        onOpenSettings={onOpenSettings}
+        pageProps={{
+          onChanged: afterChange,
+          onDirtyChange: setDirty,
+          onTabChange: setTab,
+          onDeleted: afterChange,
+          onOpenBot: (id, t) => openBot(id, t),
+          // This team's actions in the window's ⋯ (it has Delete bot…).
+          menuItems: isLead
+            ? [
+                {
+                  label: "Turn off lead",
+                  icon: "power-off",
+                  onClick: turnOffLead,
+                },
+              ]
+            : [
+                {
+                  label: "Show on dashboard",
+                  icon: "table-cells",
+                  onClick: () => showOnDashboard("results", selected),
+                },
+                {
+                  label: "Publish bot…",
+                  icon: "upload",
+                  onClick: () => openPublish("bot"),
+                },
+                {
+                  label: "Remove from team",
+                  icon: "circle-minus",
+                  onClick: removeFromTeam,
+                },
+              ],
         }}
-        onCancel={() => setPendingNav(null)}
       />
+      {/* Dialogs mount only while open, so they stack above the bot's
+          window (a dialog's layer is placed when it mounts). */}
+      {pendingNav ? (
+        <ConfirmationModal
+          isOpen={!!pendingNav}
+          setIsOpen={(open) => !open && setPendingNav(null)}
+          title="Discard unsaved changes?"
+          message="Your changes to this bot's settings haven't been saved."
+          confirmLabel="Discard"
+          cancelLabel="Keep editing"
+          variant="danger"
+          onConfirm={() => {
+            const nav = pendingNav;
+            setPendingNav(null);
+            setDirty(false);
+            if (nav) nav();
+          }}
+          onCancel={() => setPendingNav(null)}
+        />
+      ) : null}
       <ConfirmationModal
         isOpen={confirmDelete}
         setIsOpen={setConfirmDelete}
@@ -1401,15 +1419,17 @@ export const BotsView = ({
         workspace={workspace}
         onClose={() => setTeamBudgetOpen(false)}
       />
-      <PublishBotDialog
-        open={!!publishPreview}
-        preview={publishPreview}
-        publishing={publishing}
-        result={publishResult}
-        error={publishError}
-        onPublish={doPublish}
-        onClose={closePublish}
-      />
+      {publishPreview ? (
+        <PublishBotDialog
+          open
+          preview={publishPreview}
+          publishing={publishing}
+          result={publishResult}
+          error={publishError}
+          onPublish={doPublish}
+          onClose={closePublish}
+        />
+      ) : null}
       {/* Last, so the sign-in prompt stacks above the publish dialog. */}
       {authGate}
     </div>
