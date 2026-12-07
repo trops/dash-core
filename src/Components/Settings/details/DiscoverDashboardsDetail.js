@@ -136,11 +136,11 @@ export const DiscoverDashboardsDetail = ({
       <div className="px-4 py-8 text-center">
         <Paragraph className="text-sm text-red-400 mb-3">{error}</Paragraph>
         <Button
+          size="sm"
           title="Retry"
           bgColor="bg-gray-700"
           hoverBackgroundColor="hover:bg-gray-600"
           textSize="text-sm"
-          padding="py-1 px-3"
           onClick={retry}
         />
       </div>

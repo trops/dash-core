@@ -158,7 +158,6 @@ export const InstallProgressModal = ({
             bgColor={isComplete ? "bg-blue-600" : "bg-gray-700"}
             hoverBackgroundColor={isComplete ? "hover:bg-blue-700" : ""}
             textSize="text-sm"
-            padding="py-1.5 px-4"
             onClick={() => {
               if (isComplete && onDone) onDone();
             }}

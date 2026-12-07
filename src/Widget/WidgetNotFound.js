@@ -182,7 +182,6 @@ export const WidgetNotFound = ({ component }) => {
                 bgColor="bg-gray-600"
                 hoverBackgroundColor="hover:bg-gray-700"
                 textSize="text-sm"
-                padding="py-1.5 px-4"
                 onClick={handleClose}
               />
             </div>

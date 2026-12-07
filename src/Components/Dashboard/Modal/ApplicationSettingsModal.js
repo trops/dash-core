@@ -39,7 +39,7 @@ export const ApplicationSettingsModal = ({
                         <div className="flex flex-row space-x-2">
                             <Button onClick={() => setIsOpen(false)} title="Cancel" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
                             <Button onClick={() => setIsEditing(true)} title="Edit" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
-                            <Button onClick={handleActivateTheme} title="Activate" textSize="text-base xl:text-lg" padding={'py-2 px-4'} backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
+                            <Button onClick={handleActivateTheme} title="Activate" textSize="text-base xl:text-lg" backgroundColor={'bg-gray-700'} textColor={'text-gray-300'} hoverTextColor={'hover:text-gray-100'} hoverBackgroundColor={'hover:bg-gray-700'} />
                         </div>
                     )}
                     {isEditing === true && (
