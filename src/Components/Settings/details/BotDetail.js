@@ -15,7 +15,7 @@ import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
 import { cleanIpcError } from "../../../utils/errorUtils";
 import { useBotTest } from "../../Bots/useBotTest";
-import { useBotSkills } from "./BotSkillsField";
+import { useBotSkills } from "./useBotSkills";
 import {
   USE_DEFAULT_PROVIDER,
   backendProviderOf,
@@ -33,10 +33,9 @@ import { useStagedExtras } from "../../Bots/SettingsPages/staged";
  * BotDetail — a bot's form: every field's state, its save and its test,
  * shown one page at a time by the Bot settings pages (SettingsPages). It has
  * no layout of its own (DASH-288 retired the old accordion): the Bot
- * settings window (BotPage), Add bot (NewBotModal), the edit panel
- * (BotConfigPanel) and a Dash team role's edit (DashTeamPage) each put its
- * pages in their own frame and save through `formRef` / `onStatus`, or
- * stage changes with `stageChanges`.
+ * settings window (BotPage), Add bot (NewBotModal) and a Dash team role's
+ * edit (DashTeamPage) each put its pages in their own frame and save
+ * through `formRef` / `onStatus`.
  */
 
 // Stable default so the event-catalog memo doesn't recompute every render.
@@ -68,11 +67,6 @@ export const BotDetail = ({
   // (dirty: boolean) — unsaved-changes signal for hosts that guard leaving
   // the form.
   onDirtyChange = null,
-  // The edit panel: no Save — each valid change goes to
-  // onChange(definition, opened) right away and waits for the dashboard's
-  // Save, which merges it over the latest copy (keepLatest).
-  stageChanges = false,
-  onChange = null,
   // A new bot filled in from a copy of another (botCopy's `initial`): the
   // form starts from it; nothing is saved until Create.
   initial = null,
@@ -83,7 +77,7 @@ export const BotDetail = ({
   // "commands", "folders", "tools" or "providers".
   focus = null,
   // The page of the form to show (SettingsPages, DASH-287), or a list of
-  // pages one under another (the edit panel). The form has no footer of its
+  // pages one under another. The form has no footer of its
   // own (DASH-288): `onStatus` gets its unsaved changes and save state, and
   // `formRef.current.save()` saves it.
   page = "soul",
@@ -247,8 +241,8 @@ export const BotDetail = ({
     const id = bot ? bot.workspaceId : defaultWorkspaceId;
     return id === undefined || id === null || id === "" ? "" : String(id);
   });
-  const skillsState = useBotSkills(from, team); // DASH-269
-  const { skillsDef, skillsField } = skillsState;
+  const skillsState = useBotSkills(from); // DASH-269
+  const { skillsDef } = skillsState;
   const teamOptions = useMemo(
     () => [{ value: "", label: "Unassigned" }, ...dashboardOptions(workspaces)],
     [workspaces],
@@ -347,7 +341,7 @@ export const BotDetail = ({
   });
   const [baseline, setBaseline] = useState(snapshot);
   // The window's staged extras (sends to, team tasks) count too (DASH-287).
-  const extras = useStagedExtras(bot, bots, !stageChanges);
+  const extras = useStagedExtras(bot, bots, true);
   const dirty = snapshot !== baseline || extras.dirty;
   useEffect(() => {
     if (dirty) setJustSaved(false);
@@ -619,9 +613,11 @@ export const BotDetail = ({
   // of the form as it is now only while they match.
   const testingSnapshot = useRef(null);
   const [testedSnapshot, setTestedSnapshot] = useState(null);
+  // Each test that finishes with a sample (even one equal to the last).
   useEffect(() => {
-    if (botTest.sample) setTestedSnapshot(testingSnapshot.current);
-  }, [botTest.sample]);
+    if (botTest.phase === "done" && botTest.sample)
+      setTestedSnapshot(testingSnapshot.current);
+  }, [botTest.sample, botTest.phase, botTest.testId]);
   const testedNow = testedSnapshot !== null && testedSnapshot === snapshot;
   // A new bot is created only once a test of it finishes (no bot that
   // can't run). Where tests can't run at all, nobody is trapped.
@@ -793,20 +789,6 @@ export const BotDetail = ({
     [],
   );
 
-  // The edit panel: hand each valid change over right away (no Save here).
-  useEffect(() => {
-    if (!stageChanges || typeof onChange !== "function") return;
-    if (
-      !dirty ||
-      !name.trim() ||
-      (!hasBuiltin && !program && !instructions.trim())
-    ) {
-      return;
-    }
-    onChange(formDefinition(), openedRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, stageChanges]);
-
   const scheduleOn = advanced || frequency !== "off";
 
   // The Bot settings window (DASH-287): this page's fields; the window's
@@ -823,21 +805,36 @@ export const BotDetail = ({
     error,
     justSaved,
     name: name.trim(),
+    soul: instructions.trim(),
     needsJob,
+    // Add bot's footer Test (DASH-288): a new bot is created only once a
+    // test of the form as it stands finishes.
+    needsTest: !!needsTest,
+    canTest: !!canTest,
+    testPhase: botTest.phase,
+    testActivity: botTest.phase === "testing" ? botTest.activity || null : null,
+    testError: botTest.phase === "failed" ? botTest.error || null : null,
+    testedNow,
   };
   const statusKey = `${JSON.stringify(status)}|${testNote}`;
   useEffect(() => {
     if (typeof onStatus === "function") onStatus({ ...status, testNote });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusKey]);
-  if (formRef) formRef.current = { save: handleSave };
+  if (formRef)
+    formRef.current = {
+      save: handleSave,
+      test: handleTest,
+      stop: botTest.stop,
+    };
   const form = {
     ...{ bot, from, isCreating, hasBuiltin, isTeamRole, program, ai },
     ...{ name, setName, instructions, setInstructions },
     ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
     ...{ testRef, schedulePrompt, skillsState, team, setTeam },
     ...{ approvalPolicy, setApprovalPolicy, availableServers },
-    ...{ selectedServers, toggleServer, isToolOn, toggleTool },
+    ...{ selectedServers, setSelectedServers, toggleServer, isToolOn },
+    ...{ toggleTool },
     ...{ setAllTools, missingTools, dropMissingTools, onSubscription },
     ...{ connectorWarning, sourcesLoaded, builtinTools, setBuiltinTools },
     ...{ projects, setProjects, strict, setStrict, teamStrict },
@@ -860,8 +857,8 @@ export const BotDetail = ({
     ...{ setOwnSettings, setSettingValues, saving, extras },
     ...{ toolSelections, setToolSelections, newBot },
   };
-  // Several pages, one under another (the edit panel's tabs): each under
-  // its title.
+  // Several pages, one under another, each under its title (the tests show
+  // every page at once this way).
   if (Array.isArray(page)) {
     return (
       <div className="flex flex-col gap-6">

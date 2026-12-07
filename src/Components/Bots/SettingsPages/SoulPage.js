@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertBanner,
   Button2,
@@ -15,6 +15,7 @@ import { TestResult } from "../TestResult";
 import {
   BOT_TEMPLATES,
   editedSinceTemplate,
+  templateFill,
   templateOf,
 } from "../botTemplates";
 
@@ -22,61 +23,120 @@ export const SOUL_BOX = { height: "220px", resize: "vertical" };
 const LEAD_BOX = { height: "128px", resize: "vertical" };
 
 /**
- * Add bot's templates (DASH-288): picking one fills in the name and SOUL.md.
- * Over something the user wrote (not what a template put there) it asks
- * before replacing it.
+ * Add bot's templates (DASH-288): three cards; none picked is a blank bot.
+ * Picking one fills in the name, SOUL.md, skills, services, built-in tools
+ * and commands (only skills and providers this Dash has; the rest are
+ * named under the cards). Picking the chosen one again goes back to blank.
+ * Over a name or SOUL.md the user wrote it asks before replacing it.
  */
 function TemplatePicker({ form }) {
-  const { name, setName, instructions, setInstructions, newBot } = form;
-  const [asking, setAsking] = useState(null);
+  const t = useDashTokens();
+  const {
+    name,
+    setName,
+    instructions,
+    setInstructions,
+    newBot,
+    skillsState,
+    availableServers,
+    setSelectedServers,
+    setBuiltinTools,
+    setAllowedCommands,
+  } = form;
+  const [asking, setAsking] = useState(undefined);
+  const [library, setLibrary] = useState([]);
+  const gridRef = useRef(null);
+  useEffect(() => {
+    let live = true;
+    const api = window.mainApi && window.mainApi.skills;
+    if (!api || !api.list) return undefined;
+    Promise.resolve(api.list())
+      .then((list) => {
+        if (live)
+          setLibrary(
+            (list || [])
+              .filter((s) => !(s.problems || []).length)
+              .map((s) => s.name),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
   const apply = (key) => {
-    const t = templateOf(key);
-    if (!t) return;
-    setName(t.name);
-    setInstructions(t.soul);
-    newBot.setTemplate(key);
+    const fill = templateFill(key, {
+      skills: library,
+      servers: availableServers || [],
+    });
+    setName(fill.name);
+    setInstructions(fill.soul);
+    skillsState.setSkills(fill.skills);
+    skillsState.setAlways([]);
+    setSelectedServers(fill.servers);
+    setBuiltinTools(fill.builtinTools);
+    setAllowedCommands(fill.commands.join("\n"));
+    newBot.setTemplate(key, fill.missing);
+    // The chosen card stays in view (DASH-288 review).
+    setTimeout(() => {
+      const el =
+        gridRef.current &&
+        gridRef.current.querySelector('[aria-pressed="true"]');
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+    }, 0);
   };
   const pick = (key) => {
-    if (key === newBot.template) return;
+    const next = key === newBot.template ? null : key;
     if (editedSinceTemplate(newBot.template, name, instructions))
-      setAsking(key);
-    else apply(key);
+      setAsking(next);
+    else apply(next);
   };
-  const asked = templateOf(asking);
+  const asked = asking === undefined ? null : templateOf(asking);
+  const missing = newBot.missing || [];
   return (
     <Field
       label="Or start from a template"
-      hint="Fills in the name and SOUL.md. You can change any of it."
+      hint="Fills in the SOUL.md, skills and tools. You can change any of it."
       testId="bot-templates"
     >
-      <div className="grid grid-cols-3 gap-2.5">
-        {BOT_TEMPLATES.map((t) => (
+      <div className="grid grid-cols-3 gap-2.5" ref={gridRef}>
+        {BOT_TEMPLATES.map((tpl) => (
           <SelectableCard
-            key={t.key}
-            label={t.label}
-            description={t.line}
+            key={tpl.key}
+            label={tpl.label}
+            description={tpl.line}
             align="start"
-            selected={newBot.template === t.key}
-            onSelect={() => pick(t.key)}
+            selected={newBot.template === tpl.key}
+            onSelect={() => pick(tpl.key)}
           />
         ))}
       </div>
-      {asked ? (
+      {missing.length ? (
+        <span className={`text-sm ${t.muted}`} data-testid="template-missing">
+          {`Not in your Dash, so left out: ${missing.join(", ")}.`}
+        </span>
+      ) : null}
+      {asking !== undefined ? (
         <ConfirmationModal
           isOpen
-          setIsOpen={() => setAsking(null)}
-          title="Replace what you wrote?"
+          setIsOpen={() => setAsking(undefined)}
+          title={
+            newBot.copy && !newBot.template
+              ? "Replace the copied text?"
+              : "Replace what you wrote?"
+          }
           message={
-            asked.key === "blank"
-              ? "Blank clears the name and SOUL.md you wrote."
-              : `${asked.label} replaces the name and SOUL.md you wrote with its own.`
+            asked
+              ? `${asked.label} replaces the name and SOUL.md with its own.`
+              : "A blank bot clears the name and SOUL.md."
           }
           confirmLabel="Replace"
           onConfirm={() => {
-            setAsking(null);
-            apply(asked.key);
+            const key = asking;
+            setAsking(undefined);
+            apply(key);
           }}
-          onCancel={() => setAsking(null)}
+          onCancel={() => setAsking(undefined)}
         />
       ) : null}
     </Field>
@@ -117,12 +177,16 @@ export const SoulPage = ({ form }) => {
       placeholder={
         hasBuiltin
           ? "Add duties, preferences or tone. Built-in instructions always apply."
-          : "Who this bot is and how it works."
+          : newBot
+            ? "Who it is and how it works, in general terms. Leave out repos and tickets: each dashboard's brief and the task supply those."
+            : "Who this bot is and how it works."
       }
-      rows={hasBuiltin ? 5 : 10}
+      // Add bot: four rows that grow (the story and mockup), so the first
+      // step fits; Bot settings: the mockup's fixed box (DASH-287 review).
+      rows={hasBuiltin ? 5 : newBot ? 4 : 10}
+      autoGrow={!!newBot}
       inputClassName="font-mono text-sm"
-      // The mockup's box: about 220px, scrolling inside (DASH-287 review).
-      style={hasBuiltin ? LEAD_BOX : SOUL_BOX}
+      style={hasBuiltin ? LEAD_BOX : newBot ? undefined : SOUL_BOX}
       data-testid="bot-instructions"
     />
   );
@@ -141,9 +205,9 @@ export const SoulPage = ({ form }) => {
           autoFocus={!!newBot}
           value={name}
           onChange={setName}
-          placeholder="e.g. PR Digest"
+          placeholder={newBot ? "e.g. Docs" : "e.g. PR Digest"}
           ariaLabel="Name"
-          height="h-9"
+          height={newBot ? "h-10" : "h-9"}
           inputClassName="text-sm"
         />
       </Field>
@@ -173,7 +237,11 @@ export const SoulPage = ({ form }) => {
           {newBot ? <Field label="SOUL.md">{soul}</Field> : soul}
           {/* Add bot: the templates right under what they fill in. */}
           {newBot ? <TemplatePicker form={form} /> : null}
-          <BuiltinInstructions botId={(bot && bot.id) || null} kind="bot" />
+          {/* Add bot leaves the always-on rules to Bot settings, so its
+              first step fits (DASH-288 review). */}
+          {newBot ? null : (
+            <BuiltinInstructions botId={(bot && bot.id) || null} kind="bot" />
+          )}
         </>
       )}
       {newBot && newBot.dashboardName ? (
@@ -183,7 +251,23 @@ export const SoulPage = ({ form }) => {
           onChange={(on) => newBot.setShowOnDashboard(!!on)}
         />
       ) : null}
-      {hasBuiltin ? null : (
+      {/* Add bot tests from its footer (DASH-288 review); its answer shows
+          here once a test has run. */}
+      {newBot ? (
+        botTest.phase !== "idle" ? (
+          <Field label="Its test" testId="bot-test">
+            <div ref={testRef} className={t.text}>
+              <TestResult
+                test={botTest}
+                botName={name.trim()}
+                isCreating={isCreating}
+                onStop={botTest.stop}
+                onTestAgain={handleTest}
+              />
+            </div>
+          </Field>
+        ) : null
+      ) : hasBuiltin ? null : (
         <Field
           label="Test it"
           hint="Runs it once as the form stands, before you save. Nothing it changes is kept."

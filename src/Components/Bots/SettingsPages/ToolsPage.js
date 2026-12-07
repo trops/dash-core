@@ -477,8 +477,12 @@ export const ToolsPage = ({ form }) => {
   return (
     <>
       <Field
-        label={`When ${botName} wants to change something`}
-        hint={APPROVAL_HINTS[approvalPolicy] || null}
+        label={
+          form.newBot
+            ? "When it wants to change something"
+            : `When ${botName} wants to change something`
+        }
+        hint={form.newBot ? null : APPROVAL_HINTS[approvalPolicy] || null}
         hintBelow
       >
         <div className="flex">
@@ -495,7 +499,7 @@ export const ToolsPage = ({ form }) => {
       {!hasBuiltin ? (
         <Field
           label="On this computer"
-          hint={BUILTIN_HINTS[builtinTools]}
+          hint={form.newBot ? null : BUILTIN_HINTS[builtinTools]}
           hintBelow
           testId="bot-builtin-tools"
         >

@@ -529,7 +529,6 @@ export const BotPage = ({
                 getWidgetConfig={getWidgetConfig}
                 bots={bots}
                 onSave={save}
-                showBudget={false}
                 focus={focus}
               />
             </div>

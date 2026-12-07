@@ -14,6 +14,7 @@ import {
 } from "@trops/dash-react";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { ADD_BOT_STEPS, nextStep } from "./SettingsPages/pages";
+import { copyExtras } from "./botCopy";
 import { dropBotForm, keepBotForm } from "./botFormDrafts";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
@@ -33,6 +34,19 @@ const NO_STATUS = {
 
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
+
+/** Ask AI's first words for a bot: the name and SOUL.md typed so far. */
+export function plannerDraft(name = "", soul = "") {
+  const n = String(name || "").trim();
+  const s = String(soul || "").trim();
+  if (!n && !s) return "Help me make a new bot.";
+  return [
+    `Help me make a new bot${n ? ` called ${n}` : ""}.`,
+    s ? `Its SOUL.md so far:\n\n${s}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -76,7 +90,14 @@ export const NewBotModal = ({
   const statusTokens = useStatusTokens();
   const [step, setStep] = useState("soul");
   const [form, setForm] = useState(NO_STATUS);
-  const [template, setTemplate] = useState(null);
+  // The template picked (null: a blank bot) and what it wanted that this
+  // Dash doesn't have.
+  const [template, setTemplateKey] = useState(null);
+  const [missing, setMissing] = useState([]);
+  const setTemplate = (key, left = []) => {
+    setTemplateKey(key);
+    setMissing(left);
+  };
   const [showOnDashboard, setShowOnDashboard] = useState(true);
   // What to do once closed: "close", or "planner" (talk it through).
   const [asksClose, setAsksClose] = useState(null);
@@ -96,6 +117,7 @@ export const NewBotModal = ({
   }, []);
   if (!request) return null;
 
+  const copy = !!request.initial && !request.draftId;
   const workspaceId =
     request.workspaceId === undefined || request.workspaceId === ""
       ? null
@@ -106,7 +128,8 @@ export const NewBotModal = ({
       : workspaces.find((w) => w && String(w.id) === String(workspaceId)) ||
         null;
 
-  // "Let Planner walk me through it": Create's Ask AI for a bot.
+  // "Let Planner walk me through it": the Lead window on Ask AI for a bot,
+  // with what was typed so far in its box.
   const askPlanner = () =>
     window.dispatchEvent(
       new CustomEvent("dash:open-workspace", {
@@ -118,6 +141,7 @@ export const NewBotModal = ({
               ? { id: String(ws.id), name: ws.name || "" }
               : { none: true },
           },
+          draft: plannerDraft(form.name, form.soul),
         },
       }),
     );
@@ -154,19 +178,46 @@ export const NewBotModal = ({
     return saved;
   };
 
+  const copyTeam =
+    copy && request.initial.workspaceId != null
+      ? workspaces.find(
+          (w) => w && String(w.id) === String(request.initial.workspaceId),
+        )
+      : null;
+  const extras = copy
+    ? copyExtras(request.initial, copyTeam ? copyTeam.name : "")
+    : [];
   const [, title, what, when] =
     ADD_BOT_STEPS.find(([k]) => k === step) || ADD_BOT_STEPS[0];
   const back = nextStep(step, -1);
   const next = nextStep(step, 1);
-  const copy = request.initial && !request.draftId;
+  // A new bot is created once a test of the form as it stands finishes
+  // (bot-test-run): the footer offers it on every step.
+  const testing = form.testPhase === "testing";
   const note = form.error ? (
     <span className={statusTokens.error.text} role="alert">
       {form.error}
     </span>
   ) : form.needsJob ? (
     "Give it a name and a job to create it. Everything else can wait."
+  ) : testing ? (
+    <span data-testid="bot-test-note">
+      {form.testActivity ? `Testing… ${form.testActivity}` : "Testing…"}
+    </span>
+  ) : form.needsTest && form.testPhase === "failed" ? (
+    <span className={statusTokens.error.text} data-testid="bot-test-note">
+      {`The test didn't finish${form.testError ? `: ${form.testError}` : "."} Test it again to create it.`}
+    </span>
+  ) : form.needsTest && form.testPhase === "stopped" ? (
+    <span data-testid="bot-test-note">
+      Test stopped. Test it again to create it.
+    </span>
   ) : form.testNote ? (
     <span data-testid="bot-test-note">{form.testNote}</span>
+  ) : form.testedNow ? (
+    <span data-testid="bot-test-note">
+      Tested: it ran. Ready to create; its answer is on Name and SOUL.md.
+    </span>
   ) : (
     "Ready to create. The rest uses defaults; change any of it now or later."
   );
@@ -216,7 +267,9 @@ export const NewBotModal = ({
                   <Sidebar.Item
                     key={key}
                     active={key === step}
-                    attention={key === "soul" && form.needsJob}
+                    attention={
+                      key === "soul" && (form.needsJob || form.needsTest)
+                    }
                     onClick={() => setStep(key)}
                   >
                     {label}
@@ -236,7 +289,11 @@ export const NewBotModal = ({
                   <AlertBanner
                     variant="info"
                     size="compact"
-                    message={request.note}
+                    message={
+                      extras.length
+                        ? `${request.note} Also came along, not shown in these steps: ${extras.join(", ")}. You can change these in its settings after you create it.`
+                        : request.note
+                    }
                   />
                 </div>
               ) : null}
@@ -258,6 +315,8 @@ export const NewBotModal = ({
                 newBot={{
                   template,
                   setTemplate,
+                  missing,
+                  copy,
                   dashboardName: ws ? ws.name || "its dashboard" : null,
                   showOnDashboard,
                   setShowOnDashboard,
@@ -282,6 +341,19 @@ export const NewBotModal = ({
             />
             {next ? (
               <Button2 title="Next" onClick={() => setStep(next)} />
+            ) : null}
+            {form.needsTest || testing ? (
+              <Button2
+                title={
+                  testing
+                    ? "Testing…"
+                    : form.testPhase === "idle"
+                      ? "Test"
+                      : "Test again"
+                }
+                disabled={!form.canTest}
+                onClick={() => formRef.current && formRef.current.test()}
+              />
             ) : null}
             <Button
               title={form.saving ? "Creating…" : "Create bot"}

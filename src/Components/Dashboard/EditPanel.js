@@ -32,7 +32,6 @@ import { WidgetSidebar } from "../Navigation/WidgetSidebar";
  *               yourself — blocked
  *               while edits wait for Save), then everything you can set on
  *               it (WidgetPanel)
- *   Bot       — the selected bot's form (passed in as `botEditor`)
  *
  * Every change here is staged like any other edit and saved with Save.
  */
@@ -56,7 +55,6 @@ export const EditPanel = ({
   // Everything you can set on the selected widget (WidgetPanel, built by
   // DashboardStage) — consolidation Phase 3P.
   widgetConfig = null,
-  botEditor = null,
   // Phase 1d: place a picked widget in the selected empty cell; an empty
   // cell's Build with AI (a conversation with its dashboard's lead).
   onPlaceWidget = null,
@@ -85,16 +83,16 @@ export const EditPanel = ({
       ? `widget:${selection.uuid}:${selection.openTab || ""}`
       : selection.kind === "cell"
         ? `cell:${selection.scope}:${selection.gridItemId}:${selection.cellNumber}`
-        : `bot:${selection.botId}`
+        : null
     : null;
   // A new selection opens its tab; clearing it leaves a stale tab — fall
   // back to Add.
   useEffect(() => {
     if (!selection) {
-      setTab((t) => (t === "widget" || t === "bot" ? "add" : t));
+      setTab((t) => (t === "widget" ? "add" : t));
     } else {
-      // A new selection opens its own panel (a widget's, a bot's form; an
-      // empty cell: Add, with Build with AI on top).
+      // A new selection opens its own panel (a widget's; an empty cell:
+      // Add, with Build with AI on top).
       setTab(() => {
         if (selection.kind === "cell") return "add";
         if (selection.openTab && selection.openTab !== "ask") {
@@ -147,9 +145,6 @@ export const EditPanel = ({
           <Tabs3.Trigger value="add">Add</Tabs3.Trigger>
           {selection?.kind === "widget" && (
             <Tabs3.Trigger value="widget">Widget</Tabs3.Trigger>
-          )}
-          {selection?.kind === "bot" && (
-            <Tabs3.Trigger value="bot">Bot</Tabs3.Trigger>
           )}
           <Tabs3.Trigger value="dashboard">Dashboard</Tabs3.Trigger>
           <Tabs3.Trigger value="theme">Theme</Tabs3.Trigger>
@@ -324,15 +319,6 @@ export const EditPanel = ({
               </div>
             ) : null}
             {widgetConfig}
-          </Tabs3.Content>
-        )}
-
-        {selection?.kind === "bot" && (
-          <Tabs3.Content
-            value="bot"
-            className="flex flex-col flex-1 min-h-0 overflow-y-auto"
-          >
-            {botEditor}
           </Tabs3.Content>
         )}
 

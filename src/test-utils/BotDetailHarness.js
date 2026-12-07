@@ -1,13 +1,13 @@
 /**
  * Test harness for BotDetail (DASH-288): the form has no layout or footer of
  * its own, so tests render every page it has, one under another, with a
- * footer like the Bot settings window's — Create/Save (through formRef,
+ * footer like Add bot's and the Bot settings window's — Create bot/Save (through formRef,
  * enabled by the form's status), "Saving…", "Saved", its error and its test
  * note. Not a test file itself.
  */
 import React, { useRef, useState } from "react";
-import { BotDetail as Form } from "./BotDetail";
-import { pageContext, pageKeys } from "../../Bots/SettingsPages/pages";
+import { BotDetail as Form } from "../Components/Settings/details/BotDetail";
+import { pageContext, pageKeys } from "../Components/Bots/SettingsPages/pages";
 
 // Every page the form shows, in the window's order.
 export const FORM_PAGES = [
@@ -40,7 +40,7 @@ export function BotDetail(props) {
           if (onStatus) onStatus(next);
         }}
       />
-      {props.stageChanges ? null : (
+      {
         <div data-testid="bot-detail-footer">
           {s.error ? <span role="alert">{s.error}</span> : null}
           {s.justSaved ? <span>Saved</span> : null}
@@ -52,10 +52,10 @@ export function BotDetail(props) {
             disabled={!s.canSave}
             onClick={() => formRef.current && formRef.current.save()}
           >
-            {s.saving ? "Saving…" : isCreating ? "Create" : "Save"}
+            {s.saving ? "Saving…" : isCreating ? "Create bot" : "Save"}
           </button>
         </div>
-      )}
+      }
     </div>
   );
 }

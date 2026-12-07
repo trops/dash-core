@@ -8,7 +8,9 @@ import {
   PageHead,
   PanelHeader,
   SegmentedControl,
+  SettingsModal,
   StatusBadge,
+  useStatusTokens,
 } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
@@ -85,7 +87,8 @@ const RoleForm = ({
   onDone,
   providers,
 }) => {
-  const { muted } = useConfigTokens();
+  const { muted, strong } = useConfigTokens();
+  const statusTokens = useStatusTokens();
   const pages = pageGroups(pageContext(role))
     .filter((g) => g.label === "The bot")
     .flatMap((g) => g.items);
@@ -136,28 +139,37 @@ const RoleForm = ({
           }}
         />
       </div>
-      <div
-        className="flex-shrink-0 flex flex-row items-center justify-end gap-2 px-5 py-3"
-        data-testid="dash-team-role-footer"
-      >
-        {form.error ? (
-          <span className="flex-1 text-sm" role="alert">
-            {form.error}
+      {/* The Bot settings window's footer (DASH-287): its note, unsaved
+          changes, Discard and Save. */}
+      <div data-testid="dash-team-role-footer">
+        <SettingsModal.Footer
+          note={
+            form.error ? (
+              <span className={statusTokens.error.text} role="alert">
+                {form.error}
+              </span>
+            ) : (
+              "Changes apply from its next run."
+            )
+          }
+        >
+          <span
+            className={`text-sm ${form.changes ? strong : muted}`}
+            data-testid="bot-page-changes"
+          >
+            {changesText(form.changes)}
           </span>
-        ) : null}
-        <span className={`text-sm ${muted}`} data-testid="bot-page-changes">
-          {changesText(form.changes)}
-        </span>
-        <Button2
-          title="Discard"
-          disabled={!form.changes || form.saving}
-          onClick={discard}
-        />
-        <Button
-          title={form.saving ? "Saving…" : "Save"}
-          disabled={!form.canSave}
-          onClick={() => formRef.current && formRef.current.save()}
-        />
+          <Button2
+            title="Discard"
+            disabled={!form.changes || form.saving}
+            onClick={discard}
+          />
+          <Button
+            title={form.saving ? "Saving…" : "Save"}
+            disabled={!form.canSave}
+            onClick={() => formRef.current && formRef.current.save()}
+          />
+        </SettingsModal.Footer>
       </div>
     </div>
   );

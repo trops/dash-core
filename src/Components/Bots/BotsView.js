@@ -9,7 +9,6 @@ import React, {
 import {
   Button,
   Button3,
-  ButtonIcon,
   ConfirmationModal,
   SegmentedControl,
   SelectInput,

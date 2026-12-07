@@ -67,8 +67,6 @@ import {
   versionLine,
   widgetPackageOf,
 } from "./useWidgetSources";
-import { BotConfigPanel } from "./BotConfigPanel";
-import { keepLatest } from "../Settings/details/botFormMerge";
 import {
   EditSelectionContext,
   findWidgetCell,
@@ -152,6 +150,8 @@ import {
  * Note: This is the application-level wrapper, not an individual user dashboard.
  * User dashboards are called "workspaces" in the backend API.
  */
+const EMPTY_BOTS = [];
+
 export const DashboardStage = ({
   dashApi,
   credentials,
@@ -420,15 +420,9 @@ const DashboardStageInner = ({
     workspaceSelected !== null;
 
   // ─── Select-to-edit (create-entry phase 1c) ──────────────────────
-  // What's selected in the editor: a widget, a bot, or null (the dashboard).
+  // What's selected in the editor: a widget, a cell, or null (the
+  // dashboard). Bots are edited in their own window (DASH-288).
   const [editSelection, setEditSelection] = useState(null);
-  // Bot edits made in the editor wait for the dashboard's Save, like every
-  // other edit; Cancel discards them. botId → definition.
-  const [pendingBotEdits, setPendingBotEdits] = useState({});
-  // For each staged bot: the form's edited fields and the form as it
-  // opened, so Save can merge over the latest copy (keepLatest) and not
-  // put back changes made elsewhere meanwhile. botId → { edited, opened }.
-  const pendingBotFormsRef = useRef({});
   useEffect(() => {
     if (!isEditingDashboard) {
       setEditSelection(null);
@@ -443,15 +437,9 @@ const DashboardStageInner = ({
       window.removeEventListener("keydown", onKey);
     };
   }, [isEditingDashboard]);
-  // The team as edited (staged bot edits applied) and every widget on the
-  // dashboard — for what's connected to the selection.
-  const editTeamBots = useMemo(
-    () =>
-      (team.members || []).map((b) =>
-        pendingBotEdits[b.id] ? { ...b, ...pendingBotEdits[b.id] } : b,
-      ),
-    [team.members, pendingBotEdits],
-  );
+  // The team and every widget on the dashboard — for what's connected to
+  // the selection.
+  const editTeamBots = team.members || EMPTY_BOTS;
   const editWidgets = useMemo(
     () =>
       isEditingDashboard && workspaceSelected
@@ -580,10 +568,6 @@ const DashboardStageInner = ({
     editSelection?.sectionRequest,
     editSelection?.kind,
   ]);
-  const selectedEditBot =
-    editSelection?.kind === "bot"
-      ? editTeamBots.find((b) => b.id === editSelection.botId) || null
-      : null;
   // Which bot the Bots view should open on ({ workspaceId, botId, tab, seq }).
   const [botsFocus, setBotsFocus] = useState(() =>
     popout && popoutView === "bots" && popoutBotId
@@ -596,10 +580,9 @@ const DashboardStageInner = ({
       : null,
   );
   // `extra`: a new bot's form from Create — a copy's { initial, note }.
-  const focusBot = useCallback((workspaceId, botId, tab, extra = null) => {
+  const focusBot = useCallback((workspaceId, botId, tab) => {
     setStageModeByWorkspace((prev) => ({ ...prev, [workspaceId]: "bots" }));
     setBotsFocus((prev) => ({
-      ...(extra || {}),
       workspaceId: String(workspaceId),
       botId,
       tab: tab || "activity",
@@ -1154,16 +1137,14 @@ const DashboardStageInner = ({
   // from Create would land on top of them) — consolidation Phase 3P.
   const changeBlocked = useMemo(() => {
     if (!isEditingDashboard) return "";
-    const botEdits = Object.keys(pendingBotEdits || {}).length;
-    if (!isDirty && botEdits === 0) return "";
+    if (!isDirty) return "";
     const { discarded } = describeEditChanges({
       original: originalWorkspaceRef.current,
       current: workspaceSelected,
-      pendingBotEdits,
     });
     return changeBlockedText(Math.max(discarded.length, 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditingDashboard, isDirty, pendingBotEdits, workspaceSelected]);
+  }, [isEditingDashboard, isDirty, workspaceSelected]);
   // The editor's selection, for the grid, the cards and the widgets inside
   // them. `editing`: only while the dashboard is being edited (a crashed
   // widget's Remove); `changeBlocked`: why Change waits (the card's menu,
@@ -1949,8 +1930,6 @@ const DashboardStageInner = ({
     // back to and keeps every change (found live, Phase 2b).
     originalWorkspaceRef.current = deepCopy(newWorkspace);
     setIsDirty(false);
-    setPendingBotEdits({});
-    pendingBotFormsRef.current = {};
     setPreviewMode(false);
     return { success: true, workspace: newWorkspace };
   }
@@ -2920,7 +2899,6 @@ const DashboardStageInner = ({
             describeEditChanges({
               original: originalWorkspaceRef.current,
               current: workspaceSelected,
-              pendingBotEdits,
               nameOf: (w) =>
                 pickWidgetDisplayName(
                   w,
@@ -2942,8 +2920,6 @@ const DashboardStageInner = ({
     currentWorkspaceRef.current = null;
     originalWorkspaceRef.current = null;
     setIsDirty(false);
-    setPendingBotEdits({});
-    pendingBotFormsRef.current = {};
     pendingSettings.clear();
     setPreviewMode(true);
   }
@@ -2955,8 +2931,6 @@ const DashboardStageInner = ({
     currentWorkspaceRef.current = null;
     originalWorkspaceRef.current = null;
     setIsDirty(false);
-    setPendingBotEdits({});
-    pendingBotFormsRef.current = {};
     pendingSettings.clear();
     setPreviewMode(true);
   }
@@ -2979,8 +2953,6 @@ const DashboardStageInner = ({
       // reset the dirty flag so we start from a clean slate.
       originalWorkspaceRef.current = deepCopy(workspaceSelected);
       setIsDirty(false);
-      setPendingBotEdits({});
-      pendingBotFormsRef.current = {};
       pendingSettings.clear();
       setPreviewMode(false);
       setStageMode("dashboard");
@@ -3093,34 +3065,7 @@ const DashboardStageInner = ({
       panelCheckRef.current() > 0
     )
       return undefined;
-    const staged = Object.entries(pendingBotEdits);
-    if (staged.length === 0) return saveDashboardWorkspace();
-    const api = window.mainApi.bots;
-    // Only what the form changed goes over the latest copy (keepLatest),
-    // like the bot form's own Save.
-    const finalDefinition = async (id, def) => {
-      const form = pendingBotFormsRef.current[id];
-      if (!form || typeof api.get !== "function") return def;
-      const latest = await Promise.resolve(api.get(id)).catch(() => null);
-      if (!latest) return def;
-      return { ...latest, ...keepLatest(form.edited, form.opened, latest) };
-    };
-    Promise.all(
-      staged.map(async ([id, def]) => api.save(await finalDefinition(id, def))),
-    )
-      .then(() => saveDashboardWorkspace())
-      .catch((err) => {
-        const id = `${Date.now()}-bot-save`;
-        setToasts((prev) => [
-          ...prev,
-          {
-            id,
-            type: "error",
-            title: "Couldn't save a bot",
-            message: (err && err.message) || String(err),
-          },
-        ]);
-      });
+    return saveDashboardWorkspace();
   }
 
   function saveDashboardWorkspace() {
@@ -3258,8 +3203,6 @@ const DashboardStageInner = ({
     currentWorkspaceRef.current = null;
     originalWorkspaceRef.current = null;
     setIsDirty(false);
-    setPendingBotEdits({});
-    pendingBotFormsRef.current = {};
 
     setPreviewMode(() => true);
   }
@@ -3838,42 +3781,6 @@ const DashboardStageInner = ({
                         onSave={handleClickSaveWorkspace}
                         sources={selectedWidgetSources}
                         savedAt={panelSavedAt}
-                      />
-                    ) : null
-                  }
-                  botEditor={
-                    selectedEditBot ? (
-                      <BotConfigPanel
-                        key={selectedEditBot.id}
-                        bot={selectedEditBot}
-                        formProps={{
-                          providers: appContext?.providers || {},
-                          workspaces: workspaceConfig,
-                          getWidgetConfig: (name) =>
-                            (name && ComponentManager.config(name)) || null,
-                          bots: team.bots || [],
-                          defaultWorkspaceId: workspaceSelected?.id,
-                        }}
-                        onStage={(definition, opened) => {
-                          const id = selectedEditBot.id;
-                          const prevForm = pendingBotFormsRef.current[id];
-                          pendingBotFormsRef.current = {
-                            ...pendingBotFormsRef.current,
-                            [id]: {
-                              edited: definition,
-                              // The form as first opened, across re-stages.
-                              opened: prevForm ? prevForm.opened : opened,
-                            },
-                          };
-                          setPendingBotEdits((prev) => ({
-                            ...prev,
-                            [id]: {
-                              ...(prev[id] || selectedEditBot),
-                              ...definition,
-                            },
-                          }));
-                          setIsDirty(true);
-                        }}
                       />
                     ) : null
                   }

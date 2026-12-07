@@ -5,7 +5,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
-import { BotDetail } from "./BotDetail.harness";
+import { BotDetail } from "../../../test-utils/BotDetailHarness";
 
 const BOT = {
   id: "bot_1",

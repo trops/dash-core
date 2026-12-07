@@ -133,3 +133,27 @@ export function copyCandidates(bots, dashboards, query = "") {
   }
   return out;
 }
+
+/**
+ * What a copy brought along that Add bot's steps don't show (DASH-288): its
+ * team, schedule, triggers, results, setup and teardown, its own settings.
+ * @param {object} initial  the copy's values (botCopy's `initial`)
+ * @param {string} [teamName]  the dashboard it joins
+ * @returns {string[]}  e.g. ["its team (Support)", "its schedule"]
+ */
+export function copyExtras(initial, teamName = "") {
+  const i = initial || {};
+  const has = (v) => Array.isArray(v) && v.length > 0;
+  return [
+    norm(i.workspaceId) !== null
+      ? `its team${teamName ? ` (${teamName})` : ""}`
+      : null,
+    has(i.schedules) ? "its schedule" : null,
+    has(i.subscriptions) ? "its triggers" : null,
+    has(i.publishes) ? "its results" : null,
+    has(i.setup) || has(i.teardown) || has(i.always)
+      ? "its setup and teardown"
+      : null,
+    has(i.settings) ? "its own settings" : null,
+  ].filter(Boolean);
+}

@@ -1,7 +1,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { BotDetail } from "./BotDetail.harness";
+import { BotDetail } from "../../../test-utils/BotDetailHarness";
 
 // Bot settings: Dash's built-in instructions (read-only) and the user's own
 // (bot-teams TEAM-017).
@@ -144,6 +144,6 @@ describe("built-in instructions in bot settings", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Agenda" },
     });
-    expect(screen.getByText("Create")).toBeDisabled();
+    expect(screen.getByText("Create bot")).toBeDisabled();
   });
 });

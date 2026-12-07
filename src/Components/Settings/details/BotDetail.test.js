@@ -8,7 +8,7 @@ import {
   act,
   within,
 } from "@testing-library/react";
-import { BotDetail } from "./BotDetail.harness";
+import { BotDetail } from "../../../test-utils/BotDetailHarness";
 
 // Model source and Engine sit behind the Model page's More.
 const openMore = () => {
@@ -22,26 +22,19 @@ const modelSource = () => {
 
 describe("BotDetail (create)", () => {
   it("keeps Create disabled until name + instructions are filled", () => {
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        onSave={jest.fn()}
-        onCancel={jest.fn()}
-      />,
-    );
-    expect(screen.getByText("Create")).toBeDisabled();
+    render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
+    expect(screen.getByText("Create bot")).toBeDisabled();
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "PR Digest" },
     });
-    expect(screen.getByText("Create")).toBeDisabled(); // instructions still empty
+    expect(screen.getByText("Create bot")).toBeDisabled(); // instructions still empty
     fireEvent.change(
       screen.getByPlaceholderText("Who this bot is and how it works."),
       {
         target: { value: "Summarize PRs" },
       },
     );
-    expect(screen.getByText("Create")).not.toBeDisabled();
+    expect(screen.getByText("Create bot")).not.toBeDisabled();
   });
 
   it("a new bot follows the default (Settings › AI), even with an API key marked default", () => {
@@ -66,7 +59,7 @@ describe("BotDetail (create)", () => {
         target: { value: "Y" },
       },
     );
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].provider).toBeNull();
   });
 
@@ -91,7 +84,6 @@ describe("BotDetail (create)", () => {
         isCreating
         providers={{ p1: { type: "anthropic", isDefaultForType: true } }}
         onSave={onSave}
-        onCancel={jest.fn()}
       />,
     );
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
@@ -114,7 +106,7 @@ describe("BotDetail (create)", () => {
       screen.getByPlaceholderText("Task prompt for the scheduled run"),
       { target: { value: "prepare digest" } },
     );
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0][0]).toMatchObject({
@@ -141,7 +133,7 @@ describe("BotDetail (create)", () => {
         target: { value: "Y" },
       },
     );
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].schedules).toEqual([]);
   });
 
@@ -161,7 +153,7 @@ describe("BotDetail (create)", () => {
     fireEvent.change(screen.getByLabelText("Engine"), {
       target: { value: "claude-agent" },
     });
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].engine).toBe("claude-agent");
   });
 
@@ -177,7 +169,7 @@ describe("BotDetail (create)", () => {
         target: { value: "Y" },
       },
     );
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].engine).toBeNull();
   });
 });
@@ -250,7 +242,7 @@ describe("BotDetail — event picker", () => {
     expect(screen.getByText("Save to keep this trigger.")).toBeInTheDocument();
     // Chip shows the friendly path, not the raw bus string.
     expect(screen.getByText(/Kitchen Sink › .* › buttonClicked/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const [sub] = onSave.mock.calls[0][0].subscriptions;
     expect(sub.eventType).toBe("trops.samples.EventSender[3].buttonClicked");
     expect(sub.source).toEqual({
@@ -435,7 +427,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     fillRequired();
     fireEvent.click(await screen.findByLabelText("Use Notion"));
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].mcpServers).toEqual(["notion"]);
   });
 
@@ -450,7 +442,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     expect(screen.getByLabelText("Search emails")).toBeChecked();
     expect(screen.getByLabelText("Read email")).toBeChecked();
     expect(screen.getByLabelText("Send email")).toBeChecked();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const def = onSave.mock.calls[0][0];
     expect(def.mcpServers).toEqual(["gmail"]);
     // Untouched → no narrowing stored (every tool the provider allows).
@@ -464,7 +456,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     fireEvent.click(await screen.findByLabelText("Use Gmail"));
     fireEvent.click(screen.getByLabelText("Show Gmail tools"));
     fireEvent.click(screen.getByLabelText("Send email"));
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].toolSelections).toEqual({
       gmail: ["search_emails", "read_email"],
     });
@@ -811,7 +803,7 @@ describe("BotDetail — bot events in the picker", () => {
     expect(
       screen.getByText("Gmail Email Check › Gmail New › search_emails"),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const [sub] = onSave.mock.calls[0][0].subscriptions;
     expect(sub.eventType).toBe(
       "bot:local/gmail-email-check[bot_9].tool.gmail.search_emails",
@@ -915,7 +907,7 @@ describe("BotDetail — Team", () => {
       "Sales",
     ]);
     fill();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].workspaceId).toBeNull();
   });
 
@@ -939,7 +931,7 @@ describe("BotDetail — Team", () => {
       ),
     ).toBe(true);
     fill();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].workspaceId).toBe("7");
   });
 
@@ -1443,7 +1435,7 @@ describe("BotDetail — Settings › AI defaults", () => {
       "Default · $1",
     );
     fill();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const def = onSave.mock.calls[0][0];
     expect(def.provider).toBeNull();
     expect(def.model).toBeNull();
@@ -1473,7 +1465,7 @@ describe("BotDetail — Settings › AI defaults", () => {
     fireEvent.change(screen.getByLabelText("Minutes"), {
       target: { value: "1.5" },
     });
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const def = onSave.mock.calls[0][0];
     expect(def.style).toBe("thorough");
     expect(def.runLimits).toEqual({ steps: 60, costPerRun: 2.5 });
@@ -1610,7 +1602,7 @@ describe("BotDetail — a copy of another bot", () => {
     expect(
       screen.getByPlaceholderText("Who this bot is and how it works."),
     ).toHaveValue("List what needs a reply.");
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     const saved = onSave.mock.calls[0][0];
     expect(saved.id).toBeUndefined();
     expect(saved).toMatchObject({
@@ -1689,7 +1681,7 @@ describe("BotDetail — Test", () => {
     });
     expect(screen.getByText("What Deal Finder returned")).toBeInTheDocument();
     expect(screen.getByText("Test again")).not.toBeDisabled();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].sample).toEqual(SAMPLE);
   });
@@ -1698,7 +1690,7 @@ describe("BotDetail — Test", () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     fill();
-    expect(screen.getByText("Create")).toBeDisabled();
+    expect(screen.getByText("Create bot")).toBeDisabled();
     expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
       "Test it first: Create turns on once a test finishes.",
     );
@@ -1707,18 +1699,18 @@ describe("BotDetail — Test", () => {
       resolveTest({ status: "failed", error: "Web search isn't connected" });
     });
     expect(screen.getByText("Didn't finish")).toBeInTheDocument();
-    expect(screen.getByText("Create")).toBeDisabled();
+    expect(screen.getByText("Create bot")).toBeDisabled();
     fireEvent.click(screen.getAllByText("Test again")[0]);
     await act(async () => {
       resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
     });
-    expect(screen.getByText("Create")).not.toBeDisabled();
+    expect(screen.getByText("Create bot")).not.toBeDisabled();
     expect(screen.queryByTestId("bot-test-note")).toBeNull();
     // An edit after the test: test it again to create it.
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Deal Finder 2" },
     });
-    expect(screen.getByText("Create")).toBeDisabled();
+    expect(screen.getByText("Create bot")).toBeDisabled();
     expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
       "Changed since its test: test it again to create it.",
     );
@@ -1831,7 +1823,7 @@ describe("BotDetail — Test", () => {
       resolveTest({ status: "stopped" });
     });
     expect(screen.getByText("Stopped")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].sample).toEqual(SAMPLE);
   });
@@ -1866,7 +1858,7 @@ describe("BotDetail — Test", () => {
     await act(async () => {
       resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
     });
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     unmount();
     expect(onLeave).not.toHaveBeenCalled();
@@ -1910,7 +1902,7 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
       }),
     ).toBeInTheDocument();
     fill();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].strict).toBeUndefined();
   });
 
@@ -1935,7 +1927,7 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
     );
     fireEvent.click(sw);
     fill();
-    fireEvent.click(screen.getByText("Create"));
+    fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].strict).toBe(false);
   });
 });

@@ -14,9 +14,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { NewBotModal } from "./NewBotModal";
+import { NewBotModal, plannerDraft } from "./NewBotModal";
 import { AppContext } from "../../Context/App/AppContext";
-import { BOT_TEMPLATES, editedSinceTemplate } from "./botTemplates";
+import {
+  BOT_TEMPLATES,
+  editedSinceTemplate,
+  templateFill,
+} from "./botTemplates";
 
 jest.mock("@trops/dash-react", () => {
   const actual = jest.requireActual("@trops/dash-react");
@@ -31,14 +35,17 @@ jest.mock("../../ComponentManager", () => ({
 
 const DASHBOARDS = [{ id: 7, name: "Support" }];
 
-function setup(request, { save, addBotWidget } = {}) {
+function setup(request, { save, addBotWidget, test, sources, skills } = {}) {
   window.mainApi = {
     bots: {
       save: save || jest.fn().mockResolvedValue({ id: "b9" }),
       addBotWidget: addBotWidget || jest.fn().mockResolvedValue({}),
       saveCreateRecent: jest.fn().mockResolvedValue({ id: "r1" }),
       removeCreateRecent: jest.fn().mockResolvedValue(true),
+      listToolSources: jest.fn().mockResolvedValue(sources || []),
+      ...(test ? { test } : {}),
     },
+    skills: { list: jest.fn().mockResolvedValue(skills || []) },
   };
   const onClose = jest.fn();
   const onSaved = jest.fn();
@@ -110,8 +117,13 @@ describe("NewBotModal — Add bot", () => {
     expect(nameBox()).toHaveValue("Digest");
   });
 
-  test("a template fills in the name and SOUL.md; another replaces them", () => {
+  test("three templates; one fills in the name and SOUL.md; another replaces them", () => {
     setup({});
+    expect(
+      within(screen.getByTestId("bot-templates"))
+        .getAllByRole("button")
+        .map((b) => b.querySelector("span").textContent),
+    ).toEqual(["Reviews PRs", "Watches CI", "Writes docs"]);
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     expect(nameBox()).toHaveValue("Reviewer");
     expect(soulBox().value).toMatch(/^# Reviewer/);
@@ -123,6 +135,35 @@ describe("NewBotModal — Add bot", () => {
     fireEvent.click(screen.getByTestId("selectable-card-Watches CI"));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(nameBox()).toHaveValue("CI watcher");
+    // The chosen one again: back to a blank bot.
+    fireEvent.click(screen.getByTestId("selectable-card-Watches CI"));
+    expect(nameBox()).toHaveValue("");
+    expect(soulBox()).toHaveValue("");
+  });
+
+  test("a template fills in skills, services and commands this Dash has, and names the rest", async () => {
+    const { api } = setup(
+      {},
+      {
+        sources: [{ name: "GitHub Work", running: true, tools: null }],
+        skills: [{ name: "other-skill" }],
+      },
+    );
+    await waitFor(() => expect(api.listToolSources).toHaveBeenCalled());
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    expect(screen.getByTestId("template-missing")).toHaveTextContent(
+      "Not in your Dash, so left out: the git-pr-workflow skill.",
+    );
+    type(soulBox(), "# Docs\n\nMine.");
+    fireEvent.click(footerButton("Create bot"));
+    await waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      name: "Docs",
+      skills: [],
+      mcpServers: ["GitHub Work"],
+      commands: { allowed: ["npm test", "git diff"], blocked: [] },
+    });
   });
 
   test("over what the user wrote, a template asks before replacing it", () => {
@@ -142,11 +183,14 @@ describe("NewBotModal — Add bot", () => {
       within(screen.getByTestId("confirmation-modal")).getByText("Replace"),
     );
     expect(nameBox()).toHaveValue("Reviewer");
-    // Blank over a template's own text: no question, both cleared.
-    fireEvent.click(screen.getByTestId("selectable-card-Blank"));
-    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
-    expect(nameBox()).toHaveValue("");
-    expect(soulBox()).toHaveValue("");
+  });
+
+  test("over a copy's text, it asks to replace the copied text", () => {
+    setup({ initial: { name: "Digest (copy)", instructions: "Sum up." } });
+    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    expect(screen.getByTestId("confirmation-modal")).toHaveTextContent(
+      "Replace the copied text?",
+    );
   });
 
   test("Cancel with something entered asks first", () => {
@@ -194,12 +238,12 @@ describe("NewBotModal — Add bot", () => {
     expect(screen.getByTestId("new-bot-status")).toHaveTextContent(
       "Joins the Support team",
     );
-    fireEvent.click(screen.getByTestId("selectable-card-Triages tickets"));
+    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     expect(screen.getByLabelText("Show its results on Support")).toBeChecked();
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(api.addBotWidget).toHaveBeenCalled());
     expect(api.save.mock.calls[0][0]).toMatchObject({
-      name: "Triage",
+      name: "Reviewer",
       workspaceId: "7",
     });
     expect(api.addBotWidget).toHaveBeenCalledWith(7, {
@@ -210,7 +254,7 @@ describe("NewBotModal — Add bot", () => {
 
   test("unticked, its results aren't added to the dashboard", async () => {
     const { api, onSaved } = setup({ workspaceId: 7 });
-    fireEvent.click(screen.getByTestId("selectable-card-Triages tickets"));
+    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     fireEvent.click(screen.getByLabelText("Show its results on Support"));
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -233,7 +277,12 @@ describe("NewBotModal — Add bot", () => {
 
   test("a copy opens filled in, saying what came along", () => {
     setup({
-      initial: { name: "Weekly Digest (copy)", instructions: "Sum up." },
+      initial: {
+        name: "Weekly Digest (copy)",
+        instructions: "Sum up.",
+        workspaceId: 7,
+        schedules: [{ cron: "0 9 * * 1" }],
+      },
       note: "Copied from Weekly Digest: instructions. Nothing is saved until you click Create.",
     });
     expect(screen.getByTestId("new-bot-status")).toHaveTextContent(
@@ -241,6 +290,10 @@ describe("NewBotModal — Add bot", () => {
     );
     expect(screen.getByTestId("bot-copy-note")).toHaveTextContent(
       "Copied from Weekly Digest",
+    );
+    // What the steps don't show is named.
+    expect(screen.getByTestId("bot-copy-note")).toHaveTextContent(
+      "Also came along, not shown in these steps: its team (Support), its schedule. You can change these in its settings after you create it.",
     );
     expect(nameBox()).toHaveValue("Weekly Digest (copy)");
   });
@@ -267,7 +320,88 @@ describe("NewBotModal — Add bot", () => {
     expect(opened.mock.calls[0][0].detail).toEqual({
       key: "role:dashlead",
       making: { kind: "bot", target: { id: "7", name: "Support" } },
+      // Ask AI opens with what was typed so far.
+      draft: "Help me make a new bot.",
     });
+  });
+
+  test("Planner carries the name and SOUL.md typed so far", () => {
+    const opened = jest.fn();
+    window.addEventListener("dash:open-workspace", opened);
+    setup({});
+    type(nameBox(), "Digest");
+    type(soulBox(), "Sum up the week.");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Let Planner walk me through it" }),
+    );
+    // Typed something: asks first, then opens Ask AI with it.
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Close"),
+    );
+    window.removeEventListener("dash:open-workspace", opened);
+    expect(opened.mock.calls[0][0].detail.draft).toBe(
+      "Help me make a new bot called Digest.\n\nIts SOUL.md so far:\n\nSum up the week.",
+    );
+  });
+
+  test("a test is needed: Test from the footer on any step turns Create on; an edit needs it again", async () => {
+    const test = jest
+      .fn()
+      .mockResolvedValue({ status: "completed", sample: { text: "Hi" } });
+    const { api } = setup({}, { test });
+    type(nameBox(), "Digest");
+    type(soulBox(), "Sum up the week.");
+    expect(footerButton("Create bot")).toBeDisabled();
+    // The dot stays on step 1 while a test is needed.
+    expect(menuItem("Name and SOUL.md")).toHaveAttribute(
+      "data-attention",
+      "true",
+    );
+    fireEvent.click(menuItem("Commands"));
+    expect(screen.getByTestId("new-bot-step-cmds")).toBeInTheDocument();
+    expect(footer()).toHaveTextContent("Test it first");
+    await act(async () => {
+      fireEvent.click(footerButton("Test"));
+    });
+    expect(test).toHaveBeenCalledTimes(1);
+    expect(test.mock.calls[0][0]).toMatchObject({ name: "Digest" });
+    await waitFor(() => expect(footerButton("Create bot")).not.toBeDisabled());
+    expect(footer()).toHaveTextContent("Tested");
+    expect(
+      within(footer()).queryByRole("button", { name: /^Test/ }),
+    ).toBeNull();
+    expect(menuItem("Name and SOUL.md")).not.toHaveAttribute("data-attention");
+    // An edit after the test: Create needs a new one, offered right there.
+    fireEvent.click(menuItem("Name and SOUL.md"));
+    type(nameBox(), "Digest 2");
+    expect(footerButton("Create bot")).toBeDisabled();
+    expect(footer()).toHaveTextContent("test it again");
+    await act(async () => {
+      fireEvent.click(footerButton("Test again"));
+    });
+    await waitFor(() => expect(footerButton("Create bot")).not.toBeDisabled());
+    fireEvent.click(footerButton("Create bot"));
+    await waitFor(() => expect(api.save).toHaveBeenCalled());
+    // The last test's sample goes with Create.
+    expect(api.save.mock.calls[0][0]).toMatchObject({
+      name: "Digest 2",
+      sample: { text: "Hi" },
+    });
+  });
+
+  test("a failed test says so in the footer and offers Test again", async () => {
+    const test = jest
+      .fn()
+      .mockResolvedValue({ status: "failed", error: "No model" });
+    setup({}, { test });
+    type(nameBox(), "Digest");
+    type(soulBox(), "Sum up.");
+    await act(async () => {
+      fireEvent.click(footerButton("Test"));
+    });
+    expect(footer()).toHaveTextContent("The test didn't finish: No model");
+    expect(footerButton("Test again")).not.toBeDisabled();
+    expect(footerButton("Create bot")).toBeDisabled();
   });
 
   test("nothing to show without a request", () => {
@@ -277,14 +411,13 @@ describe("NewBotModal — Add bot", () => {
 });
 
 describe("botTemplates", () => {
-  test("each has a key, label, line, and a name with a SOUL.md (Blank: none)", () => {
-    const keys = BOT_TEMPLATES.map((t) => t.key);
-    expect(new Set(keys).size).toBe(keys.length);
+  test("three templates, each with a name, SOUL.md and defaults", () => {
+    expect(BOT_TEMPLATES.map((t) => t.key)).toEqual(["review", "ci", "docs"]);
     BOT_TEMPLATES.forEach((t) => {
       expect(t.label).toBeTruthy();
       expect(t.line).toBeTruthy();
-      if (t.key === "blank") expect(t.name + t.soul).toBe("");
-      else expect(t.soul.startsWith(`# ${t.name}`)).toBe(true);
+      expect(t.soul.startsWith(`# ${t.name}`)).toBe(true);
+      expect(["all", "read-only", "none"]).toContain(t.builtinTools);
     });
   });
 
@@ -295,6 +428,36 @@ describe("botTemplates", () => {
     expect(editedSinceTemplate("docs", docs.name, docs.soul)).toBe(false);
     expect(editedSinceTemplate("docs", docs.name, docs.soul + "\nMore")).toBe(
       true,
+    );
+  });
+
+  test("templateFill: only what this Dash has, the rest named; none is blank", () => {
+    const fill = templateFill("review", {
+      skills: ["git-pr-workflow"],
+      servers: [{ serverName: "gh-work", label: "GitHub Work" }],
+    });
+    expect(fill).toMatchObject({
+      name: "Reviewer",
+      skills: ["git-pr-workflow"],
+      servers: ["gh-work"],
+      builtinTools: "all",
+      missing: [],
+    });
+    expect(templateFill("ci", {}).missing).toEqual(["a GitHub provider"]);
+    expect(templateFill(null)).toMatchObject({
+      name: "",
+      soul: "",
+      skills: [],
+      servers: [],
+      commands: [],
+      builtinTools: "all",
+    });
+  });
+
+  test("plannerDraft: the name and SOUL.md typed so far", () => {
+    expect(plannerDraft("", "")).toBe("Help me make a new bot.");
+    expect(plannerDraft("Docs", "")).toBe(
+      "Help me make a new bot called Docs.",
     );
   });
 });
