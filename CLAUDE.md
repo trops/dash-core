@@ -9,7 +9,7 @@
 
 ## Design Guide
 
-UI work follows the dash-react design guide (`docs/design-guide.html` in dash-react): components from `@trops/dash-react` only (add a missing one there first), Aurora color roles instead of palette shades, the 4–24px spacing scale, and the review checklist in dark **and** light before a change is called done. Every component is shown live, with known issues, in dash-react `docs/component-gallery.html`.
+UI work follows the dash-react design guide (`docs/design-guide.html` in dash-react): components from `@trops/dash-react` only (add a missing one there first), Aurora color roles instead of palette shades, the 4–24px spacing scale, the "Less is more; keep me on screen" rules (a label and its control, one list with chosen items on top, no scroll inside a scroll, bordered sections, a pinned detail panel, edit in place, options over prose; the mockups at https://claude.ai/artifact/BGZSyhxkmPM4MFeRB3Lbcf), and the review checklist in dark **and** light before a change is called done. Every component is shown live, with known issues, in dash-react `docs/component-gallery.html`.
 
 ---
 
