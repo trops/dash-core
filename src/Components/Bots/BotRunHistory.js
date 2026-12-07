@@ -1,6 +1,7 @@
 import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
   Button3,
+  Card,
   StatusBadge,
   ThemeContext,
   useStatusTokens,
@@ -464,6 +465,10 @@ export const BotRunHistory = ({
   onChangeModel = null,
   // The dock's narrow panel (TEAM-015): each run on two lines.
   compact = false,
+  // The Bot settings window (DASH-287): "Recent runs" as bordered pick
+  // rows (time · what it did, its status); the open one's details in a
+  // box under it.
+  variant = "list",
 }) => {
   const { currentTheme = {} } = useContext(ThemeContext) || {};
   const muted = `${currentTheme["text-neutral-medium"] || "text-gray-400"} dr-role-muted`;
@@ -585,6 +590,84 @@ export const BotRunHistory = ({
       </div>
     );
   };
+
+  if (variant === "cards") {
+    return (
+      <div className={`flex flex-col gap-1.5 ${strong}`}>
+        <span className="text-sm font-semibold">Recent runs</span>
+        <span className={`text-sm ${muted}`}>
+          Click a run to see what it read, decided and handed off.
+        </span>
+        {runs.map((r, i) => {
+          const convo = runConversation(r, bot, nameOf);
+          return (
+            <React.Fragment key={i}>
+              <Card
+                variant="outline"
+                padding="px-2.5 py-2"
+                rounded="rounded-lg"
+                expanded={open === i}
+                testId="run-row"
+                onClick={() => setOpen(open === i ? null : i)}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="flex-1 min-w-0 truncate text-sm">
+                    <span className="font-semibold">{when(r)}</span>
+                    <span className={muted}>
+                      {" · "}
+                      {numberOf(r)}
+                      {firstLine(r)}
+                    </span>
+                  </span>
+                  <StatusBadge
+                    dot={false}
+                    state={runStatusState(r)}
+                    label={runStatusLabel(r)}
+                  />
+                </div>
+              </Card>
+              {open === i ? (
+                <Card
+                  variant="outline"
+                  padding="px-2.5 py-2"
+                  className="ml-3"
+                  testId="run-open"
+                >
+                  <div className="flex flex-col gap-2 text-sm">
+                    <span className={muted}>
+                      {`${startedBy(r)}${runCostShort(r) ? ` · ${runCostShort(r)}` : ""}${convo ? ` · ${convo.label}` : ""}`}
+                    </span>
+                    <RunProblems run={r} bot={bot} onRunAgain={runAgain} />
+                    {checksLine(r)}
+                    {r.log ? <RunStepLog log={r.log} /> : null}
+                    <RunDetails
+                      showProblems={false}
+                      run={r}
+                      bot={bot}
+                      isLead={isLead}
+                      nameOf={nameOf}
+                      onOpenSettings={onOpenSettings}
+                      onChangeModel={onChangeModel}
+                    />
+                    {convo ? (
+                      <div>
+                        <Button3
+                          title="Open conversation"
+                          size="xs"
+                          ariaLabel={`Open conversation — ${convo.label}`}
+                          onClick={() => openRunConversation(convo.open)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </Card>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex flex-col px-5 py-4 overflow-y-auto ${strong}`}>

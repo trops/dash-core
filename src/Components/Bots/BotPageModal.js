@@ -51,6 +51,8 @@ export const BotPageModal = ({
   // What's on screen, and a newer request waiting on "Discard unsaved changes?".
   const [shown, setShown] = useState(request);
   const [pending, setPending] = useState(null);
+  // Escape or a click outside with unsaved edits: asked, like ✕ (DASH-287).
+  const [asksClose, setAsksClose] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export const BotPageModal = ({
   };
   const close = () => {
     clean();
+    setAsksClose(false);
     setPending(null);
     setShown(null);
     onClose();
@@ -86,7 +89,9 @@ export const BotPageModal = ({
     <Modal
       isOpen
       setIsOpen={(open) => {
-        if (!open && !dirty) close();
+        if (open) return;
+        if (dirty) setAsksClose(true);
+        else close();
       }}
       // The Bot settings window (DASH-287): 1160 × 844 at most, as the
       // mockup draws it; a Dash team page keeps the old size.
@@ -162,6 +167,18 @@ export const BotPageModal = ({
               // Still unsaved: a host that was told otherwise hears again.
               if (pageProps.onDirtyChange) pageProps.onDirtyChange(true);
             }}
+          />
+        ) : null}
+        {asksClose ? (
+          <ConfirmationModal
+            isOpen
+            setIsOpen={() => setAsksClose(false)}
+            title="Discard unsaved changes?"
+            message="Your changes to this bot haven't been saved."
+            confirmLabel="Discard"
+            variant="danger"
+            onConfirm={close}
+            onCancel={() => setAsksClose(false)}
           />
         ) : null}
       </div>

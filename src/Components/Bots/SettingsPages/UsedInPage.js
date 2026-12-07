@@ -1,7 +1,13 @@
 import React from "react";
-import { Button2, Card, ListRow, useDashTokens } from "@trops/dash-react";
+import {
+  Button2,
+  Button3,
+  Card,
+  ListRow,
+  useDashTokens,
+} from "@trops/dash-react";
 import { eventText, runsAfter, thenTriggers } from "../teamDiagram";
-import { SendsWorkTo } from "../SendsWorkTo";
+import { sendsWorkTo } from "../checksView";
 import { Field, bold } from "./parts";
 
 /**
@@ -10,7 +16,7 @@ import { Field, bold } from "./parts";
  * it runs after, and the bots that run after it.
  */
 export function usedIn(bot, bots = [], workspaces = []) {
-  if (!bot) return { ws: null, after: [], then: [] };
+  if (!bot) return { ws: null, after: [], then: [], sends: [] };
   const onTeam =
     bot.workspaceId !== null &&
     bot.workspaceId !== undefined &&
@@ -21,7 +27,8 @@ export function usedIn(bot, bots = [], workspaces = []) {
         name: "Its dashboard",
       }
     : null;
-  if (!onTeam || bot.role === "lead") return { ws, after: [], then: [] };
+  if (!onTeam || bot.role === "lead")
+    return { ws, after: [], then: [], sends: [] };
   const team = bots.filter(
     (b) => b && String(b.workspaceId) === String(bot.workspaceId),
   );
@@ -29,10 +36,15 @@ export function usedIn(bot, bots = [], workspaces = []) {
     const b = bots.find((x) => x.id === id);
     return b ? b.name : null;
   };
+  // Its hand-ons are listed once, under Sends its work to.
+  const sends = sendsWorkTo(bot, team).targets;
+  const handOn = (x) =>
+    x.event === "completed" && sends.some((t) => t.id === x.botId);
   return {
     ws,
     after: runsAfter(bot, team, nameOf),
-    then: thenTriggers(bot.id, team),
+    then: thenTriggers(bot.id, team).filter((x) => !handOn(x)),
+    sends,
   };
 }
 
@@ -57,16 +69,20 @@ function Box({ rows, empty, testId }) {
   );
 }
 
-/** Used in: its dashboard team, what runs it, what it hands its work to. */
+/**
+ * Used in: its dashboard, what runs it, what else it triggers and where it
+ * sends its work. Read-only (nothing on a Watch page saves): they're
+ * changed on When it runs (`onChange`).
+ */
 export const UsedInPage = ({
   bot,
   bots = [],
   workspaces = [],
   onOpenInBotsView = null,
-  onChanged = null,
+  onChange = null,
 }) => {
   const t = useDashTokens();
-  const { ws, after, then } = usedIn(bot, bots, workspaces);
+  const { ws, after, then, sends } = usedIn(bot, bots, workspaces);
   const isLead = bot.role === "lead";
   const name = bot.name || "This bot";
   const line = (key, title, sub) => ({
@@ -158,15 +174,23 @@ export const UsedInPage = ({
               )}
             />
           </Field>
-          <Field
-            label="Sends its work to"
-            hint="Each change here saves right away, apart from Save."
-          >
-            <div className={t.text}>
-              <SendsWorkTo bot={bot} bots={bots} onChanged={onChanged} />
-            </div>
+          <Field label="Sends its work to">
+            <Box
+              testId="used-in-sends"
+              empty="Nowhere: its work stays with it."
+              rows={sends.map((x) => line(`s${x.id}`, x.name, "its work"))}
+            />
           </Field>
         </>
+      ) : null}
+      {onChange ? (
+        <div>
+          <Button3
+            size="sm"
+            title="Change these in When it runs ›"
+            onClick={onChange}
+          />
+        </div>
       ) : null}
     </div>
   );

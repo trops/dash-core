@@ -1,5 +1,10 @@
-import React from "react";
-import { InputText, SelectInput, useDashTokens } from "@trops/dash-react";
+import React, { useState } from "react";
+import {
+  Button3,
+  InputText,
+  SelectInput,
+  useDashTokens,
+} from "@trops/dash-react";
 import ProgramPicker from "../ProgramPicker";
 import { PROGRAM_SOURCE_OPTION } from "../programView";
 import { ModelPicker } from "../../Settings/ModelPicker";
@@ -69,6 +74,16 @@ export const ModelPage = ({ form }) => {
     runDefaults,
   } = form;
   const turns = turnsState(stepsLimit, runDefaults && runDefaults.steps);
+  // Model source, cost and time limits and the engine sit behind More, so
+  // the page fits the window; open when one of them is set.
+  const [more, setMore] = useState(
+    () =>
+      program ||
+      (provider && provider !== "default") ||
+      !!String(costLimit || "").trim() ||
+      !!String(minutesLimit || "").trim() ||
+      !!engine,
+  );
   const badLimit = [
     [stepsLimit, false],
     [costLimit, true],
@@ -79,23 +94,6 @@ export const ModelPage = ({ form }) => {
   );
   return (
     <>
-      <Field
-        label="Model source"
-        hint="Which AI powers it: an API key from your Anthropic, OpenAI or xAI providers, or Claude Code (CLI), which uses your Claude login with no API key."
-        hintBelow
-      >
-        <SelectInput
-          padding={SELECT_PAD}
-          ariaLabel="Model source"
-          value={provider}
-          onChange={setProvider}
-          options={[
-            defaultProviderOption(ai),
-            ...providerOptionsFrom(providers),
-            ...(hasBuiltin ? [] : [PROGRAM_SOURCE_OPTION]),
-          ]}
-        />
-      </Field>
       {program ? (
         <ProgramPicker step={step} onChange={setStep} />
       ) : (
@@ -103,6 +101,7 @@ export const ModelPage = ({ form }) => {
           <Field label="Model">
             <ModelPicker
               ariaLabel="Model"
+              padding={SELECT_PAD}
               models={modelOptions}
               value={model}
               onChange={setModel}
@@ -142,60 +141,93 @@ export const ModelPage = ({ form }) => {
           onUseDefault={() => setStepsLimit("")}
           min={1}
         />
-        <Field
-          label="Other run limits"
-          hint={
-            badLimit
-              ? "Minutes are whole numbers; cost is an amount like 1 or 2.50. A field that isn't uses the default."
-              : "Stops one run that goes on too long. Leave a field empty to use the default from Settings › AI."
-          }
-          hintBelow
-        >
-          <div className="flex flex-wrap gap-3">
-            <div className="w-48 flex flex-col gap-1">
-              <span className={`text-sm ${t.muted}`}>
-                Cost per run (API key)
-              </span>
-              <InputText
-                ariaLabel="Cost per run"
-                height="h-9"
-                inputClassName="text-sm"
-                value={costLimit}
-                onChange={setCostLimit}
-                placeholder={defaultHint(runDefaults && runDefaults.cost, "$")}
-                inputMode="decimal"
-              />
-            </div>
-            <div className="w-48 flex flex-col gap-1">
-              <span className={`text-sm ${t.muted}`}>Minutes</span>
-              <InputText
-                ariaLabel="Minutes"
-                height="h-9"
-                inputClassName="text-sm"
-                value={minutesLimit}
-                onChange={setMinutesLimit}
-                placeholder={defaultHint(runDefaults && runDefaults.minutes)}
-                inputMode="numeric"
-              />
-            </div>
-          </div>
-        </Field>
       </div>
-      {program ? null : (
-        <Field
-          label="Engine"
-          hint="Leave this unless Dash support asks you to change it. Claude Agent gives it native file, shell and code tools."
-          hintBelow
-        >
-          <SelectInput
-            padding={SELECT_PAD}
-            ariaLabel="Engine"
-            value={engine}
-            onChange={setEngine}
-            options={ENGINE_OPTIONS}
-          />
-        </Field>
-      )}
+      <div>
+        <Button3
+          size="sm"
+          title={
+            more ? "Less" : "More: model source, cost and time limits, engine"
+          }
+          onClick={() => setMore(!more)}
+        />
+      </div>
+      {more ? (
+        <>
+          <Field
+            label="Model source"
+            hint="Which AI powers it: an API key from your Anthropic, OpenAI or xAI providers, or Claude Code (CLI), which uses your Claude login with no API key."
+            hintBelow
+          >
+            <SelectInput
+              padding={SELECT_PAD}
+              ariaLabel="Model source"
+              value={provider}
+              onChange={setProvider}
+              options={[
+                defaultProviderOption(ai),
+                ...providerOptionsFrom(providers),
+                ...(hasBuiltin ? [] : [PROGRAM_SOURCE_OPTION]),
+              ]}
+            />
+          </Field>
+          <Field
+            label="Other run limits"
+            hint={
+              badLimit
+                ? "Minutes are whole numbers; cost is an amount like 1 or 2.50. A field that isn't uses the default."
+                : "Stops one run that goes on too long. Leave a field empty to use the default from Settings › AI."
+            }
+            hintBelow
+          >
+            <div className="flex flex-wrap gap-3">
+              <div className="w-48 flex flex-col gap-1">
+                <span className={`text-sm ${t.muted}`}>
+                  Cost per run (API key)
+                </span>
+                <InputText
+                  ariaLabel="Cost per run"
+                  height="h-9"
+                  inputClassName="text-sm"
+                  value={costLimit}
+                  onChange={setCostLimit}
+                  placeholder={defaultHint(
+                    runDefaults && runDefaults.cost,
+                    "$",
+                  )}
+                  inputMode="decimal"
+                />
+              </div>
+              <div className="w-48 flex flex-col gap-1">
+                <span className={`text-sm ${t.muted}`}>Minutes</span>
+                <InputText
+                  ariaLabel="Minutes"
+                  height="h-9"
+                  inputClassName="text-sm"
+                  value={minutesLimit}
+                  onChange={setMinutesLimit}
+                  placeholder={defaultHint(runDefaults && runDefaults.minutes)}
+                  inputMode="numeric"
+                />
+              </div>
+            </div>
+          </Field>
+          {program ? null : (
+            <Field
+              label="Engine"
+              hint="Leave this unless Dash support asks you to change it. Claude Agent gives it native file, shell and code tools."
+              hintBelow
+            >
+              <SelectInput
+                padding={SELECT_PAD}
+                ariaLabel="Engine"
+                value={engine}
+                onChange={setEngine}
+                options={ENGINE_OPTIONS}
+              />
+            </Field>
+          )}
+        </>
+      ) : null}
     </>
   );
 };

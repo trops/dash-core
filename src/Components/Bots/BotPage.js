@@ -4,10 +4,12 @@ import {
   Button2,
   Button3,
   ButtonIcon3,
+  ChatAvatar,
   ConfirmationModal,
   SearchInput,
   SettingsModal,
   Sidebar,
+  ThemeContext,
   useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -17,10 +19,10 @@ import { BotDetail } from "../Settings/details/BotDetail";
 import { AuditLogView } from "../AppPages/AuditLogView";
 import { approvalText } from "../AppPages/botSummary";
 import { ApprovalPreview } from "./ApprovalPreview";
-import { BotAvatar } from "./BotAvatar";
 import { BotRunHistory } from "./BotRunHistory";
 import { BotSpending } from "./BotSpending";
-import { LeadActivity, McpTaskSettings } from "./McpTasksPanel";
+import { LeadActivity } from "./McpTasksPanel";
+import { OverflowMenu } from "../AppPages/ManageLayout";
 import { botStatus } from "./botConversation";
 import { useBotContacts } from "./useBotContacts";
 import { BotRunButtons, useBotRun } from "./BotRunControls";
@@ -82,6 +84,17 @@ export const BOT_PAGE_TABS = [
 const EMPTY = [];
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
+const GUTTER = { scrollbarGutter: "stable" };
+/** "Triage" → "Tr"; "Code Factory Lead" → "CF". */
+export const initialsOf = (name) => {
+  const words = String(name || "?")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0] || "?";
+  return w.charAt(0).toUpperCase() + w.charAt(1).toLowerCase();
+};
 const NO_STATUS = { changes: 0, canSave: false, saving: false, error: null };
 
 export const BotPage = ({
@@ -98,9 +111,12 @@ export const BotPage = ({
   onOpenSettings = null,
   onOpenBot = null,
   actions = null,
+  // More ⋯ menu items from the host: [{ label, icon?, onClick }].
+  menuItems = null,
   below = null,
 }) => {
   const t = useDashTokens();
+  const { themeVariant } = useContext(ThemeContext) || {};
   const statusTokens = useStatusTokens();
   const appContext = useContext(AppContext) || {};
   const c = useBotContacts();
@@ -286,12 +302,13 @@ export const BotPage = ({
           approvals={c.approvals || EMPTY}
           nameOf={nameOf}
           onApprove={(id, allow) => c.approve(id, { allow })}
-          onOpenTaskSettings={() => setPage("team")}
+          onOpenTaskSettings={() => setPage("runs")}
           onOpenSettings={onOpenSettings}
           onChangeModel={() => setPage("model")}
         />
       ) : (
         <BotRunHistory
+          variant="cards"
           bot={bot}
           isLead={isLead}
           nameOf={nameOf}
@@ -311,19 +328,21 @@ export const BotPage = ({
         bots={bots}
         workspaces={workspaces}
         onOpenInBotsView={onOpenInBotsView}
-        onChanged={onChanged}
-      />
-    ),
-    // The team's task settings: they apply right away, apart from Save.
-    team: (
-      <McpTaskSettings
-        workspaceId={bot.workspaceId}
-        onOpenMcpSettings={
-          onOpenSettings ? () => onOpenSettings("mcp-server") : null
-        }
+        onChange={keys.includes("runs") ? () => setPage("runs") : null}
       />
     ),
   }[shown];
+  // The ⋯ menu: Open in its Bots view, then the host's items.
+  const moreItems = [
+    ws && onOpenInBotsView
+      ? {
+          label: `Open in ${ws.name}'s Bots view`,
+          icon: "diagram-project",
+          onClick: () => onOpenInBotsView(ws, bot.id),
+        }
+      : null,
+    ...(menuItems || []),
+  ].filter(Boolean);
   const groups = pageGroups(ctx, query);
   const footNote = form.error ? (
     <span className={statusTokens.error.text} role="alert">
@@ -343,7 +362,7 @@ export const BotPage = ({
         <SettingsModal.Title
           padding="px-5 py-4"
           closeIconSize="h-[13px] w-[13px]"
-          avatar={<BotAvatar bot={bot} large />}
+          avatar={<ChatAvatar size="lg">{initialsOf(bot.name)}</ChatAvatar>}
           title={bot.name || "Untitled bot"}
           status={<span data-testid="bot-page-status">{statusLine}</span>}
           actions={
@@ -351,13 +370,6 @@ export const BotPage = ({
               {/* First, and never shrinking: Run now, Stop, Pause / Turn
                   on (DASH-182). */}
               <BotRunButtons run={run} icons />
-              {ws && onOpenInBotsView ? (
-                <Button3
-                  title={`Open in ${ws.name}'s Bots view`}
-                  size="sm"
-                  onClick={() => onOpenInBotsView(ws, bot.id)}
-                />
-              ) : null}
               {/* A lead, or a bot on no dashboard, is talked to in the
                   lead workspace (lead-workspace release 2). */}
               {isLead || !hasDashboard ? (
@@ -370,6 +382,7 @@ export const BotPage = ({
                 />
               ) : null}
               {actions}
+              {moreItems.length ? <OverflowMenu items={moreItems} /> : null}
             </>
           }
           onClose={onClose ? close : null}
@@ -414,98 +427,102 @@ export const BotPage = ({
             </Sidebar.Item>
           </Sidebar.Footer>
         </Sidebar>
-        {/* The Log scrolls itself, so the page doesn't (no scroll inside a
+        {/* The page scrolls here, its gutter kept so nothing shifts when
+            a page gets long; the Log scrolls itself (no scroll inside a
             scroll). */}
-        <SettingsModal.Body
-          padding="px-[26px] py-[22px]"
-          scrollable={shown !== "log"}
-        >
+        <SettingsModal.Body padding="p-0" scrollable={false}>
           <div
-            className={`flex flex-col gap-3 ${shown === "log" ? "h-full min-h-0" : ""}`}
-            data-testid={`bot-page-${shown}`}
+            className={`h-full min-h-0 px-6 py-5 ${shown === "log" ? "flex flex-col overflow-hidden" : `overflow-y-auto scrollbar scrollbar-thin scrollbar-track-transparent ${themeVariant === "light" ? "scrollbar-thumb-gray-300" : "scrollbar-thumb-gray-700"}`}`}
+            style={GUTTER}
+            data-testid="bot-page-body"
           >
-            {below}
-            {runStatus ? (
-              <span
-                className={`text-sm ${t.muted}`}
-                data-testid="bot-page-run-status"
-              >
-                {runStatus}
-                {runFix ? (
-                  <>
-                    {" "}
-                    <Button3
-                      title="Finish setup ›"
-                      size="xs"
-                      testId="bot-page-run-fix"
-                      onClick={() => {
-                        const id = runFix.botId;
-                        setRunFix(null);
-                        setRunStatus(null);
-                        if (String(id) === String(bot.id))
-                          setPage(keys.includes("job") ? "job" : "soul");
-                        else if (onOpenBot) onOpenBot(id, "settings");
-                        else
-                          window.dispatchEvent(
-                            new CustomEvent("dash:open-bot", {
-                              detail: { botId: id, tab: "settings" },
-                            }),
-                          );
-                      }}
-                    />
-                  </>
-                ) : null}
-              </span>
-            ) : null}
-            {approvals.map((a) => (
-              <div
-                key={a.id}
-                className={`flex flex-col gap-2 rounded-lg border px-4 py-3 ${statusTokens.warning.bg} ${statusTokens.warning.border}`}
-              >
-                <div className="flex flex-row flex-wrap items-center justify-between gap-3">
-                  <span className={`text-sm ${statusTokens.warning.text}`}>
-                    {approvalText(a)}
-                  </span>
-                  <span className="flex flex-row gap-2">
-                    <Button
-                      title="Allow"
-                      size="sm"
-                      onClick={() => c.approve(a.id, { allow: true })}
-                    />
-                    <Button3
-                      title="Deny"
-                      size="sm"
-                      onClick={() => c.approve(a.id, { allow: false })}
-                    />
-                  </span>
+            <div
+              className={`flex flex-col gap-3 ${shown === "log" ? "flex-1 min-h-0" : ""}`}
+              data-testid={`bot-page-${shown}`}
+            >
+              {below}
+              {runStatus ? (
+                <span
+                  className={`text-sm ${t.muted}`}
+                  data-testid="bot-page-run-status"
+                >
+                  {runStatus}
+                  {runFix ? (
+                    <>
+                      {" "}
+                      <Button3
+                        title="Finish setup ›"
+                        size="xs"
+                        testId="bot-page-run-fix"
+                        onClick={() => {
+                          const id = runFix.botId;
+                          setRunFix(null);
+                          setRunStatus(null);
+                          if (String(id) === String(bot.id))
+                            setPage(keys.includes("job") ? "job" : "soul");
+                          else if (onOpenBot) onOpenBot(id, "settings");
+                          else
+                            window.dispatchEvent(
+                              new CustomEvent("dash:open-bot", {
+                                detail: { botId: id, tab: "settings" },
+                              }),
+                            );
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+              {approvals.map((a) => (
+                <div
+                  key={a.id}
+                  className={`flex flex-col gap-2 rounded-lg border px-4 py-3 ${statusTokens.warning.bg} ${statusTokens.warning.border}`}
+                >
+                  <div className="flex flex-row flex-wrap items-center justify-between gap-3">
+                    <span className={`text-sm ${statusTokens.warning.text}`}>
+                      {approvalText(a)}
+                    </span>
+                    <span className="flex flex-row gap-2">
+                      <Button
+                        title="Allow"
+                        size="sm"
+                        onClick={() => c.approve(a.id, { allow: true })}
+                      />
+                      <Button3
+                        title="Deny"
+                        size="sm"
+                        onClick={() => c.approve(a.id, { allow: false })}
+                      />
+                    </span>
+                  </div>
+                  <ApprovalPreview request={a.request} />
                 </div>
-                <ApprovalPreview request={a.request} />
-              </div>
-            ))}
-            <PageHead key={shown} title={title} what={what} when={when} />
-            {WATCH_PAGES.includes(shown) || shown === "team" ? (
-              <div
-                className={`${t.text} ${shown === "log" ? "flex flex-col flex-1 min-h-0" : ""}`}
-              >
-                {watch}
-              </div>
-            ) : null}
-            {/* Mounted on every page, so edits wait for Save across pages;
+              ))}
+              <PageHead key={shown} title={title} what={what} when={when} />
+              {WATCH_PAGES.includes(shown) ? (
+                <div
+                  className={`${t.text} ${shown === "log" ? "flex flex-col flex-1 min-h-0" : ""}`}
+                >
+                  {watch}
+                </div>
+              ) : null}
+              {/* Mounted on every page, so edits wait for Save across pages;
                 a Watch page shows none of it. */}
-            <BotDetail
-              key={`${bot.id}-${formKey}`}
-              bot={bot}
-              page={shown}
-              formRef={formRef}
-              onStatus={setForm}
-              providers={appContext.providers || {}}
-              workspaces={workspaces}
-              getWidgetConfig={getWidgetConfig}
-              bots={bots}
-              onSave={save}
-              showBudget={false}
-              focus={focus}
-            />
+              <BotDetail
+                key={`${bot.id}-${formKey}`}
+                bot={bot}
+                page={shown}
+                formRef={formRef}
+                onStatus={setForm}
+                providers={appContext.providers || {}}
+                workspaces={workspaces}
+                getWidgetConfig={getWidgetConfig}
+                bots={bots}
+                onSave={save}
+                showBudget={false}
+                focus={focus}
+              />
+            </div>
           </div>
         </SettingsModal.Body>
         <SettingsModal.Footer note={footNote}>

@@ -616,18 +616,16 @@ export const BotsPage = ({
             setBotTab(tab || "activity");
             setSelected(`bot:${id}`);
           },
-          actions:
-            profiles.hasProfiles && ownBot ? (
-              <OverflowMenu
-                items={[
+          menuItems:
+            profiles.hasProfiles && ownBot
+              ? [
                   {
                     label: `Remove from ${profiles.active?.name || "this profile"}`,
                     icon: "circle-minus",
                     onClick: () => setRemoveTarget(ownBot),
                   },
-                ]}
-              />
-            ) : null,
+                ]
+              : null,
           onChanged: all.refresh,
           onDirtyChange: setPageDirty,
           onDeleted: () => {

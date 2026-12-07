@@ -231,9 +231,7 @@ export function Stepper({
             size="sm"
             className="ml-1.5"
             title={
-              defaultValue
-                ? `Use Dash default (${defaultValue})`
-                : "Use Dash default"
+              defaultValue ? `Use default (${defaultValue})` : "Use default"
             }
             onClick={onUseDefault}
           />

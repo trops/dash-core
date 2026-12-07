@@ -21,7 +21,7 @@ const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
 const role = { id: "r", name: "Planner", system: "dash-team" };
 
 describe("pageGroups", () => {
-  it("a bot: Watch, The bot, How it runs, in the mockup's order", () => {
+  it("a bot: Watch and The bot, in the mockup's order", () => {
     expect(pageGroups(pageContext(bot, { hasDashboard: true }))).toEqual([
       {
         label: "Watch",
@@ -40,18 +40,22 @@ describe("pageGroups", () => {
           { key: "tools", label: "Tools and permissions" },
           { key: "cmds", label: "Commands" },
           { key: "model", label: "Model" },
-        ],
-      },
-      {
-        label: "How it runs",
-        items: [
           { key: "runs", label: "When it runs" },
-          { key: "results", label: "Results" },
           { key: "steps", label: "Setup and teardown" },
           { key: "job", label: "Its own settings" },
         ],
       },
     ]);
+  });
+
+  it("there's no How it runs group, for any bot (the menu fits)", () => {
+    for (const b of [bot, lead, role, { ...bot, step: { use: "x" } }]) {
+      const groups = pageGroups(pageContext(b, { hasDashboard: true }));
+      expect(groups.map((g) => g.label)).not.toContain("How it runs");
+      expect(groups.length).toBeLessThanOrEqual(2);
+      // 12 pages at most: they fit the window without a scroll.
+      expect(groups.flatMap((g) => g.items).length).toBeLessThanOrEqual(12);
+    }
   });
 
   it("only the pages that apply: a program has no Skills, a role no Commands", () => {
@@ -62,10 +66,11 @@ describe("pageGroups", () => {
     expect(keys).not.toContain("cmds");
     expect(keys).not.toContain("runs");
     expect(keys).not.toContain("job");
+    // A lead's team tasks are on When it runs.
     expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
-      "team",
+      "runs",
     );
-    expect(pageKeys(pageContext(lead))).not.toContain("team");
+    expect(pageKeys(pageContext(lead))).not.toContain("steps");
   });
 
   it("a search matches a page's label or its words", () => {
@@ -90,6 +95,9 @@ describe("initialPage / tabOfPage", () => {
     expect(initialPage("settings", "commands", ctx)).toBe("cmds");
     expect(initialPage("settings", "providers", ctx)).toBe("tools");
     expect(initialPage("nonsense", null, ctx)).toBe("activity");
+    // Folded into When it runs.
+    expect(initialPage("results", null, ctx)).toBe("runs");
+    expect(initialPage("team", null, ctx)).toBe("runs");
   });
   it("a page the bot doesn't have opens Activity", () => {
     expect(initialPage("settings", "commands", pageContext(role))).toBe(
@@ -195,7 +203,9 @@ describe("the pages' helpers", () => {
     };
     const ws = [{ id: 7, name: "Kitchen" }];
     expect(usedIn(a, [a, b], ws).ws.name).toBe("Kitchen");
-    expect(usedIn(a, [a, b], ws).then.map((x) => x.name)).toEqual(["B"]);
+    // B runs on A's Completed: a hand-on, listed once, under sends.
+    expect(usedIn(a, [a, b], ws).sends.map((x) => x.name)).toEqual(["B"]);
+    expect(usedIn(a, [a, b], ws).then).toEqual([]);
     expect(usedIn(b, [a, b], ws).after.map((x) => x.name)).toEqual(["A"]);
     expect(usedIn({ id: "z", workspaceId: null }, [], ws).ws).toBeNull();
   });

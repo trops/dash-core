@@ -26,6 +26,23 @@ jest.mock("../../ComponentManager", () => ({
 // The bot page has its own tests (BotPage.test.js); here, what the view
 // hands it. Its tab buttons stand in for its tabs.
 let mockPageProps;
+// The window's ⋯ (OverflowMenu): a button that shows its items.
+function MockMenu({ items }) {
+  const [open, setOpen] = React.useState(false);
+  if (!items || !items.length) return null;
+  return (
+    <>
+      <button aria-label="More actions" onClick={() => setOpen(!open)} />
+      {open
+        ? items.map((i) => (
+            <button key={i.label} onClick={i.onClick}>
+              {i.label}
+            </button>
+          ))
+        : null}
+    </>
+  );
+}
 jest.mock("./BotPage", () => ({
   BotPage: (props) => {
     mockPageProps = props;
@@ -50,6 +67,7 @@ jest.mock("./BotPage", () => ({
         ) : null}
         {props.actions}
         {props.below}
+        <MockMenu items={props.menuItems} />
       </div>
     );
   },

@@ -5,7 +5,9 @@
  * onto pages. Pure, so it's tested on its own.
  */
 
-// Pages BotPage shows itself; the rest are the bot form's (BotDetail).
+// Pages BotPage shows itself, read-only; the rest are the bot form's
+// (BotDetail), saved by the footer. Two groups so the menu never scrolls:
+// the settings the mockup has no page for live on "When it runs".
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -53,21 +55,11 @@ const ALL_GROUPS = [
         label: "Model",
         words: "ai engine style turns steps limits minutes cost program",
       },
-    ],
-  },
-  {
-    label: "How it runs",
-    items: [
       {
         key: "runs",
         label: "When it runs",
-        words: "schedule events triggers team dashboard paused cron",
-        when: (c) => !c.isTeamRole,
-      },
-      {
-        key: "results",
-        label: "Results",
-        words: "publishes lists reports",
+        words:
+          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
         when: (c) => !c.isTeamRole,
       },
       {
@@ -81,12 +73,6 @@ const ALL_GROUPS = [
         label: "Its own settings",
         words: "settings values job",
         when: (c) => !c.isTeamRole && !c.hasBuiltin,
-      },
-      {
-        key: "team",
-        label: "Team tasks",
-        words: "mcp tasks lead",
-        when: (c) => c.isLead && c.hasDashboard,
       },
     ],
   },
@@ -135,6 +121,9 @@ export function pageKeys(ctx = {}) {
 
 // The old tab names (hosts, notifications, "Finish setup ›") → pages.
 const TAB_PAGES = {
+  // Pages folded into When it runs (DASH-287 review).
+  results: "runs",
+  team: "runs",
   activity: "activity",
   conversation: "activity",
   log: "log",
@@ -190,8 +179,8 @@ export function pageText(page, name = "this bot") {
     ],
     used: [
       "Used in",
-      `The dashboard team ${n} works in: what runs it and what it hands its work to. Changes to the bot apply everywhere it runs.`,
-      "Before a change, to see what it affects.",
+      `Where ${n} works: its dashboard, what runs it and what it hands its work to. Changes to the bot apply everywhere it runs.`,
+      "Before a change, to see what it affects. Change these in When it runs.",
     ],
     soul: [
       "SOUL.md",
@@ -220,13 +209,8 @@ export function pageText(page, name = "this bot") {
     ],
     runs: [
       "When it runs",
-      `The dashboard ${n} works for, its schedule, and the events that start it.`,
-      "It should run at another time, or when something happens.",
-    ],
-    results: [
-      "Results",
-      "Lists it reports to its dashboard, which widgets can show and other bots can run on.",
-      "You want to see what it found on the dashboard.",
+      `The dashboard ${n} works for, its schedule, the events that start it, what it reports and where its work goes next.`,
+      "It should run at another time or on something else, or hand its work to another bot.",
     ],
     steps: [
       "Setup and teardown",
@@ -237,11 +221,6 @@ export function pageText(page, name = "this bot") {
       "Its own settings",
       "Values this bot asks for, kept on the bot, like a label or a channel.",
       "Its job needs a value it doesn't have yet.",
-    ],
-    team: [
-      "Team tasks",
-      "How the team takes tasks given through MCP. These apply right away, apart from Save.",
-      "Another app gives this team work, or should stop.",
     ],
   };
   return T[page] || [page, "", ""];

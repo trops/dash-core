@@ -34,12 +34,52 @@ export const ASK_OPTIONS = [
 // The search shows past this many tools.
 const TOOL_SEARCH_MIN = 12;
 
-/** A provider's tools: All / None, a search when there are many, a grid. */
+// A tool "changes things" when its name starts with a write verb (the
+// only read/write signal a provider gives: its tool names). MCP prefixes
+// (mcp__server__getIssue) and camelCase are read through.
+const WRITE_VERBS = new Set(
+  (
+    "create update delete remove move transition comment post send push " +
+    "merge set turn run trigger lock unlock arm disarm toggle draft write " +
+    "add close reopen assign label resolve publish edit upload patch put " +
+    "insert rename archive cancel approve invite share execute fork star " +
+    "submit start stop restart deploy install uninstall enable disable " +
+    "reply forward mark save modify replace clear reset revoke grant"
+  ).split(" "),
+);
+export function toolVerb(tool) {
+  const base = String(tool || "")
+    .split("__")
+    .pop();
+  return (
+    base
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .split(/[\s_\-.:/]+/)
+      .filter(Boolean)[0] || ""
+  ).toLowerCase();
+}
+export const changesThings = (tool) => WRITE_VERBS.has(toolVerb(tool));
+
+/** A provider's tools in two groups, Reads and Changes things. */
+export function toolGroups(tools = []) {
+  const writes = tools.filter(changesThings);
+  const reads = tools.filter((x) => !changesThings(x));
+  return [
+    ["Reads", reads],
+    ["Changes things", writes],
+  ].filter(([, list]) => list.length);
+}
+
+/**
+ * A provider's tools (the story's ToolPicker): a search when there are
+ * many, Read-only / All / None, then its groups, each a tri-state row that
+ * opens to its tools.
+ */
 function ToolPicker({ s, form }) {
   const t = useDashTokens();
-  const { isToolOn, toggleTool, setAllTools, missingTools, dropMissingTools } =
-    form;
+  const { isToolOn, toggleTool, missingTools, dropMissingTools } = form;
   const [query, setQuery] = useState("");
+  const [openGroups, setOpenGroups] = useState({});
   if (!s.tools || !s.tools.length) {
     return (
       <span className={`text-sm ${t.muted}`}>
@@ -48,54 +88,126 @@ function ToolPicker({ s, form }) {
       </span>
     );
   }
+  const all = s.tools;
+  // Every tool on is stored as no entry (= all, and later ones too).
+  const setOn = (list) =>
+    form.setToolSelections((prev) => {
+      const copy = { ...prev };
+      if (list.length === all.length) delete copy[s.serverName];
+      else copy[s.serverName] = all.filter((x) => list.includes(x));
+      return copy;
+    });
+  const on = all.filter((tool) => isToolOn(s.serverName, tool));
   const q = query.toLowerCase();
-  const hits = s.tools.filter(
-    (tool) =>
-      tool.toLowerCase().includes(q) ||
-      prettyTool(tool).toLowerCase().includes(q),
-  );
+  const hit = (tool) =>
+    tool.toLowerCase().includes(q) ||
+    prettyTool(tool).toLowerCase().includes(q);
   const missing = missingTools(s);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        {s.tools.length > TOOL_SEARCH_MIN ? (
+        {all.length > TOOL_SEARCH_MIN ? (
           <SearchInput
             className="flex-1"
             value={query}
             onChange={setQuery}
-            placeholder={`Find one of ${s.tools.length} tools`}
+            placeholder={`Find one of ${all.length} tools`}
             ariaLabel={`Find a ${s.label} tool`}
             inputClassName={SEARCH}
           />
         ) : (
           <span className={`flex-1 text-sm ${t.muted}`}>
-            Tools {form.name.trim() || "this bot"} may use, from the
-            provider&apos;s allowed tools:
+            Tools {form.name.trim() || "this bot"} may use:
           </span>
         )}
         <Button2
           size="sm"
+          title="Read-only"
+          ariaLabel={`Only ${s.label}'s read tools`}
+          onClick={() => setOn(all.filter((x) => !changesThings(x)))}
+        />
+        <Button2
+          size="sm"
           title="All"
           ariaLabel={`All ${s.label} tools`}
-          onClick={() => setAllTools(s.serverName, true)}
+          onClick={() => setOn(all)}
         />
         <Button3
           size="sm"
           title="None"
           ariaLabel={`No ${s.label} tools`}
-          onClick={() => setAllTools(s.serverName, false)}
+          onClick={() => setOn([])}
         />
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 pl-6">
-        {hits.map((tool) => (
-          <Checkbox
-            key={tool}
-            label={prettyTool(tool)}
-            checked={isToolOn(s.serverName, tool)}
-            onChange={() => toggleTool(s.serverName, s.tools, tool)}
-          />
-        ))}
-      </div>
+      {toolGroups(all).map(([name, tools]) => {
+        const hits = tools.filter(hit);
+        if (!hits.length) return null;
+        const n = tools.filter((x) => on.includes(x)).length;
+        const open =
+          query !== "" ||
+          (openGroups[name] !== undefined
+            ? openGroups[name]
+            : all.length <= TOOL_SEARCH_MIN);
+        return (
+          <div key={name} className={`border-t ${t.hairline}`}>
+            <ListRow
+              flush
+              size="sm"
+              className="rounded-none"
+              testId={`tool-group-${name}`}
+              leading={
+                <Checkbox
+                  checked={n === tools.length}
+                  indeterminate={n > 0 && n < tools.length}
+                  onChange={() =>
+                    setOn(
+                      n === tools.length
+                        ? on.filter((x) => !tools.includes(x))
+                        : [...on, ...tools.filter((x) => !on.includes(x))],
+                    )
+                  }
+                  ariaLabel={`All ${s.label} ${name.toLowerCase()} tools`}
+                />
+              }
+              title={
+                <>
+                  {bold(name)}
+                  <span className={`font-normal ${t.muted}`}>
+                    {` · ${n} of ${tools.length} on`}
+                  </span>
+                </>
+              }
+              control={
+                name === "Changes things" ? (
+                  <StatusBadge
+                    dot={false}
+                    variant="outline"
+                    state="warning"
+                    label="changes things"
+                  />
+                ) : null
+              }
+              expanded={open}
+              onToggle={(next) =>
+                setOpenGroups({ ...openGroups, [name]: next })
+              }
+              expandLabel={`Show ${s.label} ${name.toLowerCase()} tools`}
+            />
+            {open ? (
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 pb-2 pl-6">
+                {hits.map((tool) => (
+                  <Checkbox
+                    key={tool}
+                    label={prettyTool(tool)}
+                    checked={on.includes(tool)}
+                    onChange={() => toggleTool(s.serverName, all, tool)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
       {missing.length ? (
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge
@@ -111,6 +223,10 @@ function ToolPicker({ s, form }) {
           />
         </div>
       ) : null}
+      <span className={`text-sm ${t.muted}`}>
+        Tools that change things still follow the ask rule above. Which is which
+        is read from the tool&apos;s name.
+      </span>
     </div>
   );
 }

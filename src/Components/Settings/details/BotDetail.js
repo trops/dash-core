@@ -89,6 +89,7 @@ import {
 } from "./botDetailOptions";
 import { BotSettingsPage } from "../../Bots/SettingsPages/BotSettingsPage";
 import { changedCount } from "../../Bots/SettingsPages/pages";
+import { useStagedExtras } from "../../Bots/SettingsPages/staged";
 
 export { INSTRUCTIONS_MIN_HEIGHT };
 
@@ -432,7 +433,9 @@ export const BotDetail = ({
     settingValues,
   });
   const [baseline, setBaseline] = useState(snapshot);
-  const dirty = snapshot !== baseline;
+  // The window's staged extras (sends to, team tasks) count too (DASH-287).
+  const extras = useStagedExtras(bot, bots, !!page);
+  const dirty = snapshot !== baseline || extras.dirty;
   useEffect(() => {
     if (dirty) setJustSaved(false);
   }, [dirty]);
@@ -802,6 +805,7 @@ export const BotDetail = ({
       } else {
         await onSave(definition);
       }
+      if (extras.dirty) await extras.save();
       if (isCreating) createdRef.current = true;
       openedRef.current = edited;
       setBaseline(snapshot);
@@ -953,7 +957,7 @@ export const BotDetail = ({
   };
   // The Bot settings window (DASH-287): this page's fields; the window's
   // footer shows the unsaved changes and saves through formRef.
-  const changes = page ? changedCount(snapshot, baseline) : 0;
+  const changes = page ? changedCount(snapshot, baseline) + extras.count : 0;
   const status = { changes, canSave: !!canSave, saving, error, justSaved };
   const statusKey = `${JSON.stringify(status)}|${testNote}`;
   useEffect(() => {
@@ -991,7 +995,8 @@ export const BotDetail = ({
           ...{ removeResult, newResultLabel, setNewResultLabel, addResult },
           ...{ newResultDescription, setNewResultDescription, stepTexts },
           ...{ setStepTexts, stepLists, ownSettings, settingValues },
-          ...{ setOwnSettings, setSettingValues, saving },
+          ...{ setOwnSettings, setSettingValues, saving, extras },
+          ...{ toolSelections, setToolSelections },
         }}
       />
     );

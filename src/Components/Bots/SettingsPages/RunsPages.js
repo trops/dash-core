@@ -6,7 +6,9 @@ import {
   Card,
   InputText,
   ListRow,
+  SegmentedControl,
   SelectInput,
+  Switch,
   useDashTokens,
 } from "@trops/dash-react";
 import {
@@ -255,12 +257,181 @@ export const RunsPage = ({ form }) => {
             WHILE_PAUSED_OPTIONS,
           )
         : null}
+      {form.isTeamRole ? null : <ResultsField form={form} />}
+      {sendsShown(form) ? <SendsField form={form} /> : null}
+      {form.extras && form.extras.tasks ? (
+        <TeamTasksField tasks={form.extras.tasks} />
+      ) : null}
     </>
   );
 };
 
+/** A saved team bot that isn't its lead hands its work on. */
+const sendsShown = ({ bot }) =>
+  !!bot &&
+  !!bot.id &&
+  bot.role !== "lead" &&
+  bot.system !== "dash-team" &&
+  bot.workspaceId != null;
+
+const WHAT_OPTIONS = [
+  { value: "answer", label: "Its whole answer" },
+  { value: "summary", label: "Only the summary" },
+];
+
+/** Where its work goes next (staged: the footer's Save sends it). */
+function SendsField({ form }) {
+  const t = useDashTokens();
+  const { name, extras } = form;
+  const s = extras.sends;
+  const who = name.trim() || "it";
+  return (
+    <Field
+      label="Then sends its work to"
+      hint={
+        s.hasChecks
+          ? `When ${who}'s checks pass, its work goes to these bots. They run on its Completed event, the same arrows as on the team Diagram.`
+          : `When ${who} finishes, its work goes to these bots. They run on its Completed event, the same arrows as on the team Diagram.`
+      }
+      testId="sends-work-to"
+    >
+      <Rows
+        items={s.targets}
+        empty={`Nowhere yet: ${who}'s work stays with it.`}
+        render={(x) => (
+          <ListRow
+            size="lg"
+            className="rounded-none"
+            chosen
+            title={bold(x.name)}
+            control={
+              <ButtonIcon3
+                icon="xmark"
+                ariaLabel={`Stop sending to ${x.name}`}
+                className="mr-2"
+                onClick={() => s.remove(x)}
+              />
+            }
+          />
+        )}
+      />
+      {s.choices.length ? (
+        <div className="w-72">
+          <SelectInput
+            padding={SELECT_PAD}
+            ariaLabel="Send to another bot"
+            placeholder="+ Send to another bot"
+            value=""
+            options={s.choices.map((c) => ({ value: c.key, label: c.name }))}
+            onChange={(key) => key && s.add(key)}
+          />
+        </div>
+      ) : null}
+      {s.hasChecks ? (
+        <div className="flex items-center gap-3">
+          <span className={`text-sm ${t.muted}`}>What it sends</span>
+          <SegmentedControl
+            size="compact"
+            ariaLabel="What it sends"
+            value={s.handsOn}
+            onChange={s.setHandsOn}
+            options={WHAT_OPTIONS}
+          />
+        </div>
+      ) : null}
+    </Field>
+  );
+}
+
+const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
+  value: String(h),
+  label: `${h} h`,
+}));
+
+/** A lead's team tasks via MCP (staged: the footer's Save sets them). */
+function TeamTasksField({ tasks }) {
+  const t = useDashTokens();
+  const v = tasks.value;
+  const row = (key, label, hint) => (
+    <ListRow
+      size="lg"
+      className="rounded-none"
+      title={
+        <span className="flex flex-col">
+          {bold(label)}
+          <span className={`text-sm font-normal ${t.muted}`}>{hint}</span>
+        </span>
+      }
+      control={
+        <Switch
+          size="xs"
+          ariaLabel={label}
+          checked={!!v[key]}
+          onChange={(on) => tasks.set(key, !!on)}
+        />
+      }
+    />
+  );
+  const items = [
+    {
+      key: "takes",
+      node: row(
+        "takes",
+        "Takes tasks via MCP",
+        v.takes
+          ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
+          : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
+      ),
+    },
+    ...(v.takes
+      ? [
+          {
+            key: "asks",
+            node: row(
+              "asks",
+              "Ask for a passphrase first",
+              v.asks
+                ? "A task waits until the app gives your passphrase from Settings › MCP Server."
+                : "Off: a task starts as soon as an app gives it.",
+            ),
+          },
+          {
+            key: "wait",
+            node: (
+              <ListRow
+                size="lg"
+                className="rounded-none"
+                title={bold("Wait for approvals up to")}
+                control={
+                  <SegmentedControl
+                    size="compact"
+                    ariaLabel="Wait for approvals up to"
+                    value={v.wait}
+                    onChange={(w) => tasks.set("wait", w)}
+                    options={WAIT_OPTIONS}
+                  />
+                }
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Field label="Team tasks" testId="mcp-task-settings">
+      <Rows items={items} render={(x) => x.node} empty="" />
+      {v.takes && v.asks && !tasks.passphraseSet ? (
+        <span className={`text-sm ${t.muted}`} role="alert">
+          No passphrase is set yet, so this team&apos;s tasks can&apos;t start.
+          Set it in Settings › MCP Server.
+        </span>
+      ) : null}
+    </Field>
+  );
+}
+
 /** The lists it reports to its dashboard. */
-export const ResultsPage = ({ form }) => {
+const ResultsField = ({ form }) => {
   const t = useDashTokens();
   const {
     publishes,
@@ -275,8 +446,8 @@ export const ResultsPage = ({ form }) => {
   return (
     <>
       <Field
-        label="Results"
-        hint="Widgets on the dashboard can show them (Configure › Listeners), and other bots can run when one arrives."
+        label="Results it reports"
+        hint="Lists it reports to its dashboard. Widgets can show them (Configure › Listeners), and other bots can run when one arrives."
       >
         <Rows
           testId="bot-results"

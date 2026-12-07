@@ -55,15 +55,17 @@ const SKILLS = [
   },
 ];
 
-function Window({ initialPage = "soul", bot = triage, onSave }) {
+function Window({ initialPage = "soul", bot = triage, bots = null, onSave }) {
   const [page, setPage] = useState(initialPage);
   const [status, setStatus] = useState(null);
   const formRef = useRef(null);
   return (
     <div>
-      {["soul", "skills", "tools", "cmds", "model", "activity"].map((p) => (
-        <button key={p} onClick={() => setPage(p)}>{`go-${p}`}</button>
-      ))}
+      {["soul", "skills", "tools", "cmds", "model", "runs", "activity"].map(
+        (p) => (
+          <button key={p} onClick={() => setPage(p)}>{`go-${p}`}</button>
+        ),
+      )}
       <span data-testid="changes">{status ? status.changes : "-"}</span>
       <span data-testid="can-save">
         {status && status.canSave ? "yes" : "no"}
@@ -71,7 +73,7 @@ function Window({ initialPage = "soul", bot = triage, onSave }) {
       <button onClick={() => formRef.current.save()}>window-save</button>
       <BotDetail
         bot={bot}
-        bots={[bot]}
+        bots={bots || [bot]}
         page={page}
         formRef={formRef}
         onStatus={setStatus}
@@ -100,13 +102,19 @@ function setup(props = {}) {
           limits: { steps: 40, costPerRun: 2, minutes: 30, createSteps: 80 },
         },
       }),
-      get: jest.fn().mockResolvedValue(triage),
+      get: jest.fn((id) => Promise.resolve(id === "t1" ? triage : null)),
+      save: jest.fn().mockResolvedValue({}),
+      getTeamSettings: jest.fn().mockResolvedValue({ takesMcpTasks: false }),
+      getApprovalWaitHours: jest.fn().mockResolvedValue(4),
+      setTakesMcpTasks: jest.fn().mockResolvedValue(true),
+      setAsksTaskPassphrase: jest.fn().mockResolvedValue(true),
+      setApprovalWaitHours: jest.fn().mockResolvedValue({}),
     },
     skills: { list: jest.fn().mockResolvedValue(SKILLS) },
   };
   const onSave = jest.fn().mockResolvedValue({ id: "t1" });
   render(<Window onSave={onSave} {...props} />);
-  return { onSave };
+  return { onSave, api: window.mainApi.bots };
 }
 const go = (p) => fireEvent.click(screen.getByText(`go-${p}`));
 
@@ -241,10 +249,106 @@ describe("BotDetail pages (DASH-287)", () => {
     expect(screen.getByText("Dash default")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fewer turns" }));
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("35");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use Dash default (40)" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Use default (40)" }));
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("40");
     expect(screen.getByTestId("changes")).toHaveTextContent("0");
+  });
+
+  it("SOUL.md's box is the mockup's size and scrolls inside: it never grows", () => {
+    setup();
+    const box = screen.getByTestId("bot-instructions");
+    expect(box).toHaveAttribute("rows", "10");
+    expect(box.style.height).toBe("220px");
+  });
+
+  it("Tools: Reads and Changes things, the Read-only preset", async () => {
+    setup({ initialPage: "tools" });
+    await screen.findByTestId("services-list");
+    fireEvent.click(screen.getByLabelText("Show Jira tools"));
+    expect(screen.getByTestId("tool-group-Reads")).toHaveTextContent(
+      "Reads · 2 of 2 on",
+    );
+    expect(screen.getByTestId("tool-group-Changes things")).toHaveTextContent(
+      "changes things",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Only Jira's read tools" }),
+    );
+    expect(screen.getByText("2 of 3 tools")).toBeInTheDocument();
+    expect(screen.getByLabelText("Create issue")).not.toBeChecked();
+  });
+
+  it("When it runs: where its work goes waits for Save, then saves the other bot", async () => {
+    const coder = { ...triage, id: "c", name: "Coder" };
+    const reviewer = {
+      id: "r",
+      name: "Reviewer",
+      workspaceId: 7,
+      subscriptions: [{ eventType: "bot:local/c[c].completed" }],
+    };
+    const { api, onSave } = setup({
+      initialPage: "runs",
+      bot: coder,
+      bots: [coder, reviewer],
+    });
+    const sends = screen.getByTestId("sends-work-to");
+    expect(within(sends).getByText("Reviewer")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Stop sending to Reviewer" }),
+    );
+    // Off the list, and back in "+ Send to another bot".
+    expect(
+      screen.queryByRole("button", { name: "Stop sending to Reviewer" }),
+    ).toBeNull();
+    expect(
+      within(sends).getByRole("option", { name: "Reviewer" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("changes")).toHaveTextContent("1");
+    expect(api.save).not.toHaveBeenCalled();
+    api.get.mockImplementation((id) =>
+      Promise.resolve(id === "r" ? reviewer : coder),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByText("window-save"));
+    });
+    await waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith({ id: "r", subscriptions: [] }),
+    );
+    expect(onSave).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId("changes")).toHaveTextContent("0"),
+    );
+  });
+
+  it("When it runs: a lead's team tasks wait for Save", async () => {
+    const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
+    const { api } = setup({ initialPage: "runs", bot: lead });
+    const takes = await screen.findByRole("switch", {
+      name: "Takes tasks via MCP",
+    });
+    fireEvent.click(takes);
+    expect(screen.getByTestId("changes")).toHaveTextContent("1");
+    expect(api.setTakesMcpTasks).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByText("window-save"));
+    });
+    await waitFor(() =>
+      expect(api.setTakesMcpTasks).toHaveBeenCalledWith(7, true),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("changes")).toHaveTextContent("0"),
+    );
+  });
+
+  it("Model: source, limits and engine behind More", () => {
+    setup({ initialPage: "model" });
+    expect(screen.queryByLabelText("Model source")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "More: model source, cost and time limits, engine",
+      }),
+    );
+    expect(screen.getByLabelText("Model source")).toBeInTheDocument();
+    expect(screen.getByLabelText("Minutes")).toBeInTheDocument();
   });
 });

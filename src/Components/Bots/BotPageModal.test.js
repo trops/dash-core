@@ -109,12 +109,23 @@ test("deleting the bot closes the modal", () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("clicking outside closes it, unless Settings has unsaved edits", () => {
+test("Escape or a click outside with unsaved edits asks, like ✕ (DASH-287)", () => {
   const { onClose } = setup();
   fireEvent.click(screen.getByText("make-dirty"));
   act(() => mockModalProps.setIsOpen(false));
   expect(onClose).not.toHaveBeenCalled();
+  const confirm = screen.getByTestId("confirmation-modal");
+  expect(
+    within(confirm).getByText("Discard unsaved changes?"),
+  ).toBeInTheDocument();
+  fireEvent.click(within(confirm).getByText("Cancel"));
   expect(screen.getByTestId("bot-page-modal")).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  act(() => mockModalProps.setIsOpen(false));
+  fireEvent.click(
+    within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test("clicking outside with nothing unsaved closes it", () => {

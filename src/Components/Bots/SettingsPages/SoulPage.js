@@ -7,9 +7,11 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions";
-import { INSTRUCTIONS_MIN_HEIGHT } from "../../Settings/details/botDetailOptions";
 import { TestResult } from "../TestResult";
 import { Field } from "./parts";
+
+export const SOUL_BOX = { height: "220px", resize: "vertical" };
+const LEAD_BOX = { height: "128px", resize: "vertical" };
 
 /**
  * SOUL.md: its name and its instructions (a lead's or a Dash team role's
@@ -46,10 +48,10 @@ export const SoulPage = ({ form }) => {
           ? "Add duties, preferences or tone. Built-in instructions always apply."
           : "Who this bot is and how it works."
       }
-      rows={hasBuiltin ? 4 : 10}
-      autoGrow
+      rows={hasBuiltin ? 5 : 10}
       inputClassName="font-mono text-sm"
-      style={INSTRUCTIONS_MIN_HEIGHT}
+      // The mockup's box: about 220px, scrolling inside (DASH-287 review).
+      style={hasBuiltin ? LEAD_BOX : SOUL_BOX}
       data-testid="bot-instructions"
     />
   );
@@ -67,12 +69,10 @@ export const SoulPage = ({ form }) => {
       </Field>
       {hasBuiltin ? (
         <>
-          <Field label="Built-in instructions">
-            <BuiltinInstructions
-              botId={bot && bot.id}
-              kind={isTeamRole ? "role" : "lead"}
-            />
-          </Field>
+          <BuiltinInstructions
+            botId={bot && bot.id}
+            kind={isTeamRole ? "role" : "lead"}
+          />
           <Field
             label="Your instructions"
             hint={

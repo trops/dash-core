@@ -1344,44 +1344,32 @@ export const BotsView = ({
           onTabChange: setTab,
           onDeleted: afterChange,
           onOpenBot: (id, t) => openBot(id, t),
-          // This team's actions under ⋯ (the window has Delete bot…).
-          actions: (
-            <Button3
-              title="⋯"
-              size="sm"
-              ariaLabel="More actions"
-              onClick={() => setMenuOpen((v) => !v)}
-            />
-          ),
-          below: menuOpen ? (
-            <div className="flex flex-row flex-wrap gap-2">
-              {isLead ? (
-                <Button3
-                  title="Turn off lead"
-                  size="sm"
-                  onClick={turnOffLead}
-                />
-              ) : (
-                <>
-                  <Button3
-                    title="Show on dashboard"
-                    size="sm"
-                    onClick={() => showOnDashboard("results", selected)}
-                  />
-                  <Button3
-                    title="Publish bot…"
-                    size="sm"
-                    onClick={() => openPublish("bot")}
-                  />
-                  <Button3
-                    title="Remove from team"
-                    size="sm"
-                    onClick={removeFromTeam}
-                  />
-                </>
-              )}
-            </div>
-          ) : null,
+          // This team's actions in the window's ⋯ (it has Delete bot…).
+          menuItems: isLead
+            ? [
+                {
+                  label: "Turn off lead",
+                  icon: "power-off",
+                  onClick: turnOffLead,
+                },
+              ]
+            : [
+                {
+                  label: "Show on dashboard",
+                  icon: "table-cells",
+                  onClick: () => showOnDashboard("results", selected),
+                },
+                {
+                  label: "Publish bot…",
+                  icon: "upload",
+                  onClick: () => openPublish("bot"),
+                },
+                {
+                  label: "Remove from team",
+                  icon: "circle-minus",
+                  onClick: removeFromTeam,
+                },
+              ],
         }}
       />
       {/* Dialogs mount only while open, so they stack above the bot's

@@ -4,7 +4,7 @@ import { SkillsPage } from "./SkillsPage";
 import { ToolsPage } from "./ToolsPage";
 import { CommandsPage } from "./CommandsPage";
 import { ModelPage } from "./ModelPage";
-import { RunsPage, ResultsPage, StepsPage, JobPage } from "./RunsPages";
+import { RunsPage, StepsPage, JobPage } from "./RunsPages";
 
 const PAGES = {
   soul: SoulPage,
@@ -13,7 +13,6 @@ const PAGES = {
   cmds: CommandsPage,
   model: ModelPage,
   runs: RunsPage,
-  results: ResultsPage,
   steps: StepsPage,
   job: JobPage,
 };
