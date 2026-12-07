@@ -318,7 +318,13 @@ describe("BotRunner.run — happy path", () => {
       {
         serverName: "github",
         toolName: "search_repositories",
-        opts: { workspaceId: "ws_1", botId: "bot_1", botName: null },
+        opts: {
+          workspaceId: "ws_1",
+          botId: "bot_1",
+          botName: null,
+          // The run's loaded skills (DASH-268): one Map per run.
+          skillCache: new Map(),
+        },
       },
     ]);
   });

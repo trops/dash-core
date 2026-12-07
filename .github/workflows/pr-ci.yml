@@ -6,6 +6,9 @@ on:
   pull_request:
     branches:
       - "master"
+      # Epic branches (DASH-267): ticket PRs merge into epic/<key>-…, which
+      # merges to master after it is validated; their PRs get the same check.
+      - "epic/**"
 
 concurrency:
   group: pr-ci-${{ github.event.pull_request.number }}

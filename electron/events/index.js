@@ -24,6 +24,7 @@ const sessionEvents = require("./sessionEvents");
 const notificationEvents = require("./notificationEvents");
 const issueEvents = require("./issueEvents");
 const goalEvents = require("./goalEvents");
+const skillEvents = require("./skillEvents");
 const flowEvents = require("./flowEvents");
 const schedulerEvents = require("./schedulerEvents");
 const themeFromUrlEvents = require("./themeFromUrlEvents");
@@ -58,6 +59,7 @@ const API_GROUPS = {
   notifications: Object.values(notificationEvents),
   issues: Object.values(issueEvents),
   goals: Object.values(goalEvents),
+  skills: Object.values(skillEvents),
   flows: Object.values(flowEvents),
   openai: Object.values(openaiEvents),
   providers: Object.values(providerEvents),
@@ -101,6 +103,7 @@ module.exports = {
   ...notificationEvents,
   ...issueEvents,
   ...goalEvents,
+  ...skillEvents,
   ...flowEvents,
   ...schedulerEvents,
   ...themeFromUrlEvents,

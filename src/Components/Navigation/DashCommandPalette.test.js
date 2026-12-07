@@ -45,6 +45,7 @@ describe("DashCommandPalette — Go to", () => {
       "Dashboards",
       "Bots",
       "Providers",
+      "Skills",
       "Widgets",
       "Jobs",
       "Issues",

@@ -67,6 +67,7 @@ import {
   startOpen,
   toggleOpen,
 } from "./SettingsSection";
+import { useBotSkills } from "./BotSkillsField";
 
 /**
  * BotDetail — create/edit form for a Bot Factory bot (Settings → Bots).
@@ -461,6 +462,7 @@ export const BotDetail = ({
     const id = bot ? bot.workspaceId : defaultWorkspaceId;
     return id === undefined || id === null || id === "" ? "" : String(id);
   });
+  const { skillsDef, skillsField } = useBotSkills(from, team); // DASH-269
   const teamOptions = useMemo(
     () => [{ value: "", label: "Unassigned" }, ...dashboardOptions(workspaces)],
     [workspaces],
@@ -538,6 +540,7 @@ export const BotDetail = ({
     minutesLimit,
     approvalPolicy,
     builtinTools,
+    skillsDef,
     strict,
     whilePaused,
     selectedServers,
@@ -953,6 +956,7 @@ export const BotDetail = ({
       ...(!bot && initial ? carried(initial) : {}),
       name: name.trim(),
       instructions: program ? "" : instructions.trim(),
+      ...skillsDef, // its skills and Always load (DASH-274)
       provider: provider && !usesDefault && !program ? provider : null,
       step: program ? step : null,
       model: model.trim() || null,
@@ -1328,6 +1332,7 @@ export const BotDetail = ({
             </>,
           )}
 
+          {program ? null : group("skills", skillsField)}
           {group(
             "access",
             <>

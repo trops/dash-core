@@ -121,12 +121,17 @@ describe("userPartOf", () => {
     }
     // Each plan format is kept as it was: a bot's policy and limits only
     // from DASH-26's version, its built-in tools only in the current one
-    // (DASH-27).
+    // (DASH-27) and the one before its rules became skills (DASH-271), which
+    // moved the bot rules (approvalPolicy) into dash-bot-planning.
     assert.match(planner.instructions, /"builtinTools"/);
-    assert.ok(planner.history.every((h) => !/builtinTools/.test(h)));
+    const beforeSkills = planner.history[planner.history.length - 1];
+    assert.match(beforeSkills, /"builtinTools"/);
+    assert.ok(
+      planner.history.slice(0, -1).every((h) => !/builtinTools/.test(h)),
+    );
     const withPolicy = planner.history.filter((h) => /approvalPolicy/.test(h));
-    assert.equal(withPolicy.length, 1);
-    assert.equal(withPolicy[0], planner.history[planner.history.length - 1]);
+    assert.equal(withPolicy.length, 2);
+    assert.equal(withPolicy[1], beforeSkills);
   });
   it("new leads and roles hold only the user's words", () => {
     const def = leadDefinition({ workspaceId: "ws1", dashboardName: "Home" });

@@ -105,6 +105,54 @@ A repo's own rule that only one repo needs belongs in that repo: a `.dash/checks
 
 ---
 
+## Skills (`electron/skills/`, DASH-267)
+
+A skill is reusable know-how a bot loads only when it needs it: a folder with a `SKILL.md` in the
+Agent Skills format (frontmatter `name`, `description`, optional `metadata.version` and
+`metadata.dash-needs`; then Markdown).
+
+- `skillFormat.js` reads and checks a SKILL.md (name = folder, description ≤ 1024, body ≤ 8 KB for
+  yours, 32 KB for built-ins). Fields that grant things elsewhere (`allowed-tools`, `hooks`, `model`, …)
+  are reported as ignored and **never applied**: a skill can't widen what a bot may do.
+- `skillLibrary.js`: built-in skills are dash-core's `skills/` folder (shipped in the npm package,
+  read-only); yours are `<userData>/skills/<name>/`. A skill of yours can't take a built-in's name.
+- `skillTools.js`: a bot's skills are `bot.skills` plus its team's `teams[workspaceId].skills`, by
+  name. `botController._resolveTools` adds a short "Skills you can use" list (names and descriptions
+  only) to the run's prompt notes and two in-process tools on the virtual `bot-skills` server
+  (auto-allowed): `use_skill(name)` (the body, team values filled in, prefixed with its name, version
+  and hash so the job log shows what was loaded) and `read_skill_file(name, path)` (fenced to the
+  skill's folder). A run keeps the version it loaded first (`skillCache` per run in BotRunner).
+- They're plain tools, so every engine gets them the same way. The Claude Agent SDK's own `Skill`
+  tool stays off (`claudeAgentEngine.js`), as do the user's `~/.claude` skills.
+- A bot with no skills gets exactly the prompt and tools it got before.
+- Always load (DASH-274): `bot.alwaysSkills` (its own skills only). `skillsForRun` puts their text
+  (team values filled) in a "Skills loaded for you" block and lists only the rest for `use_skill`;
+  with none left on demand the run gets only `read_skill_file`. `skillUsage` adds each bot row's
+  `recent` loads (last 10 runs) and `suggestAlways` (≥ 70% of ≥ 5 runs) for the form's hint.
+- Settings › Skills (DASH-269): `controller/skillController.js` (list with usage from
+  `skills/skillUsage.js`, save, remove with detach, import a folder, team skills), its IPC channels in
+  `events/skillEvents.js` registered by dash-core itself (`botSkillMethods.setupSkillIpc`, from
+  botController.init — no dash-electron change), and `mainApi.skills` (`api/skillsApi.js`). Runs
+  record `{ tool: "use_skill", skill }` in `toolCalls` so loads can be counted. UI:
+  `AppPages/SkillsPage.js`, `Settings/details/BotSkillsField.js`.
+- Save as skill (DASH-272): `skills/sharedText.js` finds paragraphs bots share (normalised exact
+  matches; near matches by word 3-gram overlap for longer ones; consecutive paragraphs join one
+  group). `skillController.extract` saves the skill, attaches it and removes each bot's own copy
+  (`remove`: a string, or paragraphs one by one).
+- Suggested skills (DASH-273): `skills/failurePatterns.js` reads bots' runs (no AI): an episode
+  is the runs sharing `run.checks.goalId`; a fix run's prompt ends with the failed check and its
+  reason (`"<check>" failed: <reason>` … `Fix that, then answer again in full.`, botChecks.js). A
+  pattern is the same check (reasons alike, numbers ignored) in ≥3 of the last 10 episodes that
+  passed in the end; test runs, leads and Dash team bots are left out. `skills/skillSuggestions.js`
+  keeps dismissed/started in `<userData>/skills/.suggestions.json` and, once a started bot has a
+  new skill, `outcomeSince` compares before and after. UI: `AppPages/SkillSuggestions.js`.
+- Skill in Create (DASH-270): plan pieces `{ kind: "skill", source: "new"|"update", name,
+  description, instructions, attachTo?, replaces? }` (validated in both `teamPlan.js` copies; a skill
+  plan is only skills). `skills/skillPlan.js` makes the build's fixed steps (makeskill, attachskill,
+  trimskill) and runs them through `botSkillMethods.planSkillDeps`. The Planner gets `list_skills` and
+  `read_bot` (`skills/skillRoleTools.js`) and a built-in skill, `dash-skill-planning`, from its role
+  spec (`dashTeam.js` `skills`, added at run time like its instructions).
+
 ## MCP
 
 `teamTools.js` and `botTools.js`. A task's view (`get_task_status`, `list_tasks`) has `taskId`, `jobNumber` (the job's `#N`, when it has a job), `task`, `team`, `item`, `status` (`waiting`, `queued` with `position`, `waitingFor` and `waitingForJobNumber`, `running`, `needs`, `done`, `failed`, `expired`), `steps`, `approvals` and, when done, `summary` and `handOns`. `test_team` runs a self-test (`testItem` sets the test item); `check_team_setup` runs Check setup; `list_check_helpers` lists the dash-check palette (with `workspace`, a repo's own helpers too). The switches that offer each tool are in `toolSwitches.js` (bot tools and `answer_approval` are off by default).

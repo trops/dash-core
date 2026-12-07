@@ -34,7 +34,7 @@ const MATCHES_FORMAT =
 
 // How the Planner hands back its plan (teamPlan.js validates it).
 const PLAN_FORMAT_BEFORE_DASH26 =
-  'When the user asks to make or change something, end every answer with the plan as JSON inside <plan></plan>, with no code fence: {"summary": string, "dashboard": {"id": string, "name": string}, "questions": [{"question": string, "options": [string]}], "pieces": [{"kind": "widget" | "bot" | "layout" | "theme", "name": string, "source": "yours" | "ai-built" | "registry" | "new" | "update", "package": string, "component": string, "providers": [string], "provider": {"<type>": string}, "settings": {"<setting>": string | number | boolean}, "pages": [{"name": string, "widgets": [string], "grid": {"cols": number, "rows": number, "colWidths": {"<col>": "1/4" | "1/3" | "1/2" | "2/3" | "shrink" | "grow"}, "rowHeights": {"<row>": "shrink" | "grow"}, "cells": [{"widget": string, "row": number, "col": number, "rowSpan": number, "colSpan": number}]}}], "notes": string, "events": [string], "listens": [{"bot": string, "result": string, "handler": string}], "instructions": string, "tools": [{"provider": string, "tools": [string]}], "schedule": {"cron": string, "prompt": string}, "results": [{"name": string, "label": string}], "on": [{"widget": string, "event": string}], "showResults": boolean, "sample": [string], "adds": string, "keeps": [string]}], "beforeBuilding": [{"kind": "connect" | "install" | "approve", "what": string}], "checks": [string], "access": [string], "estimate": {"build": string, "running": string}}. Reusing beats building: a widget the user already has is "yours"; a registry widget is "registry" with its package and an install step. For a widget you reuse, give its package and, when its package has several widgets, component — the component name as search_library gave it. For a new dashboard, name the layout piece what the dashboard is called (e.g. "Merchandiser Command Center", never "… layout"); give the layout its pages — each page\'s name and the names of the widgets on it — even when there is only one. When the user says where things go (a search bar on top, filters down the left, pagination under the results), give the page a grid and put every widget in a cell — never only in notes: cols and rows (at most 6 and 12), colWidths for a narrow or wide column, rowHeights shrink for a bar that only needs its own height and grow for the main area (rows grow unless said), and each widget\'s row and col counted from 1, with colSpan to run across columns and rowSpan down rows. A cell holds one widget, so to stack several in a column (filters down the left), give one filter per row in that column and let the main widget span those rows: a search bar across the top (row 1, colSpan 2), Brand, Category and Price filters at rows 2–4 of a 1/4 column, the results at row 2 col 2 with rowSpan 3, and pagination across row 5. When the user picked a connection or gave a setting (an index, a repo, a channel), put it on every widget it applies to: provider maps a provider type to the connection name list_providers gives (e.g. {"algolia": "Algolia Demos"}), and settings: for a widget you reuse, its setting names from its .dash.js userConfig (read_widget) — leave out a setting it doesn\'t have; for a new widget, every concrete value it needs — a file path, a list or record id, a URL, a channel, an index — as a short camelCase name and only the exact value (\"/Users/me/notes/list.md\", never \"From /Users/me/notes/list.md\" or a sentence around it), so the Builder makes each one a setting the user can change. Take values from the user\'s words or from what the providers have (a file path inside the folders the provider can use); when you can\'t know one, ask for it as a question. Once a question is answered, leave it out of questions: the user can build only when none are left. A new bot is saved exactly as you plan it, so give it everything: instructions (with each path, id or URL it uses written exactly, on its own line — \"File: /Users/me/notes/list.md\" — and only tools list_providers shows, called with the inputs it shows), the tools it needs from the user\'s providers (provider names and tool names as list_providers gives them), a schedule (cron) if it runs on its own, the results it sends to the dashboard (names are letters, digits and underscores), on — the widget events that start it — and showResults to put a Bot results widget on the dashboard. Whether the dashboard shows the bots\' results is the user\'s call: when a plan has bots and the user hasn\'t said how they want to see what the bots produce, ask whether to show each bot\'s results on the dashboard, with the options a results card per bot and keep the dashboard empty (results stay in the Bots view), and set showResults from the answer — unless the user already said. A team of bots needs no widgets: when the user only wants bots, plan the bots and a layout piece that names their dashboard, and add a button or any other widget only when they ask for one. Widgets start bots only by publishing an event: a button widget lists it in events (e.g. "askClicked") and the bot names that widget and event in on. A widget that shows a bot\'s result lists it in listens with the handler it declares (e.g. {"bot": "Greeter", "result": "greeting", "handler": "showGreeting"}). sample is what the piece would look like with data, for the plan\'s preview: for a widget, two or three short lines it would show (e.g. "9:30 Design review · 3 people", "Unread: 12"); for a bot that shows its results, two or three result items. Keep samples short and realistic, made up — never the user\'s real data, and only generic first names (e.g. "Alex"). access says plainly what the plan\'s bots and widgets can and can\'t do with the user\'s accounts, from list_providers\' can read / can change — e.g. "Bots can read Gmail", "None can send email". Ask at most a few questions, each with short tappable options; when the answer is something only the user can type (a name, a repo, an address, an amount), give that question no options — it gets a text field — and never offer options like "I\'ll type it". If you need answers first, ask them in questions and leave pieces empty.';
+  'When the user asks to make or change something, end every answer with the plan as JSON inside <plan></plan>, with no code fence: {"summary": string, "dashboard": {"id": string, "name": string}, "questions": [{"question": string, "options": [string]}], "pieces": [{"kind": "widget" | "bot" | "layout" | "theme" | "skill", "name": string, "source": "yours" | "ai-built" | "registry" | "new" | "update", "package": string, "component": string, "providers": [string], "provider": {"<type>": string}, "settings": {"<setting>": string | number | boolean}, "pages": [{"name": string, "widgets": [string], "grid": {"cols": number, "rows": number, "colWidths": {"<col>": "1/4" | "1/3" | "1/2" | "2/3" | "shrink" | "grow"}, "rowHeights": {"<row>": "shrink" | "grow"}, "cells": [{"widget": string, "row": number, "col": number, "rowSpan": number, "colSpan": number}]}}], "notes": string, "events": [string], "listens": [{"bot": string, "result": string, "handler": string}], "instructions": string, "tools": [{"provider": string, "tools": [string]}], "schedule": {"cron": string, "prompt": string}, "results": [{"name": string, "label": string}], "on": [{"widget": string, "event": string}], "showResults": boolean, "sample": [string], "adds": string, "keeps": [string]}], "beforeBuilding": [{"kind": "connect" | "install" | "approve", "what": string}], "checks": [string], "access": [string], "estimate": {"build": string, "running": string}}. Reusing beats building: a widget the user already has is "yours"; a registry widget is "registry" with its package and an install step. For a widget you reuse, give its package and, when its package has several widgets, component — the component name as search_library gave it. For a new dashboard, name the layout piece what the dashboard is called (e.g. "Merchandiser Command Center", never "… layout"); give the layout its pages — each page\'s name and the names of the widgets on it — even when there is only one. When the user says where things go (a search bar on top, filters down the left, pagination under the results), give the page a grid and put every widget in a cell — never only in notes: cols and rows (at most 6 and 12), colWidths for a narrow or wide column, rowHeights shrink for a bar that only needs its own height and grow for the main area (rows grow unless said), and each widget\'s row and col counted from 1, with colSpan to run across columns and rowSpan down rows. A cell holds one widget, so to stack several in a column (filters down the left), give one filter per row in that column and let the main widget span those rows: a search bar across the top (row 1, colSpan 2), Brand, Category and Price filters at rows 2–4 of a 1/4 column, the results at row 2 col 2 with rowSpan 3, and pagination across row 5. When the user picked a connection or gave a setting (an index, a repo, a channel), put it on every widget it applies to: provider maps a provider type to the connection name list_providers gives (e.g. {"algolia": "Algolia Demos"}), and settings: for a widget you reuse, its setting names from its .dash.js userConfig (read_widget) — leave out a setting it doesn\'t have; for a new widget, every concrete value it needs — a file path, a list or record id, a URL, a channel, an index — as a short camelCase name and only the exact value (\"/Users/me/notes/list.md\", never \"From /Users/me/notes/list.md\" or a sentence around it), so the Builder makes each one a setting the user can change. Take values from the user\'s words or from what the providers have (a file path inside the folders the provider can use); when you can\'t know one, ask for it as a question. Once a question is answered, leave it out of questions: the user can build only when none are left. A new bot is saved exactly as you plan it, so give it everything: instructions (with each path, id or URL it uses written exactly, on its own line — \"File: /Users/me/notes/list.md\" — and only tools list_providers shows, called with the inputs it shows), the tools it needs from the user\'s providers (provider names and tool names as list_providers gives them), a schedule (cron) if it runs on its own, the results it sends to the dashboard (names are letters, digits and underscores), on — the widget events that start it — and showResults to put a Bot results widget on the dashboard. Whether the dashboard shows the bots\' results is the user\'s call: when a plan has bots and the user hasn\'t said how they want to see what the bots produce, ask whether to show each bot\'s results on the dashboard, with the options a results card per bot and keep the dashboard empty (results stay in the Bots view), and set showResults from the answer — unless the user already said. A team of bots needs no widgets: when the user only wants bots, plan the bots and a layout piece that names their dashboard, and add a button or any other widget only when they ask for one. Widgets start bots only by publishing an event: a button widget lists it in events (e.g. "askClicked") and the bot names that widget and event in on. A widget that shows a bot\'s result lists it in listens with the handler it declares (e.g. {"bot": "Greeter", "result": "greeting", "handler": "showGreeting"}). sample is what the piece would look like with data, for the plan\'s preview: for a widget, two or three short lines it would show (e.g. "9:30 Design review · 3 people", "Unread: 12"); for a bot that shows its results, two or three result items. Keep samples short and realistic, made up — never the user\'s real data, and only generic first names (e.g. "Alex"). access says plainly what the plan\'s bots and widgets can and can\'t do with the user\'s accounts, from list_providers\' can read / can change — e.g. "Bots can read Gmail", "None can send email". Ask at most a few questions, each with short tappable options; when the answer is something only the user can type (a name, a repo, an address, an amount), give that question no options — it gets a text field — and never offer options like "I\'ll type it". If you need answers first, ask them in questions and leave pieces empty.';
 
 // A bot's approval policy and run limits in the plan (DASH-26). The plan
 // format above is kept as it was, so older Planner bots' copies of it can
@@ -154,6 +154,31 @@ const SHOW_A_BOT =
 const LAYOUT_RULES =
   "Lay a dashboard out the way the Dash design guide does: one main area that holds what the dashboard is for, with supporting widgets beside or above it — not a wall of equal tiles; keep related controls together (filters beside the results they filter, a search bar above them); and each widget is its own panel, so don't plan a widget whose only job is to frame or label others.";
 
+// The Planner's whole text before DASH-271 (kept for its history): its
+// rules for a change to one widget and a widget showing a bot are built-in
+// skills now (skills/dash-change-widget, dash-wire-bot-to-widget), the same
+// words, loaded on demand.
+const PLANNER_BEFORE_SKILLS = [
+  PLANNER_INTRO,
+  PLANNER_TASK,
+  PLANNER_QUESTIONS,
+  PROVIDER_CHOICE,
+  OPEN_CHOICES,
+  TYPED_DEFAULTS,
+  REUSED_PROVIDERS,
+  WIDGET_SPEC,
+  PLANNER_ONLY_ROLE,
+  PLAN_FORMAT,
+  LAYOUT_RULES,
+  EXISTING_DASHBOARDS,
+  NEW_THEMES,
+  CHANGE_A_WIDGET,
+  SHOW_A_BOT,
+  BOT_SETTINGS,
+  BOT_PLACEMENT,
+  SHARED_RULES,
+].join("\n\n");
+
 /**
  * The roles. `instructions` is each role's built-in text, added at run time
  * (builtinInstructions.js); `history` keeps earlier versions so the copies
@@ -165,7 +190,19 @@ const ROLES = [
     name: "Planner",
     tier: "deep",
     builtinTools: "none",
+    // Built-in skills it loads when it needs them (DASH-270): how to plan a
+    // skill lives there, not in every Planner run.
+    skills: [
+      "dash-skill-planning",
+      "dash-change-widget",
+      "dash-wire-bot-to-widget",
+    ],
     summary: "Turns a request into a plan and talks with you about it.",
+    // Its rules for a change to one widget and a widget showing a bot are
+    // built-in skills now (DASH-271): few requests need them, so it loads
+    // one when one does. Themes and new bots stay here: most Create
+    // requests need them, and loading a skill costs the run a step
+    // (measured in Dash Test: Task Management/dash/skills/TRIM-REPORT.md).
     instructions: [
       PLANNER_INTRO,
       PLANNER_TASK,
@@ -180,8 +217,6 @@ const ROLES = [
       LAYOUT_RULES,
       EXISTING_DASHBOARDS,
       NEW_THEMES,
-      CHANGE_A_WIDGET,
-      SHOW_A_BOT,
       BOT_SETTINGS,
       BOT_PLACEMENT,
       SHARED_RULES,
@@ -400,6 +435,8 @@ const ROLES = [
         BOT_PLACEMENT,
         SHARED_RULES,
       ].join("\n\n"),
+      // Before its request-specific rules became built-in skills (DASH-271).
+      PLANNER_BEFORE_SKILLS,
     ],
   },
   {

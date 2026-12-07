@@ -32,6 +32,7 @@ describe("BotDetail sections", () => {
         .map((s) => s.dataset.testid),
     ).toEqual([
       "settings-section-instructions",
+      "settings-section-skills",
       "settings-section-access",
       "settings-section-steps",
       "settings-section-sends",
