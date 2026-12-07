@@ -38,6 +38,7 @@ import {
   isSettingsChange,
   changeStanding,
   isThemeChangeOnly,
+  isSkillOnly,
   isThemeOnly,
   newTheme,
   themeChange,
@@ -165,22 +166,28 @@ export const PlanCard = ({
     >
       <OutputCard
         icon={
-          isThemeOnly(plan) || isThemeChangeOnly(plan) ? "palette" : undefined
+          isThemeOnly(plan) || isThemeChangeOnly(plan)
+            ? "palette"
+            : isSkillOnly(plan)
+              ? "wand-magic-sparkles"
+              : undefined
         }
         // A change to a dashboard the user has says so (frame 30); a new
         // theme, that it's a theme (theme round, frame 45); a theme change,
         // its changes or its remix (frames 49-50).
         title={
           givenTitle ||
-          (planTarget(plan) || plan.widgetChange
-            ? `${planName(plan)} — changes`
-            : isThemeOnly(plan)
-              ? `${planName(plan)} — theme`
-              : isThemeChangeOnly(plan)
-                ? change && change.origin
-                  ? `${themeChange(plan).name} (remix) — theme`
-                  : `${themeChange(plan).name} — changes`
-                : planName(plan))
+          (isSkillOnly(plan)
+            ? `${planName(plan)} — skill`
+            : planTarget(plan) || plan.widgetChange
+              ? `${planName(plan)} — changes`
+              : isThemeOnly(plan)
+                ? `${planName(plan)} — theme`
+                : isThemeChangeOnly(plan)
+                  ? change && change.origin
+                    ? `${themeChange(plan).name} (remix) — theme`
+                    : `${themeChange(plan).name} — changes`
+                  : planName(plan))
         }
         sub={givenSub || (earlier ? `${line} · changed since` : line)}
         bordered={false}
@@ -1085,7 +1092,11 @@ export const PlanOutput = ({
   // now already has what was added.
   // A change to one widget has its own rows, no grids (release 6c).
   const changes =
-    target && !buildLine && !plan.widgetChange && !changeOnly
+    target &&
+    !buildLine &&
+    !plan.widgetChange &&
+    !changeOnly &&
+    !isSkillOnly(plan)
       ? planChanges(dashboard, plan, {
           themeName: (key) =>
             (rawThemes && rawThemes[key] && rawThemes[key].name) || null,
@@ -1260,9 +1271,11 @@ export const PlanOutput = ({
                 ? (changedTheme && changedTheme.name) ||
                   `${themeChange(plan).name} (remix)`
                 : `${themeChange(plan).name} — changes`
-              : target
-                ? `${target.name} — changes`
-                : planName(plan)}
+              : isSkillOnly(plan)
+                ? `${planName(plan)} — skill`
+                : target
+                  ? `${target.name} — changes`
+                  : planName(plan)}
         </span>
         <span className={`text-sm ${muted}`}>
           {wc
@@ -1362,7 +1375,12 @@ export const PlanOutput = ({
               <span className="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span className={strong}>{r.main}</span>
                 {r.sub ? (
-                  <span className={`text-xs ${muted}`}>{r.sub}</span>
+                  // A skill's text keeps its lines (DASH-270).
+                  <span
+                    className={`text-xs ${muted}${r.skill ? " whitespace-pre-wrap" : ""}`}
+                  >
+                    {r.sub}
+                  </span>
                 ) : null}
               </span>
             </div>

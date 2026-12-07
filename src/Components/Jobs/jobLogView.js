@@ -353,6 +353,10 @@ export function toolLine(name, input, { providers = null } = {}) {
       return `Searched for ${short(i.pattern || "", 80)}${p ? ` in ${p}` : ""}`;
     if (tool === "Glob") return `Looked for ${short(i.pattern || "files", 80)}`;
   }
+  // A bot's own skills (DASH-269): what it loaded, in words.
+  if (tool === "use_skill" && i.name) return `Loaded skill ${i.name}`;
+  if (tool === "read_skill_file" && i.name)
+    return `Read ${i.path || "a file"} from skill ${i.name}`;
   const any = inputSummary(i, 80);
   const label = server
     ? `${providerDisplayName(server, providers)} › ${tool}`

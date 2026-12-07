@@ -60,6 +60,8 @@
  */
 "use strict";
 
+const { skillSteps, runSkillStep } = require("../skills/skillPlan");
+
 const { buildDraft } = require("./botDrafts");
 const { eventNames, settingsOf } = require("./configDiff");
 const { defaultChangesOf } = require("./widgetDefaults");
@@ -298,6 +300,11 @@ function planSteps(
   }
   if (bot) {
     botSteps(plan, add);
+    return steps;
+  }
+  // Skills (DASH-270): a skill plan is only skills, built in fixed steps.
+  if (pieces.some((p) => p.kind === "skill")) {
+    skillSteps(plan.pieces || [], add);
     return steps;
   }
   // A new theme (lead-workspace theme round) is made from its four colors;
@@ -1745,6 +1752,8 @@ function undoOnDashboard(workspace, built) {
  *   placeBotResults({ dashboardId, botId }) → { component, widgetId, pageId } | throws
  *   wireTrigger({ dashboardId, botId, widgetId, component, event }) | throws
  *   wireListener({ dashboardId, widgetId, component, handler, botId, result }) | throws
+ *   makeSkill / attachSkill / trimInstructions — a skill plan's steps
+ *     (skills/skillPlan.js, DASH-270)
  *   setWidgetSettings({ workspaceId, itemId, pageId, scope, component,
  *     settings }) → { dashboard: { id, name }, changed, dropped } | throws —
  *     opts.settings: that copy of the widget, as saved
@@ -2069,6 +2078,13 @@ function createPlanBuild(plan, deps, opts = {}) {
         step.detail = state.dashboard.name;
         return;
       }
+      case "makeskill":
+      case "attachskill":
+      case "trimskill":
+        // Its piece by its place in the plan (`pieces` is widgets only).
+        return runSkillStep(step, (plan.pieces || [])[step.piece], deps, {
+          dashboardId: (planTarget(plan) || {}).id || null,
+        });
       case "maketheme": {
         const res = await deps.makeTheme({
           name: step.name,

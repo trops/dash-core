@@ -12,6 +12,8 @@
  */
 "use strict";
 
+const { isSkillName } = require("../skills/skillFormat");
+
 const { checksError } = require("./botChecks");
 const { runsProgram, stepError } = require("./programBot");
 const { botStepsError } = require("./botSteps");
@@ -192,6 +194,24 @@ function validateBotDefinition(def) {
   ]) {
     if (def[field] !== undefined && !Array.isArray(def[field])) {
       errors.push(`${field} must be an array`);
+    }
+  }
+  // alwaysSkills (DASH-274): which of its skills go in its prompt every run.
+  if (def.alwaysSkills !== undefined && def.alwaysSkills !== null) {
+    if (
+      !Array.isArray(def.alwaysSkills) ||
+      def.alwaysSkills.some((n) => !isSkillName(n))
+    ) {
+      errors.push("alwaysSkills must be a list of skill names");
+    }
+  }
+  // skills (DASH-268): skill names, loaded only when the bot needs one.
+  // Left out → none.
+  if (def.skills !== undefined && def.skills !== null) {
+    if (!Array.isArray(def.skills) || def.skills.some((n) => !isSkillName(n))) {
+      errors.push(
+        "skills must be a list of skill names (lowercase letters, digits and hyphens)",
+      );
     }
   }
   // toolSelections: { [providerName]: string[] } — per-bot tool narrowing.

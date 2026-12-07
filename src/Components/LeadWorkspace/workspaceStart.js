@@ -43,6 +43,18 @@ const MAKING = {
       "Soft pastels",
     ],
   },
+  // Skills in Create (DASH-270): the Skills page's Make with AI.
+  skill: {
+    what: "a skill",
+    title: "What should the skill teach your bots?",
+    text: "Describe the work in your own words — or name bots whose instructions repeat the same steps. The Dash team plans the skill with you: its instructions, which bots get it, and what leaves their instructions. Nothing is saved until you say yes.",
+    starters: [
+      "How to open a pull request",
+      "How my bots should hand work to me",
+      "Pull the hand-off rules out of my Life HQ bots",
+      "How to work a Jira ticket",
+    ],
+  },
   dashboard: {
     what: "a dashboard",
     title: "What should the dashboard show?",
@@ -61,6 +73,7 @@ const PAGES = {
   bots: "the Bots page",
   dashboards: "the Dashboards page",
   themes: "the Themes page",
+  skills: "the Skills page",
 };
 
 /**
@@ -96,6 +109,13 @@ export const MAKE_KINDS = [
     hint: "Colors for the app or one dashboard",
     example: "A Halloween theme",
     icon: "palette",
+  },
+  {
+    kind: "skill",
+    title: "A skill",
+    hint: "Know-how your bots load only when they need it",
+    example: "A skill for opening pull requests",
+    icon: "wand-magic-sparkles",
   },
   {
     kind: "change",

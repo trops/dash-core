@@ -11,6 +11,7 @@ import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 // The sections, in their order.
 export const SETTINGS_SECTIONS = [
   { id: "instructions", title: "Instructions, model and engine" },
+  { id: "skills", title: "Skills" },
   { id: "access", title: "Approval policy, folders and shell commands" },
   { id: "steps", title: "Setup and teardown" },
   { id: "sends", title: "Sends its work to" },
