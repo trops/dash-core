@@ -21,15 +21,16 @@ const OPENS_WORKSPACE = {
 };
 
 // Pages with their own heading row and New button (DASH-297, DASH-298,
-// DASH-299, DASH-300, DASH-301: Settings › Bots, Providers, Skills,
-// Widgets and Dashboards on the list + flat detail layout): no Manage band
-// above them.
+// DASH-299, DASH-300, DASH-301, DASH-302: Settings › Bots, Providers,
+// Skills, Widgets, Dashboards and Jobs on the list + flat detail layout): no
+// Manage band above them.
 const OWN_HEADING = new Set([
   "dashboards",
   "bots",
   "providers",
   "skills",
   "widgets",
+  "jobs",
 ]);
 
 const CREATE_LABEL = {
@@ -67,6 +68,8 @@ export const AppPage = ({
   issueLink = null,
   // Jobs deep link { jobId, nonce } (a lead's strip, DASH-31).
   jobLink = null,
+  // The dashboard in front: Jobs' This dashboard (DASH-302).
+  currentWorkspaceId = null,
   // Bots deep link { workspaceId, setup, nonce } (a team's setup, DASH-118).
   botsLink = null,
   workspaces = [],
@@ -193,7 +196,13 @@ export const AppPage = ({
       />
     );
   } else if (section === "jobs") {
-    body = <JobsPage workspaces={workspaces} jobLink={jobLink} />;
+    body = (
+      <JobsPage
+        workspaces={workspaces}
+        jobLink={jobLink}
+        currentWorkspaceId={currentWorkspaceId}
+      />
+    );
   } else if (section === "issues") {
     body = (
       <IssuesPage

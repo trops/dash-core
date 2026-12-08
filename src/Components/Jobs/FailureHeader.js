@@ -22,6 +22,7 @@ import { CheckOutput } from "../Goals/JobCheckRows";
 import { setupView } from "../Bots/TeamJobSettings";
 import { openBotSettings } from "./NeedsYouCards";
 import { failureThenText, failureTitle } from "./failureView";
+import { OverflowMenu } from "../AppPages/ManageLayout";
 
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
@@ -44,7 +45,7 @@ const firstStep = (job) =>
  * (rerunJob, or rerunStep in an older preload: both restart the job). An
  * app without its handler starts the first bot, or the lead, as a new job.
  */
-async function runAgain(job, view, note, { startOver = false } = {}) {
+export async function runAgain(job, view, note, { startOver = false } = {}) {
   const api = botsApi();
   if (!api) return { error: "This version of Dash can't run it again." };
   const restart = api.rerunJob
@@ -88,7 +89,53 @@ async function runAgain(job, view, note, { startOver = false } = {}) {
   return { note: "The job is starting again — it shows as a new job." };
 }
 
-export const FailureHeader = ({ job, view, onGo }) => {
+/**
+ * `flat` (Settings › Jobs' Why it failed, DASH-302): no box, as a flat
+ * section's content; its plain Run the job again is the header's Run
+ * again there, so it isn't here twice.
+ */
+/**
+ * A flat failure's actions (DASH-302 review): one or two as buttons; with
+ * three or more, the first (its fix) as a button and the rest in ···.
+ */
+const FlatActions = ({ items, busy = false }) => {
+  if (!items.length) return null;
+  if (items.length <= 2) {
+    return items.map((it, i) =>
+      i === 0 ? (
+        <Button2
+          key={it.label}
+          title={it.label}
+          size="sm"
+          disabled={busy}
+          onClick={it.onClick}
+        />
+      ) : (
+        <Button3
+          key={it.label}
+          title={it.label}
+          size="sm"
+          disabled={busy}
+          onClick={it.onClick}
+        />
+      ),
+    );
+  }
+  const [first, ...rest] = items;
+  return (
+    <>
+      <Button2
+        title={first.label}
+        size="sm"
+        disabled={busy}
+        onClick={first.onClick}
+      />
+      <OverflowMenu items={rest} ariaLabel="More ways to fix it" />
+    </>
+  );
+};
+
+export const FailureHeader = ({ job, view, onGo, flat = false }) => {
   const { muted, strong } = useConfigTokens();
   const status = useStatusTokens();
   const [busy, setBusy] = useState(false);
@@ -154,10 +201,32 @@ export const FailureHeader = ({ job, view, onGo }) => {
       return r;
     });
 
+  // Flat (Settings › Jobs): the fix first, then the other ways on.
+  const flatItems = [
+    action.type && action.type !== "rerun"
+      ? { label: action.label, onClick: fix }
+      : null,
+    view.rerun
+      ? { label: "Run again with a note", onClick: () => setSending(true) }
+      : null,
+    view.rerun
+      ? {
+          // DASH-185: every bot runs for real, nothing reused.
+          label: "Start over",
+          onClick: () => again("", { startOver: true }),
+        }
+      : null,
+    onGo ? { label: "Go to the step", onClick: onGo } : null,
+  ].filter(Boolean);
+
   return (
     <div
       data-testid="job-failure"
-      className={`flex flex-col gap-2 p-3 rounded-lg border ${tone.accentBorder} ${tone.bg}`}
+      className={
+        flat
+          ? "flex flex-col gap-2"
+          : `flex flex-col gap-2 p-3 rounded-lg border ${tone.accentBorder} ${tone.bg}`
+      }
     >
       <span
         className={`text-sm font-semibold break-words ${tone.strongText}`}
@@ -215,6 +284,8 @@ export const FailureHeader = ({ job, view, onGo }) => {
               }}
             />
           </>
+        ) : flat ? (
+          <FlatActions items={flatItems} busy={busy} />
         ) : (
           <>
             {action.type && action.type !== "rerun" ? (
@@ -225,7 +296,7 @@ export const FailureHeader = ({ job, view, onGo }) => {
                 onClick={fix}
               />
             ) : null}
-            {view.rerun ? (
+            {view.rerun && !flat ? (
               action.type === "rerun" ? (
                 <Button
                   title="Run the job again"

@@ -125,6 +125,15 @@ const coderStep = {
   failed: 'Didn\'t pass "validate" on try 2: 2 tests fail',
 };
 
+// Flat on Settings › Jobs (DASH-302 review): with three ways on, the first
+// is a button and Start over is in ···.
+function startOver(header) {
+  fireEvent.click(
+    within(header).getByRole("button", { name: "More ways to fix it" }),
+  );
+  fireEvent.click(within(header).getByRole("menuitem", { name: "Start over" }));
+}
+
 describe("FailureHeader on the Jobs page", () => {
   it("failed checks: where, why, the tries inline, Run the job again", async () => {
     const calls = withApi(base([coderStep]), { goal: GOAL });
@@ -144,9 +153,8 @@ describe("FailureHeader on the Jobs page", () => {
     expect(
       within(step).getByText("No tries left, so the job failed."),
     ).toBeInTheDocument();
-    fireEvent.click(
-      within(header).getByRole("button", { name: "Run the job again" }),
-    );
+    // Settings › Jobs (DASH-302): the header's Run again, in this job.
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     // An older preload's rerunStep: the same IPC, the whole job (DASH-165).
     await waitFor(() => expect(calls.rerun).toEqual([["job_f", "s2", ""]]));
     expect(
@@ -154,8 +162,10 @@ describe("FailureHeader on the Jobs page", () => {
         "The job is running again from Coder, in this job: each bot's passed work is checked again and reused when it still passes.",
       ),
     ).toBeInTheDocument();
-    // The Jobs page's own Run again (a new job) isn't offered beside it.
-    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    // One Run again: the failure's own isn't offered beside it.
+    expect(
+      within(header).queryByRole("button", { name: "Run the job again" }),
+    ).toBeNull();
   });
 
   it("rerunJob when the preload has it, naming the first bot", async () => {
@@ -168,9 +178,8 @@ describe("FailureHeader on the Jobs page", () => {
     });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(
-      within(header).getByRole("button", { name: "Run the job again" }),
-    );
+    // Settings › Jobs (DASH-302): the header's Run again, in this job.
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     await waitFor(() =>
       expect(calls).toEqual([["job_f", "", { startOver: false }]]),
     );
@@ -191,7 +200,7 @@ describe("FailureHeader on the Jobs page", () => {
     });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    startOver(header);
     await waitFor(() =>
       expect(calls).toEqual([["job_f", "", { startOver: true }]]),
     );
@@ -206,7 +215,7 @@ describe("FailureHeader on the Jobs page", () => {
     const calls = withApi(base([coderStep]), { goal: GOAL });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    startOver(header);
     await waitFor(() =>
       expect(calls.rerun).toEqual([["job_f", "start-over", ""]]),
     );
@@ -238,9 +247,8 @@ describe("FailureHeader on the Jobs page", () => {
     });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(
-      within(header).getByRole("button", { name: "Run the job again" }),
-    );
+    // Settings › Jobs (DASH-302): the header's Run again, in this job.
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     await waitFor(() => expect(calls.run).toHaveLength(1));
     expect(calls.run[0][0]).toBe("coder");
     expect(calls.run[0][1]).toMatch(
@@ -278,10 +286,10 @@ describe("FailureHeader on the Jobs page", () => {
     expect(within(header).getByTestId("job-failure-title")).toHaveTextContent(
       "Failed at Workspace Bot: its Work folder has no value",
     );
-    // Its fix is the setup; Run the job again is there for after (its
-    // setup is checked again first), but not as the main button.
+    // Its fix is the setup; Run again (the header's) is there for after
+    // (its setup is checked again first).
     expect(
-      within(header).getByRole("button", { name: "Run the job again" }),
+      screen.getByRole("button", { name: "Run again" }),
     ).toBeInTheDocument();
     fireEvent.click(
       within(header).getByRole("button", {

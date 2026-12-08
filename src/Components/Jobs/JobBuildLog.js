@@ -58,6 +58,8 @@ const StepBody = ({
   events,
   cut,
   compact = false,
+  // Its needs-you cards show above the log (Settings › Jobs, DASH-302).
+  needsYouApart = false,
 }) => {
   const { muted } = useLogTones();
   // Its checks job, read live (goals:changed), and again whenever the
@@ -170,12 +172,14 @@ const StepBody = ({
           botName={step.botName}
         />
       ) : null}
-      <StepNeedsYou
-        step={step}
-        goal={goal}
-        approvals={approvals}
-        refreshGoal={refreshGoal}
-      />
+      {needsYouApart ? null : (
+        <StepNeedsYou
+          step={step}
+          goal={goal}
+          approvals={approvals}
+          refreshGoal={refreshGoal}
+        />
+      )}
       <span className="flex flex-row flex-wrap gap-2">
         {handoff ? (
           <Button3
@@ -325,6 +329,7 @@ const JobLogStep = ({
   opened,
   onToggle,
   compact = false,
+  needsYouStepId = null,
 }) => {
   const step = row.step;
   const going = ["running", "checking"].includes(step.status);
@@ -367,6 +372,7 @@ const JobLogStep = ({
           events={events}
           cut={cut}
           compact={compact}
+          needsYouApart={needsYouStepId != null && step.id === needsYouStepId}
         />
       ) : (
         // Folded: something to open (its log is read when it opens).
@@ -377,7 +383,16 @@ const JobLogStep = ({
 };
 
 /** A list of steps as one Build log card. */
-const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
+const StepsCard = ({
+  job,
+  rows,
+  approvals,
+  now,
+  testId,
+  compact = false,
+  flat = false,
+  needsYouStepId = null,
+}) => {
   const { hairline } = useLogTones();
   const [opened, setOpened] = useState(() => new Set());
   const toggle = (id) =>
@@ -389,7 +404,7 @@ const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
     });
   return (
     <div
-      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${compact ? "" : `rounded-xl border overflow-hidden ${hairline}`}`}
+      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${compact || flat ? "" : `rounded-xl border overflow-hidden ${hairline}`}`}
       data-testid={testId}
     >
       {rows.map((r, i) =>
@@ -404,6 +419,7 @@ const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
             opened={opened.has(r.id)}
             onToggle={() => toggle(r.id)}
             compact={compact}
+            needsYouStepId={needsYouStepId}
           />
         ) : (
           <BuildLogRow
@@ -423,7 +439,7 @@ const StepsCard = ({ job, rows, approvals, now, testId, compact = false }) => {
  * how far it got, the failed step's checks with their output, and all its
  * steps on Show all.
  */
-const EarlierTry = ({ job, t, now }) => {
+const EarlierTry = ({ job, t, now, flat = false }) => {
   const status = useStatusTokens();
   const { hairline } = useLogTones();
   // Folded to one line until you open it (DASH-217).
@@ -435,7 +451,7 @@ const EarlierTry = ({ job, t, now }) => {
   return (
     <section
       aria-label={`Try ${t.try}`}
-      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
+      className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${flat ? "" : `rounded-xl border overflow-hidden ${hairline}`}`}
     >
       <BuildLogRow
         row={tryHeader(t)}
@@ -475,6 +491,7 @@ const EarlierTry = ({ job, t, now }) => {
               approvals={[]}
               now={now}
               testId="job-earlier-try-steps"
+              flat={flat}
             />
           ) : null}
         </div>
@@ -496,8 +513,13 @@ export const JobBuildLog = ({
   now,
   ahead = [],
   compact = false,
+  // Settings › Jobs (DASH-302): no boxes, in a flat section; the step
+  // waiting on you has its cards in Needs you, above, not twice.
+  flat = false,
+  needsYouStepId = null,
 }) => {
   const { muted, hairline } = useLogTones();
+  const box = flat ? "" : `rounded-xl border overflow-hidden ${hairline}`;
   const all = jobLogRows(job, { now, ahead });
   const actions = actionRows(job, { time: timeOf });
   const copies = repoCopyRows(job, { time: timeOf });
@@ -516,7 +538,7 @@ export const JobBuildLog = ({
   return (
     <div className="flex flex-col gap-3 min-w-0" data-testid="job-build-log">
       {tries.map((t) => (
-        <EarlierTry key={t.try} job={job} t={t} now={now} />
+        <EarlierTry key={t.try} job={job} t={t} now={now} flat={flat} />
       ))}
       {tries.length ? (
         <span
@@ -530,7 +552,7 @@ export const JobBuildLog = ({
       {/* The team's repo copies, updated before its first bot (DASH-204). */}
       {copies.length ? (
         <div
-          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
+          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${box}`}
           data-testid="job-repo-copies"
         >
           {copies.map((r, i) => (
@@ -546,12 +568,14 @@ export const JobBuildLog = ({
           now={now}
           testId="job-steps"
           compact={compact}
+          flat={flat}
+          needsYouStepId={needsYouStepId}
         />
       ) : null}
       {/* What fired after its bots (DASH-187): run fresh, pause, notify. */}
       {actions.length && !compact ? (
         <div
-          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 rounded-xl border overflow-hidden ${hairline}`}
+          className={`dr-chat-card flex flex-col flex-shrink-0 min-w-0 ${box}`}
           data-testid="job-actions"
         >
           {actions.map((r, i) => (
