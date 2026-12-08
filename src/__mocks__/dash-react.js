@@ -399,6 +399,7 @@ function ButtonIcon({
   ariaPressed = null,
   selected = false,
   testId,
+  className,
 }) {
   // Render visible text (from `text`) and a `title` attribute (from
   // `title`) so RTL queries by either work. Either prop is optional.
@@ -415,6 +416,7 @@ function ButtonIcon({
       "data-selected": selected ? "true" : undefined,
       "data-icon": icon,
       "data-testid": testId,
+      className: className || undefined,
     },
     text || null,
   );
@@ -873,6 +875,12 @@ const passThrough = (tag) =>
     return React.createElement(tag, null, children);
   };
 Sidebar.Header = passThrough("div");
+Sidebar.Trigger = function SidebarTrigger() {
+  return React.createElement("button", {
+    type: "button",
+    "aria-label": "Collapse sidebar",
+  });
+};
 Sidebar.Footer = passThrough("div");
 Sidebar.Group = function SidebarGroup({ label, children }) {
   return React.createElement(
@@ -1659,6 +1667,7 @@ module.exports = {
   Caption2: Caption,
   Caption3: Caption,
   useStatusTokens,
+  useSidebar: () => ({ collapsed: false }),
   Table,
   DASH_ROLES,
   getDashTokens,

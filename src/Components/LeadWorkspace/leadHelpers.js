@@ -6,6 +6,26 @@ import { useEffect, useState } from "react";
 import { MAKE_KINDS } from "./workspaceStart";
 
 export const EMPTY = [];
+
+/**
+ * The rail's suggestion chips show only when a new question is what the
+ * box would send (DASH-292): not while a plan asks something or waits for
+ * its yes, nor while a built widget waits for a look (a reply there is an
+ * answer or a fix).
+ */
+export function railChipsShown({
+  rail = false,
+  next = null,
+  plan = null,
+  planChange = false,
+  previewWaiting = null,
+  answering = false,
+  walking = false,
+} = {}) {
+  if (!rail) return false;
+  if (next === "question" || (next === "nothing" && plan)) return false;
+  return !planChange && !previewWaiting && !answering && !walking;
+}
 export const TICK_MS = 60000;
 export const SIDE_MIN = 320;
 export const SIDE_MAX = 900;

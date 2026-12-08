@@ -699,10 +699,12 @@ export const AskStep = ({
 
   // `details` go to the lead with it but aren't shown (e.g. the plan's
   // problems behind "Ask the Planner to fix it").
-  const send = (text, details = "") => {
+  // `fresh`: a new question (a suggestion chip) — never taken as an answer
+  // to a plan's question or a fix for a built widget.
+  const send = (text, details = "", fresh = false) => {
     const t = String(text || "").trim();
     if (!t || busy || plannerBusy || bgBusy || working) return;
-    if (!details && takeReply && takeReply(t)) {
+    if (!details && !fresh && takeReply && takeReply(t)) {
       setReply("");
       return;
     }
@@ -994,7 +996,10 @@ export const AskStep = ({
         }
         above={
           suggestions && suggestions.length && !busy ? (
-            <RailSuggestions items={suggestions} onPick={(t) => send(t)} />
+            <RailSuggestions
+              items={suggestions}
+              onPick={(t) => send(t, "", true)}
+            />
           ) : !hideTo && (lead || teamRole) ? (
             <span className={`text-xs ${muted}`} data-testid="ask-to">
               To: {lead ? leadLabel(lead) : `${roleName} · Dash team`}

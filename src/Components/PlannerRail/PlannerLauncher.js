@@ -15,7 +15,7 @@ import { initials } from "./plannerRailView";
  * @param {string} name  the lead's name
  * @param {string} line  launcherLine()
  * @param {number} count  what needs you
- * @param {number} [bottom]  px from the window's bottom (above a tab bar)
+ * @param {number} [bottom]  px from the window's bottom
  * @param {() => void} onOpen
  */
 export const PlannerLauncher = ({

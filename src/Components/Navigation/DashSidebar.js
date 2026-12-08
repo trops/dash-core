@@ -29,9 +29,6 @@ const CollapsibleContent = ({ children }) => {
   return collapsed ? null : children;
 };
 
-const capName = (name) =>
-  (name || "Untitled").replace(/^./, (c) => c.toUpperCase());
-
 /**
  * The nav's dashboards, grouped by folder (DASH-292 keeps what the folders
  * in the old nav did): one group per folder with dashboards in it, A–Z,
@@ -231,7 +228,7 @@ export const DashSidebar = ({
                     setQuery("");
                   }}
                 >
-                  {capName(ws.name)}
+                  {ws.name || "Untitled"}
                 </Sidebar.Item>
               ))}
             </Sidebar.Group>

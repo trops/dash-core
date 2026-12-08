@@ -3,7 +3,7 @@ import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
 import { FontAwesomeIcon } from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
-import { LOOKS_GOOD, PLEASANTRY } from "./leadHelpers";
+import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
 import { StepBar } from "./WidgetWizard/StepReview";
 import { StepTailContext } from "./HandoffStep";
@@ -375,8 +375,21 @@ export const LeadConversation = ({ ws }) => {
                     ? `Message ${contact.name}`
                     : "Reply"
             }
-            // The rail's suggestion chips, on the Lead tab too (DASH-292).
-            suggestions={layout === "rail" ? RAIL_STARTERS : null}
+            // The rail's suggestion chips, on the Lead tab too (DASH-292):
+            // only when a new question is what's wanted, and sent as one.
+            suggestions={
+              railChipsShown({
+                rail: layout === "rail",
+                next,
+                plan: wp.plan,
+                planChange,
+                previewWaiting,
+                answering,
+                walking,
+              })
+                ? RAIL_STARTERS
+                : null
+            }
             hint={null}
             // While it builds, the reply box says what's going on and Stop
             // stops the build; the chat follows it as it goes.

@@ -44,9 +44,34 @@ describe("DashboardStage — Manage pages", () => {
     expect(src).toMatch(/needsByDashboard\(everyNeed\)/);
   });
 
-  it("opening a dashboard (from a page too) closes Settings", () => {
+  it("a page's Open closes Settings; an open from outside leaves it (a form may be half done)", () => {
     expect(src).toMatch(
-      /function handleOpenTab\(workspaceItem\) \{[\s\S]{0,400}setIsAppSettingsOpen\(false\);/,
+      /const fromSettings =\s*\(fn\) =>\s*\(\.\.\.args\) => \{\s*setIsAppSettingsOpen\(false\);\s*return fn\(\.\.\.args\);/,
+    );
+    expect(src).toMatch(
+      /<AppPage[\s\S]*?onOpenWorkspace=\{fromSettings\(handleOpenTabGuarded\)\}/,
+    );
+    const body = src.match(
+      /function handleOpenTab\(workspaceItem\) \{([\s\S]*?)\n  \}/,
+    );
+    expect(body[1]).not.toMatch(/setIsAppSettingsOpen/);
+  });
+
+  it("opens from outside (agents, MCP, the palette, onboarding, a build) ask about unsaved edits first", () => {
+    expect(src).toMatch(
+      /if \(ws\) \{[\s\S]{0,200}handleOpenTabGuarded\(ws\);\s*setPendingOpenWorkspaceId\(null\);/,
+    );
+    expect(src).toMatch(
+      /<DashCommandPalette[\s\S]*?onOpenWorkspace=\{handleOpenTabGuarded\}/,
+    );
+    expect(src).toMatch(/loadWorkspaces\(\);\s*handleOpenTabGuarded\(ws\);/);
+    expect(src).toMatch(
+      /async function handleOpenBuiltDashboard[\s\S]{0,600}if \(ws\) handleOpenTabGuarded\(ws\);/,
+    );
+    expect(src).toMatch(/handleOpenTabGuarded\(copy\);/);
+    // A guarded open with unsaved edits asks instead of switching.
+    expect(src).toMatch(
+      /function handleOpenTabGuarded\(workspaceItem\) \{[\s\S]{0,200}if \(isDirty && switchingAway\) \{\s*setPendingNavigation\(\{\s*kind: "open-workspace",/,
     );
   });
 
@@ -77,7 +102,7 @@ describe("DashboardStage — Manage pages", () => {
       /function handleOpenBotInBotsView\(ws, botId\) \{[\s\S]*?focusBot\(ws\.id, botId\);[\s\S]*?handleOpenTabGuarded\(ws\);/,
     );
     expect(src).toMatch(
-      /<AppPage[\s\S]*?onOpenBotInBotsView=\{handleOpenBotInBotsView\}/,
+      /<AppPage[\s\S]*?onOpenBotInBotsView=\{fromSettings\(handleOpenBotInBotsView\)\}/,
     );
   });
 
@@ -129,7 +154,7 @@ describe("DashboardStage — Dashboards page actions (NAV-005 AC3)", () => {
 
   it("the page gets both handlers", () => {
     expect(src).toMatch(
-      /<AppPage[\s\S]*?onOpenBotsView=\{handleOpenDashboardBotsView\}[\s\S]*?onOpenDashboardConfig=\{handleOpenDashboardConfig\}/,
+      /<AppPage[\s\S]*?onOpenBotsView=\{fromSettings\(handleOpenDashboardBotsView\)\}[\s\S]*?onOpenDashboardConfig=\{fromSettings\(\s*handleOpenDashboardConfig,?\s*\)\}/,
     );
   });
 

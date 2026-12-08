@@ -172,9 +172,9 @@ describe("DashboardStage — another dashboard respects unsaved bot edits (TEAM-
     );
   });
 
-  it("the Assistant's open/close commands stay unguarded", () => {
+  it("the Assistant's open command asks first too: no tab keeps the edits (DASH-292)", () => {
     expect(stageSrc).toMatch(
-      /if \(ws && handleOpenTabRef\.current\) handleOpenTabRef\.current\(ws\);/,
+      /if \(ws && handleOpenTabGuardedRef\.current\)\s*handleOpenTabGuardedRef\.current\(ws\);/,
     );
   });
 

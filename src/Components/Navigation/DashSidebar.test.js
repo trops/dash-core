@@ -261,8 +261,8 @@ describe("DashSidebar — dashboards", () => {
     expect(screen.getByText("Dashboards")).toBeInTheDocument();
     expect(screen.queryByText("Factory")).not.toBeInTheDocument();
     expect(screen.getByText("Code Factory")).toBeInTheDocument();
-    // Names start with a capital, as before.
-    expect(screen.getByText("Probe")).toBeInTheDocument();
+    // Names as the user typed them ("iOS stats" stays "iOS stats").
+    expect(screen.getByText("probe")).toBeInTheDocument();
     expect(screen.getByText("New dashboard")).toBeInTheDocument();
     for (const gone of ["Bots", "Jobs", "Providers", "Recents", "Manage"])
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
@@ -288,7 +288,7 @@ describe("DashSidebar — dashboards", () => {
       activeWorkspaceId: 2,
       onOpenWorkspace,
     });
-    expect(screen.getByRole("button", { name: "Probe" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "probe" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -303,7 +303,7 @@ describe("DashSidebar — dashboards", () => {
     nav({ workspaces: WS, menuItems: FOLDERS, attention: { 1: 3, 2: 0 } });
     const row = screen.getByText("Code Factory").closest("button");
     expect(within(row).getByTestId("nav-badge")).toHaveTextContent("3");
-    const probe = screen.getByText("Probe").closest("button");
+    const probe = screen.getByText("probe").closest("button");
     expect(within(probe).queryByTestId("nav-badge")).not.toBeInTheDocument();
   });
 
@@ -341,7 +341,7 @@ describe("DashSidebar — keyboard search", () => {
     fireEvent.change(box, { target: { value: "code" } });
     fireEvent.keyDown(box, { key: "Escape" });
     expect(box).toHaveValue("");
-    expect(screen.getByText("Probe")).toBeInTheDocument();
+    expect(screen.getByText("probe")).toBeInTheDocument();
   });
 
   test("nothing matches: Enter or Search everything opens the ⌘K palette", () => {
@@ -362,7 +362,7 @@ describe("DashSidebar — keyboard search", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(screen.getByRole("button", { name: "Code Factory" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement, { key: "ArrowDown" });
-    expect(screen.getByRole("button", { name: "Probe" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "probe" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement, { key: "ArrowUp" });
     expect(screen.getByRole("button", { name: "Code Factory" })).toHaveFocus();
   });

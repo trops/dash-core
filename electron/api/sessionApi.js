@@ -6,8 +6,6 @@
  */
 const { ipcRenderer } = require("electron");
 const {
-  SESSION_GET_RECENTS,
-  SESSION_ADD_RECENT,
   SESSION_CLEAR_RECENTS,
   SESSION_GET_STATE,
   SESSION_SAVE_STATE,
@@ -15,22 +13,8 @@ const {
 } = require("../events");
 
 const sessionApi = {
-  /**
-   * Get recently opened dashboards.
-   *
-   * @returns {Promise<Array<{ workspaceId: string, name: string, openedAt: string }>>}
-   */
-  getRecents: () => ipcRenderer.invoke(SESSION_GET_RECENTS),
-
-  /**
-   * Add a recent dashboard entry.
-   *
-   * @param {string} workspaceId
-   * @param {string} name
-   * @returns {Promise<Array>} Updated recents list
-   */
-  addRecent: (workspaceId, name) =>
-    ipcRenderer.invoke(SESSION_ADD_RECENT, { workspaceId, name }),
+  // Reading and adding recents went with the left nav's Recents
+  // (DASH-292); dash-electron still registers their handlers.
 
   /**
    * Clear all recent dashboards.

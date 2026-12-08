@@ -1484,7 +1484,9 @@ const DashboardStageInner = ({
       (w) => Number(w.id) === Number(pendingOpenWorkspaceId),
     );
     if (ws) {
-      handleOpenTab(ws);
+      // From outside (an agent, MCP): unsaved edits on the dashboard shown
+      // ask first — there's no tab to keep them in (DASH-292).
+      handleOpenTabGuarded(ws);
       setPendingOpenWorkspaceId(null);
     }
     // If not found yet, keep the pending ID and wait for the next
@@ -1666,8 +1668,6 @@ const DashboardStageInner = ({
       workspace: workspaceItem,
     });
     setPreviewMode(true);
-    // A dashboard opened from Settings (a Manage page's Open) shows it.
-    setIsAppSettingsOpen(false);
   }
 
   // Guarded variant of handleOpenTab for user-driven entry points
@@ -1708,6 +1708,14 @@ const DashboardStageInner = ({
   // ─── Manage pages (DASH-292: in Settings) ────────────────────────
   // A page opens in the Settings window, over the dashboard — nothing is
   // left, so nothing unsaved is asked about. `opts` carries deep links.
+  // A Manage page's way to a dashboard: Settings closes, then it opens.
+  const fromSettings =
+    (fn) =>
+    (...args) => {
+      setIsAppSettingsOpen(false);
+      return fn(...args);
+    };
+
   function handleOpenPage(key, opts = {}) {
     // Used once: a plain Dashboards click opens on All dashboards.
     setFolderLink(opts.folderLink || null);
@@ -1857,7 +1865,7 @@ const DashboardStageInner = ({
       workspace: copy,
     });
     loadWorkspaces();
-    handleOpenTab(copy);
+    handleOpenTabGuarded(copy);
     return copy;
   }
 
@@ -1870,7 +1878,8 @@ const DashboardStageInner = ({
       const list = Array.isArray(res) ? res : (res && res.workspaces) || [];
       const ws = list.find((w) => String(w.id) === String(workspaceId));
       loadWorkspaces();
-      if (ws) handleOpenTab(ws);
+      // Unsaved edits elsewhere ask first (DASH-292).
+      if (ws) handleOpenTabGuarded(ws);
     } catch (_e) {
       loadWorkspaces();
     }
@@ -2437,14 +2446,14 @@ const DashboardStageInner = ({
 
   // Stable refs for tab/dashboard handlers so the open/close-dashboard
   // listener doesn't have to re-subscribe on every render.
-  const handleOpenTabRef = useRef(null);
   const handleCloseTabRef = useRef(null);
   const workspaceConfigRef = useRef([]);
   const shownDashboardRef = useRef(null);
   // Dashboard ids seen in a saved list: one missing from a later list was
   // deleted; one never seen was never saved (and it stays shown).
   const savedTabIdsRef = useRef(new Set());
-  handleOpenTabRef.current = handleOpenTab;
+  const handleOpenTabGuardedRef = useRef(null);
+  handleOpenTabGuardedRef.current = handleOpenTabGuarded;
   const handleOpenBuiltRef = useRef(null);
   handleOpenBuiltRef.current = handleOpenBuiltDashboard;
   handleCloseTabRef.current = handleCloseDashboard;
@@ -2459,7 +2468,8 @@ const DashboardStageInner = ({
       const ws = (workspaceConfigRef.current || []).find(
         (w) => (w.name || "").toLowerCase() === name.toLowerCase(),
       );
-      if (ws && handleOpenTabRef.current) handleOpenTabRef.current(ws);
+      if (ws && handleOpenTabGuardedRef.current)
+        handleOpenTabGuardedRef.current(ws);
     }
     function onClose(e) {
       // The dashboard shown — by name, only if it's that one.
@@ -3727,7 +3737,6 @@ const DashboardStageInner = ({
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
-                  launcherBottom={20}
                   leadProps={{
                     onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,
@@ -3794,15 +3803,18 @@ const DashboardStageInner = ({
                   credentials={credentials}
                   onReloadWorkspaces={loadWorkspaces}
                   onReloadMenuItems={loadMenuItems}
-                  // Opening a dashboard closes Settings (handleOpenTab).
-                  onOpenWorkspace={handleOpenTabGuarded}
+                  // A page's Open shows the dashboard: Settings steps aside.
+                  // (Opens from outside leave an open Settings as it is.)
+                  onOpenWorkspace={fromSettings(handleOpenTabGuarded)}
                   onOpenThemeEditor={(themeKey) => {
                     setIsAppSettingsOpen(false);
                     handleOpenThemeManager(themeKey);
                   }}
-                  onOpenBotsView={handleOpenDashboardBotsView}
-                  onOpenDashboardConfig={handleOpenDashboardConfig}
-                  onOpenBotInBotsView={handleOpenBotInBotsView}
+                  onOpenBotsView={fromSettings(handleOpenDashboardBotsView)}
+                  onOpenDashboardConfig={fromSettings(
+                    handleOpenDashboardConfig,
+                  )}
+                  onOpenBotInBotsView={fromSettings(handleOpenBotInBotsView)}
                   onOpenAppSettings={(section) => openAppSettings(section)}
                   onOpenPrivacySettings={() =>
                     openAppSettings("privacy-security")
@@ -3993,7 +4005,7 @@ const DashboardStageInner = ({
                 // installed Kitchen Sink shows up in the sidebar list
                 // alongside the open tab.
                 loadWorkspaces();
-                handleOpenTab(ws);
+                handleOpenTabGuarded(ws);
               }}
             />
           </>
@@ -4009,7 +4021,7 @@ const DashboardStageInner = ({
           currentWorkspaceId={shownId}
           menuItems={menuItems}
           onOpenPage={handleOpenPage}
-          onOpenWorkspace={handleOpenTab}
+          onOpenWorkspace={handleOpenTabGuarded}
           onCreateNewWorkspace={openDashLead}
           onCreateNewFolder={() =>
             handleOpenPage("dashboards", {
