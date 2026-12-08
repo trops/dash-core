@@ -122,7 +122,7 @@ test("lists the profiles and marks the active one", async () => {
 test("Delete is off for Default and for the active profile", async () => {
   mount();
   await screen.findByText("Home Assistant");
-  expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Delete profile" })).toBeDisabled();
 
   fireEvent.click(screen.getByText("Mac Mini"));
   await waitFor(() =>
@@ -131,7 +131,9 @@ test("Delete is off for Default and for the active profile", async () => {
       "p-mini",
     ),
   );
-  expect(screen.getByRole("button", { name: "Delete" })).not.toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Delete profile" }),
+  ).not.toBeDisabled();
 });
 
 test("ticks show what the profile holds and where else each item is", async () => {
@@ -218,7 +220,7 @@ test("with only Default, it explains profiles instead of listing ticks", async (
 
 test("New profile creates one and selects it", async () => {
   mount();
-  fireEvent.click(await screen.findByText("New profile"));
+  fireEvent.click(await screen.findByText("+ New profile"));
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Work" },
   });
@@ -231,6 +233,7 @@ test("New profile creates one and selects it", async () => {
 test("after a save, what was left out is one line in the notice, names under Show which", async () => {
   mount();
   fireEvent.click(await screen.findByText("Mac Mini"));
+  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
   fireEvent.click(await screen.findByText("Save to my account"));
   fireEvent.click(await screen.findByText("Stand-in save"));
   expect(
@@ -249,4 +252,36 @@ test("after a save, what was left out is one line in the notice, names under Sho
   expect(left).toHaveTextContent("• Clock_default — Not in the registry");
   fireEvent.click(screen.getByRole("button", { name: "Hide" }));
   expect(left).not.toHaveTextContent("@ai-built/pipeline");
+});
+
+// DASH-305: a list page — the profiles beside the picked one's flat
+// sections; Load from file / account as icon buttons, the rest under ⋯.
+test("the page: its list, the loads beside New, and the profile's sections", async () => {
+  mount();
+  window.mainApi.profiles.previewLoad = jest
+    .fn()
+    .mockResolvedValue({ canceled: true });
+  await screen.findByText("Home Assistant");
+  expect(screen.getByRole("list", { name: "Profiles" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Dashboards" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Load from file…" }));
+  await waitFor(() =>
+    expect(window.mainApi.profiles.previewLoad).toHaveBeenCalledWith(appId),
+  );
+  expect(
+    screen.getByRole("button", { name: "Load from my account…" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  for (const item of [
+    "Save to my account",
+    "Save to file…",
+    "Rename",
+    "Duplicate",
+  ]) {
+    expect(screen.getByText(item)).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByText("Rename"));
+  expect(screen.getByLabelText("Profile name")).toHaveValue("Default");
 });

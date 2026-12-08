@@ -1,0 +1,98 @@
+/**
+ * @jest-environment jsdom
+ *
+ * The App pages in the Settings window (DASH-305): each draws its own
+ * title (no second header), a page's Save / Discard sits in the window's
+ * footer beside Done, and leaving with unsaved changes asks first.
+ */
+import React from "react";
+import {
+  render,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { AppSettingsModal } from "./AppSettingsModal";
+import { AppContext } from "../../Context/App/AppContext";
+
+// The other App pages have their own tests.
+jest.mock("./sections/AccountSection", () => ({
+  AccountSection: () => <h1>Account</h1>,
+}));
+jest.mock("./sections/NotificationsSection", () => ({
+  NotificationsSection: () => null,
+}));
+jest.mock("./sections/McpServerSection", () => ({
+  McpServerSection: () => null,
+}));
+jest.mock("./sections/AiAssistantSection", () => ({
+  AiAssistantSection: () => null,
+}));
+jest.mock("./sections/PrivacySecuritySection", () => ({
+  PrivacySecuritySection: () => null,
+}));
+jest.mock("./sections/ProfilesSection", () => ({
+  ProfilesSection: () => null,
+}));
+
+beforeEach(() => {
+  window.mainApi = {
+    bots: {
+      getSettings: jest.fn().mockResolvedValue({ background: true }),
+      setSettings: jest.fn().mockResolvedValue({}),
+    },
+  };
+});
+afterEach(() => {
+  delete window.mainApi;
+});
+
+function open(setIsOpen = jest.fn()) {
+  render(
+    <AppContext.Provider
+      value={{ settings: {}, credentials: { appId: "a" }, debugMode: false }}
+    >
+      <AppSettingsModal isOpen setIsOpen={setIsOpen} initialSection="general" />
+    </AppContext.Provider>,
+  );
+  return setIsOpen;
+}
+
+test("General draws its own title, once", () => {
+  open();
+  expect(screen.getAllByRole("heading", { name: "General" })).toHaveLength(1);
+});
+
+test("General's Save / Discard are in the window's footer", async () => {
+  open();
+  const footer = await screen.findByTestId("settings-footer-actions");
+  await waitFor(() =>
+    expect(
+      within(footer).getByRole("button", { name: "Save" }),
+    ).toBeInTheDocument(),
+  );
+  expect(
+    within(footer).getByRole("button", { name: "Discard" }),
+  ).toBeDisabled();
+});
+
+test("leaving General with unsaved changes asks first", async () => {
+  const setIsOpen = open();
+  const sw = await screen.findByRole("switch", { name: "Start Dash at login" });
+  fireEvent.click(sw);
+  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  expect(await screen.findByTestId("confirmation-modal")).toHaveTextContent(
+    "Discard unsaved changes?",
+  );
+  fireEvent.click(
+    within(screen.getByTestId("confirmation-modal")).getByRole("button", {
+      name: "Discard",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Account" }),
+  ).toBeInTheDocument();
+  expect(setIsOpen).not.toHaveBeenCalledWith(false);
+});

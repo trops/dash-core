@@ -9,30 +9,29 @@ import {
   InputText,
   ProgressBar,
   RadioGroup,
-  SelectInput,
   StatusBadge,
-  SubHeading3,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
-import { BudgetField } from "../../Bots/BudgetField";
 import { useSpending } from "../../Bots/useSpending";
 import { money } from "../../Bots/spendingText";
 import { BotModelsList } from "./BotModelsList";
 import { useAiSettings } from "./useAiSettings";
-import { ModelPicker } from "../ModelPicker";
+import { JobRow, LimitField } from "./AiSettingsRows";
+import {
+  AppSettingsPage,
+  PageDrafts,
+  SettingRow,
+  SettingsSection,
+  useDraft,
+  useDraftPart,
+} from "../AppSettingsPage";
 import { NewModelNotice } from "../NewModelNotice";
 import { RetiredModelNotice } from "../RetiredModelNotice";
 import { FollowNewestModal } from "../FollowNewestModal";
-import {
-  choiceLabel,
-  choiceNow,
-  choiceText,
-  followNewestRows,
-} from "../modelChoices";
+import { choiceText, followNewestRows } from "../modelChoices";
 import {
   JOB_ROWS,
-  STYLE_OPTIONS,
   anyOnMostExpensive,
   cheaperDefaults,
   effectiveJobModel,
@@ -42,19 +41,43 @@ import {
   shortModel,
 } from "./aiSettingsText";
 
-const COST_SUFFIX = {
-  planner: " a step",
-  builder: " a step",
-  checker: " a check",
-};
-
 /**
  * Settings › AI: what Dash's AI runs on (your Claude subscription through
  * Claude Code, or an Anthropic API key), each job's default model and style,
  * spending limits, run limits, and every bot's model in one list (Bot
  * models). The main process applies it: electron/bots/aiDefaults.js.
+ *
+ * Flat sections (DASH-305). The default models, spending limits and run
+ * limits wait for the page's one Save; what it runs on asks first and the
+ * API key is saved with its own button, as before.
  */
-export const AiAssistantSection = () => {
+export const AiAssistantSection = () => (
+  <PageDrafts>
+    <AiBody />
+  </PageDrafts>
+);
+
+// A limit as typed: "" is none.
+const asText = (v) => (v == null ? "" : String(v));
+const asNumber = (text) => {
+  const t = String(text).trim();
+  return t === "" ? null : Number(t.replace(/^\$/, ""));
+};
+// What each limit field takes: a whole number, or an amount.
+const LIMIT_FIELDS = {
+  "limit:steps": { key: "steps", decimal: false },
+  "limit:createSteps": { key: "createSteps", decimal: false },
+  "limit:costPerRun": { key: "costPerRun", decimal: true },
+  "limit:minutes": { key: "minutes", decimal: false },
+  "limit:perBot": { key: "perBot", decimal: true },
+  "budget:global": { decimal: true },
+};
+const badLimit = (text, decimal) => {
+  const n = asNumber(text);
+  return n !== null && !(n > 0 && (decimal || Number.isInteger(n)));
+};
+
+const AiBody = () => {
   const appContext = useContext(AppContext) || {};
   const { muted, strong, hairline } = useConfigTokens();
   const { ai, models, bots, leads, team, save, saveBot, reload, modelList } =
@@ -90,24 +113,87 @@ export const AiAssistantSection = () => {
       .catch(() => setCliStatus({ available: false }));
   }, []);
 
+  const overall = summary && summary.overall;
+
+  // The values that wait for Save, as typed: each job's model and style,
+  // the limits and the monthly limit for all AI.
+  const saved = {};
+  if (ai) {
+    JOB_ROWS.forEach(({ job }) => {
+      const d = ai.defaults[job] || {};
+      saved[`model:${job}`] = d.model || "";
+      saved[`style:${job}`] = d.style || "";
+    });
+    Object.keys(LIMIT_FIELDS).forEach((k) => {
+      const f = LIMIT_FIELDS[k];
+      saved[k] = f.key
+        ? asText(ai.limits[f.key])
+        : asText(overall ? overall.budget : null);
+    });
+  }
+  const draft = useDraft(saved);
+  const dv = draft.value;
+  const invalid = Object.keys(LIMIT_FIELDS).some((k) =>
+    badLimit(dv[k], LIMIT_FIELDS[k].decimal),
+  );
+
+  useDraftPart("ai", {
+    dirty: draft.dirty,
+    invalid,
+    discard: draft.reset,
+    save: async () => {
+      const changes = draft.changes;
+      const defaults = {};
+      const limits = {};
+      Object.keys(changes).forEach((k) => {
+        const [kind, name] = k.split(":");
+        if (kind === "model" || kind === "style") {
+          defaults[name] = {
+            ...(defaults[name] || {}),
+            [kind]: changes[k] || null,
+          };
+        } else if (kind === "limit") {
+          limits[LIMIT_FIELDS[k].key] = asNumber(changes[k]);
+        }
+      });
+      const patch = {};
+      if (Object.keys(defaults).length) patch.defaults = defaults;
+      if (Object.keys(limits).length) patch.limits = limits;
+      if (Object.keys(patch).length) await save(patch);
+      if ("budget:global" in changes) {
+        await setBudget("global", null, asNumber(changes["budget:global"]));
+      }
+      draft.reset();
+    },
+  });
+
   if (view === "bots") {
     return (
-      <BotModelsList
-        ai={ai}
-        models={models}
-        bots={bots}
-        leads={leads}
-        team={team}
-        spending={summary}
-        saveBot={saveBot}
-        onChanged={reload}
-        onBack={() => setView("settings")}
-      />
+      <section
+        aria-label="Bot models"
+        className={`flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2 ${strong}`}
+      >
+        <BotModelsList
+          ai={ai}
+          models={models}
+          bots={bots}
+          leads={leads}
+          team={team}
+          spending={summary}
+          saveBot={saveBot}
+          onChanged={reload}
+          onBack={() => setView("settings")}
+        />
+      </section>
     );
   }
 
   if (!ai) {
-    return <span className={`text-sm ${muted}`}>Loading…</span>;
+    return (
+      <AppSettingsPage title="AI" testId="ai-page">
+        <span className={`text-sm ${muted}`}>Loading…</span>
+      </AppSettingsPage>
+    );
   }
 
   const onApi = ai.backend === "api";
@@ -164,7 +250,6 @@ export const AiAssistantSection = () => {
 
   const ownModelBots = bots.filter((b) => b.model);
   const defaultBotModel = effectiveJobModel("bots", ai, models);
-  const overall = summary && summary.overall;
   const usedPct =
     overall && overall.budget ? (overall.usd / overall.budget) * 100 : 0;
 
@@ -203,10 +288,19 @@ export const AiAssistantSection = () => {
     },
   ];
 
+  const limitHint = (k, hint) =>
+    badLimit(dv[k], LIMIT_FIELDS[k].decimal)
+      ? LIMIT_FIELDS[k].decimal
+        ? "Enter an amount, like 1 or 2.50."
+        : "Enter a whole number."
+      : hint;
+
   return (
-    <div className="flex flex-col gap-6" data-testid="ai-settings">
+    <AppSettingsPage title="AI" testId="ai-settings">
       {error ? (
-        <AlertBanner variant="error" size="compact" message={error} />
+        <div className="pb-3">
+          <AlertBanner variant="error" size="compact" message={error} />
+        </div>
       ) : null}
 
       <NewModelNotice
@@ -229,11 +323,11 @@ export const AiAssistantSection = () => {
         onMove={modelList.move}
       />
 
-      <section className="flex flex-col gap-3">
-        <SubHeading3 title="Run AI with" padding={false} />
-        <span className={`text-sm ${muted}`}>
-          Bots, dashboard leads and Create all use this.
-        </span>
+      <SettingsSection
+        title="Run AI with"
+        help="Bots, dashboard leads and Create all use this."
+        testId="ai-run-with"
+      >
         <RadioGroup
           name="ai-backend"
           value={ai.backend}
@@ -244,31 +338,31 @@ export const AiAssistantSection = () => {
           options={backendOptions}
         />
         <ApiKeyField anthropic={anthropic} appContext={appContext} />
-      </section>
+      </SettingsSection>
 
-      <section
-        className={`flex flex-col gap-2 rounded-lg border p-4 ${hairline}`}
-      >
-        <div className="flex flex-row items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <SubHeading3 title="Default models" padding={false} />
-          </div>
-          <span
-            className={`text-xs ${muted}`}
-            role="status"
-            data-testid="ai-model-list-status"
-          >
-            {modelList.checking
-              ? "Checking for new models…"
-              : listStatusText(modelList.status)}
+      <SettingsSection
+        title="Default models"
+        testId="ai-default-models"
+        action={
+          <span className="flex flex-row items-center gap-3">
+            <span
+              className={`text-xs ${muted}`}
+              role="status"
+              data-testid="ai-model-list-status"
+            >
+              {modelList.checking
+                ? "Checking for new models…"
+                : listStatusText(modelList.status)}
+            </span>
+            <Button3
+              title="Check now"
+              size="sm"
+              disabled={modelList.checking}
+              onClick={modelList.check}
+            />
           </span>
-          <Button3
-            title="Check now"
-            size="sm"
-            disabled={modelList.checking}
-            onClick={modelList.check}
-          />
-        </div>
+        }
+      >
         <span className={`text-sm ${muted}`}>
           Used by everything that doesn&apos;t pick its own.{" "}
           <span className={`font-semibold ${strong}`}>Latest</span> moves up by
@@ -287,53 +381,48 @@ export const AiAssistantSection = () => {
               newIds={(modelList.status && modelList.status.added) || []}
               botCount={bots.length}
               leadCount={leads.length}
-              onSave={(patch) =>
-                run(() => save({ defaults: { [row.job]: patch } }))
+              model={dv[`model:${row.job}`]}
+              style={dv[`style:${row.job}`]}
+              onChange={(kind, value) =>
+                draft.set(`${kind}:${row.job}`, value || "")
               }
             />
           ))}
         </div>
-      </section>
+      </SettingsSection>
 
-      <section
-        className={`flex flex-row items-center gap-3 rounded-lg border p-4 ${hairline}`}
-      >
-        <div className="flex flex-col gap-1 flex-1 min-w-0">
-          <SubHeading3 title="Bot models" padding={false} />
-          <span
-            className={`text-sm ${muted}`}
-            data-testid="ai-bot-models-summary"
-          >
-            {ownModelBots.length
-              ? `${bots.length - ownModelBots.length} of ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}). ${ownModelBots.length} ${ownModelBots.length === 1 ? "picks its" : "pick their"} own.`
-              : `All ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}).`}
-            {isMostExpensive(models, defaultBotModel)
-              ? " That's the most expensive model."
-              : ""}
-          </span>
-        </div>
-        <Button2
-          title={`Review all ${bots.length} bots`}
-          onClick={() => setView("bots")}
-        />
-      </section>
+      <SettingsSection title="Bot models" testId="ai-bot-models">
+        <SettingRow
+          label={
+            <span data-testid="ai-bot-models-summary">
+              {ownModelBots.length
+                ? `${bots.length - ownModelBots.length} of ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}). ${ownModelBots.length} ${ownModelBots.length === 1 ? "picks its" : "pick their"} own.`
+                : `All ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}).`}
+              {isMostExpensive(models, defaultBotModel)
+                ? " That's the most expensive model."
+                : ""}
+            </span>
+          }
+        >
+          <Button2
+            title={`Review all ${bots.length} bots`}
+            onClick={() => setView("bots")}
+          />
+        </SettingRow>
+      </SettingsSection>
 
-      <section
-        className={`flex flex-col gap-3 rounded-lg border p-4 ${hairline}`}
-        data-testid="ai-spending-limits"
+      <SettingsSection
+        title="Spending limits"
+        help="A month's limit, in dollars, for runs on your API key. When one is reached, what it covers stops until next month or until you raise it. Leave it empty for no limit."
+        testId="ai-spending-limits"
       >
-        <SubHeading3 title="Spending limits" padding={false} />
-        <span className={`text-sm ${muted}`}>
-          A month&apos;s limit, in dollars, for runs on your API key. When one
-          is reached, what it covers stops until next month or until you raise
-          it.
-        </span>
-        <div className="flex flex-col gap-1">
-          <BudgetField
+        <div className="flex flex-col gap-1" data-testid="ai-limit-total">
+          <LimitField
             label="All AI together (bots, leads and Create)"
-            budget={overall ? overall.budget : null}
-            onSave={(usd) => setBudget("global", null, usd)}
-            testId="ai-limit-total"
+            hint={limitHint("budget:global", "US dollars a month")}
+            value={dv["budget:global"]}
+            decimal
+            onChange={(t) => draft.set("budget:global", t)}
           />
           {overall && overall.budget ? (
             <div className="flex flex-col gap-1 max-w-md">
@@ -344,51 +433,54 @@ export const AiAssistantSection = () => {
             </div>
           ) : null}
         </div>
-        <BudgetField
-          label="Each bot without its own limit"
-          budget={ai.limits.perBot}
-          // BudgetField shows its own error when the save fails.
-          onSave={(usd) => save({ limits: { perBot: usd } })}
-          testId="ai-limit-per-bot"
-        />
-      </section>
+        <div data-testid="ai-limit-per-bot">
+          <LimitField
+            label="Each bot without its own limit"
+            hint={limitHint("limit:perBot", "US dollars a month")}
+            value={dv["limit:perBot"]}
+            decimal
+            onChange={(t) => draft.set("limit:perBot", t)}
+          />
+        </div>
+      </SettingsSection>
 
-      <section
-        className={`flex flex-col gap-3 rounded-lg border p-4 ${hairline}`}
-        data-testid="ai-run-limits"
+      <SettingsSection
+        title="Run limits"
+        help="Stops a single run that goes on too long, so a bot can't loop. The run ends with a note saying which limit it hit. A step is one tool use."
+        testId="ai-run-limits"
       >
-        <SubHeading3 title="Run limits" padding={false} />
-        <span className={`text-sm ${muted}`}>
-          Stops a single run that goes on too long, so a bot can&apos;t loop.
-          The run ends with a note saying which limit it hit. A step is one tool
-          use.
-        </span>
         <LimitField
           label="Steps per run · bots and leads"
-          hint="Most bots finish in 3–8"
-          value={ai.limits.steps}
-          onSave={(v) => run(() => save({ limits: { steps: v } }))}
+          hint={limitHint("limit:steps", "Most bots finish in 3–8")}
+          value={dv["limit:steps"]}
+          onChange={(t) => draft.set("limit:steps", t)}
         />
         <LimitField
           label="Steps per run · Create"
-          hint="Building a widget takes more"
-          value={ai.limits.createSteps}
-          onSave={(v) => run(() => save({ limits: { createSteps: v } }))}
+          hint={limitHint("limit:createSteps", "Building a widget takes more")}
+          value={dv["limit:createSteps"]}
+          onChange={(t) => draft.set("limit:createSteps", t)}
         />
         <LimitField
           label="Cost per run (US dollars, API key only)"
-          hint="Stops a run that passes this, whatever its steps"
-          value={ai.limits.costPerRun}
+          hint={limitHint(
+            "limit:costPerRun",
+            "Stops a run that passes this, whatever its steps",
+          )}
+          value={dv["limit:costPerRun"]}
           decimal
-          onSave={(v) => run(() => save({ limits: { costPerRun: v } }))}
+          onChange={(t) => draft.set("limit:costPerRun", t)}
         />
         <LimitField
           label="Time per run (minutes)"
-          hint="Also stops a run stuck waiting on a tool"
-          value={ai.limits.minutes}
-          onSave={(v) => run(() => save({ limits: { minutes: v } }))}
+          hint={limitHint(
+            "limit:minutes",
+            "Also stops a run stuck waiting on a tool",
+          )}
+          value={dv["limit:minutes"]}
+          onChange={(t) => draft.set("limit:minutes", t)}
         />
-      </section>
+      </SettingsSection>
 
       {followRows.length ? (
         <FollowNewestModal
@@ -469,7 +561,7 @@ export const AiAssistantSection = () => {
           </div>
         </ConfirmationModal>
       ) : null}
-    </div>
+    </AppSettingsPage>
   );
 };
 
@@ -480,116 +572,6 @@ function expensiveNote(ai, models) {
   ).find((id) => isMostExpensive(models, id));
   const cheap = (models.find((m) => m.tier === "fast") || {}).value;
   return `Some jobs run on ${shortModel(models, dear)} by default, the most expensive model: ${perRunText(models, dear)}${cheap ? `, against ${perRunText(models, cheap)} on ${shortModel(models, cheap)}` : ""}.`;
-}
-
-/** One job's default model and style, with its cost per run. */
-function JobRow({
-  row,
-  ai,
-  models,
-  onApi,
-  newIds,
-  botCount,
-  leadCount,
-  onSave,
-}) {
-  const { muted, strong, hairline } = useConfigTokens();
-  const d = ai.defaults[row.job] || {};
-  const model = effectiveJobModel(row.job, ai, models);
-  const sub =
-    row.job === "bots"
-      ? `${row.sub} · ${botCount} ${botCount === 1 ? "bot uses" : "bots use"} it`
-      : row.job === "leads"
-        ? `${leadCount} ${leadCount === 1 ? "lead" : "leads"} · ${row.sub.toLowerCase()}`
-        : row.sub;
-  return (
-    <div
-      role="listitem"
-      className={`flex flex-row flex-wrap items-center gap-3 py-2 border-t ${hairline}`}
-      data-testid={`ai-job-${row.job}`}
-    >
-      <div className="flex flex-col flex-1 min-w-0">
-        <span className={`text-sm font-medium ${strong}`}>{row.name}</span>
-        <span className={`text-xs ${muted}`}>{sub}</span>
-      </div>
-      {isMostExpensive(models, model) ? (
-        <StatusBadge state="warning" label="Most expensive" />
-      ) : null}
-      <div className="w-56">
-        <ModelPicker
-          ariaLabel={`${row.name} model`}
-          models={models}
-          value={d.model || ""}
-          newIds={newIds}
-          onChange={(v) => onSave({ model: v || null })}
-          first={
-            d.model
-              ? []
-              : [
-                  {
-                    value: "",
-                    label: `${choiceLabel(models, model)} (built in)`,
-                    description: choiceNow(models, model),
-                  },
-                ]
-          }
-        />
-      </div>
-      <div className="w-32">
-        <SelectInput
-          ariaLabel={`${row.name} style`}
-          value={d.style || ""}
-          onChange={(v) => onSave({ style: v || null })}
-          options={[
-            ...(d.style ? [] : [{ value: "", label: "Not set" }]),
-            ...STYLE_OPTIONS,
-          ]}
-        />
-      </div>
-      <span className={`w-28 text-right text-xs ${muted}`}>
-        {onApi
-          ? perRunText(models, model, COST_SUFFIX[row.job] || " a run")
-          : "Included in plan"}
-      </span>
-    </div>
-  );
-}
-
-/** A run limit: a number, saved with Set; empty means no limit. */
-function LimitField({ label, hint, value, decimal = false, onSave }) {
-  const { muted } = useConfigTokens();
-  const [text, setText] = useState(value == null ? "" : String(value));
-  useEffect(() => setText(value == null ? "" : String(value)), [value]);
-  const typed = text.trim();
-  const n = typed === "" ? null : Number(typed.replace(/^\$/, ""));
-  const invalid = typed !== "" && !(n > 0 && (decimal || Number.isInteger(n)));
-  const changed = n !== value && !(n === null && value == null);
-  return (
-    <div className="flex flex-row flex-wrap items-end gap-2">
-      <div className="w-64">
-        <InputText
-          label={label}
-          value={text}
-          onChange={(v) => setText(v)}
-          placeholder="No limit"
-          inputMode={decimal ? "decimal" : "numeric"}
-        />
-      </div>
-      <Button3
-        title="Set"
-        size="sm"
-        disabled={invalid || !changed}
-        onClick={() => onSave(n)}
-      />
-      <span className={`text-xs ${muted} pb-2`}>
-        {invalid
-          ? decimal
-            ? "Enter an amount, like 1 or 2.50."
-            : "Enter a whole number."
-          : hint}
-      </span>
-    </div>
-  );
 }
 
 /**

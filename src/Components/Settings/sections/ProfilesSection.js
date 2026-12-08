@@ -1,19 +1,20 @@
 import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
   AlertBanner,
+  Button,
   Button2,
   Button3,
-  Checkbox,
+  ButtonIcon3,
   ConfirmationModal,
   FontAwesomeIcon,
   InputText,
   ListRow,
-  SubHeading3,
   Tag3,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
-import { SectionLayout } from "../SectionLayout";
+import { ManageLayout, OverflowMenu } from "../../AppPages/ManageLayout";
+import { SettingsSection } from "../AppSettingsPage";
 import {
   SaveProfileModal,
   savedNoticeText,
@@ -26,6 +27,7 @@ import { AutoSaveSetting } from "./AutoSaveSetting";
 import { takeProfileIntent } from "./profileIntent";
 import { LoadProfileModal } from "./LoadProfileModal";
 import { LoadProfileV2Modal } from "./LoadProfileV2Modal";
+import { ContentsGroup, SEARCH_AFTER } from "./ProfileContentsGroup";
 
 // What a profile holds, in the order the detail pane shows it.
 const KINDS = [
@@ -35,101 +37,14 @@ const KINDS = [
   { kind: "themes", title: "Themes", noun: "theme" },
 ];
 
-// Groups longer than this get a search box.
-const SEARCH_AFTER = 8;
-
 const profilesApi = () => window.mainApi?.profiles;
 
 const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /**
- * One kind of item (dashboards, bots…) with a checkbox per item: ticked
- * means this profile holds it. Each row says which other profiles hold it.
- */
-const ContentsGroup = ({
-  title,
-  items,
-  onToggle,
-  onTickAll,
-  busyKey,
-  startOpen = true,
-}) => {
-  const { hairline, muted } = useConfigTokens();
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(startOpen);
-  const q = query.trim().toLowerCase();
-  const shown = q
-    ? items.filter((i) => (i.name || "").toLowerCase().includes(q))
-    : items;
-  const held = items.filter((i) => i.inProfile).length;
-  return (
-    <section
-      className={`flex flex-col gap-3 rounded-lg border p-4 ${hairline}`}
-      data-testid={`profile-group-${title.toLowerCase()}`}
-    >
-      <div className="flex flex-row items-center justify-between gap-4">
-        <div className="flex flex-row items-baseline gap-3 min-w-0">
-          <SubHeading3 title={title} padding={false} />
-          <span className={`text-sm whitespace-nowrap ${muted}`}>
-            {held} of {items.length}
-          </span>
-        </div>
-        <div className="flex flex-row gap-2 flex-shrink-0">
-          {open && items.length && held < items.length ? (
-            <Button3 title="Tick all" size="sm" onClick={onTickAll} />
-          ) : null}
-          {items.length ? (
-            <Button3
-              title={open ? "Hide" : "Show"}
-              size="sm"
-              ariaLabel={`${open ? "Hide" : "Show"} ${title.toLowerCase()}`}
-              onClick={() => setOpen(!open)}
-            />
-          ) : null}
-        </div>
-      </div>
-      {!open ? null : items.length > SEARCH_AFTER ? (
-        <InputText
-          value={query}
-          onChange={setQuery}
-          placeholder={`Search ${title.toLowerCase()}`}
-          ariaLabel={`Search ${title.toLowerCase()}`}
-        />
-      ) : null}
-      {items.length === 0 ? (
-        <span className={`text-sm ${muted}`}>None on this computer yet.</span>
-      ) : !open ? null : (
-        <div className="flex flex-col gap-2">
-          {shown.map((item) => (
-            <div
-              key={String(item.id)}
-              className="flex flex-row items-center gap-3 min-w-0"
-            >
-              <Checkbox
-                label={item.name}
-                checked={!!item.inProfile}
-                disabled={busyKey === String(item.id)}
-                onChange={(checked) => onToggle(item, checked)}
-              />
-              {item.alsoIn && item.alsoIn.length ? (
-                <span className={`text-sm truncate ${muted}`}>
-                  · also in {item.alsoIn.join(", ")}
-                </span>
-              ) : null}
-            </div>
-          ))}
-          {shown.length === 0 ? (
-            <span className={`text-sm ${muted}`}>No matches.</span>
-          ) : null}
-        </div>
-      )}
-    </section>
-  );
-};
-
-/**
  * Settings › Profiles (dash-profiles PRD, PR 3): the profiles on this
- * computer, which one is active, and what each holds. A profile is a list
+ * computer, which one is active, and what each holds. A list page on
+ * ManageLayout's columns, the profile's sections flat (DASH-305). A profile is a list
  * of dashboards, bots, folders and themes — an item can be in several.
  */
 export const ProfilesSection = ({ onReloadContents = null }) => {
@@ -416,23 +331,19 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
     await afterChange();
   }
 
-  const listContent = (
-    <div className="flex flex-col gap-2 p-3">
-      <Button2
-        title="New profile"
-        onClick={() => {
-          setSelectedId(null);
-          openNameForm("create");
-        }}
-        testId="profiles-new"
-      />
-      <Button3
-        title="Load from file…"
+  const headingAction = (
+    <div className="flex flex-row items-center gap-1.5">
+      <ButtonIcon3
+        icon="file-import"
+        ariaLabel="Load from file…"
+        tooltip="Load from file…"
         onClick={openFileToLoad}
         testId="profiles-load"
       />
-      <Button3
-        title="Load from my account…"
+      <ButtonIcon3
+        icon="cloud-arrow-down"
+        ariaLabel="Load from my account…"
+        tooltip="Load from my account…"
         onClick={() => {
           setError(null);
           setNotice(null);
@@ -440,68 +351,124 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
         }}
         testId="profiles-load-account"
       />
-      <nav aria-label="Profiles" className="flex flex-col gap-0.5">
-        {profiles.map((p) => {
-          const counts = p.items
-            ? `${plural(p.items.dashboards.length, "dashboard")} · ${plural(
-                p.items.bots.length,
-                "bot",
-              )}`
-            : null;
-          return (
-            <ListRow
-              key={p.id}
-              icon={<FontAwesomeIcon icon="user" className="h-3.5 w-3.5" />}
-              title={p.name}
-              meta={
-                p.id === activeId
-                  ? `Active${hasProfiles && counts ? ` · ${counts}` : ""}`
-                  : hasProfiles
-                    ? counts
-                    : null
-              }
-              selected={p.id === selectedId && !nameForm}
-              onClick={() => {
-                setNameForm(null);
-                setError(null);
-                setSelectedId(p.id);
-              }}
-              testId={`profile-row-${p.id}`}
-            />
-          );
-        })}
-      </nav>
+      <Button
+        title="+ New profile"
+        size="sm"
+        onClick={() => {
+          setSelectedId(null);
+          openNameForm("create");
+        }}
+        testId="profiles-new"
+      />
     </div>
   );
+
+  const list = profiles.map((p) => {
+    const counts = p.items
+      ? `${plural(p.items.dashboards.length, "dashboard")} · ${plural(
+          p.items.bots.length,
+          "bot",
+        )}`
+      : null;
+    return (
+      <ListRow
+        key={p.id}
+        size="sm"
+        icon={<FontAwesomeIcon icon="user" className="h-3.5 w-3.5" />}
+        title={p.name}
+        meta={
+          p.id === activeId
+            ? `Active${hasProfiles && counts ? ` · ${counts}` : ""}`
+            : hasProfiles
+              ? counts
+              : null
+        }
+        selected={p.id === selectedId && !nameForm}
+        onClick={() => {
+          setNameForm(null);
+          setError(null);
+          setSelectedId(p.id);
+        }}
+        testId={`profile-row-${p.id}`}
+      />
+    );
+  });
+
+  // The page's notices: an error, or what a save or load did.
+  const notices =
+    error || notice ? (
+      <div className="flex flex-col gap-2 pb-3">
+        {error ? (
+          <AlertBanner variant="error" size="compact" message={error} />
+        ) : null}
+        {notice ? (
+          <AlertBanner
+            variant="success"
+            size="compact"
+            message={notice}
+            onClose={() => setNotice(null)}
+          >
+            {leftOut && leftOut.notice === notice ? (
+              <div
+                className="flex flex-col gap-1"
+                data-testid="profile-left-out"
+              >
+                <div className="flex flex-row">
+                  <Button3
+                    title={showLeftOut ? "Hide" : "Show which"}
+                    size="sm"
+                    onClick={() => setShowLeftOut((v) => !v)}
+                  />
+                </div>
+                {showLeftOut
+                  ? leftOut.lines.map((line, i) => (
+                      <span key={i}>{`• ${line}`}</span>
+                    ))
+                  : null}
+              </div>
+            ) : null}
+          </AlertBanner>
+        ) : null}
+      </div>
+    ) : null;
 
   let detailContent = null;
   if (nameForm === "create") {
     detailContent = (
-      <div className="flex flex-col gap-4 p-6 overflow-y-auto">
-        <SubHeading3 title="New profile" padding={false} />
-        <span className={`text-sm ${muted} max-w-prose`}>
-          A profile is its own set of dashboards, bots, folders and themes. It
-          starts empty — choose what it holds after you create it, or use
-          Duplicate on an existing profile to start from a copy. Providers and
-          their keys are shared by every profile.
-        </span>
-        <InputText
-          label="Name"
-          value={nameDraft}
-          onChange={setNameDraft}
-          placeholder="e.g. Mac Mini"
-          autoFocus
-        />
-        <div className="flex flex-row gap-2">
-          <Button2 title="Create profile" onClick={submitName} />
-          <Button3 title="Cancel" onClick={() => setNameForm(null)} />
-        </div>
-      </div>
+      <>
+        <h1 className="text-xl font-semibold pb-4">New profile</h1>
+        <SettingsSection title="Details">
+          <span className={`text-sm ${muted} max-w-prose`}>
+            A profile is its own set of dashboards, bots, folders and themes. It
+            starts empty — choose what it holds after you create it, or use
+            Duplicate on an existing profile to start from a copy. Providers and
+            their keys are shared by every profile.
+          </span>
+          <div className="max-w-sm">
+            <InputText
+              label="Name"
+              value={nameDraft}
+              onChange={setNameDraft}
+              placeholder="e.g. Mac Mini"
+              autoFocus
+            />
+          </div>
+          <div className="flex flex-row gap-2">
+            <Button2 title="Create profile" onClick={submitName} />
+            <Button3 title="Cancel" onClick={() => setNameForm(null)} />
+          </div>
+        </SettingsSection>
+      </>
     );
   } else if (selected) {
+    const deleteWhy = isDefault
+      ? "The Default profile can't be deleted."
+      : isActive
+        ? "Switch to another profile before deleting this one."
+        : "Delete profile";
     detailContent = (
-      <div className="flex flex-col gap-4 p-6 overflow-y-auto min-h-0">
-        <div className="flex flex-row items-center justify-between gap-4 flex-wrap">
+      <>
+        <div className="flex flex-row items-start justify-between gap-4 pb-4">
           {nameForm === "rename" || nameForm === "duplicate" ? (
             <div className="flex flex-row items-end gap-2 flex-1 min-w-0">
               <InputText
@@ -522,7 +489,9 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
             // The name, then where it's saved on one line under it.
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex flex-row items-center gap-2 min-w-0">
-                <SubHeading3 title={selected.name} padding={false} />
+                <h1 className="text-xl font-semibold truncate">
+                  {selected.name}
+                </h1>
                 {isActive ? <Tag3 text="Active" /> : null}
               </div>
               {selected.account ? (
@@ -540,7 +509,7 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
             </div>
           )}
           {nameForm ? null : (
-            <div className="flex flex-row gap-2 flex-wrap">
+            <div className="flex flex-row items-center gap-1.5 flex-shrink-0">
               {!isActive ? (
                 <Button2
                   title="Switch to this profile"
@@ -548,70 +517,78 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
                   testId="profile-switch"
                 />
               ) : null}
-              <Button3
-                title="Save to my account"
-                onClick={() => {
-                  setNotice(null);
-                  setSaveTo("account");
-                  setSaveReplace(null);
-                  setSaving(selected);
-                }}
-                testId="profile-save-account"
+              <OverflowMenu
+                items={[
+                  {
+                    label: "Save to my account",
+                    icon: "cloud-arrow-up",
+                    onClick: () => {
+                      setNotice(null);
+                      setSaveTo("account");
+                      setSaveReplace(null);
+                      setSaving(selected);
+                    },
+                  },
+                  {
+                    label: "Save to file…",
+                    icon: "file-export",
+                    onClick: () => {
+                      setNotice(null);
+                      setSaveTo("file");
+                      setSaving(selected);
+                    },
+                  },
+                  {
+                    label: "Rename",
+                    icon: "pen",
+                    onClick: () => openNameForm("rename"),
+                  },
+                  {
+                    label: "Duplicate",
+                    icon: "copy",
+                    onClick: () => openNameForm("duplicate"),
+                  },
+                ]}
               />
-              <Button3
-                title="Save to file…"
-                onClick={() => {
-                  setNotice(null);
-                  setSaveTo("file");
-                  setSaving(selected);
-                }}
-                testId="profile-save-file"
-              />
-              <Button3 title="Rename" onClick={() => openNameForm("rename")} />
-              <Button3
-                title="Duplicate"
-                onClick={() => openNameForm("duplicate")}
-              />
-              <span
-                title={
-                  isDefault
-                    ? "The Default profile can't be deleted."
-                    : isActive
-                      ? "Switch to another profile before deleting this one."
-                      : undefined
+              <ButtonIcon3
+                icon="trash"
+                variant="outline"
+                ariaLabel="Delete profile"
+                tooltip={deleteWhy}
+                danger
+                disabled={isDefault || isActive}
+                onClick={() =>
+                  setConfirm({ type: "delete", profile: selected })
                 }
-              >
-                <Button3
-                  title="Delete"
-                  danger
-                  disabled={isDefault || isActive}
-                  onClick={() =>
-                    setConfirm({ type: "delete", profile: selected })
-                  }
-                  testId="profile-delete"
-                />
-              </span>
+                testId="profile-delete"
+              />
             </div>
           )}
         </div>
 
+        {notices}
+
         {selected.account && !nameForm ? (
-          <AutoSaveSetting
-            appId={appId}
-            profile={selected}
-            onChanged={() => loadProfiles()}
-          />
+          <SettingsSection title="Your account" testId="profile-auto-save">
+            <AutoSaveSetting
+              appId={appId}
+              profile={selected}
+              onChanged={() => loadProfiles()}
+            />
+          </SettingsSection>
         ) : null}
 
         {!hasProfiles ? (
-          <span className={`text-sm ${muted} max-w-prose`}>
-            Default holds everything on this computer. Create another profile —
-            for example, one for a computer that only runs your home dashboard —
-            and you can choose what each one holds.
-          </span>
+          <SettingsSection title="What it holds">
+            <span className={`text-sm ${muted} max-w-prose`}>
+              Default holds everything on this computer. Create another profile
+              — for example, one for a computer that only runs your home
+              dashboard — and you can choose what each one holds.
+            </span>
+          </SettingsSection>
         ) : contents ? (
           <>
-            <span className={`text-sm ${muted} max-w-prose`}>
+            <span className={`block text-sm pb-3 ${muted} max-w-prose`}>
               Ticked items are in {selected.name}. One dashboard or bot can be
               in several profiles; unticking takes it out of this one only.
             </span>
@@ -631,7 +608,14 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
             ))}
           </>
         ) : null}
-      </div>
+      </>
+    );
+  } else {
+    detailContent = (
+      <>
+        {notices}
+        <span className={`text-sm ${muted}`}>Select a profile.</span>
+      </>
     );
   }
 
@@ -641,40 +625,26 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
       : "";
 
   return (
-    <>
-      {error ? (
-        <AlertBanner variant="error" size="compact" message={error} />
-      ) : null}
-      {notice ? (
-        <AlertBanner
-          variant="success"
-          size="compact"
-          message={notice}
-          onClose={() => setNotice(null)}
-        >
-          {leftOut && leftOut.notice === notice ? (
-            <div className="flex flex-col gap-1" data-testid="profile-left-out">
-              <div className="flex flex-row">
-                <Button3
-                  title={showLeftOut ? "Hide" : "Show which"}
-                  size="sm"
-                  onClick={() => setShowLeftOut((v) => !v)}
-                />
-              </div>
-              {showLeftOut
-                ? leftOut.lines.map((line, i) => (
-                    <span key={i}>{`• ${line}`}</span>
-                  ))
-                : null}
-            </div>
-          ) : null}
-        </AlertBanner>
-      ) : null}
-      <SectionLayout
-        listContent={listContent}
-        detailContent={detailContent}
-        emptyDetailMessage="Select a profile"
-      />
+    <ManageLayout
+      layout="columns"
+      testId="profiles-page"
+      heading="Profiles"
+      headingAction={headingAction}
+      listLabel="Profiles"
+      list={list}
+      detailLabel="Profile"
+      detailTestId="profile-detail"
+      detail={
+        nameForm === "create" ? (
+          <>
+            {notices}
+            {detailContent}
+          </>
+        ) : (
+          detailContent
+        )
+      }
+    >
       {/* Inside the Settings modal: mount confirms only while open, or
           they open beneath it. */}
       {loadPreview ? (
@@ -807,6 +777,6 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
           onCancel={() => setConfirm(null)}
         />
       ) : null}
-    </>
+    </ManageLayout>
   );
 };

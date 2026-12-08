@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Button3, Checkbox, Switch, Tag } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
+import { SettingsSection, useDraft, useDraftPart } from "../AppSettingsPage";
 
 /**
  * Settings › MCP Server › Tools (DASH-37): every tool Dash's MCP server
- * offers, in groups, each with its own switch. A tool that's off isn't
+ * offers, in groups, each with its own switch — a flat section whose
+ * switches wait for the page's Save (DASH-305). A tool that's off isn't
  * offered to clients at all. Bots come first, with the bot tools' own
  * settings: the task passphrase before a bot is made or changed, and which
  * teams' bots MCP clients may see and change.
@@ -33,7 +35,7 @@ const firstSentence = (text) => {
 const countText = (list) =>
   `${list.filter((t) => t.on).length} of ${list.length} on`;
 
-const ToolRow = ({ tool, onToggle }) => {
+const ToolRow = ({ tool, on, onToggle }) => {
   const { muted, strong, hairline } = useConfigTokens();
   return (
     <div
@@ -49,8 +51,8 @@ const ToolRow = ({ tool, onToggle }) => {
         </span>
       </div>
       <Switch
-        checked={!!tool.on}
-        onChange={(on) => onToggle(tool.name, on)}
+        checked={!!on}
+        onChange={(next) => onToggle(tool.name, next)}
         ariaLabel={tool.name}
       />
     </div>
@@ -83,7 +85,6 @@ export const McpToolsSection = ({ workspaces = [] }) => {
   // They couldn't be read: said so, rather than leaving the switches out.
   const [botSettingsFailed, setBotSettingsFailed] = useState(false);
   const [open, setOpen] = useState({});
-  const [notice, setNotice] = useState(null);
 
   const load = useCallback(() => {
     const api = mcpApi();
@@ -112,39 +113,64 @@ export const McpToolsSection = ({ workspaces = [] }) => {
     load();
   }, [load]);
 
-  const toggleTool = async (name, on) => {
-    const api = mcpApi();
-    if (!api || !api.setToolOn) return;
-    setNotice(null);
-    // Shown at once; the main process's list then settles it.
-    setTools((list) =>
-      (list || []).map((t) => (t.name === name ? { ...t, on } : t)),
-    );
-    try {
-      const list = await api.setToolOn(name, on);
-      if (Array.isArray(list)) setTools(list);
-    } catch (_e) {
-      setNotice(`Couldn't turn ${name} ${on ? "on" : "off"}. Try again.`);
-      load();
-    }
-  };
+  // What's saved, flat: "tool:<name>", "asks", "team:<id>".
+  const saved = {};
+  (tools || []).forEach((t) => {
+    saved[`tool:${t.name}`] = !!t.on;
+  });
+  if (botSettings) {
+    saved.asks = !!botSettings.asksPassphrase;
+    const chosen = new Set((botSettings.teams || []).map(String));
+    workspaces.forEach((w) => {
+      saved[`team:${w.id}`] = chosen.has(String(w.id));
+    });
+  }
+  const draft = useDraft(saved);
+  const v = draft.value;
 
-  const changeBots = async (call) => {
-    setNotice(null);
-    try {
-      const s = await call();
-      if (s && typeof s === "object") setBotSettings(s);
-      else load();
-    } catch (_e) {
-      setNotice("Couldn't change that. Try again.");
-      load();
-    }
-  };
+  useDraftPart("mcp-tools", {
+    dirty: draft.dirty,
+    discard: draft.reset,
+    save: async () => {
+      const changes = draft.changes;
+      const api = mcpApi();
+      const bots = botsApi();
+      try {
+        for (const key of Object.keys(changes)) {
+          const on = changes[key];
+          if (key.startsWith("tool:")) {
+            const name = key.slice(5);
+            try {
+              const list = await api.setToolOn(name, on);
+              if (Array.isArray(list)) setTools(list);
+            } catch (_e) {
+              throw new Error(`Couldn't turn ${name} ${on ? "on" : "off"}.`);
+            }
+          } else if (key === "asks") {
+            const s = await bots.setAsksBotPassphrase(on);
+            if (s && typeof s === "object") setBotSettings(s);
+          } else if (key.startsWith("team:")) {
+            const w = workspaces.find((x) => `team:${x.id}` === key);
+            const s = await bots.setTakesMcpBots(w ? w.id : key.slice(5), on);
+            if (s && typeof s === "object") setBotSettings(s);
+          }
+        }
+        draft.reset();
+      } catch (err) {
+        // What did save is shown as saved; the rest stays to try again.
+        load();
+        throw new Error(
+          `${(err && err.message) || "Couldn't change that."} Try again.`,
+        );
+      }
+    },
+  });
 
   if (!tools) return null;
 
+  const withDraft = tools.map((t) => ({ ...t, on: v[`tool:${t.name}`] }));
   const groups = [];
-  for (const t of tools) {
+  for (const t of withDraft) {
     let g = groups.find((x) => x.id === t.group);
     if (!g) {
       g = { id: t.group, label: t.groupLabel || t.group, tools: [] };
@@ -153,36 +179,25 @@ export const McpToolsSection = ({ workspaces = [] }) => {
     g.tools.push(t);
   }
   const bots = botsApi();
-  const chosen = new Set(
-    ((botSettings && botSettings.teams) || []).map(String),
-  );
+  const toggleTool = (name, on) => draft.set(`tool:${name}`, on);
 
   return (
-    <section
-      aria-label="Tools"
-      className={`flex flex-col gap-3 rounded-xl border p-5 ${hairline}`}
-      data-testid="mcp-tools-section"
-    >
-      <div className="flex flex-row items-center justify-between gap-3">
-        <h4
-          className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
-        >
-          Tools
-        </h4>
+    <SettingsSection
+      title="Tools"
+      label="Tools"
+      testId="mcp-tools-section"
+      help="What MCP clients connected to Dash can do. A tool that's off isn't offered to them at all."
+      action={
         <span className={`text-xs ${muted}`} data-testid="mcp-tools-count">
-          {countText(tools)}
+          {countText(withDraft)}
         </span>
-      </div>
-      <p className={`text-sm leading-relaxed ${strong}`}>
-        What MCP clients connected to Dash can do. A tool that&apos;s off
-        isn&apos;t offered to them at all.
-      </p>
-
+      }
+    >
       {groups.map((g) =>
         g.id === "bots" ? (
           <div
             key={g.id}
-            className={`flex flex-col gap-1 border-t pt-3 ${hairline}`}
+            className="flex flex-col gap-1"
             data-testid="mcp-tools-group-bots"
           >
             <GroupHeader
@@ -194,7 +209,7 @@ export const McpToolsSection = ({ workspaces = [] }) => {
               Let an app outside Dash see your bots, and make or change them.
             </span>
             {g.tools.map((t) => (
-              <ToolRow key={t.name} tool={t} onToggle={toggleTool} />
+              <ToolRow key={t.name} tool={t} on={t.on} onToggle={toggleTool} />
             ))}
             {botSettings && bots ? (
               <>
@@ -212,10 +227,8 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                     </span>
                   </div>
                   <Switch
-                    checked={!!botSettings.asksPassphrase}
-                    onChange={(on) =>
-                      changeBots(() => bots.setAsksBotPassphrase(on))
-                    }
+                    checked={!!v.asks}
+                    onChange={(on) => draft.set("asks", on)}
                     ariaLabel="Ask me before an app creates or changes a bot"
                   />
                 </div>
@@ -235,10 +248,8 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                       <Checkbox
                         key={w.id}
                         label={w.name || "Untitled"}
-                        checked={chosen.has(String(w.id))}
-                        onChange={(on) =>
-                          changeBots(() => bots.setTakesMcpBots(w.id, on))
-                        }
+                        checked={!!v[`team:${w.id}`]}
+                        onChange={(on) => draft.set(`team:${w.id}`, on)}
                       />
                     ))
                   ) : (
@@ -273,19 +284,18 @@ export const McpToolsSection = ({ workspaces = [] }) => {
             </GroupHeader>
             {open[g.id]
               ? g.tools.map((t) => (
-                  <ToolRow key={t.name} tool={t} onToggle={toggleTool} />
+                  <ToolRow
+                    key={t.name}
+                    tool={t}
+                    on={t.on}
+                    onToggle={toggleTool}
+                  />
                 ))
               : null}
           </div>
         ),
       )}
-
-      {notice ? (
-        <span className={`text-xs ${muted}`} role="alert">
-          {notice}
-        </span>
-      ) : null}
-    </section>
+    </SettingsSection>
   );
 };
 

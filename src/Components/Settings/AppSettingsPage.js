@@ -1,0 +1,243 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Switch } from "@trops/dash-react";
+import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { DetailSection } from "../AppPages/ManageLayout";
+import { SettingsSaveBar } from "./SettingsSaveBar";
+import { useSettingsDirty } from "./settingsLeaveGuard";
+
+/**
+ * The App settings pages (General, Account, Notifications, MCP Server, AI,
+ * Privacy & Security, Profiles) on one flat pattern (DASH-305, the
+ * "Settings › General (App)" mockup): the page title, then flat sections
+ * with headings and a thin line between them. On/off settings are switch
+ * rows, paths and actions are rows with a button on the right, and a page
+ * that edits values has one Save / Discard in the Settings footer.
+ */
+
+/**
+ * AppSettingsPage — the page's title, then its sections, scrolling under
+ * the title. `drafts`: the page edits values, so it gets the one Save /
+ * Discard (see useDraftPart).
+ */
+export const AppSettingsPage = ({
+  title,
+  testId,
+  drafts = false,
+  children,
+}) => {
+  const { strong } = useConfigTokens();
+  const body = (
+    <section
+      aria-label={title}
+      data-testid={testId}
+      className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-7 pt-5 pb-2 ${strong}`}
+    >
+      <h1 className="text-xl font-semibold pb-4">{title}</h1>
+      {children}
+    </section>
+  );
+  return drafts ? <PageDrafts>{body}</PageDrafts> : body;
+};
+
+/** A flat section: a thin line above, its heading, then its rows. */
+export const SettingsSection = DetailSection;
+
+/**
+ * A row: the label and a one-line explanation on the left, the control
+ * (a switch, a button) on the right, a thin line under it.
+ */
+export const SettingRow = ({
+  label,
+  description = null,
+  extra = null,
+  testId,
+  children,
+}) => {
+  const { muted, hairline } = useConfigTokens();
+  return (
+    <div
+      className={`flex flex-row items-center gap-4 py-2 border-b last:border-b-0 ${hairline}`}
+      data-testid={testId}
+    >
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className="text-sm">{label}</span>
+        {description ? (
+          <span className={`text-sm ${muted}`}>{description}</span>
+        ) : null}
+        {extra}
+      </div>
+      {children ? <div className="flex-shrink-0">{children}</div> : null}
+    </div>
+  );
+};
+
+/** An on/off setting: SettingRow with a Switch named by its label. */
+export const SwitchRow = ({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+  testId,
+}) => (
+  <SettingRow label={label} description={description} testId={testId}>
+    <Switch
+      checked={!!checked}
+      onChange={onChange}
+      disabled={disabled}
+      ariaLabel={typeof label === "string" ? label : undefined}
+    />
+  </SettingRow>
+);
+
+// ── One Save / Discard for the page ────────────────────────────────────
+
+const DraftParts = createContext(null);
+
+/**
+ * The page's edits, from any of its parts: one Save / Discard in the
+ * Settings footer, and the unsaved guard (closing Settings or going to
+ * another page asks first). AppSettingsPage `drafts` wraps its page in
+ * it; a page on ManageLayout's columns wraps itself.
+ */
+export const PageDrafts = ({ children }) => {
+  // { [id]: { dirty, invalid } } — the parts' state; their save / discard
+  // are in refs (new functions every render).
+  const [marks, setMarks] = useState({});
+  const parts = useRef({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const ctx = useMemo(
+    () => ({
+      attach: (id, ref) => {
+        parts.current[id] = ref;
+      },
+      detach: (id) => {
+        delete parts.current[id];
+        setMarks((m) => {
+          if (!(id in m)) return m;
+          const next = { ...m };
+          delete next[id];
+          return next;
+        });
+      },
+      mark: (id, dirty, invalid, shown) =>
+        setMarks((m) =>
+          m[id] &&
+          m[id].dirty === dirty &&
+          m[id].invalid === invalid &&
+          m[id].shown === shown
+            ? m
+            : { ...m, [id]: { dirty, invalid, shown } },
+        ),
+    }),
+    [],
+  );
+
+  const dirtyIds = Object.keys(marks).filter((id) => marks[id].dirty);
+  const dirty = dirtyIds.length > 0;
+  const invalid = dirtyIds.some((id) => marks[id].invalid);
+  // Save / Discard only where something waits for them: a part on screen,
+  // or unsaved edits (DASH-305 review).
+  const showBar = dirty || Object.keys(marks).some((id) => marks[id].shown);
+  useSettingsDirty(dirty);
+
+  const save = useCallback(async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      for (const id of dirtyIds) {
+        const ref = parts.current[id];
+        if (ref && ref.current && ref.current.save) await ref.current.save();
+      }
+    } catch (err) {
+      setError((err && err.message) || "That didn't save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }, [dirtyIds]);
+
+  const discard = () => {
+    setError(null);
+    Object.values(parts.current).forEach((ref) => {
+      if (ref && ref.current && ref.current.discard) ref.current.discard();
+    });
+  };
+
+  return (
+    <DraftParts.Provider value={ctx}>
+      {children}
+      {showBar ? (
+        <SettingsSaveBar
+          note={
+            error ? (
+              <span role="alert" data-testid="settings-save-error">
+                {error}
+              </span>
+            ) : null
+          }
+          dirty={dirty}
+          saving={saving}
+          canSave={!invalid}
+          onSave={save}
+          onDiscard={discard}
+        />
+      ) : null}
+    </DraftParts.Provider>
+  );
+};
+
+/**
+ * A part of the page with edits waiting for the page's Save: `dirty`,
+ * `invalid` (Save stays off), `shown` (false: off screen, so the footer's
+ * Save / Discard show only while it has edits), `save()` (may throw: the
+ * footer says so) and `discard()`. Outside an AppSettingsPage with drafts it does nothing.
+ */
+export function useDraftPart(
+  id,
+  { dirty, invalid = false, shown = true, save, discard },
+) {
+  const ctx = useContext(DraftParts);
+  const ref = useRef(null);
+  ref.current = { save, discard };
+  useEffect(() => {
+    if (!ctx) return undefined;
+    ctx.attach(id, ref);
+    return () => ctx.detach(id);
+  }, [ctx, id]);
+  useEffect(() => {
+    if (ctx) ctx.mark(id, !!dirty, !!invalid, !!shown);
+  }, [ctx, id, dirty, invalid, shown]);
+}
+
+/**
+ * A draft of saved values: `value` is the saved values with the edits on
+ * top; `set(key, v)` edits one; `dirty` when an edit differs from what's
+ * saved; `reset()` drops the edits; `changes` the edited keys only.
+ */
+export function useDraft(saved) {
+  const [edits, setEdits] = useState({});
+  const base = saved || {};
+  const changes = {};
+  Object.keys(edits).forEach((k) => {
+    if (edits[k] !== base[k]) changes[k] = edits[k];
+  });
+  return {
+    value: { ...base, ...edits },
+    changes,
+    dirty: Object.keys(changes).length > 0,
+    set: (key, v) => setEdits((e) => ({ ...e, [key]: v })),
+    reset: () => setEdits({}),
+  };
+}
+
+export default AppSettingsPage;

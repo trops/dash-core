@@ -9,9 +9,11 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { setOnText } from "../../Bots/mcpTaskText";
+import { SettingsSection } from "../AppSettingsPage";
 
 /**
- * Settings › MCP Server › Task passphrase (bot-teams TEAM-016): the word or
+ * Settings › MCP Server › Task passphrase (bot-teams TEAM-016), a flat
+ * section (DASH-305): the word or
  * phrase an agent connected via MCP must give before a team starts a task.
  * Kept encrypted, so it can be shown; never in a reply or a log. Also: the
  * lock after 5 wrong tries ("Unlock now"), and which teams take tasks.
@@ -192,15 +194,8 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
   const notAsking = named(false);
 
   return (
-    <section
-      aria-label="Task passphrase"
-      className={`flex flex-col gap-3 rounded-xl border p-5 ${hairline}`}
-      data-testid="task-passphrase-section"
-    >
-      <h4 className={`text-xs font-semibold uppercase tracking-wider ${muted}`}>
-        Task passphrase
-      </h4>
-      <p className={`text-sm leading-relaxed ${strong}`}>
+    <SettingsSection title="Task passphrase" testId="task-passphrase-section">
+      <p className={`text-sm leading-relaxed ${muted}`}>
         Teams that ask for a passphrase start a task only after the app gives
         this phrase — useful when a person gives tasks by voice. It shows a
         person asked. It isn&apos;t secret from the app: once said, it&apos;s in
@@ -361,7 +356,7 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
         onConfirm={remove}
         onCancel={() => setConfirmRemove(false)}
       />
-    </section>
+    </SettingsSection>
   );
 };
 

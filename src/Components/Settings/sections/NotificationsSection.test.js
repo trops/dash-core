@@ -1,115 +1,177 @@
 /**
- * NotificationsSection — pins the master-detail layout.
- *
- * Bug it fixes: the original NotificationsSection rendered every
- * widget's notification toggles inline as a long flat scrollable
- * list, with multiple identical-looking section headers (one per
- * widget instance) when the user had several widgets from the same
- * package (e.g. three Slack widgets). With many providers the list
- * was unscannable.
- *
- * Fix uses the Settings master-detail pattern:
- *   - Left list: alphabetical, searchable; one row per widget
- *     instance plus a pinned "Global" entry with the master + DND
- *     toggles.
- *   - Right detail: shows ONLY the selected widget's notification
- *     toggles (or the Global panel when Global is selected).
- *
- * Static source-presence test: dash-core's existing test pattern
- * is static checks against the source file. Behavior verification
- * happens post-publish in dash-electron.
+ * Settings › Notifications (DASH-305): a list page — "All notifications"
+ * pinned, then every widget that sends notifications, searchable and
+ * filtered; the picked one's switches flat on the right; one Save.
  */
-const fs = require("fs");
-const path = require("path");
+import React from "react";
+import "@testing-library/jest-dom";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { NotificationsSection } from "./NotificationsSection";
+import { SettingsLeaveGuard } from "../settingsLeaveGuard";
 
-describe("NotificationsSection — master-detail layout", () => {
-  const sectionPath = path.join(__dirname, "NotificationsSection.js");
-  const source = fs.readFileSync(sectionPath, "utf8");
+jest.mock("../../../ComponentManager", () => ({
+  ComponentManager: {
+    resolve: (name) =>
+      ({
+        SlackInbox: {
+          displayName: "Slack Inbox",
+          package: "@trops/slack",
+          notifications: [
+            {
+              key: "mention",
+              displayName: "Mentions",
+              description: "When someone mentions you",
+              defaultEnabled: true,
+            },
+            {
+              key: "dm",
+              displayName: "Direct messages",
+              defaultEnabled: false,
+            },
+          ],
+        },
+        GmailList: {
+          displayName: "Gmail",
+          package: "@trops/google",
+          notifications: [
+            { key: "new", displayName: "New mail", defaultEnabled: true },
+          ],
+        },
+        Clock: { displayName: "Clock" },
+      })[name] || null,
+  },
+}));
 
-  test("uses SectionLayout (the master-detail container)", () => {
-    expect(source).toMatch(/import\s*\{[^}]*SectionLayout[^}]*\}\s*from/);
-    expect(source).toMatch(/<SectionLayout/);
+const workspaces = [
+  {
+    id: 1,
+    name: "Work",
+    layout: [
+      { component: "SlackInbox", uuid: "s1" },
+      { component: "Clock", uuid: "c1" },
+    ],
+  },
+  { id: 2, name: "Home", layout: [{ component: "GmailList", uuid: "g1" }] },
+];
+
+beforeEach(() => {
+  window.mainApi = {
+    notifications: {
+      getPreferences: jest.fn().mockResolvedValue({
+        globalEnabled: true,
+        doNotDisturb: false,
+        instances: { s1: { dm: true } },
+      }),
+      setGlobal: jest.fn().mockResolvedValue({}),
+      setPreferences: jest.fn().mockResolvedValue({}),
+    },
+  };
+});
+afterEach(() => {
+  delete window.mainApi;
+});
+
+const sw = (name) => screen.getByRole("switch", { name });
+
+function renderPage(setDirty = null) {
+  render(
+    <SettingsLeaveGuard.Provider value={{ setDirty }}>
+      <NotificationsSection workspaces={workspaces} />
+    </SettingsLeaveGuard.Provider>,
+  );
+}
+
+test("the list: All notifications, then the widgets that send them, A to Z", async () => {
+  renderPage();
+  const list = await screen.findByRole("list", { name: "Notifications" });
+  const rows = within(list)
+    .getAllByRole("button")
+    .map((b) => b.textContent);
+  expect(rows[0]).toMatch(/^All notifications/);
+  expect(rows[1]).toMatch(/^Gmail/);
+  expect(rows[2]).toMatch(/^Slack Inbox/);
+  expect(within(list).queryByText("Clock")).toBeNull();
+});
+
+test("All notifications: the master switch and Do Not Disturb, saved with Save", async () => {
+  const setDirty = jest.fn();
+  renderPage(setDirty);
+  await waitFor(() => expect(sw("Notifications enabled")).toBeChecked());
+  fireEvent.click(sw("Do Not Disturb"));
+  expect(window.mainApi.notifications.setGlobal).not.toHaveBeenCalled();
+  expect(setDirty).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(window.mainApi.notifications.setGlobal).toHaveBeenCalledWith({
+      doNotDisturb: true,
+    }),
+  );
+  await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(false));
+});
+
+test("a widget's switches: saved values, then its changes on Save", async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: /Slack Inbox/ }));
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Slack Inbox" }),
+  ).toBeInTheDocument();
+  expect(sw("Mentions")).toBeChecked();
+  expect(sw("Direct messages")).toBeChecked();
+  fireEvent.click(sw("Mentions"));
+  // Moving to another widget keeps the edit for Save.
+  fireEvent.click(screen.getByRole("button", { name: /Gmail/ }));
+  fireEvent.click(sw("New mail"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(window.mainApi.notifications.setPreferences).toHaveBeenCalledWith(
+      "s1",
+      { mention: false },
+    ),
+  );
+  expect(window.mainApi.notifications.setPreferences).toHaveBeenCalledWith(
+    "g1",
+    { new: false },
+  );
+});
+
+test("Discard drops the edits", async () => {
+  renderPage();
+  await waitFor(() => expect(sw("Notifications enabled")).toBeChecked());
+  fireEvent.click(sw("Notifications enabled"));
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  expect(sw("Notifications enabled")).toBeChecked();
+  expect(screen.getByText("No unsaved changes")).toBeInTheDocument();
+});
+
+test("search and the dashboard filter narrow the list; Clear resets them", async () => {
+  renderPage();
+  const list = await screen.findByRole("list", { name: "Notifications" });
+  fireEvent.change(screen.getByPlaceholderText("Search widgets"), {
+    target: { value: "slack" },
   });
-
-  test("imports SearchInput + Sidebar from @trops/dash-react", () => {
-    // The searchable-list imports the other Settings lists use.
-    expect(source).toMatch(
-      /import\s*\{[^}]*SearchInput[^}]*\}\s*from\s*["']@trops\/dash-react["']/,
-    );
-    expect(source).toMatch(
-      /import\s*\{[^}]*Sidebar[^}]*\}\s*from\s*["']@trops\/dash-react["']/,
-    );
+  expect(within(list).queryByRole("button", { name: /Gmail/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(
+    within(list).getByRole("button", { name: /Gmail/ }),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Dashboard"), {
+    target: { value: "Home" },
   });
+  expect(
+    within(list).queryByRole("button", { name: /Slack Inbox/ }),
+  ).toBeNull();
+  expect(screen.getByText("Widgets · 1 of 2")).toBeInTheDocument();
+});
 
-  test("renders Sidebar.Item for each row", () => {
-    expect(source).toMatch(/<Sidebar\.Item\b/);
-  });
-
-  test("sorts the list alphabetically", () => {
-    // Either an explicit .sort() call on the list array, or use of
-    // a localeCompare comparator — both are acceptable evidence
-    // the list is alphabetized rather than insertion-ordered.
-    const hasSort =
-      /\.sort\(\s*\(/.test(source) ||
-      /\.sort\(\)/.test(source) ||
-      /localeCompare/.test(source);
-    expect(hasSort).toBe(true);
-  });
-
-  test("tracks selection state for the master-detail switch", () => {
-    // Selected widget id / instance is held in state so the detail
-    // panel can render the matching widget's toggles. Look for a
-    // useState that names something like 'selected'.
-    expect(source).toMatch(
-      /const\s*\[\s*selected[A-Za-z]*\s*,\s*set[A-Za-z]+\s*\]\s*=\s*useState/,
-    );
-  });
-
-  test("preserves the global notification + DND wiring", () => {
-    // The rewrite must not drop the master notifications-enabled
-    // and do-not-disturb toggles — they're how the user
-    // temporarily silences everything. Wire-up should still call
-    // setGlobal with the same shape.
-    expect(source).toMatch(/notifications\?\.setGlobal/);
-    expect(source).toMatch(/globalEnabled/);
-    expect(source).toMatch(/doNotDisturb/);
-  });
-
-  // ── Filter dropdowns ────────────────────────────────────────────
-
-  test("holds filter state for Dashboard + Package", () => {
-    // Both filters need to be useState so the user can swap them
-    // independently. Match either single-letter or full names.
-    expect(source).toMatch(
-      /const\s*\[\s*filterDashboard\s*,\s*setFilterDashboard\s*\]\s*=\s*useState/,
-    );
-    expect(source).toMatch(
-      /const\s*\[\s*filterPackage\s*,\s*setFilterPackage\s*\]\s*=\s*useState/,
-    );
-  });
-
-  test("offers an 'All Dashboards' option (default)", () => {
-    expect(source).toMatch(/All Dashboards/);
-  });
-
-  test("offers an 'All Packages' option (default)", () => {
-    expect(source).toMatch(/All Packages/);
-  });
-
-  test("renders a Clear link when filters are active", () => {
-    // When any filter is set away from
-    // "all", a Clear link resets all of them.
-    expect(source).toMatch(/Clear/);
-    expect(source).toMatch(/hasActiveFilters|hasFilters/);
-  });
-
-  test("filter options are alphabetical", () => {
-    // Both option lists should be derived via .sort() so the
-    // dropdowns don't shuffle as the underlying workspaces /
-    // widgets array changes order.
-    const sortHits = (source.match(/\.sort\(/g) || []).length;
-    // We expect at least three sorts now: instances list,
-    // dashboard options, package options.
-    expect(sortHits).toBeGreaterThanOrEqual(3);
-  });
+test("no widgets with notifications: says so", async () => {
+  render(<NotificationsSection workspaces={[]} />);
+  expect(
+    await screen.findByText(/No widgets with notifications yet/),
+  ).toBeInTheDocument();
 });

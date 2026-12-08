@@ -1,4 +1,4 @@
-import React, { useState, useContext, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Button,
   ConfirmationModal,
@@ -6,10 +6,6 @@ import {
   Sidebar,
   StatusBadge,
   SubHeading,
-  SubHeading2,
-  ThemeContext,
-  getStylesForItem,
-  themeObjects,
 } from "@trops/dash-react";
 import { APP_PAGES } from "../Navigation/appPages";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -55,6 +51,19 @@ const GROUPS = [
   { label: "App", items: SECTIONS },
 ];
 const ALL = GROUPS.flatMap((g) => g.items);
+
+/**
+ * Whether a dialog is open over the Settings window: one that isn't the
+ * window itself (the one holding the Settings menu).
+ */
+export function dialogOverPage(
+  doc = typeof document !== "undefined" ? document : null,
+) {
+  if (!doc) return false;
+  return Array.from(
+    doc.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
+  ).some((d) => !d.querySelector('nav[aria-label="Settings sections"]'));
+}
 
 /**
  * AppSettingsModal — Settings (a dash-react SettingsModal): a menu of the
@@ -108,7 +117,6 @@ export const AppSettingsModal = ({
     if (pageDirty) setLeaveTo(to);
     else leave(to);
   };
-  const { currentTheme } = useContext(ThemeContext);
   const { hairline } = useConfigTokens();
 
   // Sync initialSection when modal opens with a different section, or is
@@ -122,17 +130,17 @@ export const AppSettingsModal = ({
   const activeDef =
     ALL.find((s) => s.key === activeSection && (!s.page || renderPage)) ||
     SECTIONS[0];
-  const panelStyles = getStylesForItem(themeObjects.PANEL, currentTheme, {
-    grow: false,
-  });
 
   return (
     <SettingsModal
       isOpen={isOpen}
-      setIsOpen={(open) => (open ? setIsOpen(true) : requestLeave("close"))}
-      // A page's own dialogs (confirm, pickers) open over it: a click in
-      // one mustn't close Settings.
-      closeOnOutsideClick={!activeDef.page}
+      // Escape or a click outside closes Settings through the unsaved
+      // guard — unless a page's own dialog (Grant manually, a confirm) is
+      // open over it: that click or Escape is the dialog's (DASH-295).
+      setIsOpen={(open) => {
+        if (open) setIsOpen(true);
+        else if (!dialogOverPage()) requestLeave("close");
+      }}
     >
       <SettingsModal.Title>
         <SubHeading title="Settings" padding={false} />
@@ -184,106 +192,54 @@ export const AppSettingsModal = ({
         </Sidebar.Content>
       </Sidebar>
 
-      {/* A Manage page has its own heading (and its New button). */}
-      {activeDef.page ? null : (
-        <SettingsModal.Header border={true} padding="px-4 py-3">
-          <SubHeading2 title={activeDef.label} padding={false} />
-        </SettingsModal.Header>
-      )}
-
       <SettingsModal.Body
         scrollable={false}
         padding="p-0"
         className="flex flex-col min-h-0"
       >
-        {activeDef.page ? (
-          <SettingsLeaveGuard.Provider value={guard}>
-            <SettingsFooterSlot.Provider value={footerSlot}>
-              {renderPage(activeDef.key)}
-            </SettingsFooterSlot.Provider>
-          </SettingsLeaveGuard.Provider>
-        ) : null}
-        {activeDef.key === "account" && (
-          <div
-            className={`flex-1 overflow-y-auto p-6 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <AccountSection
-              authStatus={authStatus}
-              authProfile={authProfile}
-              onSignIn={onSignIn}
-              onSignOut={onSignOut}
-              onProfileUpdated={onProfileUpdated}
-            />
-          </div>
-        )}
-        {activeDef.key === "general" && (
-          <div
-            className={`flex-1 overflow-y-auto p-6 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <GeneralSection onOpenSection={requestLeave} />
-          </div>
-        )}
-        {activeDef.key === "notifications" && (
-          <NotificationsSection workspaces={workspaces} />
-        )}
-        {activeDef.key === "mcp-server" && (
-          <div
-            className={`flex-1 overflow-y-auto p-6 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <McpServerSection workspaces={workspaces} />
-          </div>
-        )}
-        {activeDef.key === "ai-assistant" && (
-          <div
-            className={`flex-1 overflow-y-auto p-6 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <AiAssistantSection />
-          </div>
-        )}
-        {activeDef.key === "profiles" && (
-          <div
-            className={`flex-1 flex flex-col min-h-0 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <ProfilesSection onReloadContents={onReloadProfileContents} />
-          </div>
-        )}
-        {activeDef.key === "privacy-security" && (
-          <div
-            className={`flex-1 flex flex-col min-h-0 ${
-              panelStyles.textColor || "text-gray-200"
-            }`}
-          >
-            <PrivacySecuritySection workspaces={workspaces} />
-          </div>
-        )}
+        {/* Every page has its own heading; a page with edits puts its
+            Save / Discard in the footer and asks before it's left
+            (DASH-297, DASH-305). */}
+        <SettingsLeaveGuard.Provider value={guard}>
+          <SettingsFooterSlot.Provider value={footerSlot}>
+            {activeDef.page ? renderPage(activeDef.key) : null}
+            {activeDef.key === "account" && (
+              <AccountSection
+                authStatus={authStatus}
+                authProfile={authProfile}
+                onSignIn={onSignIn}
+                onSignOut={onSignOut}
+                onProfileUpdated={onProfileUpdated}
+              />
+            )}
+            {activeDef.key === "general" && <GeneralSection />}
+            {activeDef.key === "notifications" && (
+              <NotificationsSection workspaces={workspaces} />
+            )}
+            {activeDef.key === "mcp-server" && (
+              <McpServerSection workspaces={workspaces} />
+            )}
+            {activeDef.key === "ai-assistant" && <AiAssistantSection />}
+            {activeDef.key === "profiles" && (
+              <ProfilesSection onReloadContents={onReloadProfileContents} />
+            )}
+            {activeDef.key === "privacy-security" && (
+              <PrivacySecuritySection workspaces={workspaces} />
+            )}
+          </SettingsFooterSlot.Provider>
+        </SettingsLeaveGuard.Provider>
       </SettingsModal.Body>
 
       <SettingsModal.Footer
         // A page's note (empty: the slot hides) and its Save / Discard, then
         // a thin line and Done (DASH-298).
-        note={
-          activeDef.page ? (
-            <span ref={setNoteSlot} data-testid="settings-footer-note" />
-          ) : null
-        }
+        note={<span ref={setNoteSlot} data-testid="settings-footer-note" />}
       >
-        {activeDef.page ? (
-          <span
-            ref={setActionsSlot}
-            data-testid="settings-footer-actions"
-            className={`flex flex-row items-center gap-2 pr-3 border-r empty:hidden ${hairline}`}
-          />
-        ) : null}
+        <span
+          ref={setActionsSlot}
+          data-testid="settings-footer-actions"
+          className={`flex flex-row items-center gap-2 pr-3 border-r empty:hidden ${hairline}`}
+        />
         <Button title="Done" onClick={() => requestLeave("close")} />
       </SettingsModal.Footer>
       {/* Mounted only while asking, so it opens above Settings. */}

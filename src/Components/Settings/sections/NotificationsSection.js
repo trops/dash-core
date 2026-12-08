@@ -1,72 +1,80 @@
-import React, { useState, useEffect, useMemo, useContext } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
-  Switch,
-  SubHeading3,
-  SearchInput,
-  Sidebar,
+  Button3,
   FontAwesomeIcon,
+  ListRow,
+  SearchInput,
+  SelectInput,
 } from "@trops/dash-react";
-import { AppContext } from "../../../Context/App/AppContext";
 import { ComponentManager } from "../../../ComponentManager";
-import { SectionLayout } from "../SectionLayout";
+import { useConfigTokens } from "../../Dashboard/ConfigListRow";
+import { ListGroupLabel, ManageLayout } from "../../AppPages/ManageLayout";
+import {
+  PageDrafts,
+  SettingsSection,
+  SwitchRow,
+  useDraft,
+  useDraftPart,
+} from "../AppSettingsPage";
 
 /**
- * NotificationsSection
+ * Settings › Notifications (DASH-305): a list page — every placed widget
+ * that sends notifications, searchable and filtered by dashboard and
+ * package, with "All notifications" (the master switch and Do Not
+ * Disturb) pinned first. The picked one's switches are on the right, flat.
+ * Every switch waits for the page's one Save.
  *
- * Master-detail layout for notification preferences. Uses the
- * Settings list pattern (SectionLayout + Sidebar + SearchInput):
- *
- *   - Left list: a pinned "Global" entry (master enable + DND
- *     toggles), then an alphabetical, searchable list of every
- *     widget instance in the user's workspaces that declares
- *     notifications.
- *   - Right detail: when a widget instance is selected, shows its
- *     notification toggles. When "Global" is selected (or nothing
- *     is selected yet), shows the global controls.
- *
- * The data flow is unchanged from the previous flat-list version:
- *   `mainApi.notifications.getPreferences/setPreferences/setGlobal`
- *   own the persistence; this component is purely the UI.
+ * `mainApi.notifications.getPreferences/setPreferences/setGlobal` own the
+ * persistence; this is the UI.
  */
 
 const GLOBAL_KEY = "__global__";
+const sortByName = (a, b) =>
+  String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+// A widget's switch in the draft: "uuid\u0000type".
+const typeKey = (uuid, key) => `${uuid}\u0000${key}`;
 
-export const NotificationsSection = ({ workspaces = [] }) => {
-  const appContext = useContext(AppContext);
-  void appContext; // referenced for future use; not consumed here yet.
+export const NotificationsSection = ({ workspaces = [] }) => (
+  <PageDrafts>
+    <NotificationsBody workspaces={workspaces} />
+  </PageDrafts>
+);
 
-  const [globalEnabled, setGlobalEnabled] = useState(true);
-  const [doNotDisturb, setDoNotDisturb] = useState(false);
-  const [instances, setInstances] = useState({});
-  const [loading, setLoading] = useState(true);
+const NotificationsBody = ({ workspaces }) => {
+  const { muted, strong } = useConfigTokens();
+  const [saved, setSaved] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState(GLOBAL_KEY);
   const [filterDashboard, setFilterDashboard] = useState("all");
   const [filterPackage, setFilterPackage] = useState("all");
+  const api =
+    typeof window !== "undefined" ? window.mainApi?.notifications : null;
 
-  // Load preferences on mount
+  // Load preferences on mount.
   useEffect(() => {
-    if (!window.mainApi?.notifications?.getPreferences) {
-      setLoading(false);
+    if (!api?.getPreferences) {
+      setSaved({ globalEnabled: true, doNotDisturb: false, instances: {} });
       return;
     }
-    window.mainApi.notifications.getPreferences().then((prefs) => {
-      setGlobalEnabled(prefs.globalEnabled);
-      setDoNotDisturb(prefs.doNotDisturb);
-      setInstances(prefs.instances || {});
-      setLoading(false);
-    });
-  }, []);
+    Promise.resolve(api.getPreferences())
+      .then((prefs) =>
+        setSaved({
+          globalEnabled: prefs?.globalEnabled !== false,
+          doNotDisturb: !!prefs?.doNotDisturb,
+          instances: prefs?.instances || {},
+        }),
+      )
+      .catch(() =>
+        setSaved({ globalEnabled: true, doNotDisturb: false, instances: {} }),
+      );
+  }, [api]);
 
-  // Collect every widget instance with notifications, alphabetized
-  // by display title. Route through `ComponentManager.resolve` so a
-  // legacy layout referencing a bare component name still finds the
-  // registered scoped form.
+  // Every widget instance with notifications, alphabetized by title.
+  // ComponentManager.resolve finds the scoped form of a legacy bare name.
   const widgetInstances = useMemo(() => {
     const out = [];
     workspaces.forEach((ws) => {
-      const items = flattenLayout(ws.layout);
-      items.forEach((item) => {
+      flattenLayout(ws.layout).forEach((item) => {
         const config = ComponentManager.resolve(item.component, item);
         if (config?.notifications?.length > 0) {
           out.push({
@@ -81,33 +89,24 @@ export const NotificationsSection = ({ workspaces = [] }) => {
         }
       });
     });
-    return out.sort((a, b) =>
-      String(a.title).localeCompare(String(b.title), undefined, {
-        sensitivity: "base",
-      }),
-    );
+    return out.sort((a, b) => sortByName(a.title, b.title));
   }, [workspaces]);
 
-  // Derive dropdown option lists. Both sorted alphabetically so the
-  // dropdowns don't shuffle as the underlying list changes order.
-  const dashboardOptions = useMemo(() => {
-    const set = new Set();
-    widgetInstances.forEach((wi) => {
-      if (wi.workspaceName) set.add(wi.workspaceName);
-    });
-    return [...set].sort((a, b) =>
-      String(a).localeCompare(String(b), undefined, { sensitivity: "base" }),
-    );
-  }, [widgetInstances]);
-  const packageOptions = useMemo(() => {
-    const set = new Set();
-    widgetInstances.forEach((wi) => {
-      if (wi.package) set.add(wi.package);
-    });
-    return [...set].sort((a, b) =>
-      String(a).localeCompare(String(b), undefined, { sensitivity: "base" }),
-    );
-  }, [widgetInstances]);
+  // The filters' options, alphabetical so they don't shuffle.
+  const dashboardOptions = useMemo(
+    () =>
+      [
+        ...new Set(widgetInstances.map((w) => w.workspaceName).filter(Boolean)),
+      ].sort(sortByName),
+    [widgetInstances],
+  );
+  const packageOptions = useMemo(
+    () =>
+      [...new Set(widgetInstances.map((w) => w.package).filter(Boolean))].sort(
+        sortByName,
+      ),
+    [widgetInstances],
+  );
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
     filterDashboard !== "all" ||
@@ -118,7 +117,7 @@ export const NotificationsSection = ({ workspaces = [] }) => {
     setFilterPackage("all");
   };
 
-  // Filter by search + dashboard + package (composed AND).
+  // Search + dashboard + package, together.
   const filteredInstances = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return widgetInstances.filter((wi) => {
@@ -126,252 +125,225 @@ export const NotificationsSection = ({ workspaces = [] }) => {
         return false;
       if (filterPackage !== "all" && wi.package !== filterPackage) return false;
       if (!q) return true;
-      const hay = [wi.title, wi.package, wi.workspaceName, wi.componentName]
+      return [wi.title, wi.package, wi.workspaceName, wi.componentName]
         .filter(Boolean)
         .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+        .toLowerCase()
+        .includes(q);
     });
   }, [widgetInstances, searchQuery, filterDashboard, filterPackage]);
 
-  function handleGlobalToggle(value) {
-    setGlobalEnabled(value);
-    window.mainApi?.notifications?.setGlobal({ globalEnabled: value });
-  }
-
-  function handleDndToggle(value) {
-    setDoNotDisturb(value);
-    window.mainApi?.notifications?.setGlobal({ doNotDisturb: value });
-  }
-
-  function handleTypeToggle(widgetUuid, typeKey, value) {
-    const updated = {
-      ...instances,
-      [widgetUuid]: {
-        ...(instances[widgetUuid] || {}),
-        [typeKey]: value,
-      },
+  // What's saved, flat: the two global switches and each widget's types.
+  const savedFlat = useMemo(() => {
+    if (!saved) return {};
+    const flat = {
+      globalEnabled: saved.globalEnabled,
+      doNotDisturb: saved.doNotDisturb,
     };
-    setInstances(updated);
-    window.mainApi?.notifications?.setPreferences(widgetUuid, {
-      [typeKey]: value,
+    widgetInstances.forEach((wi) => {
+      wi.notifications.forEach((n) => {
+        const pref = saved.instances[wi.uuid];
+        flat[typeKey(wi.uuid, n.key)] =
+          pref && typeof pref[n.key] === "boolean"
+            ? pref[n.key]
+            : !!n.defaultEnabled;
+      });
     });
-  }
+    return flat;
+  }, [saved, widgetInstances]);
+  const draft = useDraft(savedFlat);
+  const v = draft.value;
 
-  function getTypeEnabled(widgetUuid, typeKey, defaultEnabled) {
-    const prefs = instances[widgetUuid];
-    if (prefs && typeof prefs[typeKey] === "boolean") {
-      return prefs[typeKey];
-    }
-    return defaultEnabled;
-  }
+  useDraftPart("notifications", {
+    dirty: draft.dirty,
+    discard: draft.reset,
+    save: async () => {
+      const changes = draft.changes;
+      const global = {};
+      const perWidget = {};
+      Object.keys(changes).forEach((k) => {
+        if (k === "globalEnabled" || k === "doNotDisturb") {
+          global[k] = changes[k];
+          return;
+        }
+        const [uuid, key] = k.split("\u0000");
+        perWidget[uuid] = { ...(perWidget[uuid] || {}), [key]: changes[k] };
+      });
+      if (Object.keys(global).length) await api?.setGlobal?.(global);
+      for (const uuid of Object.keys(perWidget)) {
+        await api?.setPreferences?.(uuid, perWidget[uuid]);
+      }
+      setSaved((prev) => {
+        const instances = { ...prev.instances };
+        Object.keys(perWidget).forEach((uuid) => {
+          instances[uuid] = { ...(instances[uuid] || {}), ...perWidget[uuid] };
+        });
+        return { ...prev, ...global, instances };
+      });
+      draft.reset();
+    },
+  });
 
-  if (loading) {
+  if (!saved) {
     return (
-      <div className="flex-1 p-6 opacity-50 text-sm">
-        Loading notification preferences...
+      <div className={`flex-1 px-7 pt-5 text-sm ${muted}`}>
+        Loading notification preferences…
       </div>
     );
   }
 
-  // ── Left list ──────────────────────────────────────────────────────
-  const listContent = (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-col gap-2 px-3 py-2 flex-shrink-0 border-b border-white/10">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search widgets..."
-          inputClassName="py-1.5 text-xs"
-        />
-        <div className="grid grid-cols-2 gap-1.5">
-          <select
-            value={filterDashboard}
-            onChange={(e) => setFilterDashboard(e.target.value)}
-            className="w-full px-2 py-1 text-xs bg-gray-800/50 border border-white/10 rounded text-gray-200 focus:outline-none"
-          >
-            <option value="all">All Dashboards</option>
-            {dashboardOptions.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterPackage}
-            onChange={(e) => setFilterPackage(e.target.value)}
-            className="w-full px-2 py-1 text-xs bg-gray-800/50 border border-white/10 rounded text-gray-200 focus:outline-none"
-          >
-            <option value="all">All Packages</option>
-            {packageOptions.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-center justify-between text-[10px] px-0.5">
-          <span className="opacity-50">
-            {hasActiveFilters
-              ? `${filteredInstances.length} of ${widgetInstances.length} widgets`
-              : `${widgetInstances.length} widget${
-                  widgetInstances.length === 1 ? "" : "s"
-                }`}
-          </span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="opacity-60 hover:opacity-100 transition-opacity text-gray-300 hover:bg-white/10 px-1.5 py-0.5 rounded"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      </div>
-      <Sidebar.Content>
-        <Sidebar.Item
-          icon={
-            <FontAwesomeIcon
-              icon={globalEnabled ? "bell" : "bell-slash"}
-              className="h-3.5 w-3.5"
-            />
+  const meta = (wi) =>
+    `${wi.package}${wi.workspaceName ? ` · ${wi.workspaceName}` : ""}`;
+
+  // ── List ──────────────────────────────────────────────────────────
+  const list = (
+    <>
+      <ListRow
+        size="sm"
+        icon={
+          <FontAwesomeIcon
+            icon={v.globalEnabled ? "bell" : "bell-slash"}
+            className="h-3.5 w-3.5"
+          />
+        }
+        title="All notifications"
+        meta="Master switch · Do Not Disturb"
+        selected={selectedKey === GLOBAL_KEY}
+        onClick={() => setSelectedKey(GLOBAL_KEY)}
+        testId="notifications-row-global"
+      />
+      <div className="flex-shrink-0 pt-2">
+        <ListGroupLabel
+          text={
+            hasActiveFilters
+              ? `Widgets · ${filteredInstances.length} of ${widgetInstances.length}`
+              : `Widgets · ${widgetInstances.length}`
           }
-          active={selectedKey === GLOBAL_KEY}
-          onClick={() => setSelectedKey(GLOBAL_KEY)}
-        >
-          <span className="flex flex-col">
-            <span className="font-medium">Global</span>
-            <span className="text-[10px] opacity-40">
-              Master switch + Do Not Disturb
-            </span>
-          </span>
-        </Sidebar.Item>
-        {filteredInstances.length === 0 && widgetInstances.length === 0 && (
-          <div className="px-3 py-2 text-xs opacity-50">
-            No widgets with notification support found. Add widgets that declare
-            notifications to see per-type controls here.
-          </div>
-        )}
-        {filteredInstances.length === 0 && widgetInstances.length > 0 && (
-          <div className="px-3 py-2 text-xs opacity-50">
-            No widgets match "{searchQuery}".
-          </div>
-        )}
-        {filteredInstances.map((wi) => {
-          const isActive = selectedKey === wi.uuid;
-          return (
-            <Sidebar.Item
-              key={wi.uuid}
-              icon={<FontAwesomeIcon icon="bell" className="h-3.5 w-3.5" />}
-              active={isActive}
-              onClick={() => setSelectedKey(wi.uuid)}
-              className={isActive ? "bg-white/10 opacity-100" : ""}
-            >
-              <span className="flex flex-col">
-                <span className="font-medium truncate">{wi.title}</span>
-                <span className="text-[10px] opacity-40 truncate">
-                  {wi.package}
-                  {wi.workspaceName ? ` · ${wi.workspaceName}` : ""}
-                </span>
-              </span>
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Content>
+        />
+      </div>
+      {widgetInstances.length === 0 ? (
+        <span className={`text-sm px-2 ${muted}`}>
+          No widgets with notifications yet. Widgets that send them show here.
+        </span>
+      ) : filteredInstances.length === 0 ? (
+        <span className={`text-sm px-2 ${muted}`}>No widgets match.</span>
+      ) : null}
+      {filteredInstances.map((wi) => (
+        <ListRow
+          key={wi.uuid}
+          size="sm"
+          icon={<FontAwesomeIcon icon="bell" className="h-3.5 w-3.5" />}
+          title={wi.title}
+          meta={meta(wi)}
+          selected={selectedKey === wi.uuid}
+          onClick={() => setSelectedKey(wi.uuid)}
+          testId={`notifications-row-${wi.uuid}`}
+        />
+      ))}
+    </>
+  );
+
+  const toolbar = (
+    <div className="flex flex-col gap-2">
+      <SearchInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="Search widgets"
+      />
+      <div className="flex flex-col gap-2">
+        <SelectInput
+          ariaLabel="Dashboard"
+          value={filterDashboard}
+          onChange={setFilterDashboard}
+          options={[
+            { value: "all", label: "All Dashboards" },
+            ...dashboardOptions.map((d) => ({ value: d, label: d })),
+          ]}
+        />
+        <SelectInput
+          ariaLabel="Package"
+          value={filterPackage}
+          onChange={setFilterPackage}
+          options={[
+            { value: "all", label: "All Packages" },
+            ...packageOptions.map((p) => ({ value: p, label: p })),
+          ]}
+        />
+      </div>
+      {hasActiveFilters ? (
+        <div className="flex flex-row">
+          <Button3 title="Clear" size="sm" onClick={clearFilters} />
+        </div>
+      ) : null}
     </div>
   );
 
-  // ── Right detail ───────────────────────────────────────────────────
-  let detailContent;
-  if (selectedKey === GLOBAL_KEY) {
-    detailContent = (
-      <div className="flex flex-col p-6 space-y-6">
-        <SubHeading3 title="Global" padding={false} />
-        <div className="flex flex-col space-y-3">
-          <div className="flex flex-row items-center justify-between py-2">
-            <div className="flex flex-col">
-              <span className="text-sm font-medium">Notifications Enabled</span>
-              <span className="text-xs opacity-50">
-                Master switch for all notifications
-              </span>
-            </div>
-            <Switch checked={globalEnabled} onChange={handleGlobalToggle} />
+  // ── Detail ────────────────────────────────────────────────────────
+  const wi =
+    selectedKey === GLOBAL_KEY
+      ? null
+      : widgetInstances.find((w) => w.uuid === selectedKey);
+  const detail =
+    selectedKey === GLOBAL_KEY || !wi ? (
+      <>
+        <h1 className={`text-xl font-semibold pb-4 ${strong}`}>
+          All notifications
+        </h1>
+        <SettingsSection title="Every widget">
+          <div className="flex flex-col">
+            <SwitchRow
+              label="Notifications enabled"
+              description="The master switch for all notifications."
+              checked={v.globalEnabled}
+              onChange={(on) => draft.set("globalEnabled", on)}
+            />
+            <SwitchRow
+              label="Do Not Disturb"
+              description="Silences every notification for now."
+              checked={v.doNotDisturb}
+              onChange={(on) => draft.set("doNotDisturb", on)}
+            />
           </div>
-          <div className="flex flex-row items-center justify-between py-2">
-            <div className="flex flex-col">
-              <span className="text-sm font-medium">Do Not Disturb</span>
-              <span className="text-xs opacity-50">
-                Temporarily silence all notifications
-              </span>
-            </div>
-            <Switch checked={doNotDisturb} onChange={handleDndToggle} />
-          </div>
+        </SettingsSection>
+      </>
+    ) : (
+      <>
+        <div className="flex flex-col gap-0.5 pb-4">
+          <h1 className={`text-xl font-semibold ${strong}`}>{wi.title}</h1>
+          <span className={`text-sm ${muted}`}>{meta(wi)}</span>
         </div>
-      </div>
-    );
-  } else {
-    const wi = widgetInstances.find((w) => w.uuid === selectedKey);
-    if (!wi) {
-      detailContent = (
-        <div className="flex-1 p-6 text-sm opacity-50">
-          Select a widget on the left to configure its notifications.
-        </div>
-      );
-    } else {
-      detailContent = (
-        <div className="flex flex-col p-6 space-y-4">
-          <div className="flex flex-col space-y-1">
-            <SubHeading3 title={wi.title} padding={false} />
-            <span className="text-xs opacity-50">
-              {wi.package}
-              {wi.workspaceName ? ` · ${wi.workspaceName}` : ""}
-            </span>
-          </div>
-          <div className="flex flex-col space-y-3">
-            {wi.notifications.map((notif) => (
-              <div
-                key={notif.key}
-                className="flex flex-row items-center justify-between py-1"
-              >
-                <div className="flex flex-col">
-                  <span className="text-sm">{notif.displayName}</span>
-                  {notif.description && (
-                    <span className="text-xs opacity-50">
-                      {notif.description}
-                    </span>
-                  )}
-                </div>
-                <Switch
-                  checked={getTypeEnabled(
-                    wi.uuid,
-                    notif.key,
-                    notif.defaultEnabled,
-                  )}
-                  onChange={(value) =>
-                    handleTypeToggle(wi.uuid, notif.key, value)
-                  }
-                />
-              </div>
+        <SettingsSection title="Notifications">
+          <div className="flex flex-col">
+            {wi.notifications.map((n) => (
+              <SwitchRow
+                key={n.key}
+                label={n.displayName}
+                description={n.description || null}
+                checked={v[typeKey(wi.uuid, n.key)]}
+                onChange={(on) => draft.set(typeKey(wi.uuid, n.key), on)}
+              />
             ))}
           </div>
-        </div>
-      );
-    }
-  }
+        </SettingsSection>
+      </>
+    );
 
   return (
-    <SectionLayout
-      listContent={listContent}
-      detailContent={detailContent}
-      emptyDetailMessage="Select a widget to configure notifications"
+    <ManageLayout
+      layout="columns"
+      testId="notifications-page"
+      heading="Notifications"
+      toolbar={toolbar}
+      listLabel="Notifications"
+      list={list}
+      detailLabel="Notification settings"
+      detailTestId="notifications-detail"
+      detail={detail}
     />
   );
 };
 
-/**
- * Recursively flatten a layout tree into a list of leaf items.
- */
+/** Every leaf item of a layout tree. */
 function flattenLayout(layout) {
   if (!layout) return [];
   const items = [];
@@ -381,9 +353,9 @@ function flattenLayout(layout) {
     if (layout.children) {
       layout.children.forEach((child) => items.push(...flattenLayout(child)));
     }
-    if (layout.component) {
-      items.push(layout);
-    }
+    if (layout.component) items.push(layout);
   }
   return items;
 }
+
+export default NotificationsSection;

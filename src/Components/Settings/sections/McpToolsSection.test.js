@@ -2,7 +2,8 @@
  * @jest-environment jsdom
  *
  * Settings › MCP Server › Tools (DASH-37): the counts, a tool's switch,
- * a group's Choose, and the bot tools' passphrase switch and teams.
+ * a group's Choose, and the bot tools' passphrase switch and teams. The
+ * switches wait for the page's Save (DASH-305).
  */
 
 import React from "react";
@@ -19,6 +20,16 @@ jest.mock("../../Dashboard/ConfigListRow", () => ({
 }));
 
 import { McpToolsSection } from "./McpToolsSection";
+import { PageDrafts } from "../AppSettingsPage";
+
+const renderTools = () =>
+  render(
+    <PageDrafts>
+      <McpToolsSection workspaces={workspaces} />
+    </PageDrafts>,
+  );
+const save = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 const TOOLS = [
   {
@@ -91,7 +102,7 @@ afterEach(() => {
 
 test("shows the counts and the bots group first", async () => {
   installApi();
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   expect(await screen.findByTestId("mcp-tools-count")).toHaveTextContent(
     "2 of 4 on",
   );
@@ -111,56 +122,75 @@ test("shows the counts and the bots group first", async () => {
   expect(screen.getByText("List the bots.")).toBeInTheDocument();
 });
 
-test("a tool's switch calls the API and the count follows", async () => {
+test("a tool's switch waits for Save; the count follows at once", async () => {
   const { mcp } = installApi();
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   fireEvent.click(await screen.findByRole("switch", { name: "list_bots" }));
-  expect(mcp.setToolOn).toHaveBeenCalledWith("list_bots", true);
-  await waitFor(() =>
-    expect(screen.getByTestId("mcp-tools-count-Bots")).toHaveTextContent(
-      "1 of 2 on",
-    ),
+  expect(mcp.setToolOn).not.toHaveBeenCalled();
+  expect(screen.getByTestId("mcp-tools-count-Bots")).toHaveTextContent(
+    "1 of 2 on",
   );
   expect(screen.getByTestId("mcp-tools-count")).toHaveTextContent("3 of 4 on");
+  save();
+  await waitFor(() =>
+    expect(mcp.setToolOn).toHaveBeenCalledWith("list_bots", true),
+  );
+  await waitFor(() =>
+    expect(screen.getByText("No unsaved changes")).toBeInTheDocument(),
+  );
+});
+
+test("Discard puts a tool's switch back", async () => {
+  installApi();
+  renderTools();
+  const sw = await screen.findByRole("switch", { name: "list_bots" });
+  fireEvent.click(sw);
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  expect(screen.getByRole("switch", { name: "list_bots" })).not.toBeChecked();
 });
 
 test("other groups open with Choose", async () => {
   const { mcp } = installApi();
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   await screen.findByTestId("mcp-tools-count");
   expect(screen.queryByRole("switch", { name: "get_dashboard" })).toBeNull();
   fireEvent.click(screen.getByText("Choose"));
   fireEvent.click(screen.getByRole("switch", { name: "get_dashboard" }));
-  expect(mcp.setToolOn).toHaveBeenCalledWith("get_dashboard", false);
+  save();
+  await waitFor(() =>
+    expect(mcp.setToolOn).toHaveBeenCalledWith("get_dashboard", false),
+  );
   expect(screen.getByText("Done")).toBeInTheDocument();
 });
 
-test("the passphrase switch and Which teams call the bots API", async () => {
+test("the passphrase switch and Which teams save with Save", async () => {
   const { bots } = installApi();
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   const ask = await screen.findByRole("switch", {
     name: "Ask me before an app creates or changes a bot",
   });
   expect(ask).toBeChecked();
   fireEvent.click(ask);
-  expect(bots.setAsksBotPassphrase).toHaveBeenCalledWith(false);
 
   const sales = screen.getByRole("checkbox", { name: "Sales" });
   const ops = screen.getByRole("checkbox", { name: "Ops" });
   expect(sales).toBeChecked();
   expect(ops).not.toBeChecked();
   fireEvent.click(ops);
-  expect(bots.setTakesMcpBots).toHaveBeenCalledWith(2, true);
+  expect(screen.getByRole("checkbox", { name: "Ops" })).toBeChecked();
+  save();
   await waitFor(() =>
-    expect(screen.getByRole("checkbox", { name: "Ops" })).toBeChecked(),
+    expect(bots.setTakesMcpBots).toHaveBeenCalledWith(2, true),
   );
+  expect(bots.setAsksBotPassphrase).toHaveBeenCalledWith(false);
 });
 
 test("a switch that fails says so", async () => {
   const { mcp } = installApi();
   mcp.setToolOn.mockRejectedValueOnce(new Error("nope"));
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   fireEvent.click(await screen.findByRole("switch", { name: "create_bot" }));
+  save();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Couldn't turn create_bot on. Try again.",
   );
@@ -169,7 +199,7 @@ test("a switch that fails says so", async () => {
 test("bot settings that can't be loaded say so", async () => {
   const { bots } = installApi();
   bots.getMcpBotSettings.mockRejectedValueOnce(new Error("nope"));
-  render(<McpToolsSection workspaces={workspaces} />);
+  renderTools();
   expect(
     await screen.findByTestId("mcp-bot-settings-failed"),
   ).toHaveTextContent("Couldn't load the passphrase and team settings");
