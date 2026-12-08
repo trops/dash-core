@@ -29,7 +29,11 @@ jest.mock("../../../ComponentManager", () => ({
               description: "When someone mentions you",
               defaultEnabled: true,
             },
-            { key: "dm", displayName: "Direct messages", defaultEnabled: false },
+            {
+              key: "dm",
+              displayName: "Direct messages",
+              defaultEnabled: false,
+            },
           ],
         },
         GmailList: {

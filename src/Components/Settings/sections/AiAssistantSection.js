@@ -29,10 +29,7 @@ import {
 import { NewModelNotice } from "../NewModelNotice";
 import { RetiredModelNotice } from "../RetiredModelNotice";
 import { FollowNewestModal } from "../FollowNewestModal";
-import {
-  choiceText,
-  followNewestRows,
-} from "../modelChoices";
+import { choiceText, followNewestRows } from "../modelChoices";
 import {
   JOB_ROWS,
   anyOnMostExpensive,

@@ -136,6 +136,8 @@ export const EnforcementSettings = () => {
     unknown: statusTokens.error?.text,
     error: statusTokens.error?.text,
   };
+  const testTone =
+    (lastTestResult && resultTone[lastTestResult.status]) || muted;
   const copy = pendingDisable ? DISABLE_COPY[pendingDisable] : null;
 
   return (
@@ -168,10 +170,7 @@ export const EnforcementSettings = () => {
             description="Sends a pretend tool call from @test/jit-probe to test-server, so you see the consent prompt as it appears for real. The server lookup after it fails; that's expected."
             extra={
               lastTestResult ? (
-                <span
-                  className={`text-sm ${resultTone[lastTestResult.status] || muted}`}
-                  role="status"
-                >
+                <span className={`text-sm ${testTone}`} role="status">
                   Last test ({lastTestResult.status}): {lastTestResult.message}
                 </span>
               ) : null

@@ -194,10 +194,7 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
   const notAsking = named(false);
 
   return (
-    <SettingsSection
-      title="Task passphrase"
-      testId="task-passphrase-section"
-    >
+    <SettingsSection title="Task passphrase" testId="task-passphrase-section">
       <p className={`text-sm leading-relaxed ${muted}`}>
         Teams that ask for a passphrase start a task only after the app gives
         this phrase — useful when a person gives tasks by voice. It shows a

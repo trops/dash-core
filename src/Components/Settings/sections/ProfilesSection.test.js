@@ -131,7 +131,9 @@ test("Delete is off for Default and for the active profile", async () => {
       "p-mini",
     ),
   );
-  expect(screen.getByRole("button", { name: "Delete profile" })).not.toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Delete profile" }),
+  ).not.toBeDisabled();
 });
 
 test("ticks show what the profile holds and where else each item is", async () => {
@@ -231,9 +233,7 @@ test("New profile creates one and selects it", async () => {
 test("after a save, what was left out is one line in the notice, names under Show which", async () => {
   mount();
   fireEvent.click(await screen.findByText("Mac Mini"));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "More actions" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
   fireEvent.click(await screen.findByText("Save to my account"));
   fireEvent.click(await screen.findByText("Stand-in save"));
   expect(

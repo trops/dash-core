@@ -28,7 +28,8 @@ const renderTools = () =>
       <McpToolsSection workspaces={workspaces} />
     </PageDrafts>,
   );
-const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const save = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 const TOOLS = [
   {
