@@ -53,6 +53,19 @@ const GROUPS = [
 const ALL = GROUPS.flatMap((g) => g.items);
 
 /**
+ * Whether a dialog is open over the Settings window: one that isn't the
+ * window itself (the one holding the Settings menu).
+ */
+export function dialogOverPage(
+  doc = typeof document !== "undefined" ? document : null,
+) {
+  if (!doc) return false;
+  return Array.from(
+    doc.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
+  ).some((d) => !d.querySelector('nav[aria-label="Settings sections"]'));
+}
+
+/**
  * AppSettingsModal — Settings (a dash-react SettingsModal): a menu of the
  * Manage pages and the app's settings, the one picked beside it.
  *
@@ -121,10 +134,13 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
-      setIsOpen={(open) => (open ? setIsOpen(true) : requestLeave("close"))}
-      // A page's own dialogs (confirm, pickers, Grant manually) open over
-      // it: a click in one mustn't close Settings.
-      closeOnOutsideClick={false}
+      // Escape or a click outside closes Settings through the unsaved
+      // guard — unless a page's own dialog (Grant manually, a confirm) is
+      // open over it: that click or Escape is the dialog's (DASH-295).
+      setIsOpen={(open) => {
+        if (open) setIsOpen(true);
+        else if (!dialogOverPage()) requestLeave("close");
+      }}
     >
       <SettingsModal.Title>
         <SubHeading title="Settings" padding={false} />

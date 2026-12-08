@@ -148,3 +148,45 @@ test("a package: its widgets, Revoke all asks, and Grant manually opens", async 
     await screen.findByText("Grant manually: trops.legacy.Legacy"),
   ).toBeInTheDocument();
 });
+
+test("unsaved switches outlive the view: picking another item asks first", async () => {
+  const setDirty = jest.fn();
+  renderPage(setDirty);
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  fireEvent.click(sw("Enforce widget MCP permissions"));
+  fireEvent.click(screen.getByRole("button", { name: "Disable enforcement" }));
+  expect(setDirty).toHaveBeenLastCalledWith(true);
+
+  // Cancel: stays on Settings with the edit.
+  fireEvent.click(screen.getByRole("button", { name: /Help/ }));
+  fireEvent.click(
+    within(screen.getByTestId("confirmation-modal")).getByRole("button", {
+      name: /Cancel/,
+    }),
+  );
+  expect(sw("Enforce widget MCP permissions")).not.toBeChecked();
+
+  // Discard: goes, and the edit is gone.
+  fireEvent.click(screen.getByRole("button", { name: /Help/ }));
+  fireEvent.click(
+    within(screen.getByTestId("confirmation-modal")).getByRole("button", {
+      name: "Discard",
+    }),
+  );
+  expect(
+    screen.getByRole("heading", {
+      level: 1,
+      name: "How widget MCP permissions work",
+    }),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(false));
+});
+
+test("a package view has no Save / Discard: its actions apply at once", async () => {
+  renderPage();
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /trops\/notes/ }));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(screen.queryByText("No unsaved changes")).toBeNull();
+});

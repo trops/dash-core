@@ -1,11 +1,15 @@
 import React, { useEffect, useState, useCallback, useContext } from "react";
-import { AlertBanner } from "@trops/dash-react";
+import { AlertBanner, ConfirmationModal } from "@trops/dash-react";
 import { GrantManuallyModal } from "./GrantManuallyModal";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { ManageLayout } from "../../AppPages/ManageLayout";
 import { PageDrafts } from "../AppSettingsPage";
-import { EnforcementSettings, HowItWorks } from "./PrivacySecurityPanels";
+import {
+  EnforcementSettings,
+  HowItWorks,
+  useEnforcementDraft,
+} from "./PrivacySecurityPanels";
 import { groupRowsByPackage } from "./groupRowsByPackage";
 import {
   PrivacySecurityList,
@@ -43,7 +47,13 @@ import { applyDomainItemRemoval } from "./applyDomainItemRemoval";
  */
 // `workspaces`: the user's dashboards, to name the dashboard a placed
 // widget's own grant belongs to.
-export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
+export const PrivacySecuritySection = ({ workspaces = [] } = {}) => (
+  <PageDrafts>
+    <PrivacySecurityBody workspaces={workspaces} />
+  </PageDrafts>
+);
+
+const PrivacySecurityBody = ({ workspaces }) => {
   const { providers } = useContext(AppContext) || {};
   const { muted } = useConfigTokens();
   const [rows, setRows] = useState([]);
@@ -59,6 +69,17 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
   // PrivacySecurityList); a string starting without "__" is a
   // packageId.
   const [selectedPackageKey, setSelectedPackageKey] = useState("__settings__");
+  // The security switches' edits: the page's, so they outlive the view.
+  const enforcement = useEnforcementDraft({
+    shown: selectedPackageKey === "__settings__",
+  });
+  // Another item picked over unsaved switches: asked first.
+  const [pendingSelect, setPendingSelect] = useState(null);
+  const selectItem = (key) => {
+    if (key === selectedPackageKey) return;
+    if (enforcement.dirty) setPendingSelect(key);
+    else setSelectedPackageKey(key);
+  };
 
   // The bots, so their grants show by name and apart (DASH-96).
   const [bots, setBots] = useState([]);
@@ -329,7 +350,7 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
           per-dashboard switch. A bot&apos;s is what it may use without asking,
           the same as on its page.
         </p>
-        <EnforcementSettings />
+        <EnforcementSettings draft={enforcement} />
       </>
     );
   } else if (isHelpSelected) {
@@ -365,56 +386,70 @@ export const PrivacySecuritySection = ({ workspaces = [] } = {}) => {
   }
 
   return (
-    <PageDrafts>
-      <ManageLayout
-        layout="columns"
-        testId="privacy-security-page"
-        heading="Privacy & Security"
-        toolbar={
-          <PrivacySecurityToolbar
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-          />
-        }
-        listLabel="Permissions"
-        list={
-          <PrivacySecurityList
-            packageGroups={packageGroups}
-            selectedPackageKey={selectedPackageKey}
-            onSelectPackage={setSelectedPackageKey}
-            searchQuery={searchQuery}
-            viewMode={viewMode}
-            botGrants={botGrants}
-          />
-        }
-        detailLabel="Permissions detail"
-        detailTestId="privacy-security-detail"
-        detail={
-          <>
-            {error ? (
-              <div className="pb-3">
-                <AlertBanner variant="error" size="compact" message={error} />
-              </div>
-            ) : null}
-            {detail}
-          </>
-        }
-      >
-        <GrantManuallyModal
-          isOpen={!!manualGrantWidgetId}
-          setIsOpen={(open) => {
-            if (!open) setManualGrantWidgetId(null);
-          }}
-          widgetId={manualGrantWidgetId}
-          knownServerNames={knownServerNames}
-          onGranted={() => {
-            setManualGrantWidgetId(null);
-            reload();
-          }}
+    <ManageLayout
+      layout="columns"
+      testId="privacy-security-page"
+      heading="Privacy & Security"
+      toolbar={
+        <PrivacySecurityToolbar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
         />
-      </ManageLayout>
-    </PageDrafts>
+      }
+      listLabel="Permissions"
+      list={
+        <PrivacySecurityList
+          packageGroups={packageGroups}
+          selectedPackageKey={selectedPackageKey}
+          onSelectPackage={selectItem}
+          searchQuery={searchQuery}
+          viewMode={viewMode}
+          botGrants={botGrants}
+        />
+      }
+      detailLabel="Permissions detail"
+      detailTestId="privacy-security-detail"
+      detail={
+        <>
+          {error ? (
+            <div className="pb-3">
+              <AlertBanner variant="error" size="compact" message={error} />
+            </div>
+          ) : null}
+          {detail}
+        </>
+      }
+    >
+      <GrantManuallyModal
+        isOpen={!!manualGrantWidgetId}
+        setIsOpen={(open) => {
+          if (!open) setManualGrantWidgetId(null);
+        }}
+        widgetId={manualGrantWidgetId}
+        knownServerNames={knownServerNames}
+        onGranted={() => {
+          setManualGrantWidgetId(null);
+          reload();
+        }}
+      />
+      {pendingSelect ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setPendingSelect(null)}
+          title="Discard unsaved changes?"
+          message="Your changes to the security switches haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={() => {
+            enforcement.reset();
+            setSelectedPackageKey(pendingSelect);
+            setPendingSelect(null);
+          }}
+          onCancel={() => setPendingSelect(null)}
+        />
+      ) : null}
+    </ManageLayout>
   );
 };

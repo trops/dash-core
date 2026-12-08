@@ -66,6 +66,26 @@ test("signed out: the page title and Sign In", () => {
   expect(screen.getByText("Not signed in")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
   expect(onSignIn).toHaveBeenCalled();
+  // Nothing waits for Save when signed out.
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(screen.queryByText("No unsaved changes")).toBeNull();
+});
+
+test("an open package's details: Hide closes them; with edits, only Save / Discard", async () => {
+  renderSignedIn();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+  expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Category" }), {
+    target: { value: "Tools" },
+  });
+  expect(screen.queryByRole("button", { name: "Hide Notes" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  await waitFor(() =>
+    expect(screen.queryByTestId("account-package-editor")).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Edit Notes" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide Notes" }));
+  expect(screen.queryByTestId("account-package-editor")).toBeNull();
 });
 
 test("signed in: Profile and Published packages, flat", async () => {

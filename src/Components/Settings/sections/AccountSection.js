@@ -353,12 +353,14 @@ const PackageItem = ({
               onClick={openAccessPage}
             />
           ) : null}
-          {isEditing ? null : (
+          {/* Edit opens the details; open and unchanged, Hide closes them.
+              With edits, the footer's Save / Discard are the way out. */}
+          {isEditing && dirty ? null : (
             <Button2
-              title="Edit"
-              ariaLabel={`Edit ${pkg.displayName || pkg.name}`}
-              disabled={!canEdit}
-              onClick={onEdit}
+              title={isEditing ? "Hide" : "Edit"}
+              ariaLabel={`${isEditing ? "Hide" : "Edit"} ${pkg.displayName || pkg.name}`}
+              disabled={!isEditing && !canEdit}
+              onClick={isEditing ? onClose : onEdit}
             />
           )}
         </div>
@@ -407,13 +409,6 @@ const PackageItem = ({
             ]}
           />
           <div className="flex flex-row gap-2">
-            <Button3
-              title="Close"
-              size="sm"
-              disabled={dirty}
-              tooltip={dirty ? "Save or Discard first" : undefined}
-              onClick={onClose}
-            />
             <Button3
               title="Delete package"
               size="sm"

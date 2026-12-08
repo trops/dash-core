@@ -130,11 +130,14 @@ export const PageDrafts = ({ children }) => {
           return next;
         });
       },
-      mark: (id, dirty, invalid) =>
+      mark: (id, dirty, invalid, shown) =>
         setMarks((m) =>
-          m[id] && m[id].dirty === dirty && m[id].invalid === invalid
+          m[id] &&
+          m[id].dirty === dirty &&
+          m[id].invalid === invalid &&
+          m[id].shown === shown
             ? m
-            : { ...m, [id]: { dirty, invalid } },
+            : { ...m, [id]: { dirty, invalid, shown } },
         ),
     }),
     [],
@@ -143,6 +146,9 @@ export const PageDrafts = ({ children }) => {
   const dirtyIds = Object.keys(marks).filter((id) => marks[id].dirty);
   const dirty = dirtyIds.length > 0;
   const invalid = dirtyIds.some((id) => marks[id].invalid);
+  // Save / Discard only where something waits for them: a part on screen,
+  // or unsaved edits (DASH-305 review).
+  const showBar = dirty || Object.keys(marks).some((id) => marks[id].shown);
   useSettingsDirty(dirty);
 
   const save = useCallback(async () => {
@@ -170,30 +176,36 @@ export const PageDrafts = ({ children }) => {
   return (
     <DraftParts.Provider value={ctx}>
       {children}
-      <SettingsSaveBar
-        note={
-          error ? (
-            <span role="alert" data-testid="settings-save-error">
-              {error}
-            </span>
-          ) : null
-        }
-        dirty={dirty}
-        saving={saving}
-        canSave={!invalid}
-        onSave={save}
-        onDiscard={discard}
-      />
+      {showBar ? (
+        <SettingsSaveBar
+          note={
+            error ? (
+              <span role="alert" data-testid="settings-save-error">
+                {error}
+              </span>
+            ) : null
+          }
+          dirty={dirty}
+          saving={saving}
+          canSave={!invalid}
+          onSave={save}
+          onDiscard={discard}
+        />
+      ) : null}
     </DraftParts.Provider>
   );
 };
 
 /**
  * A part of the page with edits waiting for the page's Save: `dirty`,
- * `invalid` (Save stays off), `save()` (may throw: the footer says so) and
- * `discard()`. Outside an AppSettingsPage with drafts it does nothing.
+ * `invalid` (Save stays off), `shown` (false: off screen, so the footer's
+ * Save / Discard show only while it has edits), `save()` (may throw: the
+ * footer says so) and `discard()`. Outside an AppSettingsPage with drafts it does nothing.
  */
-export function useDraftPart(id, { dirty, invalid = false, save, discard }) {
+export function useDraftPart(
+  id,
+  { dirty, invalid = false, shown = true, save, discard },
+) {
   const ctx = useContext(DraftParts);
   const ref = useRef(null);
   ref.current = { save, discard };
@@ -203,8 +215,8 @@ export function useDraftPart(id, { dirty, invalid = false, save, discard }) {
     return () => ctx.detach(id);
   }, [ctx, id]);
   useEffect(() => {
-    if (ctx) ctx.mark(id, !!dirty, !!invalid);
-  }, [ctx, id, dirty, invalid]);
+    if (ctx) ctx.mark(id, !!dirty, !!invalid, !!shown);
+  }, [ctx, id, dirty, invalid, shown]);
 }
 
 /**

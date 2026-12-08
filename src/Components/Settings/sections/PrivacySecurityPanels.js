@@ -38,14 +38,14 @@ const DISABLE_COPY = {
 };
 
 /**
- * The two security flags that gate the rest of this stack, saved with the
- * page's Save (settings.json is re-read on every gate call, so a saved
- * change applies to new tool calls at once). Turning one off asks first.
+ * The two security flags that gate the rest of this stack, as a draft for
+ * the page's Save (settings.json is re-read on every gate call, so a saved
+ * change applies to new tool calls at once). Held by the page, not the
+ * Settings view, so an edit outlives picking another item (DASH-305).
+ * `shown`: the Settings view is the one on screen (the footer's Save shows).
  */
-export const EnforcementSettings = () => {
+export function useEnforcementDraft({ shown = true } = {}) {
   const appContext = useContext(AppContext) || {};
-  const { muted } = useConfigTokens();
-  const statusTokens = useStatusTokens();
   const settings = appContext.settings || {};
   const security = settings.security || {};
   // On unless explicitly false, as electron/utils/securityFlags.js reads it.
@@ -53,13 +53,9 @@ export const EnforcementSettings = () => {
     enforce: security.enforceWidgetMcpPermissions !== false,
     jit: security.enableJitConsent !== false,
   });
-  const { enforce, jit } = draft.value;
-  // "enforce" | "jit" while asking before turning it off.
-  const [pendingDisable, setPendingDisable] = useState(null);
-  const [lastTestResult, setLastTestResult] = useState(null);
-
   useDraftPart("privacy-enforcement", {
     dirty: draft.dirty,
+    shown,
     discard: draft.reset,
     save: async () => {
       if (!appContext.changeSettings) return;
@@ -74,6 +70,20 @@ export const EnforcementSettings = () => {
       draft.reset();
     },
   });
+  return draft;
+}
+
+/**
+ * The security switches, on the page's draft (useEnforcementDraft). Turning
+ * one off asks first.
+ */
+export const EnforcementSettings = ({ draft }) => {
+  const { muted } = useConfigTokens();
+  const statusTokens = useStatusTokens();
+  const { enforce, jit } = draft.value;
+  // "enforce" | "jit" while asking before turning it off.
+  const [pendingDisable, setPendingDisable] = useState(null);
+  const [lastTestResult, setLastTestResult] = useState(null);
 
   // The test's result goes after 30 seconds.
   useEffect(() => {
