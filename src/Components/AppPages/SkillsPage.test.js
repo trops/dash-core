@@ -1,25 +1,26 @@
 /**
- * SkillsPage — Settings › Skills (bot-skills PRD, DASH-269): the list, a
- * skill's detail, making one, giving it to a team, deleting, and Try it.
+ * SkillsPage — Settings › Skills on the list + flat detail layout (DASH-299;
+ * before it bot-skills DASH-269): the grouped list, a skill edited in place
+ * and saved by one Save / Discard, the unsaved-changes guard, problems,
+ * built-in read-only, New skill ▾, teams and bots in Used by, and delete.
  */
 import React from "react";
 import "@testing-library/jest-dom";
 import {
-  act,
   render,
   screen,
   fireEvent,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { ThemeContext } from "@trops/dash-react";
 import { SkillsPage } from "./SkillsPage";
+import { SettingsLeaveGuard } from "../Settings/settingsLeaveGuard";
 import {
   filterSkills,
-  loadsText,
-  skillSubtitle,
+  groupSkills,
+  skillRowTag,
   toSkillName,
-  tryItDefinition,
-  usedByText,
 } from "./skillsSummary";
 
 const BUILTIN = {
@@ -31,10 +32,9 @@ const BUILTIN = {
   readOnly: true,
   problems: [],
   ignored: [],
-  usedBy: [{ id: "b1", name: "Coder", workspaceId: "ws1", via: "bot" }],
-  teams: [],
+  usedBy: [{ id: "b1", name: "Coder", workspaceId: "ws1", via: "team" }],
+  teams: [{ workspaceId: "ws1", name: "Code Factory" }],
   loads30d: 3,
-  hash: "abc123abc123",
 };
 const MINE = {
   name: "repo-map",
@@ -44,25 +44,43 @@ const MINE = {
   source: "yours",
   readOnly: false,
   problems: [],
-  ignored: [],
-  usedBy: [],
+  ignored: ["allowed-tools"],
+  usedBy: [{ id: "b2", name: "Builder", workspaceId: "ws1", via: "bot" }],
   teams: [],
   loads30d: 0,
 };
 const BROKEN = {
-  name: "broken",
+  name: "jira-ticket-work",
+  description: "",
+  body: "Read the ticket first.",
   source: "yours",
   problems: ["It needs a description."],
   usedBy: [],
   teams: [],
 };
 
-function setup({ skills = [BUILTIN, MINE, BROKEN], props = {} } = {}) {
+function setup({
+  skills = [BUILTIN, MINE, BROKEN],
+  props = {},
+  suggestions = { open: [], added: [] },
+  setDirty = null,
+} = {}) {
   let list = skills.map((s) => ({ ...s }));
   const api = {
     list: jest.fn(async () => list),
     save: jest.fn(async (s) => {
-      const made = { ...MINE, ...s, source: "yours", usedBy: [], teams: [] };
+      if (!s.description) return { problems: ["It needs a description."] };
+      const old = list.find((x) => x.name === s.name) || {};
+      const made = {
+        ...MINE,
+        ignored: [],
+        usedBy: [],
+        teams: [],
+        ...old,
+        ...s,
+        source: "yours",
+        problems: [],
+      };
       list = [...list.filter((x) => x.name !== s.name), made];
       return { skill: made };
     }),
@@ -72,138 +90,296 @@ function setup({ skills = [BUILTIN, MINE, BROKEN], props = {} } = {}) {
     }),
     setTeamSkills: jest.fn(async () => ({ skills: [] })),
     importFolder: jest.fn(),
+    suggestions: jest.fn(async () => suggestions),
+    actOnSuggestion: jest.fn(async () => ({})),
+    findShared: jest.fn(async () => []),
     onChanged: jest.fn(() => () => {}),
   };
   const bots = {
     list: jest.fn(async () => [
-      { id: "b1", name: "Coder", skills: ["git-pr-workflow"] },
-      { id: "lead", name: "Lead", role: "lead" },
+      { id: "b1", name: "Coder", workspaceId: "ws1", skills: [] },
+      {
+        id: "b2",
+        name: "Builder",
+        workspaceId: "ws1",
+        skills: ["repo-map", "other"],
+      },
     ]),
-    test: jest.fn(async () => ({
-      status: "completed",
-      answer: "Here's how.",
-      toolCalls: [{ tool: "use_skill", skill: "repo-map", ok: true }],
-    })),
+    save: jest.fn(async () => ({ success: true })),
+    onListChanged: jest.fn(() => "listener-1"),
+    removeListener: jest.fn(),
   };
-  // Bot list changes (a bot made elsewhere): the page listens.
-  const botsChanged = { fire: null };
-  bots.onListChanged = jest.fn((cb) => {
-    botsChanged.fire = cb;
-    return "listener-1";
-  });
-  bots.removeListener = jest.fn();
   window.mainApi = { skills: api, bots, dialog: { chooseFile: jest.fn() } };
+  const page = (
+    <SkillsPage
+      workspaces={[
+        { id: "ws1", name: "Code Factory" },
+        { id: "ws2", name: "Life HQ" },
+      ]}
+      {...props}
+    />
+  );
   const utils = render(
     <ThemeContext.Provider value={{ currentTheme: {} }}>
-      <SkillsPage
-        workspaces={[{ id: "ws1", name: "Code Factory" }]}
-        {...props}
-      />
+      {setDirty ? (
+        <SettingsLeaveGuard.Provider value={{ setDirty }}>
+          {page}
+        </SettingsLeaveGuard.Provider>
+      ) : (
+        page
+      )}
     </ThemeContext.Provider>,
   );
-  return { ...utils, api, bots, botsChanged };
+  return { ...utils, api, bots };
 }
+
+const detail = () => screen.findByTestId("skill-detail");
+const pick = async (name) =>
+  fireEvent.click(
+    await screen.findByRole("button", { name: new RegExp(`^${name}`) }),
+  );
+const whenField = () => screen.getByRole("textbox", { name: "When to use it" });
+const bodyField = () => screen.getByRole("textbox", { name: "Instructions" });
+const saveBar = () => screen.getByTestId("skill-save-bar");
+const heading = () => screen.getByRole("heading", { level: 1 });
 
 afterEach(() => {
   delete window.mainApi;
 });
 
 describe("skillsSummary", () => {
-  it("says who uses a skill and how often it was loaded", () => {
-    expect(usedByText(BUILTIN)).toBe("Used by 1 bot");
-    expect(usedByText(MINE)).toBe("Not used yet");
-    expect(skillSubtitle(BUILTIN)).toBe("Built-in · Used by 1 bot");
-    expect(skillSubtitle(BROKEN)).toMatch(/Can't be used/);
-    expect(loadsText(BUILTIN)).toBe("Loaded 3 times in the last 30 days");
-    expect(loadsText(MINE)).toBe("Not loaded in the last 30 days");
+  it("tags a row Fix, or with how many bots use it", () => {
+    expect(skillRowTag(BROKEN)).toEqual({ text: "Fix", fix: true });
+    expect(skillRowTag(MINE)).toEqual({ text: "1 bot", fix: false });
+    expect(skillRowTag({ usedBy: [] }).text).toBe("");
   });
-  it("filters by source and search", () => {
-    const all = [BUILTIN, MINE];
-    expect(filterSkills(all, { filter: "yours" }).map((s) => s.name)).toEqual([
-      "repo-map",
+  it("groups Yours before Built-in and searches name and description", () => {
+    expect(
+      groupSkills([BUILTIN, MINE]).map((g) => [g.label, g.items.length]),
+    ).toEqual([
+      ["Yours", 1],
+      ["Built-in", 1],
     ]);
-    expect(filterSkills(all, { query: "branch" }).map((s) => s.name)).toEqual([
-      "git-pr-workflow",
-    ]);
+    expect(
+      filterSkills([BUILTIN, MINE], { query: "branch" }).map((s) => s.name),
+    ).toEqual(["git-pr-workflow"]);
   });
   it("makes a skill name from typed text", () => {
     expect(toSkillName("  Repo Map!! ")).toBe("repo-map");
   });
-  it("Try it adds the skill to the bot once", () => {
-    expect(tryItDefinition({ id: "b", skills: ["a"] }, "b").skills).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(tryItDefinition({ id: "b", skills: ["a"] }, "a").skills).toEqual([
-      "a",
-    ]);
-  });
 });
 
 describe("SkillsPage", () => {
-  it("lists skills and shows the first one's detail, read-only for a built-in", async () => {
+  it("lists Yours then Built-in, with Fix in the row of a skill with problems", async () => {
     setup();
+    await detail();
+    const groups = screen
+      .getAllByTestId("skill-group")
+      .map((g) => g.textContent);
+    expect(groups).toEqual(["Yours", "Built-in"]);
     expect(
-      await screen.findByText("Built-in · Used by 1 bot"),
+      screen.getByRole("button", { name: "jira-ticket-work: Fix" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Can't be used: open it to see why"),
+      screen.getByRole("button", { name: "repo-map: 1 bot" }),
     ).toBeInTheDocument();
-    const detail = await screen.findByTestId("skill-detail");
-    expect(detail).toHaveTextContent("git-pr-workflow");
-    expect(detail).toHaveTextContent("Loaded 3 times in the last 30 days");
-    expect(detail).toHaveTextContent("1. Branch.");
+    // No Try it, no Edit mode.
+    expect(screen.queryByText("Try it")).not.toBeInTheDocument();
     expect(screen.queryByText("Edit")).not.toBeInTheDocument();
-    expect(screen.queryByText("Delete")).not.toBeInTheDocument();
   });
 
-  it("with a search that matches nothing, no skill's detail is shown", async () => {
+  it("edits a skill in place and saves it with the one Save", async () => {
+    const { api } = setup();
+    await pick("repo-map");
+    await detail();
+    expect(
+      within(saveBar()).getByText("No unsaved changes"),
+    ).toBeInTheDocument();
+    fireEvent.change(whenField(), { target: { value: "When mapping repos" } });
+    fireEvent.change(bodyField(), { target: { value: "dash-react: the UI." } });
+    expect(within(saveBar()).getByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.click(within(saveBar()).getByText("Save"));
+    await waitFor(() =>
+      expect(api.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "repo-map",
+          description: "When mapping repos",
+          body: "dash-react: the UI.",
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        within(saveBar()).getByText("No unsaved changes"),
+      ).toBeInTheDocument(),
+    );
+    expect(whenField()).toHaveValue("When mapping repos");
+  });
+
+  it("Discard puts the saved text back", async () => {
     setup();
-    await screen.findByTestId("skill-detail");
-    fireEvent.change(screen.getByPlaceholderText("Search skills…"), {
-      target: { value: "zzzz" },
-    });
-    expect(await screen.findByText("No skills match.")).toBeInTheDocument();
-    expect(screen.queryByTestId("skill-detail")).not.toBeInTheDocument();
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    fireEvent.click(within(saveBar()).getByText("Discard"));
+    expect(whenField()).toHaveValue("Which repo holds what.");
   });
 
-  it("a bot made while the page is open shows up in Try it", async () => {
-    const { bots, botsChanged } = setup();
-    fireEvent.click(await screen.findByText("repo-map"));
-    await screen.findByTestId("skill-try-it");
-    bots.list.mockResolvedValue([
-      { id: "b1", name: "Coder", skills: ["git-pr-workflow"] },
-      { id: "b9", name: "Fresh Bot", skills: [] },
+  it("a save the skill can't take lists why, and keeps the edits", async () => {
+    const { api } = setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "" } });
+    fireEvent.click(within(saveBar()).getByText("Save"));
+    await waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(await screen.findByTestId("skill-problems")).toHaveTextContent(
+      "It needs a description.",
+    );
+    expect(within(saveBar()).getByText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("asks before another skill drops unsaved edits", async () => {
+    setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    await pick("git-pr-workflow");
+    expect(screen.getByText("Discard unsaved changes?")).toBeInTheDocument();
+    // Keep editing: still on repo-map with what was typed.
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(whenField()).toHaveValue("typed");
+    await pick("git-pr-workflow");
+    const buttons = screen.getAllByText("Discard");
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(heading()).toHaveTextContent("git-pr-workflow"));
+  });
+
+  it("a search that hides the edited skill keeps it and its edits", async () => {
+    setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    fireEvent.change(screen.getByPlaceholderText("Search skills"), {
+      target: { value: "branch" },
+    });
+    expect(heading()).toHaveTextContent("repo-map");
+    expect(whenField()).toHaveValue("typed");
+  });
+
+  it("tells Settings about unsaved edits, so closing it asks first", async () => {
+    const setDirty = jest.fn();
+    setup({ setDirty });
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(true));
+    fireEvent.click(within(saveBar()).getByText("Discard"));
+    await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(false));
+  });
+
+  it("lists a skill's problems under Bots can't use it yet", async () => {
+    setup();
+    await pick("jira-ticket-work");
+    const problems = await screen.findByTestId("skill-problems");
+    expect(problems).toHaveTextContent("Bots can't use it yet");
+    expect(problems).toHaveTextContent("It needs a description.");
+    // A skill with no problems has no such section.
+    await pick("repo-map");
+    await waitFor(() =>
+      expect(screen.queryByTestId("skill-problems")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("a built-in skill is read-only: no delete, nothing to save", async () => {
+    setup();
+    await pick("git-pr-workflow");
+    await detail();
+    expect(screen.getByText("Built-in skill")).toBeInTheDocument();
+    expect(whenField()).toHaveAttribute("readonly");
+    expect(bodyField()).toHaveAttribute("readonly");
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    expect(within(saveBar()).getByText("Save")).toBeDisabled();
+    expect(screen.queryByLabelText("Delete skill")).not.toBeInTheDocument();
+  });
+
+  it("Used by: a team and a bot are removed, a team's bot opens", async () => {
+    const onOpenBotInBotsView = jest.fn();
+    const { api, bots } = setup({ props: { onOpenBotInBotsView } });
+    await pick("git-pr-workflow");
+    await detail();
+    const used = screen.getByTestId("skill-used-by");
+    expect(used).toHaveTextContent("Code Factory · whole team");
+    expect(used).toHaveTextContent("Coder · from Code Factory");
+    fireEvent.click(within(used).getByLabelText("Open Coder"));
+    expect(onOpenBotInBotsView).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ws1" }),
+      "b1",
+    );
+    fireEvent.click(within(used).getByLabelText("Remove from Code Factory"));
+    await waitFor(() =>
+      expect(api.setTeamSkills).toHaveBeenCalledWith("ws1", []),
+    );
+    await pick("repo-map");
+    await waitFor(() =>
+      expect(screen.getByTestId("skill-used-by")).toHaveTextContent(
+        "Builder · its own",
+      ),
+    );
+    fireEvent.click(screen.getByLabelText("Remove from Builder"));
+    await waitFor(() =>
+      expect(bots.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "b2", skills: ["other"] }),
+      ),
+    );
+  });
+
+  it("Give to a team… adds it to a team that doesn't have it", async () => {
+    const { api } = setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.click(screen.getByText("Give to a team…"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Life HQ" }));
+    await waitFor(() =>
+      expect(api.setTeamSkills).toHaveBeenCalledWith("ws2", ["repo-map"]),
+    );
+  });
+
+  it("deletes one of yours from the trash icon after confirming", async () => {
+    const { api } = setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.click(screen.getByLabelText("Delete skill"));
+    expect(
+      await screen.findByText(/It's used by 1 bot or team/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Delete"));
+    await waitFor(() =>
+      expect(api.remove).toHaveBeenCalledWith("repo-map", { detach: true }),
+    );
+  });
+
+  it("New skill ▾ holds the ways in; Write one creates a skill", async () => {
+    const { api } = setup();
+    await detail();
+    fireEvent.click(screen.getByText("+ New skill ▾"));
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items).toEqual([
+      "Write one",
+      "Make with AI",
+      "From a bot…",
+      "Import folder…",
+      "Find shared text",
     ]);
-    await act(async () => {
-      await botsChanged.fire();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Write one" }));
+    expect(await screen.findByText("New skill")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Release Notes" },
     });
-    expect(
-      await screen.findByRole("option", { name: "Fresh Bot" }),
-    ).toBeInTheDocument();
-  });
-
-  it("shows why a broken skill can't be used, with no Try it", async () => {
-    setup();
-    fireEvent.click(await screen.findByText("broken"));
-    expect(
-      await screen.findByText("It needs a description."),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("skill-try-it")).not.toBeInTheDocument();
-  });
-
-  it("New Skill makes one from the page's create request", async () => {
-    const onCreateAcknowledged = jest.fn();
-    const { api } = setup({
-      props: { createRequested: true, onCreateAcknowledged },
+    fireEvent.change(whenField(), {
+      target: { value: "Write release notes." },
     });
-    const form = await screen.findByTestId("skill-form");
-    expect(onCreateAcknowledged).toHaveBeenCalled();
-    const inputs = form.querySelectorAll("input, textarea");
-    fireEvent.change(inputs[0], { target: { value: "Release Notes" } });
-    fireEvent.change(inputs[1], { target: { value: "Write release notes." } });
-    fireEvent.change(inputs[2], { target: { value: "List each change." } });
-    fireEvent.click(screen.getByText("Save skill"));
+    fireEvent.change(bodyField(), { target: { value: "List each change." } });
+    fireEvent.click(within(saveBar()).getByText("Create"));
     await waitFor(() =>
       expect(api.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -213,79 +389,59 @@ describe("SkillsPage", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Saved release-notes.")).toBeInTheDocument();
+    await waitFor(() => expect(heading()).toHaveTextContent("release-notes"));
   });
 
-  it("gives a skill to a team", async () => {
-    const { api } = setup();
-    fireEvent.click(await screen.findByText("repo-map"));
-    await screen.findByText("Give it to a team");
-    const select = screen.getByDisplayValue("Choose a dashboard's team…");
-    fireEvent.change(select, { target: { value: "ws1" } });
-    fireEvent.click(screen.getByText("Add"));
-    await waitFor(() =>
-      expect(api.setTeamSkills).toHaveBeenCalledWith("ws1", ["repo-map"]),
-    );
+  it("opens New skill from the page's create request", async () => {
+    const onCreateAcknowledged = jest.fn();
+    setup({ props: { createRequested: true, onCreateAcknowledged } });
+    expect(await screen.findByText("New skill")).toBeInTheDocument();
+    expect(onCreateAcknowledged).toHaveBeenCalled();
   });
 
-  it("deletes one of yours after confirming", async () => {
-    const { api } = setup();
-    fireEvent.click(await screen.findByText("repo-map"));
-    fireEvent.click(await screen.findByText("Delete"));
+  it("Make with AI opens the Dash team about a skill", async () => {
+    setup();
+    await detail();
+    const heard = jest.fn();
+    window.addEventListener("dash:open-workspace", heard);
+    fireEvent.click(screen.getByText("+ New skill ▾"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Make with AI" }));
+    expect(heard.mock.calls[0][0].detail.making).toEqual({
+      kind: "skill",
+      from: "skills",
+    });
+    window.removeEventListener("dash:open-workspace", heard);
+  });
+
+  it("a line says when bots keep needing the same fix; Review opens them", async () => {
+    const p = {
+      key: "k1",
+      botName: "Coder",
+      check: "tests pass",
+      hit: 3,
+      episodes: 5,
+      reasons: ["npm test failed"],
+      extraRuns: 3,
+      extraTokens: 9000,
+      extraSeconds: 0,
+    };
+    setup({
+      suggestions: {
+        open: [p, { ...p, key: "k2", botName: "Builder" }],
+        added: [],
+      },
+    });
+    const banner = await screen.findByTestId("skill-suggestions-banner");
+    expect(banner).toHaveTextContent("2 bots keep needing the same fix");
+    fireEvent.click(within(banner).getByText("Review"));
+    expect(await screen.findByTestId("skill-suggestions")).toBeInTheDocument();
+  });
+
+  it("shows the ignored note", async () => {
+    setup();
+    await pick("repo-map");
     expect(
-      await screen.findByText("Its folder is deleted. No bot uses it."),
+      await screen.findByText(/Ignored: allowed-tools/),
     ).toBeInTheDocument();
-    const buttons = screen.getAllByText("Delete");
-    fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() =>
-      expect(api.remove).toHaveBeenCalledWith("repo-map", { detach: true }),
-    );
-  });
-
-  it("Try it starts empty on another skill, and its answer is Markdown", async () => {
-    const { bots } = setup();
-    bots.test.mockResolvedValueOnce({
-      status: "completed",
-      answer: "Checks live in **dash-core**.",
-      toolCalls: [{ tool: "use_skill", skill: "repo-map", ok: true }],
-    });
-    fireEvent.click(await screen.findByText("repo-map"));
-    const first = await screen.findByTestId("skill-try-it");
-    fireEvent.change(first.querySelector("textarea"), {
-      target: { value: "Where do checks live?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    const bold = await screen.findByText("dash-core");
-    expect(bold.tagName).toBe("STRONG");
-    expect(screen.queryByText(/\*\*dash-core\*\*/)).not.toBeInTheDocument();
-    // Another skill: no prompt, no result from the last one.
-    fireEvent.click(screen.getByText("git-pr-workflow"));
-    const next = await screen.findByTestId("skill-try-it");
-    expect(next.querySelector("textarea").value).toBe("");
-    expect(screen.queryByText("It loaded repo-map")).not.toBeInTheDocument();
-    expect(screen.queryByText(/didn't load/)).not.toBeInTheDocument();
-    expect(screen.queryByText("dash-core")).not.toBeInTheDocument();
-  });
-
-  it("Try it tests a bot with the skill added and says whether it loaded it", async () => {
-    const { bots } = setup();
-    fireEvent.click(await screen.findByText("repo-map"));
-    const tryIt = await screen.findByTestId("skill-try-it");
-    fireEvent.change(tryIt.querySelector("textarea"), {
-      target: { value: "Where does the bot runner live?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Try it" }));
-    await waitFor(() => expect(bots.test).toHaveBeenCalled());
-    const [def, opts] = bots.test.mock.calls[0];
-    expect(def.skills).toEqual(["git-pr-workflow", "repo-map"]);
-    expect(opts.keep).toBe(false);
-    expect(opts.testId).toMatch(/^test-[a-z0-9]{6,}$/);
-    expect(await screen.findByText("It loaded repo-map")).toBeInTheDocument();
-    // The bot list came after the page opened: the first bot is picked.
-    expect(def.id).toBe("b1");
-    // A lead isn't offered: it has no skills of its own to try.
-    expect(
-      screen.queryByRole("option", { name: "Lead" }),
-    ).not.toBeInTheDocument();
   });
 });

@@ -71,8 +71,9 @@ describe("Find shared text", () => {
   it("lists what bots share and makes a skill from it, taking each bot's own copy out", async () => {
     const { skills } = setup();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Find shared text" }),
+      await screen.findByRole("button", { name: "+ New skill ▾" }),
     );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Find shared text" }));
     expect(await screen.findByText("2 bots share this")).toBeInTheDocument();
     expect(
       screen.getByText("Home Bot · Life HQ, Social Bot · Life HQ"),
@@ -109,8 +110,9 @@ describe("Find shared text", () => {
   it("a bot left unticked keeps its text and doesn't get the skill", async () => {
     const { skills } = setup();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Find shared text" }),
+      await screen.findByRole("button", { name: "+ New skill ▾" }),
     );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Find shared text" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Make a skill from it" }),
     );
@@ -128,7 +130,10 @@ describe("Find shared text", () => {
 describe("From a bot", () => {
   it("ticks paragraphs of one bot; they become the skill and leave the bot", async () => {
     const { skills } = setup();
-    fireEvent.click(await screen.findByRole("button", { name: "From a bot…" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "+ New skill ▾" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "From a bot…" }));
     const picker = await screen.findByTestId("from-bot");
     const select = picker.querySelector("select");
     // A lead isn't offered.

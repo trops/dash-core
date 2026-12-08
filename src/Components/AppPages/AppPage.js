@@ -20,10 +20,10 @@ const OPENS_WORKSPACE = {
   bots: "bot",
 };
 
-// Pages with their own heading row and New button (DASH-297, DASH-298:
-// Settings › Bots and Providers on the list + flat detail layout): no
-// Manage band above them.
-const OWN_HEADING = new Set(["bots", "providers"]);
+// Pages with their own heading row and New button (DASH-297, DASH-298,
+// DASH-299: Settings › Bots, Providers and Skills on the list + flat detail
+// layout): no Manage band above them.
+const OWN_HEADING = new Set(["bots", "providers", "skills"]);
 
 const CREATE_LABEL = {
   dashboards: "New Dashboard",
@@ -145,7 +145,14 @@ export const AppPage = ({
       />
     );
   } else if (section === "skills") {
-    body = <SkillsPage workspaces={workspaces} {...createProps} />;
+    body = (
+      <SkillsPage
+        workspaces={workspaces}
+        // Used by: a bot that has it from its team.
+        onOpenBotInBotsView={onOpenBotInBotsView}
+        {...createProps}
+      />
+    );
   } else if (section === "providers") {
     const link = providerLink || {};
     body = (
