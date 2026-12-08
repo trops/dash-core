@@ -3310,7 +3310,7 @@ const DashboardStageInner = ({
                     new CustomEvent("dash:open-workspace", {
                       detail: {
                         key: "role:dashlead",
-                        making: { kind: "dashboard", from: "dashboards" },
+                        making: { kind: "dashboard", from: "nav" },
                       },
                     }),
                   )

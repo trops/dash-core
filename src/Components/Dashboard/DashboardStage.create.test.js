@@ -22,7 +22,7 @@ describe("DashboardStage — Create screen", () => {
   // Lead-workspace release 3c (frame 13): a new Dash Lead conversation.
   test("the nav's + New dashboard starts a Dash Lead conversation on making one (not a modal)", () => {
     expect(source).toMatch(
-      /onNewDashboard=\{\(\) =>[\s\S]{0,300}"dash:open-workspace"[\s\S]{0,200}key: "role:dashlead",\s*making: \{ kind: "dashboard", from: "dashboards" \}/,
+      /onNewDashboard=\{\(\) =>[\s\S]{0,300}"dash:open-workspace"[\s\S]{0,200}key: "role:dashlead",\s*making: \{ kind: "dashboard", from: "nav" \}/,
     );
   });
 
