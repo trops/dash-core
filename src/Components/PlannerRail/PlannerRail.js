@@ -3,10 +3,13 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
+  Button2,
   ButtonIcon3,
+  FontAwesomeIcon,
   Panel,
   PanelHeader,
   SegmentedControl,
@@ -32,10 +35,13 @@ import { PlannerLauncher } from "./PlannerLauncher";
 import { JobSheet } from "./JobSheet";
 import {
   railWidth,
+  useAttentionPulse,
   useNotificationRequests,
+  usePauseAll,
   usePlannerOpen,
   useWindowWidth,
 } from "./usePlannerOpen";
+import { RailComposer } from "./RailComposer";
 import { launcherLine, railJobs, railLead } from "./plannerRailView";
 
 const EMPTY = [];
@@ -91,6 +97,9 @@ export const PlannerRail = ({
   const [overEditor, setOverEditor] = useState(false);
   const [scope, setScope] = useState("here");
   const [sheet, setSheet] = useState(null);
+  // A message from the composer under Inbox, Running or History.
+  const [send, setSend] = useState(null);
+  const pauseAll = usePauseAll();
   const width = railWidth(useWindowWidth());
 
   const seenAt = useSeenAt(!(open && tab === "inbox"));
@@ -166,10 +175,17 @@ export const PlannerRail = ({
   }, [notified, list.needs, openHere]);
 
   const shown = open && (!editing || overEditor);
+  // Over the editor it stays over it, whichever tab shows.
   const expanded =
     shown &&
-    tab === "lead" &&
-    (full || (wantsFull && !autoOff) || (editing && overEditor));
+    ((editing && overEditor) ||
+      (tab === "lead" && (full || (wantsFull && !autoOff))));
+  // The Lead mounts the first time the rail opens or a door fires, then
+  // stays (its conversation carries on while hidden).
+  const [leadOn, setLeadOn] = useState(false);
+  useEffect(() => {
+    if (shown || seq != null) setLeadOn(true);
+  }, [shown, seq]);
   const back = useCallback(() => {
     if (editing) {
       setOverEditor(false);
@@ -180,38 +196,56 @@ export const PlannerRail = ({
     // asks again.
     if (wantsFull) setAutoOff(true);
   }, [editing, wantsFull]);
-  // Escape: back from the full view (not while a dialog is over it).
+  // Escape closes the top layer only: the job sheet, then the full view
+  // (not while a dialog is over them; a folded column closes first, in
+  // the Lead's own handler).
   useEffect(() => {
-    if (!expanded || typeof window === "undefined") return undefined;
+    if ((!sheet && !expanded) || typeof window === "undefined")
+      return undefined;
     const onKey = (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('[role="dialog"]')) return;
-      back();
+      e.preventDefault();
+      if (sheet) setSheet(null);
+      else back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [expanded, back]);
+  }, [sheet, expanded, back]);
 
   // The Lead's doors out (a page, a dashboard, the theme editor…): back
   // from the full view first, so what they open shows.
+  // Stable (they call the newest callbacks through a ref), so the Lead
+  // isn't re-drawn on every stage render.
+  const propsRef = useRef(leadProps);
+  propsRef.current = leadProps || {};
+  const doorKeys = Object.keys(leadProps || {}).join(",");
+  const doorDashboards = leadProps ? leadProps.dashboards : undefined;
   const doors = useMemo(() => {
     const out = {};
-    for (const [k, v] of Object.entries(leadProps || {})) {
+    for (const [k, v] of Object.entries(propsRef.current)) {
       out[k] =
         typeof v === "function" && k.startsWith("on")
           ? (...args) => {
               setFull(false);
               setAutoOff(true);
               setOverEditor(false);
-              return v(...args);
+              const fn = propsRef.current[k];
+              return fn ? fn(...args) : undefined;
             }
           : v;
     }
     return out;
-  }, [leadProps]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doorKeys, doorDashboards]);
+  const sendToLead = useCallback((text) => {
+    setTab("lead");
+    setSend({ text, seq: Date.now() });
+  }, []);
 
   const count = list.needs.length;
   const railOpen = shown && !expanded;
+  const pulse = useAttentionPulse(list.newestAt, !open);
   return (
     <>
       {expanded ? (
@@ -244,6 +278,7 @@ export const PlannerRail = ({
       >
         <Panel
           padding={false}
+          spacing="p-0"
           rounded={expanded ? "rounded-xl" : "rounded-none"}
           className="flex flex-col h-full min-h-0 overflow-hidden"
         >
@@ -251,6 +286,21 @@ export const PlannerRail = ({
             title="Planner and activity"
             actions={
               <>
+                {pauseAll.can ? (
+                  <Button2
+                    size="sm"
+                    onClick={pauseAll.toggle}
+                    ariaLabel={
+                      pauseAll.paused ? "Resume all bots" : "Pause all bots"
+                    }
+                  >
+                    <FontAwesomeIcon
+                      icon={pauseAll.paused ? "play" : "pause"}
+                      className="h-3 w-3"
+                    />
+                    {pauseAll.paused ? "Resume all" : "Pause all"}
+                  </Button2>
+                ) : null}
                 {tab === "lead" ? (
                   <ButtonIcon3
                     icon={expanded ? "compress" : "expand"}
@@ -301,16 +351,19 @@ export const PlannerRail = ({
             />
           </div>
           <OpenJobContext.Provider value={openHere}>
-            <PlannerLead
-              request={request}
-              current={current}
-              leads={leads}
-              hidden={tab !== "lead"}
-              expanded={expanded}
-              onWantsFull={setWantsFull}
-              onBack={back}
-              leadProps={doors}
-            />
+            {leadOn ? (
+              <PlannerLead
+                request={request}
+                current={current}
+                leads={leads}
+                hidden={tab !== "lead"}
+                expanded={expanded}
+                onWantsFull={setWantsFull}
+                onBack={back}
+                leadProps={doors}
+                sendRequest={send}
+              />
+            ) : null}
           </OpenJobContext.Provider>
           {tab === "lead" ? null : (
             <div
@@ -349,6 +402,10 @@ export const PlannerRail = ({
               )}
             </div>
           )}
+          {/* Message the lead from any tab (the Lead has its own box). */}
+          {tab === "lead" ? null : (
+            <RailComposer name={lead.name} onSend={sendToLead} />
+          )}
         </Panel>
       </aside>
       <JobSheet
@@ -363,6 +420,7 @@ export const PlannerRail = ({
           line={launcherLine(list.needs)}
           count={count}
           bottom={launcherBottom}
+          pulse={pulse}
           onOpen={() => setOpen(true)}
         />
       ) : null}

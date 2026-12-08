@@ -23,13 +23,16 @@ export const PlannerLauncher = ({
   line = "",
   count = 0,
   bottom = 20,
+  // Something new needs the user (useAttentionPulse): a brief pulse.
+  pulse = false,
   onOpen,
 }) => {
   const { currentTheme } = useContext(ThemeContext) || {};
   const muted = (currentTheme && currentTheme["text-neutral-medium"]) || "";
   return (
     <div
-      className="fixed z-30"
+      className={`fixed z-30 ${pulse ? "animate-pulse" : ""}`}
+      data-pulse={pulse ? "true" : "false"}
       style={{ right: 20, bottom, maxWidth: "min(360px, calc(100vw - 40px))" }}
       data-testid="planner-launcher"
     >

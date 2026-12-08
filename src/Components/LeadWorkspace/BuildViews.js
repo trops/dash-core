@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import { LeadLayoutContext } from "./leadLayoutContext";
 import {
   Button,
   Button2,
@@ -439,6 +440,7 @@ export const BuildInChat = ({
   fix = 0,
   earlier = false,
 }) => {
+  const layout = useContext(LeadLayoutContext);
   const { muted } = useConfigTokens();
   // Each step line with the model that ran it.
   const chat = withRuns(
@@ -452,7 +454,8 @@ export const BuildInChat = ({
   const card = chat.card;
   // The build told as it goes (DASH-21 frame 2) — its first round only:
   // a fix after it tells its own.
-  const story = !earlier && !fix ? buildStory(state) : null;
+  const story =
+    !earlier && !fix ? buildStory(state, { inRail: layout === "rail" }) : null;
   const telling = !!story && isBuilding(state);
   // A provider it waits for, asked here as it's needed (DASH-21 frame 6).
   const needs =

@@ -24,8 +24,10 @@ import { defaultLeadRequest } from "./plannerRailView";
  * @param {(wants) => void} onWantsFull
  * @param {() => void} onBack  the Lead's own close: back from the full view
  * @param {object} leadProps  LeadWorkspace's door callbacks (onOpenPage, …)
+ * @param {{ text, seq }|null} sendRequest  a message from the rail's
+ *   composer
  */
-export const PlannerLead = ({
+const PlannerLeadView = ({
   request = null,
   current = null,
   leads = [],
@@ -34,6 +36,7 @@ export const PlannerLead = ({
   onWantsFull,
   onBack,
   leadProps = {},
+  sendRequest = null,
 }) => {
   const [asked, setAsked] = useState(request);
   const [active, setActive] = useState(false);
@@ -50,7 +53,13 @@ export const PlannerLead = ({
     shown.current = current;
     if (!activeRef.current) setAsked(null);
   }, [current]);
-  const req = asked || defaultLeadRequest(leads, current);
+  // A conversation opened in it (from the launcher, Recents or a
+  // starter) stays when another dashboard shows: the request it's on is
+  // kept while one is open.
+  const lastReq = useRef(null);
+  const req =
+    asked || (active && lastReq.current) || defaultLeadRequest(leads, current);
+  lastReq.current = req;
   return (
     <div
       className={hidden ? "hidden" : "flex-1 min-h-0 flex flex-col"}
@@ -65,9 +74,13 @@ export const PlannerLead = ({
         onActiveChange={setActive}
         onWantsFull={onWantsFull}
         onClose={onBack}
+        sendRequest={sendRequest}
       />
     </div>
   );
 };
+
+// Re-drawn only when what it's given changes, not on every stage render.
+export const PlannerLead = React.memo(PlannerLeadView);
 
 export default PlannerLead;

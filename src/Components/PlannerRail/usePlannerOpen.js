@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const OPEN_KEY = "dash:plannerRail:open";
 
@@ -71,4 +71,67 @@ export function useNotificationRequests(onRequest) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+}
+
+/**
+ * Every bot paused, or not (the rail's Pause all / Resume all, DASH-291):
+ * mainApi.bots getPauseState / pauseAll / resumeAll, kept current with
+ * the team strip's Pause through "dash:bots-pause-changed".
+ * @returns {{ paused: boolean, toggle: () => Promise<void>, can: boolean }}
+ */
+export function usePauseAll() {
+  const [paused, setPaused] = useState(false);
+  const api =
+    typeof window !== "undefined" && window.mainApi
+      ? window.mainApi.bots
+      : null;
+  const can = !!(api && api.pauseAll && api.resumeAll);
+  useEffect(() => {
+    if (!api || !api.getPauseState) return undefined;
+    let alive = true;
+    const read = () =>
+      Promise.resolve(api.getPauseState())
+        .then((p) => alive && setPaused(!!(p && p.global)))
+        .catch(() => {});
+    read();
+    window.addEventListener("dash:bots-pause-changed", read);
+    return () => {
+      alive = false;
+      window.removeEventListener("dash:bots-pause-changed", read);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggle = async () => {
+    if (!can) return;
+    const next = !paused;
+    setPaused(next);
+    try {
+      await (next ? api.pauseAll() : api.resumeAll());
+    } catch (_e) {
+      setPaused(!next);
+    }
+    window.dispatchEvent(new CustomEvent("dash:bots-pause-changed"));
+  };
+  return { paused, toggle, can };
+}
+
+/**
+ * The launcher's pulse (DASH-291): a few seconds when something new needs
+ * the user while the rail is closed — not for what was there at start.
+ */
+export function useAttentionPulse(newestAt, closed, ms = 6000) {
+  const seen = useRef(Date.now());
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => {
+    if (!newestAt || newestAt <= seen.current) return undefined;
+    seen.current = newestAt;
+    if (!closed) return undefined;
+    setPulse(true);
+    const t = setTimeout(() => setPulse(false), ms);
+    return () => clearTimeout(t);
+  }, [newestAt, closed, ms]);
+  useEffect(() => {
+    if (!closed) setPulse(false);
+  }, [closed]);
+  return pulse;
 }

@@ -1865,6 +1865,11 @@ const DashboardStageInner = ({
       }
       if (editingRef.current) return;
       if (document.querySelector('[role="dialog"]')) return;
+      // Words being typed to the Planner stay (DASH-291).
+      const typing = document.querySelectorAll(
+        '[data-testid="planner-rail"] textarea',
+      );
+      if ([...typing].some((t) => t.value && t.value.trim())) return;
       e.preventDefault();
       setWorkspaceRequest({ key: "role:dashlead", seq: Date.now() });
     };
@@ -3865,9 +3870,11 @@ const DashboardStageInner = ({
             )}
             {!popout && (
               <WorkspaceContext.Provider value={dockWorkspaceContext}>
-                {isEditingDashboard ? null : renderAiAssistant}
                 {/* The Planner rail (DASH-291): the Lead, Inbox, Running
-                  and History; every door to the Lead opens it. */}
+                  and History; every door to the Lead opens it. It
+                  replaces the host's dock: renderAiAssistant is still
+                  accepted (an older dash-electron passes it) but not
+                  drawn, so there's one rail whichever lands first. */}
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}

@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { Modal } from "@trops/dash-react";
 import { BuildWalk } from "./BuildViews";
 import { ModelInfoContext } from "./ModelInfo";
+import { LeadLayoutContext } from "./leadLayoutContext";
 import { useLeadWorkspace } from "./useLeadWorkspace";
 import { LeadNav } from "./LeadNav";
 import { LeadConversation } from "./LeadConversation";
@@ -141,24 +142,26 @@ export const LeadWorkspace = (props) => {
   );
   return (
     <ModelInfoContext.Provider value={modelInfo}>
-      {rail ? (
-        <>
-          {shell}
-          {after}
-        </>
-      ) : (
-        <Modal
-          isOpen
-          setIsOpen={(v) => {
-            if (!v) onClose();
-          }}
-          width="w-11/12"
-          height="h-5/6"
-        >
-          {shell}
-          {after}
-        </Modal>
-      )}
+      <LeadLayoutContext.Provider value={layout}>
+        {rail ? (
+          <>
+            {shell}
+            {after}
+          </>
+        ) : (
+          <Modal
+            isOpen
+            setIsOpen={(v) => {
+              if (!v) onClose();
+            }}
+            width="w-11/12"
+            height="h-5/6"
+          >
+            {shell}
+            {after}
+          </Modal>
+        )}
+      </LeadLayoutContext.Provider>
     </ModelInfoContext.Provider>
   );
 };

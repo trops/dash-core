@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useRef } from "react";
 import {
   pinWidgetProviders,
   providerPickAnswer,
@@ -73,6 +73,9 @@ export function useLeadWorkspace({
   expanded = false,
   // (open) — whether a conversation is open, for the rail.
   onActiveChange = null,
+  // { text, seq } — a message from the rail's composer (DASH-291): sent in
+  // the open conversation, or asked as a new one.
+  sendRequest = null,
 }) {
   const props = {
     onClose,
@@ -498,6 +501,21 @@ export function useLeadWorkspace({
         "Conversation"
       : "New conversation";
 
+  // A message from the rail's composer: into the open conversation, or a
+  // new one.
+  const sendSeq = sendRequest ? sendRequest.seq : null;
+  const sentSeq = useRef(null);
+  useEffect(() => {
+    if (sendSeq == null || !sendRequest.text || sentSeq.current === sendSeq)
+      return;
+    // Not before who it's with is known (a first open of the rail).
+    if (!contact) return;
+    sentSeq.current = sendSeq;
+    const ctl = askCtl.current;
+    if (open && ctl && ctl.send) ctl.send(sendRequest.text);
+    else ask(sendRequest.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendSeq, contact]);
   // The rail follows the dashboard shown only while no conversation is
   // open (DASH-291).
   const isOpen = !!open;

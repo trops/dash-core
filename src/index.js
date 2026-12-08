@@ -38,6 +38,8 @@ export * from "./Components/AiAssistant";
 export * from "./Components/MarkdownForm";
 export * from "./Components/Bots";
 // The jobs quick panel for the app's right rail (DASH-175).
+// TODO(DASH-291): remove once dash-electron takes the Planner rail
+// (its dock was the only user).
 export { JobsRailPanel } from "./Components/Jobs/JobsRailPanel";
 export * from "./Components/LeadWorkspace";
 // The Planner rail: Lead, Inbox, Running, History; launcher; job sheet (DASH-291).

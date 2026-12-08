@@ -1,4 +1,4 @@
-import React, { useContext, useEffect } from "react";
+import React, { useContext } from "react";
 import {
   Button3,
   ButtonIcon3,
@@ -15,10 +15,11 @@ import { jobBadgeState } from "./plannerRailView";
 
 /**
  * JobSheet — a job opened from the Planner rail (DASH-291, the mockup's
- * job sheet): over the dashboard, beside the rail, with a dim backdrop
- * that leaves the rail usable. The job's detail is the Jobs page's
- * (JobDetail: its steps, the plan waiting on you, Stop, Run again);
- * "Jobs page" opens it there.
+ * job sheet): over the dashboard, beside the rail, which stays usable
+ * (no backdrop, as in the mockup; × or the rail's Escape closes it). The
+ * job's detail is the Jobs page's (JobDetail: its steps, the plan waiting
+ * on you, Stop, Run again);
+ * "Pop out" opens it on the Jobs page.
  *
  * @param {{ jobId, stepId?, nonce }} sheet
  * @param {number} right  how far from the window's right edge (the rail)
@@ -29,40 +30,21 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
   const { currentTheme } = useContext(ThemeContext) || {};
   const muted = (currentTheme && currentTheme["text-neutral-medium"]) || "";
   const { job, gone } = useJob(sheet ? sheet.jobId : null);
-  // Escape closes it (not a dialog over it).
-  useEffect(() => {
-    if (!sheet || typeof window === "undefined") return undefined;
-    const onKey = (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, onClose]);
   if (!sheet) return null;
   const shown = job && String(job.id) === String(sheet.jobId) ? job : null;
   const number = shown ? jobNumberText(shown) : "";
   const where = shown ? dashboards[String(shown.workspaceId)] || "" : "";
   return (
     <>
-      <button
-        type="button"
-        aria-label="Close the job"
-        tabIndex={-1}
-        data-testid="job-sheet-backdrop"
-        className="fixed top-0 left-0 bottom-0 z-30 cursor-default"
-        style={{ right, background: "rgba(0, 0, 0, 0.45)" }}
-        onClick={onClose}
-      />
       <aside
         aria-label={number ? `Job ${number}` : "Job"}
         data-testid="job-sheet"
-        className="fixed top-0 bottom-0 z-30 flex flex-col"
+        className="fixed top-0 bottom-0 z-50 flex flex-col"
         style={{ right, width: "min(560px, calc(100vw - 96px))" }}
       >
         <Panel
           padding={false}
+          spacing="p-0"
           rounded="rounded-none"
           className="dr-modal-surface flex flex-col h-full min-h-0"
         >
@@ -85,7 +67,7 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
               <>
                 <Button3
                   size="sm"
-                  ariaLabel="Open on the Jobs page"
+                  ariaLabel="Pop out to the Jobs page"
                   onClick={() => {
                     openJob(sheet.jobId, sheet.stepId || null);
                     onClose();
@@ -95,7 +77,7 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
                     icon="arrow-up-right-from-square"
                     className="h-3 w-3"
                   />
-                  Jobs page
+                  Pop out
                 </Button3>
                 <ButtonIcon3
                   icon="xmark"

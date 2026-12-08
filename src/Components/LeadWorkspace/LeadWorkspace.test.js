@@ -3046,6 +3046,43 @@ describe("a smaller window", () => {
     );
   });
 
+  it("in the Planner rail (DASH-291) the columns fold even in a wide window, and it has no close of its own", () => {
+    window.innerWidth = 1600;
+    const onClose = jest.fn();
+    const { rerender } = render(
+      <LeadWorkspace
+        layout="rail"
+        request={{ key: "lead:lead_7" }}
+        onClose={onClose}
+      />,
+    );
+    expect(screen.getByTestId("lead-workspace")).toHaveAttribute(
+      "data-layout",
+      "rail",
+    );
+    // No window around it.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("workspace-nav")).toHaveClass("hidden");
+    expect(
+      screen.getByRole("complementary", { hidden: true, name: "Outputs" }),
+    ).toHaveClass("hidden");
+    expect(
+      screen.getByRole("button", { name: /^Outputs/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    // Its full view unfolds them, still without a close (the rail has it).
+    rerender(
+      <LeadWorkspace
+        layout="rail"
+        expanded
+        request={{ key: "lead:lead_7" }}
+        onClose={onClose}
+      />,
+    );
+    expect(screen.getByTestId("workspace-nav")).not.toHaveClass("hidden");
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
   it("the left column folds to ☰, Outputs is a button that slides over; a waiting approval puts a dot on it", async () => {
     window.innerWidth = 1024;
     mockApprovals = [

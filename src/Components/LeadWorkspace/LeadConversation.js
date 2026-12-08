@@ -117,7 +117,9 @@ export const LeadConversation = ({ ws }) => {
               setOutsOpen(false);
               setNavOpen((v) => !v);
             }}
-            className={`flex-shrink-0 mr-3 max-w-xs truncate rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${navOpen ? selectedBg : ""}`}
+            className={`${layout === "rail" ? "min-w-0" : "flex-shrink-0 max-w-xs"} mr-3 truncate rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${navOpen ? selectedBg : ""}`}
+            // In the rail it shares the row with the title (DASH-291).
+            style={layout === "rail" ? { maxWidth: "50%" } : undefined}
           >
             {`☰ ${contact ? contact.name : "Conversations"}`}
           </button>

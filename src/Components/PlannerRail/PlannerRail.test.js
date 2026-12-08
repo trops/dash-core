@@ -42,6 +42,7 @@ jest.mock("../LeadWorkspace/LeadWorkspace", () => {
           "data-key": p.request && p.request.key,
           "data-layout": p.layout,
           "data-expanded": String(!!p.expanded),
+          "data-sent": p.sendRequest ? p.sendRequest.text : "",
         },
         React.createElement(
           "button",
@@ -106,6 +107,9 @@ function withApi() {
       ),
       getJob: jest.fn(async (id) => JOBS.find((j) => j.id === id) || null),
       stopJob: jest.fn(async () => ({ ok: true })),
+      getPauseState: jest.fn(async () => ({ global: false })),
+      pauseAll: jest.fn(async () => ({ ok: true })),
+      resumeAll: jest.fn(async () => ({ ok: true })),
       listApprovals: jest.fn(async () => []),
       listRecentRuns: jest.fn(async () => []),
       onJobsChanged: jest.fn(() => "j"),
@@ -324,5 +328,117 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
     await waitFor(() => expect(rail()).not.toHaveClass("hidden"));
     expect(tab("Inbox")).toHaveAttribute("aria-checked", "true");
     await act(async () => {});
+  });
+});
+
+describe("PlannerRail — review fixes", () => {
+  it("a conversation opened from the launcher stays when another dashboard shows", () => {
+    // Launcher → its Lead (the dashboard's lead) → a conversation opened
+    // there (a recent) → another dashboard: the same conversation.
+    const { rerender } = render(<Rail ws="1" />);
+    fireEvent.click(
+      within(screen.getByTestId("planner-launcher")).getByRole("button"),
+    );
+    expect(screen.getByTestId("lead-stub")).toHaveAttribute(
+      "data-key",
+      "lead:lead1",
+    );
+    fireEvent.click(screen.getByText("start conversation"));
+    rerender(<Rail ws="2" />);
+    expect(screen.getByTestId("lead-stub")).toHaveAttribute(
+      "data-key",
+      "lead:lead1",
+    );
+  });
+
+  it("the Lead isn't mounted until the rail first opens", () => {
+    const { rerender } = render(<Rail />);
+    expect(screen.queryByTestId("lead-stub")).toBeNull();
+    rerender(<Rail request={{ key: "role:dashlead", seq: 2 }} />);
+    expect(screen.getByTestId("lead-stub")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close the Planner" }));
+    // Kept, hidden.
+    expect(screen.getByTestId("lead-stub")).toBeInTheDocument();
+  });
+
+  it("over the editor, switching tabs keeps the rail over the editor", () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    const { rerender } = render(<Rail editing />);
+    rerender(<Rail editing request={{ key: null, seq: 3, cell: {} }} />);
+    fireEvent.click(tab("Inbox"));
+    expect(rail()).toHaveAttribute("data-expanded", "true");
+    fireEvent.click(tab("Running"));
+    expect(rail()).toHaveAttribute("data-expanded", "true");
+  });
+
+  it("Pause all / Resume all", async () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    render(<Rail />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pause all bots" }),
+    );
+    expect(window.mainApi.bots.pauseAll).toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resume all bots" }),
+    );
+    expect(window.mainApi.bots.resumeAll).toHaveBeenCalled();
+  });
+
+  it("sending from Inbox goes to the Lead with the message", () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    render(<Rail />);
+    fireEvent.click(tab("Inbox"));
+    const box = screen.getByRole("textbox", {
+      name: /Message Code Factory lead/,
+    });
+    fireEvent.change(box, { target: { value: "Queue DASH-264" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(tab("Lead")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("lead-stub")).toHaveAttribute(
+      "data-sent",
+      "Queue DASH-264",
+    );
+  });
+
+  it("Escape closes the job sheet first, then the full view", async () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    render(<Rail />);
+    fireEvent.click(screen.getByRole("button", { name: "Full view" }));
+    fireEvent.click(tab("Running"));
+    fireEvent.click(await screen.findByText(/#12 · formatCount/));
+    expect(await screen.findByTestId("job-sheet")).toBeInTheDocument();
+    fireEvent.click(tab("Lead"));
+    expect(rail()).toHaveAttribute("data-expanded", "true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("job-sheet")).toBeNull();
+    expect(rail()).toHaveAttribute("data-expanded", "true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(rail()).toHaveAttribute("data-expanded", "false");
+  });
+
+  it("closed, the launcher pulses for something new — not for what was there", () => {
+    global.__NEEDS__ = [
+      { id: "old", kind: "plan", at: 1, title: "Old", open: { key: "x" } },
+    ];
+    const { rerender } = render(<Rail />);
+    expect(screen.getByTestId("planner-launcher")).toHaveAttribute(
+      "data-pulse",
+      "false",
+    );
+    global.__NEEDS__ = [
+      ...global.__NEEDS__,
+      {
+        id: "new",
+        kind: "plan",
+        at: Date.now() + 1000,
+        title: "New one",
+        open: { key: "x" },
+      },
+    ];
+    rerender(<Rail ws="1" />);
+    expect(screen.getByTestId("planner-launcher")).toHaveAttribute(
+      "data-pulse",
+      "true",
+    );
   });
 });

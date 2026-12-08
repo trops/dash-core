@@ -506,15 +506,19 @@ The Lead window and the right-hand notifications dock become **one rail beside t
   - **Inbox** — `NeedsYouSection` (split from BotNotificationsPanel): approvals, plans, bot changes, failed runs, forms; answered in place, × with Undo.
   - **Running** — the jobs going (waiting on you first) and queued, each with Stop. **History** — the jobs that ended, then the bots' runs (`ActivitySection`). Both "This dashboard / All".
 - **Launcher** when closed: the lead's avatar and name, the newest thing that needs you, and the count; bottom right, above the tab bar. Open/closed is kept per device (`dash:plannerRail:open`).
-- **Job sheet** — a job opened anywhere in the rail (Running, History, Inbox, a job number, the Lead's "See the job") shows over the dashboard beside the rail with a dim backdrop (the rail stays usable): `JobDetail` from the Jobs page, with "Jobs page" to open it there.
+- **Job sheet** — a job opened anywhere in the rail (Running, History, Inbox, a job number, the Lead's "See the job", a checks card's "Open in Jobs") shows over the dashboard beside the rail, no backdrop (the rail stays usable): `JobDetail` from the Jobs page, with "Pop out" to open it there.
+- **Header:** Pause all / Resume all (every bot), Full view, close. **Composer** with suggestions under Inbox, Running and History: what's sent goes to the Lead (its open conversation, or a new one).
+- In the rail the Lead's messages drop the avatar column, and a build says its log is in "the Outputs list".
 
 ### Decisions
 1. **Who the Lead talks to:** the newest door's request (Create, New dashboard, ⌘N, Build with AI, Change with AI, a page's New, Add bot's "Let Planner walk me through it", a notification's conversation); otherwise the shown dashboard's lead (the Dash Lead on a page). Switching dashboards follows the new dashboard's lead **unless a conversation is open** — then it stays (it's in Recents either way).
 2. **Wide views:** what doesn't fit 400px opens the rail's **full view** (the same component, laid out large over the app with its three columns; no remount, so nothing is lost): automatically for a way of making something on its own screen (registry, copy, file), the widget wizard's Looks step and expanded Outputs; by hand from the header's Full view. "Back to the rail" or Escape returns.
 3. **In the dashboard editor** the rail and launcher hide (as the dock did); a door opened there (Build with AI on a cell) shows the Lead in its full view over the editor, as the window was.
-4. **No auto-open:** the old dock opened by itself for something new; the launcher now shows the newest item and the count instead (the mockup's behaviour).
+4. **No auto-open:** the old dock opened by itself for something new; the launcher now shows the newest item and the count instead, with a brief pulse when something new arrives while it's closed.
 5. **Doors out of the Lead** (open a page, a built dashboard, the theme editor, Settings) leave the full view first, so what they open shows; the rail stays open.
-6. Not built: the mockup's "Pause all" in the rail header (the team strip has Pause), and its suggestion chips above the composer (the Lead's start screen keeps its starters).
+6. **One rail whichever lands first:** DashboardStage still accepts `renderAiAssistant` (an older dash-electron passes its dock) but doesn't draw it.
+7. **Escape** closes the top layer only: the job sheet, then the full view. ⌘N leaves a draft typed in the rail alone.
+8. The Lead mounts the first time the rail opens (or a door fires) and then stays; a conversation open in it stays when another dashboard shows.
 
 ### Files (split, not wrapped)
 LeadWorkspace.js (3.9k lines) became: `useLeadWorkspace` (composing `useLeadContacts`, `useLeadBuild`, `useLeadMaking`), `chatSteps`, `wayScreens`, `leadHelpers`, and the views `LeadNav`, `LeadConversation`, `LeadStart`, `LeadOutputs`; `LeadWorkspace.js` is the shell (rail or window). BotNotificationsPanel became `NeedsYouSection`, `ActivitySection`, `useNeedsList`, `useRecentRuns`, `notificationPlaces`; the panel composes them and stays exported.
