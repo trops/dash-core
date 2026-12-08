@@ -426,7 +426,10 @@ export const ThemesPage = ({
           ) : null
         }
         onSave={(theme) => saveTheme(selected.key, theme)}
-        onUseAsApp={(key) => changeCurrentTheme && changeCurrentTheme(key)}
+        // Unsaved edits ask first: the app would take the saved theme.
+        onUseAsApp={(key) =>
+          guard(() => changeCurrentTheme && changeCurrentTheme(key))
+        }
         onChangeWithAi={(row) => guard(() => changeWithAi(row, raw, username))}
         onDuplicate={(key) => guard(() => duplicate(key))}
         onRequestDelete={setDeleteTarget}

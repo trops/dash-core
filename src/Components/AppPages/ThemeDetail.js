@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Button3,
+  ButtonIcon3,
   SectionLabel,
   SegmentedControl,
   StatusBadge,
@@ -212,6 +213,40 @@ export const ThemeDetail = ({
     setDraft((d) => ({ ...d, [channel]: hex }));
   const editingChannel = CHANNELS.find((c) => c.key === editing) || null;
 
+  // The header's other actions: Delete only when it isn't the app theme
+  // (another becomes the app theme first); Publish only when it can.
+  const actions = [
+    onChangeWithAi
+      ? {
+          label: "Change with AI",
+          icon: "wand-magic-sparkles",
+          onClick: () => onChangeWithAi(row),
+        }
+      : null,
+    onDuplicate
+      ? {
+          label: "Duplicate",
+          icon: "clone",
+          onClick: () => onDuplicate(row.key),
+        }
+      : null,
+    canPublish
+      ? {
+          label: "Publish…",
+          icon: "cloud-arrow-up",
+          onClick: () => setPublishOpen(true),
+        }
+      : null,
+    !row.isApp && onRequestDelete
+      ? {
+          label: "Delete theme…",
+          icon: "trash-can",
+          danger: true,
+          onClick: () => onRequestDelete(row),
+        }
+      : null,
+  ].filter(Boolean);
+
   const usedText = row.isApp
     ? appDashboards
       ? `The app, and ${plural(appDashboards, "dashboard")} that don't pick their own.`
@@ -251,40 +286,22 @@ export const ThemeDetail = ({
               onClick={() => onUseAsApp(row.key)}
             />
           ) : null}
-          <OverflowMenu
-            items={[
-              onChangeWithAi
-                ? {
-                    label: "Change with AI",
-                    icon: "wand-magic-sparkles",
-                    onClick: () => onChangeWithAi(row),
-                  }
-                : null,
-              onDuplicate
-                ? {
-                    label: "Duplicate",
-                    icon: "clone",
-                    onClick: () => onDuplicate(row.key),
-                  }
-                : null,
-              canPublish
-                ? {
-                    label: "Publish…",
-                    icon: "cloud-arrow-up",
-                    onClick: () => setPublishOpen(true),
-                  }
-                : null,
-              // The app theme can't go: another becomes the app theme first.
-              !row.isApp && onRequestDelete
-                ? {
-                    label: "Delete theme…",
-                    icon: "trash-can",
-                    danger: true,
-                    onClick: () => onRequestDelete(row),
-                  }
-                : null,
-            ]}
-          />
+          {/* 1–2 actions are icon buttons; ··· only for 3 or more. */}
+          {actions.length >= 3 ? (
+            <OverflowMenu items={actions} />
+          ) : (
+            actions.map((a) => (
+              <ButtonIcon3
+                key={a.label}
+                icon={a.icon}
+                ariaLabel={a.label}
+                tooltip={a.label}
+                danger={!!a.danger}
+                className="h-8 w-8"
+                onClick={a.onClick}
+              />
+            ))
+          )}
         </div>
         {status ? (
           <span role="status" className={`block pb-3 text-sm ${muted}`}>
@@ -359,7 +376,11 @@ export const ThemeDetail = ({
                   />
                 ))}
               </div>
-              <HexInput onUse={(hex) => setColor(editingChannel.key, hex)} />
+              <HexInput
+                key={editingChannel.key}
+                initial={colors[editingChannel.key] || ""}
+                onUse={(hex) => setColor(editingChannel.key, hex)}
+              />
             </div>
           ) : (
             <span className={`text-xs ${muted}`}>

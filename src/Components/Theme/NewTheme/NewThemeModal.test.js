@@ -183,6 +183,49 @@ describe("New theme", () => {
     expect(savedTheme(dashApi).neutral).toBe("#123456");
   });
 
+  describe("opens on the start it's given (Settings › Themes ▾, DASH-304)", () => {
+    const startBtn = (label) => screen.getByRole("button", { name: label });
+
+    test('start="color": One color, a colour picked and the others with it', () => {
+      setup({ props: { start: "color" } });
+      expect(startBtn("One color")).toHaveAttribute("aria-pressed", "true");
+      expect(startBtn("A preset")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Pick a color")).toBeInTheDocument();
+      expect(screen.getByTestId("four-colors")).toBeInTheDocument();
+      expect(
+        screen.getByRole("radio", { name: "Contrasting" }),
+      ).toHaveAttribute("aria-checked", "true");
+      expect(nameBox()).toHaveValue("");
+      expect(createBtn()).toBeDisabled();
+    });
+
+    test('start="random": Surprise me, with random colors to shuffle', () => {
+      setup({ props: { start: "random" } });
+      expect(startBtn("Surprise me")).toHaveAttribute("aria-pressed", "true");
+      expect(
+        screen.getByRole("button", { name: "↻ Shuffle again" }),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("four-colors")).toBeInTheDocument();
+      expect(nameBox()).toHaveValue("");
+    });
+
+    test('start="website": A website, an empty address and no colors yet', () => {
+      setup({ props: { start: "website" } });
+      expect(startBtn("A website")).toHaveAttribute("aria-pressed", "true");
+      expect(
+        screen.getByRole("textbox", { name: "Website address" }),
+      ).toHaveValue("");
+      expect(
+        screen.getByText(
+          "Paste a website's address and Dash finds its colors.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Get colors" })).toBeDisabled();
+      expect(screen.queryByTestId("four-colors")).toBeNull();
+      expect(nameBox()).toHaveValue("");
+    });
+  });
+
   test("a name Dash filled in doesn't follow you to another start", () => {
     setup();
     expect(nameBox()).toHaveValue("Ocean Depth");

@@ -364,6 +364,8 @@ describe("ThemesPage editing and Save (DASH-304)", () => {
       within(palette).getByRole("button", { name: "Change Main" }),
     );
     const edit = within(palette).getByTestId("color-edit");
+    // The box shows the colour being changed, not the placeholder.
+    expect(within(edit).getByRole("textbox").value).toMatch(/^#[0-9a-f]{6}$/i);
     fireEvent.change(within(edit).getByRole("textbox"), {
       target: { value: "#123456" },
     });
@@ -465,6 +467,46 @@ describe("ThemesPage actions — every one reachable (DASH-304)", () => {
       "Duplicate",
       "Delete theme…",
     ]);
+  });
+
+  it("a marketplace app theme's two actions are icon buttons, not ···", () => {
+    const onOpen = jest.fn();
+    window.addEventListener("dash:open-workspace", onOpen);
+    const { dashApi } = setup({}, { themeKey: "theme-c" });
+    const header = within(detail()).getByTestId("theme-header");
+    expect(
+      within(header).queryByRole("button", { name: "More actions" }),
+    ).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "Publish…" }),
+    ).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "Delete theme…" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(header).getByRole("button", { name: "Change with AI" }),
+    );
+    window.removeEventListener("dash:open-workspace", onOpen);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(header).getByRole("button", { name: "Duplicate" }));
+    expect(dashApi.saveTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it("Use as app theme with unsaved edits asks first", () => {
+    const { ctx } = setup();
+    fireEvent.click(row("Bravo"));
+    fireEvent.change(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+      { target: { value: "Changed" } },
+    );
+    fireEvent.click(
+      within(detail()).getByRole("button", { name: "Use as app theme" }),
+    );
+    expect(ctx.changeCurrentTheme).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(ctx.changeCurrentTheme).toHaveBeenCalledWith("theme-b");
   });
 
   it("uses another theme as the app theme", () => {

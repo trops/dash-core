@@ -76,15 +76,23 @@ export const Swatch = ({ hex, selected, onClick, size = "h-6 w-6", label }) => (
   />
 );
 
-/** Paste a color: a hex box and Use. */
-export const HexInput = ({ onUse, label = "Or paste a color" }) => {
+/**
+ * Paste a color: a hex box and Use. `initial`: the colour being changed,
+ * shown in the box (Settings › Themes' palette, DASH-304); it stays there
+ * after Use.
+ */
+export const HexInput = ({
+  onUse,
+  label = "Or paste a color",
+  initial = "",
+}) => {
   const { muted } = useConfigTokens();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial || "");
   const hex = hexOrNull(text);
   const use = () => {
     if (!hex) return;
     onUse(hex);
-    setText("");
+    setText(initial ? hex : "");
   };
   return (
     <div className="flex flex-row items-center gap-2">
