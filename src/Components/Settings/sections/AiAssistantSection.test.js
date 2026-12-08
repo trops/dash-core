@@ -137,22 +137,62 @@ test("today: no bot picks a model, so they run on Opus — flagged plainly", asy
   expect(bots).toHaveTextContent("2 bots use it");
 });
 
-test("a job's default model and style save to Settings › AI", async () => {
+const save = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+test("a job's default model and style wait for Save, then save to Settings › AI", async () => {
   setup();
   const select = await screen.findByLabelText("Bots model");
   fireEvent.change(select, { target: { value: "claude-haiku-5-5" } });
-  await waitFor(() =>
-    expect(botsApi.setSettings).toHaveBeenCalledWith({
-      ai: { defaults: { bots: { model: "claude-haiku-5-5" } } },
-    }),
-  );
   fireEvent.change(screen.getByLabelText("Create · Planner style"), {
     target: { value: "thorough" },
   });
+  expect(botsApi.setSettings).not.toHaveBeenCalled();
+  expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+  // The row shows the model picked, before it's saved.
+  expect(screen.getByTestId("ai-job-bots")).not.toHaveTextContent(
+    "Most expensive",
+  );
+  save();
   await waitFor(() =>
     expect(botsApi.setSettings).toHaveBeenCalledWith({
-      ai: { defaults: { planner: { style: "thorough" } } },
+      ai: {
+        defaults: {
+          bots: { model: "claude-haiku-5-5" },
+          planner: { style: "thorough" },
+        },
+      },
     }),
+  );
+  await waitFor(() =>
+    expect(screen.getByText("No unsaved changes")).toBeInTheDocument(),
+  );
+});
+
+test("Discard puts a job's model back", async () => {
+  setup();
+  const select = await screen.findByLabelText("Bots model");
+  fireEvent.change(select, { target: { value: "claude-haiku-5-5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  expect(screen.getByLabelText("Bots model")).toHaveValue("");
+  expect(screen.getByText("No unsaved changes")).toBeInTheDocument();
+});
+
+test("a limit that isn't a number says so and keeps Save off", async () => {
+  setup();
+  const field = await screen.findByLabelText("Steps per run · Create");
+  fireEvent.change(field, { target: { value: "2.5" } });
+  expect(screen.getByText("Enter a whole number.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("the monthly limit for all AI saves with Save", async () => {
+  setup({ providers: KEY });
+  const field = await screen.findByTestId("ai-limit-total");
+  fireEvent.change(field.querySelector("input"), { target: { value: "50" } });
+  save();
+  await waitFor(() =>
+    expect(botsApi.setBudget).toHaveBeenCalledWith("global", null, 50),
   );
 });
 
@@ -241,10 +281,7 @@ test("on the API key: costs per run and the limits", async () => {
   fireEvent.change(screen.getByLabelText("Time per run (minutes)"), {
     target: { value: "10" },
   });
-  const timeRow = screen
-    .getByLabelText("Time per run (minutes)")
-    .closest("div").parentElement;
-  fireEvent.click(timeRow.querySelector("button"));
+  save();
   await waitFor(() =>
     expect(botsApi.setSettings).toHaveBeenCalledWith({
       ai: { limits: { minutes: 10 } },
@@ -256,7 +293,7 @@ test("the default monthly limit per bot saves to Settings › AI", async () => {
   setup({ providers: KEY });
   const field = await screen.findByTestId("ai-limit-per-bot");
   fireEvent.change(field.querySelector("input"), { target: { value: "10" } });
-  fireEvent.click(field.querySelector("button"));
+  save();
   await waitFor(() =>
     expect(botsApi.setSettings).toHaveBeenCalledWith({
       ai: { limits: { perBot: 10 } },
@@ -419,6 +456,7 @@ describe("models stay current", () => {
       expect.arrayContaining(["Latest Opus", "Latest Fable", "Opus 4.8"]),
     );
     fireEvent.change(select, { target: { value: "latest:opus" } });
+    save();
     await waitFor(() =>
       expect(botsApi.setSettings).toHaveBeenCalledWith({
         ai: { defaults: { builder: { model: "latest:opus" } } },
