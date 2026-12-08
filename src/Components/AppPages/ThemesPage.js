@@ -4,28 +4,30 @@ import {
   Button,
   Button3,
   ConfirmationModal,
-  FontAwesomeIcon,
+  DropdownPanel,
+  ListRow,
+  MenuItem2,
   SearchInput,
-  SectionLabel,
   SegmentedControl,
   ThemeContext,
+  useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { ThemeColorDots } from "../Theme/ThemeColorDots";
 import { NewThemeModal } from "../Theme/NewTheme/NewThemeModal";
 import { DiscoverThemesDetail } from "../Settings/details/DiscoverThemesDetail";
-import { PublishThemeModal } from "../Settings/details/PublishThemeModal";
-import { ColorSwatchGrid } from "../Theme/ColorSwatchGrid";
-import { ThemePreview } from "./ThemePreview";
 import { themeOrigin } from "../../utils/themeStanding";
 import { useRegistryUsername } from "../../hooks/useRegistryUsername";
 import {
   canPublishTheme,
   duplicateTheme,
   filterThemes,
+  groupThemes,
+  themeKind,
   themeRows,
 } from "./themeSummary";
-import { ManageLayout, OverflowMenu } from "./ManageLayout";
+import { ManageLayout } from "./ManageLayout";
+import { ThemeDetail, ThemeSwatch } from "./ThemeDetail";
+import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
 
 /**
  * Change with AI (theme change round, frame 48): a Dash Lead conversation
@@ -48,206 +50,67 @@ function changeWithAi(row, rawTheme, username) {
   );
 }
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const CHIPS = [
+const FILTERS = [
   { value: "all", label: "All" },
-  { value: "inUse", label: "In use" },
-  { value: "notUsed", label: "Not used" },
-];
-// How much of the theme's colour backgrounds, cards and panels take.
-const STRENGTH_OPTIONS = [
-  { value: "subtle", label: "Subtle" },
-  { value: "balanced", label: "Balanced" },
-  { value: "bold", label: "Bold" },
-];
-const strengthName = (theme) =>
-  (
-    STRENGTH_OPTIONS.find((o) => o.value === (theme && theme.strength)) ||
-    STRENGTH_OPTIONS[1]
-  ).label;
-const VARIANTS = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
+  { value: "yours", label: "Yours" },
+  { value: "marketplace", label: "Marketplace" },
 ];
 
-/** "App theme" / "Used by 2 dashboards" / "Not in use". */
-const usageText = (row) =>
-  row.isApp
-    ? "App theme"
-    : row.usedBy.length
-      ? `Used by ${plural(row.usedBy.length, "dashboard")}`
-      : "Not in use";
+// "+ New theme ▾": the ways in — the creation wizard on one of its starts,
+// or the marketplace.
+const NEW_THEME_WAYS = [
+  { value: "preset", label: "From a preset" },
+  { value: "color", label: "From a colour" },
+  { value: "random", label: "Surprise me" },
+  { value: "website", label: "From a website" },
+  { value: "marketplace", label: "Browse marketplace" },
+];
 
-/** One theme's details (the right-hand panel). */
-const ThemeDetailPanel = ({
-  row,
-  rawTheme,
-  appVariant,
-  workspaces,
-  appId,
-  onUseAsApp,
-  onEdit,
-  onDuplicate,
-  onDelete,
-  onOpenWorkspace,
-  onStrength,
-}) => {
-  const { muted, strong, hairline } = useConfigTokens();
-  const [variant, setVariant] = useState(appVariant || "dark");
-  const [publishOpen, setPublishOpen] = useState(false);
-  const theme = row.theme || {};
-  const username = useRegistryUsername();
-  const canPublish = canPublishTheme(theme, rawTheme, username);
-
+/** "+ New theme ▾". */
+const NewThemeMenu = ({ onPick }) => {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1 min-w-0">
-          <span className="flex flex-row items-center gap-2 min-w-0">
-            <h3 className={`text-lg font-semibold truncate ${strong}`}>
-              {row.name}
-            </h3>
-            <ThemeColorDots theme={theme} size="h-3 w-3" />
-          </span>
-          <span className={`text-sm ${muted}`}>
-            {row.isApp ? "Current app theme" : usageText(row)}
-          </span>
-        </div>
-        <div className="flex flex-row flex-wrap items-center gap-2">
-          {row.isApp ? null : (
-            <Button
-              title="Use as app theme"
-              size="sm"
-              onClick={() => onUseAsApp(row.key)}
-            />
-          )}
-          <Button3
-            title="Change with AI"
-            size="sm"
-            onClick={() => changeWithAi(row, rawTheme, username)}
-          />
-          <Button3
-            title="Edit theme"
-            size="sm"
-            onClick={() => onEdit(row.key)}
-          />
-          <OverflowMenu
-            items={[
-              {
-                label: "Duplicate",
-                icon: "clone",
-                onClick: () => onDuplicate(row.key),
-              },
-              canPublish
-                ? {
-                    label: "Publish…",
-                    icon: "cloud-arrow-up",
-                    onClick: () => setPublishOpen(true),
-                  }
-                : null,
-              row.isApp
-                ? null
-                : {
-                    label: "Delete",
-                    icon: "trash-can",
-                    onClick: () => onDelete(row),
-                  },
-            ]}
-          />
-        </div>
-      </div>
-
-      <div
-        className={`flex flex-row flex-wrap items-center gap-4 rounded-xl border p-4 ${hairline}`}
-        data-testid="theme-strength"
+    <div className="relative" data-testid="new-theme-menu">
+      <Button
+        title="+ New theme ▾"
+        size="sm"
+        onClick={() => setOpen((v) => !v)}
+      />
+      <DropdownPanel
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        position="absolute right-0 top-full mt-1"
+        align="right"
+        width="w-56"
       >
-        <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-          <span className={`text-sm font-semibold ${strong}`}>Strength</span>
-          <span className={`text-xs ${muted}`}>
-            How much of this theme's colour the backgrounds, cards and panels
-            take. Buttons, links and highlights always use it, and text always
-            stays readable.
-          </span>
-        </div>
-        <SegmentedControl
-          ariaLabel="Strength"
-          options={STRENGTH_OPTIONS}
-          value={theme.strength || "balanced"}
-          onChange={(value) => onStrength && onStrength(row.key, value)}
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-row items-center justify-between gap-3">
-          <SectionLabel text={`Preview · ${strengthName(theme)}`} />
-          <SegmentedControl
-            ariaLabel="Preview variant"
-            options={VARIANTS}
-            value={variant}
-            onChange={setVariant}
-          />
-        </div>
-        <ThemePreview theme={theme} variant={variant} />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="flex flex-col gap-2 min-w-0">
-          <SectionLabel text="Palette" />
-          <ColorSwatchGrid displayTheme={theme[variant] || {}} />
-        </div>
-        <div className="flex flex-col gap-2 min-w-0">
-          <SectionLabel text="Used by" />
-          {row.usedBy.length ? (
-            <div className="flex flex-col gap-1.5">
-              {row.usedBy.map((u) => {
-                const ws = workspaces.find((w) => w.id === u.workspaceId);
-                return (
-                  <div
-                    key={u.workspaceId}
-                    className="flex flex-row items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="truncate">{u.workspaceName}</span>
-                    {ws && onOpenWorkspace ? (
-                      <Button3
-                        title="Open"
-                        size="sm"
-                        onClick={() => onOpenWorkspace(ws)}
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>
-              {row.isApp
-                ? "Every dashboard without its own theme."
-                : "No dashboards use it."}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {canPublish ? (
-        <PublishThemeModal
-          isOpen={publishOpen}
-          setIsOpen={setPublishOpen}
-          appId={appId}
-          themeKey={row.key}
-          themeName={row.name}
-        />
-      ) : null}
+        {NEW_THEME_WAYS.map((item) => (
+          <MenuItem2
+            key={item.value}
+            onClick={() => {
+              setOpen(false);
+              onPick(item.value);
+            }}
+          >
+            {item.label}
+          </MenuItem2>
+        ))}
+      </DropdownPanel>
     </div>
   );
 };
 
 /**
- * ThemesPage — every theme as list + detail (app-navigation PRD NAV-009):
- * the app theme first, where each theme is used, search and In use / Not
- * used chips; the detail previews the
- * theme in its own colours (Dark / Light without changing the app), shows
- * its palette and dashboards, with Use as app theme / Edit theme / Duplicate
- * / Publish / Delete. New Theme opens the creation wizard.
+ * ThemesPage — Settings › Themes (DASH-304, the mockup; before it
+ * app-navigation NAV-009): a narrow list column — "Themes" and "+ New
+ * theme ▾" (the wizard on a preset, a colour, Surprise me or a website, or
+ * Browse marketplace), search, All / Yours / Marketplace, then the themes
+ * under In use and Not used, each with its swatch and an "App" tag on the
+ * app theme.
+ *
+ * Beside it a flat detail (ThemeDetail): rename in place, Use as app
+ * theme, ··· (Change with AI, Duplicate, Publish…, Delete theme…), then
+ * Preview, Palette, Strength and Used by. Its edits are saved by the
+ * Settings window's one Save / Discard; leaving them asks first.
  */
 export const ThemesPage = ({
   workspaces = [],
@@ -258,7 +121,8 @@ export const ThemesPage = ({
   createRequested = false,
   onCreateAcknowledged = null,
 }) => {
-  const { muted, strong, selectedBg, selectedBorder } = useConfigTokens();
+  const { muted } = useConfigTokens();
+  const statusTokens = useStatusTokens();
   const {
     themes,
     rawThemes,
@@ -268,34 +132,66 @@ export const ThemesPage = ({
     changeThemesForApplication,
   } = useContext(ThemeContext) || {};
   const appId = credentials?.appId;
+  const username = useRegistryUsername();
 
   const [query, setQuery] = useState("");
-  const [chip, setChip] = useState("all");
+  const [source, setSource] = useState("all");
   const [selectedKey, setSelectedKey] = useState(null);
   // null | "marketplace"
   const [mode, setMode] = useState(null);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  // The wizard's start while it's open; null = closed.
+  const [wizardStart, setWizardStart] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [status, setStatus] = useState(null);
   // Just made in New theme: { key, name, usedForApp, previousAppKey }.
   const [made, setMade] = useState(null);
 
-  // The header's New Theme opens the creation wizard (all five ways to make
-  // a theme live there).
+  // Unsaved edits in the detail: leaving them asks first, and so does
+  // closing Settings or another section.
+  const [dirty, setDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState(null);
+  const detailControl = useRef(null);
+  useSettingsDirty(dirty);
+  const guard = (leave) => {
+    if (dirty) setPendingLeave(() => leave);
+    else leave();
+  };
+  const discardAndLeave = () => {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    if (detailControl.current) detailControl.current.discard();
+    setDirty(false);
+    if (leave) leave();
+  };
+
+  const openWizard = (start = "preset") => {
+    setMode(null);
+    setWizardStart(start);
+  };
+  const pickNewWay = (way) =>
+    guard(() => (way === "marketplace" ? setMode(way) : openWizard(way)));
+
+  // A New Theme from elsewhere (AppPage's create request) opens the wizard.
   const prevCreate = useRef(false);
   useEffect(() => {
-    if (createRequested && !prevCreate.current) {
-      setWizardOpen(true);
-      setMode(null);
-    }
+    if (createRequested && !prevCreate.current) guard(() => openWizard());
     prevCreate.current = createRequested;
     if (createRequested && onCreateAcknowledged) onCreateAcknowledged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createRequested]);
 
   const rows = themeRows(themes, { appThemeKey, workspaces });
-  const shown = filterThemes(rows, { query, chip });
-  const selected = shown.find((r) => r.key === selectedKey) || shown[0] || null;
+  const shown = filterThemes(rows, {
+    query,
+    source,
+    rawThemes: rawThemes || {},
+    username,
+  });
+  const groups = groupThemes(shown);
+  const ordered = groups.flatMap((g) => g.items);
+  const selected =
+    ordered.find((r) => r.key === selectedKey) || ordered[0] || null;
+  const filtering = !!query.trim() || source !== "all";
 
   const flash = (text) => {
     setStatus(text);
@@ -329,21 +225,27 @@ export const ThemesPage = ({
     );
   };
 
-  // Strength saves on the theme; the app and its dashboards update at once.
-  const setStrength = (key, strength) => {
-    if (!dashApi || !appId) return;
-    const raw = (rawThemes && rawThemes[key]) || {};
-    dashApi.saveTheme(
-      appId,
-      key,
-      { ...raw, strength },
-      (e, message) => applyThemes(message),
-      (e, err) => {
-        console.error("Error saving theme strength:", err);
-        flash("Couldn't save the strength.");
-      },
-    );
-  };
+  // The footer's Save: the name, colours and strength; the app and its
+  // dashboards update at once.
+  const saveTheme = (key, theme) =>
+    new Promise((resolve, reject) => {
+      if (!dashApi || !appId) return reject(new Error("Not ready"));
+      dashApi.saveTheme(
+        appId,
+        key,
+        theme,
+        (e, message) => {
+          applyThemes(message);
+          setDirty(false);
+          resolve();
+        },
+        (e, err) => {
+          console.error("Error saving theme:", err);
+          flash("Couldn't save the theme.");
+          reject(err || e);
+        },
+      );
+    });
 
   // Undo a theme just made: the new theme goes; if it is the app theme
   // now, the one before it comes back first.
@@ -385,6 +287,7 @@ export const ThemesPage = ({
       appId,
       target.key,
       (e, message) => {
+        setDirty(false);
         applyThemes(message);
         if (selectedKey === target.key) setSelectedKey(null);
       },
@@ -404,137 +307,177 @@ export const ThemesPage = ({
     } it and will switch to the app theme. This can't be undone.`;
   };
 
+  // The app theme also dresses every dashboard without one of its own.
+  const appDashboards = (workspaces || []).filter(
+    (ws) => ws && (!ws.themeKey || !(themes && themes[ws.themeKey])),
+  ).length;
+
+  // ─── List ────────────────────────────────────────────────────────
+  // The first edit pins what's shown (it may only be the list's first
+  // item): a list that reorders can't swap it, or its edits, away.
+  const onDetailDirty = (d) => {
+    setDirty(d);
+    if (d && selected && selectedKey !== selected.key) {
+      setSelectedKey(selected.key);
+    }
+  };
+
+  const list = (
+    <>
+      {groups.map((g) => (
+        <div
+          key={g.key}
+          className="flex flex-col gap-px mb-2"
+          data-testid="theme-group-items"
+        >
+          <div
+            className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
+          >
+            <span data-testid="theme-group" className="flex-1 truncate">
+              {g.label}
+            </span>
+            <span className="font-medium tracking-normal">
+              {g.items.length}
+            </span>
+          </div>
+          {g.items.map((row) => (
+            <ListRow
+              key={row.key}
+              icon={<ThemeSwatch theme={row.theme} />}
+              title={<span data-name>{row.name}</span>}
+              meta={themeKind((rawThemes && rawThemes[row.key]) || row.theme, {
+                username,
+              })}
+              ariaLabel={row.isApp ? `${row.name}: app theme` : row.name}
+              selected={!mode && !!selected && row.key === selected.key}
+              onClick={() =>
+                guard(() => {
+                  setMode(null);
+                  setSelectedKey(row.key);
+                })
+              }
+              control={
+                row.isApp ? (
+                  <span
+                    data-testid="theme-app-tag"
+                    className={`text-xs whitespace-nowrap pr-2 ${statusTokens.success.text}`}
+                  >
+                    App
+                  </span>
+                ) : null
+              }
+            />
+          ))}
+        </div>
+      ))}
+      {!shown.length ? (
+        <span className={`text-sm px-2 ${muted}`} data-testid="list-empty">
+          {filtering ? "No themes match." : "No themes yet."}
+        </span>
+      ) : null}
+    </>
+  );
+
+  // ─── Detail ──────────────────────────────────────────────────────
   let detail;
   if (mode === "marketplace") {
     detail = (
-      <DiscoverThemesDetail
-        onBack={() => setMode(null)}
-        appId={appId}
-        onInstallComplete={() => {
-          if (dashApi && appId) {
-            dashApi.listThemes(appId, (e, message) => applyThemes(message));
-          }
-        }}
-      />
-    );
-  } else if (selected) {
-    const madeNow = made && made.key === selected.key ? made : null;
-    detail = (
-      <div className="flex flex-col gap-4">
-        {madeNow ? (
-          <AlertBanner
-            variant="success"
-            size="compact"
-            message={
-              madeNow.usedForApp
-                ? `${madeNow.name} is made and is now your app theme.`
-                : `${madeNow.name} is made and saved.`
-            }
-            onClose={() => setMade(null)}
-          >
-            <Button3 title="Undo" size="sm" onClick={undoMade} />
-          </AlertBanner>
-        ) : null}
-        <ThemeDetailPanel
-          key={selected.key}
-          row={selected}
-          rawTheme={rawThemes ? rawThemes[selected.key] : null}
-          appVariant={themeVariant}
-          workspaces={workspaces}
+      <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2">
+        <DiscoverThemesDetail
+          onBack={() => setMode(null)}
           appId={appId}
-          onUseAsApp={(key) => changeCurrentTheme && changeCurrentTheme(key)}
-          onEdit={(key) => onOpenThemeEditor && onOpenThemeEditor(key)}
-          onDuplicate={duplicate}
-          onDelete={setDeleteTarget}
-          onOpenWorkspace={onOpenWorkspace}
-          onStrength={setStrength}
+          onInstallComplete={() => {
+            if (dashApi && appId) {
+              dashApi.listThemes(appId, (e, message) => applyThemes(message));
+            }
+          }}
         />
       </div>
     );
+  } else if (selected) {
+    const raw = rawThemes ? rawThemes[selected.key] : null;
+    const madeNow = made && made.key === selected.key ? made : null;
+    detail = (
+      <ThemeDetail
+        key={selected.key}
+        row={selected}
+        rawTheme={raw}
+        kind={themeKind(raw || selected.theme, { username })}
+        appVariant={themeVariant}
+        appDashboards={appDashboards}
+        workspaces={workspaces}
+        appId={appId}
+        canPublish={canPublishTheme(selected.theme, raw, username)}
+        status={status}
+        banner={
+          madeNow ? (
+            <AlertBanner
+              variant="success"
+              size="compact"
+              message={
+                madeNow.usedForApp
+                  ? `${madeNow.name} is made and is now your app theme.`
+                  : `${madeNow.name} is made and saved.`
+              }
+              onClose={() => setMade(null)}
+            >
+              <Button3 title="Undo" size="sm" onClick={undoMade} />
+            </AlertBanner>
+          ) : null
+        }
+        onSave={(theme) => saveTheme(selected.key, theme)}
+        onUseAsApp={(key) => changeCurrentTheme && changeCurrentTheme(key)}
+        onChangeWithAi={(row) => guard(() => changeWithAi(row, raw, username))}
+        onDuplicate={(key) => guard(() => duplicate(key))}
+        onRequestDelete={setDeleteTarget}
+        onEdit={
+          onOpenThemeEditor
+            ? (key) => guard(() => onOpenThemeEditor(key))
+            : null
+        }
+        onOpenWorkspace={
+          onOpenWorkspace ? (ws) => guard(() => onOpenWorkspace(ws)) : null
+        }
+        onDirtyChange={onDetailDirty}
+        controlRef={detailControl}
+      />
+    );
   } else {
     detail = (
-      <span className={`text-sm ${muted}`}>
-        {rows.length ? "No themes match these filters." : "No themes yet."}
+      <span className={`block px-7 pt-5 text-sm ${muted}`}>
+        {rows.length ? "No themes match." : "No themes yet."}
       </span>
     );
   }
 
   return (
     <ManageLayout
+      layout="columns"
       testId="themes-page"
-      listLabel="Themes"
-      detailTestId="theme-detail"
+      heading="Themes"
+      headingAction={<NewThemeMenu onPick={pickNewWay} />}
       toolbar={
         <>
-          <div className="w-72">
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Search themes…"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={(v) => guard(() => setQuery(v))}
+            placeholder="Search themes"
+          />
           <SegmentedControl
             ariaLabel="Show"
-            options={CHIPS}
-            value={chip}
-            onChange={setChip}
-          />
-          <span className="flex-1" />
-          {status ? <span className={`text-sm ${muted}`}>{status}</span> : null}
-          {/* No app-wide Light / Dark switch here: the app's mode lives in
-              the account menu; the detail's Dark / Light only previews. */}
-          <Button3
-            title="Browse marketplace"
-            size="sm"
-            onClick={() => setMode("marketplace")}
+            options={FILTERS}
+            value={source}
+            onChange={(v) => guard(() => setSource(v))}
+            size="xs"
           />
         </>
       }
-      list={
-        <div className="flex flex-col gap-0.5">
-          {shown.map((row) => {
-            const active = !mode && selected && row.key === selected.key;
-            return (
-              <button
-                key={row.key}
-                type="button"
-                aria-current={active ? "true" : undefined}
-                onClick={() => {
-                  setMode(null);
-                  setSelectedKey(row.key);
-                }}
-                className={`w-full text-left rounded-lg px-2 py-2 border flex flex-row items-center gap-3 ${
-                  active
-                    ? `${selectedBg} ${selectedBorder}`
-                    : "border-transparent"
-                }`}
-              >
-                <ThemeColorDots theme={row.theme} size="h-3 w-3" />
-                <span className="flex-1 min-w-0 flex flex-col">
-                  <span
-                    data-name
-                    className={`text-sm font-medium truncate ${strong}`}
-                  >
-                    {row.name}
-                  </span>
-                  <span className={`text-xs truncate ${muted}`}>
-                    {usageText(row)}
-                  </span>
-                </span>
-                <span className={`text-xs ${muted}`}>
-                  {strengthName(row.theme)}
-                </span>
-                {row.isApp ? (
-                  <FontAwesomeIcon icon="check" className="text-green-400" />
-                ) : null}
-              </button>
-            );
-          })}
-          {!shown.length ? (
-            <span className={`text-sm px-2 ${muted}`}>No themes match.</span>
-          ) : null}
-        </div>
-      }
+      listLabel="Themes"
+      detailLabel={mode === "marketplace" ? "Marketplace" : "Theme"}
+      detailTestId="theme-detail"
+      // The detail scrolls inside itself, above the window's footer.
+      detailFlush
+      list={list}
       detail={detail}
     >
       <ConfirmationModal
@@ -548,16 +491,29 @@ export const ThemesPage = ({
         onCancel={() => setDeleteTarget(null)}
       />
       <NewThemeModal
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
+        open={!!wizardStart}
+        start={wizardStart || "preset"}
+        onClose={() => setWizardStart(null)}
         onCreated={(m) => {
           setMode(null);
           setQuery("");
-          setChip("all");
+          setSource("all");
           setSelectedKey(m.key);
           setMade(m);
         }}
       />
+      {pendingLeave ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setPendingLeave(null)}
+          title="Discard unsaved changes?"
+          message="Your changes here haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={discardAndLeave}
+          onCancel={() => setPendingLeave(null)}
+        />
+      ) : null}
     </ManageLayout>
   );
 };

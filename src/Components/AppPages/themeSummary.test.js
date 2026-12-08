@@ -1,6 +1,8 @@
 import {
   themeRows,
   filterThemes,
+  groupThemes,
+  themeKind,
   duplicateTheme,
   paint,
   canPublishTheme,
@@ -85,15 +87,53 @@ describe("filterThemes (NAV-009 AC1)", () => {
     expect(keys(filterThemes(rows, { query: "BRA" }))).toEqual(["theme-b"]);
   });
 
-  it("in use = the app theme or used by a dashboard", () => {
-    expect(keys(filterThemes(rows, { chip: "inUse" }))).toEqual([
+  it("All / Yours / Marketplace: where each came from (DASH-304)", () => {
+    const rawThemes = {
+      "theme-b": {
+        registryRef: { package: "@ann/bravo", origin: "installed" },
+      },
+    };
+    expect(
+      keys(filterThemes(rows, { source: "marketplace", rawThemes })),
+    ).toEqual(["theme-b"]);
+    expect(keys(filterThemes(rows, { source: "yours", rawThemes }))).toEqual([
       "theme-c",
-      "theme-b",
-    ]);
-    expect(keys(filterThemes(rows, { chip: "notUsed" }))).toEqual([
       "theme-a",
       "theme-d",
     ]);
+    expect(keys(filterThemes(rows, { source: "all", rawThemes }))).toHaveLength(
+      4,
+    );
+  });
+});
+
+describe("groupThemes (DASH-304)", () => {
+  it("In use = the app theme or used by a dashboard; then Not used", () => {
+    const rows = themeRows(themes, { appThemeKey: "theme-c", workspaces });
+    const groups = groupThemes(rows);
+    expect(groups.map((g) => g.label)).toEqual(["In use", "Not used"]);
+    expect(groups[0].items.map((r) => r.key)).toEqual(["theme-c", "theme-b"]);
+    expect(groups[1].items.map((r) => r.key)).toEqual(["theme-a", "theme-d"]);
+  });
+
+  it("leaves an empty group out", () => {
+    expect(groupThemes([])).toEqual([]);
+  });
+});
+
+describe("themeKind (DASH-304)", () => {
+  it("yours, yours · published, or marketplace", () => {
+    expect(themeKind({ name: "Mine" })).toBe("yours");
+    expect(
+      themeKind({
+        registryRef: { package: "@me/mine", origin: "published" },
+      }),
+    ).toBe("yours · published");
+    expect(
+      themeKind({
+        registryRef: { package: "@ann/dusk", origin: "installed" },
+      }),
+    ).toBe("marketplace");
   });
 });
 

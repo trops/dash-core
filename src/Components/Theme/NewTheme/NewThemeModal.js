@@ -233,7 +233,14 @@ const RegistryPick = ({ picked, onPick }) => {
  *   onCreated?: (made: {key: string, name: string, usedForApp: boolean,
  *     previousAppKey: string|null}) => void }} props
  */
-export const NewThemeModal = ({ open, onClose, onCreated = null }) => {
+export const NewThemeModal = ({
+  open,
+  onClose,
+  onCreated = null,
+  // Which way in it opens on (a STARTS value): Settings › Themes' "+ New
+  // theme ▾" (DASH-304) opens it on the one picked.
+  start: initialStart = "preset",
+}) => {
   const {
     currentTheme,
     themes,
@@ -299,6 +306,14 @@ export const NewThemeModal = ({ open, onClose, onCreated = null }) => {
     setVariant(themeVariant || "dark");
     setSaving(false);
     setSaveError(null);
+    if (initialStart && initialStart !== "preset") {
+      setStart(initialStart);
+      setColors(null);
+      setPicked(null);
+      setName("");
+      if (initialStart === "color") fromColor(base, goWith);
+      if (initialStart === "random") shuffle();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
