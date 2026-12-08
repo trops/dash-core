@@ -7,7 +7,7 @@
  * A bot has no manifest, so nothing here is ever "stale".
  */
 import React, { useState } from "react";
-import { Button3, SubHeading3, useStatusTokens } from "@trops/dash-react";
+import { Button3, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { AlwaysAllowedList } from "../../Bots/AlwaysAllowedList";
 import { openBotSettings } from "../../Jobs/NeedsYouCards";
@@ -71,12 +71,13 @@ export const BotGrantDetail = ({ grant, onChanged = null }) => {
 
   return (
     <div
-      className="flex flex-col flex-1 min-h-0 overflow-y-auto p-6 gap-4"
+      // Flat in Privacy & Security's detail column (DASH-305).
+      className="flex flex-col gap-4"
       data-testid="privacy-bot-detail"
     >
-      <div className="flex flex-col gap-1">
-        <SubHeading3 title={name} padding={false} />
-        <span className={`text-xs ${muted}`}>
+      <div className="flex flex-col gap-0.5">
+        <h1 className="text-xl font-semibold">{name}</h1>
+        <span className={`text-sm ${muted}`}>
           {exists
             ? "A bot. What it may use without asking, as on its page."
             : `A bot that no longer exists (${botId}).`}
