@@ -77,8 +77,9 @@ function setup(props = {}, apiOpts = {}) {
 const clickTest = () =>
   fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
 const section = (id) => screen.getByTestId(id);
-const openMenu = () =>
-  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+// Rename: click the name, it becomes its field.
+const startRename = (name = "Filesystem") =>
+  fireEvent.click(screen.getByRole("button", { name: `Rename ${name}` }));
 const changes = () => screen.getByTestId("provider-changes");
 
 describe("ProviderDetail — Test connection", () => {
@@ -189,11 +190,10 @@ describe("ProviderDetail — edited in place (DASH-298)", () => {
     );
   });
 
-  it("Rename… edits the name in place and Save sends it", async () => {
+  it("clicking the name renames it in place; Save sends it", async () => {
     const { onSave } = setup();
-    openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
-    fireEvent.change(screen.getByLabelText("Name"), {
+    startRename();
+    fireEvent.change(screen.getByLabelText("Provider name"), {
       target: { value: "Files" },
     });
     await act(async () => {
@@ -316,16 +316,12 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
 });
 
 describe("ProviderDetail — every action is still reachable (DASH-298)", () => {
-  it("··· holds Rename…, Edit connection… and Delete", () => {
+  it("no ···: Edit connection and Delete provider are icon buttons", () => {
     const { onEditConnection, onDelete } = setup();
-    openMenu();
-    expect(
-      screen.getByRole("menuitem", { name: /Rename/ }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Edit connection/ }));
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
     expect(onEditConnection).toHaveBeenCalledWith("Filesystem");
-    openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete provider" }));
     expect(onDelete).toHaveBeenCalledWith("Filesystem");
   });
 
@@ -335,7 +331,7 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
     expect(dashApi.mcpRunAuth).toHaveBeenCalled();
   });
 
-  it("Used by: Open, Choose where to use… and default for its type", () => {
+  it("Used by: each dashboard and bot with Open, nothing else", () => {
     const ws = { id: 1, name: "Kitchen Sink" };
     const h = setup({
       workspaces: [ws],
@@ -355,16 +351,11 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
     expect(h.onOpenWorkspace).toHaveBeenCalledWith(ws);
     fireEvent.click(within(used).getByRole("button", { name: "Open Digest" }));
     expect(h.onOpenBotInBotsView).toHaveBeenCalledWith(ws, "b1");
-    fireEvent.click(
-      within(used).getByRole("button", { name: "Choose where to use…" }),
-    );
-    expect(h.onChooseWhereToUse).toHaveBeenCalledWith("Filesystem");
-    fireEvent.click(within(used).getByRole("switch"));
-    expect(h.onToggleDefaultForType).toHaveBeenCalledWith(
-      "Filesystem",
-      provider,
-      true,
-    );
+    // John's cut (DASH-298): no Choose where to use… or default switch here.
+    expect(
+      within(used).queryByRole("button", { name: "Choose where to use…" }),
+    ).toBeNull();
+    expect(within(used).queryByRole("switch")).toBeNull();
   });
 
   it("How it connects: what it runs, its transport and env vars", () => {
@@ -404,7 +395,7 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
     );
   });
 
-  it("with only one thing in ···, it's an icon button", () => {
+  it("a connector: Remove from Dash is an icon button, no ···", () => {
     render(
       <AppContext.Provider value={{ dashApi: {} }}>
         <ProviderDetail
@@ -480,9 +471,8 @@ describe("ProviderDetail — review fixes (DASH-298)", () => {
     expect(screen.getByLabelText("API token")).toHaveValue(
       "s3cret-saved-value",
     );
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
-    fireEvent.change(screen.getByLabelText("Name"), {
+    startRename();
+    fireEvent.change(screen.getByLabelText("Provider name"), {
       target: { value: "F2" },
     });
     await act(async () => {

@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertBanner,
   Button2,
-  ButtonIcon,
+  ButtonIcon3,
   ChatAvatar,
   InputText,
   SectionLabel,
   StatusBadge,
+  useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
-import { OverflowMenu } from "../../AppPages/ManageLayout";
 import { avatarFamily, initialsOf } from "../../AppPages/botSummary";
 import { signsInWithCommand } from "../../Issues/issueActions";
 import { SettingsSaveBar } from "../SettingsSaveBar";
@@ -54,27 +54,10 @@ export const ProviderIcon = ({ name, large = false }) => (
   </ChatAvatar>
 );
 
-/** The detail header's ···: a menu, or one icon button when it's one item. */
-const MoreActions = ({ items }) => {
-  const shown = items.filter(Boolean);
-  if (!shown.length) return null;
-  if (shown.length === 1) {
-    const [item] = shown;
-    return (
-      <ButtonIcon
-        icon={item.icon || "ellipsis"}
-        ariaLabel={item.label}
-        tooltip={item.label}
-        onClick={item.onClick}
-      />
-    );
-  }
-  return <OverflowMenu items={shown} />;
-};
-
 /**
  * ProviderDetail — one provider on Settings › Providers (DASH-298, the
- * mockup): a header (its icon, kind, name, status, Test connection and ···)
+ * mockup): a header (its icon, kind, name, status, Test connection and its
+ * icon buttons)
  * over flat sections, every field edited in place and saved by the page's
  * one Save / Discard:
  *
@@ -84,13 +67,13 @@ const MoreActions = ({ items }) => {
  *   Sign-in               its credentials, secrets masked (Show / Hide);
  *                         Authorize when it has a sign-in command
  *   Tools it may use      the limit in words; Change… picks them
- *   Used by               dashboards and bots with Open; Choose where to
- *                         use…; default for its type
+ *   Used by               dashboards and bots, each with Open
  *   How it connects       command, transport, env vars, endpoint, headers,
  *                         subprotocols — read-only
  *
- * The ··· holds Rename… (in place), Edit connection… (the MCP / WebSocket
- * form, for what it runs or reaches) and Delete.
+ * The name is renamed in place (click it). Beside Test connection, two icon
+ * buttons: Edit connection (the MCP / WebSocket form, for what it runs or
+ * reaches) and Delete provider (its confirm).
  *
  * @param {(draft) => Promise<boolean>} onSave  saves { name, type,
  *   credentials, allowedTools }; true when it's saved
@@ -108,9 +91,7 @@ export const ProviderDetail = ({
   onSave,
   onDelete,
   onEditConnection = null,
-  onToggleDefaultForType = null,
   onApproveRun = null,
-  onChooseWhereToUse = null,
   onOpenWorkspace = null,
   onOpenBotInBotsView = null,
   onDirtyChange = null,
@@ -123,6 +104,7 @@ export const ProviderDetail = ({
   error = null,
 }) => {
   const { muted } = useConfigTokens();
+  const statusTokens = useStatusTokens();
   const cls = classOfProvider(provider);
   const isMcp = cls === "mcp";
   const isWs = cls === "websocket";
@@ -273,18 +255,17 @@ export const ProviderDetail = ({
     setChoosingTools(true);
   };
 
-  const menu = [
-    isConnector
-      ? null
-      : {
-          label: "Rename…",
-          icon: "pen",
-          onClick: () => setRenaming(true),
-        },
+  // The header's secondary actions (John's rule: one or two are icon buttons
+  // with tooltips; a ··· only for three or more).
+  const openClaude = () =>
+    window.mainApi &&
+    window.mainApi.shell &&
+    window.mainApi.shell.openExternal("https://claude.ai/settings/connectors");
+  const headerIcons = [
     onEditConnection && (isMcp || isWs)
       ? {
-          label: "Edit connection…",
-          icon: "sliders",
+          label: "Edit connection",
+          icon: "plug",
           onClick: () => onEditConnection(providerName),
         }
       : null,
@@ -292,22 +273,18 @@ export const ProviderDetail = ({
       ? {
           label: "Reconnect on claude.ai",
           icon: "arrow-up-right-from-square",
-          onClick: () =>
-            window.mainApi &&
-            window.mainApi.shell &&
-            window.mainApi.shell.openExternal(
-              "https://claude.ai/settings/connectors",
-            ),
+          onClick: openClaude,
         }
       : null,
     onDelete
       ? {
-          label: isConnector ? "Remove from Dash" : "Delete",
+          label: isConnector ? "Remove from Dash" : "Delete provider",
           icon: "trash",
+          danger: true,
           onClick: () => onDelete(providerName),
         }
       : null,
-  ];
+  ].filter(Boolean);
   const result = actions.authResult || actions.testResult;
 
   return (
@@ -329,7 +306,7 @@ export const ProviderDetail = ({
                 data-testid="provider-rename"
               >
                 <InputText
-                  ariaLabel="Name"
+                  ariaLabel="Provider name"
                   value={draft.name}
                   autoFocus
                   onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
@@ -343,8 +320,19 @@ export const ProviderDetail = ({
                   />
                 ) : null}
               </div>
-            ) : (
+            ) : isConnector ? (
               <h1 className="text-xl font-semibold truncate">{name}</h1>
+            ) : (
+              // Rename in place: the name becomes its field, saved with Save.
+              <button
+                type="button"
+                title="Click to rename"
+                aria-label={`Rename ${name}`}
+                onClick={() => setRenaming(true)}
+                className="text-left text-xl font-semibold truncate min-w-0"
+              >
+                {name}
+              </button>
             )}
           </div>
           {status ? (
@@ -358,7 +346,17 @@ export const ProviderDetail = ({
               onClick={() => actions.test(draft.credentials)}
             />
           ) : null}
-          <MoreActions items={menu} />
+          {headerIcons.map((b) => (
+            <ButtonIcon3
+              key={b.label}
+              icon={b.icon}
+              variant="outline"
+              ariaLabel={b.label}
+              tooltip={b.label}
+              textColor={b.danger ? statusTokens.error.icon : undefined}
+              onClick={b.onClick}
+            />
+          ))}
         </div>
         {result ? (
           <div className="pb-3" data-testid="provider-test-result">
@@ -508,21 +506,6 @@ export const ProviderDetail = ({
           workspaces={workspaces}
           onOpenWorkspace={onOpenWorkspace}
           onOpenBotInBotsView={onOpenBotInBotsView}
-          onChooseWhereToUse={
-            onChooseWhereToUse && provider.type
-              ? () => onChooseWhereToUse(providerName)
-              : null
-          }
-          defaultForType={
-            provider.type && onToggleDefaultForType && !isConnector
-              ? {
-                  type: provider.type,
-                  checked: !!provider.isDefaultForType,
-                  onChange: (on) =>
-                    onToggleDefaultForType(providerName, provider, on),
-                }
-              : null
-          }
         />
 
         <HowItConnectsSection rows={connectionRows(provider)} />
