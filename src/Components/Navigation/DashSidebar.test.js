@@ -1,7 +1,9 @@
 /**
  * @jest-environment jsdom
  *
- * DashSidebar — pins the footer popover items so a feature like
+ * DashSidebar — the left nav (DASH-292: dashboards by folder with their
+ * attention counts, search, + New dashboard, Settings) — and the account
+ * menu beside Settings, pinned so a feature like
  * "Check for updates" can't silently disappear from the popover
  * (the bug we just had — the item was gated on
  * `typeof triggerAppUpdatesCheck === "function"` and quietly hid
@@ -12,7 +14,13 @@
  */
 
 import React from "react";
-import { render, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  render,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 // Headless-UI Popover renders behind render-props with an `open`
@@ -51,8 +59,25 @@ jest.mock("@trops/dash-react", () => {
   Sidebar.Content = ({ children }) => <div>{children}</div>;
   Sidebar.Footer = ({ children }) => <div>{children}</div>;
   Sidebar.Trigger = () => <button>collapse</button>;
-  Sidebar.Item = ({ children, onClick }) => (
-    <button onClick={onClick}>{children}</button>
+  // Mirrors dash-react: aria-current on the open item, the badge beside
+  // the label, the attention dot's label.
+  Sidebar.Item = ({
+    children,
+    onClick,
+    active,
+    badge,
+    attention,
+    className,
+  }) => (
+    <button
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={className}
+    >
+      {children}
+      {badge ? <span data-testid="nav-badge">{badge}</span> : null}
+      {attention ? <span data-testid="nav-attention" /> : null}
+    </button>
   );
   Sidebar.Group = ({ children, label }) => (
     <div>
@@ -62,6 +87,19 @@ jest.mock("@trops/dash-react", () => {
   );
   return {
     Sidebar,
+    SubHeading3: ({ title }) => <h3>{title}</h3>,
+    SearchInput: ({ value, onChange, placeholder, ariaLabel, onKeyDown }) => (
+      <input
+        type="search"
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+    ),
+    StatusBadge: ({ children }) => <span>{children}</span>,
+    useDashTokens: () => ({ accent: "accent", muted: "muted" }),
     FontAwesomeIcon: ({ icon }) => <span data-icon={icon} />,
     ThemeContext: React.createContext({
       themeVariant: "dark",
@@ -108,8 +146,8 @@ const baseProps = {
   onCollapsedChange: jest.fn(),
   workspaces: [],
   menuItems: [],
-  activeTabId: null,
-  recentDashboards: [],
+  activeWorkspaceId: null,
+  attention: {},
   authStatus: "authenticated",
   authProfile: { displayName: "John" },
   onOpenWorkspace: jest.fn(),
@@ -120,10 +158,10 @@ const baseProps = {
   onSignOut: jest.fn(),
 };
 
-function renderWithContext(contextValue) {
+function renderWithContext(contextValue, props = {}) {
   return render(
     <AppContext.Provider value={contextValue}>
-      <DashSidebar {...baseProps} />
+      <DashSidebar {...baseProps} {...props} />
     </AppContext.Provider>,
   );
 }
@@ -141,7 +179,6 @@ describe("DashSidebar — FooterPopover Check-for-updates item", () => {
       expect(screen.getByText("Check for updates")).toBeInTheDocument();
     });
     // Sanity — the other items still render alongside it.
-    expect(screen.getByText("Settings")).toBeInTheDocument();
     expect(screen.getByText("Do Not Disturb")).toBeInTheDocument();
   });
 
@@ -176,10 +213,9 @@ describe("DashSidebar — FooterPopover Check-for-updates item", () => {
     ).toBe(true);
   });
 
-  test("the popover items render in a stable order: Settings → Theme → DND → Check for updates → Sign Out", () => {
+  test("the popover items render in a stable order: Theme → DND → Check for updates → Sign Out", () => {
     renderWithContext({ triggerAppUpdatesCheck: jest.fn() });
     const labels = [
-      "Settings",
       // Theme toggle reads themeVariant from the mocked
       // ThemeContext (defaults to "dark" so the label is "Light
       // Mode").
@@ -202,5 +238,132 @@ describe("DashSidebar — FooterPopover Check-for-updates item", () => {
       // eslint-disable-next-line no-bitwise
       expect(prev.compareDocumentPosition(cur) & 0x04).toBeTruthy();
     }
+  });
+});
+
+// ─── The nav (DASH-292) ──────────────────────────────────────────────
+const WS = [
+  { id: 1, name: "Code Factory", menuId: 10, updatedAt: 3 },
+  { id: 2, name: "probe", menuId: 10, updatedAt: 2 },
+  { id: 3, name: "Algolia merchandising", menuId: 20, updatedAt: 1 },
+  { id: 4, name: "Loose one", menuId: null, updatedAt: 1 },
+];
+const FOLDERS = [
+  { id: 20, name: "Shop" },
+  { id: 10, name: "Factory" },
+  { id: 30, name: "Empty" },
+];
+const nav = (props = {}) => renderWithContext({}, props);
+
+describe("DashSidebar — dashboards", () => {
+  test("one group: just Dashboards, then + New dashboard; no Manage pages, no tabs", () => {
+    nav({ workspaces: WS.slice(0, 2), menuItems: [FOLDERS[1]] });
+    expect(screen.getByText("Dashboards")).toBeInTheDocument();
+    expect(screen.queryByText("Factory")).not.toBeInTheDocument();
+    expect(screen.getByText("Code Factory")).toBeInTheDocument();
+    // Names start with a capital, as before.
+    expect(screen.getByText("Probe")).toBeInTheDocument();
+    expect(screen.getByText("New dashboard")).toBeInTheDocument();
+    for (const gone of ["Bots", "Jobs", "Providers", "Recents", "Manage"])
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+  });
+
+  test("folders are the groups (A–Z, empty ones left out), then Not in a folder", () => {
+    nav({ workspaces: WS, menuItems: FOLDERS });
+    const labels = ["Factory", "Shop", "Not in a folder"].map((l) =>
+      screen.getByText(l),
+    );
+    expect(screen.queryByText("Empty")).not.toBeInTheDocument();
+    // eslint-disable-next-line no-bitwise
+    expect(labels[0].compareDocumentPosition(labels[1]) & 0x04).toBeTruthy();
+    // eslint-disable-next-line no-bitwise
+    expect(labels[1].compareDocumentPosition(labels[2]) & 0x04).toBeTruthy();
+  });
+
+  test("the shown dashboard is marked; a click opens one", () => {
+    const onOpenWorkspace = jest.fn();
+    nav({
+      workspaces: WS,
+      menuItems: FOLDERS,
+      activeWorkspaceId: 2,
+      onOpenWorkspace,
+    });
+    expect(screen.getByRole("button", { name: "Probe" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.getByRole("button", { name: "Code Factory" }),
+    ).not.toHaveAttribute("aria-current");
+    fireEvent.click(screen.getByRole("button", { name: "Code Factory" }));
+    expect(onOpenWorkspace).toHaveBeenCalledWith(WS[0]);
+  });
+
+  test("what needs you shows as a count on its dashboard", () => {
+    nav({ workspaces: WS, menuItems: FOLDERS, attention: { 1: 3, 2: 0 } });
+    const row = screen.getByText("Code Factory").closest("button");
+    expect(within(row).getByTestId("nav-badge")).toHaveTextContent("3");
+    const probe = screen.getByText("Probe").closest("button");
+    expect(within(probe).queryByTestId("nav-badge")).not.toBeInTheDocument();
+  });
+
+  test("+ New dashboard and Settings", () => {
+    const onNewDashboard = jest.fn();
+    const onOpenSettings = jest.fn();
+    nav({
+      workspaces: WS,
+      onNewDashboard,
+      onOpenSettings,
+      settingsAttention: true,
+    });
+    fireEvent.click(screen.getByText("New dashboard"));
+    expect(onNewDashboard).toHaveBeenCalled();
+    const settings = screen.getByText("Settings").closest("button");
+    expect(within(settings).getByTestId("nav-attention")).toBeInTheDocument();
+    fireEvent.click(settings);
+    expect(onOpenSettings).toHaveBeenCalledWith("general");
+  });
+});
+
+describe("DashSidebar — keyboard search", () => {
+  test("typing keeps the matching dashboards; Enter opens the first; Esc clears", () => {
+    const onOpenWorkspace = jest.fn();
+    nav({ workspaces: WS, menuItems: FOLDERS, onOpenWorkspace });
+    const box = screen.getByRole("searchbox", { name: "Search dashboards" });
+    fireEvent.change(box, { target: { value: "algo" } });
+    expect(screen.getByText("Algolia merchandising")).toBeInTheDocument();
+    expect(screen.queryByText("Code Factory")).not.toBeInTheDocument();
+    // The one group left is just "Dashboards".
+    expect(screen.getByText("Dashboards")).toBeInTheDocument();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onOpenWorkspace).toHaveBeenCalledWith(WS[2]);
+    expect(box).toHaveValue("");
+    fireEvent.change(box, { target: { value: "code" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box).toHaveValue("");
+    expect(screen.getByText("Probe")).toBeInTheDocument();
+  });
+
+  test("nothing matches: Enter or Search everything opens the ⌘K palette", () => {
+    const onOpenCommandPalette = jest.fn();
+    nav({ workspaces: WS, onOpenCommandPalette });
+    const box = screen.getByRole("searchbox", { name: "Search dashboards" });
+    fireEvent.change(box, { target: { value: "zzz" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onOpenCommandPalette).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Search everything"));
+    expect(onOpenCommandPalette).toHaveBeenCalledTimes(2);
+  });
+
+  test("↓ and ↑ move from the box through the dashboards", () => {
+    nav({ workspaces: WS.slice(0, 2) });
+    const box = screen.getByRole("searchbox", { name: "Search dashboards" });
+    box.focus();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(screen.getByRole("button", { name: "Code Factory" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: "ArrowDown" });
+    expect(screen.getByRole("button", { name: "Probe" })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: "ArrowUp" });
+    expect(screen.getByRole("button", { name: "Code Factory" })).toHaveFocus();
   });
 });

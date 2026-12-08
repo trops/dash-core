@@ -19,10 +19,7 @@ import { WorkspaceContext } from "../../Context/WorkspaceContext";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { useNeedsList } from "../Bots/BotNotifications/useNeedsList";
 import { useRecentRuns } from "../Bots/BotNotifications/useRecentRuns";
-import {
-  dashboardNames,
-  useSeenAt,
-} from "../Bots/BotNotifications/BotNotificationsPanel";
+import { dashboardNames, useSeenAt } from "../Bots/BotNotifications/seenAt";
 import { NeedsYouSection } from "../Bots/BotNotifications/NeedsYouSection";
 import { ActivitySection } from "../Bots/BotNotifications/ActivitySection";
 import { openPlace } from "../Bots/BotNotifications/notificationPlaces";

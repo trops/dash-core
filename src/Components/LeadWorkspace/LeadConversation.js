@@ -14,6 +14,7 @@ import { openTeamSetup } from "../Bots/openTeamSetup";
 import { stepRun } from "./ModelInfo";
 import { workingLine } from "./workspaceBuild";
 import { LeadStart } from "./LeadStart";
+import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
 
 /**
  * LeadConversation — the conversation in the middle (split from
@@ -370,8 +371,12 @@ export const LeadConversation = ({ ws }) => {
                 ? "Tell the Planner what to change in the plan"
                 : previewWaiting && previewBuilt
                   ? "Tell me what to change — it goes to the Builder as a fix"
-                  : "Reply"
+                  : layout === "rail"
+                    ? `Message ${contact.name}`
+                    : "Reply"
             }
+            // The rail's suggestion chips, on the Lead tab too (DASH-292).
+            suggestions={layout === "rail" ? RAIL_STARTERS : null}
             hint={null}
             // While it builds, the reply box says what's going on and Stop
             // stops the build; the chat follows it as it goes.

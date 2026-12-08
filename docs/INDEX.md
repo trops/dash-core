@@ -50,7 +50,7 @@ For project setup and quick start, see the [README](../README.md).
 | [Requirements README](requirements/README.md)                                           | PRD system overview, when to create PRDs, testing workflows               |
 | [Bot Checks](requirements/prd/bot-checks.md)                                            | A bot's own checks — In Progress                                          |
 | [Live Job View](requirements/prd/live-job-view.md)                                      | The job as a build log, step logs, the Jobs panel — Implemented           |
-| [CommandPalette Navigation](requirements/prd/command-palette-navigation.md)             | Navbar, Cmd+K palette, tab bar, EmptyState — Phase 1 + 1.1 Complete       |
+| [CommandPalette Navigation](requirements/prd/command-palette-navigation.md)             | Navbar, Cmd+K palette, EmptyState (tab bar removed, DASH-292) — Complete  |
 | [LayoutBuilder Hybrid](requirements/prd/layout-builder-hybrid.md)                       | Notion-style inline widget addition — Phase 1 Complete                    |
 | [Dashboard Marketplace](requirements/prd/dashboard-marketplace.md)                      | Browse, install, share dashboard configurations — Implemented             |
 | [MCP Providers](requirements/prd/mcp-providers.md)                                      | MCP server provider system — Phase 1-3 Complete                           |

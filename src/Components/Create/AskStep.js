@@ -35,6 +35,7 @@ import {
 } from "../LeadWorkspace/handoffSteps";
 import { HandoffStep } from "../LeadWorkspace/HandoffStep";
 import { LeadLayoutContext } from "../LeadWorkspace/leadLayoutContext";
+import { RailSuggestions } from "../PlannerRail/RailComposer";
 import { planWithDashTeam } from "../../utils/openCreate";
 import {
   questionRequest,
@@ -142,6 +143,9 @@ export const AskStep = ({
   // The reply box's words, when the host has its own (the workspace's
   // "Reply", no hint line); otherwise it names who is asked.
   placeholder = null,
+  // Suggestion chips over the reply box (the Planner rail's Lead tab,
+  // DASH-292): each sends its words.
+  suggestions = null,
   hint = undefined,
   // Lead workspace (release 3b): the team is building — { text, onStop }:
   // the reply box says what's going on and its Stop stops the build. And a
@@ -874,15 +878,21 @@ export const AskStep = ({
                 <ChatMessage
                   key={i}
                   role="reply"
-                  // The rail (DASH-291): bubbles use the width.
+                  // The rail (DASH-291/292): full-width bubbles — no
+                  // avatar, no name and model column; a name only when
+                  // another bot answered.
                   avatar={inRail ? false : null}
                   label={
-                    m.by ||
-                    (m.who === "lead" || m.who === "role"
-                      ? savedLabel || replyLabel
-                      : "Planner")
+                    inRail
+                      ? m.by && m.by !== replyLabel && m.by !== savedLabel
+                        ? m.by
+                        : null
+                      : m.by ||
+                        (m.who === "lead" || m.who === "role"
+                          ? savedLabel || replyLabel
+                          : "Planner")
                   }
-                  meta={m.meta}
+                  meta={inRail ? null : m.meta}
                   testId="ask-answer"
                   footer={
                     m.handoff && lead ? (
@@ -942,7 +952,7 @@ export const AskStep = ({
           {busy ? (
             <ChatMessage
               role="reply"
-              label={replyLabel}
+              label={inRail ? null : replyLabel}
               avatar={inRail ? false : null}
               streaming
             >
@@ -983,15 +993,18 @@ export const AskStep = ({
                     : "Ask a follow-up…"
         }
         above={
-          !hideTo && (lead || teamRole) ? (
+          suggestions && suggestions.length && !busy ? (
+            <RailSuggestions items={suggestions} onPick={(t) => send(t)} />
+          ) : !hideTo && (lead || teamRole) ? (
             <span className={`text-xs ${muted}`} data-testid="ask-to">
               To: {lead ? leadLabel(lead) : `${roleName} · Dash team`}
             </span>
           ) : null
         }
         {...(hint !== undefined ? { hint } : {})}
-        // Same word as the dock's first question (one label per action).
-        sendLabel="Ask"
+        // Same word as the dock's first question (one label per action);
+        // the rail's composer says Send (the story's).
+        sendLabel={inRail ? "Send" : "Ask"}
         className="flex-shrink-0 w-full"
       />
     </div>

@@ -833,6 +833,9 @@ function SectionLabel({ text = null, className = "", children }) {
   );
 }
 
+function SubHeading2({ title }) {
+  return React.createElement("h2", null, title);
+}
 function SubHeading3({ title }) {
   return React.createElement("h3", null, title);
 }
@@ -1614,6 +1617,7 @@ module.exports = {
   ListRow,
   PanelHeader,
   SectionLabel,
+  SubHeading2,
   SubHeading3,
   SubHeading,
   SettingsModal,

@@ -1,60 +1,118 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ButtonIcon3,
   ConfirmationModal,
   FontAwesomeIcon,
   ListRow,
   SearchInput,
   Sidebar,
+  StatusBadge,
+  SubHeading3,
   ThemeContext,
   getStylesForItem,
   themeObjects,
+  useDashTokens,
   useSidebar,
   useStatusTokens,
 } from "@trops/dash-react";
+import { Popover, Transition } from "@headlessui/react";
+import { AppContext } from "../../Context/App/AppContext";
+import {
+  NOT_IN_A_FOLDER,
+  dashboardsIn,
+  newestFirst,
+  sortedFolders,
+} from "../../utils/dashboardFolders";
 
 const CollapsibleContent = ({ children }) => {
   const { collapsed } = useSidebar();
   return collapsed ? null : children;
 };
-import { Popover, Transition } from "@headlessui/react";
-import { AppContext } from "../../Context/App/AppContext";
-import { APP_PAGES } from "./appPages";
-import { ListGroupLabel } from "../AppPages/ManageLayout";
-import {
-  NOT_IN_A_FOLDER,
-  dashboardsIn,
-  folderIcon,
-  folderOf,
-  newestFirst,
-  sortedFolders,
-} from "../../utils/dashboardFolders";
+
+const capName = (name) =>
+  (name || "Untitled").replace(/^./, (c) => c.toUpperCase());
 
 /**
- * A Manage page's icon. With something waiting (e.g. bot approvals) it gets
- * a dot in the status colour (`tone`) — on the icon, so it shows when the
- * sidebar is collapsed too.
+ * The nav's dashboards, grouped by folder (DASH-292 keeps what the folders
+ * in the old nav did): one group per folder with dashboards in it, A–Z,
+ * then Not in a folder; newest changed first in each. With one group only
+ * it's just "Dashboards". `query` keeps the dashboards whose name has it.
  */
-const PageIcon = ({ icon, attention, tone = "" }) => (
-  <span className="relative inline-flex">
-    <FontAwesomeIcon icon={icon} className="h-3.5 w-3.5" />
-    {attention > 0 ? (
-      <span
-        data-testid="nav-attention-dot"
-        className={`absolute top-0 right-0 h-1.5 w-1.5 rounded-full ${tone}`}
-      />
-    ) : null}
-  </span>
-);
+export function dashboardGroups(workspaces = [], menuItems = [], query = "") {
+  const q = String(query || "")
+    .trim()
+    .toLowerCase();
+  const keep = (list) =>
+    newestFirst(
+      q ? list.filter((ws) => (ws.name || "").toLowerCase().includes(q)) : list,
+    );
+  const groups = sortedFolders(menuItems)
+    .map((f) => ({
+      key: String(f.id),
+      label: f.name || "Untitled",
+      dashboards: keep(dashboardsIn(f.id, workspaces, menuItems)),
+    }))
+    .filter((g) => g.dashboards.length);
+  const loose = keep(dashboardsIn(NOT_IN_A_FOLDER, workspaces, menuItems));
+  if (loose.length) {
+    groups.push({
+      key: NOT_IN_A_FOLDER,
+      label: "Not in a folder",
+      dashboards: loose,
+    });
+  }
+  if (groups.length === 1) groups[0] = { ...groups[0], label: "Dashboards" };
+  return groups;
+}
 
+/** A dashboard's bullet: the accent when it's shown, quiet otherwise. */
+const Dot = ({ active }) => {
+  const t = useDashTokens();
+  return (
+    <FontAwesomeIcon
+      icon="circle"
+      className={`h-2 w-2 ${active ? t.accent : t.muted}`}
+    />
+  );
+};
+
+// Arrow keys move between the nav's rows (the search box, then each
+// dashboard, + New dashboard, Settings).
+const NAV_ROW = "dash-nav-row";
+function moveFocus(root, from, step) {
+  if (!root) return;
+  const rows = [...root.querySelectorAll(`input[type="search"], .${NAV_ROW}`)];
+  const i = rows.indexOf(from);
+  const next = rows[i + step];
+  if (next) next.focus();
+}
+
+/**
+ * DashSidebar — the app's left nav (DASH-292, the Main mockup): Dash, a
+ * search box, every dashboard as a plain text list grouped by folder with
+ * what needs you on each, + New dashboard, and Settings at the bottom.
+ * The Manage pages (Bots, Jobs, Providers, Skills, Widgets, Issues,
+ * Themes) and app settings are in Settings; there are no tabs.
+ *
+ * Search: typing keeps the dashboards whose name has it; Enter opens the
+ * first, ↓/↑ move through the list, Esc clears. With nothing matching,
+ * Enter (or "Search everything") opens the ⌘K palette, which still opens
+ * from anywhere.
+ *
+ * @param {object[]} workspaces
+ * @param {object[]} menuItems  the folders
+ * @param {*} activeWorkspaceId  the dashboard shown
+ * @param {object} attention  { [dashboardId]: count } — what needs you
+ * @param {boolean} settingsAttention  a dot on Settings (Issues, setup)
+ */
 export const DashSidebar = ({
   collapsed,
   onCollapsedChange,
   workspaces = [],
   menuItems = [],
-  activeTabId = null,
-  recentDashboards = [],
+  activeWorkspaceId = null,
+  attention = {},
+  settingsAttention = false,
   authStatus = "loading",
   authProfile = null,
   onOpenWorkspace,
@@ -63,546 +121,189 @@ export const DashSidebar = ({
   onOpenCommandPalette,
   onSignIn,
   onSignOut,
-  // Manage pages (app-navigation NAV-001): the open page, how to open one,
-  // and per-page attention counts ({ bots: pendingApprovals }).
-  activePageKey = null,
-  onOpenPage = null,
-  // A folder's name: the Dashboards page on that folder (NAV-017).
-  onOpenFolder = null,
-  pageAttention = {},
-  // A page's count in another colour: { jobs: "info" | "warning" }.
-  pageTone = {},
 }) => {
-  const { themeVariant, changeThemeVariant, currentTheme } =
-    useContext(ThemeContext);
-  // Attention colours: problems (Issues) in the error colour, things
-  // waiting (approvals, setup) in the warning colour.
-  const statusTokens = useStatusTokens();
-  const toneOf = (key) =>
-    pageTone[key] && statusTokens[pageTone[key]]
-      ? statusTokens[pageTone[key]]
-      : key === "issues"
-        ? statusTokens.error
-        : statusTokens.warning;
+  const { themeVariant, changeThemeVariant } = useContext(ThemeContext);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
+  const groups = dashboardGroups(workspaces, menuItems, query);
+  const matches = groups.flatMap((g) => g.dashboards);
+  const searching = query.trim() !== "";
 
-  const [openFolders, toggleFolder] = useOpenFolders();
-  const folders = navFolders(workspaces, menuItems);
+  const open = (ws) => {
+    if (ws && onOpenWorkspace) onOpenWorkspace(ws);
+  };
+  const searchAll = () => onOpenCommandPalette && onOpenCommandPalette();
 
-  // Filter recents: only show workspaces that still exist, max 5
-  const visibleRecents = recentDashboards
-    .filter((r) => workspaces.some((ws) => ws.id === r.workspaceId))
-    .slice(0, 5);
-  const recentWorkspaces = visibleRecents
-    .map((r) => workspaces.find((ws) => ws.id === r.workspaceId))
-    .filter(Boolean);
+  const onSearchKey = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!searching) return;
+      if (matches.length) {
+        open(matches[0]);
+        setQuery("");
+      } else searchAll();
+    } else if (e.key === "Escape" && searching) {
+      e.preventDefault();
+      setQuery("");
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      moveFocus(rootRef.current, e.target, 1);
+    }
+  };
+  const onListKey = (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      moveFocus(rootRef.current, e.target, e.key === "ArrowDown" ? 1 : -1);
+    }
+  };
+
+  const badge = (ws) => {
+    const n = attention[String(ws.id)] || 0;
+    return n > 0 ? (
+      <StatusBadge dot={false} state="warning" size="xs">
+        {String(n)}
+      </StatusBadge>
+    ) : null;
+  };
 
   return (
     <Sidebar
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}
-      width="w-56"
+      width="w-52"
       collapsedWidth="w-12"
       // dr-rail: a raised region with a hairline edge (layout rule 1).
       className="dr-rail"
     >
-      <Sidebar.Header>
-        <div className="flex items-center justify-between">
+      <div
+        ref={rootRef}
+        onKeyDown={onListKey}
+        className="flex flex-col flex-1 min-h-0"
+        data-testid="dash-nav"
+      >
+        <Sidebar.Header>
+          <div className="flex items-center justify-between gap-2 px-2 pt-2 pb-3">
+            <CollapsibleContent>
+              <SubHeading3 padding={false} title="Dash" className="font-bold" />
+            </CollapsibleContent>
+            <Sidebar.Trigger />
+          </div>
           <CollapsibleContent>
-            <span className="font-bold text-lg tracking-tight opacity-80">
-              Dash.
-            </span>
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Search or run…"
+              ariaLabel="Search dashboards"
+              onKeyDown={onSearchKey}
+            />
           </CollapsibleContent>
-          <Sidebar.Trigger />
-        </div>
-      </Sidebar.Header>
+        </Sidebar.Header>
 
-      {/* min-h-0: a long folder list scrolls instead of hiding under Account. */}
-      <Sidebar.Content className="min-h-0">
-        {/* Search */}
-        <Sidebar.Item
-          icon={
-            <FontAwesomeIcon icon="magnifying-glass" className="h-3.5 w-3.5" />
-          }
-          onClick={onOpenCommandPalette}
-        >
-          Search
-        </Sidebar.Item>
-
-        {/* Create — one place to make dashboards, widgets, bots and themes
-            (create-entry PRD CRE-001); sits above Recents so it doesn't get
-            buried under recent items. */}
-        <Sidebar.Item
-          icon={<FontAwesomeIcon icon="plus" className="h-3.5 w-3.5" />}
-          onClick={onNewDashboard}
-        >
-          Create
-        </Sidebar.Item>
-
-        {/* Conversations — every lead's conversations in one Recents
-            (lead-workspace: the left nav's Conversations). */}
-        <Sidebar.Item
-          icon={<FontAwesomeIcon icon="comments" className="h-3.5 w-3.5" />}
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("dash:open-workspace", {
-                detail: { key: "role:dashlead", all: true },
-              }),
-            )
-          }
-        >
-          Conversations
-        </Sidebar.Item>
-
-        {/* Recents (only when expanded and has items) */}
-        <CollapsibleContent>
-          {visibleRecents.length > 0 && (
-            <Sidebar.Group label="Recents">
-              {visibleRecents.map((recent) => {
-                const ws = workspaces.find((w) => w.id === recent.workspaceId);
-                return (
-                  <Sidebar.Item
-                    key={recent.workspaceId}
-                    icon={
-                      <FontAwesomeIcon
-                        icon="clock-rotate-left"
-                        className="h-3.5 w-3.5"
-                      />
-                    }
-                    active={recent.workspaceId === activeTabId}
-                    onClick={() => ws && onOpenWorkspace(ws)}
-                  >
-                    {(recent.name || "Untitled").replace(/^./, (c) =>
-                      c.toUpperCase(),
-                    )}
-                  </Sidebar.Item>
-                );
-              })}
-            </Sidebar.Group>
-          )}
-        </CollapsibleContent>
-
-        {/* Manage pages — always visible (icons when collapsed); each opens
-            full-screen as a tab (app-navigation NAV-001). */}
-        <Sidebar.Group label="Manage">
-          {APP_PAGES.map((page) => {
-            const attention = pageAttention[page.key] || 0;
-            if (page.key === "dashboards" && collapsed) {
-              return (
-                <DashboardsMenu
-                  key={page.key}
-                  icon={<PageIcon icon={page.icon} attention={attention} />}
-                  active={page.key === activePageKey}
-                  workspaces={workspaces}
-                  menuItems={menuItems}
-                  recents={recentWorkspaces}
-                  activeTabId={activeTabId}
-                  onOpenWorkspace={onOpenWorkspace}
-                  openFolders={openFolders}
-                  onToggleFolder={toggleFolder}
-                  onOpenAll={() =>
-                    onOpenFolder
-                      ? onOpenFolder("all")
-                      : onOpenPage && onOpenPage(page.key)
-                  }
+        {/* min-h-0: a long list scrolls instead of pushing Settings off. */}
+        <Sidebar.Content className="min-h-0 px-3 pt-0">
+          {collapsed ? (
+            <Sidebar.Item
+              className={NAV_ROW}
+              icon={
+                <FontAwesomeIcon
+                  icon="magnifying-glass"
+                  className="h-3.5 w-3.5"
                 />
-              );
-            }
-            return (
-              <Sidebar.Item
-                key={page.key}
-                icon={
-                  <PageIcon
-                    icon={page.icon}
-                    attention={attention}
-                    // Issues are problems: red, not the amber of setup.
-                    tone={toneOf(page.key).solidBg}
-                  />
-                }
-                active={page.key === activePageKey}
-                onClick={() => onOpenPage && onOpenPage(page.key)}
-                badge={
-                  attention > 0 ? (
-                    <span className={toneOf(page.key).icon}>{attention}</span>
-                  ) : null
-                }
-              >
-                {page.label}
-              </Sidebar.Item>
-            );
-          })}
-        </Sidebar.Group>
-
-        {/* Folders, folded (only when expanded) — NAV-017 */}
-        <CollapsibleContent>
-          {folders.length ? (
-            <Sidebar.Group label="Folders">
-              {folders.map((folder) => (
-                <NavFolder
-                  key={folder.key}
-                  folder={folder}
-                  open={openFolders.has(folder.key)}
-                  onToggle={() => toggleFolder(folder.key)}
-                  onOpenFolder={onOpenFolder}
-                  onOpenWorkspace={onOpenWorkspace}
-                  activeTabId={activeTabId}
-                />
+              }
+              onClick={searchAll}
+            >
+              Search
+            </Sidebar.Item>
+          ) : null}
+          {groups.map((g) => (
+            <Sidebar.Group key={g.key} label={g.label}>
+              {g.dashboards.map((ws) => (
+                <Sidebar.Item
+                  key={ws.id}
+                  className={NAV_ROW}
+                  icon={<Dot active={ws.id === activeWorkspaceId} />}
+                  active={ws.id === activeWorkspaceId}
+                  badge={badge(ws)}
+                  attention={collapsed && (attention[String(ws.id)] || 0) > 0}
+                  onClick={() => {
+                    open(ws);
+                    setQuery("");
+                  }}
+                >
+                  {capName(ws.name)}
+                </Sidebar.Item>
               ))}
             </Sidebar.Group>
+          ))}
+          {searching && !matches.length ? (
+            <Sidebar.Group label="Dashboards">
+              <Sidebar.Item
+                className={NAV_ROW}
+                icon={
+                  <FontAwesomeIcon
+                    icon="magnifying-glass"
+                    className="h-3.5 w-3.5"
+                  />
+                }
+                badge="⌘K"
+                onClick={searchAll}
+              >
+                Search everything
+              </Sidebar.Item>
+            </Sidebar.Group>
           ) : null}
-        </CollapsibleContent>
-      </Sidebar.Content>
+          <Sidebar.Item
+            className={NAV_ROW}
+            icon={<FontAwesomeIcon icon="plus" className="h-3 w-3" />}
+            onClick={onNewDashboard}
+          >
+            New dashboard
+          </Sidebar.Item>
+        </Sidebar.Content>
 
-      <Sidebar.Footer>
-        <FooterPopover
-          collapsed={collapsed}
-          themeVariant={themeVariant}
-          changeThemeVariant={changeThemeVariant}
-          authStatus={authStatus}
-          authProfile={authProfile}
-          onOpenSettings={onOpenSettings}
-          onSignIn={onSignIn}
-          onSignOut={onSignOut}
-        />
-      </Sidebar.Footer>
+        <Sidebar.Footer border={false}>
+          <div className="flex flex-row items-center gap-1">
+            <div className="flex-1 min-w-0">
+              <Sidebar.Item
+                className={NAV_ROW}
+                icon={
+                  collapsed ? (
+                    <FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />
+                  ) : null
+                }
+                attention={!!settingsAttention}
+                attentionLabel="Something in Settings needs a look"
+                onClick={() => onOpenSettings && onOpenSettings("general")}
+              >
+                Settings
+              </Sidebar.Item>
+            </div>
+            {collapsed ? null : (
+              <div className="flex-shrink-0">
+                <FooterPopover
+                  themeVariant={themeVariant}
+                  changeThemeVariant={changeThemeVariant}
+                  authStatus={authStatus}
+                  authProfile={authProfile}
+                  onOpenSettings={onOpenSettings}
+                  onSignIn={onSignIn}
+                  onSignOut={onSignOut}
+                />
+              </div>
+            )}
+          </div>
+        </Sidebar.Footer>
+      </div>
     </Sidebar>
   );
 };
 
-// ─── Folders in the nav (app-navigation NAV-017) ─────────────────────
-const MENU_HEIGHT = 520;
-// Folded by default; which ones you left open is remembered (per computer).
-const OPEN_FOLDERS_KEY = "dash.nav.openFolders";
-
-function readOpenFolders() {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(OPEN_FOLDERS_KEY) || "[]");
-    return new Set(Array.isArray(v) ? v.map(String) : []);
-  } catch (e) {
-    return new Set();
-  }
-}
-
-export function useOpenFolders() {
-  const [open, setOpen] = useState(readOpenFolders);
-  const toggle = (key) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      try {
-        window.localStorage.setItem(
-          OPEN_FOLDERS_KEY,
-          JSON.stringify([...next]),
-        );
-      } catch (e) {
-        // Not saved; it's only a convenience.
-      }
-      return next;
-    });
-  return [open, toggle];
-}
-
-const capName = (name) =>
-  (name || "Untitled").replace(/^./, (c) => c.toUpperCase());
-
-/** The nav's folders: each one folded line, plus Not in a folder. */
-function navFolders(workspaces, menuItems) {
-  const list = sortedFolders(menuItems).map((f) => ({
-    key: String(f.id),
-    name: f.name || "Untitled",
-    icon: folderIcon(f),
-    dashboards: newestFirst(dashboardsIn(f.id, workspaces, menuItems)),
-  }));
-  const loose = newestFirst(
-    dashboardsIn(NOT_IN_A_FOLDER, workspaces, menuItems),
-  );
-  if (loose.length) {
-    list.push({
-      key: NOT_IN_A_FOLDER,
-      name: "Not in a folder",
-      icon: "inbox",
-      dashboards: loose,
-    });
-  }
-  return list;
-}
-
 /**
- * One folder in the expanded nav: the arrow opens it in place (its
- * dashboards under it); the name opens the Dashboards page on it.
+ * The account menu beside Settings: profiles, light / dark, Do Not
+ * Disturb, Check for updates, sign in / out.
  */
-const NavFolder = ({
-  folder,
-  open,
-  onToggle,
-  onOpenFolder,
-  onOpenWorkspace,
-  activeTabId,
-}) => (
-  <div data-testid={`nav-folder-${folder.key}`}>
-    <div className="flex flex-row items-center">
-      {/* Quiet until hovered, like other row actions. */}
-      <span className="dr-row-actions flex-shrink-0">
-        <ButtonIcon3
-          icon={open ? "chevron-down" : "chevron-right"}
-          ariaLabel={`${open ? "Hide" : "Show"} dashboards in ${folder.name}`}
-          className="h-6 w-6"
-          onClick={onToggle}
-        />
-      </span>
-      <div className="flex-1 min-w-0">
-        <Sidebar.Item
-          icon={<FontAwesomeIcon icon={folder.icon} className="h-3.5 w-3.5" />}
-          badge={String(folder.dashboards.length)}
-          onClick={() => onOpenFolder && onOpenFolder(folder.key)}
-        >
-          {folder.name}
-        </Sidebar.Item>
-      </div>
-    </div>
-    {open
-      ? folder.dashboards.map((ws) => (
-          <Sidebar.Item
-            key={ws.id}
-            className="pl-8"
-            icon={
-              <FontAwesomeIcon
-                icon="table-cells-large"
-                className="h-3.5 w-3.5"
-              />
-            }
-            active={ws.id === activeTabId}
-            onClick={() => onOpenWorkspace(ws)}
-          >
-            {capName(ws.name)}
-          </Sidebar.Item>
-        ))
-      : null}
-  </div>
-);
-
-/**
- * The collapsed nav's Dashboards icon: a menu beside the bar with Recents,
- * the folders (open one in place), Find, and All dashboards.
- */
-const DashboardsMenu = ({
-  icon,
-  active,
-  workspaces,
-  menuItems,
-  recents,
-  activeTabId,
-  onOpenWorkspace,
-  onOpenAll,
-  // Shared with the expanded nav, so a folder opened here shows open there.
-  openFolders,
-  onToggleFolder: toggleFolder,
-}) => {
-  const anchorRef = useRef(null);
-  const panelRef = useRef(null);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { currentTheme } = useContext(ThemeContext) || {};
-  const panelStyles = getStylesForItem(
-    themeObjects.DROPDOWN_PANEL,
-    currentTheme,
-    {},
-  );
-  const dividerStyles = getStylesForItem(
-    themeObjects.DROPDOWN_PANEL_DIVIDER,
-    currentTheme,
-    {},
-  );
-  const muted = (currentTheme || {})["text-neutral-medium"] || "";
-
-  // Focus goes back to the Dashboards icon when the menu closes.
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-    const button =
-      anchorRef.current && anchorRef.current.querySelector("button");
-    if (button) button.focus();
-  };
-  // …and into Find when it opens.
-  useEffect(() => {
-    if (!open || !panelRef.current) return;
-    const input = panelRef.current.querySelector("input");
-    if (input) input.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const pick = (ws) => {
-    close();
-    onOpenWorkspace(ws);
-  };
-  const dashRow = (ws, meta = null, className = "") => (
-    <ListRow
-      key={ws.id}
-      icon="table-cells-large"
-      selected={ws.id === activeTabId}
-      onClick={() => pick(ws)}
-      title={capName(ws.name)}
-      meta={meta}
-      className={className}
-    />
-  );
-
-  const q = query.trim().toLowerCase();
-  const matches = q
-    ? newestFirst(
-        workspaces.filter((ws) => (ws.name || "").toLowerCase().includes(q)),
-      ).slice(0, 12)
-    : [];
-  const rect =
-    open && anchorRef.current
-      ? anchorRef.current.getBoundingClientRect()
-      : null;
-  const top = rect
-    ? Math.max(8, Math.min(rect.top, window.innerHeight - MENU_HEIGHT - 8))
-    : 0;
-
-  return (
-    <div ref={anchorRef}>
-      <Sidebar.Item
-        icon={icon}
-        active={active || open}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        Dashboards
-      </Sidebar.Item>
-      {open && rect
-        ? createPortal(
-            <>
-              <div
-                className="fixed inset-0"
-                style={{ zIndex: 9998 }}
-                onClick={close}
-              />
-              <div
-                ref={panelRef}
-                role="dialog"
-                aria-label="Dashboards"
-                data-testid="nav-dashboards-menu"
-                className={`fixed w-72 flex flex-col rounded-lg border shadow-xl ${panelStyles.borderColor || ""} ${panelStyles.backgroundColor || ""} ${panelStyles.textColor || ""}`}
-                style={{
-                  zIndex: 9999,
-                  left: rect.right + 8,
-                  top,
-                  maxHeight: MENU_HEIGHT,
-                }}
-              >
-                <div className="flex flex-col gap-2 p-2">
-                  <span className="px-1 text-sm font-semibold">Dashboards</span>
-                  <SearchInput
-                    value={query}
-                    onChange={setQuery}
-                    placeholder="Find a dashboard…"
-                  />
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto px-1 pb-1">
-                  <div className="flex flex-col gap-0.5">
-                    {q ? (
-                      matches.length ? (
-                        matches.map((ws) => {
-                          const f = folderOf(ws, menuItems);
-                          return dashRow(ws, f ? f.name : "Not in a folder");
-                        })
-                      ) : (
-                        <span className={`text-sm px-2 py-1 ${muted}`}>
-                          No dashboards match.
-                        </span>
-                      )
-                    ) : (
-                      <>
-                        {recents.length ? (
-                          <ListGroupLabel text="Recents" />
-                        ) : null}
-                        {recents.map((ws) => dashRow(ws))}
-                        <ListGroupLabel text="Folders" />
-                        {navFolders(workspaces, menuItems).map((f) => {
-                          const isOpen = openFolders.has(f.key);
-                          return (
-                            <div
-                              key={f.key}
-                              data-testid={`menu-folder-${f.key}`}
-                            >
-                              {/* The count and arrow always show (ListRow's
-                                trailing slot is for hover actions). */}
-                              <div className="flex flex-row items-center">
-                                <div className="flex-1 min-w-0">
-                                  <ListRow
-                                    icon={f.icon}
-                                    onClick={() => toggleFolder(f.key)}
-                                    ariaLabel={`${isOpen ? "Hide" : "Show"} dashboards in ${f.name}`}
-                                    title={f.name}
-                                  />
-                                </div>
-                                <span
-                                  aria-hidden="true"
-                                  className={`flex flex-row items-center gap-2 px-2 text-xs ${muted}`}
-                                >
-                                  {f.dashboards.length}
-                                  <FontAwesomeIcon
-                                    icon={
-                                      isOpen ? "chevron-down" : "chevron-right"
-                                    }
-                                    className="h-3 w-3"
-                                  />
-                                </span>
-                              </div>
-                              {isOpen
-                                ? f.dashboards.map((ws) =>
-                                    dashRow(ws, null, "pl-4"),
-                                  )
-                                : null}
-                            </div>
-                          );
-                        })}
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div
-                  className={`border-t p-1 ${dividerStyles.borderColor || ""}`}
-                >
-                  <div className="flex flex-row items-center">
-                    <div className="flex-1 min-w-0">
-                      <ListRow
-                        icon="clone"
-                        onClick={() => {
-                          close();
-                          onOpenAll();
-                        }}
-                        title="All dashboards"
-                        testId="menu-all-dashboards"
-                      />
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className={`text-xs px-2 ${muted}`}
-                    >
-                      {workspaces.length}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
-    </div>
-  );
-};
-
 const FooterPopover = ({
-  collapsed,
   themeVariant,
   changeThemeVariant,
   authStatus,
@@ -700,18 +401,14 @@ const FooterPopover = ({
               <WhenOpened open={open} onOpen={profileSwitch.reload} />
               <Popover.Button
                 ref={buttonRef}
-                className="flex items-center w-full gap-2 px-3 py-2 rounded-md text-sm opacity-80 hover:opacity-100 transition-colors duration-150 cursor-pointer hover:bg-white/5 focus:outline-none"
-                title={collapsed ? displayName : undefined}
+                className="flex items-center justify-center h-8 w-8 rounded-md text-sm opacity-70 hover:opacity-100 transition-opacity duration-150 cursor-pointer focus:outline-none focus-visible:ring-2"
+                title={displayName}
+                aria-label={`Account: ${displayName}`}
               >
                 <FontAwesomeIcon
                   icon={authStatus === "authenticated" ? "circle-user" : "user"}
                   className="h-3.5 w-3.5 flex-shrink-0"
                 />
-                {!collapsed && (
-                  <span className="flex-1 text-left truncate">
-                    {displayName}
-                  </span>
-                )}
               </Popover.Button>
               {createPortal(
                 <Transition
@@ -777,14 +474,6 @@ const FooterPopover = ({
                           {divider}
                         </>
                       ) : null}
-                      <PopoverItem
-                        icon="cog"
-                        label="Settings"
-                        onClick={() => {
-                          onOpenSettings("general");
-                          close();
-                        }}
-                      />
                       <PopoverItem
                         icon={themeVariant === "dark" ? "sun" : "moon"}
                         label={

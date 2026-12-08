@@ -1,14 +1,6 @@
-import {
-  APP_PAGES,
-  getAppPage,
-  isPageTabId,
-  makePageTab,
-  pageForSettingsSection,
-  pageKeyOf,
-  pageTabId,
-} from "./appPages";
+import { APP_PAGES, getAppPage, pageForSettingsSection } from "./appPages";
 
-describe("appPages (app-navigation NAV-001/002)", () => {
+describe("appPages (app-navigation NAV-001; in Settings, DASH-292)", () => {
   it("lists the Manage pages in sidebar order (Skills after Providers; Jobs, then Issues, after Widgets)", () => {
     expect(APP_PAGES.map((p) => p.key)).toEqual([
       "dashboards",
@@ -27,23 +19,8 @@ describe("appPages (app-navigation NAV-001/002)", () => {
     }
   });
 
-  it("page tab ids are page:<key> and round-trip", () => {
-    expect(pageTabId("bots")).toBe("page:bots");
-    expect(isPageTabId("page:bots")).toBe(true);
-    expect(isPageTabId(12)).toBe(false);
-    expect(isPageTabId("12")).toBe(false);
-    expect(pageKeyOf("page:themes")).toBe("themes");
-    expect(pageKeyOf(7)).toBeNull();
-  });
-
-  it("makes a page tab (no workspace) for known pages only", () => {
-    expect(makePageTab("providers")).toEqual({
-      id: "page:providers",
-      kind: "page",
-      pageKey: "providers",
-      name: "Providers",
-    });
-    expect(makePageTab("nope")).toBeNull();
+  it("knows its pages only", () => {
+    expect(getAppPage("providers").label).toBe("Providers");
     expect(getAppPage("nope")).toBeNull();
   });
 

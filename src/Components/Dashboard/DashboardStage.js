@@ -49,7 +49,6 @@ import { OnboardingModal } from "./OnboardingModal";
 import { untitledDashboardName } from "../../utils/untitledDashboardName";
 
 import { DashCommandPalette } from "../Navigation/DashCommandPalette";
-import { DashTabBar } from "../Navigation/DashTabBar";
 import { PageTabBar } from "../Navigation/PageTabBar";
 import { PinnedSidebar } from "./PinnedSidebar";
 import { DashSidebar } from "../Navigation/DashSidebar";
@@ -101,17 +100,12 @@ import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
 import { ProviderSetupHost } from "../Provider/ProviderSetupHost";
 import { AppPage } from "../AppPages/AppPage";
+import { pageForSettingsSection } from "../Navigation/appPages";
 import {
-  pageForSettingsSection,
-  pageKeyOf,
-  pageTabId,
-} from "../Navigation/appPages";
-import {
-  closeTab,
-  openPageTab,
-  restoreTabs,
-  syncTabs,
-} from "../Navigation/tabModel";
+  needsByDashboard,
+  restoreShown,
+  syncShown,
+} from "../Navigation/shownDashboard";
 import {
   forEachWidget,
   getUnresolvedProviders,
@@ -291,30 +285,25 @@ const DashboardStageInner = ({
     themeKey,
   } = useContext(ThemeContext);
 
-  // ─── Tab State ────────────────────────────────────────────────────
-  const [openTabs, setOpenTabs] = useState([]);
-  const [activeTabId, setActiveTabId] = useState(null);
+  // ─── The dashboard shown ──────────────────────────────────────────
+  // One at a time (DASH-292: no tab bar): { id, name, workspace } or null.
+  // The left nav lists every dashboard; Manage pages open in Settings.
+  const [shownDashboard, setShownDashboard] = useState(null);
+  const shownId = shownDashboard ? shownDashboard.id : null;
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // ─── In-app toasts (driven by DashboardActionsApi.notify) ────────
   const [toasts, setToasts] = useState([]);
 
-  // ─── Recents + Session ──────────────────────────────────────────
-  const [recentDashboards, setRecentDashboards] = useState([]);
+  // ─── Session ────────────────────────────────────────────────────
   const sessionRestored = useRef(false);
 
   // ─── Registry Auth (for sidebar) ────────────────────────────────
   const [authStatus, setAuthStatus] = useState("loading");
   const [authProfile, setAuthProfile] = useState(null);
 
-  // Derive workspaceSelected from active tab. A Manage page tab
-  // (`page:<key>`, app-navigation NAV-002) has no workspace, so everything
-  // dashboard-only switches off while one is active.
-  const workspaceSelected = activeTabId
-    ? (openTabs.find((tab) => tab.id === activeTabId)?.workspace ?? null)
-    : null;
-  const activePageKey = pageKeyOf(activeTabId);
+  const workspaceSelected = shownDashboard?.workspace ?? null;
   // Settings deep links carried into a page: Dashboards' Folders view, and a
   // provider to select / create (a new nonce re-applies it).
   // The Dashboards page's folder link { folder, newFolder, nonce } (NAV-017).
@@ -398,6 +387,12 @@ const DashboardStageInner = ({
   const jobNeeds = useMemo(
     () => jobNeedsHere(everyNeed, workspaceSelected?.id ?? null),
     [everyNeed, workspaceSelected?.id],
+  );
+  // The left nav's counts (DASH-292): what needs you on each dashboard —
+  // the Planner's Inbox, by dashboard.
+  const attentionByDashboard = useMemo(
+    () => needsByDashboard(everyNeed),
+    [everyNeed],
   );
   const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
   // Jobs being worked on: a plain count on "Jobs" when none needs you.
@@ -806,6 +801,8 @@ const DashboardStageInner = ({
     const onOpen = (e) => {
       const d = (e && e.detail) || {};
       setBotPageRequest(null);
+      // The Planner shows beside the dashboard, not under Settings.
+      setIsAppSettingsOpen(false);
       // A Dash team role's conversation (an older question to the Planner)
       // goes on with the Dash Lead (release 6b).
       const key =
@@ -859,6 +856,8 @@ const DashboardStageInner = ({
     )
       return;
     setWorkspaceRequest(null);
+    // A job on its dashboard: Settings (the Jobs page) steps aside.
+    setIsAppSettingsOpen(false);
     const focus = () => {
       setStageModeByWorkspace((prev) => ({
         ...prev,
@@ -922,13 +921,13 @@ const DashboardStageInner = ({
     if (d.page === "providers")
       openAppSettings("providers", d.providerName || null);
     else if (d.page === "issues")
-      handleOpenPageGuarded("issues", {
+      handleOpenPage("issues", {
         issueLink: d.issueId ? { issueId: d.issueId, nonce: Date.now() } : null,
       });
     else if (d.page === "jobs") {
       // From a lead's conversation: it closes, so the page shows.
       setWorkspaceRequest(null);
-      handleOpenPageGuarded("jobs", {
+      handleOpenPage("jobs", {
         jobLink: d.jobId
           ? {
               jobId: d.jobId,
@@ -941,14 +940,14 @@ const DashboardStageInner = ({
     } else if (d.page === "bots" && d.teamId != null) {
       // A team's setup (DASH-118): from a lead's conversation too.
       setWorkspaceRequest(null);
-      handleOpenPageGuarded("bots", {
+      handleOpenPage("bots", {
         botsLink: {
           workspaceId: d.teamId,
           setup: !!d.setup,
           nonce: Date.now(),
         },
       });
-    } else if (d.page) handleOpenPageGuarded(d.page);
+    } else if (d.page) handleOpenPage(d.page);
   };
   useEffect(() => {
     const onPage = (e) => openPageRef.current((e && e.detail) || {});
@@ -1065,10 +1064,13 @@ const DashboardStageInner = ({
   const [isAppSettingsOpen, setIsAppSettingsOpen] = useState(false);
   const [appSettingsInitialSection, setAppSettingsInitialSection] =
     useState("general");
+  // Each request to show a section: a new one moves an open Settings there
+  // even when it's the section asked for last time.
+  const [appSettingsSeq, setAppSettingsSeq] = useState(0);
 
-  // Opens Settings at a section — or, for the sections that became Manage
-  // pages (Dashboards, Folders, Providers, Bots, Widgets, Themes), that
-  // page's tab (app-navigation NAV-004 AC2). Provider deep links ride along:
+  // Opens Settings at a section — for the Manage pages (Dashboards,
+  // Folders, Providers, Bots, Widgets, Themes), with their deep links
+  // (DASH-292: the pages are in Settings). Provider deep links ride along:
   // providerType is the type id (e.g. "filesystem", "slack"); providerClass
   // routes the create flow ("mcp" opens the catalog detail with that type
   // pre-selected; otherwise the credential create form with formType filled).
@@ -1081,7 +1083,7 @@ const DashboardStageInner = ({
   ) {
     const page = pageForSettingsSection(section);
     if (page) {
-      handleOpenPageGuarded(page.key, {
+      handleOpenPage(page.key, {
         // Settings › Folders lands on the Dashboards page's folder column.
         folderLink:
           section === "folders" ? { folder: "all", nonce: Date.now() } : null,
@@ -1100,6 +1102,7 @@ const DashboardStageInner = ({
       return;
     }
     setAppSettingsInitialSection(section);
+    setAppSettingsSeq((n) => n + 1);
     setIsAppSettingsOpen(true);
   }
 
@@ -1426,21 +1429,17 @@ const DashboardStageInner = ({
           configOf,
         );
       }
-      setOpenTabs((prev) =>
-        prev.map((tab) => {
-          if (!tab.workspace) return tab;
-          const editing =
-            tab.id === activeTabIdRef.current && !previewModeRef.current;
-          const base = editing
-            ? withLiveLayouts(tab.workspace, pageRefsMap, sidebarWorkspaceRef)
-            : tab.workspace;
-          const next = refreshWorkspaceDefaults(base, configOf);
-          if (next === base) return tab;
-          if (editing)
-            syncLayoutRefs(next, { pageRefsMap, sidebarWorkspaceRef });
-          return { ...tab, workspace: next };
-        }),
-      );
+      setShownDashboard((tab) => {
+        if (!tab || !tab.workspace) return tab;
+        const editing = !previewModeRef.current;
+        const base = editing
+          ? withLiveLayouts(tab.workspace, pageRefsMap, sidebarWorkspaceRef)
+          : tab.workspace;
+        const next = refreshWorkspaceDefaults(base, configOf);
+        if (next === base) return tab;
+        if (editing) syncLayoutRefs(next, { pageRefsMap, sidebarWorkspaceRef });
+        return { ...tab, workspace: next };
+      });
     };
     window.addEventListener("dash:widgets-updated", handler);
     return () => window.removeEventListener("dash:widgets-updated", handler);
@@ -1493,24 +1492,19 @@ const DashboardStageInner = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingOpenWorkspaceId, workspaceConfig]);
 
-  // ─── Load recents on mount ───────────────────────────────────────
-  useEffect(() => {
-    if (popout) return;
-    window.mainApi?.session?.getRecents().then((recents) => {
-      if (recents) setRecentDashboards(recents);
-    });
-  }, [popout]);
-
   // ─── Session save (continuous) ──────────────────────────────────
-  // Only once the saved session has been read: saving the first render's
-  // empty tabs used to overwrite it before restore ran (after dashboards
-  // load), so nothing ever came back. `sessionReady` re-runs this then.
+  // The dashboard shown comes back next launch. Only once the saved
+  // session has been read: saving the first render's empty state used to
+  // overwrite it before restore ran (after dashboards load), so nothing
+  // ever came back. `sessionReady` re-runs this then.
   const [sessionReady, setSessionReady] = useState(false);
   useEffect(() => {
     if (popout || !sessionRestored.current) return;
-    const tabIds = openTabs.map((t) => t.id);
-    window.mainApi?.session?.saveState(tabIds, activeTabId);
-  }, [openTabs, activeTabId, popout, sessionReady]);
+    window.mainApi?.session?.saveState(
+      shownId == null ? [] : [shownId],
+      shownId,
+    );
+  }, [shownId, popout, sessionReady]);
 
   // ─── Session restore on launch ─────────────────────────────────
   useEffect(() => {
@@ -1529,17 +1523,17 @@ const DashboardStageInner = ({
         done();
         return;
       }
-      // Dashboards and Manage pages, in saved order; ones that no longer
-      // exist are dropped (app-navigation NAV-002 AC3).
-      const tabs = restoreTabs(state.openTabIds, workspaceConfig);
-      if (tabs.length) {
-        setOpenTabs(tabs);
-        const active = tabs.some((t) => t.id === state.activeTabId)
-          ? state.activeTabId
-          : tabs[tabs.length - 1].id;
-        setActiveTabId(active);
+      // The dashboard that was shown — or, from a session saved with
+      // tabs, the last one still there. Page ids ("page:bots") match no
+      // dashboard and are dropped.
+      const ws = restoreShown(state, workspaceConfig);
+      if (ws) {
+        setShownDashboard({
+          id: ws.id,
+          name: ws.name || "Untitled",
+          workspace: ws,
+        });
         setPreviewMode(true);
-        if (tabs.some((t) => t.workspace)) setSidebarCollapsed(true);
       }
       window.mainApi?.session?.clearState();
       done();
@@ -1660,47 +1654,20 @@ const DashboardStageInner = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popout, workspaceSelected, dashApi, credentials?.appId]);
 
-  // ─── Tab Handlers ─────────────────────────────────────────────────
+  // ─── Showing a dashboard ──────────────────────────────────────────
 
+  // Shows a dashboard (fresh data, also when it's the one shown). The left
+  // nav marks it; there are no tabs to keep (DASH-292).
   function handleOpenTab(workspaceItem) {
     if (!workspaceItem) return;
-
-    const existingTab = openTabs.find((tab) => tab.id === workspaceItem.id);
-    if (existingTab) {
-      // Sync fresh workspace data to existing tab
-      setOpenTabs((prev) =>
-        prev.map((tab) =>
-          tab.id === existingTab.id
-            ? {
-                ...tab,
-                name: workspaceItem.name || "Untitled",
-                workspace: workspaceItem,
-              }
-            : tab,
-        ),
-      );
-      setActiveTabId(existingTab.id);
-    } else {
-      // Open new tab
-      const newTab = {
-        id: workspaceItem.id,
-        name: workspaceItem.name || "Untitled",
-        workspace: workspaceItem,
-      };
-      setOpenTabs((prev) => [...prev, newTab]);
-      setActiveTabId(workspaceItem.id);
-    }
+    setShownDashboard({
+      id: workspaceItem.id,
+      name: workspaceItem.name || "Untitled",
+      workspace: workspaceItem,
+    });
     setPreviewMode(true);
-    setSidebarCollapsed(true);
-
-    // Track in recents
-    if (!popout) {
-      window.mainApi?.session
-        ?.addRecent(workspaceItem.id, workspaceItem.name || "Untitled")
-        .then((updated) => {
-          if (updated) setRecentDashboards(updated);
-        });
-    }
+    // A dashboard opened from Settings (a Manage page's Open) shows it.
+    setIsAppSettingsOpen(false);
   }
 
   // Guarded variant of handleOpenTab for user-driven entry points
@@ -1715,7 +1682,7 @@ const DashboardStageInner = ({
   // dirty state to lose.
   function handleOpenTabGuarded(workspaceItem) {
     if (!workspaceItem) return;
-    const switchingAway = activeTabId && activeTabId !== workspaceItem.id;
+    const switchingAway = shownId != null && shownId !== workspaceItem.id;
     if (isDirty && switchingAway) {
       setPendingNavigation({
         kind: "open-workspace",
@@ -1732,37 +1699,16 @@ const DashboardStageInner = ({
     handleOpenTab(workspaceItem);
   }
 
-  function handleCloseTab(tabId) {
-    setOpenTabs((prev) => {
-      // Closing the active tab switches to the last remaining one, or none.
-      const next = closeTab(prev, tabId, activeTabId);
-      if (next.activeTabId !== activeTabId) setActiveTabId(next.activeTabId);
-      return next.tabs;
-    });
+  // The dashboard shown goes away (DashboardActionsApi's close).
+  function handleCloseDashboard() {
+    if (!previewModeRef.current) leaveEditor();
+    setShownDashboard(null);
   }
 
-  function handleSwitchTab(tabId) {
-    setActiveTabId(tabId);
-    setPreviewMode(true);
-  }
-
-  // The tab bar's switch: leaving a dashboard with unsaved edits asks first
-  // (app-navigation NAV-002 AC6 — this used to switch without asking).
-  function handleSwitchTabGuarded(tabId) {
-    if (isDirty && tabId !== activeTabId) {
-      setPendingNavigation({ kind: "switch-tab", tabId });
-      return;
-    }
-    handleSwitchTab(tabId);
-  }
-
-  // ─── Manage pages (app-navigation NAV-002) ──────────────────────
-  // A page opens as a tab beside the dashboards — one tab per page; opening
-  // an open page just switches to it. `opts` carries Settings deep links.
+  // ─── Manage pages (DASH-292: in Settings) ────────────────────────
+  // A page opens in the Settings window, over the dashboard — nothing is
+  // left, so nothing unsaved is asked about. `opts` carries deep links.
   function handleOpenPage(key, opts = {}) {
-    setOpenTabs((prev) => openPageTab(prev, key).tabs);
-    setActiveTabId(pageTabId(key));
-    setPreviewMode(true);
     // Used once: a plain Dashboards click opens on All dashboards.
     setFolderLink(opts.folderLink || null);
     if (opts.providerLink) setProviderLink(opts.providerLink);
@@ -1770,19 +1716,9 @@ const DashboardStageInner = ({
     if (opts.issueLink) setIssueLink(opts.issueLink);
     if (opts.jobLink) setJobLink(opts.jobLink);
     if (opts.botsLink) setBotsLink(opts.botsLink);
-  }
-
-  function handleOpenPageGuarded(key, opts = {}) {
-    const switchingAway = activeTabId !== pageTabId(key);
-    if (isDirty && switchingAway) {
-      setPendingNavigation({ kind: "open-page", key, opts });
-      return;
-    }
-    if (switchingAway) {
-      leaveBotsGuarded(() => handleOpenPage(key, opts));
-      return;
-    }
-    handleOpenPage(key, opts);
+    setAppSettingsInitialSection(key);
+    setAppSettingsSeq((n) => n + 1);
+    setIsAppSettingsOpen(true);
   }
 
   // ─── Dashboards page actions (app-navigation NAV-005 AC3) ───────
@@ -1809,15 +1745,13 @@ const DashboardStageInner = ({
     handleOpenTabGuarded(ws);
   }
 
-  // Update tab workspace reference when workspace changes
+  // Update the shown dashboard when its workspace changes
   function updateTabWorkspace(ws) {
     if (!ws) return;
-    setOpenTabs((prev) =>
-      prev.map((tab) =>
-        tab.id === ws.id
-          ? { ...tab, name: ws.name || "Untitled", workspace: ws }
-          : tab,
-      ),
+    setShownDashboard((tab) =>
+      tab && tab.id === ws.id
+        ? { ...tab, name: ws.name || "Untitled", workspace: ws }
+        : tab,
     );
   }
 
@@ -1965,7 +1899,6 @@ const DashboardStageInner = ({
     });
     loadWorkspaces();
     handleOpenTab(newWorkspace);
-    setSidebarCollapsed(true);
     // Opens in Edit: snapshot it as Edit does, or Cancel has nothing to go
     // back to and keeps every change (found live, Phase 2b).
     originalWorkspaceRef.current = deepCopy(newWorkspace);
@@ -2034,29 +1967,20 @@ const DashboardStageInner = ({
         workspacesTemp,
       );
       setWorkspaceConfig(() => workspacesTemp);
-      // Also sync fresh workspace data into any open tabs. Without this,
+      // Also sync fresh data into the dashboard shown. Without this,
       // MCP-driven mutations (update_layout, add_widget, etc.) update the
-      // config but the active tab keeps its stale snapshot — users only
-      // see the change after closing and reopening the tab.
-      // A deleted dashboard's tab closes here (syncTabs). Dashboards that
-      // were never saved (loaded from a file, still being edited) aren't in
-      // the list and stay open.
-      setOpenTabs((prevTabs) => {
-        const active = activeTabIdRef.current;
-        const unsaved = prevTabs
-          .filter(
-            (t) => t.workspace && !savedTabIdsRef.current.has(Number(t.id)),
-          )
-          .map((t) => t.id);
-        const next = syncTabs(prevTabs, workspacesTemp, active, unsaved);
+      // config but the shown one keeps its stale snapshot.
+      // A deleted dashboard stops showing here (syncShown). One that was
+      // never saved (loaded from a file, still being edited) isn't in the
+      // list and stays.
+      setShownDashboard((prev) => {
+        const unsaved = prev && !savedTabIdsRef.current.has(Number(prev.id));
+        const next = syncShown(prev, workspacesTemp, unsaved);
         for (const w of workspacesTemp)
           savedTabIdsRef.current.add(Number(w.id));
-        if (next.activeTabId !== active) {
-          // The dashboard being edited was deleted: leave the editor.
-          if (!previewModeRef.current) leaveEditor();
-          setActiveTabId(next.activeTabId);
-        }
-        return next.tabs;
+        // The dashboard being edited was deleted: leave the editor.
+        if (prev && !next && !previewModeRef.current) leaveEditor();
+        return next;
       });
       setIsLoadingWorkspaces(false);
       setWorkspacesLoaded(true);
@@ -2079,26 +2003,18 @@ const DashboardStageInner = ({
       // Mark the workspace dirty so the navigation + close guards fire.
       setIsDirty(true);
 
-      // Update the tab's workspace reference
-      if (activeTabId) {
-        setOpenTabs((prev) =>
-          prev.map((tab) =>
-            tab.id === activeTabId
-              ? {
-                  ...tab,
-                  name: wsModel.name || "Untitled",
-                  workspace: wsModel,
-                }
-              : tab,
-          ),
-        );
-      }
+      // Update the shown dashboard's workspace reference
+      setShownDashboard((tab) =>
+        tab
+          ? { ...tab, name: wsModel.name || "Untitled", workspace: wsModel }
+          : tab,
+      );
 
       // Mirror the change into the layout refs so the save path always
       // sees the same truth regardless of whether it reads from refs or
       // state. Previously a mutation that propagated via
       // onWorkspaceChange (drag-drop, swap, place, delete) would update
-      // openTabs but leave sidebarWorkspaceRef/pageRefsMap stale, and
+      // the shown dashboard but leave sidebarWorkspaceRef/pageRefsMap stale, and
       // `handleClickSaveWorkspace` reads from those refs FIRST — so it
       // clobbered the new sidebarLayout with the stale ref contents on
       // save. Keeping everything in sync here closes that window.
@@ -2425,7 +2341,7 @@ const DashboardStageInner = ({
   useEffect(() => {
     setActivePageId(null);
     pageHistoryRef.current = [];
-  }, [activeTabId]);
+  }, [shownId]);
 
   // Wrapper that records history before switching pages.
   // Pass recordHistory=false to switch without recording (e.g. for goBack).
@@ -2524,18 +2440,16 @@ const DashboardStageInner = ({
   const handleOpenTabRef = useRef(null);
   const handleCloseTabRef = useRef(null);
   const workspaceConfigRef = useRef([]);
-  const openTabsRef = useRef([]);
-  const activeTabIdRef = useRef(null);
+  const shownDashboardRef = useRef(null);
   // Dashboard ids seen in a saved list: one missing from a later list was
-  // deleted; one never seen was never saved (and its tab stays).
+  // deleted; one never seen was never saved (and it stays shown).
   const savedTabIdsRef = useRef(new Set());
   handleOpenTabRef.current = handleOpenTab;
   const handleOpenBuiltRef = useRef(null);
   handleOpenBuiltRef.current = handleOpenBuiltDashboard;
-  handleCloseTabRef.current = handleCloseTab;
+  handleCloseTabRef.current = handleCloseDashboard;
   workspaceConfigRef.current = workspaceConfig;
-  openTabsRef.current = openTabs;
-  activeTabIdRef.current = activeTabId;
+  shownDashboardRef.current = shownDashboard;
 
   // Listen for open/close dashboard actions via DashboardActionsApi
   useEffect(() => {
@@ -2548,17 +2462,13 @@ const DashboardStageInner = ({
       if (ws && handleOpenTabRef.current) handleOpenTabRef.current(ws);
     }
     function onClose(e) {
+      // The dashboard shown — by name, only if it's that one.
+      const shown = shownDashboardRef.current;
+      if (!shown || !handleCloseTabRef.current) return;
       const name = e.detail?.name;
-      if (name) {
-        // Dashboards only — a page tab named "Bots" isn't a dashboard.
-        const tab = (openTabsRef.current || []).find(
-          (t) =>
-            t.workspace && (t.name || "").toLowerCase() === name.toLowerCase(),
-        );
-        if (tab && handleCloseTabRef.current) handleCloseTabRef.current(tab.id);
-      } else if (activeTabIdRef.current && handleCloseTabRef.current) {
-        handleCloseTabRef.current(activeTabIdRef.current);
-      }
+      if (name && (shown.name || "").toLowerCase() !== name.toLowerCase())
+        return;
+      handleCloseTabRef.current();
     }
     // A dashboard a plan build just made, by id — Go to dashboard in the
     // dock's Create panel (4e-2).
@@ -2790,53 +2700,48 @@ const DashboardStageInner = ({
     return pageRefsMap.current[pageId];
   }
 
-  const handlePageWorkspaceChange = useCallback(
-    (updatedWorkspace, pageId) => {
-      // Store in per-page ref (used by save function)
-      pageRefsMap.current[pageId] = { current: updatedWorkspace };
-      // A main-grid edit: mark dirty so Cancel and the close guard see it.
-      if (!previewModeRef.current) setIsDirty(true);
+  const handlePageWorkspaceChange = useCallback((updatedWorkspace, pageId) => {
+    // Store in per-page ref (used by save function)
+    pageRefsMap.current[pageId] = { current: updatedWorkspace };
+    // A main-grid edit: mark dirty so Cancel and the close guard see it.
+    if (!previewModeRef.current) setIsDirty(true);
 
-      // Also update the React state so workspaceSelected (which the
-      // dashboard config bulk-edit modal reads) stays in sync. Before
-      // this, page-level edits only flowed into pageRefsMap and the
-      // bulk modal kept rendering pre-edit data — even when the
-      // PanelEditItemProviders fix correctly wrote both layers and
-      // the LayoutBuilder fix correctly propagated up. The data
-      // arrived; it just never reached the React state the bulk
-      // modal subscribes to.
-      //
-      // Mirror the new page's `layout` into the active tab's matching
-      // page, AND bring forward the workspace-level
-      // `selectedProviders` map so layer-2 writes from per-widget
-      // edits land in state the bulk modal can see.
-      if (!activeTabId || !updatedWorkspace) return;
-      setOpenTabs((prev) =>
-        prev.map((tab) => {
-          if (tab.id !== activeTabId) return tab;
-          const tabWs = tab.workspace;
-          if (!tabWs) return tab;
-          const nextPages = Array.isArray(tabWs.pages)
-            ? tabWs.pages.map((p) =>
-                p && p.id === pageId
-                  ? { ...p, layout: updatedWorkspace.layout }
-                  : p,
-              )
-            : tabWs.pages;
-          return {
-            ...tab,
-            workspace: {
-              ...tabWs,
-              pages: nextPages,
-              selectedProviders:
-                updatedWorkspace.selectedProviders ?? tabWs.selectedProviders,
-            },
-          };
-        }),
-      );
-    },
-    [activeTabId],
-  );
+    // Also update the React state so workspaceSelected (which the
+    // dashboard config bulk-edit modal reads) stays in sync. Before
+    // this, page-level edits only flowed into pageRefsMap and the
+    // bulk modal kept rendering pre-edit data — even when the
+    // PanelEditItemProviders fix correctly wrote both layers and
+    // the LayoutBuilder fix correctly propagated up. The data
+    // arrived; it just never reached the React state the bulk
+    // modal subscribes to.
+    //
+    // Mirror the new page's `layout` into the active tab's matching
+    // page, AND bring forward the workspace-level
+    // `selectedProviders` map so layer-2 writes from per-widget
+    // edits land in state the bulk modal can see.
+    if (!updatedWorkspace) return;
+    setShownDashboard((tab) => {
+      if (!tab) return tab;
+      const tabWs = tab.workspace;
+      if (!tabWs) return tab;
+      const nextPages = Array.isArray(tabWs.pages)
+        ? tabWs.pages.map((p) =>
+            p && p.id === pageId
+              ? { ...p, layout: updatedWorkspace.layout }
+              : p,
+          )
+        : tabWs.pages;
+      return {
+        ...tab,
+        workspace: {
+          ...tabWs,
+          pages: nextPages,
+          selectedProviders:
+            updatedWorkspace.selectedProviders ?? tabWs.selectedProviders,
+        },
+      };
+    });
+  }, []);
 
   // Keep stable callback refs current
   stableProviderSelectRef.current = handleProviderSelect;
@@ -3218,22 +3123,17 @@ const DashboardStageInner = ({
     setWorkspaceConfig(() => workspacesTemp);
     setIsLoadingWorkspaces(false);
 
-    // Update the active tab with the fresh saved workspace (not stale closure)
-    if (workspaceSelected && activeTabId) {
+    // Update the shown dashboard with the fresh saved workspace (not a
+    // stale closure)
+    if (workspaceSelected) {
       const savedWs = workspacesTemp.find(
         (ws) => ws.id === workspaceSelected.id,
       );
       if (savedWs) {
-        setOpenTabs((prev) =>
-          prev.map((tab) =>
-            tab.id === activeTabId
-              ? {
-                  ...tab,
-                  name: savedWs.name || "Untitled",
-                  workspace: savedWs,
-                }
-              : tab,
-          ),
+        setShownDashboard((tab) =>
+          tab && tab.id === savedWs.id
+            ? { ...tab, name: savedWs.name || "Untitled", workspace: savedWs }
+            : tab,
         );
       }
     }
@@ -3398,34 +3298,32 @@ const DashboardStageInner = ({
                 onCollapsedChange={setSidebarCollapsed}
                 workspaces={workspaceConfig}
                 menuItems={menuItems}
-                activeTabId={activeTabId}
-                recentDashboards={recentDashboards}
+                activeWorkspaceId={shownId}
+                attention={attentionByDashboard}
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onOpenWorkspace={handleOpenTabGuarded}
-                onNewDashboard={openDashLead}
+                onNewDashboard={() =>
+                  // Its ways to make one, in the Planner (as Settings ›
+                  // Dashboards' New Dashboard).
+                  window.dispatchEvent(
+                    new CustomEvent("dash:open-workspace", {
+                      detail: {
+                        key: "role:dashlead",
+                        making: { kind: "dashboard", from: "dashboards" },
+                      },
+                    }),
+                  )
+                }
                 onOpenSettings={(section) =>
                   openAppSettings(section || "general")
+                }
+                settingsAttention={
+                  issueCounts.total + providersNeedingSetup > 0
                 }
                 onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
                 onSignIn={handleSidebarSignIn}
                 onSignOut={handleSidebarSignOut}
-                activePageKey={activePageKey}
-                onOpenPage={handleOpenPageGuarded}
-                onOpenFolder={(folder) =>
-                  handleOpenPageGuarded("dashboards", {
-                    folderLink: { folder, nonce: Date.now() },
-                  })
-                }
-                pageAttention={{
-                  bots: pendingApprovals,
-                  providers: providersNeedingSetup,
-                  issues: issueCounts.total,
-                  jobs: jobCountsNow.running + jobCountsNow.needsYou,
-                }}
-                pageTone={{
-                  jobs: jobCountsNow.needsYou ? "warning" : "info",
-                }}
               />
             )}
             <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
@@ -3659,46 +3557,17 @@ const DashboardStageInner = ({
                     )}
                   </DashboardThemeProvider>
                 </>
-              ) : activePageKey ? (
-                // A Manage page, full-screen, in the app theme (outside the
-                // dashboard's theme) — app-navigation NAV-003.
-                <AppPage
-                  pageKey={activePageKey}
-                  folderLink={folderLink}
-                  providerLink={providerLink}
-                  widgetLink={widgetLink}
-                  issueLink={issueLink}
-                  jobLink={jobLink}
-                  botsLink={botsLink}
-                  workspaces={workspaceConfig}
-                  menuItems={menuItems}
-                  dashApi={dashApi}
-                  credentials={credentials}
-                  onReloadWorkspaces={loadWorkspaces}
-                  onReloadMenuItems={loadMenuItems}
-                  onOpenWorkspace={handleOpenTabGuarded}
-                  onOpenThemeEditor={handleOpenThemeManager}
-                  onOpenBotsView={handleOpenDashboardBotsView}
-                  onOpenDashboardConfig={handleOpenDashboardConfig}
-                  onOpenBotInBotsView={handleOpenBotInBotsView}
-                  onOpenAppSettings={(section) => openAppSettings(section)}
-                  onOpenPrivacySettings={() =>
-                    openAppSettings("privacy-security")
-                  }
-                />
               ) : (
                 <div className="flex flex-1 items-center justify-center">
                   <EmptyState
                     icon={
                       <FontAwesomeIcon icon="clone" className="h-12 w-12" />
                     }
-                    title={
-                      popout ? "Dashboard not found" : "No dashboards open"
-                    }
+                    title={popout ? "Dashboard not found" : "Pick a dashboard"}
                     description={
                       popout
                         ? "The requested dashboard could not be loaded."
-                        : "Press \u2318K to search dashboards, or create a new one."
+                        : "Choose one on the left, press \u2318K to search, or create a new one."
                     }
                   >
                     {!popout && (
@@ -3719,26 +3588,6 @@ const DashboardStageInner = ({
                     )}
                   </EmptyState>
                 </div>
-              )}
-              {/* Open dashboards and Manage pages (app-navigation NAV-002).
-                Leaving a dashboard with unsaved edits — layout or bot —
-                asks first; re-clicking it or closing a background tab
-                doesn't. */}
-              {!popout && !isEditingDashboard && openTabs.length > 0 && (
-                <DashTabBar
-                  tabs={openTabs}
-                  activeTabId={activeTabId}
-                  onSwitchTab={(tabId) =>
-                    tabId === activeTabId
-                      ? handleSwitchTab(tabId)
-                      : leaveBotsGuarded(() => handleSwitchTabGuarded(tabId))
-                  }
-                  onCloseTab={(tabId) =>
-                    tabId === activeTabId
-                      ? leaveBotsGuarded(() => handleCloseTab(tabId))
-                      : handleCloseTab(tabId)
-                  }
-                />
               )}
             </div>
             {isEditingDashboard && (
@@ -3878,9 +3727,9 @@ const DashboardStageInner = ({
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
-                  launcherBottom={openTabs.length > 0 ? 76 : 20}
+                  launcherBottom={20}
                   leadProps={{
-                    onOpenPage: handleOpenPageGuarded,
+                    onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,
                     // A theme the Dash team made or changed (theme rounds).
                     onOpenThemeEditor: handleOpenThemeManager,
@@ -3921,7 +3770,45 @@ const DashboardStageInner = ({
               isOpen={isAppSettingsOpen}
               setIsOpen={setIsAppSettingsOpen}
               initialSection={appSettingsInitialSection}
+              openSeq={appSettingsSeq}
               workspaces={workspaceConfig}
+              // The Manage pages (DASH-292): in Settings, in the app theme.
+              pageAttention={{
+                bots: pendingApprovals,
+                providers: providersNeedingSetup,
+                issues: issueCounts.total,
+                jobs: jobCountsNow.running + jobCountsNow.needsYou,
+              }}
+              renderPage={(key) => (
+                <AppPage
+                  pageKey={key}
+                  folderLink={folderLink}
+                  providerLink={providerLink}
+                  widgetLink={widgetLink}
+                  issueLink={issueLink}
+                  jobLink={jobLink}
+                  botsLink={botsLink}
+                  workspaces={workspaceConfig}
+                  menuItems={menuItems}
+                  dashApi={dashApi}
+                  credentials={credentials}
+                  onReloadWorkspaces={loadWorkspaces}
+                  onReloadMenuItems={loadMenuItems}
+                  // Opening a dashboard closes Settings (handleOpenTab).
+                  onOpenWorkspace={handleOpenTabGuarded}
+                  onOpenThemeEditor={(themeKey) => {
+                    setIsAppSettingsOpen(false);
+                    handleOpenThemeManager(themeKey);
+                  }}
+                  onOpenBotsView={handleOpenDashboardBotsView}
+                  onOpenDashboardConfig={handleOpenDashboardConfig}
+                  onOpenBotInBotsView={handleOpenBotInBotsView}
+                  onOpenAppSettings={(section) => openAppSettings(section)}
+                  onOpenPrivacySettings={() =>
+                    openAppSettings("privacy-security")
+                  }
+                />
+              )}
               authStatus={authStatus}
               authProfile={authProfile}
               onSignIn={handleSidebarSignIn}
@@ -4119,13 +4006,13 @@ const DashboardStageInner = ({
           isOpen={isCommandPaletteOpen}
           setIsOpen={setIsCommandPaletteOpen}
           workspaces={workspaceConfig}
-          openTabs={openTabs}
+          currentWorkspaceId={shownId}
           menuItems={menuItems}
-          onOpenPage={handleOpenPageGuarded}
+          onOpenPage={handleOpenPage}
           onOpenWorkspace={handleOpenTab}
           onCreateNewWorkspace={openDashLead}
           onCreateNewFolder={() =>
-            handleOpenPageGuarded("dashboards", {
+            handleOpenPage("dashboards", {
               folderLink: { newFolder: true, nonce: Date.now() },
             })
           }
@@ -4212,10 +4099,6 @@ const DashboardStageInner = ({
             setPreviewMode(true);
             if (pending.kind === "open-workspace") {
               handleOpenTab(pending.workspace);
-            } else if (pending.kind === "switch-tab") {
-              handleSwitchTab(pending.tabId);
-            } else if (pending.kind === "open-page") {
-              handleOpenPage(pending.key, pending.opts);
             }
           }
         }}
