@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import {
   Button3,
+  Field,
   InputText,
+  NumberStepper,
   SelectInput,
   useDashTokens,
 } from "@trops/dash-react";
@@ -18,7 +20,7 @@ import {
   limitValue,
   providerOptionsFrom,
 } from "../../Settings/details/botDetailOptions";
-import { Field, SELECT_PAD, Stepper } from "./parts";
+import { SELECT_PAD } from "./parts";
 
 // Max turns with no default from Settings › AI to start the stepper on.
 export const FALLBACK_TURNS = 40;
@@ -102,6 +104,7 @@ export const ModelPage = ({ form }) => {
             <ModelPicker
               ariaLabel="Model"
               padding={SELECT_PAD}
+              singleLine
               models={modelOptions}
               value={model}
               onChange={setModel}
@@ -132,15 +135,21 @@ export const ModelPage = ({ form }) => {
         </>
       )}
       <div data-testid="bot-run-limits" className="flex flex-col gap-4">
-        <Stepper
-          label="Max turns per run"
-          value={turns.value}
-          isDefault={turns.isDefault}
-          defaultValue={turns.defaultValue}
-          onChange={(n) => setStepsLimit(String(n))}
-          onUseDefault={() => setStepsLimit("")}
-          min={1}
-        />
+        <Field label="Max turns per run">
+          <NumberStepper
+            ariaLabel="Max turns per run"
+            unit="turns"
+            value={turns.value}
+            isDefault={turns.isDefault}
+            defaultValue={turns.defaultValue}
+            defaultHint="Dash default"
+            onChange={(n) => setStepsLimit(String(n))}
+            onUseDefault={() => setStepsLimit("")}
+            min={1}
+            max={200}
+            step={5}
+          />
+        </Field>
       </div>
       <div>
         <Button3

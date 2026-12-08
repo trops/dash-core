@@ -4,11 +4,11 @@ import {
   Button2,
   ButtonIcon3,
   Card,
+  Field,
   InputText,
   ListRow,
   useDashTokens,
 } from "@trops/dash-react";
-import { Field } from "./parts";
 
 // One-tap additions to "Runs without asking".
 export const COMMON_COMMANDS = [

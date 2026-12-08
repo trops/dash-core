@@ -850,6 +850,7 @@ Sidebar.Item = function SidebarItem({
   badge,
   active = false,
   danger = false,
+  attention = false,
 }) {
   return React.createElement(
     "button",
@@ -858,6 +859,7 @@ Sidebar.Item = function SidebarItem({
       onClick,
       "aria-current": active ? "page" : undefined,
       "data-danger": danger ? "true" : undefined,
+      "data-attention": attention ? "true" : undefined,
     },
     children,
     badge ? React.createElement("span", null, badge) : null,
@@ -1419,7 +1421,185 @@ function CodeEditorInline({ code, setCode }) {
   });
 }
 
+// DASH-293 settings parts (dash-react ≥1.0.122): PageHead, Field, OneList
+// (sections, "Show N more", Clear all) and NumberStepper.
+function PageHead({ title, what = null, when = null, testId }) {
+  const box = (label, text) =>
+    React.createElement(
+      "div",
+      { key: label },
+      React.createElement("span", null, label),
+      React.createElement("span", null, text),
+    );
+  const boxes = [
+    what ? box("What this is", what) : null,
+    when ? box("When you'd change it", when) : null,
+  ].filter(Boolean);
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement("h1", null, title),
+    boxes.length
+      ? React.createElement("div", { "data-testid": testId }, boxes)
+      : null,
+  );
+}
+function Field({
+  label = null,
+  hint = null,
+  hintBelow = false,
+  testId,
+  children,
+}) {
+  const hintEl = hint ? React.createElement("span", null, hint) : null;
+  return React.createElement(
+    "div",
+    { "data-testid": testId },
+    label ? React.createElement("span", null, label) : null,
+    hintBelow ? null : hintEl,
+    children,
+    hintBelow ? hintEl : null,
+  );
+}
+function OneListClearAll({ onClick, label = "Clear all", ariaLabel }) {
+  return React.createElement(
+    "button",
+    { type: "button", onClick, "aria-label": ariaLabel || label },
+    label,
+  );
+}
+function OneList({
+  sections,
+  renderRow,
+  initialCount = Infinity,
+  showAll,
+  onShowAll = () => {},
+  empty = null,
+  testId,
+}) {
+  const [ownAll, setOwnAll] = React.useState(false);
+  const all = showAll === undefined ? ownAll : showAll;
+  let shown = 0;
+  let hidden = 0;
+  const parts = (sections || [])
+    .filter((s) => s.items && s.items.length > 0)
+    .map((s) => {
+      const rows = [];
+      s.items.forEach((item) => {
+        if (all || shown < initialCount) {
+          rows.push(item);
+          shown += 1;
+        } else hidden += 1;
+      });
+      return { ...s, rows };
+    })
+    .filter((s) => s.rows.length > 0);
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement(
+      "div",
+      { "data-testid": testId },
+      parts.length === 0 && empty
+        ? React.createElement("div", null, empty)
+        : null,
+      parts.map((s) =>
+        React.createElement(
+          "div",
+          { key: s.label, role: "group", "aria-label": s.label },
+          React.createElement("span", null, s.label),
+          s.action ||
+            (s.onClearAll
+              ? React.createElement(OneListClearAll, {
+                  label: s.clearAllLabel,
+                  ariaLabel: `Clear all: ${s.label}`,
+                  onClick: s.onClearAll,
+                })
+              : null),
+          s.rows.map((item) =>
+            React.createElement("div", { key: item.key }, renderRow(item)),
+          ),
+        ),
+      ),
+    ),
+    hidden > 0
+      ? React.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              setOwnAll(true);
+              onShowAll();
+            },
+          },
+          `Show ${hidden} more`,
+        )
+      : null,
+  );
+}
+OneList.ClearAll = OneListClearAll;
+function NumberStepper({
+  value,
+  onChange = () => {},
+  min = -Infinity,
+  max = Infinity,
+  step = 1,
+  defaultValue = null,
+  isDefault,
+  onUseDefault,
+  defaultHint = "Default",
+  useDefaultTitle,
+  unit = null,
+  ariaLabel,
+  disabled = false,
+  testId,
+}) {
+  const hasDefault =
+    isDefault !== undefined ||
+    (defaultValue !== null && defaultValue !== undefined);
+  const atDefault =
+    isDefault !== undefined ? isDefault : value === defaultValue;
+  return React.createElement(
+    "div",
+    { role: "group", "aria-label": ariaLabel, "data-testid": testId },
+    React.createElement("button", {
+      type: "button",
+      "aria-label": unit ? `Fewer ${unit}` : "Decrease",
+      disabled: disabled || value <= min,
+      onClick: () => onChange(Math.max(min, value - step)),
+    }),
+    React.createElement("span", { "data-testid": "stepper-value" }, value),
+    React.createElement("button", {
+      type: "button",
+      "aria-label": unit ? `More ${unit}` : "Increase",
+      disabled: disabled || value >= max,
+      onClick: () => onChange(Math.min(max, value + step)),
+    }),
+    !hasDefault
+      ? null
+      : atDefault
+        ? React.createElement("span", null, defaultHint)
+        : React.createElement(
+            "button",
+            {
+              type: "button",
+              disabled,
+              onClick: () =>
+                onUseDefault ? onUseDefault() : onChange(defaultValue),
+            },
+            useDefaultTitle ||
+              (defaultValue !== null && defaultValue !== undefined
+                ? `Use default (${defaultValue})`
+                : "Use default"),
+          ),
+  );
+}
+
 module.exports = {
+  PageHead,
+  Field,
+  OneList,
+  NumberStepper,
   DiffView,
   CodeEditorInline,
   Alert,

@@ -2,7 +2,7 @@
  * botCopy (lead-workspace "make a bot in Create"): a copy of one of the
  * user's bots for the bot form — its own bot, nothing saved until Create.
  */
-import { botCopy, copyCandidates } from "./botCopy";
+import { botCopy, copyCandidates, copyExtras } from "./botCopy";
 
 const inbox = {
   id: "b1",
@@ -178,5 +178,33 @@ describe("copyCandidates", () => {
         g.bots.map((b) => b.name),
       ]),
     ).toEqual([["On Smart Home", ["Morning Inbox"]]]);
+  });
+});
+
+describe("copyExtras (DASH-288)", () => {
+  it("names only what came along that Add bot's steps don't show", () => {
+    expect(copyExtras({})).toEqual([]);
+    expect(
+      copyExtras(
+        {
+          workspaceId: 7,
+          schedules: [{ cron: "0 9 * * *" }],
+          subscriptions: [],
+          publishes: [{ name: "r" }],
+          setup: [{ use: "x" }],
+          settings: [{ key: "label" }],
+        },
+        "Support",
+      ),
+    ).toEqual([
+      "its team (Support)",
+      "its schedule",
+      "its results",
+      "its setup and teardown",
+      "its own settings",
+    ]);
+    expect(copyExtras({ subscriptions: [{ eventType: "e" }] })).toEqual([
+      "its triggers",
+    ]);
   });
 });

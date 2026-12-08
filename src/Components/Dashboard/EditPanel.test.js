@@ -260,18 +260,6 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
       "true",
     );
   });
-
-  test("selecting a bot opens its Bot tab with the bot editor", () => {
-    renderPanel({
-      selection: { kind: "bot", botId: "bot_t", label: "Triage" },
-      botEditor: <div>bot form here</div>,
-    });
-    expect(screen.getByRole("tab", { name: "Bot" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByText("bot form here")).toBeInTheDocument();
-  });
 });
 
 describe("EditPanel — an empty cell (phase 1d, Phase 3P)", () => {

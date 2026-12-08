@@ -4,6 +4,7 @@ import {
   Button3,
   ButtonIcon3,
   Card,
+  Field,
   InputText,
   ListRow,
   SegmentedControl,
@@ -22,7 +23,7 @@ import { WHILE_PAUSED_OPTIONS } from "../../Settings/details/botDetailOptions";
 import { actionText, isHandOnSub } from "../triggerActionView";
 import { BotStepsSection } from "../BotStepsSection";
 import { BotOwnSettings } from "../BotSettings";
-import { Field, SELECT_PAD, bold } from "./parts";
+import { SELECT_PAD, bold } from "./parts";
 
 /** A row list in a bordered box, rows split by hairlines. */
 function Rows({ items, render, empty, testId }) {

@@ -3,12 +3,13 @@ import {
   Button2,
   Button3,
   Card,
+  Field,
   ListRow,
   useDashTokens,
 } from "@trops/dash-react";
 import { eventText, runsAfter, thenTriggers } from "../teamDiagram";
 import { sendsWorkTo } from "../checksView";
-import { Field, bold } from "./parts";
+import { bold } from "./parts";
 
 /**
  * What "Used in" lists for a bot (DASH-287, from the team diagram's data:

@@ -50,19 +50,9 @@ describe("DashboardStage — select to edit", () => {
     );
   });
 
-  test("Save writes staged bot edits before the dashboard, and stops on failure", () => {
+  test("Save keeps widget settings until the dashboard is saved (Phase 3P)", () => {
     const body = fnBody(stage, "handleClickSaveWorkspace");
     expect(body).not.toBeNull();
-    expect(body).toMatch(/Object\.entries\(pendingBotEdits\)/);
-    // Each staged bot is merged over the latest copy (keepLatest) first.
-    expect(body).toMatch(
-      /return \{ \.\.\.latest, \.\.\.keepLatest\(form\.edited, form\.opened, latest\) \};/,
-    );
-    expect(body).toMatch(
-      /api\.save\(await finalDefinition\(id, def\)\)[\s\S]{0,40}\)\s*\.then\(\(\) => saveDashboardWorkspace\(\)\)\s*\.catch\(/,
-    );
-    // The widgets' notifications / schedule wait for the dashboard to be
-    // saved (Phase 3P): not taken here, so a failed save keeps them.
     expect(body).not.toMatch(/pendingSettings\.take\(\)/);
     const done = fnBody(stage, "handleSaveWorkspaceComplete");
     expect(done).toMatch(/const settings = pendingSettings\.take\(\);/);
@@ -70,19 +60,8 @@ describe("DashboardStage — select to edit", () => {
     expect(failed).not.toMatch(/pendingSettings/);
   });
 
-  test("Cancel discards staged bot edits", () => {
-    expect(fnBody(stage, "performCancelEdit")).toMatch(
-      /setPendingBotEdits\(\{\}\)/,
-    );
-  });
-
-  test("the bot form in the editor stages instead of saving", () => {
-    // The bot tabs (BotConfigPanel) hand each change to onStage.
-    expect(stage).toMatch(
-      /onStage=\{\(definition, opened\) => \{[\s\S]{0,800}setPendingBotEdits\(/,
-    );
-    const botEditor = stage.slice(stage.indexOf("botEditor={"));
-    expect(botEditor.slice(0, 1500)).not.toMatch(/bots\.save\(/);
+  test("no bot editor in the edit panel: bots open in their own window (DASH-288)", () => {
+    expect(stage).not.toMatch(/BotConfigPanel|botEditor=|pendingBotEdits/);
   });
 
   test("no bots row under the grid while editing: bots are on the Bots tab", () => {

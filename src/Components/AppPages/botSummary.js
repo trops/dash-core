@@ -40,6 +40,14 @@ export function avatarColor(bot) {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
+/**
+ * The bot's avatar colour as a palette family ("sky"), for dash-react's
+ * ChatAvatar `color` (the Bot settings window's title, DASH-288).
+ */
+export function avatarFamily(bot) {
+  return avatarColor(bot).replace(/^bg-/, "").replace(/-\d+$/, "");
+}
+
 /** Each bot's newest run, from `listRecentRuns` (newest first). */
 export function lastRunsByBot(recent) {
   const out = {};

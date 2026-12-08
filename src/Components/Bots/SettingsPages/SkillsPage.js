@@ -4,12 +4,14 @@ import {
   Card,
   Checkbox,
   DataList,
+  Field,
   ListRow,
+  OneList,
   SearchInput,
   Switch,
   useDashTokens,
 } from "@trops/dash-react";
-import { ClearAll, Field, OneList, SEARCH, bold } from "./parts";
+import { SEARCH, bold } from "./parts";
 
 const PREVIEW_LINES = 6;
 
@@ -261,7 +263,7 @@ export const SkillsPage = ({ form }) => {
             label: `Attached to ${botName}`,
             items: attached,
             action: own.length ? (
-              <ClearAll
+              <OneList.ClearAll
                 ariaLabel="Clear all skills"
                 onClick={() => {
                   setSkills([]);

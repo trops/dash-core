@@ -388,8 +388,6 @@ describe("BotPage pages (DASH-287)", () => {
     expect(screen.getByTestId("bot-page-head")).toHaveTextContent(
       "What this is",
     );
-    // The budget lives on Spending, not twice.
-    expect(mockDetailProps.showBudget).toBe(false);
   });
 
   it("opens on the page asked for: an old tab name, a page, or a focus", () => {

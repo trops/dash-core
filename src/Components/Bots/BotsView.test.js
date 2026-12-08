@@ -243,103 +243,6 @@ describe("BotsView — team diagram (TEAM-014, DASH-139)", () => {
     expect(window.localStorage.getItem("dash:botsView:lines")).toBe("flow");
   });
 
-  it("a just-created bot shows Loading, not the empty form, until the team has it", async () => {
-    const { api } = setup({
-      focus: { botId: "__new__", tab: "settings", seq: 1 },
-    });
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Fresh" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Do it." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.save).toHaveBeenCalled());
-    expect(await screen.findByTestId("bots-view-loading")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
-  });
-
-  describe("the bot panel beside the diagram is resizable", () => {
-    // The view's content box: 1200px wide → 1184px after the 16px gap,
-    // so the panel starts at half (592px) and the diagram keeps ≥ 320px.
-    let RealRO;
-    beforeEach(() => {
-      RealRO = global.ResizeObserver;
-      global.ResizeObserver = class {
-        constructor(cb) {
-          this.cb = cb;
-        }
-        observe() {
-          this.cb([{ contentRect: { width: 1200 } }]);
-        }
-        disconnect() {}
-      };
-    });
-    afterEach(() => {
-      global.ResizeObserver = RealRO;
-    });
-
-    // The panel beside the diagram is a new bot's form (an existing
-    // bot opens in its window, DASH-287).
-    const openActivity = () => {};
-    const setupWide = () =>
-      setup({
-        mode: null,
-        focus: { botId: "__new__", tab: "settings", seq: 1 },
-      });
-    const panel = () => screen.getByRole("region", { name: "Selected bot" });
-    const handle = () =>
-      screen.getByRole("separator", { name: "Resize bot panel" });
-
-    it("has a handle; the panel starts at half and steps with the arrow keys", () => {
-      setupWide();
-      openActivity();
-      expect(panel().style.width).toBe("592px");
-      fireEvent.keyDown(handle(), { key: "ArrowLeft" });
-      expect(panel().style.width).toBe("608px");
-    });
-
-    it("the width is remembered; double-click goes back to half", () => {
-      setupWide();
-      openActivity();
-      fireEvent.keyDown(handle(), { key: "ArrowLeft" });
-      expect(window.localStorage.getItem("dash:botsView:panelWidth")).toBe(
-        "608",
-      );
-      fireEvent.doubleClick(handle());
-      expect(panel().style.width).toBe("592px");
-      expect(
-        window.localStorage.getItem("dash:botsView:panelWidth"),
-      ).toBeNull();
-    });
-
-    it("keeps the diagram at least 320px and the panel at least 360px", () => {
-      setupWide();
-      openActivity();
-      for (let i = 0; i < 60; i++) {
-        fireEvent.keyDown(handle(), { key: "ArrowLeft" });
-      }
-      expect(panel().style.width).toBe("864px"); // 1184 − 320
-      for (let i = 0; i < 60; i++) {
-        fireEvent.keyDown(handle(), { key: "ArrowRight" });
-      }
-      expect(panel().style.width).toBe("360px");
-    });
-
-    it("no handle in the List view", () => {
-      setup({ mode: "list" });
-      expect(
-        screen.queryByRole("separator", { name: "Resize bot panel" }),
-      ).toBeNull();
-    });
-  });
-
-  it("Create's new-bot form opens beside the diagram", () => {
-    setup({ mode: null, focus: { botId: "__new__", tab: "settings", seq: 1 } });
-    expect(screen.getByRole("tab", { name: "New bot" })).toBeInTheDocument();
-    expect(screen.getByTestId("diagram-card-lead_7")).toBeInTheDocument();
-  });
-
   it("List switches to the list (with avatars) and is remembered", () => {
     setup({ mode: null });
     fireEvent.click(screen.getByRole("radio", { name: "List" }));
@@ -455,45 +358,6 @@ describe("BotsView — tabs and actions", () => {
     });
     // Nothing opens here.
     expect(screen.queryByText("Create")).toBeNull();
-  });
-
-  it("Create's blank bot opens a new bot's form on this team", () => {
-    setup({ focus: { botId: "__new__", tab: "settings", seq: 1 } });
-    expect(screen.getByText("Create")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Team" })).toHaveValue("7");
-  });
-
-  it("Create's copy opens the form filled in, saying what came along", async () => {
-    const { api } = setup({
-      focus: {
-        botId: "__new__",
-        tab: "settings",
-        seq: 1,
-        initial: {
-          name: "Morning Inbox (Kitchen Sink)",
-          instructions: "List what needs a reply.",
-          workspaceId: "7",
-        },
-        note: "Copied from Morning Inbox on Smart Home: instructions. Nothing is saved until you click Create.",
-      },
-    });
-    expect(screen.getByTestId("bot-copy-note")).toHaveTextContent(
-      "Copied from Morning Inbox on Smart Home",
-    );
-    expect(screen.getByPlaceholderText("e.g. PR Digest")).toHaveValue(
-      "Morning Inbox (Kitchen Sink)",
-    );
-    fireEvent.click(screen.getByText("Create"));
-    await waitFor(() =>
-      expect(api.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: "Morning Inbox (Kitchen Sink)",
-          instructions: "List what needs a reply.",
-          workspaceId: "7",
-        }),
-      ),
-    );
-    expect(api.save.mock.calls[0][0].id).toBeUndefined();
   });
 
   it("Find in registry and Import team moved to Create's Add bot", () => {
@@ -903,120 +767,6 @@ describe("BotsView — show bots on the dashboard (TEAM-012)", () => {
       await screen.findByText("Save the dashboard first, then try again."),
     ).toBeInTheDocument();
   });
-
-  it("Create closes the form and goes back to the team", async () => {
-    const save = jest.fn().mockResolvedValue({ id: "bot_new", name: "Digest" });
-    setup({
-      mode: null,
-      apiOver: { save },
-      focus: { botId: "__new__", tab: "settings", seq: 1 },
-    });
-    fireEvent.change(await screen.findByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Digest" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Summarise" },
-    });
-    fireEvent.click(screen.getByText("Create"));
-    await waitFor(() => expect(save).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(screen.queryByPlaceholderText("e.g. PR Digest")).toBeNull(),
-    );
-    expect(screen.queryByText("New bot")).toBeNull();
-  });
-
-  it("a new bot shows its results on the dashboard when the box is ticked", async () => {
-    const addBotWidget = jest
-      .fn()
-      .mockResolvedValue({ added: true, widgetId: 7 });
-    const save = jest.fn().mockResolvedValue({ id: "bot_new", name: "Digest" });
-    setup({
-      apiOver: { addBotWidget, save },
-      focus: { botId: "__new__", tab: "settings", seq: 1 },
-    });
-    fireEvent.change(await screen.findByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Digest" },
-    });
-    fireEvent.change(screen.getByPlaceholderText("What should this bot do?"), {
-      target: { value: "Summarise" },
-    });
-    fireEvent.click(screen.getByText("Create"));
-    await waitFor(() =>
-      expect(addBotWidget).toHaveBeenCalledWith(7, {
-        kind: "results",
-        botId: "bot_new",
-      }),
-    );
-  });
-});
-
-describe("BotsView — a new bot's form from Create opens once", () => {
-  test("it tells the host it used the request", () => {
-    window.localStorage.clear();
-    window.localStorage.setItem("dash:botsView:mode", "list");
-    window.mainApi = {
-      bots: {
-        getRuns: jest.fn().mockResolvedValue([]),
-        onStream: jest.fn(() => "s1"),
-        removeListener: jest.fn(),
-        list: jest.fn().mockResolvedValue([lead, inbox, crm]),
-        listToolSources: jest.fn().mockResolvedValue([]),
-        save: jest.fn().mockResolvedValue({ id: "b9" }),
-      },
-    };
-    const onFocusApplied = jest.fn();
-    render(
-      <AppContext.Provider value={{ providers: {} }}>
-        <BotsView
-          workspace={workspace}
-          workspaces={[workspace]}
-          team={makeTeam()}
-          narrow={false}
-          focus={{
-            workspaceId: "7",
-            botId: "__new__",
-            tab: "settings",
-            seq: 4,
-          }}
-          onFocusApplied={onFocusApplied}
-        />
-      </AppContext.Provider>,
-    );
-    expect(screen.getByText("Create")).toBeInTheDocument();
-    expect(onFocusApplied).toHaveBeenCalledWith(4);
-  });
-
-  test("a request for another dashboard is left alone", () => {
-    window.mainApi = {
-      bots: {
-        getRuns: jest.fn().mockResolvedValue([]),
-        onStream: jest.fn(() => "s1"),
-        removeListener: jest.fn(),
-        list: jest.fn().mockResolvedValue([lead, inbox, crm]),
-        listToolSources: jest.fn().mockResolvedValue([]),
-      },
-    };
-    const onFocusApplied = jest.fn();
-    render(
-      <AppContext.Provider value={{ providers: {} }}>
-        <BotsView
-          workspace={workspace}
-          workspaces={[workspace]}
-          team={makeTeam()}
-          narrow={false}
-          focus={{
-            workspaceId: "9",
-            botId: "__new__",
-            tab: "settings",
-            seq: 5,
-          }}
-          onFocusApplied={onFocusApplied}
-        />
-      </AppContext.Provider>,
-    );
-    expect(screen.queryByText("Create")).toBeNull();
-    expect(onFocusApplied).not.toHaveBeenCalled();
-  });
 });
 
 describe("BotsView — setup status (DASH-119)", () => {
@@ -1129,5 +879,37 @@ describe("BotsView — Team setup and the ⋯ menu (DASH-118)", () => {
     ev.off();
     rememberSetupCheck("7", null);
     expect(ev.seen[0]).toMatchObject({ page: "bots", teamId: 7, setup: true });
+  });
+});
+
+describe("BotsView — new bots open in Add bot (DASH-288)", () => {
+  test("a new-bot request opens no form here, and the view has no form of its own", () => {
+    window.localStorage.clear();
+    window.mainApi = {
+      bots: {
+        getRuns: jest.fn().mockResolvedValue([]),
+        onStream: jest.fn(() => "s1"),
+        removeListener: jest.fn(),
+        list: jest.fn().mockResolvedValue([lead, inbox, crm]),
+        listToolSources: jest.fn().mockResolvedValue([]),
+      },
+    };
+    render(
+      <AppContext.Provider value={{ providers: {} }}>
+        <BotsView
+          workspace={workspace}
+          workspaces={[workspace]}
+          team={makeTeam()}
+          narrow={false}
+          focus={{ workspaceId: "7", botId: "__new__", seq: 4 }}
+        />
+      </AppContext.Provider>,
+    );
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(screen.queryByText("Create")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Selected bot" })).toBeNull();
+    expect(
+      screen.queryByRole("separator", { name: "Resize bot panel" }),
+    ).toBeNull();
   });
 });
