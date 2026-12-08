@@ -82,8 +82,6 @@ const NewSkillMenu = ({ items }) => {
  */
 export const SkillsPage = ({
   workspaces = [],
-  createRequested = false,
-  onCreateAcknowledged = null,
   // Used by: a bot that has it from its team (workspace, botId).
   onOpenBotInBotsView = null,
 }) => {
@@ -160,12 +158,6 @@ export const SkillsPage = ({
       }
     };
   }, [reload, loadSuggestions]);
-
-  useEffect(() => {
-    if (!createRequested) return;
-    setMode("new");
-    if (onCreateAcknowledged) onCreateAcknowledged();
-  }, [createRequested, onCreateAcknowledged]);
 
   const shown = useMemo(() => filterSkills(skills, { query }), [skills, query]);
   const groups = useMemo(() => groupSkills(shown), [shown]);

@@ -290,16 +290,165 @@ describe("SkillsPage", () => {
     );
   });
 
-  it("a built-in skill is read-only: no delete, nothing to save", async () => {
+  it("a built-in skill is read-only: plain text, no fields, no Save / Discard, no delete", async () => {
     setup();
     await pick("git-pr-workflow");
     await detail();
     expect(screen.getByText("Built-in skill")).toBeInTheDocument();
-    expect(whenField()).toHaveAttribute("readonly");
-    expect(bodyField()).toHaveAttribute("readonly");
-    fireEvent.change(whenField(), { target: { value: "typed" } });
-    expect(within(saveBar()).getByText("Save")).toBeDisabled();
+    expect(screen.getByText("Built-in: read only")).toBeInTheDocument();
+    expect(screen.getByTestId("skill-when-text")).toHaveTextContent(
+      "Branch, commit and open a PR.",
+    );
+    expect(screen.getByTestId("skill-body-text")).toHaveTextContent(
+      "1. Branch.",
+    );
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("skill-save-bar")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Edit in place/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Delete skill")).not.toBeInTheDocument();
+    // One of yours has neither the line nor plain text.
+    await pick("repo-map");
+    await waitFor(() =>
+      expect(screen.queryByText("Built-in: read only")).not.toBeInTheDocument(),
+    );
+    expect(saveBar()).toBeInTheDocument();
+  });
+
+  it("a reload from elsewhere while editing keeps the edits", async () => {
+    const { api } = setup();
+    await pick("repo-map");
+    await detail();
+    fireEvent.change(whenField(), { target: { value: "typed" } });
+    // Saved elsewhere: the page re-reads it.
+    const changed = api.onChanged.mock.calls[0][0];
+    api.list.mockResolvedValue([
+      BUILTIN,
+      { ...MINE, body: "changed elsewhere" },
+      BROKEN,
+    ]);
+    changed();
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(whenField()).toHaveValue("typed"));
+    expect(within(saveBar()).getByText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  describe("with unsaved edits, every way out asks first", () => {
+    const edit = async () => {
+      await pick("repo-map");
+      await detail();
+      fireEvent.change(whenField(), { target: { value: "typed" } });
+    };
+    const ask = () => screen.getByText("Discard unsaved changes?");
+    const menu = (label) => {
+      fireEvent.click(screen.getByText("+ New skill ▾"));
+      fireEvent.click(screen.getByRole("menuitem", { name: label }));
+    };
+    const confirmDiscard = () => {
+      const buttons = screen.getAllByText("Discard");
+      fireEvent.click(buttons[buttons.length - 1]);
+    };
+
+    it.each([
+      ["From a bot…", () => screen.findByTestId("from-bot")],
+      // No shared text in the test data: its empty line.
+      ["Find shared text", () => screen.findByTestId("shared-none")],
+      ["Write one", () => screen.findByText("New skill")],
+    ])("%s", async (label, after) => {
+      setup();
+      await edit();
+      menu(label);
+      expect(ask()).toBeInTheDocument();
+      // Cancel keeps the edits where they were.
+      fireEvent.click(screen.getByText("Cancel"));
+      expect(whenField()).toHaveValue("typed");
+      menu(label);
+      confirmDiscard();
+      expect(await after()).toBeInTheDocument();
+    });
+
+    it("Make with AI", async () => {
+      setup();
+      await edit();
+      const heard = jest.fn();
+      window.addEventListener("dash:open-workspace", heard);
+      menu("Make with AI");
+      expect(ask()).toBeInTheDocument();
+      expect(heard).not.toHaveBeenCalled();
+      confirmDiscard();
+      expect(heard).toHaveBeenCalledTimes(1);
+      window.removeEventListener("dash:open-workspace", heard);
+    });
+
+    it("Import folder…", async () => {
+      setup();
+      await edit();
+      menu("Import folder…");
+      expect(ask()).toBeInTheDocument();
+      expect(window.mainApi.dialog.chooseFile).not.toHaveBeenCalled();
+      confirmDiscard();
+      await waitFor(() =>
+        expect(window.mainApi.dialog.chooseFile).toHaveBeenCalled(),
+      );
+    });
+
+    it("Review", async () => {
+      setup({
+        suggestions: {
+          open: [
+            {
+              key: "k1",
+              botName: "Coder",
+              check: "tests pass",
+              hit: 3,
+              episodes: 5,
+              reasons: ["npm test failed"],
+              extraRuns: 3,
+              extraTokens: 9000,
+              extraSeconds: 0,
+            },
+          ],
+          added: [],
+        },
+      });
+      const banner = await screen.findByTestId("skill-suggestions-banner");
+      await edit();
+      fireEvent.click(within(banner).getByText("Review"));
+      expect(ask()).toBeInTheDocument();
+      confirmDiscard();
+      expect(
+        await screen.findByTestId("skill-suggestions"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("Import folder… imports the chosen folder and opens it", async () => {
+    const { api } = setup();
+    await detail();
+    window.mainApi.dialog.chooseFile.mockResolvedValue("/tmp/my-skill");
+    api.importFolder.mockImplementation(async () => ({
+      skill: { name: "repo-map" },
+    }));
+    fireEvent.click(screen.getByText("+ New skill ▾"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import folder…" }));
+    await waitFor(() =>
+      expect(api.importFolder).toHaveBeenCalledWith("/tmp/my-skill"),
+    );
+    expect(await screen.findByText("Imported repo-map.")).toBeInTheDocument();
+    expect(heading()).toHaveTextContent("repo-map");
+  });
+
+  it("Import folder… says why a folder can't be imported", async () => {
+    const { api } = setup();
+    await detail();
+    window.mainApi.dialog.chooseFile.mockResolvedValue("/tmp/empty");
+    api.importFolder.mockResolvedValue({
+      problems: ["There's no SKILL.md in that folder."],
+    });
+    fireEvent.click(screen.getByText("+ New skill ▾"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import folder…" }));
+    expect(
+      await screen.findByText("There's no SKILL.md in that folder."),
+    ).toBeInTheDocument();
   });
 
   it("Used by: a team and a bot are removed, a team's bot opens", async () => {
@@ -390,13 +539,6 @@ describe("SkillsPage", () => {
       ),
     );
     await waitFor(() => expect(heading()).toHaveTextContent("release-notes"));
-  });
-
-  it("opens New skill from the page's create request", async () => {
-    const onCreateAcknowledged = jest.fn();
-    setup({ props: { createRequested: true, onCreateAcknowledged } });
-    expect(await screen.findByText("New skill")).toBeInTheDocument();
-    expect(onCreateAcknowledged).toHaveBeenCalled();
   });
 
   it("Make with AI opens the Dash team about a skill", async () => {

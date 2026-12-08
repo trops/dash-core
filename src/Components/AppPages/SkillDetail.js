@@ -152,19 +152,24 @@ export const SkillDetail = ({
   const [draft, setDraft] = useState(saved);
   const [saveProblems, setSaveProblems] = useState([]);
   const [saving, setSaving] = useState(false);
-  // A new save of the skill (here or elsewhere) is the new baseline.
-  useEffect(() => {
-    setBaseline(saved);
-    setDraft(saved);
-    setSaveProblems([]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedKey]);
   const readOnly = !!skill.readOnly;
   const dirty =
     !readOnly &&
     (draft.name !== baseline.name ||
       draft.description !== baseline.description ||
       draft.body !== baseline.body);
+  const editing = useRef(dirty);
+  editing.current = dirty;
+  // A new save of the skill (here or elsewhere) is the new baseline. Edits
+  // not saved yet stay: a change made elsewhere never drops them silently.
+  useEffect(() => {
+    setBaseline(saved);
+    if (!editing.current) {
+      setDraft(saved);
+      setSaveProblems([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
   const dirtyRef = useRef(onDirtyChange);
   dirtyRef.current = onDirtyChange;
   useEffect(() => {
@@ -281,6 +286,11 @@ export const SkillDetail = ({
                 {skill.name}
               </h1>
             )}
+            {readOnly ? (
+              <span className={`text-xs ${muted}`} data-testid="skill-readonly">
+                Built-in: read only
+              </span>
+            ) : null}
           </div>
           {/* Copy to edit (the mockup's, for a built-in) isn't here: Dash
               can't copy a skill yet. */}
@@ -290,7 +300,8 @@ export const SkillDetail = ({
               variant="outline"
               ariaLabel="Delete skill"
               tooltip="Delete skill"
-              textColor={statusTokens.error.icon}
+              // dash-react ≥ the DASH-298 release: the icon in soft red.
+              danger
               onClick={() => onDelete(skill)}
             />
           ) : null}
@@ -306,9 +317,12 @@ export const SkillDetail = ({
             label="Bots can't use it yet"
             testId="skill-problems"
           >
-            <ul className="flex flex-col gap-1 text-sm list-disc pl-5">
+            <ul className="flex flex-col gap-1 text-sm">
               {problems.map((p) => (
-                <li key={p}>{p}</li>
+                <li key={p} className="flex flex-row gap-2">
+                  <span aria-hidden="true">•</span>
+                  <span>{p}</span>
+                </li>
               ))}
             </ul>
           </DetailSection>
@@ -319,13 +333,19 @@ export const SkillDetail = ({
           help="A bot sees only this line until a task needs the skill."
           testId="skill-when"
         >
-          <InputText
-            ariaLabel="When to use it"
-            value={draft.description}
-            onChange={set("description")}
-            readOnly={readOnly}
-            placeholder="When working on a Jira ticket end to end"
-          />
+          {readOnly ? (
+            // A built-in: plain text, nothing that looks editable.
+            <p className="text-sm" data-testid="skill-when-text">
+              {skill.description}
+            </p>
+          ) : (
+            <InputText
+              ariaLabel="When to use it"
+              value={draft.description}
+              onChange={set("description")}
+              placeholder="When working on a Jira ticket end to end"
+            />
+          )}
         </DetailSection>
 
         <DetailSection
@@ -333,16 +353,24 @@ export const SkillDetail = ({
           help="What a bot reads when it loads this skill."
           testId="skill-instructions"
         >
-          <TextArea
-            ariaLabel="Instructions"
-            value={draft.body}
-            onChange={set("body")}
-            readOnly={readOnly}
-            rows={8}
-            autoGrow
-            inputClassName="font-mono text-xs"
-            placeholder="The steps, in Markdown. Team values like {repoUrl} are filled in when a bot loads it."
-          />
+          {readOnly ? (
+            <pre
+              data-testid="skill-body-text"
+              className={`font-mono text-xs whitespace-pre-wrap rounded-lg border p-3 ${hairline}`}
+            >
+              {skill.body}
+            </pre>
+          ) : (
+            <TextArea
+              ariaLabel="Instructions"
+              value={draft.body}
+              onChange={set("body")}
+              rows={8}
+              autoGrow
+              inputClassName="font-mono text-xs"
+              placeholder="The steps, in Markdown. Team values like {repoUrl} are filled in when a bot loads it."
+            />
+          )}
           {skill.ignored && skill.ignored.length ? (
             <span className={`text-xs ${muted}`}>
               Ignored: {skill.ignored.join(", ")}. A skill never gives a bot
@@ -395,20 +423,23 @@ export const SkillDetail = ({
           </DetailSection>
         )}
       </div>
-      <SettingsSaveBar
-        note={SAVE_NOTE}
-        dirty={dirty}
-        saving={saving}
-        saveLabel={isNew ? "Create" : "Save"}
-        canSave={!isNew || !!toSkillName(draft.name)}
-        onSave={save}
-        onDiscard={() => {
-          discard();
-          if (isNew && onCancelNew) onCancelNew();
-        }}
-        testId="skill-save-bar"
-        statusTestId="skill-changes"
-      />
+      {/* A built-in has nothing to save: no note, no Save / Discard. */}
+      {readOnly ? null : (
+        <SettingsSaveBar
+          note={SAVE_NOTE}
+          dirty={dirty}
+          saving={saving}
+          saveLabel={isNew ? "Create" : "Save"}
+          canSave={!isNew || !!toSkillName(draft.name)}
+          onSave={save}
+          onDiscard={() => {
+            discard();
+            if (isNew && onCancelNew) onCancelNew();
+          }}
+          testId="skill-save-bar"
+          statusTestId="skill-changes"
+        />
+      )}
     </div>
   );
 };

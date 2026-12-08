@@ -150,7 +150,6 @@ export const AppPage = ({
         workspaces={workspaces}
         // Used by: a bot that has it from its team.
         onOpenBotInBotsView={onOpenBotInBotsView}
-        {...createProps}
       />
     );
   } else if (section === "providers") {
