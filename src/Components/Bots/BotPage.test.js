@@ -667,3 +667,118 @@ describe("BotPage — Run now on a team that isn't set up (DASH-119)", () => {
     await waitFor(() => expect(botsApi.run).toHaveBeenCalledWith("b2"));
   });
 });
+
+describe("BotPage — a Dash team role (DASH-297: every bot opens this window)", () => {
+  const TEAM = [
+    { id: "dt_l", name: "Dash Lead", role: "dashlead", system: "dash-team" },
+    {
+      id: "dt_p",
+      name: "Planner",
+      role: "planner",
+      system: "dash-team",
+      summary: "Plans the work",
+    },
+  ];
+  // The roles aren't in list(): the window reads listDashTeam.
+  async function renderRole(botId) {
+    mockContacts = {
+      loading: false,
+      bots: BOTS,
+      approvals: [],
+      running: [],
+      paused: new Set(),
+      budgets: {},
+      queued: {},
+      lastRuns: {},
+      approve: jest.fn(),
+      stop: jest.fn(),
+      setBotPaused: jest.fn().mockResolvedValue(undefined),
+      keepRunning: jest.fn(),
+    };
+    window.mainApi = {
+      bots: {
+        listDashTeam: jest.fn().mockResolvedValue(TEAM),
+        save: jest.fn(),
+        delete: jest.fn(),
+        run: jest.fn(),
+      },
+    };
+    render(
+      <AppContext.Provider value={{ providers: {} }}>
+        <BotPage botId={botId} workspaces={workspaces} onClose={() => {}} />
+      </AppContext.Provider>,
+    );
+    expect(screen.getByTestId("bot-page-missing")).toHaveTextContent(
+      "Loading…",
+    );
+    await screen.findByTestId("bot-page-status");
+  }
+
+  it("opens a role from the Dash team: on the Dash team, its own pages, no Delete or Run now", async () => {
+    await renderRole("dt_p");
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+      "Idle · Dash team · you talk to it through the Dash Lead",
+    );
+    expect(screen.getByText("runs of Planner")).toBeInTheDocument();
+    const modal = screen.getByTestId("settings-modal");
+    expect(within(modal).queryByText("Delete bot…")).toBeNull();
+    expect(within(modal).queryByText("Used in")).toBeNull();
+    expect(within(modal).queryByText("Commands")).toBeNull();
+    expect(within(modal).getByText("SOUL.md")).toBeInTheDocument();
+    const controls = screen.getByTestId("bot-run-controls");
+    expect(
+      within(controls).queryByRole("button", { name: "Run now" }),
+    ).toBeNull();
+    expect(
+      within(controls).getByRole("button", { name: "Pause" }),
+    ).toBeInTheDocument();
+    // A working role is talked to through the Dash Lead.
+    expect(
+      screen.queryByRole("button", { name: "Open conversation" }),
+    ).toBeNull();
+  });
+
+  it("a role's edits save from its window (DASH-297 review)", async () => {
+    await renderRole("dt_p");
+    tab("SOUL.md");
+    expect(screen.getByText("soul settings for Planner")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("make-dirty"));
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent("2");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(mockSave).toHaveBeenCalled();
+    // The form's save goes to bots.save with the role's definition.
+    await act(async () => {
+      await mockDetailProps.onSave({ id: "dt_p", soul: "Plan well." });
+    });
+    expect(window.mainApi.bots.save).toHaveBeenCalledWith({
+      id: "dt_p",
+      soul: "Plan well.",
+    });
+  });
+
+  it("the Dash Lead's Open conversation opens its conversations", async () => {
+    const opened = jest.fn();
+    window.addEventListener("dash:open-workspace", opened);
+    await renderRole("dt_l");
+    fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+    window.removeEventListener("dash:open-workspace", opened);
+    expect(opened.mock.calls[0][0].detail).toEqual({ key: "role:dashlead" });
+  });
+
+  it("a bot in neither list no longer exists", async () => {
+    await act(async () => {
+      window.mainApi = {
+        bots: { listDashTeam: jest.fn().mockResolvedValue(TEAM) },
+      };
+      mockContacts = { ...mockContacts, loading: false, bots: BOTS };
+      render(
+        <AppContext.Provider value={{ providers: {} }}>
+          <BotPage botId="nope" workspaces={workspaces} />
+        </AppContext.Provider>,
+      );
+    });
+    expect(screen.getByTestId("bot-page-missing")).toHaveTextContent(
+      "This bot no longer exists.",
+    );
+  });
+});

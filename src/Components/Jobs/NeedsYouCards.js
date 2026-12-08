@@ -865,6 +865,8 @@ export const TeamNeedsYouCards = ({
   bots = [],
   approvals: given = null,
   testId = "team-needs-you",
+  // Shown when nothing waits ("Nothing waiting on you.", DASH-297).
+  empty = null,
 }) => {
   const { jobs } = useJobs(workspaceId, {
     open: true,
@@ -880,7 +882,7 @@ export const TeamNeedsYouCards = ({
     (bots || []).map((b) => b && b.id),
     waiting.map((w) => w.step.botId),
   );
-  if (!waiting.length && !loose.length) return null;
+  if (!waiting.length && !loose.length) return empty;
   const nameOf = (id) =>
     ((bots || []).find((b) => b && String(b.id) === String(id)) || {}).name;
   return (

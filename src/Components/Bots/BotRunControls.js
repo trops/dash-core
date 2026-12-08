@@ -102,8 +102,9 @@ export function useBotRun(bot, c, onChanged = null) {
     isRunning,
     isPaused,
     isOver,
-    // The lead is talked to, not run (lead-workspace release 6b).
-    canRun: !!bot && !isLead,
+    // The lead is talked to, not run (lead-workspace release 6b); Dash
+    // hands a Dash team role its work (DASH-297).
+    canRun: !!bot && !isLead && bot.system !== "dash-team",
     canPause: !!bot && !isLead && !!(c && c.setBotPaused),
     canStop: isRunning && !!(c && c.stop),
     runNow,

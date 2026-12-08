@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Button3, SelectInput, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { DetailSection } from "../AppPages/ManageLayout";
 
 /**
  * TeamSkills — "Skills" on a team's page (DASH-275): the team's skills,
@@ -25,7 +26,11 @@ export function teamSkillNames(skills, workspaceId) {
     .map((s) => s.name);
 }
 
-export const TeamSkills = ({ workspaceId }) => {
+/**
+ * @param {boolean} [flat]  "Team skills", a flat section of Settings › Bots'
+ *   Team settings (DASH-297): no box around it
+ */
+export const TeamSkills = ({ workspaceId, flat = false }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
   const [skills, setSkills] = useState(null);
@@ -78,6 +83,70 @@ export const TeamSkills = ({ workspaceId }) => {
     }
   };
 
+  const body = (
+    <>
+      {names.map((n) => (
+        <div
+          key={n}
+          className={`flex flex-row items-start gap-3 rounded-lg border px-3 py-2 ${hairline}`}
+          data-testid="team-skill-row"
+        >
+          <span className="flex-1 min-w-0 flex flex-col">
+            <span className="text-sm font-medium">{n}</span>
+            <span className={`text-xs ${muted}`}>{describe(n)}</span>
+          </span>
+          <Button3
+            title="Remove"
+            size="sm"
+            disabled={busy}
+            onClick={() => set(names.filter((x) => x !== n))}
+          />
+        </div>
+      ))}
+      {!names.length ? (
+        <span className={`text-sm ${muted}`}>No team skills yet.</span>
+      ) : null}
+      {addable.length ? (
+        <div className="flex flex-row items-end gap-2">
+          <div className="flex-1">
+            <SelectInput
+              label="Add a skill"
+              value={pick}
+              onChange={setPick}
+              options={[
+                { value: "", label: "Choose a skill…" },
+                ...addable.map((s) => ({ value: s.name, label: s.name })),
+              ]}
+            />
+          </div>
+          <Button3
+            title="Add"
+            size="sm"
+            disabled={!pick || busy}
+            onClick={() => set([...names, pick])}
+          />
+        </div>
+      ) : null}
+      {error ? (
+        <span className={`text-xs ${status.error.text}`}>{error}</span>
+      ) : null}
+    </>
+  );
+  const help =
+    "Every bot on this team can load these while it works here. Its lead doesn't get them.";
+
+  if (flat) {
+    return (
+      <DetailSection
+        title="Team skills"
+        help={help}
+        label="Skills"
+        testId="team-skills"
+      >
+        <div className="flex flex-col gap-2">{body}</div>
+      </DetailSection>
+    );
+  }
   return (
     <section
       aria-label="Skills"
@@ -86,55 +155,8 @@ export const TeamSkills = ({ workspaceId }) => {
     >
       <span className="text-sm font-semibold">Skills</span>
       <div className={`flex flex-col gap-2 rounded-xl border p-4 ${hairline}`}>
-        <span className={`text-xs ${muted}`}>
-          Every bot on this team can load these while it works here. Its lead
-          doesn&apos;t get them.
-        </span>
-        {names.map((n) => (
-          <div
-            key={n}
-            className={`flex flex-row items-start gap-3 rounded-lg border px-3 py-2 ${hairline}`}
-            data-testid="team-skill-row"
-          >
-            <span className="flex-1 min-w-0 flex flex-col">
-              <span className="text-sm font-medium">{n}</span>
-              <span className={`text-xs ${muted}`}>{describe(n)}</span>
-            </span>
-            <Button3
-              title="Remove"
-              size="sm"
-              disabled={busy}
-              onClick={() => set(names.filter((x) => x !== n))}
-            />
-          </div>
-        ))}
-        {!names.length ? (
-          <span className={`text-sm ${muted}`}>No team skills yet.</span>
-        ) : null}
-        {addable.length ? (
-          <div className="flex flex-row items-end gap-2">
-            <div className="flex-1">
-              <SelectInput
-                label="Add a skill"
-                value={pick}
-                onChange={setPick}
-                options={[
-                  { value: "", label: "Choose a skill…" },
-                  ...addable.map((s) => ({ value: s.name, label: s.name })),
-                ]}
-              />
-            </div>
-            <Button3
-              title="Add"
-              size="sm"
-              disabled={!pick || busy}
-              onClick={() => set([...names, pick])}
-            />
-          </div>
-        ) : null}
-        {error ? (
-          <span className={`text-xs ${status.error.text}`}>{error}</span>
-        ) : null}
+        <span className={`text-xs ${muted}`}>{help}</span>
+        {body}
       </div>
     </section>
   );

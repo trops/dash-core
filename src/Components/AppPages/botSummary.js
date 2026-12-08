@@ -48,6 +48,17 @@ export function avatarFamily(bot) {
   return avatarColor(bot).replace(/^bg-/, "").replace(/-\d+$/, "");
 }
 
+/** "Triage" → "Tr"; "Code Factory Lead" → "CF": a bot's avatar letters. */
+export const initialsOf = (name) => {
+  const words = String(name || "?")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0] || "?";
+  return w.charAt(0).toUpperCase() + w.charAt(1).toLowerCase();
+};
+
 /** Each bot's newest run, from `listRecentRuns` (newest first). */
 export function lastRunsByBot(recent) {
   const out = {};

@@ -18,7 +18,7 @@ import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { AuditLogView } from "../AppPages/AuditLogView";
-import { approvalText, avatarFamily } from "../AppPages/botSummary";
+import { approvalText, avatarFamily, initialsOf } from "../AppPages/botSummary";
 import { ApprovalPreview } from "./ApprovalPreview";
 import { BotRunHistory } from "./BotRunHistory";
 import { BotSpending } from "./BotSpending";
@@ -85,17 +85,44 @@ const EMPTY = [];
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
 const GUTTER = { scrollbarGutter: "stable" };
-/** "Triage" → "Tr"; "Code Factory Lead" → "CF". */
-export const initialsOf = (name) => {
-  const words = String(name || "?")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
-  const w = words[0] || "?";
-  return w.charAt(0).toUpperCase() + w.charAt(1).toLowerCase();
-};
+// Its initials, for its avatar (botSummary; exported here as before).
+export { initialsOf };
 const NO_STATUS = { changes: 0, canSave: false, saving: false, error: null };
+
+/**
+ * A Dash team role that isn't in `list()` (it's the app's, listDashTeam):
+ * read when the window is for one (DASH-297: every bot on Settings › Bots,
+ * the Dash team's included, opens this window). Again when the bots change.
+ */
+function useDashTeamBot(botId, look, version) {
+  // { id, bot }: what the last lookup for `id` found (bot null: none).
+  const [found, setFound] = useState(null);
+  const b = typeof window !== "undefined" && window.mainApi?.bots;
+  const can = !!(look && b && b.listDashTeam);
+  useEffect(() => {
+    let alive = true;
+    if (!can) return undefined;
+    Promise.resolve(b.listDashTeam())
+      .then((team) => {
+        if (!alive) return;
+        const bot = (Array.isArray(team) ? team : []).find(
+          (x) => x && x.id === botId,
+        );
+        setFound({ id: botId, bot: bot || null });
+      })
+      .catch(() => alive && setFound({ id: botId, bot: null }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [botId, can, version]);
+  const mine = found && found.id === botId ? found : null;
+  return {
+    bot: can && mine ? mine.bot : null,
+    // Still asking: not "no longer exists" yet.
+    pending: can && !mine,
+  };
+}
 
 export const BotPage = ({
   botId,
@@ -121,7 +148,12 @@ export const BotPage = ({
   const appContext = useContext(AppContext) || {};
   const c = useBotContacts();
   const bots = c.bots || EMPTY;
-  const bot = bots.find((b) => b.id === botId) || null;
+  const listed = bots.find((b) => b.id === botId) || null;
+  const teamRole = useDashTeamBot(botId, !listed && !c.loading, bots);
+  const bot = listed || teamRole.bot;
+  const loading = c.loading || (!bot && teamRole.pending);
+  // A Dash team role: Dash hands it work, and it can't be deleted.
+  const isTeamRole = !!bot && bot.system === "dash-team";
   const ws =
     !bot || bot.workspaceId === null || bot.workspaceId === undefined
       ? null
@@ -160,7 +192,7 @@ export const BotPage = ({
   const keys = pageKeys(ctx);
   const shown = keys.includes(page) ? page : "activity";
   // Deleted elsewhere mid-edit: its unsaved edits went with it.
-  const gone = !bot && !c.loading;
+  const gone = !bot && !loading;
   useEffect(() => {
     if (gone && dirty) setForm(NO_STATUS);
   }, [gone, dirty]);
@@ -169,7 +201,7 @@ export const BotPage = ({
     return (
       <SettingsModal inline>
         <SettingsModal.Title
-          title={c.loading ? "Loading…" : "This bot no longer exists."}
+          title={loading ? "Loading…" : "This bot no longer exists."}
           onClose={onClose}
           closable={!!onClose}
         />
@@ -177,7 +209,7 @@ export const BotPage = ({
           className={`p-6 text-sm ${t.muted}`}
           data-testid="bot-page-missing"
         >
-          {c.loading ? "Loading…" : "This bot no longer exists."}
+          {loading ? "Loading…" : "This bot no longer exists."}
         </div>
       </SettingsModal>
     );
@@ -215,17 +247,22 @@ export const BotPage = ({
             String(b.workspaceId) === String(bot.workspaceId),
         ) || null
       : null;
-  const talkLine = isLead
-    ? "you talk to it in its conversation"
-    : !hasDashboard
-      ? "you talk to it directly"
-      : teamLead
-        ? `you talk to it through ${teamLead.name}`
-        : "its dashboard has no lead yet";
+  const isDashLead = isTeamRole && bot.role === "dashlead";
+  const talkLine = isTeamRole
+    ? isDashLead
+      ? "you talk to it in its conversation"
+      : "you talk to it through the Dash Lead"
+    : isLead
+      ? "you talk to it in its conversation"
+      : !hasDashboard
+        ? "you talk to it directly"
+        : teamLead
+          ? `you talk to it through ${teamLead.name}`
+          : "its dashboard has no lead yet";
   const statusLine = [
     isLead ? "Lead" : null,
     status,
-    ws ? ws.name : "No dashboard",
+    isTeamRole ? "Dash team" : ws ? ws.name : "No dashboard",
     talkLine,
     bot.installedFrom
       ? `From ${bot.installedFrom.package} v${bot.installedFrom.version}`
@@ -245,7 +282,12 @@ export const BotPage = ({
   function openWorkspace() {
     window.dispatchEvent(
       new CustomEvent("dash:open-workspace", {
-        detail: { key: `${isLead ? "lead" : "bot"}:${bot.id}` },
+        // The Dash Lead's conversations (lead-workspace release 6b).
+        detail: {
+          key: isDashLead
+            ? "role:dashlead"
+            : `${isLead ? "lead" : "bot"}:${bot.id}`,
+        },
       }),
     );
   }
@@ -375,8 +417,9 @@ export const BotPage = ({
                   on (DASH-182). */}
               <BotRunButtons run={run} icons />
               {/* A lead, or a bot on no dashboard, is talked to in the
-                  lead workspace (lead-workspace release 2). */}
-              {isLead || !hasDashboard ? (
+                  lead workspace (lead-workspace release 2); of the Dash
+                  team, only the Dash Lead. */}
+              {(isTeamRole ? isDashLead : isLead || !hasDashboard) ? (
                 <ButtonIcon3
                   icon="comments"
                   variant="outline"
@@ -425,11 +468,14 @@ export const BotPage = ({
               </span>
             ) : null}
           </Sidebar.Content>
-          <Sidebar.Footer border={false} className="px-3 pb-3">
-            <Sidebar.Item danger onClick={() => setConfirmDelete(true)}>
-              Delete bot…
-            </Sidebar.Item>
-          </Sidebar.Footer>
+          {/* The Dash team's roles can't be deleted (pause one instead). */}
+          {isTeamRole ? null : (
+            <Sidebar.Footer border={false} className="px-3 pb-3">
+              <Sidebar.Item danger onClick={() => setConfirmDelete(true)}>
+                Delete bot…
+              </Sidebar.Item>
+            </Sidebar.Footer>
+          )}
         </Sidebar>
         {/* The page scrolls here, its gutter kept so nothing shifts when
             a page gets long; the Log scrolls itself (no scroll inside a

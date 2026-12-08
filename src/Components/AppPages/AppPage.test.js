@@ -51,6 +51,9 @@ const renderMock = (name, props) => (
         bot in bots view
       </button>
     ) : null}
+    {props.onNewBot ? (
+      <button onClick={props.onNewBot}>+ New bot</button>
+    ) : null}
     {props.onOpenPrivacySettings ? (
       <button onClick={props.onOpenPrivacySettings}>privacy</button>
     ) : null}
@@ -87,19 +90,28 @@ import { ThemeContext } from "@trops/dash-react";
 
 describe("AppPage", () => {
   it("shows the page header and its section", () => {
-    render(<AppPage pageKey="bots" />);
+    render(<AppPage pageKey="widgets" />);
     expect(screen.getByText("Manage")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Bots" })).toBeInTheDocument();
     expect(
-      screen.getByText(
+      screen.getByRole("heading", { name: "Widgets" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("section-widgets")).toBeInTheDocument();
+  });
+
+  it("Bots has its own heading row: no Manage band or description (DASH-297)", () => {
+    render(<AppPage pageKey="bots" />);
+    expect(screen.getByTestId("section-bots")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).toBeNull();
+    expect(
+      screen.queryByText(
         "Your teams and their bots. Open a team to see its lead and bots.",
       ),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("section-bots")).toBeInTheDocument();
+    ).toBeNull();
+    expect(screen.queryByText("New Bot")).toBeNull();
   });
 
   it.each([
-    ["bots", "New Bot", "bot"],
+    ["bots", "+ New bot", "bot"],
     ["widgets", "New Widget", "widget"],
     ["dashboards", "New Dashboard", "dashboard"],
   ])(

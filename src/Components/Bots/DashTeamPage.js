@@ -39,7 +39,13 @@ const TABS = [
   { value: "settings", label: "Settings" },
 ];
 
-const ROLE_ORDER = ["dashlead", "planner", "scout", "builder", "checker"];
+export const ROLE_ORDER = [
+  "dashlead",
+  "planner",
+  "scout",
+  "builder",
+  "checker",
+];
 
 const EMPTY = [];
 

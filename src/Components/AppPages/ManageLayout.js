@@ -32,6 +32,17 @@ import { placeMenu, visibleBounds } from "./menuPlacement";
  *                                  (the Dashboards page's folders)
  * @param {string}    asideLabel    the aside's accessible name
  * @param {node}      children      modals
+ *
+ * `layout="columns"` (DASH-297, the Settings › Bots mockup): a narrow list
+ * column — its heading row (`heading`, `headingAction`), then `toolbar`
+ * (search, filters), the list and `listFooter` — beside a flat detail with
+ * no box around it (`detailLabel` names it). The page's own heading
+ * replaces the Manage band. The other pages keep the default.
+ *
+ * @param {"panes"|"columns"} layout
+ * @param {node}      heading        the list column's title ("Bots")
+ * @param {node}      headingAction  beside it ("+ New bot")
+ * @param {string}    detailLabel    the detail's accessible name
  */
 export const ManageLayout = ({
   testId,
@@ -47,8 +58,68 @@ export const ManageLayout = ({
   detailFit = false,
   empty = null,
   children = null,
+  layout = "panes",
+  heading = null,
+  headingAction = null,
+  detailLabel,
 }) => {
   const { strong, hairline } = useConfigTokens();
+  if (layout === "columns") {
+    return (
+      <div
+        data-testid={testId}
+        className={`flex flex-row flex-1 min-h-0 min-w-0 ${strong}`}
+      >
+        {empty ? (
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
+            {empty}
+          </div>
+        ) : (
+          <>
+            <section
+              aria-label={typeof heading === "string" ? heading : listLabel}
+              data-testid={testId ? `${testId}-list-pane` : undefined}
+              className={`w-80 flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
+            >
+              <div className="flex-shrink-0 flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2.5">
+                <div className="flex flex-row items-center justify-between gap-2 min-w-0">
+                  <h2 className="text-lg font-semibold truncate">{heading}</h2>
+                  {headingAction}
+                </div>
+                {toolbar}
+              </div>
+              <div
+                role="list"
+                aria-label={listLabel}
+                className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 px-2 pb-2"
+              >
+                {list}
+              </div>
+              {listFooter ? (
+                <div
+                  className={`flex-shrink-0 border-t px-4 py-2.5 ${hairline}`}
+                >
+                  {listFooter}
+                </div>
+              ) : null}
+            </section>
+            <section
+              aria-label={detailLabel}
+              data-testid={detailTestId}
+              className={`flex-1 min-w-0 min-h-0 ${
+                detailFlush
+                  ? "flex flex-col overflow-hidden"
+                  : "overflow-y-auto px-7 pt-5 pb-2"
+              }`}
+            >
+              {detail}
+            </section>
+          </>
+        )}
+        {children}
+      </div>
+    );
+  }
   return (
     // The page's base text colour (plain names inherit it); muted text
     // keeps its own token.
@@ -110,6 +181,39 @@ export const ManageLayout = ({
       )}
       {children}
     </div>
+  );
+};
+
+/**
+ * DetailSection — one flat section of a `columns` detail (DASH-297): a thin
+ * line above it, its heading (with an optional action on the right), an
+ * optional muted line, then its content. No box around it, so nothing in
+ * it is a card in a card.
+ */
+export const DetailSection = ({
+  title,
+  help = null,
+  action = null,
+  testId,
+  label,
+  children,
+}) => {
+  const { muted, hairline } = useConfigTokens();
+  return (
+    <section
+      aria-label={label || (typeof title === "string" ? title : undefined)}
+      data-testid={testId}
+      className={`flex flex-col gap-3 py-4 border-t min-w-0 ${hairline}`}
+    >
+      <div className="flex flex-col gap-0.5">
+        <div className="flex flex-row items-center justify-between gap-3 min-w-0">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {action}
+        </div>
+        {help ? <span className={`text-xs ${muted}`}>{help}</span> : null}
+      </div>
+      {children}
+    </section>
   );
 };
 
