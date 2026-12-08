@@ -3,30 +3,13 @@
  *
  * McpServerSection — a failed start (port in use) keeps its error on
  * screen through the status poll, and a port typed while the server is
- * stopped is the one the next start uses (QA 2026-10-22).
+ * stopped is the one the next start uses (QA 2026-10-22). Flat sections
+ * with Start / Stop and Copy as row buttons (DASH-305).
  */
 
 import React from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
-
-jest.mock("@trops/dash-react", () => ({
-  Switch: ({ checked, onChange }) => (
-    <button data-testid="toggle" onClick={() => onChange(!checked)}>
-      {checked ? "on" : "off"}
-    </button>
-  ),
-  SubHeading3: ({ title }) => <h3>{title}</h3>,
-  Button: ({ title, onClick }) => <button onClick={onClick}>{title}</button>,
-  DataList: Object.assign(({ children }) => <dl>{children}</dl>, {
-    Item: ({ label, value }) => (
-      <div>
-        {label}: {value}
-      </div>
-    ),
-  }),
-  FontAwesomeIcon: () => null,
-}));
 
 // The task passphrase has its own tests (TaskPassphraseSection.test.js).
 jest.mock("./TaskPassphraseSection", () => ({
@@ -83,7 +66,7 @@ describe("McpServerSection", () => {
     await renderSection();
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId("toggle"));
+      fireEvent.click(screen.getByRole("button", { name: "Start server" }));
     });
     expect(screen.getByText("Port 3141 is already in use")).toBeInTheDocument();
 
@@ -100,14 +83,48 @@ describe("McpServerSection", () => {
     installApi(startServer);
     await renderSection();
 
-    const input = screen.getByDisplayValue("3141");
+    const input = screen.getByRole("textbox", { name: "Port" });
     fireEvent.change(input, { target: { value: "3150" } });
     fireEvent.blur(input);
     expect(screen.getByDisplayValue("3150")).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId("toggle"));
+      fireEvent.click(screen.getByRole("button", { name: "Start server" }));
     });
     expect(startServer).toHaveBeenCalledWith(3150);
+  });
+
+  it("shows the page's sections, the status and the token's Copy", async () => {
+    const startServer = jest.fn();
+    installApi(startServer);
+    await renderSection();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "MCP Server" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Server" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Authentication" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+    expect(await screen.findByText("tok")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeEnabled();
+  });
+
+  it("a running server: Stop server, its info and Connect Claude", async () => {
+    installApi(jest.fn());
+    window.mainApi.mcpDashServer.getStatus.mockResolvedValue({
+      ...stopped,
+      running: true,
+      enabled: true,
+      connectionCount: 2,
+    });
+    await renderSection();
+    expect(await screen.findByText("Running")).toBeInTheDocument();
+    expect(screen.getByText("Connections")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop server" }));
+    expect(window.mainApi.mcpDashServer.stopServer).toHaveBeenCalled();
+    expect(
+      await screen.findByRole("region", { name: "Connect Claude" }),
+    ).toBeInTheDocument();
   });
 });

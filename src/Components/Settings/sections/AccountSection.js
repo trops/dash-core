@@ -1,49 +1,60 @@
 import React, { useState, useEffect } from "react";
 import {
-  SubHeading3,
   Button,
-  FontAwesomeIcon,
-  DataList,
+  Button2,
+  Button3,
+  ConfirmationModal,
+  InputText,
+  SelectInput,
+  StatusBadge,
+  useStatusTokens,
 } from "@trops/dash-react";
+import { useConfigTokens } from "../../Dashboard/ConfigListRow";
+import {
+  AppSettingsPage,
+  SettingRow,
+  SettingsSection,
+  useDraftPart,
+} from "../AppSettingsPage";
 
 // "Check for updates" lives in the sidebar account popover
-// (DashSidebar's FooterPopover) — keeping it next to Settings /
-// Light Mode / Do Not Disturb / Sign In keeps the global-action
-// surface in one place. Removed the dedicated bottom-of-section
-// entry that used to live here.
+// (DashSidebar's FooterPopover), next to Settings / Light Mode / Do Not
+// Disturb / Sign In.
 
+/**
+ * Settings › Account (DASH-305): the registry account as flat sections —
+ * Profile (display name, Sign Out) and Published packages (each a row with
+ * Edit; the one being edited opens under it). The display name and a
+ * package's details wait for the page's Save.
+ */
 export const AccountSection = ({
   authStatus,
   authProfile,
   onSignIn,
   onSignOut,
   onProfileUpdated,
-}) => {
-  if (authStatus !== "authenticated" || !authProfile) {
-    return <UnauthenticatedView onSignIn={onSignIn} />;
-  }
-
-  return (
-    <AuthenticatedView
-      profile={authProfile}
-      onSignOut={onSignOut}
-      onProfileUpdated={onProfileUpdated}
-    />
-  );
-};
-
-const UnauthenticatedView = ({ onSignIn }) => (
-  <div className="flex flex-col items-center justify-center py-16 space-y-4">
-    <FontAwesomeIcon icon="circle-user" className="h-12 w-12 opacity-30" />
-    <div className="text-center space-y-1">
-      <p className="text-sm font-medium">Not signed in</p>
-      <p className="text-xs opacity-50">
-        Sign in to manage your profile and published packages
-      </p>
-    </div>
-    <Button title="Sign In" onClick={onSignIn} />
-  </div>
+}) => (
+  <AppSettingsPage title="Account" testId="account-page" drafts>
+    {authStatus !== "authenticated" || !authProfile ? (
+      <SettingsSection title="Registry account">
+        <SettingRow
+          label="Not signed in"
+          description="Sign in to manage your profile and published packages."
+        >
+          <Button title="Sign In" onClick={onSignIn} />
+        </SettingRow>
+      </SettingsSection>
+    ) : (
+      <AuthenticatedView
+        profile={authProfile}
+        onSignOut={onSignOut}
+        onProfileUpdated={onProfileUpdated}
+      />
+    )}
+  </AppSettingsPage>
 );
+
+const pkgKey = (pkg) => `${pkg.scope}/${pkg.name}`;
 
 const AuthenticatedView = ({ profile, onSignOut, onProfileUpdated }) => {
   const [packages, setPackages] = useState([]);
@@ -54,9 +65,7 @@ const AuthenticatedView = ({ profile, onSignOut, onProfileUpdated }) => {
     async function loadPackages() {
       try {
         const result = await window.mainApi?.registryAuth?.getPackages();
-        if (!cancelled && result?.packages) {
-          setPackages(result.packages);
-        }
+        if (!cancelled && result?.packages) setPackages(result.packages);
       } catch {
         // ignore
       } finally {
@@ -70,41 +79,49 @@ const AuthenticatedView = ({ profile, onSignOut, onProfileUpdated }) => {
   }, []);
 
   return (
-    <div className="flex flex-col space-y-6">
-      <ProfileCard
+    <>
+      <ProfileSection
         profile={profile}
         onSignOut={onSignOut}
         onProfileUpdated={onProfileUpdated}
       />
-      <PackagesList
+      <PackagesSection
         packages={packages}
         loading={loadingPackages}
-        onPackageUpdated={(updatedPkg) => {
+        onPackageUpdated={(updated) =>
           setPackages((prev) =>
             prev.map((p) =>
-              p.name === updatedPkg.name && p.scope === updatedPkg.scope
-                ? { ...p, ...updatedPkg }
-                : p,
+              pkgKey(p) === pkgKey(updated) ? { ...p, ...updated } : p,
             ),
-          );
-        }}
-        onPackageDeleted={(deletedPkg) => {
+          )
+        }
+        onPackageDeleted={(deleted) =>
           setPackages((prev) =>
-            prev.filter(
-              (p) =>
-                !(p.name === deletedPkg.name && p.scope === deletedPkg.scope),
-            ),
-          );
-        }}
+            prev.filter((p) => pkgKey(p) !== pkgKey(deleted)),
+          )
+        }
       />
-    </div>
+    </>
   );
 };
 
-const ProfileCard = ({ profile, onSignOut, onProfileUpdated }) => {
-  const [editing, setEditing] = useState(false);
-  const [displayName, setDisplayName] = useState(profile.displayName || "");
-  const [saving, setSaving] = useState(false);
+const ProfileSection = ({ profile, onSignOut, onProfileUpdated }) => {
+  const { muted, selectedBg } = useConfigTokens();
+  const savedName = profile.displayName || "";
+  const [displayName, setDisplayName] = useState(savedName);
+  useEffect(() => setDisplayName(savedName), [savedName]);
+
+  useDraftPart("account-profile", {
+    dirty: displayName.trim() !== savedName && displayName.trim() !== "",
+    discard: () => setDisplayName(savedName),
+    save: async () => {
+      const result = await window.mainApi?.registryAuth?.updateProfile({
+        displayName: displayName.trim(),
+      });
+      if (!result) throw new Error("Your display name didn't save.");
+      onProfileUpdated?.();
+    },
+  });
 
   const initial = (profile.displayName || profile.username || "?")
     .charAt(0)
@@ -116,168 +133,129 @@ const ProfileCard = ({ profile, onSignOut, onProfileUpdated }) => {
       })
     : null;
 
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const result = await window.mainApi?.registryAuth?.updateProfile({
-        displayName,
-      });
-      if (result) {
-        setEditing(false);
-        onProfileUpdated?.();
-      }
-    } catch {
-      // ignore
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
-    <div className="flex flex-col space-y-3">
-      <SubHeading3 title="Profile" padding={false} />
-      <div className="flex items-start gap-4">
-        <div className="flex-shrink-0 w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-lg font-bold opacity-70">
+    <SettingsSection title="Profile" testId="account-profile">
+      <div className="flex flex-row items-center gap-3">
+        <div
+          aria-hidden="true"
+          className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-base font-semibold ${selectedBg}`}
+        >
           {initial}
         </div>
-        <div className="flex-1 min-w-0 space-y-1">
-          {editing ? (
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded px-2 py-1 text-sm flex-1 min-w-0 focus:outline-none focus:border-white/30"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSave();
-                  if (e.key === "Escape") setEditing(false);
-                }}
-              />
-              <Button
-                title={saving ? "Saving..." : "Save"}
-                onClick={handleSave}
-                disabled={saving}
-              />
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                className="text-xs opacity-50 hover:opacity-80 cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">
-                {profile.displayName || profile.username}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setDisplayName(profile.displayName || "");
-                  setEditing(true);
-                }}
-                className="opacity-40 hover:opacity-80 cursor-pointer"
-              >
-                <FontAwesomeIcon icon="pen" className="h-2.5 w-2.5" />
-              </button>
-            </div>
-          )}
-          <span className="text-xs opacity-50">@{profile.username}</span>
-          {memberSince && (
-            <span className="text-xs opacity-40 block">
-              Member since {memberSince}
-            </span>
-          )}
+        <div className="flex flex-col min-w-0">
+          <span className="text-sm font-medium">
+            {profile.displayName || profile.username}
+          </span>
+          <span className={`text-sm ${muted}`}>
+            @{profile.username}
+            {memberSince ? ` · Member since ${memberSince}` : ""}
+          </span>
         </div>
       </div>
-      <div className="pt-2">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="text-xs opacity-50 hover:opacity-80 cursor-pointer"
-        >
-          Sign Out
-        </button>
+      <div className="max-w-sm">
+        <InputText
+          label="Display name"
+          ariaLabel="Display name"
+          value={displayName}
+          onChange={setDisplayName}
+        />
       </div>
-    </div>
+      <div className="flex flex-col">
+        <SettingRow
+          label="Sign out"
+          description="Signs this computer out of your registry account."
+        >
+          <Button2 title="Sign Out" onClick={onSignOut} />
+        </SettingRow>
+      </div>
+    </SettingsSection>
   );
 };
 
-const PackagesList = ({
+const PackagesSection = ({
   packages,
   loading,
   onPackageUpdated,
   onPackageDeleted,
 }) => {
-  const [editingPkg, setEditingPkg] = useState(null);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col space-y-3">
-        <SubHeading3 title="Published Packages" padding={false} />
-        <span className="text-xs opacity-50">Loading...</span>
-      </div>
-    );
-  }
-
+  const { muted } = useConfigTokens();
+  const [editingKey, setEditingKey] = useState(null);
+  const [editDirty, setEditDirty] = useState(false);
   return (
-    <div className="flex flex-col space-y-3">
-      <SubHeading3 title="Published Packages" padding={false} />
-      {packages.length === 0 ? (
-        <span className="text-xs opacity-50">No published packages yet</span>
+    <SettingsSection title="Published packages" testId="account-packages">
+      {loading ? (
+        <span className={`text-sm ${muted}`}>Loading…</span>
+      ) : packages.length === 0 ? (
+        <span className={`text-sm ${muted}`}>No published packages yet.</span>
       ) : (
-        <div className="flex flex-col space-y-2">
+        <div className="flex flex-col">
           {packages.map((pkg) => (
             <PackageItem
-              key={`${pkg.scope}/${pkg.name}`}
+              key={pkgKey(pkg)}
               pkg={pkg}
-              isEditing={editingPkg === `${pkg.scope}/${pkg.name}`}
-              onEdit={() => setEditingPkg(`${pkg.scope}/${pkg.name}`)}
-              onCancel={() => setEditingPkg(null)}
-              onSaved={(updated) => {
-                setEditingPkg(null);
-                onPackageUpdated(updated);
+              isEditing={editingKey === pkgKey(pkg)}
+              // Another package's unsaved edits: Save or Discard first.
+              canEdit={!editDirty}
+              onEdit={() => setEditingKey(pkgKey(pkg))}
+              onClose={() => {
+                setEditingKey(null);
+                setEditDirty(false);
               }}
+              onDirtyChange={setEditDirty}
+              onSaved={(updated) => onPackageUpdated(updated)}
               onDeleted={() => {
-                setEditingPkg(null);
+                setEditingKey(null);
+                setEditDirty(false);
                 onPackageDeleted(pkg);
               }}
             />
           ))}
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 };
+
+const formOf = (pkg) => ({
+  displayName: pkg.displayName || "",
+  description: pkg.description || "",
+  category: pkg.category || "",
+  tags: (pkg.tags || []).join(", "),
+  visibility: pkg.visibility || "public",
+});
 
 const PackageItem = ({
   pkg,
   isEditing,
+  canEdit,
   onEdit,
-  onCancel,
+  onClose,
+  onDirtyChange,
   onSaved,
   onDeleted,
 }) => {
-  const [form, setForm] = useState({
-    displayName: pkg.displayName || "",
-    description: pkg.description || "",
-    category: pkg.category || "",
-    tags: (pkg.tags || []).join(", "),
-    visibility: pkg.visibility || "public",
-  });
-  const [saving, setSaving] = useState(false);
+  const { muted, hairline } = useConfigTokens();
+  const statusTokens = useStatusTokens();
+  const [form, setForm] = useState(() => formOf(pkg));
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  // Last delete-attempt error. Rendered inline next to the delete
-  // button so a failed attempt surfaces its cause (auth expired, 404,
-  // server 500, network) instead of silently resetting.
+  // Last delete-attempt error, shown by the package so a failed attempt
+  // says why (auth expired, 404, server 500, network).
   const [deleteError, setDeleteError] = useState(null);
+  const saved = formOf(pkg);
+  const dirty =
+    isEditing && Object.keys(saved).some((k) => form[k] !== saved[k]);
+  useEffect(() => {
+    if (isEditing) onDirtyChange(dirty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, isEditing]);
 
-  async function handleSave() {
-    setSaving(true);
-    try {
+  useDraftPart(`account-package-${pkgKey(pkg)}`, {
+    dirty,
+    discard: () => {
+      setForm(formOf(pkg));
+      onClose();
+    },
+    save: async () => {
       const updates = {
         displayName: form.displayName,
         description: form.description,
@@ -293,18 +271,14 @@ const PackageItem = ({
         pkg.name,
         updates,
       );
-      if (result) {
-        onSaved({ ...pkg, ...updates });
-      }
-    } catch {
-      // ignore
-    } finally {
-      setSaving(false);
-    }
-  }
+      if (!result) throw new Error(`${pkg.name} didn't save.`);
+      onSaved({ ...pkg, ...updates });
+      onClose();
+    },
+  });
 
   async function handleDelete() {
-    setDeleting(true);
+    setConfirmingDelete(false);
     setDeleteError(null);
     try {
       const result = await window.mainApi?.registryAuth?.deletePackage(
@@ -315,9 +289,7 @@ const PackageItem = ({
         onDeleted?.();
         return;
       }
-      // New error-surface format: `{ success, error, status }`. Show
-      // the server-reported reason so the user (or the next bug
-      // reporter) knows exactly why the delete failed.
+      // `{ success, error, status }`: the server's reason.
       setDeleteError(
         result?.error ||
           (result?.status
@@ -326,187 +298,146 @@ const PackageItem = ({
       );
     } catch (err) {
       setDeleteError(`Unexpected error: ${err?.message || String(err)}`);
-    } finally {
-      setDeleting(false);
-      setConfirmingDelete(false);
     }
   }
 
-  const updatedAt = pkg.updatedAt
-    ? new Date(pkg.updatedAt).toLocaleDateString()
-    : null;
-
-  if (isEditing) {
-    return (
-      <div className="bg-white/5 rounded-lg p-3 space-y-3">
-        <div className="space-y-2">
-          <EditField
-            label="Display Name"
-            value={form.displayName}
-            onChange={(v) => setForm({ ...form, displayName: v })}
-          />
-          <EditField
-            label="Description"
-            value={form.description}
-            onChange={(v) => setForm({ ...form, description: v })}
-          />
-          <EditField
-            label="Category"
-            value={form.category}
-            onChange={(v) => setForm({ ...form, category: v })}
-          />
-          <EditField
-            label="Tags (comma-separated)"
-            value={form.tags}
-            onChange={(v) => setForm({ ...form, tags: v })}
-          />
-          <div className="flex flex-col space-y-1">
-            <span className="text-xs opacity-50">Visibility</span>
-            <select
-              value={form.visibility}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  visibility: e.target.value,
-                })
-              }
-              className="bg-white/5 border border-white/10 rounded px-2 py-1 text-sm focus:outline-none focus:border-white/30"
-            >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
-            </select>
-          </div>
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {confirmingDelete ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="text-xs text-red-400 hover:text-red-300 cursor-pointer font-medium"
-                >
-                  {deleting ? "Deleting..." : "Confirm Delete"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmingDelete(false);
-                    setDeleteError(null);
-                  }}
-                  className="text-xs opacity-50 hover:opacity-80 cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmingDelete(true);
-                  setDeleteError(null);
-                }}
-                className="text-xs text-red-400/70 hover:text-red-400 cursor-pointer"
-              >
-                Delete
-              </button>
-            )}
-            {deleteError && (
-              <span
-                className="text-[11px] text-red-400 max-w-sm truncate"
-                title={deleteError}
-              >
-                {deleteError}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="text-xs opacity-50 hover:opacity-80 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <Button
-              title={saving ? "Saving..." : "Save"}
-              onClick={handleSave}
-              disabled={saving}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const isPrivate = pkg.visibility === "private";
-
-  function openAccessPage(e) {
-    e.stopPropagation();
-    // Registry web URL. If we ever move off Amplify Hosting's default
-    // domain this centralizes nicely into a config, but hardcoded is
-    // consistent with how other files in the app already reference it.
+  function openAccessPage() {
+    // The registry's web page for the package's access.
     const url = `https://main.d919rwhuzp7rj.amplifyapp.com/package/${encodeURIComponent(
       pkg.scope,
     )}/${encodeURIComponent(pkg.name)}/access`;
     window.mainApi?.shell?.openExternal(url);
   }
 
+  const isPrivate = pkg.visibility === "private";
+  const updatedAt = pkg.updatedAt
+    ? new Date(pkg.updatedAt).toLocaleDateString()
+    : null;
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+
   return (
     <div
-      onClick={onEdit}
-      className="bg-white/5 rounded-lg p-3 cursor-pointer hover:bg-white/10 transition-colors"
+      className={`flex flex-col border-b last:border-b-0 ${hairline}`}
+      data-testid={`account-package-${pkg.name}`}
     >
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium truncate">
-            {pkg.displayName || pkg.name}
-          </span>
-          {pkg.version && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 opacity-60">
-              v{pkg.version}
+      <div className="flex flex-row items-center gap-4 py-2">
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <span className="flex flex-row items-center gap-2 min-w-0">
+            <span className="text-sm truncate">
+              {pkg.displayName || pkg.name}
             </span>
-          )}
-          <span
-            className={`text-[10px] px-1.5 py-0.5 rounded ${
-              isPrivate
-                ? "bg-amber-500/20 text-amber-300"
-                : "bg-emerald-500/20 text-emerald-300"
-            }`}
-          >
-            {pkg.visibility || "public"}
+            {pkg.version ? (
+              <span className={`text-xs ${muted}`}>v{pkg.version}</span>
+            ) : null}
+            <StatusBadge
+              size="xs"
+              state={isPrivate ? "warning" : "success"}
+              label={pkg.visibility || "public"}
+            />
           </span>
-          {isPrivate && (
-            <button
-              type="button"
+          {pkg.description ? (
+            <span className={`text-sm truncate ${muted}`}>
+              {pkg.description}
+            </span>
+          ) : null}
+          {updatedAt ? (
+            <span className={`text-xs ${muted}`}>Updated {updatedAt}</span>
+          ) : null}
+        </div>
+        <div className="flex flex-row items-center gap-2 flex-shrink-0">
+          {isPrivate ? (
+            <Button3
+              title="Manage access"
+              size="sm"
+              tooltip="Open the access page in your browser"
               onClick={openAccessPage}
-              title="Open the access management page in your browser"
-              className="ml-auto text-[10px] px-2 py-0.5 rounded border border-indigo-500/40 text-indigo-300 hover:text-white hover:bg-indigo-600/20 transition-colors"
-            >
-              Manage access &rarr;
-            </button>
+            />
+          ) : null}
+          {isEditing ? null : (
+            <Button2
+              title="Edit"
+              ariaLabel={`Edit ${pkg.displayName || pkg.name}`}
+              disabled={!canEdit}
+              onClick={onEdit}
+            />
           )}
         </div>
-        {pkg.description && (
-          <p className="text-xs opacity-50 truncate">{pkg.description}</p>
-        )}
-        {updatedAt && (
-          <span className="text-[10px] opacity-40">Updated {updatedAt}</span>
-        )}
       </div>
+      {deleteError ? (
+        <span
+          className={`text-sm pb-2 ${statusTokens.error.text}`}
+          role="alert"
+        >
+          {deleteError}
+        </span>
+      ) : null}
+      {isEditing ? (
+        <div
+          className="flex flex-col gap-3 pb-3 max-w-md"
+          data-testid="account-package-editor"
+        >
+          <InputText
+            label="Display name"
+            value={form.displayName}
+            onChange={set("displayName")}
+          />
+          <InputText
+            label="Description"
+            value={form.description}
+            onChange={set("description")}
+          />
+          <InputText
+            label="Category"
+            value={form.category}
+            onChange={set("category")}
+          />
+          <InputText
+            label="Tags (comma-separated)"
+            value={form.tags}
+            onChange={set("tags")}
+          />
+          <SelectInput
+            label="Visibility"
+            ariaLabel="Visibility"
+            value={form.visibility}
+            onChange={set("visibility")}
+            options={[
+              { value: "public", label: "Public" },
+              { value: "private", label: "Private" },
+            ]}
+          />
+          <div className="flex flex-row gap-2">
+            <Button3
+              title="Close"
+              size="sm"
+              disabled={dirty}
+              tooltip={dirty ? "Save or Discard first" : undefined}
+              onClick={onClose}
+            />
+            <Button3
+              title="Delete package"
+              size="sm"
+              danger
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmingDelete(true);
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+      {confirmingDelete ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setConfirmingDelete(false)}
+          title={`Delete ${pkg.displayName || pkg.name}?`}
+          message="It's removed from the registry."
+          confirmLabel="Delete"
+          variant="danger"
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      ) : null}
     </div>
   );
 };
-
-const EditField = ({ label, value, onChange }) => (
-  <div className="flex flex-col space-y-1">
-    <span className="text-xs opacity-50">{label}</span>
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="bg-white/5 border border-white/10 rounded px-2 py-1 text-sm focus:outline-none focus:border-white/30"
-    />
-  </div>
-);
