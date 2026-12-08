@@ -1,0 +1,188 @@
+import React from "react";
+import {
+  Button2,
+  Button3,
+  ChatComposer,
+  FontAwesomeIcon,
+} from "@trops/dash-react";
+import { START_FROM, waysFor } from "./workspaceStart";
+
+/**
+ * LeadStart — a new conversation's start (split from LeadWorkspace,
+ * DASH-291): who this is, starters, what the team can make, Or start from,
+ * and the reply box.
+ *
+ * @param {object} ws  the conversation's state and actions (useLeadWorkspace)
+ */
+export const LeadStart = ({ ws }) => {
+  const {
+    ask,
+    backToWays,
+    composer,
+    contact,
+    draft,
+    editByHand,
+    fieldBg,
+    goesOn,
+    hairline,
+    link,
+    making,
+    makingShown,
+    muted,
+    seedError,
+    selectedBg,
+    setDraft,
+    start,
+    startFrom,
+    startMaking,
+    startsHere,
+    strong,
+    ways,
+  } = ws;
+  // The rail (DASH-291): two cards a row, Or start from across it.
+  const inRail = ws.layout === "rail" && ws.narrow;
+  return (
+    <>
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-6 py-6">
+        <div
+          className="flex flex-col gap-4 max-w-5xl my-auto"
+          data-testid="workspace-start"
+        >
+          {ways ? (
+            <div>
+              <Button3 size="sm" title="← Back" onClick={backToWays} />
+            </div>
+          ) : null}
+          <span className={`text-2xl font-semibold ${strong}`}>
+            {start.title}
+          </span>
+          {ways ? goesOn : null}
+          <span className={`text-sm ${muted}`}>{start.text}</span>
+          {seedError ? (
+            <span
+              className={`text-sm ${muted}`}
+              role="status"
+              data-testid="workspace-seed-error"
+            >
+              {seedError}
+            </span>
+          ) : null}
+          {start.starters.length ? (
+            <div className="flex flex-row flex-wrap gap-2">
+              {start.starters.map((s) => (
+                <Button2 key={s} size="sm" title={s} onClick={() => ask(s)} />
+              ))}
+            </div>
+          ) : null}
+          {/* What the team can make: its example goes in the box,
+                      to change before asking (one place to start, frame 1). */}
+          {start.kinds ? (
+            <div className="flex flex-col gap-2">
+              <div
+                className="flex flex-row flex-wrap gap-3"
+                data-testid="workspace-make-kinds"
+              >
+                {start.kinds.map((k) => (
+                  <button
+                    key={k.kind}
+                    type="button"
+                    aria-label={
+                      waysFor(k.kind)
+                        ? `${k.title}. ${k.hint}`
+                        : `${k.title}. ${k.hint}. Example: ${k.example}`
+                    }
+                    onClick={() => {
+                      // A dashboard or a bot: its ways first.
+                      if (waysFor(k.kind)) {
+                        startMaking(k.kind);
+                        return;
+                      }
+                      setDraft(k.example);
+                      if (composer.current) composer.current.focus();
+                    }}
+                    style={inRail ? { width: "calc(50% - 6px)" } : undefined}
+                    className={`${inRail ? "" : "w-44"} flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left ${hairline}`}
+                  >
+                    <span
+                      className={`flex items-center justify-center h-8 w-8 rounded-lg ${fieldBg} dr-role-well ${strong}`}
+                      aria-hidden="true"
+                    >
+                      <FontAwesomeIcon icon={k.icon} className="h-4 w-4" />
+                    </span>
+                    <span className={`text-sm font-semibold ${strong}`}>
+                      {k.title}
+                    </span>
+                    <span className={`text-xs ${muted}`}>{k.hint}</span>
+                    <span className={`text-xs ${link}`}>“{k.example}”</span>
+                  </button>
+                ))}
+              </div>
+              <span className={`text-xs ${muted}`}>
+                A dashboard or a bot shows the ways to make it; the others put
+                their example in the box — then change it to what you want.
+              </span>
+            </div>
+          ) : null}
+          {/* Or start from (frame 13, in the middle since one place
+                      to start): New Dashboard keeps its own, no widget. */}
+          {startsHere ? (
+            <div
+              className="flex flex-col gap-2 pt-2"
+              data-testid="workspace-start-from"
+            >
+              <span className={`text-xs ${muted}`}>Or start from</span>
+              <div className="flex flex-row flex-wrap gap-3">
+                {START_FROM.map((s) => (
+                  <button
+                    key={s.kind}
+                    type="button"
+                    aria-label={`${s.title}. ${s.sub}`}
+                    onClick={() => startFrom(s.kind)}
+                    className={`${inRail ? "w-full" : "w-60"} flex flex-row items-start gap-3 rounded-xl border p-3 text-left ${hairline} ${selectedBg}`}
+                  >
+                    <span
+                      className={`flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg ${fieldBg} dr-role-well ${strong}`}
+                      aria-hidden="true"
+                    >
+                      <FontAwesomeIcon icon={s.icon} className="h-4 w-4" />
+                    </span>
+                    <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <span className={`text-sm font-semibold ${strong}`}>
+                        {s.title}
+                      </span>
+                      <span className={`text-xs ${muted}`}>{s.sub}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {/* Change with AI (release 6c): the Widget Builder, by
+                      hand, as Create › Change offered. */}
+          {makingShown && making.widget ? (
+            <div>
+              <Button3
+                size="sm"
+                title="Edit the code yourself"
+                onClick={editByHand}
+              />
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <ChatComposer
+        ref={composer}
+        ariaLabel={contact ? `Ask ${contact.name}` : "Ask"}
+        value={draft}
+        onChange={(v) => setDraft(v)}
+        onSend={() => ask()}
+        placeholder="Reply"
+        hint={null}
+        sendLabel="Ask"
+        className="flex-shrink-0"
+      />
+    </>
+  );
+};
+
+export default LeadStart;

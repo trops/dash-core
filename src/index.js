@@ -40,6 +40,8 @@ export * from "./Components/Bots";
 // The jobs quick panel for the app's right rail (DASH-175).
 export { JobsRailPanel } from "./Components/Jobs/JobsRailPanel";
 export * from "./Components/LeadWorkspace";
+// The Planner rail: Lead, Inbox, Running, History; launcher; job sheet (DASH-291).
+export * from "./Components/PlannerRail";
 
 // --- Utils ---
 export * from "./utils";

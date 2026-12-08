@@ -38,9 +38,7 @@ describe("DashboardStage — Create screen", () => {
     expect(source).toMatch(
       /draft: typeof d\.draft === "string" \? d\.draft\.slice\(0, 4000\) : "",/,
     );
-    expect(source).toMatch(
-      /onStartWithoutAi=\{\(k\) => \{\s*setWorkspaceRequest\(null\);\s*handleStartWithoutAi\(k\);/,
-    );
+    expect(source).toMatch(/onStartWithoutAi: handleStartWithoutAi,/);
   });
 
   test("Go to dashboard opens a built one (4e-2)", () => {

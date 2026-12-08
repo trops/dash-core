@@ -40,9 +40,12 @@ describe("DashboardStage — full-screen edit shell", () => {
     );
   });
 
-  test("the assistant rail hides while editing", () => {
+  test("the assistant rail hides while editing; the Planner rail stays mounted (DASH-291)", () => {
     expect(source).toMatch(
-      /\{!popout && !isEditingDashboard && \(\s*<WorkspaceContext\.Provider value=\{dockWorkspaceContext\}>/,
+      /\{!popout && \(\s*<WorkspaceContext\.Provider value=\{dockWorkspaceContext\}>\s*\{isEditingDashboard \? null : renderAiAssistant\}/,
+    );
+    expect(source).toMatch(
+      /<PlannerRail[\s\S]{0,120}editing=\{isEditingDashboard\}/,
     );
   });
 

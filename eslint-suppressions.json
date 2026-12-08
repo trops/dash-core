@@ -71,7 +71,7 @@
   },
   "src/Components/Bots/BotsView.js": {
     "dash/no-palette-classes": {
-      "count": 6
+      "count": 5
     },
     "react-hooks/exhaustive-deps": {
       "count": 4
@@ -80,11 +80,6 @@
   "src/Components/Bots/ChecksSection.js": {
     "dash/no-palette-classes": {
       "count": 3
-    }
-  },
-  "src/Components/Bots/NewBotModal.js": {
-    "dash/no-palette-classes": {
-      "count": 1
     }
   },
   "src/Components/Bots/PublishBotDialog.js": {
@@ -99,7 +94,7 @@
   },
   "src/Components/Bots/TeamChart.js": {
     "dash/no-palette-classes": {
-      "count": 6
+      "count": 3
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -135,22 +130,9 @@
       "count": 7
     }
   },
-  "src/Components/Dashboard/DashboardConfigModal.js": {
-    "dash/no-palette-classes": {
-      "count": 31
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/Components/Dashboard/DashboardFooter.js": {
     "dash/no-palette-classes": {
       "count": 4
-    }
-  },
-  "src/Components/Dashboard/DashboardHeader.js": {
-    "dash/no-palette-classes": {
-      "count": 8
     }
   },
   "src/Components/Dashboard/DashboardMonitor.js": {
@@ -188,11 +170,6 @@
       "count": 8
     }
   },
-  "src/Components/Dashboard/PermissionsTab.js": {
-    "dash/no-palette-classes": {
-      "count": 2
-    }
-  },
   "src/Components/Dashboard/PinnedSidebar.js": {
     "dash/no-palette-classes": {
       "count": 8
@@ -209,9 +186,6 @@
     }
   },
   "src/Components/Dashboard/WidgetsTab.js": {
-    "dash/no-palette-classes": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
@@ -377,11 +351,6 @@
       "count": 1
     }
   },
-  "src/Components/LeadWorkspace/LeadWorkspace.js": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/Components/LeadWorkspace/WidgetWizard/StepLooks.js": {
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -499,11 +468,6 @@
   "src/Components/Settings/SectionLayout.js": {
     "dash/no-palette-classes": {
       "count": 1
-    }
-  },
-  "src/Components/Settings/details/BotDetail.js": {
-    "dash/no-palette-classes": {
-      "count": 3
     }
   },
   "src/Components/Settings/details/CustomMcpServerForm.js": {
