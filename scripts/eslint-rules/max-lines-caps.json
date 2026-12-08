@@ -28,7 +28,6 @@
   "electron/widgetRegistry.js": 2627,
   "src/Components/AiAssistant/ChatCore.js": 1030,
   "src/Components/AppPages/DashboardsPage.js": 1080,
-  "src/Components/AppPages/WidgetsPage.js": 1296,
   "src/Components/Bots/BotsView.js": 1263,
   "src/Components/Bots/checksView.js": 881,
   "src/Components/Create/AskStep.js": 1034,

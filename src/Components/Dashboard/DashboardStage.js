@@ -3815,7 +3815,10 @@ const DashboardStageInner = ({
                     handleOpenDashboardConfig,
                   )}
                   onOpenBotInBotsView={fromSettings(handleOpenBotInBotsView)}
-                  onOpenAppSettings={(section) => openAppSettings(section)}
+                  // A section, or one provider on Providers (DASH-300).
+                  onOpenAppSettings={(section, providerName = null) =>
+                    openAppSettings(section, providerName)
+                  }
                   onOpenPrivacySettings={() =>
                     openAppSettings("privacy-security")
                   }

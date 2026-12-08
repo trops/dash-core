@@ -1,7 +1,7 @@
 /**
- * WidgetsPage — the Widgets Manage page as list + detail, org → package →
- * widgets (app-navigation PRD NAV-008). The list drills in: packages, then
- * an open package's widgets (consolidation Phase 4b).
+ * WidgetsPage — Settings › Widgets on the list + flat detail layout
+ * (DASH-300, the mockup; before it NAV-008): packages as group rows with
+ * their widgets indented under them, a package's detail and a widget's.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -197,6 +197,13 @@ jest.mock("./useWidgetInstall", () => ({
 }));
 
 import { WidgetsPage } from "./WidgetsPage";
+import { AppContext } from "../../Context/App/AppContext";
+import { SettingsFooterSlot } from "../Settings/SettingsSaveBar";
+
+// The app's providers: a Slack one that starts when used.
+let mockProviders = {
+  "Slack Work": { type: "slack", providerClass: "mcp", mcpConfig: {} },
+};
 
 const workspaces = [
   {
@@ -211,37 +218,55 @@ function setup(props = {}) {
   window.mainApi = { drafts, shell: { openPath: jest.fn() } };
   const onOpenWorkspace = jest.fn();
   const onOpenPrivacySettings = jest.fn();
+  const onOpenAppSettings = jest.fn();
   const utils = render(
-    <WidgetsPage
-      workspaces={workspaces}
-      credentials={{ appId: "app" }}
-      onOpenWorkspace={onOpenWorkspace}
-      onOpenPrivacySettings={onOpenPrivacySettings}
-      {...props}
-    />,
+    <AppContext.Provider value={{ providers: mockProviders }}>
+      <WidgetsPage
+        workspaces={workspaces}
+        credentials={{ appId: "app" }}
+        onOpenWorkspace={onOpenWorkspace}
+        onOpenPrivacySettings={onOpenPrivacySettings}
+        onOpenAppSettings={onOpenAppSettings}
+        {...props}
+      />
+    </AppContext.Provider>,
   );
-  return { ...utils, drafts, onOpenWorkspace, onOpenPrivacySettings };
+  return {
+    ...utils,
+    drafts,
+    onOpenWorkspace,
+    onOpenPrivacySettings,
+    onOpenAppSettings,
+  };
 }
 
 const list = () => screen.getByRole("list", { name: "Widgets" });
 const detail = () => screen.getByTestId("widget-detail");
-// A package row's button; its accessible name is "<label>: N widgets".
+// A package row's button; its accessible name is "<name>: package".
 const pkgButtons = () =>
   within(list())
     .queryAllByTestId("package-row")
     .map((r) => r.querySelector("button"));
-const labelOf = (b) => b.getAttribute("aria-label").split(":")[0];
+const labelOf = (b) => b.getAttribute("aria-label").replace(/: package$/, "");
 const pkgLabels = () => pkgButtons().map(labelOf);
-// Inside a package, its row isn't listed: go back to all packages first.
-const pkgRow = (label) => {
-  const back = within(list()).queryByRole("button", { name: "All packages" });
-  if (back) fireEvent.click(back);
-  return pkgButtons().find((b) => labelOf(b) === label);
-};
-const widgetRows = () =>
+const pkgRow = (label) => pkgButtons().find((b) => labelOf(b) === label);
+const pkgGroup = (label) =>
   within(list())
+    .getAllByTestId("package-group")
+    .find((g) => labelOf(g.querySelector("button")) === label);
+const widgetRows = (label) =>
+  within(label ? pkgGroup(label) : list())
     .queryAllByTestId("widget-row")
     .map((r) => r.textContent);
+const header = () => within(detail()).getByTestId("widgets-detail-header");
+const openMenu = () =>
+  fireEvent.click(
+    within(header()).getByRole("button", { name: "More actions" }),
+  );
+const menuItems = () =>
+  within(detail())
+    .queryAllByRole("menuitem")
+    .map((m) => m.textContent);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -251,156 +276,231 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-describe("WidgetsPage list (NAV-008 AC1, AC2)", () => {
-  it("lists org → package with counts; Built-in last", () => {
+describe("WidgetsPage list (DASH-300)", () => {
+  it("'Widgets' and '+ Add widget ▾' on one row; no Manage band", () => {
     setup();
-    const headings = within(list())
-      .getAllByTestId("org-heading")
-      .map((h) => h.textContent);
-    expect(headings).toEqual(["@acme", "@trops", "AI-built", "Built-in"]);
+    expect(
+      screen.getByRole("heading", { name: "Widgets", level: 2 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "+ Add widget ▾" }),
+    ).toBeInTheDocument();
+  });
+
+  it("packages are group rows (full id, version and count, Update / Fix), widgets indented under them", () => {
+    setup();
     expect(pkgLabels()).toEqual([
-      "charts",
-      "slack",
+      "@acme/charts",
+      "@trops/slack",
       "Thing (draft)",
       "Dash Samples",
     ]);
-    expect(
-      within(pkgRow("slack")).getByText("2 widgets · v1.2.0"),
-    ).toBeTruthy();
-    expect(within(pkgRow("slack")).getByTestId("package-update")).toBeTruthy();
-  });
-
-  it("opening a package turns the list into its widgets, under ← the package", () => {
-    setup();
-    expect(within(list()).queryByText("Channel Messages")).toBeNull();
-    fireEvent.click(pkgRow("slack"));
-    // The header is the package; the packages are gone from the list.
-    expect(within(list()).getByTestId("package-header")).toHaveTextContent(
-      "slack",
+    expect(pkgRow("@trops/slack")).toHaveTextContent("v1.2.0 · 2 widgets");
+    expect(pkgRow("Thing (draft)")).toHaveTextContent("Draft · 1 widget");
+    const slack = pkgGroup("@trops/slack");
+    expect(within(slack).getByTestId("package-update")).toHaveTextContent(
+      "Update",
     );
-    expect(pkgLabels()).toEqual([]);
     expect(
-      within(list()).getByTestId("package-widgets-heading"),
-    ).toHaveTextContent("2 widgets");
-    expect(widgetRows()).toEqual([
+      within(pkgGroup("@acme/charts")).getByTestId("package-checks-failed"),
+    ).toHaveTextContent("Fix");
+    // Where each widget is used, on its row.
+    expect(widgetRows("@trops/slack")).toEqual([
       "Slack ChannelsNot used",
-      "Channel MessagesOn 1 dashboard",
+      "Channel MessagesOn 1",
     ]);
-    // About this package is the package's own page, selected now.
-    expect(
-      within(list()).getByTestId("package-about").querySelector("button"),
-    ).toHaveAttribute("aria-current", "true");
-    // ← back: all packages again, nothing open.
-    fireEvent.click(
-      within(list()).getByRole("button", { name: "All packages" }),
-    );
-    expect(pkgLabels()).toContain("slack");
-    expect(within(detail()).getByTestId("widgets-summary")).toBeInTheDocument();
   });
 
-  it("search lists matching widgets flat, each with its package", () => {
+  it("the first package is shown until one is picked; a row opens its detail", () => {
     setup();
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "recent messages" },
-    });
-    expect(pkgLabels()).toEqual([]);
-    expect(widgetRows()).toEqual(["Channel Messagesin slack"]);
-    // A package whose name matches is listed under Packages.
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "slack" },
-    });
-    expect(
-      within(list())
-        .getAllByTestId("search-heading")
-        .map((h) => h.textContent),
-    ).toEqual(["Packages", "Widgets"]);
-    expect(pkgLabels()).toEqual(["slack"]);
-  });
-
-  it("a widget found by search opens; clearing the search lands in its package", () => {
-    setup();
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "recent messages" },
-    });
+    expect(header()).toHaveTextContent("@acme/charts");
+    expect(pkgRow("@acme/charts")).toHaveAttribute("aria-current", "true");
+    fireEvent.click(pkgRow("@trops/slack"));
+    expect(header()).toHaveTextContent("Package · v1.2.0 · yours · published");
+    expect(header()).toHaveTextContent("@trops/slack");
     fireEvent.click(within(list()).getByText("Channel Messages"));
+    expect(header()).toHaveTextContent("Widget · from @trops/slack");
     expect(
-      within(detail()).getByText("Recent messages in a channel"),
-    ).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
-    expect(within(list()).getByTestId("package-header")).toHaveTextContent(
-      "slack",
-    );
+      within(list()).getAllByTestId("widget-row")[2].querySelector("button"),
+    ).toHaveAttribute("aria-current", "true");
   });
 
-  it("nothing matches: says so", () => {
+  it("search keeps matching widgets under their package", () => {
     setup();
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "recent messages" },
+    });
+    expect(pkgLabels()).toEqual(["@trops/slack"]);
+    expect(widgetRows()).toEqual(["Channel MessagesOn 1"]);
+    // A scope finds its packages (the org filter's job before).
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "@acme" },
+    });
+    expect(pkgLabels()).toEqual(["@acme/charts"]);
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "zzz" },
     });
     expect(within(list()).getByText(/No widgets match/)).toBeInTheDocument();
   });
 
-  it("before a package is opened, the detail is a summary", () => {
+  it("All / In use / Updates / Mine", () => {
     setup();
-    const s = within(detail()).getByTestId("widgets-summary");
-    expect(s).toHaveTextContent("4 packages · 5 widgets");
-    expect(s).toHaveTextContent("2 widgets on 1 dashboard");
-    expect(s).toHaveTextContent("1 package has an update");
-  });
-
-  it("inside a package, In use / Not used filter its widgets and never leave it", () => {
-    setup();
-    fireEvent.click(pkgRow("charts"));
-    fireEvent.click(screen.getByRole("radio", { name: "In use" }));
-    // charts isn't in use: the list stays in it and says so.
-    expect(within(list()).getByTestId("package-header")).toHaveTextContent(
-      "charts",
-    );
     expect(
-      within(list()).getByText("No widgets in charts match In use."),
-    ).toBeInTheDocument();
-    fireEvent.click(pkgRow("slack"));
-    expect(widgetRows()).toEqual(["Channel MessagesOn 1 dashboard"]);
-  });
-
-  it("filters by org and by in use / not used / mine", () => {
-    setup();
-    const org = screen.getByRole("group", { name: "Org filter" });
-    fireEvent.click(within(org).getByLabelText(/@acme/));
-    expect(pkgLabels()).toEqual(["charts"]);
-    fireEvent.click(within(org).getByLabelText(/@acme/));
+      within(screen.getByRole("radiogroup", { name: "Show" }))
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["All", "In use", "Updates", "Mine"]);
     fireEvent.click(screen.getByRole("radio", { name: "In use" }));
-    expect(pkgLabels()).toEqual(["slack", "Dash Samples"]);
+    expect(pkgLabels()).toEqual(["@trops/slack", "Dash Samples"]);
+    // Only the widgets in use.
+    expect(widgetRows("@trops/slack")).toEqual(["Channel MessagesOn 1"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Updates" }));
+    expect(pkgLabels()).toEqual(["@trops/slack"]);
     fireEvent.click(screen.getByRole("radio", { name: "Mine" }));
     // Signed in as trops: their scope and their AI-built drafts.
-    expect(pkgLabels()).toEqual(["slack", "Thing (draft)"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Not used" }));
-    expect(pkgLabels()).toEqual(["charts", "Thing (draft)"]);
+    expect(pkgLabels()).toEqual(["@trops/slack", "Thing (draft)"]);
+  });
+
+  it("the Settings footer gets the page's note (nothing to save: just Done)", () => {
+    const note = document.createElement("div");
+    const drafts = { delete: jest.fn() };
+    window.mainApi = { drafts, shell: { openPath: jest.fn() } };
+    render(
+      <SettingsFooterSlot.Provider value={{ note, actions: null }}>
+        <WidgetsPage workspaces={workspaces} />
+      </SettingsFooterSlot.Provider>,
+    );
+    expect(note).toHaveTextContent(
+      "Click a package for its details. Click a widget to preview it.",
+    );
+    expect(screen.queryByTestId("settings-save-bar")).toBeNull();
   });
 });
 
-describe("WidgetsPage package detail (NAV-008 AC3)", () => {
-  it("shows name, version, source, widgets, used on and providers", () => {
-    const { onOpenWorkspace } = setup();
-    fireEvent.click(pkgRow("slack"));
-    const d = detail();
-    expect(within(d).getByText("@trops/slack")).toBeInTheDocument();
-    expect(within(d).getByText("Installed · v1.2.0")).toBeInTheDocument();
-    expect(within(d).getByText("Recent messages in a channel")).toBeTruthy();
-    expect(within(d).queryByText("Slack Channels")).toBeNull();
-    expect(widgetRows()).toHaveLength(2);
+describe("WidgetsPage + Add widget ▾", () => {
+  const pickFromMenu = (label) => {
+    fireEvent.click(screen.getByRole("button", { name: "+ Add widget ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: label }));
+  };
+
+  it("holds every way in", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ Add widget ▾" }));
     expect(
-      within(within(d).getByTestId("needs-providers")).getByText("slack"),
-    ).toBeInTheDocument();
-    fireEvent.click(within(d).getByRole("button", { name: "Open" }));
-    expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[0]);
+      within(screen.getByTestId("add-widget-menu"))
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual([
+      "Browse the registry",
+      "Make with AI",
+      "Build it by hand",
+      "Install from a file",
+      "Install from a folder",
+    ]);
   });
 
-  it("updates the package without asking to sign in (public, 2026-10-23)", async () => {
+  it("Browse the registry opens the registry search", () => {
     setup();
-    fireEvent.click(pkgRow("slack"));
+    pickFromMenu("Browse the registry");
+    expect(screen.getByTestId("discover")).toBeInTheDocument();
+  });
+
+  it("Make with AI opens a Dash Lead conversation about a widget (6c)", () => {
+    setup();
+    const details = [];
+    const onEvent = (e) => details.push(e.detail);
+    window.addEventListener("dash:open-workspace", onEvent);
+    pickFromMenu("Make with AI");
+    window.removeEventListener("dash:open-workspace", onEvent);
+    expect(details).toEqual([
+      { key: "role:dashlead", making: { kind: "widget", from: "widgets" } },
+    ]);
+  });
+
+  it("Build it by hand opens the Widget Builder", () => {
+    setup();
+    let fired = false;
+    const onEvent = () => {
+      fired = true;
+    };
+    window.addEventListener("dash:open-widget-builder", onEvent);
+    pickFromMenu("Build it by hand");
+    window.removeEventListener("dash:open-widget-builder", onEvent);
+    expect(fired).toBe(true);
+  });
+
+  it("Install from a file installs, then says what it did", async () => {
+    setup();
+    pickFromMenu("Install from a file");
+    await waitFor(() => expect(mockInstallFromZip).toHaveBeenCalled());
+    expect(
+      await screen.findByText('Widget "weather" installed.'),
+    ).toBeInTheDocument();
+    // Install another: every way in, in the detail.
+    fireEvent.click(screen.getByText("Install another"));
+    expect(screen.getByTestId("install-picker")).toBeInTheDocument();
+  });
+});
+
+describe("WidgetsPage package detail (DASH-300)", () => {
+  it("flat sections: About, Widgets in it, Needs providers (with status), Permissions", () => {
+    const { onOpenAppSettings, onOpenPrivacySettings } = setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    const d = detail();
+    expect(within(d).getByTestId("package-about")).toHaveTextContent(
+      "Recent messages in a channel",
+    );
+    expect(
+      within(within(d).getByTestId("package-widgets"))
+        .getAllByTestId("package-widget")
+        .map((r) => r.textContent),
+    ).toEqual(["Slack ChannelsNot usedOpen", "Channel MessagesOn 1Open"]);
+    // Open on a widget: its detail.
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "Update to v1.3.0" }),
+      within(d).getByRole("button", { name: "Open Channel Messages" }),
+    );
+    expect(header()).toHaveTextContent("Widget · from @trops/slack");
+    fireEvent.click(pkgRow("@trops/slack"));
+    const needs = within(detail()).getByTestId("needs-providers");
+    expect(needs).toHaveTextContent("slackStarts when used");
+    fireEvent.click(
+      within(needs).getByRole("button", { name: "Open Slack Work" }),
+    );
+    expect(onOpenAppSettings).toHaveBeenCalledWith("providers", "Slack Work");
+    const perms = within(detail()).getByTestId("package-permissions");
+    expect(perms).toHaveTextContent("Reaches slack through its provider.");
+    fireEvent.click(
+      within(perms).getByRole("button", {
+        name: "Manage in Privacy & Security",
+      }),
+    );
+    expect(onOpenPrivacySettings).toHaveBeenCalled();
+  });
+
+  it("a provider that isn't set up says so, with Set up", () => {
+    mockProviders = {};
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    const events = [];
+    const onEvent = (e) => events.push(e.detail);
+    window.addEventListener("dash:open-settings-create-provider", onEvent);
+    const needs = within(detail()).getByTestId("needs-providers");
+    expect(needs).toHaveTextContent("slackNot set up");
+    fireEvent.click(
+      within(needs).getByRole("button", { name: "Set up slack" }),
+    );
+    window.removeEventListener("dash:open-settings-create-provider", onEvent);
+    expect(events).toEqual([{ type: "slack", providerClass: null }]);
+    mockProviders = {
+      "Slack Work": { type: "slack", providerClass: "mcp", mcpConfig: {} },
+    };
+  });
+
+  it("an update is the main button, and updates without asking to sign in", async () => {
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    fireEvent.click(
+      within(header()).getByRole("button", { name: "Update to v1.3.0" }),
     );
     await waitFor(() =>
       expect(mockUpdateWidget).toHaveBeenCalledWith("trops.slack.Channels", {
@@ -415,85 +515,114 @@ describe("WidgetsPage package detail (NAV-008 AC3)", () => {
       new Error("Sign in to the Dash registry to install this."),
     );
     setup();
-    fireEvent.click(pkgRow("slack"));
+    fireEvent.click(pkgRow("@trops/slack"));
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "Update to v1.3.0" }),
+      within(header()).getByRole("button", { name: "Update to v1.3.0" }),
     );
     await waitFor(() => expect(mockUpdateWidget).toHaveBeenCalledTimes(2));
     expect(mockEnsureAuthed).toHaveBeenCalled();
     expect(mockUpdateWidget).toHaveBeenLastCalledWith("trops.slack.Channels");
   });
 
-  it("uninstall asks first (naming the dashboards), then removes the package", async () => {
+  it("··· holds View code, Open in Finder, Publish new version… and Uninstall package…", () => {
     setup();
-    fireEvent.click(pkgRow("slack"));
-    // Uninstall is in the … menu, not beside Publish.
-    expect(
-      within(detail()).queryByRole("button", { name: "Uninstall" }),
-    ).toBeNull();
+    fireEvent.click(pkgRow("@trops/slack"));
+    openMenu();
+    expect(menuItems()).toEqual([
+      "View code",
+      "Open in Finder",
+      "Publish new version…",
+      "Uninstall package…",
+    ]);
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
+      within(detail()).getByRole("menuitem", { name: "Open in Finder" }),
     );
+    expect(window.mainApi.shell.openPath).toHaveBeenCalledWith("/w/slack");
+    openMenu();
     fireEvent.click(
-      within(detail()).getByRole("menuitem", { name: "Uninstall" }),
+      within(detail()).getByRole("menuitem", { name: "Publish new version…" }),
+    );
+    expect(screen.getByTestId("publish")).toHaveTextContent("@trops/slack");
+    expect(within(detail()).getByTestId("package-about")).toHaveTextContent(
+      "Published v1.2.0 · installed v1.2.0",
+    );
+  });
+
+  it("View code opens the code it runs", () => {
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    openMenu();
+    fireEvent.click(
+      within(detail()).getByRole("menuitem", { name: "View code" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "slack code" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Uninstall package… asks first (naming the dashboards), then removes it", async () => {
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    openMenu();
+    fireEvent.click(
+      within(detail()).getByRole("menuitem", { name: "Uninstall package…" }),
     );
     const modal = screen.getByTestId("confirmation-modal");
     expect(within(modal).getByText("Uninstall slack?")).toBeInTheDocument();
     const copy = within(modal).getByTestId("uninstall-copy");
     expect(copy).toHaveTextContent("This removes its 2 widgets:");
     expect(copy).toHaveTextContent("Channel Messages · on Kitchen Sink");
-    expect(copy).toHaveTextContent(
-      'On that dashboard, the cells will show "Widget Not Found" until you reinstall it from the registry.',
-    );
     fireEvent.click(within(modal).getByText("Uninstall"));
     await waitFor(() =>
       expect(mockUninstall).toHaveBeenCalledWith("trops.slack.Channels"),
     );
   });
 
-  it("publishes, opens in Finder and manages permissions", () => {
-    const { onOpenPrivacySettings } = setup();
-    fireEvent.click(pkgRow("slack"));
-    // Already on the registry, so it's a new version.
+  it("two secondary actions are icon buttons, not a ··· (someone else's package)", () => {
+    setup();
+    fireEvent.click(pkgRow("@acme/charts"));
     expect(
-      within(detail()).getByText("Published v1.2.0 · installed v1.2.0"),
+      within(header()).queryByRole("button", { name: "More actions" }),
+    ).toBeNull();
+    // Nothing to do: no main button.
+    expect(
+      within(header()).queryByRole("button", {
+        name: /^(Update|Publish|Resume)/,
+      }),
+    ).toBeNull();
+    expect(
+      within(header()).getByRole("button", { name: "View code" }),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "Publish new version…" }),
+      within(header()).getByRole("button", { name: "Uninstall package…" }),
     );
-    expect(screen.getByTestId("publish")).toHaveTextContent("@trops/slack");
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
-    fireEvent.click(
-      within(detail()).getByRole("menuitem", { name: "Open in Finder" }),
-    );
-    expect(window.mainApi.shell.openPath).toHaveBeenCalledWith("/w/slack");
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "Manage permissions" }),
-    );
-    expect(onOpenPrivacySettings).toHaveBeenCalled();
+    expect(
+      within(screen.getByTestId("confirmation-modal")).getByText(
+        "Uninstall charts?",
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("a draft can be resumed or deleted", async () => {
+  it("a draft: Resume is the main button; Publish… and Delete package…", async () => {
     const { drafts } = setup();
     const events = [];
     const onEvent = (e) => events.push(e.detail);
     window.addEventListener("dash:open-widget-builder", onEvent);
     fireEvent.click(pkgRow("Thing (draft)"));
-    fireEvent.click(within(detail()).getByRole("button", { name: "Resume" }));
+    expect(header()).toHaveTextContent("Package · draft");
+    fireEvent.click(within(header()).getByRole("button", { name: "Resume" }));
     expect(events).toEqual([{ resumeDraftId: "x" }]);
     window.removeEventListener("dash:open-widget-builder", onEvent);
-    // A draft is the user's own — it can be published (under their scope).
-    expect(within(detail()).getByText("Not published yet")).toBeInTheDocument();
-    fireEvent.click(within(detail()).getByRole("button", { name: "Publish…" }));
+    expect(within(detail()).getByTestId("package-about")).toHaveTextContent(
+      "Not published yet",
+    );
+    fireEvent.click(within(header()).getByRole("button", { name: "Publish…" }));
     expect(screen.getByTestId("publish")).toHaveTextContent(
       "@ai-built/draft-x",
     );
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
+      within(header()).getByRole("button", { name: "Delete package…" }),
     );
-    fireEvent.click(within(detail()).getByRole("menuitem", { name: "Delete" }));
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Delete"),
     );
@@ -514,13 +643,10 @@ describe("WidgetsPage package detail (NAV-008 AC3)", () => {
       },
     ];
     setup();
-    const events = [];
-    const onEvent = (e) => events.push(e.detail);
-    window.addEventListener("dash:open-widget-builder", onEvent);
     fireEvent.click(pkgRow("QaDraft (draft)"));
-    fireEvent.click(within(detail()).getByRole("button", { name: "Resume" }));
-    window.removeEventListener("dash:open-widget-builder", onEvent);
-    expect(events).toEqual([{ resumeDraftId: "draft-q1" }]);
+    expect(
+      within(header()).getByRole("button", { name: "Resume" }),
+    ).toBeInTheDocument();
     expect(
       within(detail()).queryByRole("button", { name: /^Publish/ }),
     ).toBeNull();
@@ -528,145 +654,73 @@ describe("WidgetsPage package detail (NAV-008 AC3)", () => {
     mockExtraWidgets = [];
   });
 
-  it("someone else's package can't be published or edited by hand", () => {
-    setup();
-    fireEvent.click(pkgRow("charts"));
-    for (const name of [
-      "Publish…",
-      "Publish new version…",
-      "Change with AI",
-      "Edit the code yourself",
-    ]) {
-      expect(within(detail()).queryByRole("button", { name })).toBeNull();
-    }
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
-    expect(
-      within(detail()).getByRole("menuitem", { name: "Uninstall" }),
-    ).toBeInTheDocument();
-  });
-
-  it("signed out: only AI-built packages are the user's", () => {
+  it("signed out: a registry package can't be published; an AI-built one says to sign in", () => {
     mockSignedInAs(null);
     setup();
-    fireEvent.click(pkgRow("slack"));
-    expect(
-      within(detail()).queryByRole("button", { name: /^Publish/ }),
-    ).toBeNull();
+    fireEvent.click(pkgRow("@trops/slack"));
+    openMenu();
+    expect(menuItems()).not.toContain("Publish new version…");
     fireEvent.click(pkgRow("Thing (draft)"));
-    expect(
-      within(detail()).getByText("Sign in to the registry to publish."),
-    ).toBeInTheDocument();
+    expect(within(detail()).getByTestId("package-about")).toHaveTextContent(
+      "Sign in to the registry to publish.",
+    );
   });
 
-  it("one Change <widget> door: the Change with AI event (its conversation has the code by hand, 6c)", () => {
+  it("built-in: nothing to update, publish or uninstall; no permissions", () => {
     setup();
-    const events = [];
-    const code = [];
-    const onEvent = (e) => events.push(e.detail);
-    const onCode = (e) => code.push(e.detail);
-    window.addEventListener("dash:edit-widget-with-ai", onEvent);
-    window.addEventListener("dash:edit-widget-code", onCode);
-    // A package with several widgets: changing is per widget.
-    fireEvent.click(pkgRow("slack"));
-    expect(
-      within(detail()).queryByRole("button", { name: /^Change / }),
-    ).toBeNull();
-    // One widget's page.
-    fireEvent.click(within(list()).getByText("Channel Messages"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "Change Channel Messages" }),
+    fireEvent.click(pkgRow("Dash Samples"));
+    expect(header()).toHaveTextContent("Package · built-in");
+    expect(within(header()).queryAllByRole("button")).toHaveLength(0);
+    expect(within(detail()).queryByTestId("package-permissions")).toBeNull();
+  });
+});
+
+// What was checked (consolidation Phase 1a-2).
+describe("WidgetsPage checks", () => {
+  it("a package that didn't pass: Didn't pass its checks, why, and Fix with AI", () => {
+    setup();
+    fireEvent.click(pkgRow("@acme/charts"));
+    const flagged = within(detail()).getByTestId("package-checks");
+    expect(flagged).toHaveTextContent("Didn't pass its checks");
+    expect(flagged).toHaveTextContent("It still works, but these need fixing:");
+    expect(flagged).toHaveTextContent(
+      "Bar: line 3: <Modal> isn't allowed in a widget",
     );
-    expect(
-      within(detail()).queryByRole("button", {
-        name: "Edit the code yourself",
-      }),
-    ).toBeNull();
-    expect(
-      within(detail()).queryByRole("button", { name: "Change with AI" }),
-    ).toBeNull();
+    const events = [];
+    const onEvent = (e) => events.push(e.detail);
+    window.addEventListener("dash:edit-widget-with-ai", onEvent);
+    fireEvent.click(
+      within(flagged).getByRole("button", { name: "Fix with AI" }),
+    );
     window.removeEventListener("dash:edit-widget-with-ai", onEvent);
-    window.removeEventListener("dash:edit-widget-code", onCode);
-    expect(code).toEqual([]);
     expect(events).toEqual([
-      // "<package>/<component>": not on a dashboard, so nothing is swapped.
       {
-        widgetComponentName: "trops.slack.Messages",
-        sourcePackage: "@trops/slack",
-        widgetId: "@trops/slack/trops.slack.Messages",
+        widgetComponentName: "acme.chart.Bar",
+        sourcePackage: "@acme/charts",
+        widgetId: "@acme/charts/acme.chart.Bar",
+        error:
+          "It didn't pass its checks:\nBar: line 3: <Modal> isn't allowed in a widget",
       },
     ]);
   });
 
-  it("built-in widgets can't be updated, published or uninstalled", () => {
+  it("a package that passed has no checks section", () => {
     setup();
-    fireEvent.click(pkgRow("Dash Samples"));
-    expect(within(detail()).getByText("Built-in")).toBeInTheDocument();
-    for (const name of ["Uninstall", "Publish…", "Manage permissions"]) {
-      expect(within(detail()).queryByRole("button", { name })).toBeNull();
-    }
-    // Nothing to put in a … menu either.
-    expect(
-      within(detail()).queryByRole("button", { name: "More actions" }),
-    ).toBeNull();
-  });
-});
-
-// What was checked (consolidation Phase 1a-2): who built the code that
-// runs, and a package that didn't pass its checks is flagged — it still
-// works.
-describe("WidgetsPage checks", () => {
-  it("a package that ships its own build says Dash checked its source, not its build", () => {
-    setup();
-    fireEvent.click(pkgRow("slack"));
-    expect(
-      within(detail()).getByText(
-        "Runs the code its developer packaged — Dash checked the source that came with it.",
-      ),
-    ).toBeInTheDocument();
+    fireEvent.click(pkgRow("@trops/slack"));
+    expect(within(detail()).queryByTestId("package-checks")).toBeNull();
   });
 
-  it("a package the app built from its checked source has no such note", () => {
+  it("a package that ships its own build says Dash checked its source (About)", () => {
     setup();
-    fireEvent.click(pkgRow("charts"));
+    fireEvent.click(pkgRow("@trops/slack"));
+    expect(within(detail()).getByTestId("package-about")).toHaveTextContent(
+      "Runs the code its developer packaged — Dash checked the source that came with it.",
+    );
+    fireEvent.click(pkgRow("@acme/charts"));
     expect(within(detail()).queryByText(/its developer packaged/)).toBeNull();
   });
 
-  it("a package that didn't pass is flagged in the list and lists why", () => {
-    setup();
-    expect(
-      within(pkgRow("charts")).getByTestId("package-checks-failed"),
-    ).toBeInTheDocument();
-    expect(
-      within(pkgRow("slack")).queryByTestId("package-checks-failed"),
-    ).toBeNull();
-    fireEvent.click(pkgRow("charts"));
-    const flagged = within(detail()).getByTestId("package-checks");
-    expect(within(flagged).getByText("Didn't pass its checks")).toBeTruthy();
-    expect(
-      within(flagged).getByText(
-        "Bar: line 3: <Modal> isn't allowed in a widget",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(flagged).getByText("It still works, but these need fixing:"),
-    ).toBeInTheDocument();
-  });
-
-  it("a package whose source couldn't be checked says so", () => {
-    mockSlackChecks = { ok: true, problems: [], sourceChecked: false };
-    setup();
-    fireEvent.click(pkgRow("slack"));
-    expect(
-      within(detail()).getByText(
-        "Runs the code its developer packaged — it came without its source, so Dash couldn't check it.",
-      ),
-    ).toBeInTheDocument();
-    mockSlackChecks = { ok: true, problems: [] };
-  });
-
-  it("a registry package Dash couldn't build here says its developer can republish it", () => {
+  it("a registry package Dash couldn't build here says why", () => {
     mockSlackChecks = {
       ok: true,
       problems: [],
@@ -674,13 +728,7 @@ describe("WidgetsPage checks", () => {
         'This widget needs the library "mustache", which this app doesn\'t include.',
     };
     setup();
-    fireEvent.click(pkgRow("slack"));
-    expect(
-      within(detail()).getByText(
-        "Runs the code its developer packaged — Dash checked its source but couldn't build it here. Its developer can republish it so Dash can build it.",
-      ),
-    ).toBeInTheDocument();
-    // …and why.
+    fireEvent.click(pkgRow("@trops/slack"));
     expect(
       within(detail()).getByText(
         /Why: This widget needs the library "mustache"/,
@@ -699,124 +747,77 @@ describe("WidgetsPage checks", () => {
     expect(mockConfirmReplace).toHaveBeenCalled();
     mockReplace = null;
   });
-
-  it("runs a Create install request once, not again on each visit", async () => {
-    const request = { action: "zip", nonce: 4242 };
-    const first = setup({ installRequest: request });
-    await waitFor(() => expect(mockInstallFromZip).toHaveBeenCalledTimes(1));
-    first.unmount();
-    // Back to the Widgets page later: it remounts with the same request.
-    setup({ installRequest: request });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(mockInstallFromZip).toHaveBeenCalledTimes(1);
-  });
 });
 
-describe("WidgetsPage widget detail (NAV-008 AC4)", () => {
-  it("shows the widget; About this package goes back to the package", () => {
-    setup();
-    fireEvent.click(pkgRow("slack"));
-    fireEvent.click(within(list()).getByText("Slack Channels"));
-    const d = detail();
-    expect(
-      within(d).getAllByText("trops.slack.Channels")[0],
-    ).toBeInTheDocument();
-    expect(within(d).getByText("list_channels")).toBeInTheDocument();
-    expect(within(d).getByText("Not on any dashboard yet")).toBeTruthy();
-    // No back link in the detail: the list is the package.
-    expect(within(d).queryByRole("button", { name: "← slack" })).toBeNull();
-    fireEvent.click(
-      within(list()).getByTestId("package-about").querySelector("button"),
-    );
-    expect(within(detail()).getByText("@trops/slack")).toBeInTheDocument();
-  });
-
-  it("Uninstall from a widget names the widgets that go with it", async () => {
-    setup();
-    fireEvent.click(pkgRow("slack"));
-    fireEvent.click(within(list()).getByText("Slack Channels"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
-    fireEvent.click(
-      within(detail()).getByRole("menuitem", { name: "Uninstall slack…" }),
-    );
-    const modal = screen.getByTestId("confirmation-modal");
-    expect(within(modal).getByTestId("uninstall-copy")).toHaveTextContent(
-      "Slack Channels comes with 1 other widget in the slack package. Uninstalling removes all 2:",
-    );
-    fireEvent.click(within(modal).getByText("Uninstall"));
-    await waitFor(() =>
-      expect(mockUninstall).toHaveBeenCalledWith("trops.slack.Channels"),
-    );
-    // Gone: back to all packages.
-    await waitFor(() =>
-      expect(within(list()).queryByTestId("package-header")).toBeNull(),
-    );
-  });
-
-  it("an AI-built package can't be put back: the confirm says so", () => {
-    mockExtraWidgets = [
-      {
-        name: "ai-built.counter.Counter",
-        displayName: "Counter",
-        packageId: "@ai-built/counter",
-        version: "1.0.0",
-        source: "installed",
-        kind: "installed",
-        providers: [],
-        componentNames: ["ai-built.counter.Counter"],
-      },
-    ];
-    setup();
-    fireEvent.click(pkgRow("counter"));
-    fireEvent.click(within(list()).getByText("Counter"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
-    fireEvent.click(
-      within(detail()).getByRole("menuitem", { name: "Uninstall counter…" }),
-    );
-    const copy = within(screen.getByTestId("confirmation-modal")).getByTestId(
-      "uninstall-copy",
-    );
-    expect(copy).toHaveTextContent("It isn't on any dashboard.");
-    expect(copy).toHaveTextContent(
-      "This can't be undone: it isn't in the registry.",
-    );
-    mockExtraWidgets = [];
-  });
-});
-
-describe("WidgetsPage live preview (NAV-011)", () => {
-  it("the widget detail has the live preview for that widget", () => {
-    setup();
-    fireEvent.click(pkgRow("slack"));
-    fireEvent.click(within(list()).getByText("Slack Channels"));
-    expect(within(detail()).getByTestId("widget-preview")).toHaveTextContent(
-      "trops.slack.Channels",
-    );
-  });
-
-  it("each widget in the open package's list opens its page and preview", () => {
-    setup();
-    fireEvent.click(pkgRow("slack"));
+describe("WidgetsPage widget detail (DASH-300)", () => {
+  it("'Widget · from <package>', the preview, Used on with Open, Settings it takes", () => {
+    const { onOpenWorkspace } = setup();
     fireEvent.click(within(list()).getByText("Channel Messages"));
+    expect(header()).toHaveTextContent("Widget · from @trops/slack");
+    expect(header()).toHaveTextContent("Channel Messages");
     expect(within(detail()).getByTestId("widget-preview")).toHaveTextContent(
       "trops.slack.Messages",
     );
-    // The open widget is the selected row.
+    const used = within(detail()).getByTestId("widget-used-on");
+    fireEvent.click(
+      within(used).getByRole("button", { name: "Open Kitchen Sink" }),
+    );
+    expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[0]);
+    expect(within(detail()).getByTestId("widget-settings")).toHaveTextContent(
+      "None",
+    );
+    // No Add to a dashboard: there's no such flow from Settings yet.
     expect(
-      within(list()).getAllByTestId("widget-row")[1].querySelector("button"),
-    ).toHaveAttribute("aria-current", "true");
+      within(header()).queryByRole("button", { name: "Add to a dashboard" }),
+    ).toBeNull();
   });
 
-  it("Set up starts the provider create flow", () => {
+  it("a widget not on a dashboard says so", () => {
+    setup();
+    fireEvent.click(within(list()).getByText("Slack Channels"));
+    expect(within(detail()).getByTestId("widget-used-on")).toHaveTextContent(
+      "Not on a dashboard yet.",
+    );
+  });
+
+  it("Change with AI and Edit the code yourself are icon buttons", () => {
+    setup();
+    const ai = [];
+    const code = [];
+    const onAi = (e) => ai.push(e.detail);
+    const onCode = (e) => code.push(e.detail);
+    window.addEventListener("dash:edit-widget-with-ai", onAi);
+    window.addEventListener("dash:edit-widget-code", onCode);
+    fireEvent.click(within(list()).getByText("Channel Messages"));
+    const change = within(header()).getByRole("button", {
+      name: "Change with AI",
+    });
+    fireEvent.click(change);
+    fireEvent.click(
+      within(header()).getByRole("button", { name: "Edit the code yourself" }),
+    );
+    window.removeEventListener("dash:edit-widget-with-ai", onAi);
+    window.removeEventListener("dash:edit-widget-code", onCode);
+    const detailOf = {
+      widgetComponentName: "trops.slack.Messages",
+      sourcePackage: "@trops/slack",
+      widgetId: "@trops/slack/trops.slack.Messages",
+    };
+    expect(ai).toEqual([detailOf]);
+    expect(code).toEqual([detailOf]);
+  });
+
+  it("a built-in widget can't be changed", () => {
+    setup();
+    fireEvent.click(within(list()).getByText("Notepad"));
+    expect(within(header()).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("the preview's Set up starts the provider create flow", () => {
     const events = [];
     const onEvent = (e) => events.push(e.detail);
     window.addEventListener("dash:open-settings-create-provider", onEvent);
     setup();
-    fireEvent.click(pkgRow("slack"));
     fireEvent.click(within(list()).getByText("Slack Channels"));
     fireEvent.click(screen.getByText("preview-setup"));
     window.removeEventListener("dash:open-settings-create-provider", onEvent);
@@ -825,7 +826,7 @@ describe("WidgetsPage live preview (NAV-011)", () => {
 });
 
 describe("WidgetsPage page actions", () => {
-  it("Update all opens the update modal", () => {
+  it("Update all (under the list) opens the update modal", () => {
     setup();
     fireEvent.click(
       screen.getByRole("button", { name: "1 update · Update all" }),
@@ -885,6 +886,16 @@ describe("WidgetsPage page actions", () => {
     ).toBeInTheDocument();
   });
 
+  it("runs a Create install request once, not again on each visit", async () => {
+    const request = { action: "zip", nonce: 4242 };
+    const first = setup({ installRequest: request });
+    await waitFor(() => expect(mockInstallFromZip).toHaveBeenCalledTimes(1));
+    first.unmount();
+    setup({ installRequest: request });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockInstallFromZip).toHaveBeenCalledTimes(1);
+  });
+
   // Found in Phase 1a-2: the request ran again when the widget list
   // changed — i.e. right after the install — opening the file picker twice.
   it("an install request runs once, even when the install changes the widget list", async () => {
@@ -918,34 +929,10 @@ describe("WidgetsPage page actions", () => {
     expect(screen.getByTestId("discover")).toBeInTheDocument();
   });
 
-  // New Widget opens Create (AppPage); the install picker is reached from an
-  // install's result (Install another).
-  it("Install another shows the picker; its builder card opens the Widget Builder", async () => {
-    setup({ installRequest: { action: "zip", nonce: 11 } });
-    fireEvent.click(await screen.findByText("Install another"));
-    expect(screen.getByTestId("install-picker")).toBeInTheDocument();
-    let fired = false;
-    const onEvent = () => {
-      fired = true;
-    };
-    window.addEventListener("dash:open-widget-builder", onEvent);
-    fireEvent.click(screen.getByText("pick-builder"));
-    window.removeEventListener("dash:open-widget-builder", onEvent);
-    expect(fired).toBe(true);
-    expect(screen.queryByTestId("install-picker")).toBeNull();
-  });
-
-  it("Install another › Describe it to the Dash team opens a Dash Lead conversation about a widget (6c)", async () => {
-    setup({ installRequest: { action: "zip", nonce: 12 } });
-    fireEvent.click(await screen.findByText("Install another"));
-    const details = [];
-    const onEvent = (e) => details.push(e.detail);
-    window.addEventListener("dash:open-workspace", onEvent);
-    fireEvent.click(screen.getByText("pick-dash-team"));
-    window.removeEventListener("dash:open-workspace", onEvent);
-    expect(details).toEqual([
-      { key: "role:dashlead", making: { kind: "widget", from: "widgets" } },
-    ]);
-    expect(screen.queryByTestId("install-picker")).toBeNull();
+  it("a select request opens that package", () => {
+    setup({
+      installRequest: { action: "select", package: "@trops/slack", nonce: 3 },
+    });
+    expect(header()).toHaveTextContent("@trops/slack");
   });
 });

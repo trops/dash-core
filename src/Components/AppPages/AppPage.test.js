@@ -51,6 +51,7 @@ const renderMock = (name, props) => (
         bot in bots view
       </button>
     ) : null}
+    {props.onOpenAppSettings ? <span data-testid="open-app-settings" /> : null}
     {props.onNewBot ? (
       <button onClick={props.onNewBot}>+ New bot</button>
     ) : null}
@@ -90,12 +91,18 @@ import { ThemeContext } from "@trops/dash-react";
 
 describe("AppPage", () => {
   it("shows the page header and its section", () => {
-    render(<AppPage pageKey="widgets" />);
+    render(<AppPage pageKey="themes" />);
     expect(screen.getByText("Manage")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Widgets" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Themes" })).toBeInTheDocument();
+    expect(screen.getByTestId("section-themes")).toBeInTheDocument();
+  });
+
+  it("Widgets has its own heading row and + Add widget ▾ (DASH-300)", () => {
+    render(<AppPage pageKey="widgets" onOpenAppSettings={() => {}} />);
     expect(screen.getByTestId("section-widgets")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).toBeNull();
+    expect(screen.queryByText("New Widget")).toBeNull();
+    expect(screen.getByTestId("open-app-settings")).toBeInTheDocument();
   });
 
   it("Bots has its own heading row: no Manage band or description (DASH-297)", () => {
@@ -112,7 +119,6 @@ describe("AppPage", () => {
 
   it.each([
     ["bots", "+ New bot", "bot"],
-    ["widgets", "New Widget", "widget"],
     ["dashboards", "New Dashboard", "dashboard"],
   ])(
     "%s: the primary action opens a Dash Lead conversation about making one (release 6c)",

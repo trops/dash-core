@@ -5,6 +5,7 @@ import {
   DropdownPanel,
   FontAwesomeIcon,
   MenuItem2,
+  useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { placeMenu, visibleBounds } from "./menuPlacement";
@@ -256,7 +257,9 @@ export const DetailGroup = ({ title, testId, children }) => {
  * falsy are skipped; destructive ones confirm in the caller's
  * ConfirmationModal.
  *
- * @param {Array<{ label: string, icon?: string, onClick: () => void }>} items
+ * @param {Array<{ label: string, icon?: string, danger?: boolean,
+ *   onClick: () => void }>} items  `danger`: in the error colour (Uninstall,
+ *   Delete — DASH-300)
  * @param {boolean} [quiet]  a ghost "…" (ButtonIcon3), as a widget's and the
  *   team strip's menu on a dashboard (DASH-290)
  */
@@ -270,6 +273,7 @@ export const OverflowMenu = ({
   quiet = false,
 }) => {
   const [open, setOpen] = useState(false);
+  const statusTokens = useStatusTokens();
   // Which edge of the button it lines up with, and up or down: so it stays
   // in view (a "⋯" near the left of a narrow window grows right, DASH-118).
   const [place, setPlace] = useState({ align: "right", direction: "down" });
@@ -314,6 +318,7 @@ export const OverflowMenu = ({
         {shown.map((item) => (
           <MenuItem2
             key={item.label}
+            textColor={item.danger ? statusTokens.error.text : null}
             onClick={() => {
               setOpen(false);
               item.onClick();

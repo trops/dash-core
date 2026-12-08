@@ -213,6 +213,8 @@ export function widgetOrgs(
 
 const CHIPS = {
   inUse: (pkg) => pkg.usedOn.length > 0,
+  // Settings › Widgets' Updates (DASH-300): packages with one waiting.
+  updates: (pkg) => !!pkg.update,
   notUsed: (pkg) => pkg.usedOn.length === 0,
   mine: (pkg) => pkg.mine,
 };
