@@ -193,6 +193,29 @@ export function detailLine(issue, now = new Date()) {
     .join(" · ");
 }
 
+const lowerFirst = (s) =>
+  s ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : "";
+
+/** Where, for the detail's kicker: "widget on Life HQ", "bot", "provider". */
+export function whereKicker(issue) {
+  return lowerFirst(whereText(issue, { long: true }));
+}
+
+/**
+ * When and how often, in words (DASH-303): "Happened 12 times since 7:30
+ * AM, last today 8:02 AM." / "Happened once, today 8:02 AM."
+ */
+export function happenedText(issue, now = new Date()) {
+  if (!issue) return "";
+  const n = issue.count || 1;
+  const last = lowerFirst(whenLongText(issue.lastAt, now));
+  if (n < 2) return `Happened once${last ? `, ${last}` : ""}.`;
+  const since = whenText(issue.firstAt, now);
+  return `Happened ${n} times${since ? ` since ${since}` : ""}${
+    last ? `, last ${last}` : ""
+  }.`;
+}
+
 /**
  * A provider issue about its sign-in (not one that couldn't start): its
  * `cause` says so. Older issues (no cause) only by the title the main

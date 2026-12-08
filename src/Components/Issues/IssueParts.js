@@ -3,6 +3,7 @@ import {
   Button,
   Button2,
   Button3,
+  ButtonIcon3,
   ConfirmationModal,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -107,7 +108,7 @@ export const IssueFacts = ({ rows = [] }) => {
  * The error as it came back (a provider's JSON), hidden behind "Show raw":
  * the readable message is what people see first.
  */
-const RawToggle = ({ raw }) => {
+export const RawToggle = ({ raw }) => {
   const [open, setOpen] = useState(false);
   const { muted, hairline } = useConfigTokens();
   return (
@@ -156,9 +157,10 @@ export function callRows(issue, { withProvider = false, now } = {}) {
 
 /**
  * "Mute errors like this": asks first, saying exactly what gets muted —
- * this widget (or bot, or provider), this call, this error.
+ * this widget (or bot, or provider), this call, this error. `icon`: an
+ * outlined icon button with a tooltip, for a detail header (DASH-303).
  */
-export const MuteButton = ({ issue, size }) => {
+export const MuteButton = ({ issue, size, icon = false }) => {
   const [open, setOpen] = useState(false);
   const { muted, hairline } = useConfigTokens();
   if (!issue || issue.status === "muted") return null;
@@ -169,11 +171,21 @@ export const MuteButton = ({ issue, size }) => {
   const close = () => setOpen(false);
   return (
     <>
-      <Button3
-        title="Mute errors like this"
-        size={size}
-        onClick={() => setOpen(true)}
-      />
+      {icon ? (
+        <ButtonIcon3
+          icon="bell-slash"
+          variant="outline"
+          ariaLabel="Mute"
+          tooltip="Mute errors like this"
+          onClick={() => setOpen(true)}
+        />
+      ) : (
+        <Button3
+          title="Mute errors like this"
+          size={size}
+          onClick={() => setOpen(true)}
+        />
+      )}
       {open ? (
         <ConfirmationModal
           isOpen
