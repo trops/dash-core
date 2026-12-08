@@ -21,110 +21,112 @@ function renderHeader(props = {}) {
   );
 }
 
-describe("DashboardHeader — Dashboard | Bots switch (TEAM-011)", () => {
-  it("is hidden when the host doesn't offer the Bots view", () => {
-    renderHeader();
+describe("DashboardHeader — viewing, on the mockup layout (DASH-290)", () => {
+  it("has the title, the settings cog and Edit layout — no view switch", () => {
+    const onOpenSettings = jest.fn();
+    const onClickEdit = jest.fn();
+    renderHeader({ onOpenSettings, onClickEdit });
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.getByText("Kitchen sink")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Dashboard settings"));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Edit layout"));
+    expect(onClickEdit).toHaveBeenCalledTimes(1);
   });
 
-  it("switches between Dashboard and Bots", () => {
+  it("no cog or Edit layout when the host doesn't offer them (a popout)", () => {
+    renderHeader();
+    expect(screen.queryByLabelText("Dashboard settings")).toBeNull();
+    expect(screen.queryByText("Edit layout")).toBeNull();
+  });
+
+  it("pops out from the dashboard view", () => {
+    const onPopout = jest.fn();
+    renderHeader({ onPopout });
+    fireEvent.click(screen.getByLabelText("Pop out"));
+    expect(onPopout).toHaveBeenCalled();
+  });
+
+  it("the team diagram and jobs views say which, and the name goes back", () => {
     const onStageModeChange = jest.fn();
-    renderHeader({ stageMode: "dashboard", onStageModeChange });
-    const group = screen.getByRole("radiogroup", { name: "View" });
-    expect(group).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Dashboard/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    fireEvent.click(screen.getByRole("radio", { name: /Bots/ }));
-    expect(onStageModeChange).toHaveBeenCalledWith("bots");
-  });
-
-  it("shows the attention count on Bots", () => {
-    renderHeader({
-      stageMode: "dashboard",
-      onStageModeChange: jest.fn(),
-      botsAttention: 3,
-    });
-    expect(screen.getByRole("radio", { name: /Bots/ })).toHaveTextContent("3");
-    expect(screen.getByLabelText("3 need attention")).toBeInTheDocument();
-  });
-
-  it("the Bots count says what it counts and for whom; clicking it opens that bot (DASH-119)", () => {
-    const onStageModeChange = jest.fn();
-    const onBotsAttentionClick = jest.fn();
-    renderHeader({
-      stageMode: "dashboard",
-      onStageModeChange,
-      botsAttention: 1,
-      botsAttentionLabel: "1 bot's last run failed: Coder",
-      onBotsAttentionClick,
-    });
-    const badge = screen.getByLabelText("1 bot's last run failed: Coder");
-    expect(badge).toHaveAttribute(
-      "title",
-      "1 bot's last run failed: Coder — click to open",
-    );
-    fireEvent.click(badge);
-    expect(onBotsAttentionClick).toHaveBeenCalledTimes(1);
-    expect(onStageModeChange).not.toHaveBeenCalled();
-  });
-
-  it("Jobs: amber when one needs you, grey while jobs are worked on (DASH-12)", () => {
     const { rerender } = renderHeader({
-      stageMode: "dashboard",
-      onStageModeChange: jest.fn(),
-      goalsAttention: 0,
-      goalsWorking: 2,
+      stageMode: "bots",
+      onStageModeChange,
+      onPopout: jest.fn(),
+      onClickEdit: jest.fn(),
+      onOpenSettings: jest.fn(),
     });
-    expect(screen.getByLabelText("2 being worked on")).toHaveClass(
-      "bg-gray-600",
-    );
-    expect(screen.queryByLabelText(/need you/)).toBeNull();
+    expect(screen.getByText("Team")).toBeInTheDocument();
+    // Dashboard-only actions are hidden there.
+    expect(screen.queryByLabelText("Pop out")).toBeNull();
+    expect(screen.queryByText("Edit layout")).toBeNull();
+    expect(screen.queryByLabelText("Dashboard settings")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Back to Kitchen sink"));
+    expect(onStageModeChange).toHaveBeenCalledWith("dashboard");
     rerender(
       <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
         <DashboardHeader
           workspace={workspace}
           preview
-          stageMode="dashboard"
-          onStageModeChange={jest.fn()}
+          stageMode="goals"
+          onStageModeChange={onStageModeChange}
+        />
+      </ThemeContext.Provider>,
+    );
+    expect(screen.getByText("Jobs")).toBeInTheDocument();
+  });
+
+  it("with no team strip: quiet Team and Jobs actions, Jobs with what's going on", () => {
+    const onOpenJobs = jest.fn();
+    const onOpenTeam = jest.fn();
+    const { rerender } = renderHeader({ onOpenJobs, onOpenTeam });
+    // Always offered, even with nothing going on.
+    expect(screen.getByTestId("header-jobs")).toHaveTextContent("Jobs");
+    fireEvent.click(screen.getByTestId("header-team"));
+    expect(onOpenTeam).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("header-jobs"));
+    expect(onOpenJobs).toHaveBeenCalled();
+    rerender(
+      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
+        <DashboardHeader
+          workspace={workspace}
+          preview
+          onOpenJobs={onOpenJobs}
+          goalsAttention={0}
+          goalsWorking={2}
+        />
+      </ThemeContext.Provider>,
+    );
+    expect(screen.getByTestId("header-jobs")).toHaveTextContent("2 running");
+    rerender(
+      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
+        <DashboardHeader
+          workspace={workspace}
+          preview
+          onOpenJobs={onOpenJobs}
           goalsAttention={1}
           goalsWorking={2}
         />
       </ThemeContext.Provider>,
     );
-    expect(screen.getByLabelText("1 need you")).toHaveClass("bg-amber-500");
-    expect(screen.queryByLabelText(/being worked on/)).toBeNull();
+    expect(screen.getByTestId("header-jobs")).toHaveTextContent("1 needs you");
   });
 
-  it("no badge when nothing needs attention", () => {
-    renderHeader({
-      stageMode: "bots",
-      onStageModeChange: jest.fn(),
-      botsAttention: 0,
-    });
-    expect(screen.queryByLabelText(/need attention/)).toBeNull();
+  it("no Team or Jobs actions when the strip has them", () => {
+    renderHeader({ goalsWorking: 3 });
+    expect(screen.queryByTestId("header-jobs")).toBeNull();
+    expect(screen.queryByTestId("header-team")).toBeNull();
   });
 
-  it("hides Pop out while the Bots view is showing", () => {
-    renderHeader({
-      stageMode: "bots",
-      onStageModeChange: jest.fn(),
-      onPopout: jest.fn(),
-      onClickEdit: jest.fn(),
-    });
-    expect(screen.queryByLabelText("Pop out")).toBeNull();
-    expect(screen.getByLabelText("Edit dashboard")).toBeInTheDocument();
-  });
-
-  it("is not shown in edit mode", () => {
+  it("edit mode has no cog or view breadcrumb", () => {
     renderHeader({
       preview: false,
       stageMode: "dashboard",
+      onOpenSettings: jest.fn(),
       onStageModeChange: jest.fn(),
     });
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByLabelText("Dashboard settings")).toBeNull();
+    expect(screen.queryByText("Edit layout")).toBeNull();
   });
 });
 

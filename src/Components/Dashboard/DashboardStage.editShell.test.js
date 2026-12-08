@@ -63,4 +63,19 @@ describe("DashboardStage — full-screen edit shell", () => {
     expect(header[1]).not.toMatch(/onSidebarChange=/);
     expect(header[1]).not.toMatch(/onOpenConfig=/);
   });
+
+  test("the stage places the team with teamPlacement (DASH-290)", () => {
+    expect(source).toMatch(/const placement = teamPlacement\(\{/);
+    expect(source).toMatch(/\{hasTeamStrip \? \(\s*<div[^>]*>\s*<TeamStrip/);
+  });
+
+  test("the header's cog opens Dashboard settings, which leaves edit mode only when editing", () => {
+    const header = source.match(/<DashboardHeader([\s\S]*?)\/>/);
+    expect(header[1]).toMatch(
+      /onOpenSettings=\{\s*popout \? null : \(\) => setIsConfigModalOpen\(true\)\s*\}/,
+    );
+    expect(source).toMatch(
+      /if \(!previewModeRef\.current\) handleToggleEditMode\(\);/,
+    );
+  });
 });

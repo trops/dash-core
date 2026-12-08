@@ -716,12 +716,13 @@ const botController = {
     // ask_role hand-offs per Planner run (CRE-011 AC4).
     this._handoffs = new HandoffCap();
 
-    // Pause state (global kill switch + per-bot), enforced at the gate and
-    // before a run starts; saved so it survives a restart (CRE-011 AC3).
+    // Pause state (global + per-bot), enforced at the gate; saved (CRE-011
+    // AC3) and broadcast as a bot list change to every window (DASH-290).
     this._pause = new PauseController({
       persistence: {
         load: () => this._store.getPauseState(),
-        save: (state) => this._store.setPauseState(state),
+        save: (s) =>
+          this._broadcast(BOT_LIST_CHANGED, this._store.setPauseState(s)),
       },
       audit: (entry) => this._logAudit(entry),
     });

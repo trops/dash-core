@@ -1265,8 +1265,13 @@ export const LayoutGridContainer = memo(
         <GridCellFrame
           editing={false}
           onPopout={onPopout}
-          // Its open issues (issues PRD): the chip at the top right and a
-          // problem border; the id is the one issues are recorded with.
+          // Its title on the card (DASH-290), as edit mode names it.
+          label={pickWidgetDisplayName(
+            cellComponent,
+            ComponentManager.config(cellComponent.component, cellComponent),
+          )}
+          // Its open issues (issues PRD): the chip beside its title and a
+          // problem edge; the id is the one issues are recorded with.
           issueTarget={
             cellComponent.component
               ? {

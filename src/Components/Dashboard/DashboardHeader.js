@@ -3,15 +3,29 @@ import {
   Button,
   Button2,
   Button3,
-  ButtonIcon,
+  ButtonIcon3,
   FontAwesomeIcon,
-  SegmentedControl,
+  StatusBadge,
+  SubHeading,
   SubHeading3,
   Tag,
-  useStatusTokens,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
 import deepEqual from "deep-equal";
+
+/**
+ * DashboardHeader — the dashboard's title row (DASH-290, the dash-react
+ * Screens/Main story).
+ *
+ * Viewing: the title, a settings cog (Dashboard settings, DASH-289) and
+ * "Edit layout"; Pop out beside it. The team strip under it carries the
+ * team (TeamStrip). The stage's other views — the team (Bots view) and its
+ * jobs — open from the strip's ⋯, or from quiet "Team" and "Jobs" actions
+ * here when there's no strip (a dashboard with no bots). While one shows,
+ * the title is a breadcrumb ("← Code Factory › Team") whose name goes back.
+ * Editing: what's being edited, + Row / + Column, Cancel and Save.
+ */
+const VIEW_NAMES = { bots: "Team", goals: "Jobs" };
 
 export const DashboardHeader = ({
   workspace,
@@ -19,6 +33,8 @@ export const DashboardHeader = ({
   onClickEdit = null,
   onPopout = null,
   onSaveChanges = null,
+  // The cog: Dashboard settings (DASH-289). Viewing only.
+  onOpenSettings = null,
   // Select-to-edit (phase 1c): the breadcrumb and the grid buttons.
   selectionLabel = null,
   selectionKind = null,
@@ -27,18 +43,16 @@ export const DashboardHeader = ({
   onAddColumn = null,
   // Name, folder, theme, layout toggles and Dashboard Config moved to the
   // EditPanel (create-entry phase 1b).
-  // Dashboard | Bots switch (bot-teams PRD TEAM-011). Present = render the
-  // switch next to the title in preview mode. `botsAttention` is the team's
-  // pending approvals + failed bots, shown as a count on "Bots".
+  // The stage's view: "dashboard", the team ("bots") or its jobs ("goals").
+  // `onStageModeChange(mode)` switches; the breadcrumb's name passes
+  // "dashboard".
   stageMode = "dashboard",
   onStageModeChange = null,
-  botsAttention = 0,
-  // What the count is, for whom ("1 bot's last run failed: Coder"), as the
-  // badge's tooltip and label; clicking the badge opens that bot.
-  botsAttentionLabel = "",
-  onBotsAttentionClick = null,
-  // Goals waiting for the user (goals-ledger PRD), shown on "Jobs" in
-  // amber; otherwise the jobs being worked on, in grey (DASH-12).
+  // No team strip (a dashboard with no bots): quiet "Team" and "Jobs"
+  // actions open those views; Jobs shows what waits for you (amber) or is
+  // being worked on.
+  onOpenTeam = null,
+  onOpenJobs = null,
   goalsAttention = 0,
   goalsWorking = 0,
 }) => {
@@ -48,6 +62,8 @@ export const DashboardHeader = ({
     /^./,
     (c) => c.toUpperCase(),
   );
+  const muted = `${currentTheme["text-neutral-medium"] || ""} dr-role-muted`;
+  const strong = `${currentTheme["text-neutral-light"] || ""} dr-role-text`;
 
   useEffect(() => {
     if (deepEqual(workspace, workspaceSelected) === false) {
@@ -55,111 +71,101 @@ export const DashboardHeader = ({
     }
   }, [workspace, workspaceSelected]);
 
+  const onDashboard = stageMode === "dashboard";
+  const jobsCount = goalsAttention > 0 ? goalsAttention : goalsWorking;
+
   return (
     <div
-      className={`dr-header flex flex-row p-1 justify-between shrink items-center px-4 ${currentTheme["bg-none"]} py-2`}
+      className={`dr-header flex flex-row justify-between shrink items-center gap-4 px-4 py-3 ${currentTheme["bg-none"]}`}
     >
       {preview === true ? (
         <>
-          <div className="flex flex-row items-center gap-4 min-w-0">
-            <SubHeading3
-              title={(workspaceSelected.name || "Untitled").replace(/^./, (c) =>
-                c.toUpperCase(),
-              )}
-              padding={false}
-              className="font-bold text-base"
-            />
-            {onStageModeChange !== null && (
-              <SegmentedControl
-                ariaLabel="View"
-                size="sm"
-                value={stageMode}
-                onChange={onStageModeChange}
-                options={[
-                  { value: "dashboard", label: "Dashboard" },
-                  {
-                    value: "bots",
-                    label: (
-                      <span className="inline-flex items-center gap-1.5">
-                        Bots
-                        {botsAttention > 0 && (
-                          <span
-                            aria-label={
-                              botsAttentionLabel ||
-                              `${botsAttention} need attention`
-                            }
-                            title={
-                              botsAttentionLabel
-                                ? `${botsAttentionLabel}${onBotsAttentionClick ? " — click to open" : ""}`
-                                : undefined
-                            }
-                            data-testid="bots-attention-badge"
-                            onClick={
-                              onBotsAttentionClick
-                                ? (e) => {
-                                    // Opens the bot, not just the Bots view.
-                                    e.stopPropagation();
-                                    onBotsAttentionClick();
-                                  }
-                                : undefined
-                            }
-                            className={`inline-flex items-center justify-center rounded-full bg-amber-500 text-gray-900 text-xs font-semibold px-1.5 h-5${onBotsAttentionClick ? " cursor-pointer" : ""}`}
-                          >
-                            {botsAttention}
-                          </span>
-                        )}
-                      </span>
-                    ),
-                  },
-                  {
-                    value: "goals",
-                    label: (
-                      <span className="inline-flex items-center gap-1.5">
-                        Jobs
-                        {goalsAttention > 0 && (
-                          <span
-                            aria-label={`${goalsAttention} need you`}
-                            className="inline-flex items-center justify-center rounded-full bg-amber-500 text-gray-900 text-xs font-semibold px-1.5 h-5"
-                          >
-                            {goalsAttention}
-                          </span>
-                        )}
-                        {goalsAttention === 0 && goalsWorking > 0 && (
-                          <span
-                            aria-label={`${goalsWorking} being worked on`}
-                            className="inline-flex items-center justify-center rounded-full bg-gray-600 text-gray-100 text-xs font-semibold px-1.5 h-5"
-                          >
-                            {goalsWorking}
-                          </span>
-                        )}
-                      </span>
-                    ),
-                  },
-                ]}
+          <div className="flex flex-row items-center gap-3 min-w-0">
+            {onDashboard ? (
+              <SubHeading
+                title={dashboardTitle}
+                padding={false}
+                className="truncate"
               />
+            ) : (
+              <Button3
+                onClick={() =>
+                  onStageModeChange && onStageModeChange("dashboard")
+                }
+                ariaLabel={`Back to ${dashboardTitle}`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="arrow-left" className="h-3 w-3" />
+                  {dashboardTitle}
+                </span>
+              </Button3>
             )}
+            {onDashboard ? null : (
+              <>
+                <span className={muted} aria-hidden="true">
+                  ›
+                </span>
+                {/* The same type scale as the name before it. */}
+                <span className={`text-sm font-semibold truncate ${strong}`}>
+                  {VIEW_NAMES[stageMode] || stageMode}
+                </span>
+              </>
+            )}
+            {onDashboard && onOpenSettings !== null ? (
+              <ButtonIcon3
+                icon="cog"
+                variant="outline"
+                ariaLabel="Dashboard settings"
+                tooltip="Dashboard settings"
+                className="h-8 w-8"
+                onClick={onOpenSettings}
+              />
+            ) : null}
           </div>
-          <div className="flex flex-row items-center gap-1">
-            {/* Dashboard Config gear is intentionally NOT rendered in
-                preview mode — wiring is a configuration concern, not a
-                viewer concern. The button only appears in edit mode
-                below. */}
-            {onPopout !== null && stageMode === "dashboard" && (
-              <ButtonIcon
+          <div className="flex flex-row items-center gap-2 shrink-0">
+            {onDashboard && onOpenTeam !== null ? (
+              <Button3 onClick={onOpenTeam} testId="header-team">
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="users" className="h-3 w-3" />
+                  Team
+                </span>
+              </Button3>
+            ) : null}
+            {onDashboard && onOpenJobs !== null ? (
+              <Button3 onClick={onOpenJobs} testId="header-jobs">
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="list-check" className="h-3 w-3" />
+                  Jobs
+                  {jobsCount > 0 ? (
+                    <StatusBadge
+                      dot={false}
+                      size="sm"
+                      state={goalsAttention > 0 ? "warning" : "info"}
+                    >
+                      {goalsAttention > 0
+                        ? `${goalsAttention} need${goalsAttention === 1 ? "s" : ""} you`
+                        : `${goalsWorking} running`}
+                    </StatusBadge>
+                  ) : null}
+                </span>
+              </Button3>
+            ) : null}
+            {onDashboard && onPopout !== null ? (
+              <ButtonIcon3
                 icon="arrow-up-right-from-square"
                 ariaLabel="Pop out"
+                tooltip="Pop out this dashboard"
                 onClick={onPopout}
-                hoverBackgroundColor={"hover:bg-neutral-700"}
               />
-            )}
-            {onClickEdit !== null && (
-              <ButtonIcon
-                icon="pencil"
-                ariaLabel="Edit dashboard"
-                onClick={onClickEdit}
-                hoverBackgroundColor={"hover:bg-neutral-700"}
-              />
-            )}
+            ) : null}
+            {onDashboard && onClickEdit !== null ? (
+              <Button3 onClick={onClickEdit}>
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="pen" className="h-3 w-3" />
+                  Edit layout
+                </span>
+              </Button3>
+            ) : null}
           </div>
         </>
       ) : (
