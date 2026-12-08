@@ -114,10 +114,10 @@ describe("BotsTab — summary (TEAM-011)", () => {
     expect(screen.queryAllByTestId("tag")).toHaveLength(0);
   });
 
-  it("marks the lead with a LEAD label, like the Bots view", async () => {
+  it("marks the lead's row with a Lead label (DASH-289: a caption, not a tag)", async () => {
     setup({ bots: [...allBots, lead] });
     await screen.findByText("Kitchen Sink Lead");
-    expect(screen.getByText("Lead")).toHaveClass("uppercase");
+    expect(screen.getByText("Lead")).toBeInTheDocument();
     expect(screen.queryAllByTestId("tag")).toHaveLength(0);
   });
 

@@ -92,7 +92,7 @@ describe("EditPanel (phase 1b)", () => {
     const h = renderPanel({ configUnresolvedCount: 2 });
     fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     expect(screen.getByText(/2 widgets need a provider/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Open Dashboard Config"));
+    fireEvent.click(screen.getByText("Open Dashboard settings"));
     expect(h.onOpenConfig).toHaveBeenCalled();
   });
 

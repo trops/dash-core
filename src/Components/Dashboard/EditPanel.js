@@ -384,7 +384,7 @@ export const EditPanel = ({
                 </span>
               )}
               <Button
-                title="Open Dashboard Config"
+                title="Open Dashboard settings"
                 onClick={onOpenConfig}
                 size="sm"
               />

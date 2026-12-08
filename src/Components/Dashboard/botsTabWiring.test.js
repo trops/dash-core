@@ -20,9 +20,9 @@ const stageSrc = fs.readFileSync(
 describe("Dashboard Config — Bots tab", () => {
   it("imports and renders BotsTab for this dashboard", () => {
     expect(modalSrc).toMatch(/import \{ BotsTab \} from "\.\/BotsTab"/);
-    expect(modalSrc).toMatch(/onClick=\{\(\) => setActiveTab\("bots"\)\}/);
+    // DASH-289: one page per menu item; Bots is the team's page.
     expect(modalSrc).toMatch(
-      /activeTab === "bots" && \(\s*<BotsTab\s+workspace=\{workspace\}\s+onOpenBotsView=\{onOpenBotsView\}/,
+      /bots: <BotsTab workspace=\{workspace\} onOpenBotsView=\{onOpenBotsView\} \/>/,
     );
   });
 });

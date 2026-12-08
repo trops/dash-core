@@ -85,20 +85,24 @@ describe("DashboardConfigModal — stageBulk retargets all rows of the provider 
  * `mainApi.notifications.setPreferences` — same path the Settings
  * panel uses, so the two views stay consistent.
  */
-describe("DashboardConfigModal — Notifications tab", () => {
-  const modalPath = path.join(__dirname, "DashboardConfigModal.js");
-  const source = fs.readFileSync(modalPath, "utf8");
+describe("DashboardConfigModal — Notifications page", () => {
+  // DASH-289: the tab is a page of Dashboard settings, in its own file.
+  const source = fs.readFileSync(
+    path.join(__dirname, "SettingsPages", "NotificationsPage.js"),
+    "utf8",
+  );
+  const modal = fs.readFileSync(
+    path.join(__dirname, "DashboardConfigModal.js"),
+    "utf8",
+  );
+  const pages = fs.readFileSync(
+    path.join(__dirname, "SettingsPages", "pages.js"),
+    "utf8",
+  );
 
-  test("notifications tab is registered as a value", () => {
-    expect(source).toMatch(/setActiveTab\(\s*["']notifications["']\s*\)/);
-    expect(source).toMatch(/activeTab\s*===\s*["']notifications["']/);
-  });
-
-  test("notifications tab has a visible label/button", () => {
-    // Tab labels are rendered as plain text inside the tab buttons —
-    // expect the word "Notifications" to appear at least once near
-    // the tab block.
-    expect(source).toMatch(/>\s*Notifications\s*</);
+  test("notifications is a page in the menu, shown by the window", () => {
+    expect(pages).toMatch(/key:\s*"notifications",\s*label:\s*"Notifications"/);
+    expect(modal).toMatch(/notifications:\s*\(\s*<NotificationsPage/);
   });
 
   test('"Enable all" and "Disable all" bulk controls exist', () => {

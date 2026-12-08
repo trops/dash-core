@@ -1,0 +1,217 @@
+import {
+  listEvents,
+  listenersFor,
+  removedSenderName,
+  removedText,
+  sendersText,
+} from "./eventWiring";
+
+const tickets = {
+  component: "trops.jira.OpenTickets",
+  itemId: "1",
+  label: "Open tickets",
+  events: ["ticketSelected", "readComplete"],
+};
+const prs = {
+  component: "trops.github.PullRequests",
+  itemId: "2",
+  label: "Pull requests",
+  events: ["prSelected"],
+};
+const reviewer = {
+  component: "bot:local/reviewer",
+  itemId: "bot_r",
+  label: "Reviewer (bot)",
+  events: ["completed"],
+};
+const receivers = [
+  {
+    component: "trops.github.PullRequests",
+    itemId: "2",
+    label: "Pull requests",
+    eventHandlers: ["onTicketSelected", "refresh"],
+  },
+  {
+    component: "trops.jira.OpenTickets",
+    itemId: "1",
+    label: "Open tickets",
+    eventHandlers: ["onSprintSelected"],
+  },
+];
+const wire = (src, ev, rc, ri, h) => ({
+  sourceComponent: src.component || src,
+  sourceItemId: src.itemId || "9",
+  eventName: ev,
+  receiverComponent: rc,
+  receiverItemId: ri,
+  handlerName: h,
+});
+
+describe("listEvents", () => {
+  it("one row per sender and event: wired first, declared, then every widget's own", () => {
+    const saved = [
+      wire(
+        prs,
+        "prSelected",
+        "trops.jira.OpenTickets",
+        "1",
+        "onSprintSelected",
+      ),
+    ];
+    const rows = listEvents({
+      emitters: [tickets, prs, reviewer],
+      wiring: saved,
+      persisted: saved,
+    });
+    expect(rows.map((r) => [r.eventName, r.sender, r.count])).toEqual([
+      ["prSelected", "Pull requests", 1],
+      ["ticketSelected", "Open tickets", 0],
+      ["completed", "Reviewer (bot)", 0],
+      ["readComplete", "Open tickets", 0],
+    ]);
+  });
+
+  it("keeps rows in place while staged changes come and go", () => {
+    const staged = [
+      wire(
+        tickets,
+        "ticketSelected",
+        "trops.github.PullRequests",
+        "2",
+        "refresh",
+      ),
+    ];
+    const rows = listEvents({
+      emitters: [tickets, prs],
+      wiring: staged,
+      persisted: [],
+    });
+    expect(rows[0].eventName).toBe("ticketSelected");
+    expect(rows[0].count).toBe(1);
+  });
+
+  it("lists a wired event whose sender is gone, saying why", () => {
+    const gone = wire(
+      "trops.jira.SprintChart",
+      "sprintSelected",
+      "trops.jira.OpenTickets",
+      "1",
+      "onSprintSelected",
+    );
+    const rows = listEvents({
+      emitters: [tickets],
+      wiring: [gone],
+      persisted: [gone],
+      orphans: [{ ...gone, reason: "source-missing" }],
+    });
+    expect(rows[0]).toMatchObject({
+      eventName: "sprintSelected",
+      sender: "Sprint chart",
+      removed: "source-missing",
+      count: 1,
+    });
+  });
+
+  it("a sender that stopped sending an event keeps its name", () => {
+    const old = wire(prs, "prMerged", "trops.jira.OpenTickets", "1", "x");
+    const rows = listEvents({
+      emitters: [prs],
+      wiring: [old],
+      persisted: [old],
+      orphans: [{ ...old, reason: "event-not-emitted" }],
+    });
+    const row = rows.find((r) => r.eventName === "prMerged");
+    expect(row.sender).toBe("Pull requests");
+    expect(removedText(row)).toBe("Pull requests no longer sends this.");
+  });
+});
+
+describe("listenersFor", () => {
+  const event = {
+    key: "trops.jira.OpenTickets|1|ticketSelected",
+    component: "trops.jira.OpenTickets",
+    itemId: "1",
+    eventName: "ticketSelected",
+  };
+
+  it("every other widget's handlers, the wired ones first and ticked", () => {
+    const w = wire(
+      tickets,
+      "ticketSelected",
+      "trops.github.PullRequests",
+      "2",
+      "refresh",
+    );
+    const rows = listenersFor(event, {
+      receivers,
+      wiring: [w],
+      persisted: [w],
+    });
+    expect(rows.map((r) => [r.label, r.handlerName, !!r.entry])).toEqual([
+      ["Pull requests", "refresh", true],
+      ["Pull requests", "onTicketSelected", false],
+    ]);
+  });
+
+  it("keeps a listener whose handler is gone, marked stale, after unticking", () => {
+    const w = wire(
+      tickets,
+      "ticketSelected",
+      "trops.github.PullRequests",
+      "2",
+      "onOldThing",
+    );
+    const wired = listenersFor(event, {
+      receivers,
+      wiring: [w],
+      persisted: [w],
+    });
+    expect(wired[0]).toMatchObject({
+      handlerName: "onOldThing",
+      stale: "handler-not-declared",
+    });
+    expect(wired[0].entry).toBeTruthy();
+    const unticked = listenersFor(event, {
+      receivers,
+      wiring: [],
+      persisted: [w],
+    });
+    expect(unticked[0]).toMatchObject({
+      handlerName: "onOldThing",
+      entry: null,
+    });
+  });
+
+  it("nothing picked: no rows", () => {
+    expect(listenersFor(null, { receivers })).toEqual([]);
+  });
+});
+
+describe("names", () => {
+  it("a removed sender is named from what the wiring kept", () => {
+    expect(removedSenderName("trops.jira.SprintChart")).toBe("Sprint chart");
+    expect(removedSenderName("bot:local/inbox-watch")).toBe(
+      "inbox watch (bot)",
+    );
+  });
+
+  it("removedText says why nothing sends an event", () => {
+    expect(removedText({ sender: "A", removed: "source-missing" })).toBe(
+      "A was removed, so nothing sends this.",
+    );
+    expect(removedText({ sender: "A", removed: "bot-missing" })).toBe(
+      "A was removed, so nothing sends this.",
+    );
+    expect(
+      removedText({ sender: "A", removed: "source-component-mismatch" }),
+    ).toBe("A was replaced, so nothing sends this.");
+    expect(removedText({ sender: "A", removed: null })).toBeNull();
+  });
+
+  it("sendersText counts widgets and bots apart", () => {
+    expect(
+      sendersText([tickets, reviewer, { ...reviewer, itemId: "b2" }]),
+    ).toBe("1 widget and 2 bots");
+    expect(sendersText([])).toBe("");
+  });
+});

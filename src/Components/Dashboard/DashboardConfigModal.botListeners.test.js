@@ -1,7 +1,8 @@
 /**
- * Dashboard Config › Listeners — bots as sources (bot-teams TEAM-012): a
- * widget handler can be wired to one of this dashboard's bots, saved as the
- * bot's bus event (`bot:<ref>[<botId>].<event>`).
+ * Dashboard settings › Listeners — bots as senders (bot-teams TEAM-012;
+ * by event since DASH-289): a bot's events are listed with it as sender,
+ * and a widget handler ticked under one is saved as the bot's bus event
+ * (`bot:<ref>[<botId>].<event>`).
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -82,17 +83,19 @@ afterEach(() => {
 });
 
 describe("Listeners — bots as sources (TEAM-012)", () => {
-  it("offers this dashboard's bots as sources and saves the bot's bus event", async () => {
+  it("lists this dashboard's bots' events and saves the bot's bus event", async () => {
     const { onSaveListeners } = setup();
-    fireEvent.click(await screen.findByText("Gmail Inbox"));
-    fireEvent.click(screen.getByText("refresh"));
-    const card = (await screen.findByText("Inbox (bot)")).closest(
-      "div.rounded-lg",
+    // By event (DASH-289): the bot's "completed" with its sender.
+    const event = await screen.findByTestId(
+      "event-bot:local/inbox|bot_i|completed",
     );
+    expect(within(event).getByText("Inbox (bot)")).toBeInTheDocument();
     expect(screen.queryByText("Elsewhere (bot)")).toBeNull();
-    const completed = within(card).getByText("completed").closest("label");
-    fireEvent.click(within(completed).getByTestId("icon-square"));
-    fireEvent.click(screen.getByText("Save changes"));
+    fireEvent.click(within(event).getByText("completed"));
+    fireEvent.click(
+      screen.getByLabelText("Gmail Inbox refresh listens to completed"),
+    );
+    fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(onSaveListeners).toHaveBeenCalled());
     expect(onSaveListeners.mock.calls[0][0].adds).toEqual([
       expect.objectContaining({

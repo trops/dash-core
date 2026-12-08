@@ -535,7 +535,7 @@ describe("DashboardsPage — detail", () => {
     );
     expect(h.onOpenBotsView).toHaveBeenCalledWith(ks);
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "Dashboard Config" }),
+      within(detail()).getByRole("button", { name: "Dashboard settings" }),
     );
     expect(h.onOpenDashboardConfig).toHaveBeenCalledWith(ks);
   });

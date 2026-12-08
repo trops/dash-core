@@ -242,16 +242,16 @@ export const PermissionsTab = ({ workspace }) => {
   const totalGranted = filteredRows.filter((r) => r.granted).length;
 
   if (loading) {
-    return <div className={`text-sm p-4 ${muted}`}>Loading permissions…</div>;
+    return <div className={`text-sm ${muted}`}>Loading permissions…</div>;
   }
 
   if (filteredRows.length === 0) {
     return (
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-3">
         <div className="text-sm">
           No widgets in this dashboard request any MCP permissions.
         </div>
-        <div className={`text-xs ${muted}`}>
+        <div className={`text-sm ${muted}`}>
           Permissions only show up here when a widget's published manifest (or
           local source) declares MCP tool usage.
         </div>
@@ -260,9 +260,9 @@ export const PermissionsTab = ({ workspace }) => {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex flex-col" data-testid="permissions-page">
       <div
-        className={`flex-shrink-0 flex flex-row items-center justify-between gap-2 pb-3 border-b ${hairline}`}
+        className={`flex flex-row items-center justify-between gap-2 pb-3 border-b ${hairline}`}
       >
         <div className="flex flex-col">
           <span className="text-sm font-medium">
@@ -270,7 +270,7 @@ export const PermissionsTab = ({ workspace }) => {
             {filteredRows.length === 1 ? "" : "s"} with permissions in this
             dashboard
           </span>
-          <span className={`text-xs mt-0.5 ${muted}`}>
+          <span className={`text-sm mt-0.5 ${muted}`}>
             {totalGranted} currently granted across {totalDeclared} declared
             server{totalDeclared === 1 ? "" : "s"}
           </span>
@@ -303,7 +303,7 @@ export const PermissionsTab = ({ workspace }) => {
             <span className="text-sm font-medium">
               Revoke all permissions for this dashboard?
             </span>
-            <span className={`text-xs ${muted}`}>
+            <span className={`text-sm ${muted}`}>
               Every widget here will ask for consent again the next time it uses
               a tool.
             </span>
@@ -326,9 +326,9 @@ export const PermissionsTab = ({ workspace }) => {
         </div>
       )}
       {error && (
-        <div className="flex-shrink-0 text-xs text-red-400 mt-3">{error}</div>
+        <div className="flex-shrink-0 text-sm text-red-400 mt-3">{error}</div>
       )}
-      <div className="flex-1 min-h-0 overflow-y-auto pt-3 space-y-3">
+      <div className="pt-3 space-y-3">
         {filteredRows.map((row) => (
           <WidgetGrantRow
             key={row.widgetId}
