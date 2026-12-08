@@ -456,11 +456,12 @@ describe("DashboardsPage — dashboard detail", () => {
       "Dashboard settings…",
       "Delete dashboard…",
     ]);
-    expect(menuItem("Delete dashboard…")).toHaveAttribute(
-      "data-text-color",
-      "text-red-200",
+    expect(menuItem("Delete dashboard…").querySelector("span")).toHaveClass(
+      "text-red-400",
     );
-    expect(menuItem("Duplicate")).not.toHaveAttribute("data-text-color");
+    expect(menuItem("Duplicate").querySelector("span")).not.toHaveClass(
+      "text-red-400",
+    );
   });
 
   it("every ··· action works", async () => {

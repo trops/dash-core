@@ -53,11 +53,12 @@ export const NameInPlace = ({ value, onChange, ariaLabel, autoFocus }) => (
     onChange={onChange}
     title="Click to rename"
     autoFocus={autoFocus}
-    backgroundColor="bg-transparent"
-    borderColor="border-transparent"
+    // dash-react's heading field (DASH-284): no well, no edge until
+    // hovered; focus keeps its ring.
+    data-variant="heading"
     height="h-9"
     padding="px-1"
-    inputClassName="text-xl font-semibold shadow-none -ml-1"
+    inputClassName="text-xl font-semibold -ml-1"
   />
 );
 
