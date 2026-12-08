@@ -67,12 +67,6 @@ describe("DashboardStage — Bots view wiring (TEAM-011)", () => {
 });
 
 describe("DashboardStage — bot teams wiring", () => {
-  it("passes the dashboards list into Dashboard Config", () => {
-    expect(stageSrc).toMatch(
-      /<DashboardConfigModal[\s\S]*?workspaces=\{workspaceConfig\}/,
-    );
-  });
-
   it("makes sure an opened dashboard has its idle team lead (TEAM-002)", () => {
     expect(stageSrc).toMatch(
       /bots\.ensureLead\(\s*workspaceSelected\.id,\s*workspaceSelectedSavedName \|\| workspaceSelected\.name/,

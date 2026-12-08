@@ -118,3 +118,26 @@ export function stagedChangeCount(staged = {}, listeners = {}, prefs = {}) {
     fields(prefs)
   );
 }
+
+/**
+ * The staged provider choices that change something: a choice equal to
+ * the provider a widget already resolves to is dropped (so "Every widget"
+ * only counts and saves the rows it really changes).
+ * @param {object} staged  widgetId → { [providerType]: providerName }
+ * @param {Array} bindings  getAllProviderBindings() rows, as saved
+ */
+export function realProviderChanges(staged = {}, bindings = []) {
+  const out = {};
+  for (const [widgetId, byType] of Object.entries(staged || {})) {
+    for (const [type, name] of Object.entries(byType || {})) {
+      const b = bindings.find(
+        (x) =>
+          String(x.widgetId) === String(widgetId) && x.providerType === type,
+      );
+      const current = b ? b.resolvedProviderName || "" : null;
+      if (current !== null && (name || "") === current) continue;
+      out[widgetId] = { ...(out[widgetId] || {}), [type]: name };
+    }
+  }
+  return out;
+}

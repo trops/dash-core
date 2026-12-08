@@ -2,7 +2,6 @@ import React, { useContext, useMemo, useState } from "react";
 import {
   Button,
   Button2,
-  Button3,
   ConfirmationModal,
   Modal,
   PageHead,
@@ -35,6 +34,7 @@ import {
   dashboardPageText,
   dashboardPages,
   initialDashboardPage,
+  realProviderChanges,
   stagedChangeCount,
 } from "./SettingsPages/pages";
 import { sameWiringEntry } from "./SettingsPages/eventWiring";
@@ -51,6 +51,12 @@ const WINDOW_WIDTH = "w-[min(1240px,calc(100vw-32px))]";
 const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
 const GUTTER = { scrollbarGutter: "stable" };
 const NO_LISTENERS = { adds: [], removes: [] };
+const LISTENERS_VIEW = {
+  picked: null,
+  query: "",
+  allEvents: false,
+  allListeners: false,
+};
 
 /**
  * DashboardConfigModal — Dashboard settings (DASH-289, the Dashboard
@@ -62,11 +68,13 @@ const NO_LISTENERS = { adds: [], removes: [] };
  * Discard and Save.
  *
  * Providers, Listeners and Widgets changes are staged here, so they wait
- * across pages and are saved together: provider choices (onSaveBindings),
- * listener adds and removes (onSaveListeners, applied with
- * applyWiringChanges) and widget settings (onSaveUserPrefs). Save closes
- * the window. Notifications, Permissions and Bots write as they change.
- * Closing (✕, Escape, outside click) with unsaved changes asks first.
+ * across pages and are saved together in one call, `onSaveAll({ bindings,
+ * listeners, prefs })`: the host applies them to one workspace in turn
+ * (applyDashboardSettings), so no kind overwrites another. Without it,
+ * the older per-kind callbacks are called. Save closes the window.
+ * Notifications (outside editing) and Permissions write as they change;
+ * Bots only shows the team. Closing (✕, Escape, outside click) with
+ * unsaved changes asks first.
  *
  * Opens on install when a required provider is still missing (the
  * dashboard's banner), from the edit panel and from the Dashboards page.
@@ -77,7 +85,6 @@ const NO_LISTENERS = { adds: [], removes: [] };
  * @param {boolean} isOpen
  * @param {(open: boolean) => void} setIsOpen
  * @param {object} workspace  the dashboard (layout/pages/sidebarLayout/…)
- * @param {object[]} [workspaces]  all dashboards (the Bots page)
  * @param {object|Array} appProviders  a map by provider name, or an array;
  *   each has { type, isDefaultForType }
  * @param {boolean} [providersLoaded]  an empty provider list then means
@@ -86,6 +93,10 @@ const NO_LISTENERS = { adds: [], removes: [] };
  *   `providers: [...]`
  * @param {(componentName) => object|null} [getWidgetConfig]  a widget's
  *   ComponentManager entry (events, eventHandlers, userConfig…)
+ * @param {(changes: { bindings: Array<{widgetId, providerType,
+ *   providerName}>, listeners: {adds: Array, removes: Array},
+ *   prefs: Array<{widgetId, key, value}> }) => void} [onSaveAll]
+ *   every staged change in one call (preferred)
  * @param {(changes: Array<{widgetId, providerType, providerName}>) => void} onSaveBindings
  * @param {(changes: {adds: Array, removes: Array}) => void} onSaveListeners
  *   each entry `{ receiverItemId, receiverComponent, handlerName,
@@ -102,7 +113,6 @@ export const DashboardConfigModal = ({
   isOpen,
   setIsOpen,
   workspace,
-  workspaces = [],
   appProviders,
   providersLoaded,
   getWidgetRequirements,
@@ -110,6 +120,7 @@ export const DashboardConfigModal = ({
   onSaveBindings,
   onSaveListeners,
   onSaveUserPrefs = null,
+  onSaveAll = null,
   onSkip = null,
   initialTab = "providers",
   onOpenBotsView = null,
@@ -120,7 +131,6 @@ export const DashboardConfigModal = ({
     <DashboardSettingsWindow
       setIsOpen={setIsOpen}
       workspace={workspace}
-      workspaces={workspaces}
       appProviders={appProviders}
       providersLoaded={providersLoaded}
       getWidgetRequirements={getWidgetRequirements}
@@ -128,6 +138,7 @@ export const DashboardConfigModal = ({
       onSaveBindings={onSaveBindings}
       onSaveListeners={onSaveListeners}
       onSaveUserPrefs={onSaveUserPrefs}
+      onSaveAll={onSaveAll}
       onSkip={onSkip}
       initialTab={initialTab}
       onOpenBotsView={onOpenBotsView}
@@ -148,6 +159,7 @@ function DashboardSettingsWindow({
   onSaveBindings,
   onSaveListeners,
   onSaveUserPrefs,
+  onSaveAll,
   onSkip,
   initialTab,
   onOpenBotsView,
@@ -160,6 +172,9 @@ function DashboardSettingsWindow({
   const [query, setQuery] = useState("");
   // "close" | "skip" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
+  // The Listeners page's picked event, search and "Show more", kept here so
+  // switching pages doesn't lose them.
+  const [listenersView, setListenersView] = useState(LISTENERS_VIEW);
 
   // Staged provider choices: widgetId → { [providerType]: providerName }.
   const [staged, setStaged] = useState({});
@@ -291,7 +306,14 @@ function DashboardSettingsWindow({
     (o) => !stagedListeners.removes.some((r) => sameWiringEntry(r, o)),
   ).length;
 
-  const changes = stagedChangeCount(staged, stagedListeners, stagedPrefs);
+  // A staged choice that matches what a widget already uses isn't a
+  // change ("Every widget" stages every row; only the differing ones count
+  // and are saved).
+  const realStaged = useMemo(
+    () => realProviderChanges(staged, bindings),
+    [staged, bindings],
+  );
+  const changes = stagedChangeCount(realStaged, stagedListeners, stagedPrefs);
   const dirty = changes > 0;
 
   function stagePrefField(widgetId, key, value) {
@@ -378,24 +400,15 @@ function DashboardSettingsWindow({
   }
 
   function handleSave() {
-    const providerChanges = [];
-    for (const [widgetId, byType] of Object.entries(staged)) {
+    const bindingChanges = [];
+    for (const [widgetId, byType] of Object.entries(realStaged)) {
       for (const [providerType, providerName] of Object.entries(byType)) {
-        providerChanges.push({
+        bindingChanges.push({
           widgetId,
           providerType,
           providerName: providerName || null,
         });
       }
-    }
-    if (providerChanges.length > 0 && typeof onSaveBindings === "function") {
-      onSaveBindings(providerChanges);
-    }
-    if (
-      (stagedListeners.adds.length > 0 || stagedListeners.removes.length > 0) &&
-      typeof onSaveListeners === "function"
-    ) {
-      onSaveListeners(stagedListeners);
     }
     const prefChanges = [];
     for (const [widgetId, fields] of Object.entries(stagedPrefs)) {
@@ -403,8 +416,27 @@ function DashboardSettingsWindow({
         prefChanges.push({ widgetId, key, value });
       }
     }
-    if (prefChanges.length > 0 && typeof onSaveUserPrefs === "function") {
-      onSaveUserPrefs(prefChanges);
+    const hasListeners =
+      stagedListeners.adds.length > 0 || stagedListeners.removes.length > 0;
+    if (typeof onSaveAll === "function") {
+      // One call: the host applies every kind to the same workspace.
+      if (bindingChanges.length || hasListeners || prefChanges.length) {
+        onSaveAll({
+          bindings: bindingChanges,
+          listeners: stagedListeners,
+          prefs: prefChanges,
+        });
+      }
+    } else {
+      if (bindingChanges.length > 0 && typeof onSaveBindings === "function") {
+        onSaveBindings(bindingChanges);
+      }
+      if (hasListeners && typeof onSaveListeners === "function") {
+        onSaveListeners(stagedListeners);
+      }
+      if (prefChanges.length > 0 && typeof onSaveUserPrefs === "function") {
+        onSaveUserPrefs(prefChanges);
+      }
     }
     discard();
     setIsOpen(false);
@@ -445,7 +477,7 @@ function DashboardSettingsWindow({
   const footNote = immediate
     ? "Changes on this page apply right away."
     : onEditInPanel
-      ? "Saved changes join your dashboard edits."
+      ? "Saved with your dashboard edits; Cancel there undoes them."
       : null;
   const scrollbar = `overflow-y-auto scrollbar scrollbar-thin scrollbar-track-transparent ${themeVariant === "light" ? "scrollbar-thumb-gray-300" : "scrollbar-thumb-gray-700"}`;
 
@@ -467,6 +499,10 @@ function DashboardSettingsWindow({
         orphans={orphans}
         onAdd={stageListenerAdd}
         onRemove={stageListenerRemove}
+        view={listenersView}
+        onViewChange={(patch) =>
+          setListenersView((prev) => ({ ...prev, ...patch }))
+        }
       />
     ),
     notifications: (
@@ -573,7 +609,7 @@ function DashboardSettingsWindow({
           </SettingsModal.Body>
           <SettingsModal.Footer note={footNote}>
             {typeof onSkip === "function" && savedUnresolved > 0 ? (
-              <Button3
+              <Button2
                 title="Skip for now"
                 onClick={() => requestLeave("skip")}
               />

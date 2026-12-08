@@ -1,5 +1,5 @@
 import React from "react";
-import { Button3 } from "@trops/dash-react";
+import { Button3, Caption, Card, ListRow } from "@trops/dash-react";
 import { useConfigTokens } from "./ConfigListRow";
 
 /**
@@ -16,27 +16,34 @@ import { useConfigTokens } from "./ConfigListRow";
  * @param {Array} widgets  { uuid, component, itemId, title, notifications }
  */
 export const NotificationsList = ({ widgets = [], onEditInPanel }) => {
-  const { muted, strong, hairline } = useConfigTokens();
+  const { muted, hairline } = useConfigTokens();
+  if (widgets.length === 0) {
+    return (
+      <span className={`text-sm ${muted}`} data-testid="notifications-list">
+        No widget on this dashboard sends notifications.
+      </span>
+    );
+  }
   return (
-    <div className="flex flex-col gap-3" data-testid="notifications-list">
-      {widgets.length === 0 ? (
-        <span className={`text-sm ${muted}`}>
-          No widget on this dashboard sends notifications.
-        </span>
-      ) : (
-        widgets.map((w) => (
-          <div
-            key={`${w.component}|${w.uuid || w.itemId}`}
-            className={`flex flex-row items-center gap-3 border rounded-lg px-4 py-3 ${hairline}`}
-          >
-            <div className="flex flex-col flex-1 min-w-0">
-              <span className={`text-sm font-medium ${strong}`}>{w.title}</span>
-              <span className={`text-sm ${muted}`}>
-                {(w.notifications || [])
-                  .map((n) => n.displayName || n.key)
-                  .join(" · ")}
-              </span>
-            </div>
+    <Card
+      variant="outline"
+      padding="p-0"
+      className="overflow-hidden"
+      testId="notifications-list"
+    >
+      {widgets.map((w, i) => (
+        <ListRow
+          key={`${w.component}|${w.uuid || w.itemId}`}
+          className={`rounded-none px-3.5 ${i ? `border-t ${hairline}` : ""}`}
+          title={w.title}
+          meta={
+            <Caption>
+              {(w.notifications || [])
+                .map((n) => n.displayName || n.key)
+                .join(" · ")}
+            </Caption>
+          }
+          control={
             <Button3
               title="Edit in panel"
               size="sm"
@@ -51,9 +58,9 @@ export const NotificationsList = ({ widgets = [], onEditInPanel }) => {
                 })
               }
             />
-          </div>
-        ))
-      )}
-    </div>
+          }
+        />
+      ))}
+    </Card>
   );
 };

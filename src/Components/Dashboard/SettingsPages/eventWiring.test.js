@@ -1,4 +1,5 @@
 import {
+  needsLook,
   listEvents,
   listenersFor,
   removedSenderName,
@@ -191,7 +192,7 @@ describe("names", () => {
   it("a removed sender is named from what the wiring kept", () => {
     expect(removedSenderName("trops.jira.SprintChart")).toBe("Sprint chart");
     expect(removedSenderName("bot:local/inbox-watch")).toBe(
-      "inbox watch (bot)",
+      "Inbox watch (bot)",
     );
   });
 
@@ -213,5 +214,61 @@ describe("names", () => {
       sendersText([tickets, reviewer, { ...reviewer, itemId: "b2" }]),
     ).toBe("1 widget and 2 bots");
     expect(sendersText([])).toBe("");
+  });
+});
+
+describe("review fixes (DASH-289)", () => {
+  const goneEvent = {
+    key: "trops.jira.SprintChart|5|sprintSelected",
+    component: "trops.jira.SprintChart",
+    itemId: "5",
+    eventName: "sprintSelected",
+    removed: "source-missing",
+  };
+  it("a removed event lists only what's wired or saved, not new listeners", () => {
+    const w = wire(
+      "trops.jira.SprintChart",
+      "sprintSelected",
+      "trops.jira.OpenTickets",
+      "1",
+      "onSprintSelected",
+    );
+    w.sourceItemId = "5";
+    const rows = listenersFor(goneEvent, {
+      receivers,
+      wiring: [w],
+      persisted: [w],
+    });
+    expect(rows.map((r) => [r.label, r.handlerName])).toEqual([
+      ["Open tickets", "onSprintSelected"],
+    ]);
+  });
+
+  it("an event with a listener whose handler is gone needs a look", () => {
+    const w = wire(
+      tickets,
+      "ticketSelected",
+      "trops.github.PullRequests",
+      "2",
+      "onGone",
+    );
+    const rows = listEvents({
+      emitters: [tickets],
+      wiring: [w],
+      persisted: [w],
+      orphans: [{ ...w, reason: "handler-not-declared" }],
+    });
+    const row = rows.find((r) => r.eventName === "ticketSelected");
+    expect(row.removed).toBeNull();
+    expect(row.staleListeners).toBe(1);
+    expect(needsLook(row)).toBe(true);
+    // Unwired (staged): no longer needs a look.
+    const after = listEvents({
+      emitters: [tickets],
+      wiring: [],
+      persisted: [w],
+      orphans: [{ ...w, reason: "handler-not-declared" }],
+    }).find((r) => r.eventName === "ticketSelected");
+    expect(needsLook(after)).toBe(false);
   });
 });

@@ -251,7 +251,9 @@ describe("Listeners — by event", () => {
     renderListeners(dashboard(), { onEditInPanel: () => {} });
     expect(await screen.findByTestId("listeners-page")).toBeInTheDocument();
     expect(
-      screen.getByText("Saved changes join your dashboard edits."),
+      screen.getByText(
+        "Saved with your dashboard edits; Cancel there undoes them.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -278,6 +280,43 @@ describe("Listeners — by event", () => {
     );
     expect(within(events).getByText("No event matches.")).toBeInTheDocument();
     delete configs["trops.dash.Many"];
+  });
+});
+
+describe("Listeners — review fixes", () => {
+  it("a removed sender's event offers no new listeners, only what's wired", async () => {
+    renderListeners();
+    const detail = await screen.findByTestId("listeners-detail");
+    expect(screen.getByText("Listening to sprintSelected")).toBeInTheDocument();
+    expect(
+      within(detail).getByLabelText(
+        "Open tickets onSprintSelected listens to sprintSelected",
+      ),
+    ).toBeChecked();
+    expect(within(detail).queryByText("Pull requests")).toBeNull();
+  });
+
+  it("Unwire all keeps the picked event instead of jumping", async () => {
+    renderListeners();
+    fireEvent.click(await screen.findByRole("button", { name: "Unwire all" }));
+    expect(screen.getByText("Listening to sprintSelected")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(
+        "Open tickets onSprintSelected listens to sprintSelected",
+      ),
+    ).not.toBeChecked();
+  });
+
+  it("switching pages keeps the picked event", async () => {
+    renderListeners();
+    fireEvent.click(
+      within(await screen.findByTestId("listeners-events")).getByText(
+        "prSelected",
+      ),
+    );
+    fireEvent.click(menuItem("Widgets"));
+    fireEvent.click(menuItem("Listeners"));
+    expect(screen.getByText("Listening to prSelected")).toBeInTheDocument();
   });
 });
 

@@ -22,6 +22,8 @@ import { numberDuplicateLabels } from "../../utils/numberDuplicateLabels";
 import { useConfigTokens } from "./ConfigListRow";
 
 const ALL_WIDGETS_ID = "__ALL__";
+const fieldsText = (n) =>
+  n === 0 ? "No configurable fields" : `${n} field${n === 1 ? "" : "s"}`;
 
 /**
  * Build the scoped registry identifier for a widget. Surfaces the
@@ -221,6 +223,16 @@ export const WidgetsTab = ({
                     testId={`widget-row-${w.id}`}
                     className={row}
                     title={w.displayName}
+                    meta={
+                      <Caption>
+                        {[
+                          widgetPackageLabel(w.widgetRef),
+                          fieldsText(Object.keys(w.userConfig).length),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Caption>
+                    }
                     selected={selectedId === w.id}
                     onClick={() => setSelectedId(w.id)}
                     control={
@@ -386,13 +398,13 @@ function BulkEditPane({ sharedFields, stagedPrefs, onApplyAll }) {
   return (
     <div>
       <div className="mb-3">
-        <div className={`font-semibold ${strong}`}>All Widgets</div>
+        <div className={`font-semibold ${strong}`}>All widgets</div>
         <div className={`text-sm ${muted}`}>
           Fields declared by 2+ widgets on this dashboard. Apply once to update
           every matching widget.
         </div>
       </div>
-      <div className="space-y-3">
+      <div className="flex flex-col">
         {sharedFields.map((field) => (
           <SharedFieldRow
             key={`${field.key}::${field.schema.type}`}
@@ -430,7 +442,8 @@ function SharedFieldRow({ field, stagedPrefs, onApplyAll }) {
   const fieldClass = `w-full px-2 py-1.5 rounded-lg border text-sm ${fieldBg} ${hairline} ${strong}`;
 
   return (
-    <div className={`rounded-lg border p-3 ${hairline}`}>
+    // A section of the pane (no card inside the page's box): a rule above.
+    <div className={`border-t py-3 ${hairline}`}>
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex-1 min-w-0">
           <div className={`text-sm font-semibold ${strong}`}>

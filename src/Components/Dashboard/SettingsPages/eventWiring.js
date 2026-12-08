@@ -35,8 +35,8 @@ export function sameWiringEntry(a, b) {
 export function removedSenderName(component) {
   const c = String(component || "");
   if (isBotSource(c)) {
-    const ref = c.slice(4).split("/").pop();
-    return `${humanizeName(ref) || "a bot"} (bot)`;
+    const ref = humanizeName(c.slice(4).split("/").pop()) || "a bot";
+    return `${ref.charAt(0).toUpperCase() + ref.slice(1)} (bot)`;
   }
   const name = humanizeName(c.split(".").pop()) || "a widget";
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -62,7 +62,7 @@ const SENDER_GONE = [
  * @param {Array} persisted the saved wiring
  * @param {Array} orphans   getOrphanedListeners()
  * @returns {Array<{ key, component, itemId, eventName, sender, removed,
- *   reserved, count }>}
+ *   reserved, count, staleListeners }>}
  */
 export function listEvents({
   emitters = [],
@@ -81,10 +81,18 @@ export function listEvents({
     count.set(k, (count.get(k) || 0) + 1);
   }
   const why = new Map();
+  // Listeners still wired to a handler their widget dropped, per event: the
+  // event keeps its sender, but its row needs a look too.
+  const stale = new Map();
   for (const o of orphans) {
-    // A handler a widget dropped is the listener's problem, not the event's.
-    if (o.reason === "handler-not-declared") continue;
-    why.set(sourceKeyOf(o), o.reason);
+    const k = sourceKeyOf(o);
+    if (o.reason === "handler-not-declared") {
+      if (wiring.some((w) => sameWiringEntry(w, o))) {
+        stale.set(k, (stale.get(k) || 0) + 1);
+      }
+      continue;
+    }
+    why.set(k, o.reason);
   }
 
   const rows = [];
@@ -135,7 +143,12 @@ export function listEvents({
   }
   const rank = (r) => (savedCount.get(r.key) ? 0 : r.reserved ? 2 : 1);
   return rows
-    .map((r, i) => ({ ...r, count: count.get(r.key) || 0, i }))
+    .map((r, i) => ({
+      ...r,
+      count: count.get(r.key) || 0,
+      staleListeners: stale.get(r.key) || 0,
+      i,
+    }))
     .sort((a, b) => rank(a) - rank(b) || a.i - b.i)
     .map(({ i, ...r }) => r);
 }
@@ -183,6 +196,21 @@ export function listenersFor(
     for (const handlerName of r.eventHandlers || []) {
       const key = listenerKeyOf(r.component, r.itemId, handlerName);
       if (seen.has(key)) continue;
+      // Nothing sends a removed event any more: only what's wired to it (to
+      // unwire) is listed, not new listeners.
+      if (
+        event.removed &&
+        !saved.has(key) &&
+        !wired.some(
+          (w) =>
+            listenerKeyOf(
+              w.receiverComponent,
+              w.receiverItemId,
+              w.handlerName,
+            ) === key,
+        )
+      )
+        continue;
       seen.add(key);
       rows.push({
         key,
@@ -243,8 +271,6 @@ export function listenersFor(
           ).label || removedSenderName(w.receiverComponent),
       handlerName: w.handlerName,
       entry,
-      // Re-ticking it adds back what was saved.
-      saved: w,
       stale: receiver ? "handler-not-declared" : "receiver-missing",
     });
   }
@@ -269,3 +295,8 @@ export function sendersText(emitters = []) {
     .filter(Boolean)
     .join(" and ");
 }
+
+/** An event row that needs a look: wired but nothing sends it, or a
+ * listener on it whose widget dropped the handler. */
+export const needsLook = (e) =>
+  !!e && ((!!e.removed && e.count > 0) || e.staleListeners > 0);

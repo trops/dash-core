@@ -16,6 +16,7 @@ import {
 import {
   listEvents,
   listenersFor,
+  needsLook,
   removedText,
   sendersText,
 } from "./eventWiring";
@@ -23,6 +24,7 @@ import { SEARCH } from "../../Bots/SettingsPages/parts";
 
 // Rows shown before "Show N more" (no scroll inside the page's scroll).
 export const LISTENERS_SHOWN = 10;
+const VIEW = { picked: null, query: "", allEvents: false, allListeners: false };
 
 /**
  * Dashboard settings › Listeners (DASH-289; dash-react's `Screens/Dashboard
@@ -48,16 +50,25 @@ export function ListenersPage({
   orphans = [],
   onAdd,
   onRemove,
+  // The picked event, search and "Show more": the window keeps them so a
+  // page switch doesn't lose them (DASH-289 review). Kept here without.
+  view = null,
+  onViewChange = null,
 }) {
   const t = useDashTokens();
   const events = useMemo(
     () => listEvents({ emitters, wiring, persisted, orphans }),
     [emitters, wiring, persisted, orphans],
   );
-  const [picked, setPicked] = useState(null);
-  const [query, setQuery] = useState("");
-  const [allEvents, setAllEvents] = useState(false);
-  const [allListeners, setAllListeners] = useState(false);
+  const [ownView, setOwnView] = useState(VIEW);
+  const v = view || ownView;
+  const setView = (patch) =>
+    onViewChange
+      ? onViewChange(patch)
+      : setOwnView((prev) => ({ ...prev, ...patch }));
+  const { picked, query, allEvents, allListeners } = v;
+  const setPicked = (key) => setView({ picked: key });
+  const setQuery = (next) => setView({ query: next });
 
   const q = query.trim().toLowerCase();
   const matching = q
@@ -71,8 +82,9 @@ export function ListenersPage({
     : events;
   const event =
     events.find((e) => e.key === picked) ||
-    // The first wired event whose sender is gone needs a look first.
-    events.find((e) => e.removed && e.count > 0) ||
+    // An event that needs a look (nothing sends it, or a listener on it
+    // lost its handler) comes first.
+    events.find(needsLook) ||
     events[0] ||
     null;
   const listeners = useMemo(
@@ -122,7 +134,10 @@ export function ListenersPage({
   const row = `rounded-none pl-1.5 pr-3.5 py-0.5 border-b ${t.hairline}`;
   const banner = event && event.count > 0 ? removedText(event) : null;
 
+  // Acting on the auto-picked event pins it, so the list doesn't jump to
+  // the next one that needs a look.
   const flip = (l) => {
+    setPicked(event.key);
     if (l.entry) {
       onRemove(l.entry);
       return;
@@ -136,7 +151,8 @@ export function ListenersPage({
       eventName: event.eventName,
     });
   };
-  const unwireAll = () =>
+  const unwireAll = () => {
+    setPicked(event.key);
     wiring
       .filter(
         (w) =>
@@ -145,6 +161,7 @@ export function ListenersPage({
           w.eventName === event.eventName,
       )
       .forEach((w) => onRemove(w));
+  };
   const more = (n, onClick, testId) => (
     <div className="px-2 py-1.5">
       <Button3
@@ -183,8 +200,7 @@ export function ListenersPage({
                 className={row}
                 selected={event && e.key === event.key}
                 onClick={() => {
-                  setPicked(e.key);
-                  setAllListeners(false);
+                  setView({ picked: e.key, allListeners: false });
                 }}
                 mono
                 title={e.eventName}
@@ -199,7 +215,7 @@ export function ListenersPage({
                 }
                 control={
                   <div className="flex items-center gap-2.5">
-                    {e.removed && e.count > 0 ? (
+                    {needsLook(e) ? (
                       <StatusBadge compact state="warning" />
                     ) : null}
                     <Caption>{e.count || ""}</Caption>
@@ -212,7 +228,11 @@ export function ListenersPage({
               <Caption className="p-3">No event matches.</Caption>
             ) : null}
             {hiddenEvents > 0
-              ? more(hiddenEvents, () => setAllEvents(true), "events-more")
+              ? more(
+                  hiddenEvents,
+                  () => setView({ allEvents: true }),
+                  "events-more",
+                )
               : null}
           </div>
           <div
@@ -283,7 +303,7 @@ export function ListenersPage({
             {hiddenListeners > 0
               ? more(
                   hiddenListeners,
-                  () => setAllListeners(true),
+                  () => setView({ allListeners: true }),
                   "listeners-more",
                 )
               : null}

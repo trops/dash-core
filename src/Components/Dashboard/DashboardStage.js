@@ -118,6 +118,10 @@ import { applyWiringChanges } from "../../utils/listenerResolution";
 import { reconcileWorkspaceAfterLayoutChange } from "../../utils/workspaceReconciliation";
 import { applyBulkUserPrefs } from "../../utils/applyBulkUserPrefs";
 import { applyBulkProviderBindings } from "../../utils/applyBulkProviderBindings";
+import {
+  applyDashboardSettings,
+  noDashboardSettings,
+} from "../../utils/applyDashboardSettings";
 import { moveWidgetAcrossContainers } from "../../utils/layout";
 import { ComponentManager } from "../../ComponentManager";
 import {
@@ -2213,6 +2217,26 @@ const DashboardStageInner = ({
     saveRightAway(reconciled, "listener");
   }
 
+  // ─── Dashboard settings' Save (DASH-289) ──────────────────────────
+  // One Save may carry provider choices, listener changes and widget
+  // settings from several pages: applied to one workspace in turn,
+  // reconciled once, then staged (while editing) or saved once — the
+  // three handlers above each start from the same workspace, so calling
+  // them one after another kept only the last.
+  function handleSaveDashboardSettings(changes) {
+    if (!workspaceSelected || !dashApi || !credentials?.appId) return;
+    if (noDashboardSettings(changes)) return;
+    const updatedWorkspace = applyDashboardSettings(workspaceSelected, changes);
+    if (updatedWorkspace === workspaceSelected) return;
+    const reconciled = reconcileWorkspaceAfterLayoutChange(updatedWorkspace);
+    // Editing: wait for Save (Cancel must be able to undo it).
+    if (!previewModeRef.current) {
+      stageWorkspaceEdit(reconciled);
+      return;
+    }
+    saveRightAway(reconciled, "dashboard settings");
+  }
+
   // ─── A line from a bot to a widget (team-dashboards TD-009) ──────
   // From the Bots diagram: saved right away — never over unsaved edits or
   // while the dashboard is being edited (it says why instead).
@@ -3937,7 +3961,6 @@ const DashboardStageInner = ({
             <DashboardConfigModal
               isOpen={isConfigModalOpen}
               setIsOpen={setIsConfigModalOpen}
-              workspaces={workspaceConfig}
               workspace={workspaceSelected}
               appProviders={appContext?.providers || {}}
               providersLoaded={appContext?.providersLoaded}
@@ -3966,6 +3989,8 @@ const DashboardStageInner = ({
               }}
               onSaveListeners={handleBulkListenerBindings}
               onSaveUserPrefs={handleBulkUserPrefs}
+              // One Save, every kind of change at once (DASH-289).
+              onSaveAll={handleSaveDashboardSettings}
               // One widget is edited in the edit panel (Phase 3P): Config
               // keeps its changes as unsaved dashboard changes, closes, and
               // the widget opens in the panel — on its page, at the section.
