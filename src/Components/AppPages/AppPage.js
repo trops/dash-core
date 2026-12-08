@@ -20,6 +20,10 @@ const OPENS_WORKSPACE = {
   bots: "bot",
 };
 
+// Pages with their own heading row and New button (DASH-297: Settings ›
+// Bots on the list + flat detail layout): no Manage band above them.
+const OWN_HEADING = new Set(["bots"]);
+
 const CREATE_LABEL = {
   dashboards: "New Dashboard",
   bots: "New Bot",
@@ -91,6 +95,22 @@ export const AppPage = ({
     createRequested,
     onCreateAcknowledged: () => setCreateRequested(false),
   };
+  // The page's New button: a Dash Lead conversation about making one, or
+  // the page's own create.
+  const startCreate = () =>
+    OPENS_WORKSPACE[section]
+      ? window.dispatchEvent(
+          new CustomEvent("dash:open-workspace", {
+            detail: {
+              key: "role:dashlead",
+              making: {
+                kind: OPENS_WORKSPACE[section],
+                from: section,
+              },
+            },
+          }),
+        )
+      : setCreateRequested(true);
 
   let body = null;
   if (section === "dashboards") {
@@ -119,6 +139,7 @@ export const AppPage = ({
         onOpenAppSettings={onOpenAppSettings}
         // A team's Open dashboard (lead-workspace release 5).
         onOpenWorkspace={onOpenWorkspace}
+        onNewBot={startCreate}
         {...createProps}
       />
     );
@@ -178,6 +199,10 @@ export const AppPage = ({
     );
   }
 
+  if (OWN_HEADING.has(section)) {
+    return <div className="flex flex-col flex-1 min-h-0 min-w-0">{body}</div>;
+  }
+
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0">
       <div
@@ -195,21 +220,7 @@ export const AppPage = ({
             <Button
               title={CREATE_LABEL[section]}
               size="sm"
-              onClick={() =>
-                OPENS_WORKSPACE[section]
-                  ? window.dispatchEvent(
-                      new CustomEvent("dash:open-workspace", {
-                        detail: {
-                          key: "role:dashlead",
-                          making: {
-                            kind: OPENS_WORKSPACE[section],
-                            from: section,
-                          },
-                        },
-                      }),
-                    )
-                  : setCreateRequested(true)
-              }
+              onClick={startCreate}
             />
           ) : null}
         </div>

@@ -1336,7 +1336,15 @@ function ListRow({
       leading,
       React.createElement(
         onClick ? "button" : "div",
-        onClick ? { type: "button", onClick } : null,
+        onClick
+          ? {
+              type: "button",
+              onClick,
+              "aria-current": selected ? "true" : undefined,
+              "aria-label": ariaLabel || undefined,
+            }
+          : null,
+        icon && typeof icon !== "string" ? icon : null,
         title,
         meta ? React.createElement("span", null, meta) : null,
       ),

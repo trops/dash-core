@@ -374,7 +374,7 @@ export const TableSetting = ({
  * bar saves or discards it through the ref ({ save() → ok, discard() }).
  */
 export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
-  { workspaceId, onDirtyChange = null, hideSave = false },
+  { workspaceId, onDirtyChange = null, hideSave = false, flat = false },
   ref,
 ) {
   const { hairline, muted } = useConfigTokens();
@@ -466,15 +466,26 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
 
   return (
     <section
-      aria-label="Team settings"
+      aria-label={flat ? "Work" : "Team settings"}
       data-testid="team-settings-panel"
-      className={`rounded-xl border p-4 flex flex-col gap-3 ${hairline}`}
+      className={
+        flat
+          ? `flex flex-col gap-3 py-4 border-t ${hairline}`
+          : `rounded-xl border p-4 flex flex-col gap-3 ${hairline}`
+      }
     >
+      {/* Flat (DASH-297): "Work", a section of Settings › Bots' Team
+          settings, no box around it. */}
       <div className="flex flex-col gap-0.5">
-        <SectionLabel text="Team settings" />
+        {flat ? (
+          <h3 className="text-sm font-semibold">Work</h3>
+        ) : (
+          <SectionLabel text="Team settings" />
+        )}
         <span className={`text-xs ${muted}`}>
-          Settings this team's bots share. A change reaches every bot on its
-          next run.
+          {flat
+            ? "Shared by every bot on this team. A change applies from each bot's next run."
+            : "Settings this team's bots share. A change reaches every bot on its next run."}
         </span>
       </div>
       <TeamSettingsForm

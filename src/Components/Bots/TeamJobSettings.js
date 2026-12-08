@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Switch, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { DetailSection } from "../AppPages/ManageLayout";
 import { offCommandsLine } from "../../utils/offCommands";
 import { MoreDetail } from "./MoreDetail";
 import { TeamMcpBots } from "./TeamMcpBots";
@@ -91,7 +92,17 @@ export function setupView(res) {
 export const HANDOFF_TITLE =
   "Bots pass work in a standard format (recommended)";
 
-export const TeamJobSettings = ({ workspaceId, onOpenMcpSettings = null }) => {
+/**
+ * @param {boolean} [flat]  a flat section of Settings › Bots' Team settings
+ *   (DASH-297): its heading over plain rows, no box around them
+ * @param {node} [children]  more rows at its foot (flat only)
+ */
+export const TeamJobSettings = ({
+  workspaceId,
+  onOpenMcpSettings = null,
+  flat = false,
+  children = null,
+}) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
   const [on, setOn] = useState(true);
@@ -150,6 +161,63 @@ export const TeamJobSettings = ({ workspaceId, onOpenMcpSettings = null }) => {
       </span>
     ) : null;
 
+  const rows = (
+    <>
+      <div
+        className={`flex flex-row items-center gap-4 ${flat ? "py-2" : "px-4 py-3"}`}
+      >
+        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <span className="text-sm font-semibold">One job at a time</span>
+          <span className={`text-xs ${muted}`}>
+            {on ? ONE_JOB_HELP.on : ONE_JOB_HELP.off}
+          </span>
+          {errorLine(oneError, "one-job-error")}
+        </span>
+        <Switch checked={on} onChange={change} ariaLabel="One job at a time" />
+      </div>
+      <div
+        className={`flex flex-row items-center gap-4 ${flat ? "py-2" : `px-4 py-3 border-t ${hairline}`}`}
+        data-testid="team-handoff-setting"
+      >
+        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <span className="text-sm font-semibold">{HANDOFF_TITLE}</span>
+          <span className={`text-xs ${muted}`}>
+            {handoffs ? HANDOFF_HELP.on : HANDOFF_HELP.off}
+          </span>
+          <MoreDetail
+            label="Learn more"
+            hideLabel="Show less"
+            testId="handoff-learn-more"
+          >
+            {HANDOFF_DETAIL}
+          </MoreDetail>
+          {errorLine(handoffError, "handoff-error")}
+        </span>
+        <Switch
+          checked={handoffs}
+          onChange={changeHandoffs}
+          ariaLabel="Standard handoff"
+        />
+      </div>
+      {/* Letting MCP clients manage the team's bots (DASH-244). */}
+      <TeamMcpBots
+        workspaceId={workspaceId}
+        onOpenMcpSettings={onOpenMcpSettings}
+        flat={flat}
+      />
+    </>
+  );
+
+  if (flat) {
+    return (
+      <DetailSection title="How jobs run" testId="team-job-settings">
+        <div className="flex flex-col">
+          {rows}
+          {children}
+        </div>
+      </DetailSection>
+    );
+  }
   return (
     <section
       aria-label="How jobs run"
@@ -158,49 +226,7 @@ export const TeamJobSettings = ({ workspaceId, onOpenMcpSettings = null }) => {
     >
       <span className="text-sm font-semibold">How jobs run</span>
       <div className={`flex flex-col rounded-xl border ${hairline}`}>
-        <div className="flex flex-row items-center gap-4 px-4 py-3">
-          <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">One job at a time</span>
-            <span className={`text-xs ${muted}`}>
-              {on ? ONE_JOB_HELP.on : ONE_JOB_HELP.off}
-            </span>
-            {errorLine(oneError, "one-job-error")}
-          </span>
-          <Switch
-            checked={on}
-            onChange={change}
-            ariaLabel="One job at a time"
-          />
-        </div>
-        <div
-          className={`flex flex-row items-center gap-4 px-4 py-3 border-t ${hairline}`}
-          data-testid="team-handoff-setting"
-        >
-          <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">{HANDOFF_TITLE}</span>
-            <span className={`text-xs ${muted}`}>
-              {handoffs ? HANDOFF_HELP.on : HANDOFF_HELP.off}
-            </span>
-            <MoreDetail
-              label="Learn more"
-              hideLabel="Show less"
-              testId="handoff-learn-more"
-            >
-              {HANDOFF_DETAIL}
-            </MoreDetail>
-            {errorLine(handoffError, "handoff-error")}
-          </span>
-          <Switch
-            checked={handoffs}
-            onChange={changeHandoffs}
-            ariaLabel="Standard handoff"
-          />
-        </div>
-        {/* Letting MCP clients manage the team's bots (DASH-244). */}
-        <TeamMcpBots
-          workspaceId={workspaceId}
-          onOpenMcpSettings={onOpenMcpSettings}
-        />
+        {rows}
       </div>
     </section>
   );

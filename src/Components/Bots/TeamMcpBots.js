@@ -48,7 +48,11 @@ export function mcpBotsLine({ on, running, botToolsOn, asksPassphrase }) {
   };
 }
 
-export const TeamMcpBots = ({ workspaceId, onOpenMcpSettings = null }) => {
+export const TeamMcpBots = ({
+  workspaceId,
+  onOpenMcpSettings = null,
+  flat = false,
+}) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
   const [state, setState] = useState(null);
@@ -109,7 +113,7 @@ export const TeamMcpBots = ({ workspaceId, onOpenMcpSettings = null }) => {
   const line = mcpBotsLine(state);
   return (
     <div
-      className={`flex flex-row items-center gap-4 px-4 py-3 border-t ${hairline}`}
+      className={`flex flex-row items-center gap-4 ${flat ? "py-2" : `px-4 py-3 border-t ${hairline}`}`}
       data-testid="team-mcp-bots"
     >
       <span className="flex-1 min-w-0 flex flex-col gap-0.5">

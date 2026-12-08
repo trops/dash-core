@@ -21,7 +21,13 @@ const ALL_GROUPS = [
       { key: "activity", label: "Activity", words: "runs history jobs" },
       { key: "log", label: "Log", words: "audit tools calls" },
       { key: "spend", label: "Spending", words: "cost budget money cap" },
-      { key: "used", label: "Used in", words: "dashboard team workflow" },
+      {
+        key: "used",
+        label: "Used in",
+        words: "dashboard team workflow",
+        // A Dash team role is on no dashboard: Dash hands it work.
+        when: (c) => !c.isTeamRole,
+      },
     ],
   },
   {

@@ -75,12 +75,12 @@ export const SETTINGS_HELP =
   "Each bot keeps the settings for its own job. These are the ones with a required setting. The same fields are on each bot's Settings tab.";
 
 /** A step: its number (a tick when done), title, state and body. */
-const Step = ({ n, step, help, children, testId }) => {
+const Step = ({ n, step, help, children, testId, flat = false }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
   return (
     <div
-      className={`flex flex-row gap-3 px-4 py-4 border-t first:border-t-0 ${hairline}`}
+      className={`flex flex-row gap-3 ${flat ? "py-3" : "px-4 py-4"} border-t first:border-t-0 ${hairline}`}
       data-testid={testId}
       data-done={step.done ? "true" : "false"}
     >
@@ -168,6 +168,17 @@ const BotSetupCard = ({
  * @param {(dirty: boolean) => void} [onDirtyChange]  unsaved settings here
  *   (the bots' cards or the team's own): the Bots page asks "Discard
  *   unsaved changes?" before leaving (DASH-128)
+ *
+ * Settings › Bots' Team settings (DASH-297) shows it `flat`: a section with
+ * a line above it and no box around its steps, there only while a step is
+ * left — all done, it renders nothing until `open` asks for it (Check setup
+ * and the self-test stay a click away; "Hide steps" calls `onHide`). The
+ * team's own settings are its "Work" section there (`teamSettingsApart`).
+ * @param {boolean} [flat]
+ * @param {boolean} [open]  show the steps though every one is done (flat)
+ * @param {() => void} [onHide]
+ * @param {(done: boolean) => void} [onDoneChange]  every step done or not
+ * @param {boolean} [teamSettingsApart]  leave the team's settings out
  */
 export const TeamSetupChecklist = ({
   workspaceId,
@@ -175,6 +186,11 @@ export const TeamSetupChecklist = ({
   onOpenBotSettings = null,
   onBotsChanged = null,
   onDirtyChange = null,
+  flat = false,
+  open: askedOpen = false,
+  onHide = null,
+  onDoneChange = null,
+  teamSettingsApart = false,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
@@ -469,39 +485,62 @@ export const TeamSetupChecklist = ({
   // A team that's all set up keeps its steps folded away, a click away.
   const allDone = done >= total && !dirty;
   const [expanded, setExpanded] = useState(false);
-  const open = !allDone || expanded;
+  const open = !allDone || (flat ? askedOpen : expanded);
   const stepOf = (key) => steps.find((s) => s.key === key);
   const numberOf = (key) => steps.findIndex((s) => s.key === key) + 1;
+  const onDoneRef = useRef(onDoneChange);
+  onDoneRef.current = onDoneChange;
+  useEffect(() => {
+    if (onDoneRef.current) onDoneRef.current(allDone);
+  }, [allDone]);
+
+  // Flat and all done: nothing here until it's asked for (DASH-297).
+  if (flat && !open) return null;
 
   return (
     <section
       aria-label="Set up"
       data-testid="team-setup-checklist"
-      className="flex flex-col gap-2"
+      className={
+        flat
+          ? `flex flex-col gap-2 py-4 border-t ${hairline}`
+          : "flex flex-col gap-2"
+      }
     >
       <div className="flex flex-row flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold">Set up this team</span>
+        {flat ? (
+          <h3 className="text-sm font-semibold">Set up this team</h3>
+        ) : (
+          <span className="text-sm font-semibold">Set up this team</span>
+        )}
         <span
           className={`flex-1 min-w-0 text-xs ${muted}`}
           data-testid="setup-progress"
         >
           {checklistLine({ done, total })}
         </span>
-        {allDone ? (
+        {allDone && (!flat || onHide) ? (
           <Button3
             title={open ? "Hide steps" : "Show steps"}
             size="sm"
-            onClick={() => setExpanded(!open)}
+            onClick={() => (flat ? onHide() : setExpanded(!open))}
           />
         ) : null}
       </div>
       {!open ? null : (
-        <div className={`flex flex-col rounded-xl border ${hairline}`}>
+        <div
+          className={
+            flat
+              ? "flex flex-col"
+              : `flex flex-col rounded-xl border ${hairline}`
+          }
+        >
           <Step
             n={numberOf("settings")}
             step={stepOf("settings")}
             help={cards.length ? SETTINGS_HELP : null}
             testId="setup-step-settings"
+            flat={flat}
           >
             {cards.map((c) => (
               <BotSetupCard
@@ -531,14 +570,26 @@ export const TeamSetupChecklist = ({
                 are on its own page.
               </span>
             ) : null}
-            {/* The team's own settings (DASH-57), when it declares some. */}
-            <TeamSettingsPanel
-              ref={teamPanel}
-              hideSave
-              onDirtyChange={setTeamDirty}
-              key={String(workspaceId)}
-              workspaceId={workspaceId}
-            />
+            {/* The team's own settings (DASH-57), when it declares some;
+                apart, they're the page's Work section (DASH-297). */}
+            {teamSettingsApart ? (
+              teamEmpty > 0 ? (
+                <span
+                  className={`text-xs ${muted}`}
+                  data-testid="setup-team-settings-note"
+                >
+                  {`The team's settings under Work have ${teamEmpty} empty field${teamEmpty === 1 ? "" : "s"}.`}
+                </span>
+              ) : null
+            ) : (
+              <TeamSettingsPanel
+                ref={teamPanel}
+                hideSave
+                onDirtyChange={setTeamDirty}
+                key={String(workspaceId)}
+                workspaceId={workspaceId}
+              />
+            )}
             {dirty || saveErrors.length ? (
               <div
                 role="status"
@@ -575,6 +626,7 @@ export const TeamSetupChecklist = ({
             step={stepOf("check")}
             help={CHECK_SETUP_HELP}
             testId="team-setup-check"
+            flat={flat}
           >
             <div>
               <Button
@@ -651,6 +703,7 @@ export const TeamSetupChecklist = ({
               step={stepOf("repos")}
               help={REPO_CHECKS_HELP}
               testId="setup-step-repos"
+              flat={flat}
             >
               <RepoChecksRows data={repoData} />
             </Step>
@@ -660,6 +713,7 @@ export const TeamSetupChecklist = ({
             step={stepOf("test")}
             help={SELF_TEST_HELP}
             testId="team-self-test"
+            flat={flat}
           >
             <span className="text-xs" data-testid="self-test-line">
               {selfTestLine(teamSettings)}
