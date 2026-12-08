@@ -21,9 +21,9 @@ const OPENS_WORKSPACE = {
 };
 
 // Pages with their own heading row and New button (DASH-297, DASH-298,
-// DASH-299: Settings › Bots, Providers and Skills on the list + flat detail
-// layout): no Manage band above them.
-const OWN_HEADING = new Set(["bots", "providers", "skills"]);
+// DASH-299, DASH-300: Settings › Bots, Providers, Skills and Widgets on the
+// list + flat detail layout): no Manage band above them.
+const OWN_HEADING = new Set(["bots", "providers", "skills", "widgets"]);
 
 const CREATE_LABEL = {
   dashboards: "New Dashboard",
@@ -179,6 +179,8 @@ export const AppPage = ({
         credentials={credentials}
         onOpenWorkspace={onOpenWorkspace}
         onOpenPrivacySettings={onOpenPrivacySettings}
+        // A needed provider's Open: Settings › Providers on it.
+        onOpenAppSettings={onOpenAppSettings}
         {...createProps}
       />
     );

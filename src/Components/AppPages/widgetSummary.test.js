@@ -229,6 +229,12 @@ describe("filterOrgs (NAV-008 AC2)", () => {
     ]);
   });
 
+  it("Updates keeps the packages with an update waiting (DASH-300)", () => {
+    expect(ids(filterOrgs(orgs, { chip: "updates" }))).toEqual([
+      "@trops/slack",
+    ]);
+  });
+
   it("drops empty orgs", () => {
     const out = filterOrgs(orgs, { query: "zzz" });
     expect(out).toEqual([]);

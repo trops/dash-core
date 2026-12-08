@@ -684,6 +684,10 @@ function DropdownPanel({ isOpen, children, position }) {
       )
     : null;
 }
+// dash-react ≥1.0.20 DropdownPanel.Divider: a thin line between items.
+DropdownPanel.Divider = function DropdownPanelDivider() {
+  return React.createElement("div", { role: "separator" });
+};
 function MenuItem2({ onClick, children }) {
   return React.createElement(
     "button",

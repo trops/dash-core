@@ -34,11 +34,6 @@
       "count": 3
     }
   },
-  "src/Components/AppPages/WidgetsPage.js": {
-    "dash/no-palette-classes": {
-      "count": 4
-    }
-  },
   "src/Components/AppPages/botSummary.js": {
     "dash/no-palette-classes": {
       "count": 8
