@@ -63,4 +63,21 @@ describe("DashboardStage — full-screen edit shell", () => {
     expect(header[1]).not.toMatch(/onSidebarChange=/);
     expect(header[1]).not.toMatch(/onOpenConfig=/);
   });
+
+  test("the team strip shows on a dashboard with a team, only while viewing it (DASH-290)", () => {
+    expect(source).toMatch(
+      /const hasTeamStrip =\s*\(popout \|\| previewMode\) &&\s*!!workspaceSelected &&\s*\(team\.members \|\| \[\]\)\.length > 0;/,
+    );
+    expect(source).toMatch(/\{hasTeamStrip \? \(\s*<div[^>]*>\s*<TeamStrip/);
+  });
+
+  test("the header's cog opens Dashboard settings, which leaves edit mode only when editing", () => {
+    const header = source.match(/<DashboardHeader([\s\S]*?)\/>/);
+    expect(header[1]).toMatch(
+      /onOpenSettings=\{\s*popout \? null : \(\) => setIsConfigModalOpen\(true\)\s*\}/,
+    );
+    expect(source).toMatch(
+      /if \(!previewModeRef\.current\) handleToggleEditMode\(\);/,
+    );
+  });
 });

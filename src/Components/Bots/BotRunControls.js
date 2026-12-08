@@ -78,6 +78,12 @@ export function useBotRun(bot, c, onChanged = null) {
       const res = await b.run(id);
       if (res && res.skipped) {
         setRunStatus(`It didn't run: ${res.reason || "it was skipped"}.`);
+      } else if (
+        res &&
+        (res.status === "stopped" || res.status === "interrupted")
+      ) {
+        // Stopped by you (or Dash quitting) before it finished.
+        setRunStatus("It was stopped before it finished.");
       } else if (res && res.status === "failed") {
         setRunStatus(`The run failed: ${res.error || "no details"}.`);
       } else {

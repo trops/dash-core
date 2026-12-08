@@ -62,18 +62,55 @@ describe("GridCellFrame", () => {
     expect(screen.getByText("edit footer")).toBeInTheDocument();
   });
 
-  test("the popout button shows only in view mode, and pops out", () => {
+  test("view mode: the widget's title and its ⋯ menu pop it out; editing has neither", () => {
     const onPopout = jest.fn();
-    const { rerender } = render(frame(false, { onPopout }));
-    fireEvent.click(screen.getByLabelText("Pop out widget"));
+    const { rerender } = render(
+      frame(false, { onPopout, label: "Important Emails" }),
+    );
+    const head = screen.getByTestId("widget-frame-header");
+    expect(head).toHaveTextContent("Important Emails");
+    fireEvent.click(screen.getByLabelText("Important Emails widget menu"));
+    fireEvent.click(screen.getByText("Pop out"));
     expect(onPopout).toHaveBeenCalled();
-    rerender(frame(true, { onPopout }));
-    expect(screen.queryByLabelText("Pop out widget")).toBeNull();
+    rerender(frame(true, { onPopout, label: "Important Emails" }));
+    expect(screen.queryByTestId("widget-frame-header")).toBeNull();
+    expect(screen.queryByLabelText("Important Emails widget menu")).toBeNull();
   });
 
-  test("no popout button without a popout handler", () => {
-    render(frame(false));
-    expect(screen.queryByLabelText("Pop out widget")).toBeNull();
+  test("no menu without a popout handler", () => {
+    render(frame(false, { label: "Important Emails" }));
+    expect(screen.queryByLabelText(/widget menu/)).toBeNull();
+  });
+});
+
+describe("GridCellFrame — WidgetChrome's look in both modes (DASH-290)", () => {
+  test("one card: 12px corners, a hairline, no line under the title", () => {
+    const { container, rerender } = render(frame(false, { label: "A" }));
+    const cls = () => container.firstChild.className;
+    expect(cls()).toMatch(/dr-card/);
+    expect(cls()).toMatch(/rounded-xl/);
+    expect(cls()).not.toMatch(/border-b/);
+    expect(screen.getByTestId("widget-frame-header").className).not.toMatch(
+      /border-b/,
+    );
+    rerender(frame(true, { label: "A" }));
+    expect(cls()).toMatch(/dr-card/);
+    expect(cls()).toMatch(/rounded-xl/);
+  });
+
+  test("what's drawn in the widget's place knows it's framed", () => {
+    const { WidgetFrameContext } = require("./widgetFrameContext");
+    const Probe = () => (
+      <WidgetFrameContext.Consumer>
+        {(framed) => <span>{framed ? "framed" : "bare"}</span>}
+      </WidgetFrameContext.Consumer>
+    );
+    render(
+      <GridCellFrame editing={false}>
+        <Probe />
+      </GridCellFrame>,
+    );
+    expect(screen.getByText("framed")).toBeInTheDocument();
   });
 });
 
@@ -127,21 +164,22 @@ describe("GridCellFrame — one themed card while editing (design audit)", () =>
   test("the edit frame is a rounded hairline card in the theme's neutral border", () => {
     const { container } = render(themed(true));
     const cls = container.firstChild.className;
-    expect(cls).toMatch(/rounded-lg/);
+    expect(cls).toMatch(/rounded-xl/);
     expect(cls).toMatch(/border-neutral-700/);
     expect(cls).not.toMatch(/border-dashed|border-gray-|border-blue-/);
+    expect(screen.queryByTestId("widget-frame-edge")).toBeNull();
   });
 
-  test("selected uses the theme's primary border", () => {
-    const { container } = render(themed(true, { selected: true }));
-    expect(container.firstChild.className).toMatch(
+  test("selected draws the theme's primary edge over the card", () => {
+    render(themed(true, { selected: true }));
+    expect(screen.getByTestId("widget-frame-edge").className).toMatch(
       /border-2 border-primary-500/,
     );
   });
 
-  test("view mode is untouched", () => {
-    const { container } = render(themed(false));
-    expect(container.firstChild.className).toBe("relative w-full h-full");
+  test("view mode never shows the selection edge", () => {
+    render(themed(false, { selected: true }));
+    expect(screen.queryByTestId("widget-frame-edge")).toBeNull();
   });
 });
 
@@ -171,33 +209,42 @@ describe("GridCellFrame — a copy with open issues (issues PRD)", () => {
     delete window.mainApi;
   });
 
-  test("view mode: the chip sits in the top-right corner (with the popout), and the cell gets the problem border", async () => {
+  test("view mode: the chip sits in the title row (with the menu), and the cell gets the problem edge", async () => {
     mockIssuesApi([issue]);
-    const { container } = render(
-      frame(false, { issueTarget: target, onPopout: () => {} }),
+    render(
+      frame(false, {
+        issueTarget: target,
+        onPopout: () => {},
+        label: "Shopping List",
+      }),
     );
     const chip = await screen.findByTestId("widget-issue-chip");
-    const corner = chip.closest("span.absolute");
-    expect(corner.className).toMatch(/top-1 right-1/);
-    expect(corner.className).not.toMatch(/right-8|left-/);
-    expect(within(corner).getByLabelText("Pop out widget")).toBeInTheDocument();
-    expect(container.firstChild.className).toMatch(/border-2 border-red-500/);
+    const head = screen.getByTestId("widget-frame-header");
+    expect(head).toContainElement(chip);
+    expect(
+      within(head).getByLabelText("Shopping List widget menu"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("widget-frame-edge").className).toMatch(
+      /border-2 border-red-500/,
+    );
   });
 
-  test("edit mode: no chip in the frame (the header has it), but a problem border", async () => {
+  test("edit mode: no chip in the frame (the header has it), but a problem edge", async () => {
     mockIssuesApi([issue]);
-    const { container } = render(frame(true, { issueTarget: target }));
+    render(frame(true, { issueTarget: target }));
     await act(async () => {});
     expect(screen.queryByTestId("widget-issue-chip")).toBeNull();
-    expect(container.firstChild.className).toMatch(/border-2 border-red-500/);
+    expect(screen.getByTestId("widget-frame-edge").className).toMatch(
+      /border-2 border-red-500/,
+    );
   });
 
-  test("no open issues: no chip, no problem border", async () => {
+  test("no open issues: no chip, no problem edge", async () => {
     mockIssuesApi([]);
-    const { container } = render(frame(false, { issueTarget: target }));
+    render(frame(false, { issueTarget: target }));
     await act(async () => {});
     expect(screen.queryByTestId("widget-issue-chip")).toBeNull();
-    expect(container.firstChild.className).toBe("relative w-full h-full");
+    expect(screen.queryByTestId("widget-frame-edge")).toBeNull();
   });
 
   test("Retry remounts only the matching copy", async () => {

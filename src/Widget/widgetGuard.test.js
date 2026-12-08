@@ -23,6 +23,7 @@ import {
   widgetKey,
 } from "./widgetGuard";
 import { WidgetGuardGate, WidgetPauseBanner } from "./WidgetGuardViews";
+import { WidgetFrameContext } from "../Components/Layout/Builder/widgetFrameContext";
 import { evaluateBundle } from "../utils/widgetBundleLoader";
 
 beforeEach(() => {
@@ -185,6 +186,23 @@ describe("a widget that keeps failing is stopped — only it", () => {
     expect(onFix).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("playing")).toBeInTheDocument();
+  });
+
+  test("in a dashboard cell's frame it leaves out its own title and border (DASH-290)", () => {
+    render(
+      <WidgetFrameContext.Provider value={true}>
+        <WidgetGuardGate component="ai-built.clock.Clock" label="Wall Clock">
+          <span>ticking</span>
+        </WidgetGuardGate>
+      </WidgetFrameContext.Provider>,
+    );
+    act(() => {
+      for (let i = 0; i < LIMIT; i += 1) noteFailure("ai-built.clock", "error");
+    });
+    const card = screen.getByTestId("widget-stopped");
+    expect(card).toHaveTextContent("Stopped — it kept failing");
+    expect(card).not.toHaveTextContent("Wall Clock");
+    expect(card.className).not.toMatch(/border/);
   });
 });
 

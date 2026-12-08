@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import {
   ButtonIcon,
+  ButtonIcon3,
   DropdownPanel,
   FontAwesomeIcon,
   MenuItem2,
@@ -149,12 +150,18 @@ export const DetailGroup = ({ title, testId, children }) => {
  * ConfirmationModal.
  *
  * @param {Array<{ label: string, icon?: string, onClick: () => void }>} items
+ * @param {boolean} [quiet]  a ghost "…" (ButtonIcon3), as a widget's and the
+ *   team strip's menu on a dashboard (DASH-290)
  */
 // The menu's width (w-56) and a row's height, to place it before it's drawn.
 const MENU_WIDTH = 224;
 const MENU_ROW = 36;
 
-export const OverflowMenu = ({ items = [], ariaLabel = "More actions" }) => {
+export const OverflowMenu = ({
+  items = [],
+  ariaLabel = "More actions",
+  quiet = false,
+}) => {
   const [open, setOpen] = useState(false);
   // Which edge of the button it lines up with, and up or down: so it stays
   // in view (a "⋯" near the left of a narrow window grows right, DASH-118).
@@ -179,7 +186,16 @@ export const OverflowMenu = ({ items = [], ariaLabel = "More actions" }) => {
   }`;
   return (
     <div className="relative" data-testid="overflow-menu" ref={rootRef}>
-      <ButtonIcon icon="ellipsis" ariaLabel={ariaLabel} onClick={toggle} />
+      {quiet ? (
+        <ButtonIcon3
+          icon="ellipsis"
+          ariaLabel={ariaLabel}
+          tooltip={ariaLabel}
+          onClick={toggle}
+        />
+      ) : (
+        <ButtonIcon icon="ellipsis" ariaLabel={ariaLabel} onClick={toggle} />
+      )}
       <DropdownPanel
         isOpen={open}
         onClose={() => setOpen(false)}

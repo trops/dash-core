@@ -82,6 +82,7 @@ import { MissingWidgetsModal } from "../../Widget/MissingWidgetsModal";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { BotsView } from "../Bots/BotsView";
+import { TeamStrip } from "../Bots/TeamStrip";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
 import { goalCounts, shownGoals } from "../Goals/goalText";
@@ -400,6 +401,12 @@ const DashboardStageInner = ({
   const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
   // Jobs being worked on: a plain count on "Jobs" when none needs you.
   const goalsWorking = goalCount.working + dashboardJobCount.running;
+  // The team strip (DASH-290): on a dashboard with a team, while viewing
+  // it (not while its layout is edited).
+  const hasTeamStrip =
+    (popout || previewMode) &&
+    !!workspaceSelected &&
+    (team.members || []).length > 0;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it
   // shows in preview and in popouts, never in edit mode. A popout opened from
@@ -3405,6 +3412,10 @@ const DashboardStageInner = ({
                     }
                     onPopout={popout ? null : handlePopout}
                     onSaveChanges={popout ? null : handleClickSaveWorkspace}
+                    // The cog (DASH-290): Dashboard settings (DASH-289).
+                    onOpenSettings={
+                      popout ? null : () => setIsConfigModalOpen(true)
+                    }
                     selectionLabel={editSelection?.label || null}
                     selectionKind={editSelection?.kind || null}
                     onClearSelection={() => setEditSelection(null)}
@@ -3419,19 +3430,11 @@ const DashboardStageInner = ({
                               : leaveBotsGuarded(() => setStageMode(mode))
                         : null
                     }
-                    botsAttention={team.attention}
-                    botsAttentionLabel={team.badge ? team.badge.label : ""}
-                    onBotsAttentionClick={
-                      (popout || previewMode) &&
-                      workspaceSelected &&
-                      team.badge &&
-                      team.badge.target
-                        ? () =>
-                            focusBot(
-                              workspaceSelected.id,
-                              team.badge.target.botId,
-                              team.badge.target.tab,
-                            )
+                    // No team strip: its jobs, when it has some, by the
+                    // title (the strip has them otherwise).
+                    onOpenJobs={
+                      (popout || previewMode) && !hasTeamStrip
+                        ? () => setStageMode("goals")
                         : null
                     }
                     goalsAttention={goalsAttention}
@@ -3552,6 +3555,26 @@ const DashboardStageInner = ({
                       />
                     ) : (
                       <>
+                        {/* The team, on the dashboard (DASH-290). */}
+                        {hasTeamStrip ? (
+                          <div className="flex-shrink-0 px-4 pb-2">
+                            <TeamStrip
+                              workspace={workspaceSelected}
+                              team={team}
+                              jobsRunning={dashboardJobCount.running}
+                              needsYou={goalsAttention}
+                              onOpenTeam={() => setStageMode("bots")}
+                              onOpenJobs={() => setStageMode("goals")}
+                              onOpenAttention={(target) =>
+                                focusBot(
+                                  workspaceSelected.id,
+                                  target.botId,
+                                  target.tab,
+                                )
+                              }
+                            />
+                          </div>
+                        ) : null}
                         <PageTabBar
                           pages={workspacePages}
                           activePageId={currentActivePageId}
@@ -3985,7 +4008,9 @@ const DashboardStageInner = ({
                     [workspaceSelected.id]: "bots",
                   }));
                 }
-                handleToggleEditMode();
+                // Opened from the header's cog the dashboard is already
+                // being viewed (DASH-290); from the editor, leave it.
+                if (!previewModeRef.current) handleToggleEditMode();
               }}
               onSaveListeners={handleBulkListenerBindings}
               onSaveUserPrefs={handleBulkUserPrefs}

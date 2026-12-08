@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
   AlertBanner,
   Button,
@@ -9,6 +9,7 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Components/Dashboard/ConfigListRow";
 import { noteWidgetCrashed } from "../utils/issues";
+import { WidgetFrameContext } from "../Components/Layout/Builder/widgetFrameContext";
 
 // Stops already recorded as issues (widget copy → when it was stopped).
 const recordedStops = new Map();
@@ -130,17 +131,27 @@ export const WidgetGuardGate = ({
   );
 };
 
+// In a dashboard cell's frame (DASH-290) the card has the title and the
+// edge already: the view is only its body.
+const cardClass = (framed, border) =>
+  framed
+    ? "flex flex-col gap-2 h-full w-full"
+    : `flex flex-col gap-2 h-full w-full rounded-xl border p-4 ${border}`;
+
 const StoppedCard = ({ label, info, onTryAgain, onFix, onRemove }) => {
   const { muted, strong } = useConfigTokens();
   const status = useStatusTokens();
+  const framed = useContext(WidgetFrameContext);
   const seconds = Math.round(WINDOW / 1000);
   return (
     <div
       role="status"
-      className={`flex flex-col gap-2 h-full w-full rounded-xl border p-4 ${status.warning.accentBorder}`}
+      className={cardClass(framed, status.warning.accentBorder)}
       data-testid="widget-stopped"
     >
-      <span className={`text-sm font-semibold ${strong}`}>{label}</span>
+      {framed ? null : (
+        <span className={`text-sm font-semibold ${strong}`}>{label}</span>
+      )}
       <div className="flex flex-col justify-center gap-2 flex-1 min-h-0">
         <span
           className={`flex flex-row items-center gap-2 text-sm font-semibold ${strong}`}
@@ -173,12 +184,12 @@ const StoppedCard = ({ label, info, onTryAgain, onFix, onRemove }) => {
 
 const PausedCard = ({ label, onTurnOn }) => {
   const { muted, strong, hairline } = useConfigTokens();
+  const framed = useContext(WidgetFrameContext);
   return (
-    <div
-      className={`flex flex-col gap-2 h-full w-full rounded-xl border p-4 ${hairline}`}
-      data-testid="widget-paused"
-    >
-      <span className={`text-sm font-semibold ${strong}`}>{label}</span>
+    <div className={cardClass(framed, hairline)} data-testid="widget-paused">
+      {framed ? null : (
+        <span className={`text-sm font-semibold ${strong}`}>{label}</span>
+      )}
       <div className="flex flex-col justify-center items-start gap-2 flex-1 min-h-0">
         <span className={`text-xs ${muted}`}>Paused</span>
         <Button2 size="sm" title="Turn on" onClick={onTurnOn} />

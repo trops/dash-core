@@ -28,11 +28,14 @@ describe("Dashboard Config — Bots tab", () => {
 });
 
 describe("DashboardStage — Bots view wiring (TEAM-011)", () => {
-  it("loads the team once and feeds the header badge and the Bots view", () => {
+  it("loads the team once and feeds the team strip (its badge) and the Bots view", () => {
     expect(stageSrc).toMatch(
       /useTeamBots\(workspaceSelected\?\.id \?\? null\)/,
     );
-    expect(stageSrc).toMatch(/botsAttention=\{team\.attention\}/);
+    // DASH-290: the attention badge moved from the header to the strip.
+    expect(stageSrc).toMatch(
+      /<TeamStrip\s+workspace=\{workspaceSelected\}\s+team=\{team\}/,
+    );
     expect(stageSrc).toMatch(/stageMode === "bots" \? \(\s*<BotsView/);
   });
 
