@@ -2,7 +2,7 @@ import React, { useContext, useState } from "react";
 import { Button, Button2, ButtonIcon3, SectionLabel } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { DetailSection } from "../AppPages/ManageLayout";
+import { DetailSection, OverflowMenu } from "../AppPages/ManageLayout";
 import { HeaderIcon } from "../AppPages/FolderDetail";
 import { MuteButton, RawToggle, useRetryWidget } from "./IssueParts";
 import { IssueModelChoice } from "./IssueModelChoice";
@@ -78,6 +78,11 @@ export function whatHappenedLines(issue) {
   else if (issue.hint) out.push(issue.hint);
   if (issue.shown && a.kind === "widget") {
     out.push(`The widget showed "${issue.shown}"`);
+  }
+  if (!out.length && !issue.call) {
+    // A bot or provider issue with no likely cause: the error's first line.
+    const { error } = headlineOf(issue);
+    if (error) out.push(firstLineClipped(error, 160));
   }
   if (!out.length && issue.call && issue.call.tool) {
     const from = issue.call.provider ? ` from ${issue.call.provider}` : "";
@@ -287,25 +292,39 @@ export const IssueDetail = ({
         ) : null}
         {fixes.length ? (
           <div className="flex flex-row flex-wrap items-center gap-2">
-            {fixes.map((f, i) =>
-              i === 0 && issue.cause !== "model" ? (
-                <Button
-                  key={f.key}
-                  title={f.title}
-                  size="sm"
-                  disabled={!!f.disabled}
-                  onClick={f.onClick}
-                />
-              ) : (
-                <Button2
-                  key={f.key}
-                  title={f.title}
-                  size="sm"
-                  disabled={!!f.disabled}
-                  onClick={f.onClick}
-                />
-              ),
-            )}
+            {/* The primary fix and two more as buttons (the mockup's three);
+                any others behind ···. */}
+            {fixes
+              .slice(0, 3)
+              .map((f, i) =>
+                i === 0 && issue.cause !== "model" ? (
+                  <Button
+                    key={f.key}
+                    title={f.title}
+                    size="sm"
+                    disabled={!!f.disabled}
+                    onClick={f.onClick}
+                  />
+                ) : (
+                  <Button2
+                    key={f.key}
+                    title={f.title}
+                    size="sm"
+                    disabled={!!f.disabled}
+                    onClick={f.onClick}
+                  />
+                ),
+              )}
+            {fixes.length > 3 ? (
+              <OverflowMenu
+                quiet
+                ariaLabel="More fixes"
+                items={fixes.slice(3).map((f) => ({
+                  label: f.title,
+                  onClick: f.onClick,
+                }))}
+              />
+            ) : null}
           </div>
         ) : null}
         {note || retryNote ? (

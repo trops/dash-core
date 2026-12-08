@@ -2,6 +2,7 @@ import {
   firstLineClipped,
   happenedText,
   isSignInIssue,
+  mutedSinceText,
   quotedError,
   whereKicker,
   withoutProvidersPageTip,
@@ -56,7 +57,7 @@ describe("withoutProvidersPageTip / firstLineClipped", () => {
   });
 });
 
-describe("headlineOf / timelineOf — a bot warning says its message once", () => {
+describe("headlineOf / errorLines — a bot warning says its message once", () => {
   const warning = {
     status: "open",
     severity: "warning",
@@ -103,6 +104,24 @@ describe("happenedText / whereKicker / whatHappenedLines (DASH-303)", () => {
     expect(happenedText({ count: 1, lastAt: dec6 }, now)).toMatch(
       /^Happened once, Dec 6/,
     );
+  });
+  it("the muted line: today in lower case, a date keeps its capital", () => {
+    expect(mutedSinceText({ mutedAt: at(15, 7) }, now)).toMatch(
+      /^Muted since today 3:07/,
+    );
+    const dec6 = new Date(2026, 11, 6, 8, 48).toISOString();
+    expect(mutedSinceText({ mutedAt: dec6 }, now)).toMatch(
+      /^Muted since Dec 6/,
+    );
+  });
+  it("a bot issue with no likely cause says the error's first line", () => {
+    expect(
+      whatHappenedLines({
+        title: "Digest's run failed",
+        message: "Gmail said no\nmore detail",
+        asset: { kind: "bot", name: "Digest" },
+      }),
+    ).toEqual(["Gmail said no"]);
   });
   it("where, for the kicker", () => {
     expect(

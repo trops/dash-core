@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Button3,
+  ConfirmationModal,
   EmptyState,
   FontAwesomeIcon,
   SearchInput,
@@ -91,6 +92,7 @@ export const IssuesPage = ({
   const { muted } = useConfigTokens();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("open");
+  const [confirmClear, setConfirmClear] = useState(false);
   const [selectedId, setSelectedId] = useState(
     (issueLink && issueLink.issueId) || null,
   );
@@ -183,12 +185,15 @@ export const IssuesPage = ({
       toolbar={toolbar}
       listLabel="Issues"
       list={list}
+      // Only on Resolved, with something to clear — and it asks first.
       listFooter={
-        <Button3
-          title="Clear resolved"
-          size="sm"
-          onClick={() => clearResolved()}
-        />
+        status === "resolved" && listed.length ? (
+          <Button3
+            title="Clear resolved"
+            size="sm"
+            onClick={() => setConfirmClear(true)}
+          />
+        ) : null
       }
       detailLabel="Issue"
       detailTestId="issue-detail-pane"
@@ -242,6 +247,23 @@ export const IssuesPage = ({
       }
     >
       <FooterNote text={FOOTER_NOTE} />
+      {confirmClear ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setConfirmClear(false)}
+          title="Clear resolved issues?"
+          message={`Forgets ${listed.length} resolved issue${
+            listed.length === 1 ? "" : "s"
+          }. This can't be undone.`}
+          confirmLabel="Clear"
+          variant="danger"
+          onConfirm={() => {
+            setConfirmClear(false);
+            clearResolved();
+          }}
+          onCancel={() => setConfirmClear(false)}
+        />
+      ) : null}
     </ManageLayout>
   );
 };

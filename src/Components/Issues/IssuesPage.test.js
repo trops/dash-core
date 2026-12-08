@@ -136,6 +136,19 @@ const rows = () => screen.getAllByTestId("issue-row");
 const pick = (n) =>
   fireEvent.click(within(rows()[n]).getAllByRole("button")[0]);
 const detail = () => screen.getByTestId("issue-detail");
+// The fixes shown as buttons (not the ··· for the rest).
+const fixButtons = (fix) =>
+  within(fix)
+    .getAllByRole("button")
+    .filter((b) => b.getAttribute("aria-label") !== "More fixes")
+    .map((b) => b.textContent);
+// A fix: its button, or its item behind ···.
+const clickFix = (name) => {
+  const b = screen.queryByRole("button", { name });
+  if (b) return fireEvent.click(b);
+  fireEvent.click(screen.getByRole("button", { name: "More fixes" }));
+  return fireEvent.click(screen.getByText(name));
+};
 
 test("the list: Issues, search, Open / Muted / Resolved, grouped by kind", async () => {
   renderPage();
@@ -268,18 +281,23 @@ test("Mark resolved resolves it and it leaves the open list", async () => {
   await waitFor(() => expect(rows()).toHaveLength(2));
 });
 
-test("Clear resolved sits under the list", async () => {
+test("Clear resolved: only on Resolved with issues, and it asks first", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
+  expect(screen.queryByRole("button", { name: "Clear resolved" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Resolved" }));
   await waitFor(() => expect(rows()).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: "Clear resolved" }));
+  expect(t.api.clearResolved).not.toHaveBeenCalled();
+  expect(screen.getByText("Clear resolved issues?")).toBeInTheDocument();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Clear resolved" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   });
   expect(t.api.clearResolved).toHaveBeenCalled();
   await waitFor(() =>
     expect(screen.getByText("No resolved issues.")).toBeInTheDocument(),
   );
+  expect(screen.queryByRole("button", { name: "Clear resolved" })).toBeNull();
 });
 
 test("Fix it: the quickest fix is the primary button", async () => {
@@ -295,16 +313,13 @@ test("Fix it: the quickest fix is the primary button", async () => {
   );
   await waitFor(() => expect(rows()).toHaveLength(3));
   const fix = screen.getByTestId("issue-fix");
-  expect(
-    within(fix)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual([
+  expect(fixButtons(fix)).toEqual([
     "Reconnect Notes MCP",
     "Retry the call",
     "Open the widget",
-    "Fix with AI",
   ]);
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  expect(within(fix).getByText("Fix with AI")).toBeInTheDocument();
 });
 
 test("every fix stays reachable: widget, bot and provider", async () => {
@@ -312,16 +327,13 @@ test("every fix stays reachable: widget, bot and provider", async () => {
   await waitFor(() => expect(rows()).toHaveLength(3));
   let fix = screen.getByTestId("issue-fix");
   // Notes MCP isn't an MCP provider here: Open it.
-  expect(
-    within(fix)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual([
+  expect(fixButtons(fix)).toEqual([
     "Open Notes MCP",
     "Retry the call",
     "Open the widget",
-    "Fix with AI",
   ]);
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  expect(within(fix).getByText("Fix with AI")).toBeInTheDocument();
   pick(1);
   fix = screen.getByTestId("issue-fix");
   expect(
@@ -342,6 +354,37 @@ test("every fix stays reachable: widget, bot and provider", async () => {
       .getAllByRole("button")
       .map((b) => b.textContent),
   ).toEqual(["Open Home Assistant MCP", "Fix with AI"]);
+});
+
+test("Fix it: three buttons at most; the rest behind ···", async () => {
+  t.set([{ ...widgetIssue }]);
+  renderPage(
+    {},
+    {
+      "Notes MCP": {
+        providerClass: "mcp",
+        mcpConfig: { command: "notes" },
+        credentials: {},
+      },
+    },
+  );
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  const fix = screen.getByTestId("issue-fix");
+  // Reconnect, Retry, Open the widget, Fix with AI: four fixes.
+  expect(
+    within(fix)
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-label") !== "More fixes")
+      .map((b) => b.textContent),
+  ).toEqual(["Reconnect Notes MCP", "Retry the call", "Open the widget"]);
+  expect(within(fix).getByTestId("overflow-menu")).toBeInTheDocument();
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  const events = [];
+  const keep = (e) => events.push(e);
+  window.addEventListener("dash:edit-widget-with-ai", keep);
+  fireEvent.click(await within(fix).findByText("Fix with AI"));
+  window.removeEventListener("dash:edit-widget-with-ai", keep);
+  expect(events).toHaveLength(1);
 });
 
 test("an MCP provider with its own sign-in command offers Sign in", async () => {
@@ -378,7 +421,7 @@ test("widget actions: Retry runs this copy, Fix with AI sends its place and the 
   await waitFor(() => expect(rows()).toHaveLength(3));
   fireEvent.click(screen.getByRole("button", { name: "Retry the call" }));
   expect(screen.getByRole("status")).toHaveTextContent("Retrying…");
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  clickFix("Fix with AI");
   fireEvent.click(screen.getByRole("button", { name: "Open the widget" }));
   window.removeEventListener("dash:retry-widget", cell);
   window.removeEventListener("dash:retry-widget", keep);
@@ -435,7 +478,7 @@ test("Fix with AI on an older issue without its place sends the widget and error
   window.addEventListener("dash:edit-widget-with-ai", keep);
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(1));
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  clickFix("Fix with AI");
   window.removeEventListener("dash:edit-widget-with-ai", keep);
   expect(events[0].detail.widgetComponentName).toBe("acme.notes.ShoppingList");
   expect(events[0].detail.workspaceId).toBe("7");
@@ -486,7 +529,7 @@ test("a bot's Fix with AI opens Ask AI with a draft", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
   pick(1);
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  clickFix("Fix with AI");
   window.removeEventListener("dash:open-workspace", keep);
   expect(events[0].detail.key).toBe("role:dashlead");
   // The error is quoted, as data.
@@ -495,13 +538,13 @@ test("a bot's Fix with AI opens Ask AI with a draft", async () => {
   );
 });
 
-test("a bot warning says its message once, in Error", async () => {
+test("a bot warning with no likely cause: its first line in plain words, the message in Error", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
   pick(1);
-  expect(
-    within(detail()).getAllByText(/so it answered without it/),
-  ).toHaveLength(1);
+  expect(screen.getByTestId("issue-what")).toHaveTextContent(
+    /so it answered without it/,
+  );
   expect(screen.getByTestId("issue-error")).toHaveTextContent(
     /so it answered without it/,
   );

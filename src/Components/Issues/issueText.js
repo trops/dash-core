@@ -151,15 +151,6 @@ export function rawErrorText(issue) {
     .raw;
 }
 
-/** One line for a list row: "Notes MCP › search_notes: ECONNREFUSED…". */
-export function whatText(issue) {
-  if (!issue) return "";
-  const call = callText(issue.call);
-  const err = errorText(issue);
-  if (call && err) return `${call}: ${err}`;
-  return err || issue.title || "";
-}
-
 /** Its name, for the row's first line. */
 export function assetName(issue) {
   const a = (issue && issue.asset) || {};
@@ -179,18 +170,6 @@ export function whereText(issue, { long = false } = {}) {
   if (!long) return dash;
   const kind = kindLabel(a.kind);
   return dash ? `${kind} on ${dash}` : kind;
-}
-
-/** The detail's sub line: "Widget on Life HQ · 12 times since 7:30 AM · last today 8:02 AM". */
-export function detailLine(issue, now = new Date()) {
-  const last = whenLongText(issue && issue.lastAt, now);
-  return [
-    whereText(issue, { long: true }),
-    countText(issue, now),
-    last ? `last ${last.charAt(0).toLowerCase()}${last.slice(1)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 const lowerFirst = (s) =>
@@ -292,9 +271,7 @@ export const problemsText = (n) => `${n} problem${n === 1 ? "" : "s"}`;
 /** "Muted since today 9:04 AM" — or "Muted". */
 export function mutedSinceText(issue, now = new Date()) {
   const at = whenLongText(issue && issue.mutedAt, now);
-  return at
-    ? `Muted since ${at.charAt(0).toLowerCase()}${at.slice(1)}`
-    : "Muted";
+  return at ? `Muted since ${midSentence(at)}` : "Muted";
 }
 
 /** "214 times since you muted it", or that it hasn't happened since. */
