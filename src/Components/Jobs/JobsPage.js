@@ -464,7 +464,12 @@ export const JobsPage = ({
                 <span className="truncate">{jobTitleText(j)}</span>
               </span>
             }
-            meta={whereOf(j) || null}
+            meta={
+              whereOf(j) ? (
+                // One line, cut with an ellipsis (DASH-302 review).
+                <span className="block truncate">{whereOf(j)}</span>
+              ) : null
+            }
             ariaLabel={`${jobTitleText(j)}: ${g.label}`}
             selected={!!shown && shown.id === j.id}
             onClick={() => setSelectedId(j.id)}

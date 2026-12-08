@@ -969,7 +969,7 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     );
   });
 
-  it("a paused bot offers Resume, and the header links to its step", async () => {
+  it("a paused bot offers Resume in Needs you, and only there", async () => {
     const { calls } = liveApi({
       job: jobWith({ status: "needs-you", waiting: "paused" }),
     });
@@ -977,10 +977,11 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     const card = await screen.findByTestId("job-paused");
     const header = screen.getByTestId("job-needs-you-section");
     expect(header).toHaveTextContent("PR Bot is paused");
-    const step = document.getElementById("job-step-s1");
-    step.scrollIntoView = jest.fn();
-    fireEvent.click(within(header).getByRole("button", { name: "Go to it" }));
-    expect(step.scrollIntoView).toHaveBeenCalled();
+    // Its card is here, not again in the log: nothing to go to.
+    expect(screen.getAllByTestId("job-paused")).toHaveLength(1);
+    expect(
+      within(header).queryByRole("button", { name: "Go to it" }),
+    ).toBeNull();
     fireEvent.click(
       within(card).getByRole("button", { name: "Resume PR Bot" }),
     );

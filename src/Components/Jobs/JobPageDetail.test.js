@@ -222,7 +222,8 @@ describe("jobDetailView", () => {
   it("one line per step, then the bots still to come", () => {
     const lines = stepLines(FAILED, [{ botId: "rev", botName: "Reviewer" }]);
     expect(lines.map((l) => [l.who, l.what, l.state])).toEqual([
-      ["Coder", "The validate check failed twice", "Failed"],
+      // Why it failed has the why: the line stays short.
+      ["Coder", "", "Failed"],
       ["Reviewer", "", "Not started"],
     ]);
   });
@@ -290,7 +291,7 @@ describe("Settings › Jobs list", () => {
 });
 
 describe("Settings › Jobs detail, by status", () => {
-  it("needs you: Stop job only, then Needs you (flat, its action), Steps, Log; Go to it", async () => {
+  it("needs you: Stop job only, then Needs you (flat, its action), Steps, Log", async () => {
     const calls = withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
     // The Needs you job is first, so it's open.
@@ -318,10 +319,10 @@ describe("Settings › Jobs detail, by status", () => {
     await waitFor(() => expect(calls.resume).toEqual(["plan"]));
     // Its card is in Needs you only, not again in the log.
     expect(within(detail).getAllByTestId("job-paused")).toHaveLength(1);
-    const step = document.getElementById("job-step-s2");
-    step.scrollIntoView = jest.fn();
-    fireEvent.click(within(needs).getByRole("button", { name: "Go to it" }));
-    expect(step.scrollIntoView).toHaveBeenCalled();
+    // Nothing to go to in the log, so no Go to it.
+    expect(
+      within(needs).queryByRole("button", { name: "Go to it" }),
+    ).toBeNull();
     fireEvent.click(within(header()).getByRole("button", { name: "Stop job" }));
     expect(calls.stop).toEqual(["j_needs"]);
   });
@@ -428,13 +429,25 @@ describe("Settings › Jobs detail, by status", () => {
     expect(within(why).getByTestId("job-failure-title")).toHaveTextContent(
       "Failed at Coder",
     );
-    // Its other ways to run again stay; its plain one is the header's.
+    // Three ways on: the first a button, the rest in ··· (its plain Run
+    // the job again is the header's).
     expect(
-      within(why).getByRole("button", { name: "Run again with a note" }),
-    ).toBeInTheDocument();
+      within(why)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") || b.textContent),
+    ).toEqual(["Run again with a note", "More ways to fix it"]);
+    fireEvent.click(
+      within(why).getByRole("button", { name: "More ways to fix it" }),
+    );
     expect(
-      within(why).getByRole("button", { name: "Start over" }),
-    ).toBeInTheDocument();
+      within(why)
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual(["Start over", "Go to the step"]);
+    // The failure isn't said again on its step's line.
+    const line = within(detail).getByTestId("job-step-line");
+    expect(line).toHaveTextContent("CoderFailed");
+    expect(line).not.toHaveTextContent("validate");
     expect(
       within(why).queryByRole("button", { name: "Run the job again" }),
     ).toBeNull();
@@ -443,5 +456,40 @@ describe("Settings › Jobs detail, by status", () => {
     );
     await waitFor(() => expect(calls.rerun).toHaveLength(1));
     expect(calls.rerun[0][0]).toBe("j_fail");
+  });
+
+  it("stopped: Run again and Delete job, under Failed; no Stop", async () => {
+    const STOPPED = job({
+      id: "j_stop",
+      title: "Stopped halfway",
+      status: "stopped",
+      steps: [
+        { id: "s1", botId: "coder", botName: "Coder", status: "stopped" },
+      ],
+    });
+    const calls = withApi([STOPPED]);
+    render(<JobsPage workspaces={WORKSPACES} />);
+    const detail = await screen.findByTestId("job-detail");
+    expect(
+      screen.getAllByTestId("job-group-label").map((l) => l.textContent),
+    ).toEqual(["Failed"]);
+    expect(within(header()).getByTestId("status-badge")).toHaveTextContent(
+      "Stopped",
+    );
+    expect(
+      within(header())
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") || b.textContent),
+    ).toEqual(["Run again", "Delete job"]);
+    expect(sections(detail)).toEqual(expect.arrayContaining(["Steps", "Log"]));
+    expect(within(detail).getByTestId("job-step-line")).toHaveTextContent(
+      "CoderStopped",
+    );
+    fireEvent.click(
+      within(header()).getByRole("button", { name: "Run again" }),
+    );
+    await waitFor(() =>
+      expect(calls.asked).toEqual([["lead1", "Do the thing"]]),
+    );
   });
 });

@@ -11,7 +11,7 @@
  *   stepLines        one line per step: bot, what it did, its state
  */
 import { STEP_STATUS } from "./jobText";
-import { failedWhy, stepOutcome } from "./jobLogView";
+import { stepOutcome } from "./jobLogView";
 import { handoffCard, linkOf, stepParts } from "./stepView";
 
 /** The list's groups (the mockup): each job's status lands in one. */
@@ -138,7 +138,8 @@ export function stepLines(job, ahead = []) {
     id: s.id,
     step: s,
     who: s.botName || "A bot",
-    what: s.status === "failed" ? failedWhy(s) : stepOutcome(s, 120),
+    // A failed step's why is in Why it failed: not again here.
+    what: s.status === "failed" ? "" : stepOutcome(s, 120),
     status: s.status,
     state: STEP_STATUS[s.status] || s.status || "",
   }));

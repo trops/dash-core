@@ -22,6 +22,7 @@ import { CheckOutput } from "../Goals/JobCheckRows";
 import { setupView } from "../Bots/TeamJobSettings";
 import { openBotSettings } from "./NeedsYouCards";
 import { failureThenText, failureTitle } from "./failureView";
+import { OverflowMenu } from "../AppPages/ManageLayout";
 
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
@@ -93,6 +94,47 @@ export async function runAgain(job, view, note, { startOver = false } = {}) {
  * section's content; its plain Run the job again is the header's Run
  * again there, so it isn't here twice.
  */
+/**
+ * A flat failure's actions (DASH-302 review): one or two as buttons; with
+ * three or more, the first (its fix) as a button and the rest in ···.
+ */
+const FlatActions = ({ items, busy = false }) => {
+  if (!items.length) return null;
+  if (items.length <= 2) {
+    return items.map((it, i) =>
+      i === 0 ? (
+        <Button2
+          key={it.label}
+          title={it.label}
+          size="sm"
+          disabled={busy}
+          onClick={it.onClick}
+        />
+      ) : (
+        <Button3
+          key={it.label}
+          title={it.label}
+          size="sm"
+          disabled={busy}
+          onClick={it.onClick}
+        />
+      ),
+    );
+  }
+  const [first, ...rest] = items;
+  return (
+    <>
+      <Button2
+        title={first.label}
+        size="sm"
+        disabled={busy}
+        onClick={first.onClick}
+      />
+      <OverflowMenu items={rest} ariaLabel="More ways to fix it" />
+    </>
+  );
+};
+
 export const FailureHeader = ({ job, view, onGo, flat = false }) => {
   const { muted, strong } = useConfigTokens();
   const status = useStatusTokens();
@@ -159,6 +201,24 @@ export const FailureHeader = ({ job, view, onGo, flat = false }) => {
       return r;
     });
 
+  // Flat (Settings › Jobs): the fix first, then the other ways on.
+  const flatItems = [
+    action.type && action.type !== "rerun"
+      ? { label: action.label, onClick: fix }
+      : null,
+    view.rerun
+      ? { label: "Run again with a note", onClick: () => setSending(true) }
+      : null,
+    view.rerun
+      ? {
+          // DASH-185: every bot runs for real, nothing reused.
+          label: "Start over",
+          onClick: () => again("", { startOver: true }),
+        }
+      : null,
+    onGo ? { label: "Go to the step", onClick: onGo } : null,
+  ].filter(Boolean);
+
   return (
     <div
       data-testid="job-failure"
@@ -224,6 +284,8 @@ export const FailureHeader = ({ job, view, onGo, flat = false }) => {
               }}
             />
           </>
+        ) : flat ? (
+          <FlatActions items={flatItems} busy={busy} />
         ) : (
           <>
             {action.type && action.type !== "rerun" ? (

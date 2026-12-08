@@ -125,6 +125,15 @@ const coderStep = {
   failed: 'Didn\'t pass "validate" on try 2: 2 tests fail',
 };
 
+// Flat on Settings › Jobs (DASH-302 review): with three ways on, the first
+// is a button and Start over is in ···.
+function startOver(header) {
+  fireEvent.click(
+    within(header).getByRole("button", { name: "More ways to fix it" }),
+  );
+  fireEvent.click(within(header).getByRole("menuitem", { name: "Start over" }));
+}
+
 describe("FailureHeader on the Jobs page", () => {
   it("failed checks: where, why, the tries inline, Run the job again", async () => {
     const calls = withApi(base([coderStep]), { goal: GOAL });
@@ -191,7 +200,7 @@ describe("FailureHeader on the Jobs page", () => {
     });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    startOver(header);
     await waitFor(() =>
       expect(calls).toEqual([["job_f", "", { startOver: true }]]),
     );
@@ -206,7 +215,7 @@ describe("FailureHeader on the Jobs page", () => {
     const calls = withApi(base([coderStep]), { goal: GOAL });
     render(<JobsPage workspaces={[]} />);
     const header = await screen.findByTestId("job-failure");
-    fireEvent.click(within(header).getByRole("button", { name: "Start over" }));
+    startOver(header);
     await waitFor(() =>
       expect(calls.rerun).toEqual([["job_f", "start-over", ""]]),
     );

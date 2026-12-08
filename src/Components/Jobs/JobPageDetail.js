@@ -15,7 +15,7 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Button,
+  Button2,
   ButtonIcon3,
   ConfirmationModal,
   FontAwesomeIcon,
@@ -259,10 +259,16 @@ export const JobPageDetail = ({
         </div>
         <JobBadge status={shownStatus(job)} />
         {acts.runAgain ? (
-          <Button title="Run again" size="sm" disabled={busy} onClick={again} />
+          // A normal button, not the primary (DASH-302 review).
+          <Button2
+            title="Run again"
+            size="sm"
+            disabled={busy}
+            onClick={again}
+          />
         ) : null}
         {acts.unqueue ? (
-          <Button title="Take out of the queue" size="sm" onClick={stop} />
+          <Button2 title="Take out of the queue" size="sm" onClick={stop} />
         ) : null}
         {acts.stop ? (
           <ButtonIcon3
@@ -322,9 +328,6 @@ export const JobPageDetail = ({
             <span data-testid="job-needs-you">
               {needsYouText(askStep, approvals)}
             </span>
-          }
-          action={
-            <TextLink title="Go to it" onClick={() => goToStep(askStep)} />
           }
         >
           <FlatCards.Provider value={true}>
