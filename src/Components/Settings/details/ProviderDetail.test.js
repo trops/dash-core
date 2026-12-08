@@ -447,3 +447,107 @@ describe("ProviderDetail — built-in provider (bot-capabilities CAP-002)", () =
     expect(screen.queryByText("stdio")).toBeNull();
   });
 });
+
+describe("ProviderDetail — review fixes (DASH-298)", () => {
+  const secretProvider = {
+    ...provider,
+    mcpConfig: {
+      transport: "stdio",
+      command: "npx",
+      envMapping: { T: "apiToken" },
+    },
+    credentials: { apiToken: "s3cret-saved-value" },
+  };
+  const schema = { apiToken: { displayName: "API token", secret: true } };
+
+  it("a saved secret isn't in the page until Show; untouched, Save keeps it", async () => {
+    const { container, onSave } = setup({
+      provider: secretProvider,
+      catalogCredentialSchema: schema,
+    });
+    expect(container.innerHTML).not.toContain("s3cret-saved-value");
+    const field = screen.getByLabelText("API token");
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("placeholder", "Saved · type to replace");
+    expect(changes()).toHaveTextContent("No unsaved changes");
+    // Typing then emptying it again keeps what's saved.
+    fireEvent.change(field, { target: { value: "x" } });
+    fireEvent.change(screen.getByLabelText("API token"), {
+      target: { value: "" },
+    });
+    expect(changes()).toHaveTextContent("No unsaved changes");
+    fireEvent.click(screen.getByRole("button", { name: "Show API token" }));
+    expect(screen.getByLabelText("API token")).toHaveValue(
+      "s3cret-saved-value",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "F2" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: { apiToken: "s3cret-saved-value" },
+      }),
+    );
+  });
+
+  it("Test connection and Authorize use what's typed, not only what's saved", async () => {
+    const { dashApi } = setup({
+      provider: secretProvider,
+      catalogCredentialSchema: schema,
+      catalogAuthCommand: { command: "npx" },
+    });
+    fireEvent.change(screen.getByLabelText("API token"), {
+      target: { value: "typed-new" },
+    });
+    clickTest();
+    await screen.findByText("Connected! Found 2 tools.");
+    expect(dashApi.mcpStartServer.mock.calls[0][2]).toEqual({
+      apiToken: "typed-new",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Authorize" }));
+    expect(dashApi.mcpRunAuth.mock.calls[0][1]).toEqual({
+      apiToken: "typed-new",
+    });
+  });
+
+  it("a connected connector whose bot call was refused shows why, with Reconnect", () => {
+    const claude = {
+      result: { state: "ready", connectors: [] },
+      statusOf: () => "connected",
+      refresh: jest.fn(),
+      loading: false,
+    };
+    render(
+      <AppContext.Provider value={{ dashApi: {} }}>
+        <ProviderDetail
+          providerName="Gmail"
+          provider={{
+            providerClass: "connector",
+            mcpConfig: { transport: "claude-connector", server: "gmail" },
+          }}
+          status={{ key: "connected", label: "Connected", missing: [] }}
+          claude={claude}
+          signInIssue={{
+            id: "i1",
+            cause: "sign-in",
+            message: "401",
+            lastAt: new Date().toISOString(),
+            related: { provider: "Gmail" },
+          }}
+          onSave={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </AppContext.Provider>,
+    );
+    const finish = screen.getByTestId("provider-finish-setup");
+    expect(finish).toHaveTextContent("Bots couldn't sign in");
+    expect(
+      within(finish).getAllByRole("button", { name: /Reconnect/ }).length,
+    ).toBeGreaterThan(0);
+  });
+});

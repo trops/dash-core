@@ -35,7 +35,7 @@ export const NewApiKeyProvider = ({
   const [type, setType] = useState(initialType || "");
   const nextId = useRef(1);
   const [rows, setRows] = useState([
-    { id: "f0", key: "apiKey", value: "", secret: true, shown: false },
+    { id: "f0", key: "apiKey", value: "", shown: false },
   ]);
   const [saving, setSaving] = useState(false);
   const dirty =
@@ -101,7 +101,7 @@ export const NewApiKeyProvider = ({
         </div>
         <DetailSection
           title="Sign-in"
-          help="Each field is a name your widgets ask for and its value. Secrets stay on this Mac, in the keychain."
+          help="Each field is a name your widgets ask for and its value. Values are kept as secrets on this Mac, in the keychain, and stay hidden."
           testId="new-provider-fields"
         >
           {rows.map((r) => (
@@ -117,29 +117,16 @@ export const NewApiKeyProvider = ({
               <div className="flex-1 min-w-0">
                 <InputText
                   ariaLabel={`${r.key || "Field"} value`}
-                  type={r.secret && !r.shown ? "password" : "text"}
+                  type={r.shown ? "text" : "password"}
                   placeholder={r.key ? `Enter ${r.key}` : "Its value"}
                   value={r.value}
                   onChange={(v) => set(r.id, { value: v })}
                 />
               </div>
               <ButtonIcon
-                icon={r.secret ? (r.shown ? "eye-slash" : "eye") : "lock-open"}
-                ariaLabel={
-                  r.secret
-                    ? r.shown
-                      ? "Hide value"
-                      : "Show value"
-                    : "Mark as secret"
-                }
-                onClick={() =>
-                  set(
-                    r.id,
-                    r.secret
-                      ? { shown: !r.shown }
-                      : { secret: true, shown: false },
-                  )
-                }
+                icon={r.shown ? "eye-slash" : "eye"}
+                ariaLabel={r.shown ? "Hide value" : "Show value"}
+                onClick={() => set(r.id, { shown: !r.shown })}
               />
               <ButtonIcon
                 icon="trash"
@@ -156,7 +143,7 @@ export const NewApiKeyProvider = ({
                 const id = `f${nextId.current++}`;
                 setRows((rs) => [
                   ...rs,
-                  { id, key: "", value: "", secret: false, shown: false },
+                  { id, key: "", value: "", shown: false },
                 ]);
               }}
             />

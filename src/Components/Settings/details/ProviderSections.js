@@ -17,28 +17,46 @@ import { ProviderSettingField } from "./ProviderSettingField";
  */
 
 /** Its sign-in fields, edited in place: two to a row, secrets masked. */
-export const CredentialFields = ({ fields = [], values = {}, onChange }) => {
+export const CredentialFields = ({
+  fields = [],
+  values = {},
+  onChange,
+  masked = new Set(),
+  onReveal = null,
+}) => {
   const { strong } = useConfigTokens();
   return (
     <div
       className="grid grid-cols-2 gap-x-4 gap-y-3"
       data-testid="sign-in-fields"
     >
-      {fields.map((f) => (
-        <div key={f.key} className="flex flex-col gap-1.5 min-w-0">
-          {/* The mockup's small label over its field. */}
-          <span className={`text-xs font-medium ${strong}`}>
-            {f.displayName}
-          </span>
-          <ProviderSettingField
-            field={f}
-            value={values[f.key]}
-            onChange={(v) => onChange(f.key, v)}
-            revealable
-            showLabel={false}
-          />
-        </div>
-      ))}
+      {fields.map((f) => {
+        const hidden = masked.has(f.key);
+        // A list of values needs the whole row.
+        const wide = f.type === "text-list" || f.type === "directory-list";
+        return (
+          <div
+            key={f.key}
+            className={`flex flex-col gap-1.5 min-w-0 ${wide ? "col-span-2" : ""}`}
+          >
+            {/* The mockup's small label over its field. */}
+            <span className={`text-xs font-medium ${strong}`}>
+              {f.displayName}
+            </span>
+            <ProviderSettingField
+              // A saved secret: an empty field until it's typed into or shown.
+              field={
+                hidden ? { ...f, placeholder: "Saved · type to replace" } : f
+              }
+              value={hidden ? "" : values[f.key]}
+              onChange={(v) => onChange(f.key, v)}
+              revealable
+              onReveal={onReveal ? () => onReveal(f.key) : null}
+              showLabel={false}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -96,6 +114,8 @@ export const FinishSetupSection = ({
   waiting = "",
   missingFields = [],
   values = {},
+  masked,
+  onReveal,
   onChange,
   onConnect,
   connecting = false,
@@ -103,12 +123,13 @@ export const FinishSetupSection = ({
   signIn = null,
   reconnect = null,
   extra = null,
+  title = null,
 }) => {
   const { muted } = useConfigTokens();
   const problem = status && status.key === "problem";
   return (
     <DetailSection
-      title={problem ? status.label : "Finish setting it up"}
+      title={title || (problem ? status.label : "Finish setting it up")}
       testId="provider-finish-setup"
     >
       {waiting ? <span className="text-sm">{waiting}</span> : null}
@@ -133,6 +154,8 @@ export const FinishSetupSection = ({
           <CredentialFields
             fields={missingFields}
             values={values}
+            masked={masked}
+            onReveal={onReveal}
             onChange={onChange}
           />
           {onConnect ? (
@@ -187,6 +210,8 @@ export const FinishSetupSection = ({
 export const SignInSection = ({
   fields = [],
   values = {},
+  masked,
+  onReveal,
   onChange,
   authorize = null,
   empty = null,
@@ -208,7 +233,13 @@ export const SignInSection = ({
       }
     >
       {fields.length ? (
-        <CredentialFields fields={fields} values={values} onChange={onChange} />
+        <CredentialFields
+          fields={fields}
+          values={values}
+          masked={masked}
+          onReveal={onReveal}
+          onChange={onChange}
+        />
       ) : (
         <span className={`text-sm ${muted}`}>{empty}</span>
       )}

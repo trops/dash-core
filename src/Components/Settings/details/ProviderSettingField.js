@@ -156,6 +156,8 @@ export const ProviderSettingField = ({
   error,
   // A secret gets Show / Hide beside it (the Providers detail, DASH-298).
   revealable = false,
+  // Called when Show is pressed (the caller loads a hidden saved value).
+  onReveal = null,
   // Its label as its own line (false: the caller labels it).
   showLabel = true,
 }) => {
@@ -255,7 +257,10 @@ export const ProviderSettingField = ({
           <ButtonIcon
             icon={revealed ? "eye-slash" : "eye"}
             ariaLabel={`${revealed ? "Hide" : "Show"} ${field.displayName}`}
-            onClick={() => setRevealed((r) => !r)}
+            onClick={() => {
+              if (!revealed && onReveal) onReveal();
+              setRevealed((r) => !r);
+            }}
           />
         ) : null}
         {field.type === "file" && (

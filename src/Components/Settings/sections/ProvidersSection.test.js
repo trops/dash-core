@@ -23,9 +23,21 @@ jest.mock("../../../ComponentManager", () => ({
   },
 }));
 jest.mock("../details/McpCatalogDetail", () => ({
-  McpCatalogDetail: ({ initialSelectedId }) => (
-    <div data-testid="mcp-catalog">{initialSelectedId}</div>
+  McpCatalogDetail: ({ initialSelectedId, onSave }) => (
+    <div data-testid="mcp-catalog">
+      {initialSelectedId}
+      <button
+        onClick={() =>
+          onSave("Gmail", "gmail", { k: "v" }, { transport: "stdio" }, null)
+        }
+      >
+        Add from catalog
+      </button>
+    </div>
   ),
+}));
+jest.mock("../../../utils/saveMcpProvider", () => ({
+  saveMcpProvider: jest.fn(() => Promise.resolve()),
 }));
 jest.mock("../details/CustomMcpServerForm", () => ({
   CustomMcpServerForm: ({ initialName, onSave }) => (
@@ -520,15 +532,25 @@ describe("ProvidersSection deep links (NAV-007 AC2)", () => {
     expect(screen.getByTestId("mcp-catalog")).toHaveTextContent("gmail");
   });
 
-  it("saves new MCP providers through the shared saveMcpProvider", () => {
-    // Pinned in source: the same save (unique custom types, the
-    // dash:provider-installed announcement — see saveMcpProvider.test.js) as
-    // the draft review's Add/Install dialog.
-    const src = require("fs").readFileSync(
-      require("path").join(__dirname, "ProvidersSection.js"),
-      "utf8",
+  it("saves new MCP providers through the shared saveMcpProvider", async () => {
+    // The same save (unique custom types, the dash:provider-installed
+    // announcement — see saveMcpProvider.test.js) as the draft review's
+    // Add/Install dialog.
+    const { saveMcpProvider } = require("../../../utils/saveMcpProvider");
+    setup({
+      initialCreateRequested: true,
+      initialProviderClass: "mcp",
+      initialProviderType: "gmail",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add from catalog" }));
+    expect(saveMcpProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appId: "app",
+        name: "Gmail",
+        type: "gmail",
+        credentials: { k: "v" },
+      }),
     );
-    expect(src).toMatch(/function handleMcpSave[\s\S]{0,800}saveMcpProvider\(/);
   });
 
   it("after a create link, the header's New Provider still shows the class chooser", () => {
@@ -870,5 +892,26 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
       initialProviderType: "algolia",
     });
     expect(screen.getByLabelText("Provider type")).toHaveValue("algolia");
+  });
+});
+
+describe("ProvidersSection — edits survive search and the filter (DASH-298 review)", () => {
+  it("a dirty draft stays when Search or the filter would show another provider", () => {
+    setup();
+    // GitHub is shown first without being picked.
+    const finish = within(detail()).getByTestId("provider-finish-setup");
+    fireEvent.change(within(finish).getByLabelText("Token"), {
+      target: { value: "typed" },
+    });
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "algo" },
+    });
+    expect(within(detail()).getByText("GitHub")).toBeInTheDocument();
+    expect(within(detail()).getByLabelText("Token")).toHaveValue("typed");
+    fireEvent.click(screen.getByRole("radio", { name: "Connected" }));
+    expect(within(detail()).getByLabelText("Token")).toHaveValue("typed");
+    expect(screen.getByTestId("provider-changes")).toHaveTextContent(
+      "Unsaved changes",
+    );
   });
 });

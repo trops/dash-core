@@ -40,7 +40,7 @@ import {
 import { useProviderActions } from "./useProviderActions";
 
 const SAVE_NOTE =
-  "Edit any field in place. Save applies it the next time the provider starts.";
+  "Edit any field in place. Save applies it: a running provider restarts with it.";
 
 /** A provider's mark: its initials on a filled circle (the mockup's). */
 export const ProviderIcon = ({ name, large = false }) => (
@@ -141,11 +141,19 @@ export const ProviderDetail = ({
   const savedKey = JSON.stringify(saved);
   const [baseline, setBaseline] = useState(saved);
   const [draft, setDraft] = useState(saved);
+  // Secrets the user typed into or asked to see. A saved secret is never put
+  // in a field (the DOM) until then: its field is empty, "Saved · type to
+  // replace", and the draft keeps the saved value (DASH-298 review).
+  const [touched, setTouched] = useState(() => new Set());
   useEffect(() => {
     setBaseline(saved);
     setDraft(saved);
+    setTouched(new Set());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey]);
+  const schema = catalogCredentialSchema || {};
+  const fields = signInFields(provider, schema);
+  const secretKeys = new Set(fields.filter((f) => f.secret).map((f) => f.key));
   const [renaming, setRenaming] = useState(false);
   const [choosingTools, setChoosingTools] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -163,11 +171,26 @@ export const ProviderDetail = ({
     [],
   );
 
-  const setCredential = (key, value) =>
+  const savedCreds = baseline.credentials || {};
+  const hasSaved = (key) =>
+    savedCreds[key] !== undefined &&
+    savedCreds[key] !== null &&
+    String(savedCreds[key]) !== "";
+  const setCredential = (key, value) => {
+    // A saved secret emptied again keeps what's saved ("type to replace").
+    const keep = value === "" && hasSaved(key) && secretKeys.has(key);
+    setTouched((t) => {
+      const next = new Set(t);
+      if (keep) next.delete(key);
+      else next.add(key);
+      return next;
+    });
     setDraft((d) => ({
       ...d,
-      credentials: { ...d.credentials, [key]: value },
+      credentials: { ...d.credentials, [key]: keep ? savedCreds[key] : value },
     }));
+  };
+  const reveal = (key) => setTouched((t) => new Set(t).add(key));
   const save = async () => {
     if (!onSave) return false;
     setSaving(true);
@@ -175,6 +198,7 @@ export const ProviderDetail = ({
       const ok = await onSave(draft);
       if (ok) {
         setBaseline(draft);
+        setTouched(new Set());
         setRenaming(false);
         setChoosingTools(false);
       }
@@ -185,6 +209,7 @@ export const ProviderDetail = ({
   };
   const discard = () => {
     setDraft(baseline);
+    setTouched(new Set());
     setRenaming(false);
     setChoosingTools(false);
   };
@@ -192,8 +217,12 @@ export const ProviderDetail = ({
 
   if (!providerName || !provider) return null;
 
-  const schema = catalogCredentialSchema || {};
-  const fields = signInFields(provider, schema);
+  // A saved secret not typed into or shown yet: an empty field.
+  const masked = new Set(
+    fields
+      .filter((f) => f.secret && hasSaved(f.key) && !touched.has(f.key))
+      .map((f) => f.key),
+  );
   const needsSetup = !!status && status.key === "needsSetup";
   const problem = !!status && status.key === "problem";
   // The fields its status says are missing go in Finish setting it up.
@@ -201,6 +230,9 @@ export const ProviderDetail = ({
   const missingFields = needsSetup
     ? fields.filter((f) => missingNames.has(f.displayName))
     : [];
+  // A connector the account calls connected, but a bot's call to it was
+  // refused: why, and Reconnect (DASH-298 review).
+  const connectorRefused = isConnector && !!signInIssue;
   const restFields = fields.filter((f) => !missingFields.includes(f));
   const name = isConnector
     ? connectorLabel(providerName, provider)
@@ -237,7 +269,7 @@ export const ProviderDetail = ({
     }));
   const changeTools = () => {
     if (choosingTools) return setChoosingTools(false);
-    if (isMcp && !actions.tools) actions.test();
+    if (isMcp && !actions.tools) actions.test(draft.credentials);
     setChoosingTools(true);
   };
 
@@ -322,7 +354,8 @@ export const ProviderDetail = ({
             <Button2
               title={actions.testing ? "Testing…" : "Test connection"}
               disabled={actions.testing}
-              onClick={() => actions.test()}
+              // What's typed, saved or not (DASH-298 review).
+              onClick={() => actions.test(draft.credentials)}
             />
           ) : null}
           <MoreActions items={menu} />
@@ -342,14 +375,21 @@ export const ProviderDetail = ({
           </div>
         ) : null}
 
-        {needsSetup || problem ? (
+        {needsSetup || problem || connectorRefused ? (
           <FinishSetupSection
+            title={
+              connectorRefused && !needsSetup && !problem
+                ? "Bots couldn't sign in"
+                : null
+            }
             providerName={providerName}
             provider={provider}
             status={status}
             waiting={waitingText(usage)}
             missingFields={missingFields}
             values={draft.credentials}
+            masked={masked}
+            onReveal={reveal}
             onChange={setCredential}
             onConnect={connect}
             connecting={saving || actions.testing}
@@ -366,7 +406,10 @@ export const ProviderDetail = ({
             }
             signIn={
               signInHere
-                ? { busy: actions.authorizing, onClick: actions.authorize }
+                ? {
+                    busy: actions.authorizing,
+                    onClick: () => actions.authorize(draft.credentials),
+                  }
                 : null
             }
             reconnect={
@@ -405,10 +448,15 @@ export const ProviderDetail = ({
         <SignInSection
           fields={restFields}
           values={draft.credentials}
+          masked={masked}
+          onReveal={reveal}
           onChange={setCredential}
           authorize={
             isMcp && authCommand && !signInHere
-              ? { busy: actions.authorizing, onClick: actions.authorize }
+              ? {
+                  busy: actions.authorizing,
+                  onClick: () => actions.authorize(draft.credentials),
+                }
               : null
           }
           empty={

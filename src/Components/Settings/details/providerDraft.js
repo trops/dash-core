@@ -48,10 +48,12 @@ export function signInFields(provider, credentialSchema = {}) {
       placeholders(v).forEach((k) => keys.add(k)),
     );
   }
+  // An API key provider's fields are all treated as secrets: whether one
+  // was marked secret isn't saved, so none shows until it's asked for.
   return Array.from(keys).map((key) => ({
     key,
     displayName: formatFieldName(key),
-    secret: isLikelySecret(key),
+    secret: cls === "credential" || isLikelySecret(key),
     type: "text",
   }));
 }

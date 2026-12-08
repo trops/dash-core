@@ -124,13 +124,14 @@ export function useProviderActions({
   const test = (creds) =>
     cls === "websocket" ? testWs(creds) : testMcp(creds);
 
-  const authorize = () => {
+  // `creds`: what's typed in the detail (else what's saved).
+  const authorize = (creds) => {
     if (!dashApi || !provider || !provider.mcpConfig || !authCommand) return;
     setAuthorizing(true);
     setAuthResult(null);
     dashApi.mcpRunAuth(
       provider.mcpConfig,
-      provider.credentials,
+      creds || provider.credentials,
       authCommand,
       (event, result) => {
         if (result.error) {

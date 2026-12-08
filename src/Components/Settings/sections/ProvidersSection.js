@@ -1061,7 +1061,12 @@ export const ProvidersSection = ({
         onChooseWhereToUse={openChooseWhereToUse}
         onOpenWorkspace={onOpenWorkspace}
         onOpenBotInBotsView={onOpenBotInBotsView}
-        onDirtyChange={setDirty}
+        onDirtyChange={(d) => {
+          setDirty(d);
+          // Edits pin it (DASH-298 review): search or the filter then
+          // can't swap it for another provider and drop them.
+          if (d && selectedName !== shownName) setSelectedName(shownName);
+        }}
         controlRef={detailControl}
         connector={listed}
         claude={isConnector ? claude : null}
