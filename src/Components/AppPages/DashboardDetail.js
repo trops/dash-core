@@ -295,6 +295,15 @@ export const DashboardDetail = ({
             title={<span className={status.warning.text}>Not ready</span>}
             label="Not ready"
             testId="dashboard-not-ready"
+            action={
+              onOpenDashboardConfig ? (
+                <Button3
+                  title="Dashboard settings"
+                  size="sm"
+                  onClick={() => onOpenDashboardConfig(ws)}
+                />
+              ) : null
+            }
           >
             <ul className="flex flex-col gap-1 text-sm">
               {problems.map((p) => (

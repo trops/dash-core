@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
+  Button3,
   ConfirmationModal,
   FontAwesomeIcon,
   ListRow,
@@ -153,9 +154,10 @@ export const DashboardsPage = ({
   // A link from the left nav / Settings › Folders / New folder (⌘K).
   useEffect(() => {
     if (!folderLink) return;
-    if (folderLink.newFolder) setSelected(NEW_FOLDER);
+    // Unsaved edits ask first, as any other way of leaving them does.
+    if (folderLink.newFolder) guard(() => setSelected(NEW_FOLDER));
     else if (folderLink.folder && folderLink.folder !== "all") {
-      setSelected(folderKey(folderLink.folder));
+      guard(() => setSelected(folderKey(folderLink.folder)));
     }
   }, [folderLink?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -298,7 +300,8 @@ export const DashboardsPage = ({
       e.preventDefault();
       setDragOver(null);
       const id = e.dataTransfer?.getData(DRAG_TYPE);
-      if (id) moveTo(id, targetKey);
+      // A move saves at once and reorders the list: unsaved edits ask first.
+      if (id) guard(() => moveTo(id, targetKey));
     },
   });
 
@@ -372,6 +375,12 @@ export const DashboardsPage = ({
 
   // ─── List ────────────────────────────────────────────────────────
   const pick = (key) => guard(() => setSelected(key));
+  // The first edit pins what's shown (it may only be the list's first
+  // item): a list that reorders can't swap it, or its edits, away.
+  const onDetailDirty = (d) => {
+    setDirty(d);
+    if (d && currentKey && selected !== currentKey) setSelected(currentKey);
+  };
   const dropRingFor = (k) =>
     `rounded-md border-2 ${dragOver === k ? dropRing : "border-transparent"}`;
 
@@ -499,7 +508,7 @@ export const DashboardsPage = ({
         isNew
         onSave={(f) => saveFolderEdits(f, true)}
         onCancelNew={() => setSelected(null)}
-        onDirtyChange={setDirty}
+        onDirtyChange={onDetailDirty}
         controlRef={detailControl}
       />
     );
@@ -515,7 +524,7 @@ export const DashboardsPage = ({
         onSave={(next) => saveFolderEdits(next, false)}
         onDelete={setDeleteFolderTarget}
         onOpenDashboard={(ws) => guard(() => onOpenWorkspace(ws))}
-        onDirtyChange={setDirty}
+        onDirtyChange={onDetailDirty}
         controlRef={detailControl}
       />
     );
@@ -540,7 +549,7 @@ export const DashboardsPage = ({
           profiles.hasProfiles ? setRemoveTarget : null
         }
         activeProfileName={profiles.active?.name}
-        onDirtyChange={setDirty}
+        onDirtyChange={onDetailDirty}
         controlRef={detailControl}
       />
     );
@@ -583,6 +592,13 @@ export const DashboardsPage = ({
             size="xs"
           />
         </>
+      }
+      listFooter={
+        <Button3
+          title="+ New folder"
+          size="sm"
+          onClick={() => pick(NEW_FOLDER)}
+        />
       }
       listLabel="Dashboards"
       detailLabel={current && current.kind !== "dash" ? "Folder" : "Dashboard"}
