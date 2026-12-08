@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useContext } from "react";
 import { Button3 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJobs } from "../../hooks/useJobs";
 import { JobBadge } from "./JobsPage";
+import { OpenJobContext } from "./openJobContext";
 import { STEP_STATUS, aheadText, shownStatus, tookText } from "./jobText";
 
 /** The newest job asked in a conversation, or null. */
@@ -35,6 +36,8 @@ export function stepsLine(job) {
  */
 export const JobStrip = ({ conversationId, workspaceId = null }) => {
   const { muted, strong, hairline } = useConfigTokens();
+  // In the Planner rail, the job opens in its sheet (DASH-291).
+  const openHere = useContext(OpenJobContext);
   // Its lead's dashboard's newest jobs (the Dash Lead's make none).
   const { jobs } = useJobs(workspaceId, {
     limit: 30,
@@ -48,7 +51,11 @@ export const JobStrip = ({ conversationId, workspaceId = null }) => {
       className={`self-start w-full max-w-2xl flex flex-row flex-wrap items-center gap-2 px-3 py-2 rounded-lg border ${hairline}`}
     >
       <JobBadge status={shownStatus(job)} />
-      <span className={`flex-1 min-w-0 text-sm break-words ${strong}`}>
+      <span
+        className={`flex-1 text-sm break-words ${strong}`}
+        // Narrow (the rail): its own line rather than a sliver.
+        style={{ minWidth: 180 }}
+      >
         {aheadText(job) || stepsLine(job) || "Starting"}
       </span>
       <span className={`text-xs ${muted}`}>{tookText(job)}</span>
@@ -56,11 +63,13 @@ export const JobStrip = ({ conversationId, workspaceId = null }) => {
         title="See the job"
         size="sm"
         onClick={() =>
-          window.dispatchEvent(
-            new CustomEvent("dash:open-page", {
-              detail: { page: "jobs", jobId: job.id },
-            }),
-          )
+          openHere
+            ? openHere({ jobId: job.id })
+            : window.dispatchEvent(
+                new CustomEvent("dash:open-page", {
+                  detail: { page: "jobs", jobId: job.id },
+                }),
+              )
         }
       />
     </div>

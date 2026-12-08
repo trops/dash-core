@@ -11,8 +11,9 @@ const stage = fs.readFileSync(
   path.join(__dirname, "DashboardStage.js"),
   "utf8",
 );
+// The Lead conversation's build (split from LeadWorkspace.js, DASH-291).
 const lead = fs.readFileSync(
-  path.join(__dirname, "..", "LeadWorkspace", "LeadWorkspace.js"),
+  path.join(__dirname, "..", "LeadWorkspace", "useLeadBuild.js"),
   "utf8",
 );
 

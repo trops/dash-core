@@ -34,7 +34,8 @@ describe("DashboardStage — one door (Phase 2a)", () => {
     expect(stageSrc).toMatch(/if \(editingRef\.current\) return;/);
     expect(stageSrc).toMatch(/document\.querySelector\('\[role="dialog"\]'\)/);
     expect(stageSrc).toMatch(
-      /setWorkspaceRequest\(\s*\(r\) => r \|\| \{ key: "role:dashlead", seq: Date\.now\(\) \},?\s*\)/,
+      // A new one each time: the Planner rail opens on it (DASH-291).
+      /setWorkspaceRequest\(\{ key: "role:dashlead", seq: Date\.now\(\) \}\);\s*\};\s*window\.addEventListener\("keydown", onKey\)/,
     );
     expect(stageSrc).toMatch(/if \(popout\) return undefined;/);
   });

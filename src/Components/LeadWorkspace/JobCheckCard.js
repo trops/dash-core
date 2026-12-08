@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
+import { useJobs } from "../../hooks/useJobs";
+import { jobIndex } from "../Jobs/jobText";
+import { OpenJobContext } from "../Jobs/openJobContext";
 import { Button3, StatusBadge } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useGoal } from "../../hooks/useGoals";
@@ -35,6 +38,13 @@ export const JobCheckCard = ({ goalId }) => {
   const { goal, refresh } = useGoal(goalId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // In the Planner rail (DASH-291): a job's checks open its job sheet; a
+  // task's stay on the Jobs tab.
+  const openHere = useContext(OpenJobContext);
+  const { jobs } = useJobs(goal ? goal.workspaceId : null, {
+    limit: 30,
+    skip: !openHere || !goal,
+  });
   if (!goal) return null;
   const act = async (taskId, action) => {
     const api = goalsApi();
@@ -54,12 +64,15 @@ export const JobCheckCard = ({ goalId }) => {
   const results = checkResults(goal);
   const rows = jobTimeline(goal);
   const now = rows[rows.length - 1] || {};
+  const job = openHere ? jobIndex(jobs).ofGoal(goal.id) : null;
   const open = () =>
-    window.dispatchEvent(
-      new CustomEvent("dash:open-job", {
-        detail: { workspaceId: goal.workspaceId, goalId: goal.id },
-      }),
-    );
+    job
+      ? openHere({ jobId: job.id })
+      : window.dispatchEvent(
+          new CustomEvent("dash:open-job", {
+            detail: { workspaceId: goal.workspaceId, goalId: goal.id },
+          }),
+        );
   return (
     <div
       data-testid="job-check-card"

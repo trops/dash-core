@@ -86,7 +86,7 @@ describe("DashboardStage — bot teams wiring", () => {
 
   it("wraps the assistant dock in WorkspaceContext (current dashboard + list)", () => {
     expect(stageSrc).toMatch(
-      /<WorkspaceContext\.Provider\s+value=\{dockWorkspaceContext\}\s*>\s*\{renderAiAssistant\}/,
+      /<WorkspaceContext\.Provider\s+value=\{dockWorkspaceContext\}\s*>[\s\S]{0,400}<PlannerRail/,
     );
     expect(stageSrc).toMatch(/workspaceData: workspaceSelected/);
     expect(stageSrc).toMatch(/workspaces: workspaceConfig/);

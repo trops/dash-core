@@ -379,7 +379,7 @@ const sentence = (t) => {
  *   now: { text, since } | null }} — tone "warn" (sent back) or "done";
  *   null for no build yet.
  */
-export function buildStory(state) {
+export function buildStory(state, { inRail = false } = {}) {
   const steps = stepsOf(state);
   if (!steps.length) return null;
   const n = steps.length;
@@ -390,7 +390,7 @@ export function buildStory(state) {
       ? `Building it now, in ${n} ${n === 1 ? "step" : "steps"}: ${andList([
           ...new Set(words),
         ])}. I'll tell you as each one goes.`
-      : `Building it now, in ${n} steps — the Build log on the right lists them. I'll tell you as each one goes.`;
+      : `Building it now, in ${n} steps — ${inRail ? "the Outputs list" : "the Build log on the right"} lists them. I'll tell you as each one goes.`;
   const events = [];
   steps.forEach((x) => {
     (x.tries || []).forEach((t, i) => {

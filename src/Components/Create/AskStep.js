@@ -1,4 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { NEAR_PX, placeAnswer, sentIndex } from "./answerOnTop";
 import { Button, Button3, ChatComposer, ChatMessage } from "@trops/dash-react";
 import {
@@ -28,6 +34,7 @@ import {
   withStopped,
 } from "../LeadWorkspace/handoffSteps";
 import { HandoffStep } from "../LeadWorkspace/HandoffStep";
+import { LeadLayoutContext } from "../LeadWorkspace/leadLayoutContext";
 import { planWithDashTeam } from "../../utils/openCreate";
 import {
   questionRequest,
@@ -145,6 +152,7 @@ export const AskStep = ({
   // starts on ({ model, style, modelChosen, role }), kept with the step.
   stepRun = null,
 }) => {
+  const inRail = useContext(LeadLayoutContext) === "rail";
   // [{ who: "you" | "planner" | "lead" | "role" | "note" | "step", text, meta?, plan? }]
   // A step is a hand-off ("Asked Inbox Watch"): { id, bot, label, request,
   // status, answer?, result? } (handoffSteps.js).
@@ -717,6 +725,8 @@ export const AskStep = ({
       stopPlanner,
       say: (msg) => add(msg),
       focusReply,
+      // Send as if typed in the reply box (the Planner rail's composer).
+      send: (text) => send(text),
     };
   }
   // After you send, your message goes to the top of the view and the team's
@@ -864,6 +874,8 @@ export const AskStep = ({
                 <ChatMessage
                   key={i}
                   role="reply"
+                  // The rail (DASH-291): bubbles use the width.
+                  avatar={inRail ? false : null}
                   label={
                     m.by ||
                     (m.who === "lead" || m.who === "role"
@@ -928,7 +940,12 @@ export const AskStep = ({
             </div>
           ) : null}
           {busy ? (
-            <ChatMessage role="reply" label={replyLabel} streaming>
+            <ChatMessage
+              role="reply"
+              label={replyLabel}
+              avatar={inRail ? false : null}
+              streaming
+            >
               <span className="whitespace-pre-wrap">
                 {(lead ? withoutHandoff(soFar) : withoutPlan(soFar)) ||
                   "Looking…"}

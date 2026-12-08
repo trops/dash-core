@@ -40,9 +40,16 @@ describe("DashboardStage — full-screen edit shell", () => {
     );
   });
 
-  test("the assistant rail hides while editing", () => {
+  test("the Planner rail replaces the host's dock and stays mounted while editing (DASH-291)", () => {
     expect(source).toMatch(
-      /\{!popout && !isEditingDashboard && \(\s*<WorkspaceContext\.Provider value=\{dockWorkspaceContext\}>/,
+      /\{!popout && \(\s*<WorkspaceContext\.Provider value=\{dockWorkspaceContext\}>/,
+    );
+    expect(source).toMatch(
+      /<PlannerRail[\s\S]{0,120}editing=\{isEditingDashboard\}/,
+    );
+    // Accepted from an older dash-electron, never drawn: one rail.
+    expect(source).not.toMatch(
+      /[^=]\{\s*(isEditingDashboard \? null : )?renderAiAssistant\s*\}/,
     );
   });
 

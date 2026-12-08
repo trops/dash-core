@@ -90,7 +90,7 @@ import { goalCounts, shownGoals } from "../Goals/goalText";
 import { BotPageModal } from "../Bots/BotPageModal";
 import { NewBotModal } from "../Bots/NewBotModal";
 import { dashboardCopy } from "../../utils/dashboardCopy";
-import { LeadWorkspace } from "../LeadWorkspace/LeadWorkspace";
+import { PlannerRail } from "../PlannerRail/PlannerRail";
 import { usePendingApprovalCount } from "../Bots/usePendingApprovalCount";
 import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
 import { useIssueCounts } from "../../hooks/useIssues";
@@ -1865,10 +1865,13 @@ const DashboardStageInner = ({
       }
       if (editingRef.current) return;
       if (document.querySelector('[role="dialog"]')) return;
-      e.preventDefault();
-      setWorkspaceRequest(
-        (r) => r || { key: "role:dashlead", seq: Date.now() },
+      // Words being typed to the Planner stay (DASH-291).
+      const typing = document.querySelectorAll(
+        '[data-testid="planner-rail"] textarea',
       );
+      if ([...typing].some((t) => t.value && t.value.trim())) return;
+      e.preventDefault();
+      setWorkspaceRequest({ key: "role:dashlead", seq: Date.now() });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -3865,9 +3868,31 @@ const DashboardStageInner = ({
                 />
               </PendingSettingsContext.Provider>
             )}
-            {!popout && !isEditingDashboard && (
+            {!popout && (
               <WorkspaceContext.Provider value={dockWorkspaceContext}>
-                {renderAiAssistant}
+                {/* The Planner rail (DASH-291): the Lead, Inbox, Running
+                  and History; every door to the Lead opens it. It
+                  replaces the host's dock: renderAiAssistant is still
+                  accepted (an older dash-electron passes it) but not
+                  drawn, so there's one rail whichever lands first. */}
+                <PlannerRail
+                  request={workspaceRequest}
+                  editing={isEditingDashboard}
+                  launcherBottom={openTabs.length > 0 ? 76 : 20}
+                  leadProps={{
+                    onOpenPage: handleOpenPageGuarded,
+                    onOpenDashboard: handleOpenBuiltDashboard,
+                    // A theme the Dash team made or changed (theme rounds).
+                    onOpenThemeEditor: handleOpenThemeManager,
+                    onPublishTheme: setPublishThemeRequest,
+                    // Start from › a blank dashboard, or one from a file.
+                    onStartWithoutAi: handleStartWithoutAi,
+                    // Where a new bot goes; Copy one of your dashboards.
+                    dashboards: workspaceConfig,
+                    onDuplicateDashboard: handleDuplicateDashboard,
+                    onOpenSettings: (section) => openAppSettings(section),
+                  }}
+                />
               </WorkspaceContext.Provider>
             )}
           </div>
@@ -3876,43 +3901,6 @@ const DashboardStageInner = ({
         {/* ─── Modals (hidden in popout mode) ────────── */}
         {!popout && (
           <>
-            {workspaceRequest ? (
-              <LeadWorkspace
-                key={workspaceRequest.seq}
-                request={workspaceRequest}
-                onClose={() => setWorkspaceRequest(null)}
-                onOpenPage={(page) => {
-                  setWorkspaceRequest(null);
-                  handleOpenPageGuarded(page);
-                }}
-                onOpenDashboard={(id) => {
-                  setWorkspaceRequest(null);
-                  handleOpenBuiltDashboard(id);
-                }}
-                // A theme the Dash team made (theme round, frame 47).
-                onOpenThemeEditor={(key) => {
-                  setWorkspaceRequest(null);
-                  handleOpenThemeManager(key);
-                }}
-                // A theme it changed (theme change round, frames 51-52).
-                onPublishTheme={(t) => {
-                  setWorkspaceRequest(null);
-                  setPublishThemeRequest(t);
-                }}
-                // Start from › a blank dashboard, or one from a file
-                // (release 6c: the Create window's no-AI starts).
-                onStartWithoutAi={(k) => {
-                  setWorkspaceRequest(null);
-                  handleStartWithoutAi(k);
-                }}
-                // Making a bot or a dashboard: where it can go, and Copy
-                // one of your dashboards (lead-workspace "make it in Create").
-                dashboards={workspaceConfig}
-                onDuplicateDashboard={handleDuplicateDashboard}
-                // Which model ran it: Change in Settings › AI (over it).
-                onOpenSettings={(section) => openAppSettings(section)}
-              />
-            ) : null}
             <NewBotModal
               key={newBotRequest ? newBotRequest.seq : "none"}
               request={newBotRequest}
