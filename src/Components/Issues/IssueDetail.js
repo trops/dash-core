@@ -13,6 +13,7 @@ import {
   errorText,
   firstLineClipped,
   happenedText,
+  midSentence,
   isSignInIssue,
   mutedCountText,
   mutedSinceText,
@@ -213,7 +214,7 @@ export const IssueDetail = ({
   const what = whatHappenedLines(issue);
   const errors = errorLines(issue);
   const raw = issue.cause === "model" ? "" : rawErrorText(issue);
-  const resolvedAt = lowerFirst(whenLongText(issue.resolvedAt, now));
+  const resolvedAt = midSentence(whenLongText(issue.resolvedAt, now));
 
   return (
     <div data-testid="issue-detail" className="flex flex-col min-w-0">

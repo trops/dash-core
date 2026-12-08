@@ -98,6 +98,12 @@ describe("happenedText / whereKicker / whatHappenedLines (DASH-303)", () => {
       happenedText({ count: 3, firstAt: at(9, 0), lastAt: at(17, 1) }, now),
     ).toMatch(/^Happened 3 times since 9:00\sAM, last today 5:01\sPM\.$/);
   });
+  it("a date keeps its capital", () => {
+    const dec6 = new Date(2026, 11, 6, 8, 48).toISOString();
+    expect(happenedText({ count: 1, lastAt: dec6 }, now)).toMatch(
+      /^Happened once, Dec 6/,
+    );
+  });
   it("where, for the kicker", () => {
     expect(
       whereKicker({ asset: { kind: "widget", dashboardName: "Life HQ" } }),

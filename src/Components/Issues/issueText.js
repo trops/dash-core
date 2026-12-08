@@ -196,6 +196,10 @@ export function detailLine(issue, now = new Date()) {
 const lowerFirst = (s) =>
   s ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : "";
 
+/** "Today 8:02 AM" → "today 8:02 AM" mid-sentence; a date ("Dec 6") keeps its capital. */
+export const midSentence = (s) =>
+  /^(Today|Yesterday)\b/.test(s || "") ? lowerFirst(s) : s || "";
+
 /** Where, for the detail's kicker: "widget on Life HQ", "bot", "provider". */
 export function whereKicker(issue) {
   return lowerFirst(whereText(issue, { long: true }));
@@ -208,9 +212,9 @@ export function whereKicker(issue) {
 export function happenedText(issue, now = new Date()) {
   if (!issue) return "";
   const n = issue.count || 1;
-  const last = lowerFirst(whenLongText(issue.lastAt, now));
+  const last = midSentence(whenLongText(issue.lastAt, now));
   if (n < 2) return `Happened once${last ? `, ${last}` : ""}.`;
-  const since = whenText(issue.firstAt, now);
+  const since = midSentence(whenText(issue.firstAt, now));
   return `Happened ${n} times${since ? ` since ${since}` : ""}${
     last ? `, last ${last}` : ""
   }.`;
