@@ -21,9 +21,16 @@ const OPENS_WORKSPACE = {
 };
 
 // Pages with their own heading row and New button (DASH-297, DASH-298,
-// DASH-299, DASH-300: Settings › Bots, Providers, Skills and Widgets on the
-// list + flat detail layout): no Manage band above them.
-const OWN_HEADING = new Set(["bots", "providers", "skills", "widgets"]);
+// DASH-299, DASH-300, DASH-301: Settings › Bots, Providers, Skills,
+// Widgets and Dashboards on the list + flat detail layout): no Manage band
+// above them.
+const OWN_HEADING = new Set([
+  "dashboards",
+  "bots",
+  "providers",
+  "skills",
+  "widgets",
+]);
 
 const CREATE_LABEL = {
   dashboards: "New Dashboard",
@@ -127,6 +134,7 @@ export const AppPage = ({
         onOpenWorkspace={onOpenWorkspace}
         onOpenBotsView={onOpenBotsView}
         onOpenDashboardConfig={onOpenDashboardConfig}
+        onNewDashboard={startCreate}
         {...createProps}
       />
     );

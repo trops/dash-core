@@ -1,16 +1,11 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
-  Button3,
   ConfirmationModal,
-  EmptyState,
   FontAwesomeIcon,
-  InputText,
   ListRow,
   SearchInput,
-  SectionLabel,
-  Sidebar,
-  SelectInput,
+  SegmentedControl,
   StatusBadge,
   ThemeContext,
   deepCopy,
@@ -20,57 +15,46 @@ import { useProfiles } from "../../hooks/useProfiles";
 import { useGoals } from "../../hooks/useGoals";
 import { ComponentManager } from "../../ComponentManager";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { useTeamBots } from "../Bots/useTeamBots";
-import { STATUS_DOT } from "../Bots/teamUtils";
-import { relativeTime } from "../Bots/BotMonitor";
-import { ThemeColorDots } from "../Theme/ThemeColorDots";
-import { ListGroupLabel, ManageLayout, OverflowMenu } from "./ManageLayout";
-import { StarRating } from "../Settings/details/StarRating";
-import { PublishDashboardModal } from "../Settings/details/PublishDashboardModal";
+import { ManageLayout } from "./ManageLayout";
 import { dashboardSummary } from "./dashboardSummary";
 import { useApprovalsByDashboard } from "./useApprovalsByDashboard";
-import { exportedText } from "./exportedText";
 import { saveErrorText } from "../../utils/saveErrorText";
 import { dashboardCopy } from "../../utils/dashboardCopy";
 import {
-  ALL_DASHBOARDS,
   NOT_IN_A_FOLDER,
   dashboardsIn,
   folderIcon,
   folderOf,
   newestFirst,
   sameId,
-  sortedFolders,
   withFolder,
 } from "../../utils/dashboardFolders";
-import { FolderPanel } from "./FolderPanel";
+import { FolderDetail } from "./FolderDetail";
+import { DashboardDetail } from "./DashboardDetail";
+import {
+  ALL,
+  NEEDS_ATTENTION,
+  attentionCount,
+  dashboardsList,
+} from "./dashboardsList";
+import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
 
 // What a dragged dashboard row carries (its id).
 const DRAG_TYPE = "application/x-dash-dashboard";
-// Empty, so it takes the select's placeholder place ("No folder" once).
-const NO_FOLDER = "";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const FILTERS = [
+  { value: ALL, label: "All" },
+  { value: NEEDS_ATTENTION, label: "Needs attention" },
+];
+// The detail's picks: a dashboard, a folder, or a folder being made.
+const dashKey = (id) => `d:${id}`;
+const folderKey = (id) => `f:${id}`;
+const NEW_FOLDER = "new-folder";
 
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
 const getWidgetRequirements = (name) =>
   (name && ComponentManager.config(name)?.providers) || [];
-
-/** "1 provider needs setup · 1 bot needs approval" — or "" when all clear. */
-function attentionText(unresolved, approvals) {
-  const parts = [];
-  if (unresolved > 0) {
-    parts.push(
-      `${plural(unresolved, "provider")} need${unresolved === 1 ? "s" : ""} setup`,
-    );
-  }
-  if (approvals > 0) {
-    parts.push(
-      `${plural(approvals, "bot")} need${approvals === 1 ? "s" : ""} approval`,
-    );
-  }
-  return parts.join(" · ");
-}
 
 // Layout cleaned of runtime-only widgetConfig before saving (as Settings did).
 function forSave(ws) {
@@ -83,431 +67,32 @@ function forSave(ws) {
   return copy;
 }
 
-/** "updated 3 h ago" when the dashboard carries a timestamp, else "". */
-function updatedText(ws) {
-  const raw = ws && (ws.updatedAt || ws.lastModified);
-  if (!raw) return "";
-  const iso =
-    typeof raw === "number" ? new Date(raw).toISOString() : String(raw);
-  const age = relativeTime(iso);
-  return age ? `updated ${age}` : "";
-}
-
-/** A page's grid as a small preview, drawn with theme tokens. */
-const LayoutPreview = ({ grid, hairline, selectedBg }) => {
-  const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
-  // Cells sit on a raised surface with a visible edge, so the grid reads
-  // against the recessed frame in both modes.
-  const cellSurface = currentTheme["bg-neutral-dark"] || "";
-  const cellEdge = currentTheme["border-neutral-medium"] || hairline;
-  if (!grid || !grid.cells || !grid.cells.length) {
-    return (
-      <div className={`rounded-lg border ${hairline} ${selectedBg}`}>
-        <EmptyState
-          icon={
-            <FontAwesomeIcon icon="table-cells-large" className="h-6 w-6" />
-          }
-          title="No layout yet"
-          description="This page has no grid. Open the dashboard to lay out its widgets."
-          testId="layout-empty"
-        />
-      </div>
-    );
-  }
+/** A list row's small outlined square (22px) with its icon. */
+const RowIcon = ({ icon }) => {
+  const { muted, hairline } = useConfigTokens();
   return (
-    <div
-      className={`h-48 rounded-lg border p-2 ${hairline} ${selectedBg}`}
-      style={{
-        display: "grid",
-        gridTemplateRows: `repeat(${grid.rows}, 1fr)`,
-        gridTemplateColumns: `repeat(${grid.cols}, 1fr)`,
-        gap: "6px",
-      }}
+    <span
+      aria-hidden="true"
+      className={`flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-md border text-xs ${hairline} ${muted}`}
     >
-      {grid.cells.map((cell) => (
-        <div
-          key={`${cell.row}.${cell.col}`}
-          data-testid="layout-cell"
-          className={`rounded-md border ${cellEdge} ${cellSurface}`}
-          style={{
-            gridColumn: cell.colSpan ? `span ${cell.colSpan}` : undefined,
-            gridRow: cell.rowSpan ? `span ${cell.rowSpan}` : undefined,
-          }}
-        />
-      ))}
-    </div>
-  );
-};
-
-/** One dashboard's details (the right-hand panel). */
-const DashboardDetailPanel = ({
-  ws,
-  summary,
-  approvals,
-  folderName,
-  themeName,
-  menuItems,
-  themes,
-  appId,
-  dashApi,
-  onReloadWorkspaces,
-  onOpenWorkspace,
-  onOpenBotsView,
-  onOpenDashboardConfig,
-  onRequestDelete,
-  // Set when there is more than one profile: take it out of the active one.
-  onRequestRemoveFromProfile = null,
-  activeProfileName = null,
-}) => {
-  const { muted, strong, hairline, selectedBg } = useConfigTokens();
-  const team = useTeamBots(ws.id);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [renaming, setRenaming] = useState(false);
-  const [name, setName] = useState(ws.name || "");
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [exportStatus, setExportStatus] = useState(null);
-
-  const page = summary.pages[pageIndex] || summary.pages[0];
-  const attention = attentionText(summary.unresolvedProviders, approvals);
-  const registryPackage = ws._dashboardConfig?.registryPackage;
-  const isShareable = ws._dashboardConfig?.shareable !== false;
-  const teamBots = [team.lead, ...(team.members || [])].filter(Boolean);
-
-  const save = (updated) => {
-    if (!dashApi || !appId) return;
-    dashApi.saveWorkspace(
-      appId,
-      forSave(updated),
-      () => onReloadWorkspaces && onReloadWorkspaces(),
-      (e, err) =>
-        window.dispatchEvent(
-          new CustomEvent("dash:notify", {
-            detail: {
-              type: "error",
-              title: "Couldn't save the dashboard",
-              message: saveErrorText(err) || "Try again.",
-              duration: 8000,
-            },
-          }),
-        ),
-    );
-  };
-
-  const saveName = () => {
-    if (!name.trim()) return;
-    save({ ...ws, name: name.trim() });
-    setRenaming(false);
-  };
-
-  // Not the registry package it came from; still credited (dashboardCopy).
-  const duplicate = () => save(dashboardCopy(ws));
-
-  // With its bots by default (create-entry 5a): they come back wired to
-  // the imported dashboard's widgets.
-  async function exportZip(includeBots = true) {
-    if (!appId) return;
-    setExportStatus("Exporting…");
-    try {
-      const result = await window.mainApi.dashboardConfig.exportDashboardConfig(
-        appId,
-        ws.id,
-        { includeBots },
-      );
-      setExportStatus(exportedText(result));
-    } catch (err) {
-      setExportStatus(err.message || "Export failed.");
-    }
-    setTimeout(() => setExportStatus(null), 3000);
-  }
-
-  const folderOptions = menuItems
-    .map((m) => ({ label: m.name, value: String(m.id) }))
-    .sort((a, b) => (a.label || "").localeCompare(b.label || ""));
-  const themeOptions = Object.entries(themes || {})
-    .map(([key, t]) => ({ label: t.name || key, value: key }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  return (
-    <div className="flex flex-col gap-5">
-      {/* Header */}
-      <div className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-0.5 min-w-0">
-          {renaming ? (
-            <div className="flex flex-row items-end gap-2">
-              <InputText
-                label="Dashboard name"
-                value={name}
-                onChange={(v) => setName(v)}
-              />
-              <Button3 title="Save name" size="sm" onClick={saveName} />
-              <Button3
-                title="Cancel"
-                size="sm"
-                onClick={() => {
-                  setRenaming(false);
-                  setName(ws.name || "");
-                }}
-              />
-            </div>
-          ) : (
-            <h3 className={`text-lg font-semibold truncate ${strong}`}>
-              {ws.name || "Untitled"}
-            </h3>
-          )}
-          <span className={`text-sm ${muted}`}>
-            {folderName}
-            {themeName ? ` · theme ${themeName}` : ""}
-          </span>
-        </div>
-        <div className="flex flex-row flex-wrap items-center gap-2">
-          <Button title="Open" size="sm" onClick={() => onOpenWorkspace(ws)} />
-          <Button3
-            title="Bots view"
-            size="sm"
-            onClick={() => onOpenBotsView(ws)}
-          />
-          <Button3
-            title="Dashboard settings"
-            size="sm"
-            onClick={() => onOpenDashboardConfig(ws)}
-          />
-          <OverflowMenu
-            items={[
-              {
-                label: "Rename",
-                icon: "pen",
-                onClick: () => setRenaming(true),
-              },
-              { label: "Duplicate", icon: "clone", onClick: duplicate },
-              {
-                label: (team.members || []).length
-                  ? "Export ZIP with bots"
-                  : "Export ZIP",
-                icon: "file-zipper",
-                onClick: () => exportZip(true),
-              },
-              (team.members || []).length
-                ? {
-                    label: "Export ZIP without bots",
-                    icon: "file-zipper",
-                    onClick: () => exportZip(false),
-                  }
-                : null,
-              isShareable
-                ? {
-                    label: "Publish",
-                    icon: "cloud-arrow-up",
-                    onClick: () => setPublishOpen(true),
-                  }
-                : null,
-              onRequestRemoveFromProfile
-                ? {
-                    label: `Remove from ${activeProfileName || "this profile"}`,
-                    icon: "circle-minus",
-                    onClick: () => onRequestRemoveFromProfile(ws),
-                  }
-                : null,
-              {
-                label: "Delete",
-                icon: "trash-can",
-                onClick: () => onRequestDelete(ws),
-              },
-            ]}
-          />
-        </div>
-      </div>
-      {exportStatus ? (
-        <span className={`text-sm ${muted}`}>{exportStatus}</span>
-      ) : null}
-      {attention ? (
-        <div>
-          <StatusBadge state="warning" label={attention} />
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Layout + pages */}
-        <div className="flex flex-col gap-2">
-          <SectionLabel text={`Layout · ${page ? page.name : ""}`} />
-          <LayoutPreview
-            grid={page ? page.grid : null}
-            hairline={hairline}
-            selectedBg={selectedBg}
-          />
-          <div className="flex flex-row flex-wrap gap-1.5">
-            {summary.pages.map((p, i) => (
-              <button
-                key={p.id || i}
-                type="button"
-                aria-pressed={p === page}
-                onClick={() => setPageIndex(i)}
-                className={`px-2 py-1 rounded-md border text-xs ${
-                  p === page
-                    ? `${selectedBg} ${hairline} ${strong}`
-                    : `border-transparent ${muted}`
-                }`}
-              >
-                {p.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Widgets */}
-        <div className="flex flex-col gap-2 min-w-0">
-          <SectionLabel text={`Widgets · ${summary.widgets.length}`} />
-          {summary.widgets.length ? (
-            <div className="flex flex-col gap-1.5">
-              {summary.widgets.map((w) => (
-                <div
-                  key={w.id}
-                  className="flex flex-row items-center justify-between gap-3 text-sm min-w-0"
-                >
-                  <span className="truncate">{w.name}</span>
-                  {w.package ? (
-                    <span className={`text-xs font-mono truncate ${muted}`}>
-                      {w.package}
-                    </span>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>No widgets yet</span>
-          )}
-        </div>
-
-        {/* Bots */}
-        <div className="flex flex-col gap-2 min-w-0">
-          <SectionLabel text="Bots" />
-          {teamBots.length ? (
-            <div className="flex flex-col gap-1.5">
-              {teamBots.map((b) => {
-                const status = team.statusOf ? team.statusOf(b.id) : "Idle";
-                const dot = STATUS_DOT[status] || STATUS_DOT.Idle;
-                return (
-                  <div
-                    key={b.id}
-                    className="flex flex-row items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="flex flex-row items-center gap-2 min-w-0">
-                      <span className="truncate">{b.name}</span>
-                      {b.role === "lead" ? (
-                        <StatusBadge state="neutral" label="Lead" />
-                      ) : null}
-                    </span>
-                    <span
-                      className={`flex flex-row items-center gap-1.5 text-xs flex-shrink-0 ${muted}`}
-                    >
-                      <span
-                        className={`inline-block h-2 w-2 rounded-full ${dot}`}
-                      />
-                      {status}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>No bots yet</span>
-          )}
-        </div>
-
-        {/* Providers */}
-        <div className="flex flex-col gap-2 min-w-0">
-          <SectionLabel text="Providers" />
-          {summary.providers.length ? (
-            <div className="flex flex-col gap-1.5 text-sm">
-              {summary.providers.map((p) => (
-                <span key={p} className="truncate">
-                  {p}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>None</span>
-          )}
-          {summary.unresolvedProviders > 0 ? (
-            <span className={`text-sm ${muted}`}>
-              <StatusBadge
-                state="warning"
-                compact
-                label={`${plural(summary.unresolvedProviders, "required provider")} not set`}
-              />{" "}
-              Fix in Dashboard settings.
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Folder + theme */}
-      <div
-        className={`grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t ${hairline}`}
-      >
-        <SelectInput
-          label="Folder"
-          // A dashboard outside every folder (or in a folder that is gone)
-          // shows "No folder", not a blank select.
-          value={folderOf(ws, menuItems) ? String(ws.menuId) : NO_FOLDER}
-          onChange={(val) =>
-            save(
-              withFolder(
-                ws,
-                (val && menuItems.find((m) => sameId(m.id, val))) || null,
-              ),
-            )
-          }
-          options={[
-            { label: "Not in a folder", value: NO_FOLDER },
-            ...folderOptions,
-          ]}
-          placeholder="Not in a folder"
-        />
-        <SelectInput
-          label="Theme"
-          value={ws.themeKey || ""}
-          onChange={(val) => save({ ...ws, themeKey: val || null })}
-          options={themeOptions}
-          placeholder="Select a theme"
-        />
-      </div>
-
-      {registryPackage ? (
-        <div className="flex flex-col gap-2">
-          <span className={`text-xs ${muted}`}>
-            Imported from the registry:{" "}
-            <span className="font-mono">{registryPackage}</span>
-          </span>
-          {appId ? (
-            <StarRating
-              appId={appId}
-              packageName={registryPackage}
-              interactive={true}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      <PublishDashboardModal
-        isOpen={publishOpen}
-        setIsOpen={setPublishOpen}
-        appId={appId}
-        workspaceId={ws.id}
-        workspaceName={ws.name}
-      />
-    </div>
+      <FontAwesomeIcon icon={icon} />
+    </span>
   );
 };
 
 /**
- * DashboardsPage — every dashboard as list + detail (app-navigation PRD
- * NAV-005), with a folder column (NAV-017): All dashboards, Not in a
- * folder, each folder with its icon and count, + New folder. Pick one and
- * the list shows only its dashboards, newest first. Drag a dashboard onto a
- * folder to move it (or use the Folder field in its details); a folder's
- * ⋯ has Edit folder and Delete folder. The detail shows the dashboard
- * (layout per page, widgets, bots, providers, what needs attention) or the
- * New / Edit folder panel.
+ * DashboardsPage — Settings › Dashboards (DASH-301, the mockup; before it
+ * app-navigation NAV-005 / NAV-017): a narrow list column — "Dashboards"
+ * and "+ New dashboard", search, All / Needs attention, then each folder
+ * (a group row: its icon, name and count) with its dashboards under it,
+ * and "Not in a folder" with the rest; a dashboard that needs the user
+ * shows how many things. Drag a dashboard onto a folder (or Not in a
+ * folder) to move it.
+ *
+ * Beside it a flat detail: a folder (FolderDetail: rename, icon, its
+ * dashboards with Open, delete) or a dashboard (DashboardDetail). Their
+ * edits are saved by the Settings window's one Save / Discard; leaving
+ * them (another item, the search or filter, closing Settings) asks first.
  */
 export const DashboardsPage = ({
   workspaces = [],
@@ -518,6 +103,8 @@ export const DashboardsPage = ({
   onReloadMenuItems = null,
   // Open on a folder / with New folder open: { folder, newFolder, nonce }.
   folderLink = null,
+  // "+ New dashboard" (AppPage: a Dash Lead conversation about making one).
+  onNewDashboard = null,
   onOpenWorkspace = () => {},
   onOpenBotsView = () => {},
   onOpenDashboardConfig = () => {},
@@ -532,10 +119,9 @@ export const DashboardsPage = ({
   const appId = credentials?.appId;
 
   const [query, setQuery] = useState("");
-  const [folderKey, setFolderKey] = useState(ALL_DASHBOARDS);
-  const [selectedId, setSelectedId] = useState(null);
-  // The detail shows a folder form instead: { kind: "new" | "edit", id }.
-  const [panel, setPanel] = useState(null);
+  const [filter, setFilter] = useState(ALL);
+  // "d:<id>" | "f:<id>" | NEW_FOLDER; null = the first in the list.
+  const [selected, setSelected] = useState(null);
   const [dragOver, setDragOver] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   // Its goals go with it (goals-ledger PRD): the confirmation says how many.
@@ -546,11 +132,31 @@ export const DashboardsPage = ({
   const [removeTarget, setRemoveTarget] = useState(null);
   const profiles = useProfiles(appId);
 
-  // A link from the left nav / Settings › Folders / New folder.
+  // Unsaved edits in the detail: leaving them asks first, and so does
+  // closing Settings or another section.
+  const [dirty, setDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState(null);
+  const detailControl = useRef(null);
+  useSettingsDirty(dirty);
+  const guard = (leave) => {
+    if (dirty) setPendingLeave(() => leave);
+    else leave();
+  };
+  const discardAndLeave = () => {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    if (detailControl.current) detailControl.current.discard();
+    setDirty(false);
+    if (leave) leave();
+  };
+
+  // A link from the left nav / Settings › Folders / New folder (⌘K).
   useEffect(() => {
     if (!folderLink) return;
-    if (folderLink.folder) setFolderKey(String(folderLink.folder));
-    setPanel(folderLink.newFolder ? { kind: "new" } : null);
+    if (folderLink.newFolder) setSelected(NEW_FOLDER);
+    else if (folderLink.folder && folderLink.folder !== "all") {
+      setSelected(folderKey(folderLink.folder));
+    }
   }, [folderLink?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const summaries = useMemo(() => {
@@ -569,35 +175,41 @@ export const DashboardsPage = ({
     return map;
   }, [workspaces, appProviders, appContext.providersLoaded]);
 
-  const folders = sortedFolders(menuItems);
-  const currentFolder =
-    folderKey === ALL_DASHBOARDS || folderKey === NOT_IN_A_FOLDER
-      ? null
-      : folders.find((f) => sameId(f.id, folderKey)) || null;
-  // A folder that was deleted elsewhere falls back to All dashboards.
-  const key =
-    folderKey === ALL_DASHBOARDS || folderKey === NOT_IN_A_FOLDER
-      ? folderKey
-      : currentFolder
-        ? folderKey
-        : ALL_DASHBOARDS;
+  const { folders, loose } = dashboardsList({
+    workspaces,
+    menuItems,
+    summaries,
+    approvalsFor,
+    query,
+    filter,
+  });
+  const filtering = !!query.trim() || filter !== ALL;
+  const shownDashboards = [...folders.flatMap((g) => g.items), ...loose];
 
-  const q = query.trim().toLowerCase();
-  const ordered = newestFirst(
-    dashboardsIn(key, workspaces, menuItems).filter((ws) => {
-      if (!q) return true;
-      const s = summaries.get(ws.id);
-      const haystack = [
-        ws.name || "",
-        ...(s ? s.widgets.map((w) => `${w.name} ${w.component || ""}`) : []),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    }),
-  );
-  const selected =
-    ordered.find((ws) => ws.id === selectedId) || ordered[0] || null;
+  // What the detail shows: the pick if it's still there, else the first
+  // dashboard in the list, else the first folder.
+  const pickedWs =
+    selected && selected.startsWith("d:")
+      ? workspaces.find((ws) => String(ws.id) === selected.slice(2)) || null
+      : null;
+  const pickedFolder =
+    selected && selected.startsWith("f:")
+      ? menuItems.find((m) => sameId(m.id, selected.slice(2))) || null
+      : null;
+  let current = null;
+  if (selected === NEW_FOLDER) current = { kind: "new" };
+  else if (pickedWs) current = { kind: "dash", ws: pickedWs };
+  else if (pickedFolder) current = { kind: "folder", folder: pickedFolder };
+  else if (shownDashboards[0])
+    current = { kind: "dash", ws: shownDashboards[0] };
+  else if (folders[0]) current = { kind: "folder", folder: folders[0].folder };
+  const currentKey = !current
+    ? null
+    : current.kind === "new"
+      ? NEW_FOLDER
+      : current.kind === "dash"
+        ? dashKey(current.ws.id)
+        : folderKey(current.folder.id);
 
   const notify = (title, err) =>
     window.dispatchEvent(
@@ -634,6 +246,30 @@ export const DashboardsPage = ({
       );
     });
 
+  // Saved with the footer's Save: the list follows.
+  const saveDashboardEdits = async (ws) => {
+    try {
+      await saveDashboard(ws);
+      setDirty(false);
+      onReloadWorkspaces && onReloadWorkspaces();
+    } catch (err) {
+      notify("Couldn't save the dashboard", err);
+      throw err;
+    }
+  };
+  const saveFolderEdits = async (folder, isNew) => {
+    await saveFolder(folder);
+    setDirty(false);
+    onReloadMenuItems && onReloadMenuItems();
+    if (isNew) setSelected(folderKey(folder.id));
+  };
+
+  // Not the registry package it came from; still credited (dashboardCopy).
+  const duplicate = (ws) =>
+    saveDashboard(dashboardCopy(ws))
+      .then(() => onReloadWorkspaces && onReloadWorkspaces())
+      .catch((err) => notify("Couldn't duplicate the dashboard", err));
+
   // Drag a dashboard onto a folder (or onto Not in a folder).
   const moveTo = (wsId, targetKey) => {
     const ws = workspaces.find((w) => String(w.id) === String(wsId));
@@ -666,12 +302,6 @@ export const DashboardsPage = ({
     },
   });
 
-  const pickFolder = (k) => {
-    setFolderKey(k);
-    setSelectedId(null);
-    setPanel(null);
-  };
-
   const confirmDelete = () => {
     const target = deleteTarget;
     setDeleteTarget(null);
@@ -680,7 +310,8 @@ export const DashboardsPage = ({
       appId,
       target.id,
       () => {
-        if (selectedId === target.id) setSelectedId(null);
+        setDirty(false);
+        if (selected === dashKey(target.id)) setSelected(null);
         onReloadWorkspaces && onReloadWorkspaces();
       },
       (e, err) => console.error("Delete dashboard error:", err),
@@ -699,7 +330,8 @@ export const DashboardsPage = ({
       target.id,
       (e, result) => {
         if (result && result.error) return failed(result);
-        pickFolder(ALL_DASHBOARDS);
+        setDirty(false);
+        setSelected(null);
         onReloadMenuItems && onReloadMenuItems();
         onReloadWorkspaces && onReloadWorkspaces();
       },
@@ -726,253 +358,237 @@ export const DashboardsPage = ({
       );
       return;
     }
-    if (selectedId === target.id) setSelectedId(null);
+    setDirty(false);
+    if (selected === dashKey(target.id)) setSelected(null);
     onReloadWorkspaces && onReloadWorkspaces();
   };
   const removeElsewhere = removeTarget
     ? profiles.otherHolders("dashboards", removeTarget.id)
     : [];
 
-  const folderCount = (k) => dashboardsIn(k, workspaces, menuItems).length;
   const deleteFolderCount = deleteFolderTarget
-    ? folderCount(deleteFolderTarget.id)
+    ? dashboardsIn(String(deleteFolderTarget.id), workspaces, menuItems).length
     : 0;
 
-  // ─── Folder column ───────────────────────────────────────────────
-  const columnRow = (k, label, icon, droppable) => {
-    const on = k === key && !panel;
+  // ─── List ────────────────────────────────────────────────────────
+  const pick = (key) => guard(() => setSelected(key));
+  const dropRingFor = (k) =>
+    `rounded-md border-2 ${dragOver === k ? dropRing : "border-transparent"}`;
+
+  const dashboardRow = (ws) => {
+    const n = attentionCount(summaries.get(ws.id), approvalsFor(ws.id));
+    const name = ws.name || "Untitled";
     return (
       <div
-        key={k}
-        data-testid={`folder-${k}`}
-        data-drop={dragOver === k ? "over" : undefined}
-        className={`rounded-md border-2 ${
-          dragOver === k ? dropRing : "border-transparent"
-        }`}
-        {...(droppable ? dropProps(k) : {})}
+        key={ws.id}
+        className="pl-5"
+        draggable
+        data-testid="dashboard-row"
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DRAG_TYPE, String(ws.id));
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onDragEnd={() => setDragOver(null)}
       >
-        <Sidebar.Item
-          icon={<FontAwesomeIcon icon={icon} className="h-3.5 w-3.5" />}
-          active={on}
-          onClick={() => pickFolder(k)}
-          badge={String(folderCount(k))}
-        >
-          <span data-name>{label}</span>
-        </Sidebar.Item>
+        <ListRow
+          size="sm"
+          icon={<RowIcon icon="table-cells-large" />}
+          title={<span data-name>{name}</span>}
+          ariaLabel={
+            n
+              ? `${name}: ${plural(n, "thing")} need${n === 1 ? "s" : ""} attention`
+              : name
+          }
+          selected={currentKey === dashKey(ws.id)}
+          onClick={() => pick(dashKey(ws.id))}
+          control={
+            n ? (
+              <span
+                data-testid="dashboard-attention"
+                className="pr-2"
+                title={`${plural(n, "thing")} need${n === 1 ? "s" : ""} attention`}
+              >
+                <StatusBadge
+                  state="warning"
+                  size="xs"
+                  dot={false}
+                  label={String(n)}
+                />
+              </span>
+            ) : null
+          }
+        />
       </div>
     );
   };
-  const aside = (
-    <>
-      {columnRow(ALL_DASHBOARDS, "All dashboards", "clone", false)}
-      {columnRow(NOT_IN_A_FOLDER, "Not in a folder", "inbox", true)}
-      {folders.length ? <ListGroupLabel text="Folders" /> : null}
-      {folders.map((f) =>
-        columnRow(String(f.id), f.name || "Untitled", folderIcon(f), true),
-      )}
-      <div data-testid="new-folder" className="pt-2">
-        <Sidebar.Item
-          icon={<FontAwesomeIcon icon="folder-plus" className="h-3.5 w-3.5" />}
-          active={panel?.kind === "new"}
-          onClick={() => setPanel({ kind: "new" })}
-        >
-          <span data-name>New folder</span>
-        </Sidebar.Item>
-      </div>
-    </>
-  );
 
-  // ─── List ────────────────────────────────────────────────────────
-  const listTitle =
-    key === ALL_DASHBOARDS
-      ? "All dashboards"
-      : key === NOT_IN_A_FOLDER
-        ? "Not in a folder"
-        : currentFolder.name || "Untitled";
   const list = (
     <>
-      <div
-        data-testid="dashboard-list-head"
-        className="flex flex-row items-center gap-2 px-2 h-8"
-      >
-        <span className={`flex-1 text-xs font-semibold truncate ${muted}`}>
-          {listTitle} · {plural(ordered.length, "dashboard")}
-          {key === ALL_DASHBOARDS && ordered.length ? " · newest first" : ""}
-        </span>
-        {currentFolder ? (
-          <OverflowMenu
-            ariaLabel={`${currentFolder.name} actions`}
-            items={[
-              {
-                label: "Edit folder",
-                icon: "pen",
-                onClick: () =>
-                  setPanel({ kind: "edit", id: String(currentFolder.id) }),
-              },
-              {
-                label: "Delete folder",
-                icon: "trash-can",
-                onClick: () => setDeleteFolderTarget(currentFolder),
-              },
-            ]}
-          />
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-0.5">
-        {ordered.map((ws) => {
-          const s = summaries.get(ws.id);
-          const needs =
-            (s && s.unresolvedProviders > 0) || approvalsFor(ws.id) > 0;
-          const active = !panel && selected && ws.id === selected.id;
-          const theme = ws.themeKey ? themes[ws.themeKey] : null;
-          const inFolder =
-            key === ALL_DASHBOARDS ? folderOf(ws, menuItems) : null;
-          const meta = [
-            s
-              ? `${plural(s.pages.length, "page")} · ${plural(
-                  s.widgets.length,
-                  "widget",
-                )}`
-              : "",
-            updatedText(ws),
-            inFolder ? inFolder.name : "",
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          return (
+      {folders.map(({ folder, items, total }) => {
+        const k = String(folder.id);
+        return (
+          <div
+            key={k}
+            className="flex flex-col gap-px mb-2"
+            data-testid="dashboards-folder-group"
+          >
             <div
-              key={ws.id}
-              draggable
-              data-testid="dashboard-row"
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DRAG_TYPE, String(ws.id));
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDragEnd={() => setDragOver(null)}
+              data-testid={`folder-${k}`}
+              data-drop={dragOver === k ? "over" : undefined}
+              className={dropRingFor(k)}
+              {...dropProps(k)}
             >
               <ListRow
-                icon="table-cells-large"
-                selected={!!active}
-                onClick={() => {
-                  setSelectedId(ws.id);
-                  setPanel(null);
-                }}
-                title={<span data-name>{ws.name || "Untitled"}</span>}
-                meta={
-                  <span className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1">
-                    <span>{meta}</span>
-                    {theme ? <ThemeColorDots theme={theme} /> : null}
-                    {needs ? (
-                      <span data-testid="dashboard-attention">
-                        <StatusBadge
-                          state="warning"
-                          compact
-                          label="Needs attention"
-                        />
-                      </span>
-                    ) : null}
+                icon={<RowIcon icon={folderIcon(folder)} />}
+                title={
+                  <span data-name className="font-semibold">
+                    {folder.name || "Untitled"}
                   </span>
                 }
+                meta={plural(total, "dashboard")}
+                ariaLabel={`${folder.name || "Untitled"} folder, ${plural(total, "dashboard")}`}
+                selected={currentKey === folderKey(folder.id)}
+                onClick={() => pick(folderKey(folder.id))}
               />
             </div>
-          );
-        })}
-        {!ordered.length ? (
-          <span className={`text-sm px-2 ${muted}`} data-testid="list-empty">
-            {q
-              ? "No dashboards match."
-              : currentFolder
-                ? `Nothing in ${currentFolder.name} yet. Drag a dashboard onto it, or use Edit folder to pick some.`
-                : key === NOT_IN_A_FOLDER
-                  ? "Every dashboard is in a folder."
-                  : "No dashboards yet."}
-          </span>
-        ) : null}
-      </div>
+            {items.map(dashboardRow)}
+          </div>
+        );
+      })}
+      {/* Also with nothing in it: dashboards are dragged out onto it. */}
+      {loose.length || (!filtering && workspaces.length) ? (
+        <div className="flex flex-col gap-px mb-2">
+          <div
+            data-testid={`folder-${NOT_IN_A_FOLDER}`}
+            data-drop={dragOver === NOT_IN_A_FOLDER ? "over" : undefined}
+            className={dropRingFor(NOT_IN_A_FOLDER)}
+            {...dropProps(NOT_IN_A_FOLDER)}
+          >
+            <div
+              className={`flex flex-row items-center gap-2 px-2 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
+            >
+              <span data-testid="not-in-a-folder" className="flex-1 truncate">
+                Not in a folder
+              </span>
+              <span className="font-medium tracking-normal">
+                {loose.length}
+              </span>
+            </div>
+          </div>
+          {loose.map(dashboardRow)}
+        </div>
+      ) : null}
+      {!shownDashboards.length && !folders.length ? (
+        <span className={`text-sm px-2 ${muted}`} data-testid="list-empty">
+          {filtering
+            ? filter === NEEDS_ATTENTION && !query.trim()
+              ? "Nothing needs attention."
+              : "No dashboards match."
+            : "No dashboards yet."}
+        </span>
+      ) : null}
     </>
   );
 
   // ─── Detail ──────────────────────────────────────────────────────
   let detail;
-  const editing =
-    panel?.kind === "edit"
-      ? menuItems.find((m) => sameId(m.id, panel.id)) || null
-      : null;
-  if (panel && (panel.kind === "new" || editing)) {
+  if (current && current.kind === "new") {
     detail = (
-      <FolderPanel
-        key={panel.kind === "new" ? "new" : `edit-${panel.id}`}
-        folder={editing}
-        workspaces={workspaces}
-        menuItems={menuItems}
-        saveFolder={saveFolder}
-        saveDashboard={saveDashboard}
-        onDone={(id) => {
-          onReloadMenuItems && onReloadMenuItems();
-          onReloadWorkspaces && onReloadWorkspaces();
-          setPanel(null);
-          setFolderKey(id);
-          setSelectedId(null);
-        }}
-        onCancel={() => setPanel(null)}
+      <FolderDetail
+        key="new-folder"
+        isNew
+        onSave={(f) => saveFolderEdits(f, true)}
+        onCancelNew={() => setSelected(null)}
+        onDirtyChange={setDirty}
+        controlRef={detailControl}
       />
     );
-  } else if (selected) {
-    const theme = selected.themeKey ? themes[selected.themeKey] : null;
-    const inFolder = folderOf(selected, menuItems);
+  } else if (current && current.kind === "folder") {
+    const f = current.folder;
     detail = (
-      <DashboardDetailPanel
-        key={selected.id}
-        ws={selected}
-        summary={summaries.get(selected.id)}
-        approvals={approvalsFor(selected.id)}
-        folderName={inFolder ? inFolder.name : "Not in a folder"}
-        themeName={theme ? theme.name || selected.themeKey : null}
+      <FolderDetail
+        key={folderKey(f.id)}
+        folder={f}
+        dashboards={newestFirst(
+          workspaces.filter((ws) => sameId(ws.menuId, f.id)),
+        )}
+        onSave={(next) => saveFolderEdits(next, false)}
+        onDelete={setDeleteFolderTarget}
+        onOpenDashboard={(ws) => guard(() => onOpenWorkspace(ws))}
+        onDirtyChange={setDirty}
+        controlRef={detailControl}
+      />
+    );
+  } else if (current && current.kind === "dash") {
+    const ws = current.ws;
+    detail = (
+      <DashboardDetail
+        key={dashKey(ws.id)}
+        ws={ws}
+        summary={summaries.get(ws.id)}
+        approvals={approvalsFor(ws.id)}
         menuItems={menuItems}
         themes={themes}
         appId={appId}
-        dashApi={dashApi}
-        onReloadWorkspaces={onReloadWorkspaces}
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotsView={onOpenBotsView}
-        onOpenDashboardConfig={onOpenDashboardConfig}
+        onSave={saveDashboardEdits}
+        onDuplicate={duplicate}
+        onOpenWorkspace={(w) => guard(() => onOpenWorkspace(w))}
+        onOpenBotsView={(w) => guard(() => onOpenBotsView(w))}
+        onOpenDashboardConfig={(w) => guard(() => onOpenDashboardConfig(w))}
         onRequestDelete={setDeleteTarget}
         onRequestRemoveFromProfile={
           profiles.hasProfiles ? setRemoveTarget : null
         }
         activeProfileName={profiles.active?.name}
+        onDirtyChange={setDirty}
+        controlRef={detailControl}
       />
     );
   } else {
     detail = (
-      <span className={`text-sm ${muted}`}>
-        {q
+      <span className={`block px-7 pt-5 text-sm ${muted}`}>
+        {workspaces.length || menuItems.length
           ? "No dashboards match."
-          : workspaces.length
-            ? "Pick a dashboard to see its details."
-            : "No dashboards yet."}
+          : "No dashboards yet."}
       </span>
     );
   }
 
   return (
     <ManageLayout
+      layout="columns"
       testId="dashboards-page"
-      aside={aside}
-      asideLabel="Folders"
-      listLabel="Dashboards"
-      detailTestId="dashboard-detail"
-      // The folder form scrolls itself and keeps its save bar in view.
-      detailFlush={!!(panel && (panel.kind === "new" || editing))}
+      heading="Dashboards"
+      headingAction={
+        onNewDashboard ? (
+          <Button
+            title="+ New dashboard"
+            size="sm"
+            onClick={() => guard(onNewDashboard)}
+          />
+        ) : null
+      }
       toolbar={
-        <div className="w-72">
+        <>
           <SearchInput
             value={query}
-            onChange={setQuery}
-            placeholder="Search dashboards or widgets…"
+            onChange={(v) => guard(() => setQuery(v))}
+            placeholder="Search dashboards"
           />
-        </div>
+          <SegmentedControl
+            ariaLabel="Show"
+            options={FILTERS}
+            value={filter}
+            onChange={(v) => guard(() => setFilter(v))}
+            size="xs"
+          />
+        </>
       }
+      listLabel="Dashboards"
+      detailLabel={current && current.kind !== "dash" ? "Folder" : "Dashboard"}
+      detailTestId="dashboard-detail"
+      // The detail scrolls inside itself, above the window's footer.
+      detailFlush
       list={list}
       detail={detail}
     >
@@ -1023,6 +639,18 @@ export const DashboardsPage = ({
         onConfirm={confirmRemove}
         onCancel={() => setRemoveTarget(null)}
       />
+      {pendingLeave ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setPendingLeave(null)}
+          title="Discard unsaved changes?"
+          message="Your changes here haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={discardAndLeave}
+          onCancel={() => setPendingLeave(null)}
+        />
+      ) : null}
     </ManageLayout>
   );
 };

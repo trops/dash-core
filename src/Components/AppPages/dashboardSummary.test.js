@@ -100,21 +100,29 @@ describe("dashboardSummary (app-navigation NAV-005)", () => {
     expect(s.pages[1].grid).toBeNull();
   });
 
-  it("lists every widget once, with its name and package", () => {
+  it("lists every widget once, with its name, package and missing providers", () => {
     expect(s.widgets).toEqual([
       {
         id: "w1",
         name: "#eng",
         component: "trops.slack.ChannelMessages",
         package: "@trops/slack",
+        missing: [],
       },
       {
         id: "w2",
         name: "Inbox",
         component: "trops.gmail.Inbox",
         package: "@trops/gmail",
+        missing: ["gmail"],
       },
-      { id: "w3", name: "Notepad", component: "Notepad", package: null },
+      {
+        id: "w3",
+        name: "Notepad",
+        component: "Notepad",
+        package: null,
+        missing: [],
+      },
     ]);
   });
 
