@@ -4,6 +4,7 @@ import {
   Button2,
   Button3,
   SectionLabel,
+  SettingsModal,
   StatusBadge,
   Table,
 } from "@trops/dash-react";
@@ -111,6 +112,8 @@ export const TeamOverview = ({
   onBotsChanged = null,
   onDirtyChange = null,
   onOpenSettings = null,
+  // { saveAll(), discardAll() } for the host (DASH-297).
+  controlRef = null,
 }) => {
   const { muted, strong, hairline } = useConfigTokens();
   // Its unsaved settings: the checklist's bot cards and Work, apart.
@@ -221,6 +224,8 @@ export const TeamOverview = ({
     if (setupSave.current) setupSave.current.discard();
     if (workSave.current) workSave.current.discard();
   };
+  // The host's handle (BotsPage's "Discard unsaved changes?").
+  if (controlRef) controlRef.current = { saveAll, discardAll };
 
   return (
     <div
@@ -357,31 +362,30 @@ export const TeamOverview = ({
         </DetailSection>
       </div>
       {hasSetup ? (
-        <div
-          className={`flex-shrink-0 flex flex-row flex-wrap items-center gap-3 border-t px-7 py-3 ${hairline}`}
-          data-testid="team-save-bar"
-        >
-          <span className={`flex-1 min-w-0 text-xs ${muted}`}>
-            Click a team for its settings. Click a bot to open its own settings
-            window.
-          </span>
-          <span
-            className={`text-sm ${dirty ? strong : muted}`}
-            data-testid="team-changes"
-            role="status"
+        // One Save / Discard for the whole page (the mockup's footer).
+        <div data-testid="team-save-bar">
+          <SettingsModal.Footer
+            padding="px-7 py-3"
+            note="Click a team for its settings. Click a bot to open its own settings window."
           >
-            {dirty ? "Unsaved changes" : "No unsaved changes"}
-          </span>
-          <Button2
-            title="Discard"
-            disabled={!dirty || saving}
-            onClick={discardAll}
-          />
-          <Button
-            title={saving ? "Saving…" : "Save"}
-            disabled={!dirty || saving}
-            onClick={saveAll}
-          />
+            <span
+              className={`text-sm ${dirty ? strong : muted}`}
+              data-testid="team-changes"
+              role="status"
+            >
+              {dirty ? "Unsaved changes" : "No unsaved changes"}
+            </span>
+            <Button2
+              title="Discard"
+              disabled={!dirty || saving}
+              onClick={discardAll}
+            />
+            <Button
+              title={saving ? "Saving…" : "Save"}
+              disabled={!dirty || saving}
+              onClick={saveAll}
+            />
+          </SettingsModal.Footer>
         </div>
       ) : null}
     </div>

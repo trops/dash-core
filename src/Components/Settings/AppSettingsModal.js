@@ -1,6 +1,7 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useMemo } from "react";
 import {
   Button,
+  ConfirmationModal,
   SettingsModal,
   Sidebar,
   StatusBadge,
@@ -18,6 +19,7 @@ import { McpServerSection } from "./sections/McpServerSection";
 import { AiAssistantSection } from "./sections/AiAssistantSection";
 import { PrivacySecuritySection } from "./sections/PrivacySecuritySection";
 import { ProfilesSection } from "./sections/ProfilesSection";
+import { SettingsLeaveGuard } from "./settingsLeaveGuard";
 
 // The app's settings. The Manage pages (Dashboards, Bots, Providers,
 // Skills, Widgets, Jobs, Issues, Themes) are here too since the left nav
@@ -80,6 +82,22 @@ export const AppSettingsModal = ({
   onReloadProfileContents = null,
 }) => {
   const [activeSection, setActiveSection] = useState(initialSection);
+  // A page's unsaved changes (DASH-297): closing Settings or another
+  // section asks first. `leaveTo`: "close" | a section key, while asking.
+  const [pageDirty, setPageDirty] = useState(false);
+  const [leaveTo, setLeaveTo] = useState(null);
+  const guard = useMemo(() => ({ setDirty: setPageDirty }), []);
+  const leave = (to) => {
+    setLeaveTo(null);
+    setPageDirty(false);
+    if (to === "close") setIsOpen(false);
+    else setActiveSection(to);
+  };
+  const requestLeave = (to) => {
+    if (to !== "close" && to === activeSection) return;
+    if (pageDirty) setLeaveTo(to);
+    else leave(to);
+  };
   const { currentTheme } = useContext(ThemeContext);
 
   // Sync initialSection when modal opens with a different section, or is
@@ -100,7 +118,7 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
-      setIsOpen={setIsOpen}
+      setIsOpen={(open) => (open ? setIsOpen(true) : requestLeave("close"))}
       // A page's own dialogs (confirm, pickers) open over it: a click in
       // one mustn't close Settings.
       closeOnOutsideClick={!activeDef.page}
@@ -125,7 +143,7 @@ export const AppSettingsModal = ({
                       <Sidebar.Item
                         key={it.key}
                         active={activeDef.key === it.key}
-                        onClick={() => setActiveSection(it.key)}
+                        onClick={() => requestLeave(it.key)}
                         badge={
                           n > 0 ? (
                             <StatusBadge
@@ -167,7 +185,11 @@ export const AppSettingsModal = ({
         padding="p-0"
         className="flex flex-col min-h-0"
       >
-        {activeDef.page ? renderPage(activeDef.key) : null}
+        {activeDef.page ? (
+          <SettingsLeaveGuard.Provider value={guard}>
+            {renderPage(activeDef.key)}
+          </SettingsLeaveGuard.Provider>
+        ) : null}
         {activeDef.key === "account" && (
           <div
             className={`flex-1 overflow-y-auto p-6 ${
@@ -189,7 +211,7 @@ export const AppSettingsModal = ({
               panelStyles.textColor || "text-gray-200"
             }`}
           >
-            <GeneralSection onOpenSection={setActiveSection} />
+            <GeneralSection onOpenSection={requestLeave} />
           </div>
         )}
         {activeDef.key === "notifications" && (
@@ -235,9 +257,22 @@ export const AppSettingsModal = ({
 
       <SettingsModal.Footer>
         <div className="flex justify-end">
-          <Button title="Done" onClick={() => setIsOpen(false)} />
+          <Button title="Done" onClick={() => requestLeave("close")} />
         </div>
       </SettingsModal.Footer>
+      {/* Mounted only while asking, so it opens above Settings. */}
+      {leaveTo ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setLeaveTo(null)}
+          title="Discard unsaved changes?"
+          message="Your changes on this page haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={() => leave(leaveTo)}
+          onCancel={() => setLeaveTo(null)}
+        />
+      ) : null}
     </SettingsModal>
   );
 };

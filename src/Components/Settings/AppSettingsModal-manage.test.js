@@ -110,3 +110,49 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
     expect(screen.queryByTestId("page")).toBeNull();
   });
 });
+
+describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
+  // A page with edits waiting for its own Save (Settings › Bots' team).
+  const { useSettingsDirty } = require("./settingsLeaveGuard");
+  const DirtyPage = ({ dirty }) => {
+    useSettingsDirty(dirty);
+    return <div data-testid="page">dirty page</div>;
+  };
+  const dirtyPage = (dirty) => () => <DirtyPage dirty={dirty} />;
+
+  it("Done with unsaved changes asks first; Cancel keeps Settings open, Discard closes it", () => {
+    const setIsOpen = jest.fn();
+    open({ setIsOpen, renderPage: dirtyPage(true) });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    const ask = screen.getByTestId("confirmation-modal");
+    expect(ask).toHaveTextContent("Discard unsaved changes?");
+    expect(setIsOpen).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByText("Cancel"));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(setIsOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("another section with unsaved changes asks first", () => {
+    open({ renderPage: dirtyPage(true) });
+    fireEvent.click(screen.getByRole("button", { name: "General" }));
+    expect(screen.getByTestId("confirmation-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("page")).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(screen.queryByTestId("page")).toBeNull();
+  });
+
+  it("nothing unsaved: Done closes at once", () => {
+    const setIsOpen = jest.fn();
+    open({ setIsOpen, renderPage: dirtyPage(false) });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+});

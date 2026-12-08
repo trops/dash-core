@@ -738,6 +738,24 @@ describe("BotPage — a Dash team role (DASH-297: every bot opens this window)",
     ).toBeNull();
   });
 
+  it("a role's edits save from its window (DASH-297 review)", async () => {
+    await renderRole("dt_p");
+    tab("SOUL.md");
+    expect(screen.getByText("soul settings for Planner")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("make-dirty"));
+    expect(screen.getByTestId("bot-page-changes")).toHaveTextContent("2");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(mockSave).toHaveBeenCalled();
+    // The form's save goes to bots.save with the role's definition.
+    await act(async () => {
+      await mockDetailProps.onSave({ id: "dt_p", soul: "Plan well." });
+    });
+    expect(window.mainApi.bots.save).toHaveBeenCalledWith({
+      id: "dt_p",
+      soul: "Plan well.",
+    });
+  });
+
   it("the Dash Lead's Open conversation opens its conversations", async () => {
     const opened = jest.fn();
     window.addEventListener("dash:open-workspace", opened);

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   ButtonIcon3,
@@ -18,7 +18,8 @@ import { useAllBots } from "./useAllBots";
 import { DetailSection, ManageLayout } from "./ManageLayout";
 import { LeadTag, TeamOverview } from "./TeamOverview";
 import { DashTeamSettings } from "./DashTeamSettings";
-import { StatusDot, TeamIcon } from "./TeamIcon";
+import { TeamIcon } from "./TeamIcon";
+import { StatusDot } from "./StatusDot";
 import { avatarFamily, initialsOf } from "./botSummary";
 import { botsTree, emptyTeamFor, teamKeyOf } from "./botsTree";
 import { useProfiles } from "../../hooks/useProfiles";
@@ -27,6 +28,7 @@ import { AuditLogView } from "./AuditLogView";
 import { BotPageModal } from "../Bots/BotPageModal";
 import { useTeamSetups } from "../Bots/useTeamSetup";
 import { TeamSetupBadge } from "../Bots/TeamSetupBanner";
+import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
 
 const isDashTeamBot = (bot) => !!bot && bot.system === "dash-team";
 // The views the list's foot opens beside it, in place of a team's settings
@@ -94,7 +96,13 @@ export const BotsPage = ({
   const [botTab, setBotTab] = useState("activity");
   // The bot's window, or a team's settings (DASH-128), has unsaved
   // settings: leaving it asks first.
-  const [pageDirty, setPageDirty] = useState(false);
+  // Kept apart (DASH-297 review): the team page's edits stay under a bot's
+  // window, and Discard throws away the ones it asked about.
+  const [teamDirty, setTeamDirty] = useState(false);
+  const [botDirty, setBotDirty] = useState(false);
+  const teamPage = useRef(null);
+  // Closing Settings, or another section, asks first too.
+  useSettingsDirty(teamDirty || botDirty);
   const [pendingLeave, setPendingLeave] = useState(null);
   // A team's setup from elsewhere (Team setup in the Bots view, a fresh
   // install): pick the team and show its setup steps.
@@ -219,34 +227,59 @@ export const BotsPage = ({
     [selBot && selBot.id, botTab],
   );
 
-  // Leaving unsaved edits asks first (NAV-016 AC3, DASH-128). Another bot
-  // while one's window is open: the window asks itself (DASH-287).
-  function guard(leave, toBot = false) {
-    if (pageDirty && !(toBot && botRequest)) setPendingLeave(() => leave);
+  // Leaving unsaved edits asks first (NAV-016 AC3, DASH-128). A team's
+  // edits: anything that takes its page away — another team, a view, a bot
+  // on another team. A bot of the shown team opens over the page, which
+  // keeps them. A bot's window with edits: another bot asks in the window
+  // itself (DASH-287).
+  function guard(leave, { toBot = false, keepsTeam = false } = {}) {
+    const asks =
+      (teamDirty && !keepsTeam) || (botDirty && !(toBot && botRequest));
+    if (asks) setPendingLeave(() => leave);
     else leave();
   }
   function discardAndLeave() {
     const leave = pendingLeave;
     setPendingLeave(null);
-    setPageDirty(false);
+    // Really dropped: the team page's drafts go back to what's saved.
+    if (teamDirty && teamPage.current) teamPage.current.discardAll();
+    setTeamDirty(false);
+    setBotDirty(false);
     if (leave) leave();
   }
   // A team row: its Team settings.
   const pickTeam = (key) =>
-    guard(() => {
-      setPageView(null);
-      setBotTab("activity");
-      setSelected(key);
-    });
+    guard(
+      () => {
+        setPageView(null);
+        setBotTab("activity");
+        setSelected(key);
+      },
+      // The team already shown: its page (and its edits) stay.
+      { keepsTeam: !pageView && !!shownTeam && shownTeam.key === key },
+    );
   // Any bot row, the Dash team's roles included: its settings window.
   // `tab`: the page it opens on.
-  const pickBot = (botId, tab = "activity") =>
-    guard(() => {
-      setBotTab(tab);
-      setSelected(`bot:${botId}`);
-    }, true);
+  const pickBot = (botId, tab = "activity") => {
+    const team = fullTree.find(
+      (t) =>
+        (t.lead && String(t.lead.id) === String(botId)) ||
+        (t.allMembers || []).some((b) => String(b.id) === String(botId)),
+    );
+    return guard(
+      () => {
+        setBotTab(tab);
+        setSelected(`bot:${botId}`);
+      },
+      {
+        toBot: true,
+        keepsTeam:
+          !pageView && !!team && !!shownTeam && team.key === shownTeam.key,
+      },
+    );
+  };
   const closeBot = () => {
-    setPageDirty(false);
+    setBotDirty(false);
     setBotTab("activity");
     setSelected(botTeam ? botTeam.key : null);
   };
@@ -323,7 +356,8 @@ export const BotsPage = ({
         setupFocus={setupFocus}
         onBotsChanged={all.refresh}
         // Unsaved settings on the team's page: leaving asks first (DASH-128).
-        onDirtyChange={setPageDirty}
+        onDirtyChange={setTeamDirty}
+        controlRef={teamPage}
         onOpenConversation={() =>
           openWorkspace(`lead:${shownTeam.lead && shownTeam.lead.id}`)
         }
@@ -396,7 +430,12 @@ export const BotsPage = ({
             {team.name}
           </span>
         }
-        meta={team.sub}
+        // One line, cut short: the full line on hover.
+        meta={
+          <span className="block truncate" title={team.sub}>
+            {team.sub}
+          </span>
+        }
         ariaLabel={label}
         selected={active}
         onClick={() => pickTeam(team.key)}
@@ -535,9 +574,9 @@ export const BotsPage = ({
                 ]
               : null,
           onChanged: all.refresh,
-          onDirtyChange: setPageDirty,
+          onDirtyChange: setBotDirty,
           onDeleted: () => {
-            setPageDirty(false);
+            setBotDirty(false);
             setSelected(null);
             all.refresh();
           },
@@ -548,7 +587,7 @@ export const BotsPage = ({
         setIsOpen={() => setPendingLeave(null)}
         title="Discard unsaved changes?"
         message={
-          selTeam
+          teamDirty
             ? "Your changes to this team's settings haven't been saved."
             : "Your changes to this bot haven't been saved."
         }

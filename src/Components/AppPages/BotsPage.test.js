@@ -88,6 +88,7 @@ jest.mock("../Bots/BotPage", () => ({
     onDeleted,
     onDirtyChange,
     onChanged,
+    onClose,
   }) => (
     <div data-testid="bot-page-stub">
       <span>bot page {botId}</span>
@@ -96,6 +97,7 @@ jest.mock("../Bots/BotPage", () => ({
         stub-open-bots-view
       </button>
       <button onClick={() => onDeleted(botId)}>stub-deleted</button>
+      <button onClick={onClose}>stub-close</button>
       <button onClick={() => onDirtyChange(true)}>stub-dirty</button>
       <button onClick={() => onChanged()}>stub-changed</button>
     </div>
@@ -144,7 +146,7 @@ const workspaces = [
   { id: 11, name: "Calendar" },
 ];
 
-function setup(props = {}, api = {}) {
+function setup(props = {}, api = {}, wrap = (page) => page) {
   const botsApi = {
     getSettings: jest.fn().mockResolvedValue({ autoLeads: true }),
     setSettings: jest.fn().mockResolvedValue(true),
@@ -158,16 +160,18 @@ function setup(props = {}, api = {}) {
   const onOpenWorkspace = jest.fn();
   const onNewBot = jest.fn();
   const utils = render(
-    <AppContext.Provider value={{ providers: {} }}>
-      <BotsPage
-        workspaces={workspaces}
-        dashApi={{ bots: botsApi }}
-        onOpenBotInBotsView={onOpenBotInBotsView}
-        onOpenWorkspace={onOpenWorkspace}
-        onNewBot={onNewBot}
-        {...props}
-      />
-    </AppContext.Provider>,
+    wrap(
+      <AppContext.Provider value={{ providers: {} }}>
+        <BotsPage
+          workspaces={workspaces}
+          dashApi={{ bots: botsApi }}
+          onOpenBotInBotsView={onOpenBotInBotsView}
+          onOpenWorkspace={onOpenWorkspace}
+          onNewBot={onNewBot}
+          {...props}
+        />
+      </AppContext.Provider>,
+    ),
   );
   return { ...utils, botsApi, onOpenBotInBotsView, onOpenWorkspace, onNewBot };
 }
@@ -250,6 +254,10 @@ describe("BotsPage — the list column (DASH-297)", () => {
       .map((d) => d.getAttribute("data-status"));
     // Lead, Inbox Watch, Digest, Loose Bot.
     expect(dots).toEqual(["Idle", "Needs approval", "Running", "Paused"]);
+    // Paused is a ring, never the idle dot.
+    const [idle, , , paused] = screen.getAllByTestId("status-dot");
+    expect(paused.className).toMatch(/border-2/);
+    expect(paused.className).not.toEqual(idle.className);
     // A team row: its square icon, its summary and what needs you.
     const kitchen = screen.getAllByTestId("bots-tree-team")[0];
     expect(within(kitchen).getAllByTestId("team-icon")).toHaveLength(1);
@@ -632,6 +640,72 @@ describe("BotsPage — setup status (DASH-119, DASH-120)", () => {
         settingValues: { inbox: "Primary" },
       }),
     );
+  });
+
+  const editMail = () => {
+    fireEvent.click(teamRow("Mail"));
+    const card = screen.getByTestId("setup-bot-card-b2");
+    fireEvent.change(within(card).getByLabelText("Inbox to read"), {
+      target: { value: "Primary" },
+    });
+    expect(screen.getByTestId("team-changes")).toHaveTextContent(
+      "Unsaved changes",
+    );
+  };
+
+  it("a bot on another team asks first; Discard really drops the team's edits", () => {
+    setup();
+    editMail();
+    fireEvent.click(botRow("Inbox Watch"));
+    const modal = screen.getByTestId("confirmation-modal");
+    expect(modal).toHaveTextContent(
+      "Your changes to this team's settings haven't been saved.",
+    );
+    fireEvent.click(within(modal).getByText("Discard"));
+    opensWindow("b1");
+    fireEvent.click(screen.getByText("stub-close"));
+    // Clean now: back to Mail without a question, its card as saved.
+    fireEvent.click(teamRow("Mail"));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(
+      within(screen.getByTestId("setup-bot-card-b2")).getByLabelText(
+        "Inbox to read",
+      ),
+    ).toHaveValue("");
+    expect(screen.getByTestId("team-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+  });
+
+  it("the team's own bot opens over its edits; after the window closes, leaving still asks", () => {
+    setup();
+    editMail();
+    fireEvent.click(botRow("Digest"));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    opensWindow("b2");
+    fireEvent.click(screen.getByText("stub-close"));
+    expect(screen.queryByTestId("bot-page-modal")).toBeNull();
+    expect(screen.getByTestId("team-changes")).toHaveTextContent(
+      "Unsaved changes",
+    );
+    fireEvent.click(teamRow("Kitchen Sink"));
+    expect(screen.getByTestId("confirmation-modal")).toHaveTextContent(
+      "Your changes to this team's settings haven't been saved.",
+    );
+    expect(heading()).toBe("Mail");
+  });
+
+  it("tells the Settings window it has unsaved changes, so closing asks", () => {
+    const setDirty = jest.fn();
+    const { SettingsLeaveGuard } = require("../Settings/settingsLeaveGuard");
+    setup({}, {}, (page) => (
+      <SettingsLeaveGuard.Provider value={{ setDirty }}>
+        {page}
+      </SettingsLeaveGuard.Provider>
+    ));
+    expect(setDirty).toHaveBeenLastCalledWith(false);
+    editMail();
+    expect(setDirty).toHaveBeenLastCalledWith(true);
   });
 
   it("asks before leaving a team with unsaved settings", () => {

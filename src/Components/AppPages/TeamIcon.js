@@ -1,5 +1,5 @@
 import React from "react";
-import { FontAwesomeIcon, useStatusTokens } from "@trops/dash-react";
+import { FontAwesomeIcon } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 
 /**
@@ -24,33 +24,6 @@ export const TeamIcon = ({ large = false }) => {
     >
       <FontAwesomeIcon icon="user-group" />
     </span>
-  );
-};
-
-/**
- * StatusDot — a bot's status as an 8px dot (running green, needs you amber,
- * failed red, else muted), named for screen readers and on hover.
- */
-export const StatusDot = ({ status = "Idle" }) => {
-  const { muted } = useConfigTokens();
-  const tokens = useStatusTokens();
-  const tone =
-    status === "Running"
-      ? tokens.success.icon
-      : status === "Needs approval" || status === "Over budget"
-        ? tokens.warning.icon
-        : status === "Failed"
-          ? tokens.error.icon
-          : muted;
-  return (
-    <span
-      role="img"
-      aria-label={status}
-      title={status}
-      data-testid="status-dot"
-      data-status={status}
-      className={`flex-shrink-0 inline-block h-2 w-2 rounded-full bg-current ${tone}`}
-    />
   );
 };
 
