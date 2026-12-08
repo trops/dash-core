@@ -100,6 +100,9 @@ function mockWidgets() {
 
 const mockUpdateWidget = jest.fn().mockResolvedValue(true);
 const mockUpdatePackages = jest.fn();
+// The update in progress (a widget name) and its error, per test.
+let mockIsUpdating = null;
+let mockUpdateError = null;
 let mockUpdateAllConfirm = null;
 jest.mock("../../hooks/useWidgetUpdates", () => ({
   useWidgetUpdates: () => ({
@@ -110,8 +113,8 @@ jest.mock("../../hooks/useWidgetUpdates", () => ({
     updatePackages: mockUpdatePackages,
     batchStatus: {},
     isBatchUpdating: false,
-    isUpdating: null,
-    updateError: null,
+    isUpdating: mockIsUpdating,
+    updateError: mockUpdateError,
     pendingPreflight: null,
     resolvePreflight: jest.fn(),
   }),
@@ -309,6 +312,35 @@ describe("WidgetsPage list (DASH-300)", () => {
       "Slack ChannelsNot used",
       "Channel MessagesOn 1",
     ]);
+  });
+
+  it("the user's own unpublished package says so on its row (the mockup)", () => {
+    mockExtraWidgets = [
+      {
+        name: "trops.mine.Thing",
+        displayName: "Mine",
+        packageId: "@trops/mine",
+        version: "0.1.0",
+        source: "installed",
+        kind: "installed",
+        providers: [],
+        componentNames: ["trops.mine.Thing"],
+      },
+    ];
+    setup();
+    expect(pkgRow("@trops/mine")).toHaveTextContent("Yours · not published");
+    // Published: its version and count.
+    expect(pkgRow("@trops/slack")).toHaveTextContent("v1.2.0 · 2 widgets");
+    mockExtraWidgets = [];
+  });
+
+  it("a widget's icon is the accent on the soft accent fill", () => {
+    setup();
+    const icon = within(pkgGroup("@trops/slack")).getAllByTestId(
+      "widget-icon",
+    )[0];
+    expect(icon.className).toMatch(/dr-role-accent-soft/);
+    expect(icon.className).toMatch(/dr-role-accent\b/);
   });
 
   it("the first package is shown until one is picked; a row opens its detail", () => {
@@ -524,6 +556,31 @@ describe("WidgetsPage package detail (DASH-300)", () => {
     expect(mockUpdateWidget).toHaveBeenLastCalledWith("trops.slack.Channels");
   });
 
+  it("while it updates, the main button says Updating… and is off", () => {
+    mockIsUpdating = "trops.slack.Messages";
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    expect(
+      within(header()).getByRole("button", { name: "Updating…" }),
+    ).toBeDisabled();
+    mockIsUpdating = null;
+  });
+
+  it("an update that failed says why, under the header", () => {
+    mockUpdateError = "The registry couldn't be reached.";
+    setup();
+    fireEvent.click(pkgRow("@trops/slack"));
+    expect(
+      within(detail()).getByText("The registry couldn't be reached."),
+    ).toBeInTheDocument();
+    // Only on the package with the update.
+    fireEvent.click(pkgRow("@acme/charts"));
+    expect(
+      within(detail()).queryByText("The registry couldn't be reached."),
+    ).toBeNull();
+    mockUpdateError = null;
+  });
+
   it("··· holds View code, Open in Finder, Publish new version… and Uninstall package…", () => {
     setup();
     fireEvent.click(pkgRow("@trops/slack"));
@@ -534,7 +591,9 @@ describe("WidgetsPage package detail (DASH-300)", () => {
       "Publish new version…",
       "Uninstall package…",
     ]);
-    // Uninstall is in the error colour.
+    // Uninstall is in the error colour, under a line.
+    const items = within(detail()).getByRole("menu").children;
+    expect(items[items.length - 2]).toHaveAttribute("role", "separator");
     expect(
       within(detail())
         .getByRole("menuitem", { name: "Uninstall package…" })
@@ -708,6 +767,36 @@ describe("WidgetsPage checks", () => {
           "It didn't pass its checks:\nBar: line 3: <Modal> isn't allowed in a widget",
       },
     ]);
+  });
+
+  it("Fix with AI goes to the widget a problem names, not just the first", () => {
+    mockExtraWidgets = [
+      {
+        name: "acme.chart.Area",
+        displayName: "Area Chart",
+        packageId: "@acme/charts",
+        version: "0.3.1",
+        source: "installed",
+        kind: "installed",
+        providers: [],
+        componentNames: ["acme.chart.Area"],
+      },
+    ];
+    setup();
+    fireEvent.click(pkgRow("@acme/charts"));
+    const events = [];
+    const onEvent = (e) => events.push(e.detail);
+    window.addEventListener("dash:edit-widget-with-ai", onEvent);
+    fireEvent.click(
+      within(within(detail()).getByTestId("package-checks")).getByRole(
+        "button",
+        { name: "Fix with AI" },
+      ),
+    );
+    window.removeEventListener("dash:edit-widget-with-ai", onEvent);
+    // "Bar: line 3: …" names Bar, though Area is listed first.
+    expect(events[0].widgetComponentName).toBe("acme.chart.Bar");
+    mockExtraWidgets = [];
   });
 
   it("a package that passed has no checks section", () => {

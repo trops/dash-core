@@ -7,6 +7,7 @@ import {
   ButtonIcon3,
   FontAwesomeIcon,
   SectionLabel,
+  useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -93,13 +94,14 @@ export const PackageIcon = ({ large = false }) => {
   );
 };
 
-/** A widget's mark: its icon on a small filled square. */
+/** A widget's mark: its icon in the accent colour on a soft accent square. */
 export const WidgetIcon = ({ widget, large = false }) => {
-  const { selectedBg } = useConfigTokens();
+  const { accent, accentSoft } = useDashTokens();
   return (
     <span
       aria-hidden="true"
-      className={`flex items-center justify-center flex-shrink-0 ${selectedBg} ${
+      data-testid="widget-icon"
+      className={`flex items-center justify-center flex-shrink-0 ${accentSoft} ${accent} ${
         large ? "h-10 w-10 rounded-lg" : "h-5 w-5 rounded"
       }`}
     >
@@ -305,8 +307,22 @@ export const PackageDetail = ({
   ].filter(Boolean);
 
   const problems = (pkg.checks && pkg.checks.problems) || [];
+  // The widget a problem names (its component, e.g. "Bar: line 3…"),
+  // else the package's first.
+  const failing =
+    pkg.widgets.find((w) => {
+      // Its component's last segment ("acme.chart.Bar" → "Bar").
+      const short = String(
+        (w.componentNames || []).find((n) => n && !String(n).startsWith("@")) ||
+          w.name ||
+          "",
+      )
+        .split(".")
+        .pop();
+      return short && problems.some((p) => String(p).includes(short));
+    }) || first;
   const fixWithAi = () =>
-    widgetEvent("dash:edit-widget-with-ai", first, pkg, {
+    widgetEvent("dash:edit-widget-with-ai", failing, pkg, {
       error: `It didn't pass its checks:\n${problems.join("\n")}`,
     });
   const note = buildNote(pkg);

@@ -315,25 +315,28 @@ export const OverflowMenu = ({
         align={place.align}
         width="w-56"
       >
-        {shown.map((item) => (
-          <MenuItem2
-            key={item.label}
-            onClick={() => {
-              setOpen(false);
-              item.onClick();
-            }}
-          >
-            <span
-              className={`inline-flex items-center gap-2 ${
-                item.danger ? statusTokens.error.icon : ""
-              }`}
+        {shown.map((item, i) => (
+          <React.Fragment key={item.label}>
+            {/* A line above the destructive item (DASH-300). */}
+            {item.danger && i > 0 ? <DropdownPanel.Divider /> : null}
+            <MenuItem2
+              onClick={() => {
+                setOpen(false);
+                item.onClick();
+              }}
             >
-              {item.icon ? (
-                <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
-              ) : null}
-              {item.label}
-            </span>
-          </MenuItem2>
+              <span
+                className={`inline-flex items-center gap-2 ${
+                  item.danger ? statusTokens.error.icon : ""
+                }`}
+              >
+                {item.icon ? (
+                  <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
+                ) : null}
+                {item.label}
+              </span>
+            </MenuItem2>
+          </React.Fragment>
         ))}
       </DropdownPanel>
     </div>

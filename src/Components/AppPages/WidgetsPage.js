@@ -478,10 +478,16 @@ export const WidgetsPage = ({
         meta={
           pkg.isDraft
             ? `Draft · ${plural(pkg.widgets.length, "widget")}`
-            : `${pkg.version ? `v${pkg.version} · ` : ""}${plural(
-                pkg.widgets.length,
-                "widget",
-              )}`
+            : // The user's own, never published (the mockup); known only
+              // signed in.
+              pkg.mine &&
+                identity.signedIn &&
+                !identity.publishedVersion(pkg.id)
+              ? "Yours · not published"
+              : `${pkg.version ? `v${pkg.version} · ` : ""}${plural(
+                  pkg.widgets.length,
+                  "widget",
+                )}`
         }
         selected={isPicked(pkg)}
         onClick={() => openPackage(pkg)}
