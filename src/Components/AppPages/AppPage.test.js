@@ -93,11 +93,11 @@ import { AppPage } from "./AppPage";
 import { ThemeContext } from "@trops/dash-react";
 
 describe("AppPage", () => {
-  it("shows the page header and its section", () => {
+  it("Themes has its own heading row: no Manage band (DASH-304)", () => {
     render(<AppPage pageKey="themes" />);
-    expect(screen.getByText("Manage")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Themes" })).toBeInTheDocument();
     expect(screen.getByTestId("section-themes")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).toBeNull();
+    expect(screen.queryByText("New Theme")).toBeNull();
   });
 
   it("Widgets has its own heading row and + Add widget ▾ (DASH-300)", () => {
@@ -157,18 +157,6 @@ describe("AppPage", () => {
     expect(screen.queryByText("Manage")).toBeNull();
     expect(screen.queryByText("New Provider")).toBeNull();
   });
-
-  it.each([["themes", "New Theme"]])(
-    "%s: the primary action asks the section to create",
-    (key, label) => {
-      render(<AppPage pageKey={key} />);
-      expect(screen.getByTestId("create")).toHaveTextContent("false");
-      fireEvent.click(screen.getByText(label));
-      expect(screen.getByTestId("create")).toHaveTextContent("true");
-      fireEvent.click(screen.getByText("ack"));
-      expect(screen.getByTestId("create")).toHaveTextContent("false");
-    },
-  );
 
   it("Dashboards always shows the dashboards — no Dashboards / Folders switch (NAV-017)", () => {
     render(<AppPage pageKey="dashboards" onReloadMenuItems={() => {}} />);
@@ -289,18 +277,5 @@ describe("AppPage", () => {
   it("renders nothing for an unknown page", () => {
     const { container } = render(<AppPage pageKey="nope" />);
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it("the title uses the theme's strong text colour (readable on the app theme)", () => {
-    render(
-      <ThemeContext.Provider
-        value={{ currentTheme: { "text-neutral-light": "tok-strong" } }}
-      >
-        <AppPage pageKey="themes" />
-      </ThemeContext.Provider>,
-    );
-    expect(screen.getByRole("heading", { name: "Themes" })).toHaveClass(
-      "tok-strong",
-    );
   });
 });

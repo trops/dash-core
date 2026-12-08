@@ -1,10 +1,14 @@
 /**
  * themeSummary — the Themes page's view of the installed themes
  * (app-navigation PRD NAV-009): rows with the app theme first and which
- * dashboards use each theme, search / chips, Duplicate's copy, and theme
+ * dashboards use each theme, search / filters / groups, Duplicate's copy, and theme
  * colours as inline values for previews. Pure.
  */
-import { isOwnPackage } from "../../utils/themeStanding";
+import {
+  isOwnPackage,
+  themeOrigin,
+  themePublished,
+} from "../../utils/themeStanding";
 import { remixSourceOf } from "../../utils/remixSource";
 
 const nameOf = (key, theme) => (theme && theme.name) || key;
@@ -35,15 +39,52 @@ export function themeRows(
 }
 
 const inUse = (row) => row.isApp || row.usedBy.length > 0;
-const CHIPS = { inUse, notUsed: (row) => !inUse(row) };
 
-/** Search by name, then the In use / Not used chips. */
-export function filterThemes(rows, { query = "", chip } = {}) {
+/**
+ * Where a theme came from (Settings › Themes, DASH-304): "marketplace" —
+ * downloaded from the registry — or "yours" (made here, a copy, or
+ * published from here).
+ */
+export function themeSource(raw, { username = null } = {}) {
+  return themeOrigin(raw, { username }) ? "marketplace" : "yours";
+}
+
+/** The detail's kicker and the row's second line: "yours · published". */
+export function themeKind(raw, { username = null } = {}) {
+  if (themeSource(raw, { username }) === "marketplace") return "marketplace";
+  return themePublished(raw, { username }) ? "yours · published" : "yours";
+}
+
+/**
+ * Search by name, then All / Yours / Marketplace (`source`; the raw themes
+ * by key say where each came from).
+ */
+export function filterThemes(
+  rows,
+  { query = "", source = "all", rawThemes = {}, username = null } = {},
+) {
   const q = query.trim().toLowerCase();
-  const keep = CHIPS[chip] || (() => true);
   return (rows || []).filter(
-    (row) => keep(row) && (!q || row.name.toLowerCase().includes(q)),
+    (row) =>
+      (source === "all" ||
+        themeSource((rawThemes && rawThemes[row.key]) || row.theme, {
+          username,
+        }) === source) &&
+      (!q || row.name.toLowerCase().includes(q)),
   );
+}
+
+/** The list's groups: In use, then Not used; an empty group is left out. */
+export function groupThemes(rows) {
+  const list = rows || [];
+  return [
+    { key: "inUse", label: "In use", items: list.filter(inUse) },
+    {
+      key: "notUsed",
+      label: "Not used",
+      items: list.filter((r) => !inUse(r)),
+    },
+  ].filter((g) => g.items.length);
 }
 
 /**

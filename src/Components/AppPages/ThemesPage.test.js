@@ -1,6 +1,6 @@
 /**
- * ThemesPage — the Themes Manage page as list + detail
- * (app-navigation PRD NAV-009).
+ * ThemesPage — Settings › Themes on the list + flat detail layout
+ * (DASH-304; before it app-navigation PRD NAV-009).
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -21,9 +21,11 @@ jest.mock("../Settings/details/PublishThemeModal", () => ({
     isOpen ? <div data-testid="publish">{themeKey}</div> : null,
 }));
 jest.mock("../Theme/NewTheme/NewThemeModal", () => ({
-  NewThemeModal: ({ open, onCreated, onClose }) =>
+  // The palette's colour editor (Swatch, HexInput) is the real one.
+  ...jest.requireActual("../Theme/NewTheme/NewThemeModal"),
+  NewThemeModal: ({ open, start, onCreated, onClose }) =>
     open ? (
-      <div data-testid="theme-wizard">
+      <div data-testid="theme-wizard" data-start={start}>
         <button
           type="button"
           onClick={() => {
@@ -65,7 +67,12 @@ const themes = {
 const rawThemes = {
   "theme-a": { id: "theme-a", name: "Aurora", primary: "indigo" },
   "theme-b": { id: "theme-b", name: "Bravo", primary: "sky" },
-  "theme-c": { id: "theme-c", name: "Coral", _registryMeta: {} },
+  "theme-c": {
+    id: "theme-c",
+    name: "Coral",
+    _registryMeta: {},
+    registryRef: { package: "@x/coral", origin: "installed" },
+  },
 };
 const workspaces = [
   { id: 1, name: "Kitchen Sink", themeKey: "theme-b" },
@@ -118,29 +125,45 @@ const row = (name) =>
   within(list())
     .getAllByRole("button")
     .find((b) => b.querySelector("[data-name]").textContent === name);
+const more = () =>
+  fireEvent.click(
+    within(detail()).getByRole("button", { name: "More actions" }),
+  );
+const menuItems = () =>
+  within(detail())
+    .getAllByRole("menuitem")
+    .map((m) => m.textContent);
+const saveBar = () => screen.getByTestId("themes-save-bar");
 
-describe("ThemesPage list (NAV-009 AC1)", () => {
-  it("lists the app theme first with where each theme is used", () => {
+describe("ThemesPage list (DASH-304)", () => {
+  it("groups the themes under In use and Not used, the app theme tagged App", () => {
     setup();
     expect(names()).toEqual(["Aurora", "Bravo", "Coral"]);
-    expect(within(row("Aurora")).getByText("App theme")).toBeInTheDocument();
     expect(
-      within(row("Bravo")).getByText("Used by 1 dashboard"),
-    ).toBeInTheDocument();
-    expect(within(row("Coral")).getByText("Not in use")).toBeInTheDocument();
+      screen.getAllByTestId("theme-group").map((g) => g.textContent),
+    ).toEqual(["In use", "Not used"]);
+    const groups = screen.getAllByTestId("theme-group-items");
+    expect(within(groups[0]).getByText("Aurora")).toBeInTheDocument();
+    expect(within(groups[0]).getByText("Bravo")).toBeInTheDocument();
+    expect(within(groups[1]).getByText("Coral")).toBeInTheDocument();
+    expect(screen.getAllByTestId("theme-app-tag")).toHaveLength(1);
+    expect(screen.getByTestId("theme-app-tag")).toHaveTextContent("App");
+    expect(within(list()).getAllByTestId("theme-swatch")).toHaveLength(3);
   });
 
-  it("searches and filters by in use / not used", () => {
+  it("searches and filters by All / Yours / Marketplace", () => {
     setup();
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "cor" },
     });
     expect(names()).toEqual(["Coral"]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("radio", { name: "In use" }));
-    expect(names()).toEqual(["Aurora", "Bravo"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Not used" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Marketplace" }));
     expect(names()).toEqual(["Coral"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Yours" }));
+    expect(names()).toEqual(["Aurora", "Bravo"]);
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(names()).toEqual(["Aurora", "Bravo", "Coral"]);
   });
 
   it("has no app-wide Light / Dark switch (the app's mode is in the account menu)", () => {
@@ -149,13 +172,54 @@ describe("ThemesPage list (NAV-009 AC1)", () => {
     expect(ctx.changeThemeVariant).not.toHaveBeenCalled();
   });
 
-  it("Browse marketplace shows the theme marketplace", () => {
+  it("+ New theme ▾ holds the ways in: the wizard on each start, and the marketplace", () => {
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "Browse marketplace" }));
+    const open = () =>
+      fireEvent.click(screen.getByRole("button", { name: "+ New theme ▾" }));
+    open();
+    const menu = screen.getByTestId("new-theme-menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual([
+      "From a preset",
+      "From a colour",
+      "Surprise me",
+      "From a website",
+      "Browse marketplace",
+    ]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "From a colour" }),
+    );
+    expect(screen.getByTestId("theme-wizard")).toHaveAttribute(
+      "data-start",
+      "color",
+    );
+    open();
+    fireEvent.click(
+      within(screen.getByTestId("new-theme-menu")).getByRole("menuitem", {
+        name: "Browse marketplace",
+      }),
+    );
     expect(screen.getByTestId("discover")).toBeInTheDocument();
   });
 
-  it("New Theme opens the creation wizard", () => {
+  it.each([
+    ["From a preset", "preset"],
+    ["Surprise me", "random"],
+    ["From a website", "website"],
+  ])("%s opens the wizard on that start", (label, start) => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ New theme ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: label }));
+    expect(screen.getByTestId("theme-wizard")).toHaveAttribute(
+      "data-start",
+      start,
+    );
+  });
+
+  it("New Theme from elsewhere opens the creation wizard", () => {
     const onCreateAcknowledged = jest.fn();
     setup({ createRequested: true, onCreateAcknowledged });
     expect(screen.getByTestId("theme-wizard")).toBeInTheDocument();
@@ -170,8 +234,8 @@ describe("ThemesPage list (NAV-009 AC1)", () => {
     fireEvent.click(screen.getByRole("button", { name: "fake create" }));
     expect(screen.queryByTestId("theme-wizard")).toBeNull();
     expect(
-      within(detail()).getByRole("heading", { name: "Coral" }),
-    ).toBeInTheDocument();
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+    ).toHaveValue("Coral");
     expect(
       within(detail()).getByText("Coral is made and is now your app theme."),
     ).toBeInTheDocument();
@@ -197,7 +261,6 @@ describe("ThemesPage list (NAV-009 AC1)", () => {
   });
 
   it("Undo on a theme that isn't the app theme only removes it", () => {
-    // The new theme was saved without becoming the app theme.
     const { ctx, dashApi } = setup({ createRequested: true });
     fireEvent.click(screen.getByRole("button", { name: "fake create" }));
     fireEvent.click(within(detail()).getByRole("button", { name: "Undo" }));
@@ -206,7 +269,35 @@ describe("ThemesPage list (NAV-009 AC1)", () => {
   });
 });
 
-describe("ThemesPage detail (NAV-009 AC2)", () => {
+describe("ThemesPage detail (DASH-304)", () => {
+  it("the header: swatch, Theme · <kind>, the name in place, App theme badge", () => {
+    setup();
+    const header = within(detail()).getByTestId("theme-header");
+    expect(within(header).getByTestId("theme-swatch")).toBeInTheDocument();
+    expect(header).toHaveTextContent("Theme · yours");
+    expect(
+      within(header).getByRole("textbox", { name: "Theme name" }),
+    ).toHaveValue("Aurora");
+    expect(within(header).getByTestId("app-theme-badge")).toHaveTextContent(
+      "App theme",
+    );
+    expect(
+      within(header).queryByRole("button", { name: "Use as app theme" }),
+    ).toBeNull();
+    fireEvent.click(row("Coral"));
+    expect(within(detail()).getByTestId("theme-header")).toHaveTextContent(
+      "Theme · marketplace",
+    );
+  });
+
+  it("flat sections: Preview, Palette, Strength, Used by", () => {
+    setup();
+    const titles = within(detail())
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(titles).toEqual(["Preview", "Palette", "Strength", "Used by"]);
+  });
+
   it("previews the theme, with a Dark / Light preview toggle that leaves the app alone", () => {
     const { ctx } = setup();
     fireEvent.click(row("Bravo"));
@@ -219,29 +310,203 @@ describe("ThemesPage detail (NAV-009 AC2)", () => {
     expect(ctx.changeThemeVariant).not.toHaveBeenCalled();
   });
 
-  it("shows the palette and the dashboards using it, with Open", () => {
+  it("Used by: the app and the dashboards without their own; a dashboard's Open", () => {
     const { onOpenWorkspace } = setup();
+    expect(within(detail()).getByTestId("theme-used-by")).toHaveTextContent(
+      "The app, and 1 dashboard that don't pick their own.",
+    );
     fireEvent.click(row("Bravo"));
-    expect(within(detail()).getByText("primary")).toBeInTheDocument();
-    fireEvent.click(within(detail()).getByRole("button", { name: "Open" }));
+    const used = within(detail()).getByTestId("theme-used-by");
+    expect(used).toHaveTextContent("Kitchen Sink");
+    fireEvent.click(within(used).getByRole("button", { name: "Open" }));
     expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[0]);
+    fireEvent.click(row("Coral"));
+    expect(within(detail()).getByTestId("theme-used-by")).toHaveTextContent(
+      "Not used yet.",
+    );
   });
 });
 
-describe("ThemesPage actions (NAV-009 AC3)", () => {
-  it("the app theme says so and can't be deleted", () => {
-    setup();
-    fireEvent.click(row("Aurora"));
-    expect(
-      within(detail()).queryByRole("button", { name: "Use as app theme" }),
-    ).toBeNull();
-    expect(within(detail()).getByText("Current app theme")).toBeTruthy();
+describe("ThemesPage editing and Save (DASH-304)", () => {
+  it("renames in place; Save writes the theme, Discard puts it back", async () => {
+    const { dashApi, ctx } = setup();
+    fireEvent.click(row("Bravo"));
+    const name = within(detail()).getByRole("textbox", { name: "Theme name" });
+    expect(screen.getByTestId("themes-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+    fireEvent.change(name, { target: { value: "Bravo 2" } });
+    expect(screen.getByTestId("themes-changes")).toHaveTextContent(
+      "Unsaved changes",
+    );
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Discard" }));
+    expect(name).toHaveValue("Bravo");
+    fireEvent.change(name, { target: { value: "Bravo 2" } });
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(dashApi.saveTheme).toHaveBeenCalledTimes(1));
+    const [appId, key, theme] = dashApi.saveTheme.mock.calls[0];
+    expect(appId).toBe("app");
+    expect(key).toBe("theme-b");
+    expect(theme).toMatchObject({
+      id: "theme-b",
+      name: "Bravo 2",
+      primary: "sky",
+    });
+    expect(ctx.changeThemesForApplication).toHaveBeenCalled();
+  });
+
+  it("click a palette colour to change it, then Save", async () => {
+    const { dashApi } = setup();
+    fireEvent.click(row("Bravo"));
+    const palette = within(detail()).getByTestId("theme-palette");
+    expect(palette).toHaveTextContent("Click a colour to change it.");
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
+      within(palette).getByRole("button", { name: "Change Main" }),
     );
-    expect(within(detail()).queryByRole("menuitem", { name: "Delete" })).toBe(
-      null,
+    const edit = within(palette).getByTestId("color-edit");
+    // The box shows the colour being changed, not the placeholder.
+    expect(within(edit).getByRole("textbox").value).toMatch(/^#[0-9a-f]{6}$/i);
+    fireEvent.change(within(edit).getByRole("textbox"), {
+      target: { value: "#123456" },
+    });
+    fireEvent.click(within(edit).getByRole("button", { name: "Use" }));
+    expect(screen.getByTestId("themes-changes")).toHaveTextContent(
+      "Unsaved changes",
     );
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(dashApi.saveTheme).toHaveBeenCalledTimes(1));
+    expect(dashApi.saveTheme.mock.calls[0][2]).toMatchObject({
+      primary: "#123456",
+    });
+  });
+
+  it("Strength is Subtle / Balanced / Bold, saved with Save", async () => {
+    const { dashApi } = setup();
+    const box = within(detail()).getByTestId("theme-strength");
+    expect(within(box).getByRole("radio", { name: "Balanced" })).toBeChecked();
+    fireEvent.click(within(box).getByRole("radio", { name: "Subtle" }));
+    expect(dashApi.saveTheme).not.toHaveBeenCalled();
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(dashApi.saveTheme).toHaveBeenCalledWith(
+        "app",
+        "theme-a",
+        { ...rawThemes["theme-a"], strength: "subtle" },
+        expect.any(Function),
+        expect.any(Function),
+      ),
+    );
+  });
+
+  it("unsaved edits ask before another theme, the search or a filter", () => {
+    setup();
+    fireEvent.change(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+      { target: { value: "Changed" } },
+    );
+    fireEvent.click(row("Bravo"));
+    let modal = screen.getByTestId("confirmation-modal");
+    expect(modal).toHaveTextContent("Discard unsaved changes?");
+    fireEvent.click(within(modal).getByText("Cancel"));
+    expect(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+    ).toHaveValue("Changed");
+    fireEvent.click(screen.getByRole("radio", { name: "Marketplace" }));
+    modal = screen.getByTestId("confirmation-modal");
+    fireEvent.click(within(modal).getByText("Cancel"));
+    fireEvent.click(row("Bravo"));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+    ).toHaveValue("Bravo");
+    // Nothing unsaved now: Aurora opens without asking.
+    fireEvent.click(row("Aurora"));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+    ).toHaveValue("Aurora");
+  });
+
+  it("unsaved edits ask before Edit theme", () => {
+    const { onOpenThemeEditor } = setup();
+    fireEvent.click(within(detail()).getByRole("radio", { name: "Bold" }));
+    fireEvent.click(
+      within(detail()).getByRole("button", { name: "Edit theme" }),
+    );
+    expect(onOpenThemeEditor).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(onOpenThemeEditor).toHaveBeenCalledWith("theme-a");
+  });
+});
+
+describe("ThemesPage actions — every one reachable (DASH-304)", () => {
+  it("··· on your theme: Change with AI, Duplicate, Publish…, Delete theme…", () => {
+    setup();
+    fireEvent.click(row("Bravo"));
+    more();
+    expect(menuItems()).toEqual([
+      "Change with AI",
+      "Duplicate",
+      "Publish…",
+      "Delete theme…",
+    ]);
+  });
+
+  it("the app theme can't be deleted; a marketplace theme can't be published", () => {
+    setup();
+    more();
+    expect(menuItems()).toEqual(["Change with AI", "Duplicate", "Publish…"]);
+    fireEvent.click(row("Coral"));
+    more();
+    expect(menuItems()).toEqual([
+      "Change with AI",
+      "Duplicate",
+      "Delete theme…",
+    ]);
+  });
+
+  it("a marketplace app theme's two actions are icon buttons, not ···", () => {
+    const onOpen = jest.fn();
+    window.addEventListener("dash:open-workspace", onOpen);
+    const { dashApi } = setup({}, { themeKey: "theme-c" });
+    const header = within(detail()).getByTestId("theme-header");
+    expect(
+      within(header).queryByRole("button", { name: "More actions" }),
+    ).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "Publish…" }),
+    ).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "Delete theme…" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(header).getByRole("button", { name: "Change with AI" }),
+    );
+    window.removeEventListener("dash:open-workspace", onOpen);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(header).getByRole("button", { name: "Duplicate" }));
+    expect(dashApi.saveTheme).toHaveBeenCalledTimes(1);
+  });
+
+  it("Use as app theme with unsaved edits asks first", () => {
+    const { ctx } = setup();
+    fireEvent.click(row("Bravo"));
+    fireEvent.change(
+      within(detail()).getByRole("textbox", { name: "Theme name" }),
+      { target: { value: "Changed" } },
+    );
+    fireEvent.click(
+      within(detail()).getByRole("button", { name: "Use as app theme" }),
+    );
+    expect(ctx.changeCurrentTheme).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(ctx.changeCurrentTheme).toHaveBeenCalledWith("theme-b");
   });
 
   it("uses another theme as the app theme", () => {
@@ -253,7 +518,7 @@ describe("ThemesPage actions (NAV-009 AC3)", () => {
     expect(ctx.changeCurrentTheme).toHaveBeenCalledWith("theme-b");
   });
 
-  it("Edit theme opens the editor on that theme", () => {
+  it("Edit theme (Palette) opens the full editor on that theme", () => {
     const { onOpenThemeEditor } = setup();
     fireEvent.click(row("Bravo"));
     fireEvent.click(
@@ -262,12 +527,26 @@ describe("ThemesPage actions (NAV-009 AC3)", () => {
     expect(onOpenThemeEditor).toHaveBeenCalledWith("theme-b");
   });
 
-  it("Duplicate saves a copy and selects it", async () => {
+  it("Change with AI opens a Dash Lead conversation, crediting a marketplace theme", () => {
+    const onOpen = jest.fn();
+    window.addEventListener("dash:open-workspace", onOpen);
+    setup();
+    fireEvent.click(row("Coral"));
+    more();
+    fireEvent.click(
+      within(detail()).getByRole("menuitem", { name: "Change with AI" }),
+    );
+    window.removeEventListener("dash:open-workspace", onOpen);
+    expect(onOpen.mock.calls[0][0].detail).toEqual({
+      key: "role:dashlead",
+      making: { kind: "themechange", theme: "Coral", by: "@x" },
+    });
+  });
+
+  it("Duplicate saves a copy and selects it", () => {
     const { dashApi, ctx } = setup();
     fireEvent.click(row("Bravo"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
+    more();
     fireEvent.click(
       within(detail()).getByRole("menuitem", { name: "Duplicate" }),
     );
@@ -279,32 +558,23 @@ describe("ThemesPage actions (NAV-009 AC3)", () => {
     expect(ctx.changeThemesForApplication).toHaveBeenCalled();
   });
 
-  it("Publish is offered for your own themes, not registry ones", () => {
+  it("Publish… opens the publish dialog for that theme", () => {
     setup();
     fireEvent.click(row("Bravo"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
+    more();
     fireEvent.click(
       within(detail()).getByRole("menuitem", { name: "Publish…" }),
     );
     expect(screen.getByTestId("publish")).toHaveTextContent("theme-b");
-    fireEvent.click(row("Coral"));
-    fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
-    );
-    expect(
-      within(detail()).queryByRole("menuitem", { name: "Publish…" }),
-    ).toBeNull();
   });
 
-  it("delete asks first (naming the dashboards using it), then deletes", async () => {
+  it("Delete theme… asks first (naming the dashboards using it), then deletes", async () => {
     const { dashApi } = setup();
     fireEvent.click(row("Bravo"));
+    more();
     fireEvent.click(
-      within(detail()).getByRole("button", { name: "More actions" }),
+      within(detail()).getByRole("menuitem", { name: "Delete theme…" }),
     );
-    fireEvent.click(within(detail()).getByRole("menuitem", { name: "Delete" }));
     const modal = screen.getByTestId("confirmation-modal");
     expect(
       within(modal).getByText(
@@ -320,49 +590,5 @@ describe("ThemesPage actions (NAV-009 AC3)", () => {
         expect.any(Function),
       ),
     );
-  });
-});
-
-describe("ThemesPage — Strength (theme strength frames 1–4)", () => {
-  it("each theme says its strength in the list; Balanced when unset", () => {
-    setup(
-      {},
-      {
-        themes: {
-          ...themes,
-          "theme-b": processed("Bravo", { strength: "bold" }),
-        },
-      },
-    );
-    expect(within(row("Aurora")).getByText("Balanced")).toBeInTheDocument();
-    expect(within(row("Bravo")).getByText("Bold")).toBeInTheDocument();
-  });
-
-  it("choosing a strength saves it on the theme and refreshes the themes", () => {
-    const { dashApi, ctx } = setup();
-    const box = within(detail()).getByTestId("theme-strength");
-    expect(box).toHaveTextContent("How much of this theme's colour");
-    fireEvent.click(within(box).getByRole("radio", { name: "Subtle" }));
-    expect(dashApi.saveTheme).toHaveBeenCalledWith(
-      "app",
-      "theme-a",
-      { ...rawThemes["theme-a"], strength: "subtle" },
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(ctx.changeThemesForApplication).toHaveBeenCalled();
-  });
-
-  it("the preview says which strength it shows", () => {
-    setup(
-      {},
-      {
-        themes: {
-          ...themes,
-          "theme-a": processed("Aurora", { strength: "bold" }),
-        },
-      },
-    );
-    expect(within(detail()).getByText("Preview · Bold")).toBeInTheDocument();
   });
 });
