@@ -94,6 +94,9 @@ export const TeamSettingsForm = ({
   botName = null,
   // Its team's dashboard, for the providers a tracker lists from.
   workspaceId = null,
+  // A flat section (Settings › Bots' Work, DASH-298): a table's rows are
+  // plain rows with thin lines between them, not boxes.
+  flat = false,
 }) => {
   const { muted } = useConfigTokens();
   const status = useStatusTokens();
@@ -147,6 +150,7 @@ export const TeamSettingsForm = ({
               emptyText={emptyText("rows")}
               title={title(s)}
               disabled={disabled}
+              flat={flat}
               onChange={(rows) => onChange && onChange(s.name, rows)}
             />
           );
@@ -267,6 +271,8 @@ export const TableSetting = ({
   title = null,
   // How bots use it (DASH-129): shown when the form's toggle is open.
   showHow = false,
+  // Plain rows with thin lines between them (DASH-298), not boxes.
+  flat = false,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
@@ -300,7 +306,13 @@ export const TableSetting = ({
       {rows.map((r, i) => (
         <div
           key={i}
-          className={`flex flex-col gap-2 rounded-lg border p-3 ${hairline}`}
+          className={
+            flat
+              ? `flex flex-col gap-2 py-3 border-t ${
+                  i === rows.length - 1 ? "border-b" : ""
+                } ${hairline}`
+              : `flex flex-col gap-2 rounded-lg border p-3 ${hairline}`
+          }
           data-testid={`team-setting-${s.name}-row`}
         >
           <div className="flex flex-row gap-2 items-center">
@@ -493,6 +505,7 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
         values={draft}
         usedBy={team.usedBy}
         disabled={saving}
+        flat={flat}
         onChange={(name, v) => {
           setSaved(false);
           setDraft((d) => ({ ...d, [name]: v }));

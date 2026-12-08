@@ -165,7 +165,7 @@ function setup(issues = [couldntStart, signInExpired, driveSignIn]) {
 }
 
 const list = () => screen.getByRole("list", { name: "Providers" });
-const rowOf = (name) =>
+const buttonOf = (name) =>
   within(list())
     .getAllByRole("button")
     .find(
@@ -173,6 +173,11 @@ const rowOf = (name) =>
         b.querySelector("[data-name]") &&
         b.querySelector("[data-name]").textContent === name,
     );
+// A row: its name and its short status (DASH-298).
+const rowOf = (name) => {
+  const b = buttonOf(name);
+  return b ? b.parentElement : b;
+};
 
 afterEach(() => {
   __resetIssuesStore();
@@ -187,30 +192,35 @@ describe("ProvidersSection — health from issues", () => {
         within(rowOf("Notes MCP")).getByText("Couldn't start"),
       ).toBeInTheDocument(),
     );
+    // The error line is on hover in the list, and in the detail.
     expect(
-      within(rowOf("Notes MCP")).getByTestId("provider-health-detail"),
-    ).toHaveTextContent("connect ECONNREFUSED 127.0.0.1:3845");
+      within(rowOf("Notes MCP")).getByTestId("provider-row-status"),
+    ).toHaveAttribute(
+      "title",
+      expect.stringContaining("connect ECONNREFUSED 127.0.0.1:3845"),
+    );
     // Already on the Providers page: its "check the Providers page" tip goes.
     expect(
-      within(rowOf("Notes MCP")).getByTestId("provider-health-detail"),
-    ).not.toHaveTextContent("Providers page");
+      within(rowOf("Notes MCP")).getByTestId("provider-row-status"),
+    ).not.toHaveAttribute("title", expect.stringContaining("Providers page"));
     expect(
       within(rowOf("Home Assistant MCP")).getByText("Sign-in expired"),
     ).toBeInTheDocument();
     expect(
       within(rowOf("GitHub")).getByText("Starts when used"),
     ).toBeInTheDocument();
-    // No sign-in command of its own (OAuth): Reconnect asks again.
+  });
+
+  it("its own sign-in command: the detail offers Sign in", async () => {
+    setup();
+    fireEvent.click(await waitFor(() => buttonOf("Drive")));
+    const finish = await screen.findByTestId("provider-finish-setup");
     expect(
-      screen.getByRole("button", { name: "Reconnect Home Assistant MCP" }),
+      within(finish).getByRole("button", { name: "Sign in" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Sign in to Home Assistant MCP" }),
+      within(finish).queryByRole("button", { name: "Reconnect" }),
     ).toBeNull();
-    // Its own sign-in command: Sign in.
-    expect(
-      screen.getByRole("button", { name: "Sign in to Drive" }),
-    ).toBeInTheDocument();
   });
 
   it("an older issue without a cause is not read as a sign-in from its text", async () => {
@@ -225,7 +235,7 @@ describe("ProvidersSection — health from issues", () => {
 
   it("an OAuth provider's expired sign-in: the detail offers Reconnect", async () => {
     setup();
-    fireEvent.click(await waitFor(() => rowOf("Home Assistant MCP")));
+    fireEvent.click(await waitFor(() => buttonOf("Home Assistant MCP")));
     await screen.findByTestId("provider-health");
     const detail = screen.getByTestId("provider-detail");
     expect(
@@ -238,10 +248,13 @@ describe("ProvidersSection — health from issues", () => {
 
   it("Reconnect stops the server, then starts it again", async () => {
     const { dashApi } = setup();
-    const button = await screen.findByRole("button", {
-      name: "Reconnect Notes MCP",
-    });
-    fireEvent.click(button);
+    fireEvent.click(await waitFor(() => buttonOf("Notes MCP")));
+    await screen.findByTestId("provider-health");
+    fireEvent.click(
+      within(screen.getByTestId("provider-detail")).getByRole("button", {
+        name: "Reconnect",
+      }),
+    );
     await waitFor(() => expect(dashApi.mcpStartServer).toHaveBeenCalled());
     expect(dashApi.mcpStopServer.mock.calls[0][0]).toBe("Notes MCP");
     expect(dashApi.mcpStartServer.mock.calls[0].slice(0, 3)).toEqual([
@@ -257,7 +270,7 @@ describe("ProvidersSection — health from issues", () => {
 
   it("the detail shows the error and Reconnect", async () => {
     setup();
-    fireEvent.click(await waitFor(() => rowOf("Notes MCP")));
+    fireEvent.click(await waitFor(() => buttonOf("Notes MCP")));
     const health = await screen.findByTestId("provider-health");
     expect(health).toBeInTheDocument();
     expect(

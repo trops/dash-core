@@ -156,3 +156,50 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });
 });
+
+describe("AppSettingsModal — one footer (DASH-298)", () => {
+  const { SettingsSaveBar } = require("./SettingsSaveBar");
+  it("a page's Save / Discard and note go in the window's footer, beside Done", () => {
+    const onSave = jest.fn();
+    open({
+      renderPage: () => (
+        <div data-testid="page">
+          <SettingsSaveBar
+            note="Edit any field in place."
+            dirty
+            onSave={onSave}
+            onDiscard={jest.fn()}
+          />
+        </div>
+      ),
+    });
+    const footer = screen
+      .getByRole("button", { name: "Done" })
+      .closest("footer");
+    // Nothing of the bar is left in the page itself.
+    expect(within(screen.getByTestId("page")).queryByRole("button")).toBeNull();
+    expect(
+      within(footer).getByTestId("settings-footer-note"),
+    ).toHaveTextContent("Edit any field in place.");
+    const actions = within(footer).getByTestId("settings-footer-actions");
+    expect(actions).toHaveTextContent("Unsaved changes");
+    fireEvent.click(within(actions).getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalled();
+    // One footer: no second bar.
+    expect(document.querySelectorAll("footer")).toHaveLength(1);
+  });
+
+  it("outside Settings the bar is its own footer", () => {
+    render(
+      <SettingsSaveBar
+        note="n"
+        dirty={false}
+        onSave={jest.fn()}
+        onDiscard={jest.fn()}
+      />,
+    );
+    const footer = document.querySelector("footer");
+    expect(footer).toHaveTextContent("No unsaved changes");
+    expect(within(footer).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+});

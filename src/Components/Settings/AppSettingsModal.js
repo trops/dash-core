@@ -12,6 +12,7 @@ import {
   themeObjects,
 } from "@trops/dash-react";
 import { APP_PAGES } from "../Navigation/appPages";
+import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { GeneralSection } from "./sections/GeneralSection";
 import { AccountSection } from "./sections/AccountSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
@@ -20,6 +21,7 @@ import { AiAssistantSection } from "./sections/AiAssistantSection";
 import { PrivacySecuritySection } from "./sections/PrivacySecuritySection";
 import { ProfilesSection } from "./sections/ProfilesSection";
 import { SettingsLeaveGuard } from "./settingsLeaveGuard";
+import { SettingsFooterSlot } from "./SettingsSaveBar";
 
 // The app's settings. The Manage pages (Dashboards, Bots, Providers,
 // Skills, Widgets, Jobs, Issues, Themes) are here too since the left nav
@@ -87,6 +89,14 @@ export const AppSettingsModal = ({
   const [pageDirty, setPageDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState(null);
   const guard = useMemo(() => ({ setDirty: setPageDirty }), []);
+  // The footer's two slots (DASH-298): a page's note, and its Save /
+  // Discard beside Done — one footer for the window, not two bars.
+  const [noteSlot, setNoteSlot] = useState(null);
+  const [actionsSlot, setActionsSlot] = useState(null);
+  const footerSlot = useMemo(
+    () => ({ note: noteSlot, actions: actionsSlot }),
+    [noteSlot, actionsSlot],
+  );
   const leave = (to) => {
     setLeaveTo(null);
     setPageDirty(false);
@@ -99,6 +109,7 @@ export const AppSettingsModal = ({
     else leave(to);
   };
   const { currentTheme } = useContext(ThemeContext);
+  const { hairline } = useConfigTokens();
 
   // Sync initialSection when modal opens with a different section, or is
   // asked again (openSeq) while open.
@@ -187,7 +198,9 @@ export const AppSettingsModal = ({
       >
         {activeDef.page ? (
           <SettingsLeaveGuard.Provider value={guard}>
-            {renderPage(activeDef.key)}
+            <SettingsFooterSlot.Provider value={footerSlot}>
+              {renderPage(activeDef.key)}
+            </SettingsFooterSlot.Provider>
           </SettingsLeaveGuard.Provider>
         ) : null}
         {activeDef.key === "account" && (
@@ -255,10 +268,23 @@ export const AppSettingsModal = ({
         )}
       </SettingsModal.Body>
 
-      <SettingsModal.Footer>
-        <div className="flex justify-end">
-          <Button title="Done" onClick={() => requestLeave("close")} />
-        </div>
+      <SettingsModal.Footer
+        // A page's note (empty: the slot hides) and its Save / Discard, then
+        // a thin line and Done (DASH-298).
+        note={
+          activeDef.page ? (
+            <span ref={setNoteSlot} data-testid="settings-footer-note" />
+          ) : null
+        }
+      >
+        {activeDef.page ? (
+          <span
+            ref={setActionsSlot}
+            data-testid="settings-footer-actions"
+            className={`flex flex-row items-center gap-2 pr-3 border-r empty:hidden ${hairline}`}
+          />
+        ) : null}
+        <Button title="Done" onClick={() => requestLeave("close")} />
       </SettingsModal.Footer>
       {/* Mounted only while asking, so it opens above Settings. */}
       {leaveTo ? (

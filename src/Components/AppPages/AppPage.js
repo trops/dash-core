@@ -20,9 +20,10 @@ const OPENS_WORKSPACE = {
   bots: "bot",
 };
 
-// Pages with their own heading row and New button (DASH-297: Settings ›
-// Bots on the list + flat detail layout): no Manage band above them.
-const OWN_HEADING = new Set(["bots"]);
+// Pages with their own heading row and New button (DASH-297, DASH-298:
+// Settings › Bots and Providers on the list + flat detail layout): no
+// Manage band above them.
+const OWN_HEADING = new Set(["bots", "providers"]);
 
 const CREATE_LABEL = {
   dashboards: "New Dashboard",

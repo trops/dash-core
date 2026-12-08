@@ -314,8 +314,23 @@ const GROUPS = [
  */
 export function groupProviders(
   providers,
-  { cls = "all", query = "", needsSetupOnly = false, statusOf } = {},
+  {
+    cls = "all",
+    query = "",
+    needsSetupOnly = false,
+    // The list's filter (DASH-298): "all" | "needs" (Needs setup, or it
+    // couldn't start) | "connected" (set up: connected or ready).
+    show = "all",
+    statusOf,
+  } = {},
 ) {
+  const shows = (name) => {
+    if (show === "all" || !statusOf) return true;
+    const key = statusOf(name);
+    return show === "needs"
+      ? key === "needsSetup" || key === "problem"
+      : key === "connected" || key === "ready";
+  };
   const q = query.trim().toLowerCase();
   const entries = Object.entries(providers || {})
     .map(([name, provider]) => ({ name, provider, cls: classOf(provider) }))
@@ -325,7 +340,8 @@ export function groupProviders(
         (!q ||
           e.name.toLowerCase().includes(q) ||
           (e.provider.type || "").toLowerCase().includes(q)) &&
-        (!needsSetupOnly || (statusOf && statusOf(e.name) === "needsSetup")),
+        (!needsSetupOnly || (statusOf && statusOf(e.name) === "needsSetup")) &&
+        shows(e.name),
     )
     .sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
@@ -334,4 +350,36 @@ export function groupProviders(
     ...g,
     items: entries.filter((e) => e.cls === g.cls),
   })).filter((g) => g.items.length);
+}
+
+/**
+ * A list row's short status (DASH-298, the mockup): "Needs key", "Sign in",
+ * "Connected", "Starts when used"… and its tone: "warning" | "success" |
+ * "error" | "muted".
+ */
+export function providerShort(status) {
+  if (!status) return { text: "", tone: "muted" };
+  if (status.key === "problem") return { text: status.label, tone: "error" };
+  if (status.key === "needsSetup") {
+    const text = status.runApproval
+      ? "Needs OK"
+      : /sign in/i.test(status.label)
+        ? "Sign in"
+        : status.label === "Needs your key" ||
+            (status.missing || []).some((m) => /key|token/i.test(m))
+          ? "Needs key"
+          : "Needs setup";
+    return { text, tone: "warning" };
+  }
+  if (status.key === "connected")
+    return { text: status.label, tone: "success" };
+  // A saved key or address is ready; a server that starts when used isn't
+  // running yet.
+  return {
+    text: status.label,
+    tone:
+      status.label === "Saved" || status.label === "Ready"
+        ? "success"
+        : "muted",
+  };
 }

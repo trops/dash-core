@@ -355,6 +355,37 @@ describe("a table setting", () => {
     expect(screen.getByText(/\{repo\.url\}/)).toBeInTheDocument();
   });
 
+  it("flat (Settings › Bots' Work, DASH-298): plain rows with thin lines, no boxes", () => {
+    const values = {
+      repo: [
+        { key: "dash-core", url: "https://x/core" },
+        { key: "dash-react", url: "https://x/react" },
+      ],
+    };
+    const { rerender } = render(
+      <TeamSettingsForm
+        settings={[REPOS]}
+        values={values}
+        onChange={() => {}}
+        flat
+      />,
+    );
+    const rows = screen.getAllByTestId("team-setting-repo-row");
+    expect(rows[0].className).toMatch(/border-t/);
+    expect(rows[0].className).not.toMatch(/rounded-lg|\bp-3\b/);
+    expect(rows[1].className).toMatch(/border-b/);
+    rerender(
+      <TeamSettingsForm
+        settings={[REPOS]}
+        values={values}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getAllByTestId("team-setting-repo-row")[0].className).toMatch(
+      /rounded-lg/,
+    );
+  });
+
   it("adds, edits and removes rows", () => {
     const changes = [];
     const onChange = (name, v) => changes.push([name, v]);

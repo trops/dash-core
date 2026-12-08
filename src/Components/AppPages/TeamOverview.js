@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Button,
   Button2,
   Button3,
   SectionLabel,
-  SettingsModal,
   StatusBadge,
   Table,
 } from "@trops/dash-react";
+import { SettingsSaveBar } from "../Settings/SettingsSaveBar";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { triggerSummary } from "../Bots/teamUtils";
 import { TeamJobSettings } from "../Bots/TeamJobSettings";
@@ -362,31 +361,17 @@ export const TeamOverview = ({
         </DetailSection>
       </div>
       {hasSetup ? (
-        // One Save / Discard for the whole page (the mockup's footer).
-        <div data-testid="team-save-bar">
-          <SettingsModal.Footer
-            padding="px-7 py-3"
-            note="Click a team for its settings. Click a bot to open its own settings window."
-          >
-            <span
-              className={`text-sm ${dirty ? strong : muted}`}
-              data-testid="team-changes"
-              role="status"
-            >
-              {dirty ? "Unsaved changes" : "No unsaved changes"}
-            </span>
-            <Button2
-              title="Discard"
-              disabled={!dirty || saving}
-              onClick={discardAll}
-            />
-            <Button
-              title={saving ? "Saving…" : "Save"}
-              disabled={!dirty || saving}
-              onClick={saveAll}
-            />
-          </SettingsModal.Footer>
-        </div>
+        // One Save / Discard for the whole page (the mockup's footer): in
+        // Settings, the window's footer beside Done (DASH-298).
+        <SettingsSaveBar
+          note="Click a team for its settings. Click a bot to open its own settings window."
+          dirty={dirty}
+          saving={saving}
+          onSave={saveAll}
+          onDiscard={discardAll}
+          testId="team-save-bar"
+          statusTestId="team-changes"
+        />
       ) : null}
     </div>
   );

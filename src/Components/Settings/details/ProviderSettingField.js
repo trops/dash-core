@@ -149,8 +149,18 @@ const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
   );
 };
 
-export const ProviderSettingField = ({ field, value, onChange, error }) => {
+export const ProviderSettingField = ({
+  field,
+  value,
+  onChange,
+  error,
+  // A secret gets Show / Hide beside it (the Providers detail, DASH-298).
+  revealable = false,
+  // Its label as its own line (false: the caller labels it).
+  showLabel = true,
+}) => {
   const statusTokens = useStatusTokens();
+  const [revealed, setRevealed] = useState(false);
 
   const label = (
     <FormLabel title={field.displayName} required={field.required} />
@@ -229,7 +239,8 @@ export const ProviderSettingField = ({ field, value, onChange, error }) => {
       <div className="flex gap-2 items-center">
         <div className="flex-1">
           <InputText
-            type={field.secret ? "password" : "text"}
+            type={field.secret && !revealed ? "password" : "text"}
+            ariaLabel={field.displayName}
             value={hasSettingValue(value) ? String(value) : ""}
             onChange={(v) => onChange(v)}
             placeholder={
@@ -240,6 +251,13 @@ export const ProviderSettingField = ({ field, value, onChange, error }) => {
             }
           />
         </div>
+        {field.secret && revealable && field.type !== "file" ? (
+          <ButtonIcon
+            icon={revealed ? "eye-slash" : "eye"}
+            ariaLabel={`${revealed ? "Hide" : "Show"} ${field.displayName}`}
+            onClick={() => setRevealed((r) => !r)}
+          />
+        ) : null}
         {field.type === "file" && (
           <ButtonIcon
             icon="file"
@@ -258,7 +276,7 @@ export const ProviderSettingField = ({ field, value, onChange, error }) => {
 
   return (
     <div className="flex flex-col gap-2">
-      {label}
+      {showLabel ? label : null}
       {instructions}
       {control}
       {errorText}
