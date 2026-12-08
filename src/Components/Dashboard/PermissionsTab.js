@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Button, Button3, FontAwesomeIcon } from "@trops/dash-react";
+import {
+  AlertBanner,
+  Button,
+  Button3,
+  Card,
+  PanelHeader,
+  useStatusTokens,
+} from "@trops/dash-react";
 import { useConfigTokens } from "./ConfigListRow";
 import { AppContext } from "../../Context/App/AppContext";
 import { WidgetGrantRow } from "../Settings/sections/WidgetGrantRow";
@@ -38,6 +45,7 @@ export const PermissionsTab = ({ workspace }) => {
   const [busy, setBusy] = useState(false);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
   const { muted, hairline } = useConfigTokens();
+  const status = useStatusTokens();
 
   // Build the set of widget identifiers in this workspace. Walk every
   // layout location (main, pages, sidebar). `pickWidgetRef` returns
@@ -242,16 +250,16 @@ export const PermissionsTab = ({ workspace }) => {
   const totalGranted = filteredRows.filter((r) => r.granted).length;
 
   if (loading) {
-    return <div className={`text-sm p-4 ${muted}`}>Loading permissions…</div>;
+    return <div className={`text-sm ${muted}`}>Loading permissions…</div>;
   }
 
   if (filteredRows.length === 0) {
     return (
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-3">
         <div className="text-sm">
           No widgets in this dashboard request any MCP permissions.
         </div>
-        <div className={`text-xs ${muted}`}>
+        <div className={`text-sm ${muted}`}>
           Permissions only show up here when a widget's published manifest (or
           local source) declares MCP tool usage.
         </div>
@@ -260,78 +268,78 @@ export const PermissionsTab = ({ workspace }) => {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      <div
-        className={`flex-shrink-0 flex flex-row items-center justify-between gap-2 pb-3 border-b ${hairline}`}
-      >
-        <div className="flex flex-col">
-          <span className="text-sm font-medium">
-            {filteredRows.length} widget
-            {filteredRows.length === 1 ? "" : "s"} with permissions in this
-            dashboard
-          </span>
-          <span className={`text-xs mt-0.5 ${muted}`}>
-            {totalGranted} currently granted across {totalDeclared} declared
-            server{totalDeclared === 1 ? "" : "s"}
-          </span>
-        </div>
-        <div className="flex flex-row gap-2">
-          <Button3
-            title="Allow all declared"
-            onClick={approveAllInDashboard}
-            disabled={busy}
-            size="sm"
-          />
-          {/* Destructive — kept last and confirmed first, like the Bots
-              view's Delete. */}
-          <span data-testid="permissions-revoke-all">
+    <Card
+      variant="outline"
+      padding="p-0"
+      className="overflow-hidden"
+      testId="permissions-page"
+    >
+      <PanelHeader
+        title={`${filteredRows.length} widget${filteredRows.length === 1 ? "" : "s"} · ${totalGranted} granted · ${totalDeclared} server${totalDeclared === 1 ? "" : "s"} declared`}
+        className="py-3"
+        actions={
+          <span className="flex flex-row gap-2">
             <Button3
-              title="Revoke all"
-              onClick={() => setConfirmRevokeAll(true)}
-              disabled={busy || totalGranted === 0}
+              title="Allow all declared"
+              onClick={approveAllInDashboard}
+              disabled={busy}
               size="sm"
             />
+            {/* Destructive — kept last and confirmed first. */}
+            <span data-testid="permissions-revoke-all">
+              <Button3
+                title="Revoke all"
+                onClick={() => setConfirmRevokeAll(true)}
+                disabled={busy || totalGranted === 0}
+                size="sm"
+              />
+            </span>
           </span>
-        </div>
-      </div>
+        }
+      />
       {confirmRevokeAll && (
-        <div
-          data-testid="permissions-revoke-all-confirm"
-          className="flex-shrink-0 flex flex-row items-center justify-between gap-3 rounded-lg border border-amber-400 px-3 py-2 mt-3"
+        <AlertBanner
+          variant="warning"
+          quiet
+          showIcon={false}
+          animate={false}
+          className="mx-3.5 my-2.5"
         >
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-sm font-medium">
-              Revoke all permissions for this dashboard?
+          <div
+            data-testid="permissions-revoke-all-confirm"
+            className="flex flex-row items-center justify-between gap-3"
+          >
+            <span>
+              Revoke all permissions for this dashboard? Every widget here asks
+              again the next time it uses a tool.
             </span>
-            <span className={`text-xs ${muted}`}>
-              Every widget here will ask for consent again the next time it uses
-              a tool.
+            <span className="flex flex-row gap-2 flex-shrink-0">
+              <Button3
+                title="Cancel"
+                size="sm"
+                onClick={() => setConfirmRevokeAll(false)}
+              />
+              <Button
+                title="Revoke"
+                size="sm"
+                onClick={() => {
+                  setConfirmRevokeAll(false);
+                  revokeAllInDashboard();
+                }}
+              />
             </span>
           </div>
-          <div className="flex flex-row gap-2 flex-shrink-0">
-            <Button3
-              title="Cancel"
-              size="sm"
-              onClick={() => setConfirmRevokeAll(false)}
-            />
-            <Button
-              title="Revoke"
-              size="sm"
-              onClick={() => {
-                setConfirmRevokeAll(false);
-                revokeAllInDashboard();
-              }}
-            />
-          </div>
-        </div>
+        </AlertBanner>
       )}
       {error && (
-        <div className="flex-shrink-0 text-xs text-red-400 mt-3">{error}</div>
+        <div className={`px-3.5 py-2 text-sm ${status.error.text}`}>
+          {error}
+        </div>
       )}
-      <div className="flex-1 min-h-0 overflow-y-auto pt-3 space-y-3">
-        {filteredRows.map((row) => (
+      {filteredRows.map((row, i) => (
+        <div key={row.widgetId} className={i ? `border-t ${hairline}` : ""}>
           <WidgetGrantRow
-            key={row.widgetId}
+            variant="page"
             widgetId={row.widgetId}
             declared={row.declared}
             granted={row.granted}
@@ -347,8 +355,8 @@ export const PermissionsTab = ({ workspace }) => {
             onDeletePath={deletePath}
             onDeleteDomainItem={deleteDomainItem}
           />
-        ))}
-      </div>
-    </div>
+        </div>
+      ))}
+    </Card>
   );
 };

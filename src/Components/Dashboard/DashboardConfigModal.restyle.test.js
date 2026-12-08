@@ -1,9 +1,9 @@
 /**
- * Dashboard Config restyle, slice 1 — the modal's frame and list tabs
- * (Providers, Listeners, Widgets) match the Bots view (bot-teams TEAM-011
- * follow-up): Bots-view tab strip, dashboard name under the title, an amber
- * dot + text for unresolved providers, theme-token list rows, and a calm
- * Required row instead of a red block.
+ * Dashboard settings on the mockup layout (DASH-289; supersedes the
+ * TEAM-011 restyle slices): a SettingsModal window titled with the
+ * dashboard, a menu of pages with a search, one page at a time with its
+ * heading, and a footer "N unsaved changes · Discard · Save". Staged edits
+ * wait across pages; closing with some asks first.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -11,7 +11,10 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 
 jest.mock("../../ComponentManager", () => ({
-  ComponentManager: { config: jest.fn().mockReturnValue(null) },
+  ComponentManager: {
+    config: jest.fn().mockReturnValue(null),
+    resolve: jest.fn().mockReturnValue(null),
+  },
 }));
 
 const fs = require("fs");
@@ -42,10 +45,11 @@ const requirements = {
 };
 
 function renderModal(props = {}) {
-  return render(
+  const setIsOpen = jest.fn();
+  const utils = render(
     <DashboardConfigModal
       isOpen
-      setIsOpen={() => {}}
+      setIsOpen={setIsOpen}
       workspace={workspace}
       appProviders={{ "Slack Work": { type: "slack" } }}
       getWidgetRequirements={(c) => requirements[c] || []}
@@ -55,186 +59,232 @@ function renderModal(props = {}) {
       {...props}
     />,
   );
+  return { ...utils, setIsOpen };
 }
+const menu = () => screen.getAllByRole("navigation")[0];
+const menuItem = (name) =>
+  within(menu()).getByRole("button", { name: new RegExp(`^${name}`) });
 
-describe("Dashboard Config — frame", () => {
-  it("shows the dashboard's name under the title", () => {
+afterEach(() => {
+  delete window.mainApi;
+});
+
+describe("Dashboard settings — window", () => {
+  it("is titled with the dashboard and says what still needs a provider", () => {
     renderModal();
-    expect(screen.getByText("Dashboard Config")).toBeInTheDocument();
-    expect(screen.getByText("Kitchen Sink")).toBeInTheDocument();
+    expect(screen.getByText("Kitchen Sink settings")).toBeInTheDocument();
+    expect(screen.getByTestId("config-unresolved")).toHaveTextContent(
+      "1 widget needs a provider",
+    );
   });
 
-  it("shows unresolved providers as an amber dot and text, not a tag", () => {
+  it("has the mockup's menu, Providers open first", () => {
     renderModal();
-    const unresolved = screen.getByTestId("config-unresolved");
-    expect(unresolved).toHaveTextContent("1 unresolved");
-    expect(unresolved).toHaveClass("text-amber-400");
-    expect(
-      unresolved.querySelector(".bg-amber-400.rounded-full"),
-    ).not.toBeNull();
-  });
-
-  it("has a Bots-view tab strip with proper tab semantics", () => {
-    renderModal();
-    const tablist = screen.getByRole("tablist");
-    const tabs = within(tablist).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      expect.stringMatching(/^Providers/),
+    const items = within(menu())
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(items).toEqual([
+      "Providers",
       "Listeners",
       "Notifications",
       "Widgets",
       "Permissions",
       "Bots",
-      expect.stringMatching(/^Dependencies/),
+      "Dependencies",
     ]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(tabs[1]);
-    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
-    expect(tabs[0]).toHaveAttribute("aria-selected", "false");
+    expect(menuItem("Providers")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Providers" })).toBeVisible();
   });
-});
 
-describe("Dashboard Config — Providers tab", () => {
-  it("lists provider types as Bots-view rows; the selected one is marked", () => {
+  it("marks a page that needs a look (a missing provider)", () => {
     renderModal();
-    const slack = screen.getByRole("button", { name: /^slack/ });
-    expect(slack).toHaveAttribute("aria-current", "true");
-    expect(slack).toHaveClass("rounded-lg");
-    const gmail = screen.getByRole("button", { name: /^gmail/ });
-    expect(gmail).not.toHaveAttribute("aria-current");
+    expect(menuItem("Providers")).toHaveAttribute("data-attention", "true");
+    expect(menuItem("Listeners")).not.toHaveAttribute("data-attention");
   });
 
-  it("a missing required provider is a calm row with an amber Required label", () => {
+  it("opens on the page asked for", () => {
+    renderModal({ initialTab: "dependencies" });
+    expect(menuItem("Dependencies")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("the menu search finds a page by its words, or says nothing matches", () => {
     renderModal();
-    const row = screen.getByTestId("provider-row");
-    expect(row.className).not.toMatch(/bg-red-/);
-    const label = within(row).getByText("Required");
-    expect(label).toHaveClass("text-amber-400");
-  });
-
-  it("an optional provider's row says Optional in muted text", () => {
-    renderModal();
-    fireEvent.click(screen.getByRole("button", { name: /^gmail/ }));
-    const row = screen.getByTestId("provider-row");
-    expect(within(row).getByText("Optional")).not.toHaveClass("text-amber-400");
-  });
-});
-
-describe("Dashboard Config — list headings", () => {
-  it("use dash-react's SectionLabel, like the Bots view", () => {
-    const src = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-    for (const [file, labels] of [
-      [
-        "DashboardConfigModal.js",
-        ["Provider Types", "Per-widget", "Widgets", "Event Handlers"],
-      ],
-      ["WidgetsTab.js", ["{section}"]],
-    ]) {
-      for (const label of labels) {
-        expect(src(file)).toMatch(
-          new RegExp(
-            `<SectionLabel[^>]*>\\s*${label.replace(/[{}]/g, "\\$&")}\\s*</SectionLabel>`,
-          ),
-        );
-      }
-    }
-  });
-});
-
-describe("Dashboard Config — slice 1 uses theme tokens", () => {
-  const modalSrc = fs.readFileSync(
-    path.join(__dirname, "DashboardConfigModal.js"),
-    "utf8",
-  );
-  const widgetsSrc = fs.readFileSync(
-    path.join(__dirname, "WidgetsTab.js"),
-    "utf8",
-  );
-  const between = (src, start, end) => {
-    const a = src.indexOf(start);
-    const b = end ? src.indexOf(end, a) : src.length;
-    expect(a).toBeGreaterThan(-1);
-    expect(b).toBeGreaterThan(a);
-    return src.slice(a, b);
-  };
-  const regions = {
-    "modal frame": between(
-      modalSrc,
-      "export const DashboardConfigModal",
-      "function NotificationsTab",
-    ),
-    ProvidersTab: between(
-      modalSrc,
-      "function ProvidersTab",
-      "function ProviderTypeRow",
-    ),
-    "Listeners tab": between(modalSrc, "function ListenersTab", null),
-    WidgetsTab: widgetsSrc,
-  };
-  // Bare greys / indigo / red fills, white-opacity tints and arbitrary
-  // values don't follow the theme (or don't exist in the prebuilt CSS).
-  // A bare class is fine only as a `currentTheme[...] || "…"` fallback.
-  const BANNED =
-    /(?:bg|text|border)-(?:gray|red)-\d+|bg-indigo-\d+|text-indigo-\d+|(?:bg|border)-white\/\d+|(?:text|min-w|w)-\[[^\]]+\]/;
-
-  for (const [name, src] of Object.entries(regions)) {
-    it(`${name}: no bare theme-blind colours outside fallbacks`, () => {
-      const offenders = src
-        .split("\n")
-        .filter((line) => BANNED.test(line) && !/\|\|\s*"/.test(line))
-        .map((line) => line.trim());
-      expect(offenders).toEqual([]);
+    const search = screen.getByRole("searchbox", {
+      name: "Find a setting, e.g. events",
     });
-  }
+    fireEvent.change(search, { target: { value: "mcp" } });
+    expect(
+      within(menu())
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Permissions"]);
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText("No setting matches.")).toBeInTheDocument();
+  });
 });
 
-describe("Dashboard Config — slice 2 uses theme tokens", () => {
+describe("Dashboard settings — footer", () => {
+  it("counts staged changes, keeps them across pages, and Discard drops them", () => {
+    renderModal();
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+      target: { value: "Slack Work" },
+    });
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "1 unsaved change",
+    );
+    fireEvent.click(menuItem("Dependencies"));
+    fireEvent.click(menuItem("Providers"));
+    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue(
+      "Slack Work",
+    );
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "1 unsaved change",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "No unsaved changes",
+    );
+    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue("");
+  });
+
+  it("Save sends the staged provider choices and closes", () => {
+    const onSaveBindings = jest.fn();
+    const { setIsOpen } = renderModal({ onSaveBindings });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+      target: { value: "Slack Work" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSaveBindings).toHaveBeenCalledWith([
+      {
+        widgetId: expect.anything(),
+        providerType: "slack",
+        providerName: "Slack Work",
+      },
+    ]);
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("✕ with nothing unsaved closes; with changes it asks first", () => {
+    const { setIsOpen } = renderModal();
+    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+      target: { value: "Slack Work" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(setIsOpen).not.toHaveBeenCalled();
+    const ask = screen.getByTestId("confirmation-modal");
+    expect(ask).toHaveTextContent("Discard unsaved changes?");
+    fireEvent.click(within(ask).getByText("Cancel"));
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("Skip for now shows while a provider is missing, and hides the banner", () => {
+    const onSkip = jest.fn();
+    const { setIsOpen } = renderModal({ onSkip });
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(onSkip).toHaveBeenCalled();
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("no Skip for now when nothing is missing", () => {
+    renderModal({
+      onSkip: () => {},
+      getWidgetRequirements: () => [],
+    });
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
+  });
+
+  it("says when a page's changes apply right away", () => {
+    renderModal({ initialTab: "notifications" });
+    expect(
+      screen.getByText("Changes on this page apply right away."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Dashboard settings — Providers page", () => {
+  it("lists provider types; a missing required provider says Required", () => {
+    renderModal();
+    expect(screen.getByTestId("provider-type-slack")).toBeInTheDocument();
+    expect(screen.getByTestId("provider-type-gmail")).toBeInTheDocument();
+    const row = screen.getByTestId("provider-row");
+    expect(within(row).getByText("Required")).toBeInTheDocument();
+  });
+
+  it("an optional provider's row has no Required label", () => {
+    renderModal();
+    fireEvent.click(
+      within(screen.getByTestId("provider-type-gmail")).getByText("gmail"),
+    );
+    const row = screen.getByTestId("provider-row");
+    expect(within(row).queryByText("Required")).toBeNull();
+  });
+
+  it("Every widget sets the provider on each widget of the type", () => {
+    const onSaveBindings = jest.fn();
+    renderModal({ onSaveBindings });
+    fireEvent.change(screen.getByLabelText("Provider for every slack widget"), {
+      target: { value: "Slack Work" },
+    });
+    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue(
+      "Slack Work",
+    );
+  });
+});
+
+describe("Dashboard settings — theme tokens", () => {
   const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
-  const modalSrc = read("DashboardConfigModal.js");
-  const between = (src, start, end) => {
-    const a = src.indexOf(start);
-    const b = src.indexOf(end, a);
-    expect(a).toBeGreaterThan(-1);
-    expect(b).toBeGreaterThan(a);
-    return src.slice(a, b);
-  };
-  const regions = {
-    NotificationsTab: between(
-      modalSrc,
-      "function NotificationsTab",
-      "function ProvidersTab",
-    ),
-    DependenciesTab: between(
-      modalSrc,
-      "function DependenciesTab",
-      "function sameWiringEntry",
-    ),
-    PermissionsTab: read("PermissionsTab.js"),
-    BotsTab: read("BotsTab.js"),
+  const files = {
+    window: read("DashboardConfigModal.js"),
+    Providers: read("SettingsPages/ProvidersPage.js"),
+    Listeners: read("SettingsPages/ListenersPage.js"),
+    Notifications: read("SettingsPages/NotificationsPage.js"),
+    Dependencies: read("SettingsPages/DependenciesPage.js"),
+    Widgets: read("WidgetsTab.js"),
+    Permissions: read("PermissionsTab.js"),
+    Bots: read("BotsTab.js"),
     WidgetGrantRow: read("../Settings/sections/WidgetGrantRow.js"),
   };
   // Greys / indigo, solid green or red fills, white tints, opacity-modifier
-  // colours (`amber-900/10`), `bg-opacity-*` and arbitrary values. Semantic
-  // text colours (amber warnings, red errors, origin badges) stay.
+  // colours, `bg-opacity-*`. Semantic text colours stay. A bare class is
+  // fine only as a `currentTheme[...] || "…"` fallback; the window's size
+  // and the scrollbar thumbs are the BotPage's.
   const BANNED =
-    /(?:bg|text|border)-gray-\d+|(?:bg|text)-indigo-\d+|bg-(?:green|red)-\d+|(?:bg|border|text)-[a-z]+-\d+\/\d+|(?:bg|border)-white\/\d+|bg-opacity-\d+|(?:text|min-w|w)-\[[^\]]+\]/;
-
-  for (const [name, src] of Object.entries(regions)) {
-    it(`${name}: no bare theme-blind colours outside fallbacks`, () => {
+    /(?:bg|text|border)-gray-\d+|(?:bg|text)-indigo-\d+|bg-(?:green|red)-\d+|(?:bg|border|text)-[a-z]+-\d+\/\d+|(?:bg|border)-white\/\d+|bg-opacity-\d+/;
+  for (const [name, src] of Object.entries(files)) {
+    it(`${name}: no bare theme-blind colours`, () => {
       const offenders = src
         .split("\n")
-        .filter((line) => BANNED.test(line) && !/\|\|\s*"/.test(line))
+        .filter(
+          (line) =>
+            BANNED.test(line) &&
+            !/\|\|\s*"/.test(line) &&
+            !/scrollbar-thumb-gray/.test(line),
+        )
         .map((line) => line.trim());
       expect(offenders).toEqual([]);
     });
   }
 
-  it("Notifications keeps its bulk buttons' test ids", () => {
-    expect(regions.NotificationsTab).toMatch(
-      /data-testid="bulk-notifications-enable-all"/,
-    );
-    expect(regions.NotificationsTab).toMatch(
-      /data-testid="bulk-notifications-disable-all"/,
-    );
+  it("page text is at least 14px (no text-xs)", () => {
+    for (const name of [
+      "Providers",
+      "Listeners",
+      "Notifications",
+      "Dependencies",
+      "Widgets",
+      "Permissions",
+      "Bots",
+    ]) {
+      expect([name, /text-xs/.test(files[name])]).toEqual([name, false]);
+    }
   });
 });

@@ -2,8 +2,12 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   Button,
   Button3,
-  FontAwesomeIcon,
-  SectionLabel,
+  Caption,
+  Card,
+  ListRow,
+  PanelHeader,
+  StatusBadge,
+  useDashTokens,
 } from "@trops/dash-react";
 import { forEachWidget } from "../../utils/providerResolution";
 import {
@@ -15,9 +19,11 @@ import {
 } from "../../utils/widgetIdentity";
 import { PanelEditForm } from "../../Context/Modal/Panel/PanelEditForm";
 import { numberDuplicateLabels } from "../../utils/numberDuplicateLabels";
-import { ConfigListRow, useConfigTokens } from "./ConfigListRow";
+import { useConfigTokens } from "./ConfigListRow";
 
 const ALL_WIDGETS_ID = "__ALL__";
+const fieldsText = (n) =>
+  n === 0 ? "No configurable fields" : `${n} field${n === 1 ? "" : "s"}`;
 
 /**
  * Build the scoped registry identifier for a widget. Surfaces the
@@ -42,10 +48,9 @@ function buildScopedId(widget) {
 }
 
 /**
- * WidgetsTab
- *
- * Renders inside DashboardConfigModal as a third tab alongside
- * Providers and Listeners. Master-detail layout — left column lists
+ * WidgetsTab — Dashboard settings › Widgets (DASH-289: one bordered box,
+ * the widgets on the left by where they are, the picked one pinned on the
+ * right). Left column lists
  * every widget on the workspace, right pane renders that widget's
  * userConfig form (reuses PanelEditForm so the editor UI is identical
  * to the per-widget gear settings). A pinned "All Widgets" row at the
@@ -73,7 +78,8 @@ export const WidgetsTab = ({
   // "Edit in panel" instead of its own settings form.
   onEditInPanel = null,
 }) => {
-  const { muted, hairline } = useConfigTokens();
+  const t = useDashTokens();
+  const { muted } = useConfigTokens();
   // Flatten every widget on the workspace, preserving which layout
   // section each came from (Main / Page N / Sidebar) so the left
   // column can group them cleanly. forEachWidget already dedupes.
@@ -172,91 +178,107 @@ export const WidgetsTab = ({
     return { ...widget.userPrefs, ...(stagedPrefs?.[widget.id] || {}) };
   }
 
-  return (
-    <div className="flex h-full min-h-0">
-      {/* Left column — the Bots view's team-list rows. */}
-      <div
-        className={`w-64 border-r overflow-y-auto flex-shrink-0 p-3 flex flex-col gap-1 ${hairline}`}
-      >
-        {sharedFields.length > 0 && (
-          <ConfigListRow
-            title={
-              <span className="flex flex-row items-center gap-2">
-                <FontAwesomeIcon icon="layer-group" className="h-3.5 w-3.5" />
-                All Widgets
-              </span>
-            }
-            meta={`${sharedFields.length} shared field${
-              sharedFields.length === 1 ? "" : "s"
-            } · bulk edit`}
-            active={isAllMode}
-            onClick={() => setSelectedId(ALL_WIDGETS_ID)}
-          />
-        )}
-        {groupedWidgets.map(([section, sectionWidgets]) => (
-          <div key={section} className="flex flex-col gap-1">
-            <SectionLabel className="px-3 pt-3 pb-1">{section}</SectionLabel>
-            {sectionWidgets.map((w) => {
-              const fieldCount = Object.keys(w.userConfig).length;
-              const stagedForWidget = stagedPrefs?.[w.id]
-                ? Object.keys(stagedPrefs[w.id]).length
-                : 0;
-              return (
-                <ConfigListRow
-                  key={w.id}
-                  title={w.displayName}
-                  subtitle={widgetPackageLabel(w.widgetRef)}
-                  meta={
-                    fieldCount === 0
-                      ? "No configurable fields"
-                      : `${fieldCount} field${fieldCount === 1 ? "" : "s"}`
-                  }
-                  badge={
-                    stagedForWidget > 0 ? (
-                      <span
-                        className="flex flex-row items-center gap-1.5 text-xs text-amber-400 flex-shrink-0"
-                        title="Unsaved changes"
-                      >
-                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />
-                        {stagedForWidget}
-                      </span>
-                    ) : null
-                  }
-                  active={selectedId === w.id}
-                  onClick={() => setSelectedId(w.id)}
-                />
-              );
-            })}
-          </div>
-        ))}
-      </div>
+  const row = `rounded-none pl-3.5 pr-3.5 py-0.5 border-b ${t.hairline}`;
+  if (widgets.length === 0) {
+    return (
+      <span className={`text-sm ${muted}`} data-testid="widgets-empty">
+        This dashboard has no widgets yet.
+      </span>
+    );
+  }
 
-      {/* Right pane */}
-      <div className="flex-1 overflow-y-auto p-5 min-w-0">
-        {!selectedId && (
-          <div className={`text-sm italic ${muted}`}>
-            Select a widget from the list.
-          </div>
-        )}
-        {isAllMode && (
-          <BulkEditPane
-            sharedFields={sharedFields}
-            stagedPrefs={stagedPrefs}
-            onApplyAll={stagePrefFieldForAll}
-          />
-        )}
-        {selectedWidget && (
-          <SingleWidgetPane
-            widget={selectedWidget}
-            effectivePrefs={effectivePrefs(selectedWidget)}
-            onFieldChange={(key, value) =>
-              stagePrefField(selectedWidget.id, key, value)
-            }
-            onEditInPanel={onEditInPanel}
-          />
-        )}
+  return (
+    <Card
+      variant="outline"
+      padding="p-0"
+      className="overflow-clip"
+      testId="widgets-page"
+    >
+      <div className="grid grid-cols-5 items-start">
+        {/* The widgets, by where they are; the detail stays pinned beside
+            them while the page scrolls. */}
+        <div
+          className={`col-span-2 flex flex-col min-w-0 border-r ${t.hairline}`}
+        >
+          {sharedFields.length > 0 && (
+            <ListRow
+              className={row}
+              icon="layer-group"
+              title="All widgets"
+              selected={isAllMode}
+              onClick={() => setSelectedId(ALL_WIDGETS_ID)}
+              control={<Caption>{sharedFields.length}</Caption>}
+            />
+          )}
+          {groupedWidgets.map(([section, sectionWidgets]) => (
+            <div key={section} className="flex flex-col">
+              <PanelHeader title={section} className="py-3" />
+              {sectionWidgets.map((w) => {
+                const stagedForWidget = stagedPrefs?.[w.id]
+                  ? Object.keys(stagedPrefs[w.id]).length
+                  : 0;
+                return (
+                  <ListRow
+                    key={w.id}
+                    testId={`widget-row-${w.id}`}
+                    className={row}
+                    title={w.displayName}
+                    meta={
+                      <Caption>
+                        {[
+                          widgetPackageLabel(w.widgetRef),
+                          fieldsText(Object.keys(w.userConfig).length),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Caption>
+                    }
+                    selected={selectedId === w.id}
+                    onClick={() => setSelectedId(w.id)}
+                    control={
+                      stagedForWidget > 0 ? (
+                        <span
+                          className="flex items-center"
+                          title="Unsaved changes"
+                        >
+                          <StatusBadge compact state="warning" />
+                        </span>
+                      ) : null
+                    }
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        <div
+          className={`col-span-3 sticky top-0 min-w-0 -ml-px border-l p-4 ${t.hairline}`}
+          data-testid="widgets-detail"
+        >
+          {!selectedId && (
+            <div className={`text-sm ${muted}`}>Pick a widget.</div>
+          )}
+          {isAllMode && (
+            <BulkEditPane
+              sharedFields={sharedFields}
+              stagedPrefs={stagedPrefs}
+              onApplyAll={stagePrefFieldForAll}
+            />
+          )}
+          {selectedWidget && (
+            <SingleWidgetPane
+              widget={selectedWidget}
+              effectivePrefs={effectivePrefs(selectedWidget)}
+              onFieldChange={(key, value) =>
+                stagePrefField(selectedWidget.id, key, value)
+              }
+              onEditInPanel={onEditInPanel}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </Card>
   );
 };
 
@@ -292,7 +314,7 @@ function WidgetSummary({ widget, prefs, onEditInPanel }) {
     <div className="flex flex-col gap-4" data-testid="widget-summary">
       <div className="flex flex-col gap-0.5">
         <div className={`font-semibold ${strong}`}>{widget.displayName}</div>
-        <div className={`text-xs ${muted}`}>{widget.section}</div>
+        <div className={`text-sm ${muted}`}>{widget.section}</div>
       </div>
       <div
         className="grid gap-x-4 gap-y-1 text-sm"
@@ -317,7 +339,7 @@ function WidgetSummary({ widget, prefs, onEditInPanel }) {
             })
           }
         />
-        <span className={`text-xs ${muted}`}>
+        <span className={`text-sm ${muted}`}>
           Closes this and selects {widget.displayName} on the dashboard, where
           all of its settings are. Anything you changed here stays as an unsaved
           dashboard change.
@@ -349,11 +371,11 @@ function SingleWidgetPane({
       <div className="mb-3">
         <div className={`font-semibold ${strong}`}>{widget.displayName}</div>
         {widgetPackageLabel(widget.widgetRef) && (
-          <div className={`text-xs truncate mt-0.5 ${muted}`}>
+          <div className={`text-sm truncate mt-0.5 ${muted}`}>
             {widgetPackageLabel(widget.widgetRef)}
           </div>
         )}
-        <div className={`text-xs mt-0.5 ${muted}`}>{widget.section}</div>
+        <div className={`text-sm mt-0.5 ${muted}`}>{widget.section}</div>
       </div>
       {hasFields ? (
         <PanelEditForm
@@ -376,13 +398,13 @@ function BulkEditPane({ sharedFields, stagedPrefs, onApplyAll }) {
   return (
     <div>
       <div className="mb-3">
-        <div className={`font-semibold ${strong}`}>All Widgets</div>
-        <div className={`text-xs ${muted}`}>
+        <div className={`font-semibold ${strong}`}>All widgets</div>
+        <div className={`text-sm ${muted}`}>
           Fields declared by 2+ widgets on this dashboard. Apply once to update
           every matching widget.
         </div>
       </div>
-      <div className="space-y-3">
+      <div className="flex flex-col">
         {sharedFields.map((field) => (
           <SharedFieldRow
             key={`${field.key}::${field.schema.type}`}
@@ -420,13 +442,14 @@ function SharedFieldRow({ field, stagedPrefs, onApplyAll }) {
   const fieldClass = `w-full px-2 py-1.5 rounded-lg border text-sm ${fieldBg} ${hairline} ${strong}`;
 
   return (
-    <div className={`rounded-lg border p-3 ${hairline}`}>
+    // A section of the pane (no card inside the page's box): a rule above.
+    <div className={`border-t py-3 ${hairline}`}>
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex-1 min-w-0">
           <div className={`text-sm font-semibold ${strong}`}>
             {field.schema.displayName || field.key}
           </div>
-          <div className={`text-xs ${muted}`}>
+          <div className={`text-sm ${muted}`}>
             Applies to {field.widgets.length} widgets
             {allSame
               ? ""

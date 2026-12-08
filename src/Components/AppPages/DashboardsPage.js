@@ -267,7 +267,7 @@ const DashboardDetailPanel = ({
             onClick={() => onOpenBotsView(ws)}
           />
           <Button3
-            title="Dashboard Config"
+            title="Dashboard settings"
             size="sm"
             onClick={() => onOpenDashboardConfig(ws)}
           />
@@ -434,7 +434,7 @@ const DashboardDetailPanel = ({
                 compact
                 label={`${plural(summary.unresolvedProviders, "required provider")} not set`}
               />{" "}
-              Fix in Dashboard Config.
+              Fix in Dashboard settings.
             </span>
           ) : null}
         </div>
