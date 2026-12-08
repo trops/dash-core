@@ -1,10 +1,11 @@
 /**
- * BotNotificationsPanel (lead-workspace release 4, frames 22, 27–29): the
- * shown dashboard's lead and Open conversation; Needs you from every
- * dashboard, answered here or opened in its conversation; Activity for this
- * dashboard or all.
+ * Needs you and Activity (lead-workspace release 4, frames 27–29) — the
+ * sections the Planner rail's Inbox and History show (DASH-291): Needs you
+ * from every dashboard, answered here or opened in its conversation;
+ * Activity for this dashboard or all. Mounted as the rail does (the old
+ * right-rail BotNotificationsPanel that wrapped them went in DASH-292).
  */
-import React from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import "@testing-library/jest-dom";
 import {
   render,
@@ -14,7 +15,48 @@ import {
   within,
 } from "@testing-library/react";
 import { WorkspaceContext } from "../../../Context/WorkspaceContext";
-import { BotNotificationsPanel } from "./BotNotificationsPanel";
+import { useNeedsYou } from "./useNeedsYou";
+import { useNeedsList } from "./useNeedsList";
+import { useRecentRuns } from "./useRecentRuns";
+import { NeedsYouSection } from "./NeedsYouSection";
+import { ActivitySection } from "./ActivitySection";
+import { dashboardNames, useSeenAt } from "./seenAt";
+import { jobIndex } from "../../Jobs/jobText";
+
+// The sections, wired as the Planner rail wires them.
+function Sections({ onNeedsChange }) {
+  const { workspaceData = null, workspaces = [] } =
+    useContext(WorkspaceContext) || {};
+  const runs = useRecentRuns();
+  const seenAt = useSeenAt(false);
+  const current =
+    workspaceData && workspaceData.id != null ? String(workspaceData.id) : null;
+  const dashboards = useMemo(() => dashboardNames(workspaces), [workspaces]);
+  const {
+    needs: allNeeds,
+    contacts,
+    bots,
+    recentJobs,
+  } = useNeedsYou({ current, dashboards, seenAt });
+  const jobsBy = useMemo(() => jobIndex(recentJobs), [recentJobs]);
+  const list = useNeedsList(allNeeds);
+  const { needs, newestAt } = list;
+  useEffect(() => {
+    if (onNeedsChange) onNeedsChange({ count: needs.length, newestAt });
+  }, [needs.length, newestAt, onNeedsChange]);
+  return (
+    <>
+      <NeedsYouSection list={list} contacts={contacts} bots={bots} />
+      <ActivitySection
+        runs={runs}
+        bots={bots}
+        dashboards={dashboards}
+        current={current}
+        jobsBy={jobsBy}
+      />
+    </>
+  );
+}
 
 const NOW = Date.now();
 const iso = (minsAgo) => new Date(NOW - minsAgo * 60000).toISOString();
@@ -91,32 +133,13 @@ function setup({
         ],
       }}
     >
-      <BotNotificationsPanel
-        onClose={jest.fn()}
-        onNeedsChange={onNeedsChange}
-      />
+      <Sections onNeedsChange={onNeedsChange} />
     </WorkspaceContext.Provider>,
   );
   return { ...utils, onNeedsChange };
 }
 afterEach(() => {
   delete window.mainApi;
-});
-
-test("the shown dashboard's lead heads it, with Open conversation (frame 22)", async () => {
-  const opened = jest.fn();
-  window.addEventListener("dash:open-workspace", opened);
-  setup();
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: "Open conversation with Kitchen Sink Lead",
-    }),
-  );
-  window.removeEventListener("dash:open-workspace", opened);
-  expect(opened.mock.calls[0][0].detail).toEqual({ key: "lead:lead_7" });
-  expect(
-    screen.getByText("Your contact for this dashboard's bots"),
-  ).toBeInTheDocument();
 });
 
 test("nothing needs you: just the log (frame 28)", async () => {

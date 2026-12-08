@@ -1,13 +1,15 @@
 # PRD: App Navigation — Manage pages in the left nav
 
 **Status:** Implemented (NAV-001–012, NAV-015–017). Open: NAV-008 AC4 / NAV-011 slice B (Add to dashboard), NAV-013, NAV-014.
-**Last Updated:** 2026-11-14
+**Last Updated:** 2026-12-08
 **Owner:** John
 **Related PRDs:** [bot-teams.md](./bot-teams.md) (Bots view, TEAM-011), [command-palette-navigation.md](./command-palette-navigation.md), [widget-installation-model.md](./widget-installation-model.md), [scoped-widget-ids.md](./scoped-widget-ids.md)
 
 **Design:** clickable mockup — https://claude.ai/artifact/AuwfuE2BWJcqzPBRBKQToF (approved 2026-10-03; Aurora look from dash-electron `docs/design/dark-shell.html`)
 
 ---
+
+> **2026-12-08 — DASH-292 (Main mockup, epic DASH-286):** the left nav is now the mockup's: a plain list of every dashboard, grouped by folder, with what needs you on each (the Planner's Inbox by dashboard), a search box (type to filter, Enter opens, ↓/↑ move, Esc clears; nothing matching → the ⌘K palette), **+ New dashboard** and **Settings** at the bottom. The **Manage** pages (Dashboards, Bots, Providers, Skills, Widgets, Jobs, Issues, Themes) open in the **Settings** window (a dash-react SettingsModal, "Manage" group above the "App" group), with their counts. The bottom **tab bar** and the open-tabs model are gone: one dashboard shows at a time; the session restores it. Folders stay as the nav's groups (managed in Settings › Dashboards); Recents is dropped — every dashboard is one click away. Where this PRD says pages open as tabs, DASH-292 wins.
 
 > **2026-10-28 — new direction:** teams are talked to only through their lead, in a conversation workspace; the Dash team gets a Dash Lead; Create folds into it; the right-edge rail becomes one notifications panel; the Bots page becomes management only. See [lead-workspace.md](./lead-workspace.md). Where this PRD says otherwise, lead-workspace.md wins.
 

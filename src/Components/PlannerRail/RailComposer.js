@@ -1,12 +1,25 @@
 import React, { useState } from "react";
 import { Button2, ChatComposer } from "@trops/dash-react";
+import { RAIL_STARTERS } from "./plannerRailView";
 
-// Things to ask from any tab (the story's suggestion chips).
-export const RAIL_STARTERS = [
-  "What did my bots do today?",
-  "Is anything waiting on me?",
-  "What's running right now?",
-];
+export { RAIL_STARTERS };
+
+/**
+ * RailSuggestions — the suggestion chips over the rail's composers (the
+ * story's): each sends its words. They wrap onto more lines in the rail.
+ */
+export const RailSuggestions = ({ items = RAIL_STARTERS, onPick }) => (
+  <div
+    className="flex flex-row flex-wrap gap-1.5"
+    data-testid="rail-suggestions"
+  >
+    {items.map((s) => (
+      <Button2 key={s} size="xs" shape="pill" onClick={() => onPick(s)}>
+        {s}
+      </Button2>
+    ))}
+  </div>
+);
 
 /**
  * RailComposer — "Message <lead>" under the Inbox, Running and History
@@ -35,15 +48,7 @@ export const RailComposer = ({ name, onSend }) => {
       rows={1}
       hint={null}
       className="flex-shrink-0"
-      above={
-        <div className="flex flex-row flex-wrap gap-1.5">
-          {RAIL_STARTERS.map((s) => (
-            <Button2 key={s} size="xs" shape="pill" onClick={() => send(s)}>
-              {s}
-            </Button2>
-          ))}
-        </div>
-      }
+      above={<RailSuggestions onPick={send} />}
     />
   );
 };

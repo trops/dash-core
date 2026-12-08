@@ -1,15 +1,16 @@
 import React, { useState, useContext } from "react";
 import {
   Button,
-  ListRow,
   SettingsModal,
+  Sidebar,
+  StatusBadge,
   SubHeading,
   SubHeading2,
   ThemeContext,
   getStylesForItem,
   themeObjects,
-  FontAwesomeIcon,
 } from "@trops/dash-react";
+import { APP_PAGES } from "../Navigation/appPages";
 import { GeneralSection } from "./sections/GeneralSection";
 import { AccountSection } from "./sections/AccountSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
@@ -18,9 +19,11 @@ import { AiAssistantSection } from "./sections/AiAssistantSection";
 import { PrivacySecuritySection } from "./sections/PrivacySecuritySection";
 import { ProfilesSection } from "./sections/ProfilesSection";
 
-// True settings only. Dashboards, Folders, Providers, Bots, Widgets and
-// Themes are Manage pages in the left nav (app-navigation PRD NAV-004);
-// `openAppSettings` in DashboardStage sends those sections to their page.
+// The app's settings. The Manage pages (Dashboards, Bots, Providers,
+// Skills, Widgets, Jobs, Issues, Themes) are here too since the left nav
+// became the dashboards list (DASH-292); DashboardStage draws them
+// (`renderPage`) and `openAppSettings` sends the old section keys
+// (folders, …) to their page.
 const SECTIONS = [
   { key: "general", label: "General", icon: "cog" },
   { key: "account", label: "Account", icon: "circle-user" },
@@ -39,10 +42,34 @@ const SECTIONS = [
   },
 ];
 
+// The Settings menu: the Manage pages, then the app's settings.
+const GROUPS = [
+  {
+    label: "Manage",
+    items: APP_PAGES.map((p) => ({ key: p.key, label: p.label, page: true })),
+  },
+  { label: "App", items: SECTIONS },
+];
+const ALL = GROUPS.flatMap((g) => g.items);
+
+/**
+ * AppSettingsModal — Settings (a dash-react SettingsModal): a menu of the
+ * Manage pages and the app's settings, the one picked beside it.
+ *
+ * @param {string} initialSection  a section or Manage page key
+ * @param {number} openSeq  a new value moves an open Settings to
+ *   `initialSection` (a page's link to another page)
+ * @param {(key) => node} renderPage  draws a Manage page (AppPage)
+ * @param {object} pageAttention  { bots: 2, issues: 1, … } — counts in
+ *   the menu
+ */
 export const AppSettingsModal = ({
   isOpen,
   setIsOpen,
   initialSection = "general",
+  openSeq = 0,
+  renderPage = null,
+  pageAttention = {},
   workspaces = [],
   authStatus = "loading",
   authProfile = null,
@@ -55,52 +82,92 @@ export const AppSettingsModal = ({
   const [activeSection, setActiveSection] = useState(initialSection);
   const { currentTheme } = useContext(ThemeContext);
 
-  // Sync initialSection when modal opens with a different section
+  // Sync initialSection when modal opens with a different section, or is
+  // asked again (openSeq) while open.
   React.useEffect(() => {
     if (isOpen) {
       setActiveSection(initialSection);
     }
-  }, [isOpen, initialSection]);
+  }, [isOpen, initialSection, openSeq]);
 
   const activeDef =
-    SECTIONS.find((s) => s.key === activeSection) || SECTIONS[0];
+    ALL.find((s) => s.key === activeSection && (!s.page || renderPage)) ||
+    SECTIONS[0];
   const panelStyles = getStylesForItem(themeObjects.PANEL, currentTheme, {
     grow: false,
   });
 
   return (
-    <SettingsModal isOpen={isOpen} setIsOpen={setIsOpen}>
+    <SettingsModal
+      isOpen={isOpen}
+      setIsOpen={setIsOpen}
+      // A page's own dialogs (confirm, pickers) open over it: a click in
+      // one mustn't close Settings.
+      closeOnOutsideClick={!activeDef.page}
+    >
       <SettingsModal.Title>
         <SubHeading title="Settings" padding={false} />
       </SettingsModal.Title>
 
-      <SettingsModal.Sidebar>
-        {/* List rows: the selected section gets the theme's selected
-            surface (both modes) and aria-current. */}
-        <nav aria-label="Settings sections" className="flex flex-col gap-0.5">
-          {SECTIONS.map((section) => (
-            <ListRow
-              key={section.key}
-              icon={
-                <FontAwesomeIcon icon={section.icon} className="h-3.5 w-3.5" />
-              }
-              title={section.label}
-              selected={activeDef.key === section.key}
-              onClick={() => setActiveSection(section.key)}
-            />
-          ))}
-        </nav>
-      </SettingsModal.Sidebar>
+      {/* The menu: a Sidebar with a group per kind (the Bot settings
+          story's frame); the open item gets the accent tint. */}
+      <Sidebar width="w-56">
+        <Sidebar.Content className="px-3">
+          <nav aria-label="Settings sections" className="flex flex-col">
+            {GROUPS.map((g) => {
+              const items = g.items.filter((it) => !it.page || renderPage);
+              if (!items.length) return null;
+              return (
+                <Sidebar.Group key={g.label} label={g.label}>
+                  {items.map((it) => {
+                    const n = it.page ? pageAttention[it.key] || 0 : 0;
+                    return (
+                      <Sidebar.Item
+                        key={it.key}
+                        active={activeDef.key === it.key}
+                        onClick={() => setActiveSection(it.key)}
+                        badge={
+                          n > 0 ? (
+                            <StatusBadge
+                              dot={false}
+                              size="xs"
+                              state={
+                                it.key === "issues"
+                                  ? "error"
+                                  : it.key === "jobs"
+                                    ? "info"
+                                    : "warning"
+                              }
+                            >
+                              {String(n)}
+                            </StatusBadge>
+                          ) : null
+                        }
+                      >
+                        {it.label}
+                      </Sidebar.Item>
+                    );
+                  })}
+                </Sidebar.Group>
+              );
+            })}
+          </nav>
+        </Sidebar.Content>
+      </Sidebar>
 
-      <SettingsModal.Header border={true} padding="px-4 py-3">
-        <SubHeading2 title={activeDef.label} padding={false} />
-      </SettingsModal.Header>
+      {/* A Manage page has its own heading (and its New button). */}
+      {activeDef.page ? null : (
+        <SettingsModal.Header border={true} padding="px-4 py-3">
+          <SubHeading2 title={activeDef.label} padding={false} />
+        </SettingsModal.Header>
+      )}
 
       <SettingsModal.Body
         scrollable={false}
         padding="p-0"
         className="flex flex-col min-h-0"
       >
+        {activeDef.page ? renderPage(activeDef.key) : null}
         {activeDef.key === "account" && (
           <div
             className={`flex-1 overflow-y-auto p-6 ${

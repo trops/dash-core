@@ -6,6 +6,7 @@ import {
   FontAwesomeIcon,
 } from "@trops/dash-react";
 import { START_FROM, waysFor } from "./workspaceStart";
+import { RailSuggestions } from "../PlannerRail/RailComposer";
 
 /**
  * LeadStart — a new conversation's start (split from LeadWorkspace,
@@ -41,6 +42,10 @@ export const LeadStart = ({ ws }) => {
   } = ws;
   // The rail (DASH-291): two cards a row, Or start from across it.
   const inRail = ws.layout === "rail" && ws.narrow;
+  // Its composer is the story's (DASH-292): "Message <lead>", Send, and
+  // the suggestion chips over it.
+  const railBox = ws.layout === "rail";
+  const name = contact ? contact.name : "Planner";
   return (
     <>
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-6 py-6">
@@ -172,13 +177,16 @@ export const LeadStart = ({ ws }) => {
       </div>
       <ChatComposer
         ref={composer}
-        ariaLabel={contact ? `Ask ${contact.name}` : "Ask"}
+        ariaLabel={
+          railBox ? `Message ${name}` : contact ? `Ask ${contact.name}` : "Ask"
+        }
         value={draft}
         onChange={(v) => setDraft(v)}
         onSend={() => ask()}
-        placeholder="Reply"
+        placeholder={railBox ? `Message ${name}` : "Reply"}
         hint={null}
-        sendLabel="Ask"
+        sendLabel={railBox ? "Send" : "Ask"}
+        above={railBox ? <RailSuggestions onPick={(t) => ask(t)} /> : null}
         className="flex-shrink-0"
       />
     </>

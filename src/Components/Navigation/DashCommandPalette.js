@@ -7,7 +7,8 @@ export const DashCommandPalette = ({
   setIsOpen,
   // Dashboard data
   workspaces = [],
-  openTabs = [],
+  // The dashboard shown (marked in the list).
+  currentWorkspaceId = null,
   menuItems = [],
   // Provider data
   providers = {},
@@ -36,7 +37,7 @@ export const DashCommandPalette = ({
   debugMode = false,
   // Discover
   onOpenDiscover = null,
-  // Manage pages (app-navigation NAV-004 AC3): opens a page's tab.
+  // Manage pages (app-navigation NAV-004 AC3): opens a page in Settings.
   onOpenPage = null,
 }) => {
   const [query, setQuery] = useState("");
@@ -65,8 +66,6 @@ export const DashCommandPalette = ({
     : [];
 
   // Build dashboard items
-  const openTabIds = openTabs.map((t) => t.id);
-
   const dashboardItems = workspaces
     .filter((ws) => matchesQuery(ws.name || "Untitled"))
     .map((ws) => {
@@ -84,7 +83,7 @@ export const DashCommandPalette = ({
               widgetCount !== 1 ? "s" : ""
             } · ${versionDate}`
           : `${widgetCount} widget${widgetCount !== 1 ? "s" : ""}`,
-        isOpen: openTabIds.includes(ws.id),
+        isOpen: currentWorkspaceId != null && ws.id === currentWorkspaceId,
         action: () => onOpenWorkspace && onOpenWorkspace(ws),
       };
     });

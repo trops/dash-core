@@ -6,7 +6,7 @@
  * persisted `pages` field by wrapping the layout into a synthetic
  * `pages[0]` that SHARES the same array reference as
  * `workspace.layout`. After any per-page edit (per-widget Providers
- * panel save → handlePageWorkspaceChange → setOpenTabs), the page's
+ * panel save → handlePageWorkspaceChange → setShownDashboard), the page's
  * layout is replaced with a new array containing the fresh items,
  * but `workspace.layout` is left pointing at the original (stale)
  * array. `forEachWidget` was walking `workspace.layout` first and

@@ -159,17 +159,10 @@ describe("DashboardStage — leaving the Bots view with unsaved edits (TEAM-011 
   });
 });
 
-describe("DashboardStage — dashboard tabs respect unsaved bot edits (TEAM-011)", () => {
-  it("switching to another tab goes through the guard; the current tab doesn't", () => {
-    // Bot edits first, then unsaved layout edits (app-navigation NAV-002 AC6).
+describe("DashboardStage — another dashboard respects unsaved bot edits (TEAM-011)", () => {
+  it("the left nav opens dashboards through the guard (DASH-292)", () => {
     expect(stageSrc).toMatch(
-      /onSwitchTab=\{\(tabId\) =>\s*tabId === activeTabId\s*\?\s*handleSwitchTab\(tabId\)\s*:\s*leaveBotsGuarded\(\(\) => handleSwitchTabGuarded\(tabId\)\)\s*\}/,
-    );
-  });
-
-  it("closing the current tab goes through the guard; background tabs don't", () => {
-    expect(stageSrc).toMatch(
-      /onCloseTab=\{\(tabId\) =>\s*tabId === activeTabId\s*\?\s*leaveBotsGuarded\(\(\) => handleCloseTab\(tabId\)\)\s*:\s*handleCloseTab\(tabId\)\s*\}/,
+      /<DashSidebar[\s\S]*?onOpenWorkspace=\{handleOpenTabGuarded\}/,
     );
   });
 
@@ -179,9 +172,9 @@ describe("DashboardStage — dashboard tabs respect unsaved bot edits (TEAM-011)
     );
   });
 
-  it("the Assistant's open/close commands stay unguarded", () => {
+  it("the Assistant's open command asks first too: no tab keeps the edits (DASH-292)", () => {
     expect(stageSrc).toMatch(
-      /if \(ws && handleOpenTabRef\.current\) handleOpenTabRef\.current\(ws\);/,
+      /if \(ws && handleOpenTabGuardedRef\.current\)\s*handleOpenTabGuardedRef\.current\(ws\);/,
     );
   });
 

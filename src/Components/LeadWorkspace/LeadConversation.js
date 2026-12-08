@@ -3,7 +3,7 @@ import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
 import { FontAwesomeIcon } from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
-import { LOOKS_GOOD, PLEASANTRY } from "./leadHelpers";
+import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
 import { StepBar } from "./WidgetWizard/StepReview";
 import { StepTailContext } from "./HandoffStep";
@@ -14,6 +14,7 @@ import { openTeamSetup } from "../Bots/openTeamSetup";
 import { stepRun } from "./ModelInfo";
 import { workingLine } from "./workspaceBuild";
 import { LeadStart } from "./LeadStart";
+import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
 
 /**
  * LeadConversation — the conversation in the middle (split from
@@ -370,7 +371,24 @@ export const LeadConversation = ({ ws }) => {
                 ? "Tell the Planner what to change in the plan"
                 : previewWaiting && previewBuilt
                   ? "Tell me what to change — it goes to the Builder as a fix"
-                  : "Reply"
+                  : layout === "rail"
+                    ? `Message ${contact.name}`
+                    : "Reply"
+            }
+            // The rail's suggestion chips, on the Lead tab too (DASH-292):
+            // only when a new question is what's wanted, and sent as one.
+            suggestions={
+              railChipsShown({
+                rail: layout === "rail",
+                next,
+                plan: wp.plan,
+                planChange,
+                previewWaiting,
+                answering,
+                walking,
+              })
+                ? RAIL_STARTERS
+                : null
             }
             hint={null}
             // While it builds, the reply box says what's going on and Stop

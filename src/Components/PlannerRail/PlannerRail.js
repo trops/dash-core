@@ -19,10 +19,7 @@ import { WorkspaceContext } from "../../Context/WorkspaceContext";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { useNeedsList } from "../Bots/BotNotifications/useNeedsList";
 import { useRecentRuns } from "../Bots/BotNotifications/useRecentRuns";
-import {
-  dashboardNames,
-  useSeenAt,
-} from "../Bots/BotNotifications/BotNotificationsPanel";
+import { dashboardNames, useSeenAt } from "../Bots/BotNotifications/seenAt";
 import { NeedsYouSection } from "../Bots/BotNotifications/NeedsYouSection";
 import { ActivitySection } from "../Bots/BotNotifications/ActivitySection";
 import { openPlace } from "../Bots/BotNotifications/notificationPlaces";
@@ -72,13 +69,11 @@ const EMPTY = [];
  *
  * @param {object|null} request  the newest door's request ({ seq, … })
  * @param {boolean} editing  the dashboard is being edited
- * @param {number} launcherBottom  px from the bottom for the launcher
  * @param {object} leadProps  LeadWorkspace's door callbacks
  */
 export const PlannerRail = ({
   request = null,
   editing = false,
-  launcherBottom = 20,
   leadProps = {},
 }) => {
   const { workspaceData = null, workspaces = EMPTY } =
@@ -419,7 +414,6 @@ export const PlannerRail = ({
           name={lead.name}
           line={launcherLine(list.needs)}
           count={count}
-          bottom={launcherBottom}
           pulse={pulse}
           onOpen={() => setOpen(true)}
         />

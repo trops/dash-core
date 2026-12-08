@@ -7,10 +7,6 @@ export { useTeamBots } from "./useTeamBots";
 export { BotMonitor, relativeTime } from "./BotMonitor";
 export { useBotMonitor } from "./useBotMonitor";
 export { BotContacts } from "./BotContacts";
-// The right rail's bot notifications (lead-workspace release 4).
-// TODO(DASH-291): remove once dash-electron takes the Planner rail (its
-// dock was the only user; NeedsYouSection and ActivitySection stay).
-export { BotNotificationsPanel } from "./BotNotifications/BotNotificationsPanel";
 export { BotPage, BOT_PAGE_TABS } from "./BotPage";
 export { BotPageModal } from "./BotPageModal";
 export { BotSpending } from "./BotSpending";

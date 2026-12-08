@@ -74,6 +74,13 @@ import {
 import { cellPlace } from "./workspaceStart";
 import { reuseIndex } from "./WidgetWizard/reuseSpec";
 
+// An answer chip's words: they wrap instead of running out of a narrow
+// column (the 400px Planner rail). ButtonIcon keeps its text on one line,
+// so the words get their own line breaking (DASH-292).
+const AnswerText = ({ text }) => (
+  <span className="whitespace-normal break-words text-left">{text}</span>
+);
+
 /**
  * The plan in a workspace conversation (lead-workspace release 3a, frames 1,
  * 6): a card in the chat that opens it on the right, the reply choices
@@ -396,7 +403,9 @@ export const PlanChoices = ({
                         {options.map((o) => (
                           <ButtonIcon2
                             key={o}
-                            text={o}
+                            // A long answer wraps inside the rail (DASH-292).
+                            text={<AnswerText text={o} />}
+                            className="max-w-full"
                             ariaPressed={pickedFor(questions, picks, i) === o}
                             selected={pickedFor(questions, picks, i) === o}
                             onClick={() => {
@@ -683,7 +692,9 @@ export const PlanNext = ({
                   {options.map((o) => (
                     <ButtonIcon2
                       key={o}
-                      text={o}
+                      // A long answer wraps inside the rail (DASH-292).
+                      text={<AnswerText text={o} />}
+                      className="max-w-full"
                       ariaPressed={pickedFor(questions, picks, i) === o}
                       selected={pickedFor(questions, picks, i) === o}
                       onClick={() =>

@@ -34,10 +34,9 @@ describe("DashboardStage — full-screen edit shell", () => {
     );
   });
 
-  test("the open-tabs bar hides while editing", () => {
-    expect(source).toMatch(
-      /\{!popout && !isEditingDashboard && openTabs\.length > 0 && \(\s*<DashTabBar/,
-    );
+  test("there's no open-tabs bar (DASH-292)", () => {
+    expect(source).not.toMatch(/<DashTabBar\b/);
+    expect(source).not.toMatch(/openTabs/);
   });
 
   test("the Planner rail replaces the host's dock and stays mounted while editing (DASH-291)", () => {
