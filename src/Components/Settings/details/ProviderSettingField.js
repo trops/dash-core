@@ -149,7 +149,18 @@ const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
   );
 };
 
-export const ProviderSettingField = ({ field, value, onChange, error }) => {
+export const ProviderSettingField = ({
+  field,
+  value,
+  onChange,
+  error,
+  // A secret gets Show / Hide beside it (the Providers detail, DASH-298).
+  revealable = false,
+  // Called when Show is pressed (the caller loads a hidden saved value).
+  onReveal = null,
+  // Its label as its own line (false: the caller labels it).
+  showLabel = true,
+}) => {
   const statusTokens = useStatusTokens();
 
   const label = (
@@ -230,6 +241,10 @@ export const ProviderSettingField = ({ field, value, onChange, error }) => {
         <div className="flex-1">
           <InputText
             type={field.secret ? "password" : "text"}
+            // dash-react's own Show / Hide (DASH-298).
+            revealable={revealable && field.type !== "file"}
+            onReveal={onReveal}
+            ariaLabel={field.displayName}
             value={hasSettingValue(value) ? String(value) : ""}
             onChange={(v) => onChange(v)}
             placeholder={
@@ -258,7 +273,7 @@ export const ProviderSettingField = ({ field, value, onChange, error }) => {
 
   return (
     <div className="flex flex-col gap-2">
-      {label}
+      {showLabel ? label : null}
       {instructions}
       {control}
       {errorText}

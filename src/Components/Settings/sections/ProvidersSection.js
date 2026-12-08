@@ -1,13 +1,12 @@
 import React, { useState, useContext, useRef, useEffect } from "react";
 import {
   Button,
-  Checkbox,
   ConfirmationModal,
   EmptyState,
   FontAwesomeIcon,
+  ListRow,
   SearchInput,
   SegmentedControl,
-  StatusBadge,
   useStatusTokens,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
@@ -21,16 +20,17 @@ import {
   groupProviders,
   providerDeleteMessage,
   providerRenameMessage,
-  providerUsedByShort,
+  providerShort,
 } from "../../AppPages/providerSummary";
-import { ListGroupLabel, ManageLayout } from "../../AppPages/ManageLayout";
+import { ManageLayout } from "../../AppPages/ManageLayout";
 import {
   applyProviderUse,
   planProviderUse,
   providerUseModel,
 } from "../../AppPages/providerUsePlan";
 import { ProviderUseDialog } from "../../AppPages/ProviderUseDialog";
-import { ProviderDetail } from "../details/ProviderDetail";
+import { ProviderDetail, ProviderIcon } from "../details/ProviderDetail";
+import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
 import { McpCatalogDetail } from "../details/McpCatalogDetail";
 import { CustomMcpServerForm } from "../details/CustomMcpServerForm";
 import { WebSocketProviderForm } from "../details/WebSocketProviderForm";
@@ -43,47 +43,33 @@ import {
 } from "../details/ClaudeConnectorDetail";
 import { saveMcpProvider } from "../../../utils/saveMcpProvider";
 import { useOpenIssues } from "../../../hooks/useIssues";
-import {
-  reconnectProvider,
-  signsInWithCommand,
-} from "../../Issues/issueActions";
+import { useSettingsDirty } from "../settingsLeaveGuard";
 import {
   envMappingToRows,
   headerTemplateToRows,
 } from "../../../utils/mcpUtils";
 
-// Class chips; values match providerTab ("credentials" is the credential
-// class). Plain labels (design audit): what each class is for, not its jargon.
-const CLASS_CHIPS = [
+// The list's filter (the mockup): everything, what needs the user, what's
+// set up.
+const SHOW = [
   { value: "all", label: "All" },
-  { value: "credentials", label: "API keys" },
-  { value: "mcp", label: "Tools (MCP)" },
-  { value: "websocket", label: "Live data" },
-  { value: "connector", label: "Claude connectors" },
+  { value: "needs", label: "Needs setup" },
+  { value: "connected", label: "Connected" },
 ];
-const CLS_OF_TAB = {
-  credentials: "credential",
-  mcp: "mcp",
-  websocket: "websocket",
-  connector: "connector",
-};
-// A status's dot, in the status colours (useStatusTokens).
-const statusDotOf = (key, tokens) =>
-  ({
-    needsSetup: tokens.warning.solidBg,
-    connected: tokens.success.solidBg,
-    // An open issue: it couldn't start, or its sign-in expired.
-    problem: tokens.error.solidBg,
-  })[key] || "bg-gray-500";
-const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
- * ProvidersSection — the Providers Manage page (app-navigation PRD NAV-007):
- * search, class chips and a Needs setup filter over a list grouped by class,
- * each provider with its status (Needs setup / Connected / Starts when used /
- * Saved) and how many dashboards and bots use it; the detail adds what's
- * missing and Used by. The create / edit flows (class chooser, MCP catalog,
- * custom MCP form, WebSocket form, credential form) are unchanged.
+ * ProvidersSection — Settings › Providers (DASH-298, the mockup; before it
+ * app-navigation NAV-007): a narrow list column — "Providers" and "+ New
+ * provider", search, All / Needs setup / Connected, then the providers
+ * under their kind (Tools (MCP), Claude connectors, API keys, Live data),
+ * each with a short status — beside a flat detail (ProviderDetail) edited
+ * in place and saved by one Save / Discard. Leaving unsaved edits asks
+ * first, here and when Settings closes.
+ *
+ * Creating one shows the class chooser (NewProviderPicker), then the MCP
+ * catalog, a Claude connector, the WebSocket form, or a new API key in the
+ * detail's layout (NewApiKeyProvider). "Edit connection…" opens the MCP /
+ * WebSocket form for what a provider runs or reaches.
  */
 export const ProvidersSection = ({
   dashApi = null,
@@ -107,15 +93,16 @@ export const ProvidersSection = ({
   // cross-modal "Add new <type>" CTA from the Widget Builder.
   initialProviderType = null,
   initialProviderClass = null,
-  // With initialProviderName: open it straight in its edit form (a profile's
-  // provider that needs its key — dash-profiles).
-  initialEdit = false,
+  // With initialProviderName: a profile's provider that needs its key
+  // (dash-profiles). Its detail shows Finish setting it up in place.
+  initialEdit = false, // eslint-disable-line no-unused-vars
 }) => {
   const appContext = useContext(AppContext);
   const providers = appContext?.providers || {};
   const refreshProviders = appContext?.refreshProviders;
 
-  const { muted, strong, selectedBg, selectedBorder } = useConfigTokens();
+  const { muted } = useConfigTokens();
+  const statusTokens = useStatusTokens();
   // MCP catalog: authCommand / credentialSchema lookups and status.
   const catalog = useMcpCatalog(dashApi);
   const workspaces = workspacesProp || [];
@@ -127,30 +114,20 @@ export const ProvidersSection = ({
   // Who uses a provider, or null while that isn't known.
   const knownUsage = (name) =>
     workspacesProp && status.botsLoaded ? status.usageOf(name) : null;
-  const [needsSetupOnly, setNeedsSetupOnly] = useState(false);
 
-  const [providerTab, setProviderTab] = useState("all");
+  const [show, setShow] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedName, setSelectedName] = useState(null);
+  // A new API key (the detail's "new" state), and its type from a link.
   const [isCreating, setIsCreating] = useState(false);
-  // When the user clicks "+ New Provider" without a pre-selected
-  // class (Settings header button), show the class chooser
-  // (Credential / MCP / WebSocket) instead of defaulting to the
-  // credential form. Widget Builder's deep-link path passes a class
-  // explicitly and bypasses this chooser.
+  const [createType, setCreateType] = useState("");
+  // "+ New provider" with no class: the class chooser first.
   const [isShowingClassChooser, setIsShowingClassChooser] = useState(false);
-  // Tracks whether the current create-flow detail was reached via the
-  // chooser (vs. the Widget Builder deep-link or list-edit). Only the
-  // chooser-entry path renders the "← Back" affordance, since that's
-  // the only path that has somewhere to go back to.
+  // Only a flow reached from the chooser has a Back to it.
   const [cameFromClassChooser, setCameFromClassChooser] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [formName, setFormName] = useState("");
-  const [formType, setFormType] = useState("");
-  const [formCredentials, setFormCredentials] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
   // A rename of a provider something uses waits here for a confirm:
-  // { from, to, message, save }.
+  // { from, to, message, save, cancel }.
   const [renameConfirm, setRenameConfirm] = useState(null);
   const [isAddingMcp, setIsAddingMcp] = useState(false);
   const [isEditingMcp, setIsEditingMcp] = useState(false);
@@ -165,6 +142,24 @@ export const ProvidersSection = ({
   // the rows worked out when it opened (kept fixed while the user ticks).
   const [useTarget, setUseTarget] = useState(null);
   const [useModel, setUseModel] = useState(null);
+
+  // Unsaved edits in the detail (DASH-298): leaving them asks first, and
+  // so does closing Settings or another section.
+  const [dirty, setDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState(null);
+  const detailControl = useRef(null);
+  useSettingsDirty(dirty);
+  const guard = (leave) => {
+    if (dirty) setPendingLeave(() => leave);
+    else leave();
+  };
+  const discardAndLeave = () => {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    if (detailControl.current) detailControl.current.discard();
+    setDirty(false);
+    if (leave) leave();
+  };
 
   const openChooseWhereToUse = (name) => {
     setUseModel(
@@ -202,15 +197,14 @@ export const ProvidersSection = ({
   const nextRowIdRef = useRef(0);
   const nextRowId = () => `prov_row_${++nextRowIdRef.current}`;
 
-  const providerEntries = Object.entries(providers);
   const appId = credentials?.appId;
 
-  function resetForm() {
-    setFormName("");
-    setFormType("");
-    setFormCredentials({});
+  function closeFlows() {
     setIsCreating(false);
-    setIsEditing(false);
+    setIsShowingClassChooser(false);
+    setCameFromClassChooser(false);
+    setIsAddingMcp(false);
+    setIsAddingWs(false);
     setIsEditingMcp(false);
     setIsEditingWs(false);
     setIsAddingConnector(false);
@@ -218,94 +212,38 @@ export const ProvidersSection = ({
     setConnectorError(null);
   }
 
-  function handleSave() {
-    if (!formName.trim() || !dashApi || !appId) return;
-    const credentials = {};
-    Object.entries(formCredentials).forEach(([key, value]) => {
-      if (key.trim()) credentials[key.trim()] = value;
-    });
-    dashApi.saveProvider(
-      appId,
-      formName.trim(),
-      { providerType: formType.trim(), credentials },
-      () => {
-        resetForm();
-        setProviderTab("credentials");
-        refreshProviders && refreshProviders();
-      },
-      (e, err) => console.error("Save provider error:", err),
+  // A new API key: saved, then selected.
+  function handleCreate({ name, type, credentials: creds }) {
+    if (!name || !dashApi || !appId) return Promise.resolve(false);
+    return new Promise((resolve) =>
+      dashApi.saveProvider(
+        appId,
+        name,
+        { providerType: type, credentials: creds },
+        () => {
+          resolve(true);
+          setDirty(false);
+          closeFlows();
+          setSelectedName(name);
+          refreshProviders && refreshProviders();
+        },
+        (e, err) => {
+          console.error("Save provider error:", err);
+          resolve(false);
+        },
+      ),
     );
-  }
-
-  function handleStartEdit(name, provider) {
-    setSelectedName(name);
-    setIsCreating(false);
-
-    if (provider.providerClass === "websocket") {
-      setProviderTab("websocket");
-      setIsEditingWs(true);
-      setIsEditing(false);
-      setIsEditingMcp(false);
-    } else if (provider.providerClass === "mcp") {
-      setProviderTab("mcp");
-      setIsEditingMcp(true);
-      setIsEditing(false);
-      setIsEditingWs(false);
-    } else {
-      setProviderTab("credentials");
-      setFormName(name);
-      setFormType(provider.type || "");
-      setFormCredentials(provider.credentials || {});
-      setIsEditing(true);
-      setIsEditingMcp(false);
-      setIsEditingWs(false);
-    }
   }
 
   // Widgets and bots find a provider by name: renaming one that's in use
   // asks first (QA 2026-10-22).
-  function confirmRename(from, to, save) {
+  function confirmRename(from, to, save, cancel = () => {}) {
     const message =
       from && to && from !== to
         ? providerRenameMessage(from, to, knownUsage(from))
         : null;
-    if (message) setRenameConfirm({ from, to, message, save });
+    if (message) setRenameConfirm({ from, to, message, save, cancel });
     else save();
-  }
-
-  function handleSaveEdit() {
-    if (!formName.trim() || !dashApi || !appId) return;
-    confirmRename(selectedName, formName.trim(), saveEdit);
-  }
-
-  function saveEdit() {
-    const originalName = selectedName;
-    const originalProvider = providers[originalName];
-    // Delete old if name changed, then save new
-    if (originalName !== formName.trim()) {
-      dashApi.deleteProvider(
-        appId,
-        originalName,
-        () => {},
-        () => {},
-      );
-    }
-    dashApi.saveProvider(
-      appId,
-      formName.trim(),
-      {
-        providerType: formType.trim(),
-        credentials: formCredentials,
-        providerClass: originalProvider?.providerClass || "credential",
-        mcpConfig: originalProvider?.mcpConfig || null,
-      },
-      () => {
-        setSelectedName(formName.trim());
-        resetForm();
-        refreshProviders && refreshProviders();
-      },
-      (e, err) => console.error("Save provider error:", err),
-    );
   }
 
   function handleConfirmDelete() {
@@ -335,7 +273,7 @@ export const ProvidersSection = ({
       () => {
         if (selectedName === deleteTarget) {
           setSelectedName(null);
-          resetForm();
+          closeFlows();
         }
         setDeleteTarget(null);
         refreshProviders && refreshProviders();
@@ -374,29 +312,36 @@ export const ProvidersSection = ({
         setIsAddingMcp(false);
         refreshProviders && refreshProviders();
         setSelectedName(providerName);
-        setProviderTab("mcp");
       })
       .catch((err) => console.error("Save MCP provider error:", err));
   }
 
-  // Handle MCP provider editing via CustomMcpServerForm
+  // Handle MCP provider editing via CustomMcpServerForm (Edit connection…)
   function handleMcpEditSave(...args) {
     if (!dashApi || !appId) return;
-    confirmRename(selectedName, args[0], () => saveMcpEdit(...args));
+    confirmRename(selectedName, args[0], () =>
+      saveMcpEdit(selectedName, ...args),
+    );
   }
 
+  /**
+   * Save an MCP provider: under its new name first when it's renamed
+   * (taking its sign-in with it, renamedFrom), then the old name goes. Its
+   * server stops so the change takes effect, and starts again only if it
+   * was running: a stopped one picks the change up on its next use, and
+   * starting a sign-in provider with no sign-in yet would open one (QA
+   * 2026-10-24). `done(ok)` reports the save.
+   */
   function saveMcpEdit(
+    originalName,
     providerName,
     providerType,
     mcpCredentials,
     mcpConfig,
     allowedTools = null,
+    done = () => {},
   ) {
-    const originalName = selectedName;
     const renamed = !!originalName && originalName !== providerName;
-
-    // A rename saves the new name first, taking the provider's sign-in with
-    // it (renamedFrom), then deletes the old name.
     dashApi.saveProvider(
       appId,
       providerName,
@@ -413,6 +358,7 @@ export const ProvidersSection = ({
         // the old name (and its sign-in) if nothing was written.
         if (result?.error) {
           console.error("Save MCP provider error:", result.message);
+          done(false);
           return;
         }
         if (renamed) {
@@ -424,31 +370,20 @@ export const ProvidersSection = ({
           );
         }
         setSelectedName(providerName);
-        setProviderTab("mcp");
         setIsEditingMcp(false);
-        resetForm();
         refreshProviders && refreshProviders();
-
-        // Stop the MCP server so the edit takes effect without quitting the
-        // app, and start it again only if it was running: a stopped one
-        // picks up the new config on its next use, and starting a sign-in
-        // provider that has no sign-in yet would open one (QA 2026-10-24).
-        // Errors are logged but don't block the save UX.
+        done(true);
         const bounceName = originalName || providerName;
         const restart = () =>
           dashApi.mcpStartServer(
             providerName,
             mcpConfig,
             mcpCredentials,
-            (event, result) => {
-              if (result?.error) {
+            (e, r) => {
+              if (r?.error) {
                 console.warn(
                   `[ProvidersSection] mcpStartServer after save failed for ${providerName}:`,
-                  result.message,
-                );
-              } else {
-                console.log(
-                  `[ProvidersSection] ${providerName} restarted with new config`,
+                  r.message,
                 );
               }
             },
@@ -470,36 +405,106 @@ export const ProvidersSection = ({
           );
         dashApi.mcpGetServerStatus(
           bounceName,
-          (e, status) => stop(status?.status === "connected"),
+          (e, st) => stop(st?.status === "connected"),
           () => stop(false),
         );
       },
-      (e, err) => console.error("Save MCP provider error:", err),
+      (e, err) => {
+        console.error("Save MCP provider error:", err);
+        done(false);
+      },
     );
   }
 
-  // Handle saving just allowedTools for an existing MCP provider
-  function handleSaveAllowedTools(providerName, allowedTools) {
-    if (!dashApi || !appId) return;
-    const existingProvider = providers[providerName];
-    if (!existingProvider) return;
-
+  /**
+   * A WebSocket or API-key provider: saved under its new name first when
+   * renamed (renamedFrom), then the old name is deleted.
+   */
+  function saveOther(originalName, providerName, data, done = () => {}) {
+    const renamed = !!originalName && originalName !== providerName;
     dashApi.saveProvider(
       appId,
       providerName,
-      {
-        providerType: existingProvider.type,
-        credentials: existingProvider.credentials,
-        providerClass: "mcp",
-        mcpConfig: existingProvider.mcpConfig,
-        allowedTools,
-        isDefaultForType: !!existingProvider.isDefaultForType,
-      },
-      () => {
+      { ...data, renamedFrom: renamed ? originalName : null },
+      (event, result) => {
+        if (result?.error) {
+          console.error("Save provider error:", result.message);
+          done(false);
+          return;
+        }
+        if (renamed) {
+          dashApi.deleteProvider(
+            appId,
+            originalName,
+            () => {},
+            () => {},
+          );
+        }
+        setSelectedName(providerName);
+        setIsEditingWs(false);
         refreshProviders && refreshProviders();
+        done(true);
       },
-      (e, err) => console.error("Save allowed tools error:", err),
+      (e, err) => {
+        console.error("Save provider error:", err);
+        done(false);
+      },
     );
+  }
+
+  /**
+   * The detail's Save (DASH-298): its draft — name, type, credentials and
+   * tool limit — saved the way its kind saves. → Promise<boolean>.
+   */
+  function saveDraft(from, draft) {
+    const prov = providers[from];
+    if (!prov || !dashApi || !appId) return Promise.resolve(false);
+    const to = draft.name.trim() || from;
+    const cls = prov.providerClass || "credential";
+    return new Promise((resolve) => {
+      if (cls === "connector") {
+        handleSaveConnectorTools(from, draft.allowedTools).then(resolve);
+        return;
+      }
+      const save = () => {
+        if (cls === "mcp") {
+          saveMcpEdit(
+            from,
+            to,
+            prov.type,
+            draft.credentials,
+            prov.mcpConfig,
+            draft.allowedTools,
+            resolve,
+          );
+        } else if (cls === "websocket") {
+          saveOther(
+            from,
+            to,
+            {
+              providerType: prov.type || "websocket",
+              credentials: draft.credentials,
+              providerClass: "websocket",
+              wsConfig: prov.wsConfig,
+            },
+            resolve,
+          );
+        } else {
+          saveOther(
+            from,
+            to,
+            {
+              providerType: draft.type.trim(),
+              credentials: draft.credentials,
+              providerClass: "credential",
+              mcpConfig: null,
+            },
+            resolve,
+          );
+        }
+      };
+      confirmRename(from, to, save, () => resolve(false));
+    });
   }
 
   // Flip the app-wide "default for this type" flag on a provider.
@@ -546,48 +551,22 @@ export const ProvidersSection = ({
         setIsAddingWs(false);
         refreshProviders && refreshProviders();
         setSelectedName(providerName);
-        setProviderTab("websocket");
       },
       (e, err) => console.error("Save WebSocket provider error:", err),
     );
   }
 
-  // Handle WebSocket provider editing
-  function handleWsEditSave(...args) {
+  // Handle WebSocket provider editing (Edit connection…)
+  function handleWsEditSave(providerName, wsConfig, wsCredentials) {
     if (!dashApi || !appId) return;
-    confirmRename(selectedName, args[0], () => saveWsEdit(...args));
-  }
-
-  function saveWsEdit(providerName, wsConfig, wsCredentials) {
-    const originalName = selectedName;
-
-    // Delete old if name changed
-    if (originalName && originalName !== providerName) {
-      dashApi.deleteProvider(
-        appId,
-        originalName,
-        () => {},
-        () => {},
-      );
-    }
-
-    dashApi.saveProvider(
-      appId,
-      providerName,
-      {
+    const from = selectedName;
+    confirmRename(from, providerName, () =>
+      saveOther(from, providerName, {
         providerType: "websocket",
         credentials: wsCredentials,
         providerClass: "websocket",
         wsConfig,
-      },
-      () => {
-        setSelectedName(providerName);
-        setProviderTab("websocket");
-        setIsEditingWs(false);
-        resetForm();
-        refreshProviders && refreshProviders();
-      },
-      (e, err) => console.error("Save WebSocket provider error:", err),
+      }),
     );
   }
 
@@ -626,7 +605,6 @@ export const ProvidersSection = ({
           setCameFromClassChooser(false);
           refreshProviders && refreshProviders();
           setSelectedName(name);
-          setProviderTab("all");
         },
         (e, err) => {
           resolve();
@@ -696,7 +674,7 @@ export const ProvidersSection = ({
 
   function handleSaveConnectorTools(providerName, allowedTools) {
     const prov = providers[providerName];
-    if (!dashApi || !appId || !prov) return Promise.resolve();
+    if (!dashApi || !appId || !prov) return Promise.resolve(false);
     setConnectorError(null);
     const failed = (message) =>
       setConnectorError(
@@ -714,63 +692,37 @@ export const ProvidersSection = ({
           allowedTools,
         },
         (event, result) => {
-          resolve();
           if (result && result.error) {
             failed(result.message);
+            resolve(false);
             return;
           }
+          resolve(true);
           refreshProviders && refreshProviders();
         },
         (e, err) => {
-          resolve();
           failed(err && err.message);
+          resolve(false);
         },
       ),
     );
   }
-
-  // Respond to external create trigger from header (or from the
-  // cross-modal "Add new <type>" event dispatched by the Widget
-  // Builder, with optional initialProviderType/initialProviderClass
-  // for type pre-fill / catalog pre-select).
+  // "+ New provider" (no class: the chooser), or a deep link's class and
+  // type (the Widget Builder's "Add new <type>", a plan's Connect).
   function startCreate(providerClass, providerType) {
-    resetForm();
+    closeFlows();
     setSelectedName(null);
-    setIsShowingClassChooser(false);
-    // External create requests (deep-link or header button) do NOT
-    // come via the chooser, so any leftover "came from chooser" state
-    // from a prior session must be cleared before routing.
-    setCameFromClassChooser(false);
     if (providerClass === "mcp") {
-      // MCP class: open the catalog detail. Pre-select happens in
-      // McpCatalogDetail via the initialSelectedId prop passed below.
-      setIsCreating(false);
+      // Pre-select happens in McpCatalogDetail (initialSelectedId).
       setIsAddingMcp(true);
     } else if (providerClass === "websocket") {
-      // WebSocket class: open the WebSocket add form. Reachable via
-      // a future Widget Builder deep-link for ws-typed widgets.
-      setIsCreating(false);
-      setIsAddingMcp(false);
       setIsAddingWs(true);
     } else if (providerClass === "credential") {
-      // Credential class: open the credential create form and
-      // pre-fill the type field if provided.
-      setIsAddingMcp(false);
+      setCreateType(providerType || "");
       setIsCreating(true);
-      if (providerType) {
-        setFormType(providerType);
-      }
     } else {
-      // No class specified — Settings header "+ New Provider"
-      // button hits this branch. Show the chooser so the user
-      // picks Credential / MCP / WebSocket explicitly instead of
-      // landing on the credential form by default.
-      setIsAddingMcp(false);
-      setIsCreating(false);
-      setIsAddingWs(false);
-      // A deep link that named a type but not its kind (a plan's "Connect
-      // Home Assistant"): the type fills the credential form if that's
-      // what's chosen.
+      // A link that named a type but not its kind fills the new API key's
+      // type if that's what's chosen.
       chooserType.current = providerType || null;
       setIsShowingClassChooser(true);
     }
@@ -782,7 +734,7 @@ export const ProvidersSection = ({
     // The header's New Provider always starts at the class chooser — the
     // class / type props belong to a deep link (applied below), not to it.
     if (createRequested && !prevCreateRequested.current) {
-      startCreate(null, null);
+      guard(() => startCreate(null, null));
     }
     prevCreateRequested.current = createRequested;
     if (createRequested && onCreateAcknowledged) {
@@ -801,19 +753,14 @@ export const ProvidersSection = ({
       startCreate(initialProviderClass, initialProviderType);
     } else if (initialProviderName && providers[initialProviderName]) {
       linkApplied.current = true;
-      if (initialEdit) {
-        handleStartEdit(initialProviderName, providers[initialProviderName]);
-      } else {
-        setSelectedName(initialProviderName);
-      }
+      setSelectedName(initialProviderName);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCreateRequested, initialProviderName, providers]);
 
   const groups = groupProviders(providers, {
-    cls: CLS_OF_TAB[providerTab] || "all",
     query: searchQuery,
-    needsSetupOnly,
+    show,
     statusOf: (name) => status.statusOf(name).key,
   });
   const visibleNames = groups.flatMap((g) => g.items.map((i) => i.name));
@@ -834,12 +781,7 @@ export const ProvidersSection = ({
       : !isFlowOpen
         ? visibleNames[0] || null
         : null;
-  const selectedProvider =
-    selectedName && providers[selectedName] ? providers[selectedName] : null;
   const shownProvider = shownName ? providers[shownName] : null;
-  const needsSetupCount = Object.keys(providers).filter(
-    (name) => status.statusOf(name).key === "needsSetup",
-  ).length;
 
   // A program that came with a loaded profile: the user's OK lets it run.
   // → an error to show, or null.
@@ -855,138 +797,73 @@ export const ProvidersSection = ({
     return null;
   };
 
-  const iconForClass = (cls) =>
-    cls === "mcp"
-      ? "server"
-      : cls === "websocket"
-        ? "plug"
-        : cls === "connector"
-          ? "link"
-          : "key";
+  // Another provider, or a flow: unsaved edits ask first.
+  const selectProvider = (name) =>
+    guard(() => {
+      closeFlows();
+      setSelectedName(name);
+    });
+  // "Edit connection…": the MCP / WebSocket form for what it runs or reaches.
+  const editConnection = (name) =>
+    guard(() => {
+      const p = providers[name];
+      closeFlows();
+      setSelectedName(name);
+      if (p && p.providerClass === "websocket") setIsEditingWs(true);
+      else setIsEditingMcp(true);
+    });
 
-  const selectProvider = (name) => {
-    setSelectedName(name);
-    setIsCreating(false);
-    setIsEditing(false);
-    setIsAddingMcp(false);
-    setIsAddingWs(false);
-    setIsEditingMcp(false);
-    setIsEditingWs(false);
-    setIsShowingClassChooser(false);
-    setCameFromClassChooser(false);
-    setIsAddingConnector(false);
-    resetForm();
-  };
-
-  // Reconnect (issues PRD): stop its server and start it again; the row
-  // then reads how it stands.
-  const [reconnecting, setReconnecting] = useState({});
-  const statusTokens = useStatusTokens();
-  const reconnect = async (name) => {
-    setReconnecting((r) => ({ ...r, [name]: true }));
-    await reconnectProvider(dashApi, name, providers[name]);
-    setReconnecting((r) => ({ ...r, [name]: false }));
-    status.refresh && status.refresh();
-  };
-  // Sign in where it has its own sign-in command (its detail runs it);
-  // otherwise (an OAuth server) Reconnect asks for the sign-in again.
-  const signsInHere = (name) => {
-    const p = providers[name];
-    const entry = p && catalog.find((e) => e.id === p.type);
-    return signsInWithCommand(p, (entry && entry.authCommand) || null);
-  };
-  const healthAction = (name, st, cls) => {
-    if (st.key !== "problem" || cls !== "mcp") return null;
-    const signIn = st.signIn && signsInHere(name);
-    return (
-      <Button
-        title={
-          signIn
-            ? "Sign in"
-            : reconnecting[name]
-              ? "Reconnecting…"
-              : "Reconnect"
-        }
-        size="sm"
-        ariaLabel={`${signIn ? "Sign in to" : "Reconnect"} ${name}`}
-        disabled={!!reconnecting[name]}
-        onClick={() => (signIn ? selectProvider(name) : reconnect(name))}
-      />
-    );
-  };
+  const toneClass = (tone) =>
+    tone === "warning"
+      ? `${statusTokens.warning.text} font-semibold`
+      : tone === "error"
+        ? statusTokens.error.text
+        : tone === "success"
+          ? statusTokens.success.text
+          : muted;
 
   const listContent = (
     <>
       {groups.map((g) => (
-        <div key={g.cls} className="flex flex-col gap-0.5">
-          <ListGroupLabel text={g.label} testId="provider-group" />
+        <div
+          key={g.cls}
+          className="flex flex-col gap-px mb-2"
+          data-testid="provider-group-items"
+        >
+          <div
+            className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
+          >
+            <span data-testid="provider-group" className="flex-1 truncate">
+              {g.label}
+            </span>
+            <span className="font-medium tracking-normal">
+              {g.items.length}
+            </span>
+          </div>
           {g.items.map(({ name, provider, cls }) => {
-            const active = !isFlowOpen && name === shownName;
             const st = status.statusOf(name);
-            const dot = statusDotOf(st.key, statusTokens);
-            const used = providerUsedByShort(status.usageOf(name));
-            const action = healthAction(name, st, cls);
+            const short = providerShort(st);
+            const label =
+              cls === "connector" ? connectorLabel(name, provider) : name;
             return (
-              <div key={name} className="flex flex-row items-center gap-2">
-                <button
-                  type="button"
-                  aria-current={active ? "true" : undefined}
-                  onClick={() => selectProvider(name)}
-                  className={`flex-1 min-w-0 text-left rounded-lg px-2 py-2 border flex flex-row items-center gap-3 ${
-                    active
-                      ? `${selectedBg} ${selectedBorder}`
-                      : "border-transparent"
-                  }`}
-                >
-                  <FontAwesomeIcon
-                    icon={iconForClass(cls)}
-                    className={`flex-shrink-0 ${muted}`}
-                  />
-                  <span className="flex-1 min-w-0 flex flex-col">
-                    <span
-                      data-name
-                      className={`text-sm font-medium truncate ${strong}`}
-                    >
-                      {cls === "connector"
-                        ? connectorLabel(name, provider)
-                        : name}
-                    </span>
-                    {cls === "connector" ? (
-                      <span className="flex flex-row items-center gap-2 min-w-0">
-                        <StatusBadge state="info" label="Claude connector" />
-                        {used ? (
-                          <span className={`text-xs truncate ${muted}`}>
-                            {used}
-                          </span>
-                        ) : null}
-                      </span>
-                    ) : (
-                      <span className={`text-xs truncate ${muted}`}>
-                        {provider.type || cls}
-                        {used ? ` · ${used}` : ""}
-                      </span>
-                    )}
-                    {st.key === "problem" && st.detail ? (
-                      <span
-                        data-testid="provider-health-detail"
-                        className={`text-xs truncate ${statusTokens.error.text}`}
-                        title={st.detail}
-                      >
-                        {st.detail}
-                      </span>
-                    ) : null}
-                  </span>
+              <ListRow
+                key={name}
+                size="sm"
+                icon={<ProviderIcon name={label} />}
+                title={<span data-name>{label}</span>}
+                ariaLabel={`${label}: ${st.label}`}
+                selected={!isFlowOpen && name === shownName}
+                onClick={() => selectProvider(name)}
+                control={
                   <span
-                    className={`flex flex-row items-center gap-1.5 text-xs flex-shrink-0 ${muted}`}
+                    className={`text-xs whitespace-nowrap pr-2 ${toneClass(short.tone)}`}
+                    title={st.detail || st.label}
+                    data-testid="provider-row-status"
                   >
-                    <span
-                      className={`inline-block h-2 w-2 rounded-full ${dot}`}
-                    />
-                    {st.label}
+                    {short.text}
                   </span>
-                </button>
-                {action}
-              </div>
+                }
+              />
             );
           })}
         </div>
@@ -1003,12 +880,7 @@ export const ProvidersSection = ({
   // class chooser. Only attached to the detail's onBack prop when
   // the user reached it via the chooser (cameFromClassChooser).
   const goBackToClassChooser = () => {
-    resetForm();
-    setIsAddingWs(false);
-    setIsAddingMcp(false);
-    setIsCreating(false);
-    setIsAddingConnector(false);
-    setCameFromClassChooser(false);
+    closeFlows();
     setIsShowingClassChooser(true);
   };
 
@@ -1029,8 +901,9 @@ export const ProvidersSection = ({
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
       />
     );
-  } else if (isEditingWs && selectedName && selectedProvider) {
-    const wc = selectedProvider.wsConfig || {};
+  } else if (isEditingWs && selectedName && providers[selectedName]) {
+    const p = providers[selectedName];
+    const wc = p.wsConfig || {};
     const editHeaderRows = wc.headers
       ? Object.entries(wc.headers).map(([key, value], i) => ({
           id: `ws_edit_${i}`,
@@ -1046,7 +919,7 @@ export const ProvidersSection = ({
         initialUrl={wc.url || ""}
         initialHeaderRows={editHeaderRows}
         initialSubprotocols={wc.subprotocols || []}
-        initialCredentials={selectedProvider.credentials || {}}
+        initialCredentials={p.credentials || {}}
         onSave={handleWsEditSave}
         onCancel={() => setIsEditingWs(false)}
       />
@@ -1067,8 +940,8 @@ export const ProvidersSection = ({
           } else if (cls === "websocket") {
             setIsAddingWs(true);
           } else {
+            setCreateType(chooserType.current || "");
             setIsCreating(true);
-            if (chooserType.current) setFormType(chooserType.current);
           }
         }}
       />
@@ -1120,33 +993,27 @@ export const ProvidersSection = ({
     );
   } else if (isCreating) {
     detailContent = (
-      <ProviderDetail
-        isCreating={true}
-        formName={formName}
-        setFormName={setFormName}
-        formType={formType}
-        setFormType={setFormType}
-        formCredentials={formCredentials}
-        setFormCredentials={setFormCredentials}
-        onCreate={handleSave}
-        onCancelEdit={() => {
-          resetForm();
-          setIsCreating(false);
+      <NewApiKeyProvider
+        initialType={createType}
+        onCreate={handleCreate}
+        onCancel={() => {
+          setDirty(false);
+          closeFlows();
         }}
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
+        onDirtyChange={setDirty}
       />
     );
-  } else if (isEditingMcp && selectedName && selectedProvider) {
-    const mc = selectedProvider.mcpConfig || {};
-    const editCatalogEntry = catalog.find(
-      (entry) => entry.id === selectedProvider.type,
-    );
+  } else if (isEditingMcp && selectedName && providers[selectedName]) {
+    const p = providers[selectedName];
+    const mc = p.mcpConfig || {};
+    const editCatalogEntry = catalog.find((entry) => entry.id === p.type);
     detailContent = (
       <CustomMcpServerForm
         key={selectedName}
         isEditMode={true}
         initialName={selectedName}
-        initialProviderType={selectedProvider.type || "custom"}
+        initialProviderType={p.type || "custom"}
         initialCredentialSchema={editCatalogEntry?.credentialSchema || {}}
         initialTransport={mc.transport || "stdio"}
         initialCommand={mc.command || ""}
@@ -1154,49 +1021,28 @@ export const ProvidersSection = ({
         initialEnvMappingRows={envMappingToRows(mc.envMapping, nextRowId)}
         initialUrl={mc.url || ""}
         initialHeaderRows={headerTemplateToRows(mc.headerTemplate, nextRowId)}
-        initialCredentials={selectedProvider.credentials || {}}
-        initialAllowedTools={selectedProvider.allowedTools || null}
+        initialCredentials={p.credentials || {}}
+        initialAllowedTools={p.allowedTools || null}
         initialAuthCommand={editCatalogEntry?.authCommand || null}
         initialMcpConfig={mc}
-        initialSignedIn={!!selectedProvider.signedIn}
+        initialSignedIn={!!p.signedIn}
         onSave={handleMcpEditSave}
         onBack={() => setIsEditingMcp(false)}
       />
     );
-  } else if (shownName && shownProvider?.providerClass === "connector") {
-    const server = shownProvider.mcpConfig && shownProvider.mcpConfig.server;
-    const listed =
-      (claude.result &&
-        (claude.result.connectors || []).find((c) => c.server === server)) ||
-      null;
-    detailContent = (
-      <ClaudeConnectorDetail
-        key={`${shownName}:${listed ? listed.tools.length : 0}`}
-        providerName={shownName}
-        provider={shownProvider}
-        connector={listed}
-        status={claude.statusOf(server)}
-        error={connectorError}
-        onSave={(allowed) => handleSaveConnectorTools(shownName, allowed)}
-        onDelete={(name) => setDeleteTarget(name)}
-        claude={claude}
-        signInIssue={
-          (openIssues || []).find(
-            (i) =>
-              i &&
-              i.cause === "sign-in" &&
-              ((i.related && i.related.provider === shownName) ||
-                (i.call && i.call.provider === shownName)),
-          ) || null
-        }
-        onRebind={(next) => handleRebindConnector(shownName, next)}
-      />
-    );
   } else if (shownName && shownProvider) {
-    // Look up authCommand from the catalog for this provider type
     const catalogEntry = catalog.find(
       (entry) => entry.id === shownProvider.type,
     );
+    const isConnector = shownProvider.providerClass === "connector";
+    const server = isConnector
+      ? shownProvider.mcpConfig && shownProvider.mcpConfig.server
+      : null;
+    const listed = isConnector
+      ? (claude.result &&
+          (claude.result.connectors || []).find((c) => c.server === server)) ||
+        null
+      : null;
     detailContent = (
       <ProviderDetail
         key={shownName}
@@ -1205,30 +1051,45 @@ export const ProvidersSection = ({
         status={status.statusOf(shownName)}
         usage={status.usageOf(shownName)}
         workspaces={workspaces}
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotInBotsView={onOpenBotInBotsView}
-        onChooseWhereToUse={openChooseWhereToUse}
-        onApproveRun={approveRun}
-        isEditing={isEditing}
-        formName={formName}
-        setFormName={setFormName}
-        formType={formType}
-        setFormType={setFormType}
-        formCredentials={formCredentials}
-        setFormCredentials={setFormCredentials}
-        onSaveEdit={handleSaveEdit}
-        onCancelEdit={resetForm}
-        onStartEdit={handleStartEdit}
-        onDelete={(name) => setDeleteTarget(name)}
-        onSaveAllowedTools={handleSaveAllowedTools}
-        onToggleDefaultForType={handleToggleDefaultForType}
         catalogAuthCommand={catalogEntry?.authCommand || null}
         catalogCredentialSchema={catalogEntry?.credentialSchema || {}}
+        onSave={(draft) => saveDraft(shownName, draft)}
+        onDelete={(name) => setDeleteTarget(name)}
+        onEditConnection={editConnection}
+        onToggleDefaultForType={handleToggleDefaultForType}
+        onApproveRun={approveRun}
+        onChooseWhereToUse={openChooseWhereToUse}
+        onOpenWorkspace={onOpenWorkspace}
+        onOpenBotInBotsView={onOpenBotInBotsView}
+        onDirtyChange={(d) => {
+          setDirty(d);
+          // Edits pin it (DASH-298 review): search or the filter then
+          // can't swap it for another provider and drop them.
+          if (d && selectedName !== shownName) setSelectedName(shownName);
+        }}
+        controlRef={detailControl}
+        connector={listed}
+        claude={isConnector ? claude : null}
+        signInIssue={
+          isConnector
+            ? (openIssues || []).find(
+                (i) =>
+                  i &&
+                  i.cause === "sign-in" &&
+                  ((i.related && i.related.provider === shownName) ||
+                    (i.call && i.call.provider === shownName)),
+              ) || null
+            : null
+        }
+        onRebind={
+          isConnector ? (next) => handleRebindConnector(shownName, next) : null
+        }
+        error={isConnector ? connectorError : null}
       />
     );
   } else if (!isFlowOpen) {
     detailContent = (
-      <span className={`p-5 text-sm ${muted}`}>
+      <span className={`p-7 text-sm ${muted}`}>
         No providers match these filters.
       </span>
     );
@@ -1240,11 +1101,21 @@ export const ProvidersSection = ({
 
   return (
     <ManageLayout
+      layout="columns"
       testId="providers-page"
+      heading="Providers"
+      headingAction={
+        <Button
+          title="+ New provider"
+          size="sm"
+          onClick={() => guard(() => startCreate(null, null))}
+        />
+      }
       listLabel="Providers"
+      detailLabel="Provider"
       detailTestId="provider-detail"
-      // The create / edit forms scroll inside themselves (with their own
-      // footers), so this pane only clips.
+      // The detail and the create / edit forms scroll inside themselves
+      // (with their own footers), so this pane only clips.
       detailFlush
       empty={
         isEmpty ? (
@@ -1264,34 +1135,19 @@ export const ProvidersSection = ({
       }
       toolbar={
         <>
-          <div className="w-72">
-            <SearchInput
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Search providers…"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search providers"
+          />
           <SegmentedControl
-            ariaLabel="Class"
-            options={CLASS_CHIPS}
-            value={providerTab}
-            onChange={setProviderTab}
+            ariaLabel="Show"
+            options={SHOW}
+            value={show}
+            onChange={setShow}
+            size="xs"
+            block
           />
-          <Checkbox
-            label="Needs setup only"
-            checked={needsSetupOnly}
-            onChange={setNeedsSetupOnly}
-          />
-          <span className="flex-1" />
-          {needsSetupCount ? (
-            <StatusBadge
-              state="warning"
-              compact
-              label={`${plural(needsSetupCount, "provider")} need${
-                needsSetupCount === 1 ? "s" : ""
-              } setup`}
-            />
-          ) : null}
         </>
       }
       list={listContent}
@@ -1318,7 +1174,10 @@ export const ProvidersSection = ({
       {renameConfirm ? (
         <ConfirmationModal
           isOpen
-          setIsOpen={() => setRenameConfirm(null)}
+          setIsOpen={() => {
+            renameConfirm.cancel();
+            setRenameConfirm(null);
+          }}
           title={`Rename ${renameConfirm.from}?`}
           message={renameConfirm.message}
           confirmLabel="Rename"
@@ -1328,7 +1187,22 @@ export const ProvidersSection = ({
             setRenameConfirm(null);
             save();
           }}
-          onCancel={() => setRenameConfirm(null)}
+          onCancel={() => {
+            renameConfirm.cancel();
+            setRenameConfirm(null);
+          }}
+        />
+      ) : null}
+      {pendingLeave ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setPendingLeave(null)}
+          title="Discard unsaved changes?"
+          message="Your changes to this provider haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={discardAndLeave}
+          onCancel={() => setPendingLeave(null)}
         />
       ) : null}
       <ProviderUseDialog

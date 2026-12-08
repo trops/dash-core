@@ -560,6 +560,77 @@ export const ConnectorWhy = ({
 };
 
 /**
+ * A Claude connector's tools, each ticked when bots may use it (its read-only
+ * or write badge beside it), with Read-only only and Select all. Shared by
+ * adding one and the Providers detail's "Tools it may use" (DASH-298).
+ *
+ * @param {object[]} tools  the connector's tools
+ * @param {Set<string>} picked
+ * @param {(next: Set<string>) => void} onChange
+ */
+export const ConnectorToolList = ({ tools = [], picked, onChange }) => {
+  const { muted, strong, hairline } = useConfigTokens();
+  const toggle = (name, on) => {
+    const next = new Set(picked);
+    if (on) next.add(name);
+    else next.delete(name);
+    onChange(next);
+  };
+  return (
+    <section className="flex flex-col gap-2" data-testid="connector-tools">
+      <div className="flex flex-row items-center gap-2">
+        <span className={`flex-1 text-sm font-semibold ${strong}`}>
+          Tools bots may use
+        </span>
+        <span className={`text-xs ${muted}`}>
+          {picked.size} of {tools.length} on
+        </span>
+        <Button
+          title="Read-only only"
+          size="sm"
+          onClick={() =>
+            onChange(
+              new Set(tools.filter((t) => t.readOnly).map((t) => t.name)),
+            )
+          }
+        />
+        <Button
+          title="Select all"
+          size="sm"
+          onClick={() => onChange(new Set(tools.map((t) => t.name)))}
+        />
+      </div>
+      <p className={`text-sm ${muted}`}>
+        Each bot picks from these. Tools that change things still ask you first,
+        unless the bot is set to run without asking.
+      </p>
+      <div role="list" className="flex flex-col">
+        {tools.map((t) => {
+          const kind = toolKind(t);
+          return (
+            <div
+              role="listitem"
+              key={t.name}
+              className={`flex flex-row items-center gap-3 py-2 border-t ${hairline}`}
+            >
+              <Checkbox
+                label={t.name}
+                checked={picked.has(t.name)}
+                onChange={(on) => toggle(t.name, on)}
+              />
+              <span className={`flex-1 min-w-0 text-xs truncate ${muted}`}>
+                {t.description}
+              </span>
+              <StatusBadge state={kind.state} label={kind.label} />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+/**
  * ClaudeConnectorDetail — a Claude connector provider: its status in the
  * Claude account and which of its tools bots may use (the provider's
  * limit; each bot picks within it).
@@ -604,14 +675,6 @@ export const ClaudeConnectorDetail = ({
   const changed =
     picked.size !== saved.length || saved.some((n) => !picked.has(n));
   const badge = connectorBadge(status);
-
-  const toggle = (name, on) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(name);
-      else next.delete(name);
-      return next;
-    });
 
   const save = async () => {
     setSaving(true);
@@ -672,58 +735,11 @@ export const ClaudeConnectorDetail = ({
           />
         ) : null}
         {tools.length ? (
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-row items-center gap-2">
-              <span className={`flex-1 text-sm font-semibold ${strong}`}>
-                Tools bots may use
-              </span>
-              <span className={`text-xs ${muted}`}>
-                {picked.size} of {tools.length} on
-              </span>
-              <Button
-                title="Read-only only"
-                size="sm"
-                onClick={() =>
-                  setPicked(
-                    new Set(tools.filter((t) => t.readOnly).map((t) => t.name)),
-                  )
-                }
-              />
-              <Button
-                title="Select all"
-                size="sm"
-                onClick={() => setPicked(new Set(tools.map((t) => t.name)))}
-              />
-            </div>
-            <p className={`text-sm ${muted}`}>
-              Each bot picks from these. Tools that change things still ask you
-              first, unless the bot is set to run without asking.
-            </p>
-            <div role="list" className="flex flex-col">
-              {tools.map((t) => {
-                const kind = toolKind(t);
-                return (
-                  <div
-                    role="listitem"
-                    key={t.name}
-                    className={`flex flex-row items-center gap-3 py-2 border-t ${hairline}`}
-                  >
-                    <Checkbox
-                      label={t.name}
-                      checked={picked.has(t.name)}
-                      onChange={(on) => toggle(t.name, on)}
-                    />
-                    <span
-                      className={`flex-1 min-w-0 text-xs truncate ${muted}`}
-                    >
-                      {t.description}
-                    </span>
-                    <StatusBadge state={kind.state} label={kind.label} />
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          <ConnectorToolList
+            tools={tools}
+            picked={picked}
+            onChange={setPicked}
+          />
         ) : (
           <span className={`text-sm ${muted}`}>
             {status === "connected" || !status

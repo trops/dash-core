@@ -1,1071 +1,525 @@
-import React, { useState, useContext, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertBanner,
-  Button,
-  Button3,
+  Button2,
+  ButtonIcon3,
+  ChatAvatar,
   InputText,
   SectionLabel,
-  SubHeading3,
-  Tag,
-  FontAwesomeIcon,
-  useStatusTokens,
+  StatusBadge,
 } from "@trops/dash-react";
-import { AppContext } from "../../../Context/App/AppContext";
-import { connectionErrorText } from "../../../utils/connectionErrorText";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
-import {
-  deriveFormFields,
-  formatFieldName,
-  isLikelySecret,
-  isBuiltinMcpConfig,
-} from "../../../utils/mcpUtils";
+import { avatarFamily, initialsOf } from "../../AppPages/botSummary";
+import { signsInWithCommand } from "../../Issues/issueActions";
+import { SettingsSaveBar } from "../SettingsSaveBar";
 import { ToolSelector } from "./ToolSelector";
 import {
-  reconnectProvider,
-  signsInWithCommand,
-} from "../../Issues/issueActions";
-import { withoutProvidersPageTip } from "../../Issues/issueText";
+  ConnectorToolList,
+  ConnectorWhy,
+  connectorLabel,
+} from "./ClaudeConnectorDetail";
+import {
+  FinishSetupSection,
+  HowItConnectsSection,
+  SignInSection,
+  ToolsSection,
+  UsedBySection,
+} from "./ProviderSections";
+import {
+  KIND_LABEL,
+  badgeState,
+  classOfProvider,
+  connectionRows,
+  draftOf,
+  isDirty,
+  signInFields,
+  toolsText,
+  waitingText,
+} from "./providerDraft";
+import { useProviderActions } from "./useProviderActions";
 
+const SAVE_NOTE =
+  "Edit any field in place. Save applies it: a running provider restarts with it.";
+
+/** A provider's mark: its initials on a filled circle (the mockup's). */
+export const ProviderIcon = ({ name, large = false }) => (
+  <ChatAvatar
+    color={avatarFamily({ name })}
+    className={
+      large ? "h-10 w-10 rounded-full text-sm" : "h-6 w-6 rounded-full text-xs"
+    }
+  >
+    {initialsOf(name)}
+  </ChatAvatar>
+);
+
+/**
+ * ProviderDetail — one provider on Settings › Providers (DASH-298, the
+ * mockup): a header (its icon, kind, name, status, Test connection and its
+ * icon buttons)
+ * over flat sections, every field edited in place and saved by the page's
+ * one Save / Discard:
+ *
+ *   Finish setting it up  only while something's missing or it couldn't
+ *                         start: what waits on it, the missing fields with
+ *                         Connect, Allow, Sign in / Reconnect
+ *   Sign-in               its credentials, secrets masked (Show / Hide);
+ *                         Authorize when it has a sign-in command
+ *   Tools it may use      the limit in words; Change… picks them
+ *   Used by               dashboards and bots, each with Open
+ *   How it connects       command, transport, env vars, endpoint, headers,
+ *                         subprotocols — read-only
+ *
+ * The name is renamed in place (click it). Beside Test connection, two icon
+ * buttons: Edit connection (the MCP / WebSocket form, for what it runs or
+ * reaches) and Delete provider (its confirm).
+ *
+ * @param {(draft) => Promise<boolean>} onSave  saves { name, type,
+ *   credentials, allowedTools }; true when it's saved
+ * @param {(dirty: boolean) => void} onDirtyChange
+ * @param {{ current }} controlRef  gets { save(), discard() } for the page
+ */
 export const ProviderDetail = ({
-  providerName = null,
-  provider = null,
-  isEditing = false,
-  isCreating = false,
-  formName = "",
-  setFormName,
-  formType = "",
-  setFormType,
-  formCredentials = {},
-  setFormCredentials,
-  onSaveEdit,
-  onCancelEdit,
-  onStartEdit,
-  onCreate,
-  onDelete,
-  onSaveAllowedTools,
-  onToggleDefaultForType,
-  catalogAuthCommand = null,
-  catalogCredentialSchema = {},
-  onBack = null,
-  // Providers page (app-navigation NAV-007): status, who uses it, and
-  // where Open goes.
+  providerName,
+  provider,
   status = null,
   usage = null,
   workspaces = [],
+  catalogAuthCommand = null,
+  catalogCredentialSchema = {},
+  onSave,
+  onDelete,
+  onEditConnection = null,
+  onApproveRun = null,
   onOpenWorkspace = null,
   onOpenBotInBotsView = null,
-  // NAV-015: opens "Use <provider> for…" (tick the widgets and bots).
-  onChooseWhereToUse = null,
-  // A program from a loaded profile: the user's OK lets it run (dash-profiles).
-  onApproveRun = null,
+  onDirtyChange = null,
+  controlRef = null,
+  // A Claude connector: its tools in the account, and why it can't be used.
+  connector = null,
+  claude = null,
+  signInIssue = null,
+  onRebind = null,
+  error = null,
 }) => {
-  const { muted, strong, hairline } = useConfigTokens();
-  const statusTokens = useStatusTokens();
-  const appContext = useContext(AppContext);
-  const dashApi = appContext?.dashApi;
-  const isMcp = provider?.providerClass === "mcp";
-  const isWs = provider?.providerClass === "websocket";
+  const { muted } = useConfigTokens();
+  const cls = classOfProvider(provider);
+  const isMcp = cls === "mcp";
+  const isWs = cls === "websocket";
+  const isConnector = cls === "connector";
+  const authCommand =
+    (provider && provider.mcpConfig && provider.mcpConfig.authCommand) ||
+    catalogAuthCommand ||
+    null;
+  const actions = useProviderActions({ providerName, provider, authCommand });
 
+  // What's saved, and the draft edited in place until Save (or Discard).
+  const saved = useMemo(
+    () => draftOf(providerName, provider),
+    [providerName, provider],
+  );
+  const savedKey = JSON.stringify(saved);
+  const [baseline, setBaseline] = useState(saved);
+  const [draft, setDraft] = useState(saved);
+  // Secrets the user typed into or asked to see. A saved secret is never put
+  // in a field (the DOM) until then: its field is empty, "Saved · type to
+  // replace", and the draft keeps the saved value (DASH-298 review).
+  const [touched, setTouched] = useState(() => new Set());
+  useEffect(() => {
+    setBaseline(saved);
+    setDraft(saved);
+    setTouched(new Set());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
+  const schema = catalogCredentialSchema || {};
+  const fields = signInFields(provider, schema);
+  const secretKeys = new Set(fields.filter((f) => f.secret).map((f) => f.key));
+  const [renaming, setRenaming] = useState(false);
+  const [choosingTools, setChoosingTools] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [approveError, setApproveError] = useState(null);
-  // Reconnect from its health banner (issues PRD): { busy, note }.
-  const [reconnectState, setReconnectState] = useState({
-    busy: false,
-    note: "",
-  });
-  // A held provider from a profile runs a program here, or reaches an address.
-  const runsProgram = !!(provider?.mcpConfig && provider.mcpConfig.command);
-  // MCP test connection state
-  const [isTesting, setIsTesting] = useState(false);
-  const [testResult, setTestResult] = useState(null);
-  const [selectedTools, setSelectedTools] = useState(null);
-
-  // MCP auth state
-  const [isAuthorizing, setIsAuthorizing] = useState(false);
-  const [authResult, setAuthResult] = useState(null);
-
-  // Resolve authCommand: provider.mcpConfig.authCommand > catalogAuthCommand prop
-  const resolvedAuthCommand =
-    provider?.mcpConfig?.authCommand || catalogAuthCommand || null;
-
-  // Derive credential fields for MCP providers in edit mode
-  const mcpFormFields = useMemo(() => {
-    if (!isMcp || !provider?.mcpConfig) return [];
-    return deriveFormFields(provider.mcpConfig, catalogCredentialSchema);
-  }, [isMcp, provider, catalogCredentialSchema]);
-
-  // Credential field keys for non-MCP providers
-  const credentialKeys = useMemo(() => {
-    if (isMcp || !provider?.credentials) return [];
-    return Object.keys(provider.credentials);
-  }, [isMcp, provider]);
-
-  // Dynamic credential fields for create mode
-  const [credentialFields, setCredentialFields] = useState(
-    isCreating ? [{ id: "default_apiKey", key: "apiKey", secret: true }] : [],
+  const dirty = isDirty(draft, baseline);
+  const dirtyRef = useRef(onDirtyChange);
+  dirtyRef.current = onDirtyChange;
+  useEffect(() => {
+    if (dirtyRef.current) dirtyRef.current(dirty);
+  }, [dirty]);
+  useEffect(
+    () => () => {
+      if (dirtyRef.current) dirtyRef.current(false);
+    },
+    [],
   );
-  const fieldIdRef = useRef(0);
 
-  const handleFieldKeyChange = (id, newKey) => {
-    setCredentialFields((prev) =>
-      prev.map((f) => {
-        if (f.id !== id) return f;
-        const oldKey = f.key;
-        if (oldKey && formCredentials[oldKey] !== undefined) {
-          setFormCredentials((creds) => {
-            const updated = { ...creds };
-            const val = updated[oldKey];
-            delete updated[oldKey];
-            if (newKey.trim()) updated[newKey] = val;
-            return updated;
-          });
-        }
-        return { ...f, key: newKey };
-      }),
-    );
+  const savedCreds = baseline.credentials || {};
+  const hasSaved = (key) =>
+    savedCreds[key] !== undefined &&
+    savedCreds[key] !== null &&
+    String(savedCreds[key]) !== "";
+  const setCredential = (key, value) => {
+    // A saved secret emptied again keeps what's saved ("type to replace").
+    const keep = value === "" && hasSaved(key) && secretKeys.has(key);
+    setTouched((t) => {
+      const next = new Set(t);
+      if (keep) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    setDraft((d) => ({
+      ...d,
+      credentials: { ...d.credentials, [key]: keep ? savedCreds[key] : value },
+    }));
   };
-
-  const handleFieldValueChange = (id, value) => {
-    const field = credentialFields.find((f) => f.id === id);
-    if (field?.key) {
-      setFormCredentials((prev) => ({ ...prev, [field.key]: value }));
-    }
-  };
-
-  const handleFieldSecretToggle = (id) => {
-    setCredentialFields((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, secret: !f.secret } : f)),
-    );
-  };
-
-  const handleAddField = () => {
-    fieldIdRef.current += 1;
-    setCredentialFields((prev) => [
-      ...prev,
-      { id: `field_${fieldIdRef.current}`, key: "", secret: false },
-    ]);
-  };
-
-  const handleRemoveField = (id) => {
-    const field = credentialFields.find((f) => f.id === id);
-    if (field?.key) {
-      setFormCredentials((prev) => {
-        const updated = { ...prev };
-        delete updated[field.key];
-        return updated;
-      });
-    }
-    setCredentialFields((prev) => prev.filter((f) => f.id !== id));
-  };
-
-  const handleCredentialChange = (key, value) => {
-    setFormCredentials((prev) => ({ ...prev, [key]: value }));
-  };
-
-  // Pre-select: intersect with existing allowedTools, or select all
-  const preselectTools = (tools) => {
-    const allToolNames = (tools || []).map((t) => t.name);
-    if (provider?.allowedTools) {
-      setSelectedTools(
-        allToolNames.filter((t) => provider.allowedTools.includes(t)),
-      );
-    } else {
-      setSelectedTools(allToolNames);
-    }
-  };
-
-  // Test Connection never stops a server your dashboards are using: if the
-  // provider is already connected, report it as is (saving a provider
-  // restarts it, so it runs with the saved credentials). Only a server the
-  // test itself started is stopped afterwards.
-  const handleTestConnection = () => {
-    if (!dashApi || !provider?.mcpConfig || !providerName) return;
-
-    setIsTesting(true);
-    setTestResult(null);
-
-    if (typeof dashApi.mcpGetServerStatus !== "function") {
-      startTestServer();
-      return;
-    }
-    dashApi.mcpGetServerStatus(
-      providerName,
-      (event, status) => {
-        if (status && status.status === "connected") {
-          const tools = status.tools || [];
-          setTestResult({
-            success: true,
-            tools,
-            message: `Connected and in use. Found ${tools.length} tools.`,
-          });
-          preselectTools(tools);
-          setIsTesting(false);
-          return;
-        }
-        startTestServer();
-      },
-      () => startTestServer(),
-    );
-  };
-
-  const startTestServer = () => {
-    dashApi.mcpStartServer(
-      providerName,
-      provider.mcpConfig,
-      provider.credentials,
-      (event, result) => {
-        if (result.error) {
-          setTestResult({ success: false, message: result.message });
-          setIsTesting(false);
-          return;
-        }
-
-        setTestResult({
-          success: true,
-          tools: result.tools || [],
-          message: `Connected! Found ${(result.tools || []).length} tools.`,
-        });
-
-        preselectTools(result.tools);
-
-        // Only the test was using it — stop it again.
-        dashApi.mcpStopServer(
-          providerName,
-          () => {},
-          () => {},
-        );
-        setIsTesting(false);
-      },
-      (event, err) => {
-        setTestResult({
-          success: false,
-          message: err?.message || "Connection failed",
-        });
-        setIsTesting(false);
-      },
-    );
-  };
-
-  const handleAuthorize = () => {
-    if (!dashApi || !provider?.mcpConfig || !resolvedAuthCommand) return;
-
-    setIsAuthorizing(true);
-    setAuthResult(null);
-
-    dashApi.mcpRunAuth(
-      provider.mcpConfig,
-      provider.credentials,
-      resolvedAuthCommand,
-      (event, result) => {
-        if (result.error) {
-          setAuthResult({ success: false, message: result.message });
-        } else {
-          setAuthResult({ success: true, message: "Authorized!" });
-          // Signed in here: a provider from a profile is set up now.
-          if (provider && provider.needsSetup) {
-            const pApi = window.mainApi && window.mainApi.providers;
-            const appId = appContext?.credentials?.appId;
-            if (pApi && pApi.markSetUp && appId) {
-              Promise.resolve(pApi.markSetUp(appId, providerName))
-                .then(
-                  () =>
-                    appContext.refreshProviders &&
-                    appContext.refreshProviders(),
-                )
-                .catch(() => {});
-            }
-          }
-        }
-        setIsAuthorizing(false);
-      },
-      (event, err) => {
-        setAuthResult({
-          success: false,
-          message: err?.message || "Authorization failed",
-        });
-        setIsAuthorizing(false);
-      },
-    );
-  };
-
-  // WebSocket test connection state
-  const [isWsTesting, setIsWsTesting] = useState(false);
-  const [wsTestResult, setWsTestResult] = useState(null);
-
-  const handleWsTestConnection = async () => {
-    const wsApi = dashApi?.api?.webSocket;
-    if (!wsApi || !provider?.wsConfig?.url || !providerName) return;
-
-    setIsWsTesting(true);
-    setWsTestResult(null);
-
-    // Its own connection: under the provider's name it would reuse, then
-    // close, the socket the provider's widgets are using.
-    const testName = `${providerName} (connection test)`;
-    const startTime = Date.now();
+  const reveal = (key) => setTouched((t) => new Set(t).add(key));
+  const save = async () => {
+    if (!onSave) return false;
+    setSaving(true);
     try {
-      const result = await wsApi.connect(testName, {
-        url: provider.wsConfig.url,
-        headers: provider.wsConfig.headers || null,
-        subprotocols: provider.wsConfig.subprotocols || null,
-        credentials: provider.credentials || null,
-      });
-
-      const latency = Date.now() - startTime;
-
-      if (result.error) {
-        setWsTestResult({
-          success: false,
-          message:
-            connectionErrorText(result.message, provider.wsConfig.url) ||
-            "Connection failed",
-        });
-      } else {
-        setWsTestResult({
-          success: true,
-          message: `Connected in ${latency}ms`,
-        });
+      const ok = await onSave(draft);
+      if (ok) {
+        setBaseline(draft);
+        setTouched(new Set());
+        setRenaming(false);
+        setChoosingTools(false);
       }
-      await wsApi.disconnect(testName).catch(() => {});
-    } catch (err) {
-      setWsTestResult({
-        success: false,
-        message:
-          connectionErrorText(err?.message, provider.wsConfig?.url) ||
-          "Connection failed",
-      });
+      return ok;
+    } finally {
+      setSaving(false);
     }
-    setIsWsTesting(false);
   };
+  const discard = () => {
+    setDraft(baseline);
+    setTouched(new Set());
+    setRenaming(false);
+    setChoosingTools(false);
+  };
+  if (controlRef) controlRef.current = { save, discard };
 
-  const isFormMode = isEditing || isCreating;
-
-  // ── MCP config info block (shared between read-only view and edit form) ──
-  const mcpConfigBlock = isMcp && provider?.mcpConfig && (
-    <div className="bg-white/5 border border-white/10 rounded-lg p-4 space-y-3">
-      <p className="text-xs font-semibold opacity-40 uppercase tracking-wider">
-        MCP Server Connection
-      </p>
-      <div className="space-y-2 text-sm">
-        <div className="flex gap-2">
-          <span className="opacity-50 w-24 shrink-0">Transport:</span>
-          <Tag
-            text={
-              isBuiltinMcpConfig(provider.mcpConfig)
-                ? "Built into Dash"
-                : provider.mcpConfig.transport === "streamable_http"
-                  ? "Streamable HTTP"
-                  : "stdio"
-            }
-          />
-        </div>
-        {isBuiltinMcpConfig(provider.mcpConfig) ? (
-          <div className="flex gap-2">
-            <span className="opacity-50 w-24 shrink-0">Runs:</span>
-            <span className="text-xs opacity-70">
-              Inside Dash — nothing to install
-            </span>
-          </div>
-        ) : provider.mcpConfig.transport === "streamable_http" ? (
-          <div className="flex gap-2">
-            <span className="opacity-50 w-24 shrink-0">Endpoint:</span>
-            <span className="text-xs opacity-70">Remote hosted server</span>
-          </div>
-        ) : (
-          <>
-            <div className="flex gap-2">
-              <span className="opacity-50 w-24 shrink-0">Command:</span>
-              <code className="text-xs bg-white/5 px-2 py-0.5 rounded">
-                {provider.mcpConfig.command}{" "}
-                {(provider.mcpConfig.args || []).join(" ")}
-              </code>
-            </div>
-            {provider.mcpConfig.envMapping &&
-              Object.keys(provider.mcpConfig.envMapping).length > 0 && (
-                <div className="flex gap-2">
-                  <span className="opacity-50 w-24 shrink-0">Env Vars:</span>
-                  <span className="text-xs opacity-70">
-                    {Object.keys(provider.mcpConfig.envMapping).join(", ")}
-                  </span>
-                </div>
-              )}
-          </>
-        )}
-      </div>
-    </div>
-  );
-
-  // ── Edit / Create form ──
-  if (isFormMode) {
-    return (
-      <div className="flex flex-col flex-1 min-h-0">
-        {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="flex items-center gap-2 text-sm opacity-60 hover:opacity-100 transition-opacity"
-            >
-              <FontAwesomeIcon icon="chevron-left" className="h-3 w-3" />
-              Back
-            </button>
-          )}
-          <SubHeading3
-            title={isCreating ? "New Provider" : "Edit Provider"}
-            padding={false}
-          />
-
-          {/* Provider name (always shown) */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-gray-400">
-              Provider Name
-            </label>
-            <InputText
-              value={formName}
-              onChange={(value) => setFormName(value)}
-              placeholder="Provider name"
-            />
-          </div>
-
-          {/* Provider type (credential providers & create mode only) */}
-          {(!isMcp || isCreating) && (
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium text-gray-400">
-                Provider Type
-              </label>
-              <InputText
-                value={formType}
-                onChange={(value) => setFormType(value)}
-                placeholder="Provider type (e.g. algolia, openai)"
-              />
-            </div>
-          )}
-
-          {/* Credential fields for create mode */}
-          {isCreating && (
-            <>
-              <div className="border-t border-white/10 pt-4">
-                <p className="text-xs font-semibold opacity-40 uppercase tracking-wider">
-                  Credentials
-                </p>
-              </div>
-
-              {credentialFields.map((field) => (
-                <div key={field.id} className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <InputText
-                        value={field.key}
-                        onChange={(value) =>
-                          handleFieldKeyChange(field.id, value)
-                        }
-                        placeholder="Field name (e.g. apiKey)"
-                      />
-                    </div>
-                    <button
-                      onClick={() => handleFieldSecretToggle(field.id)}
-                      className="p-2 rounded hover:bg-white/10 transition-colors opacity-50 hover:opacity-100"
-                      title={field.secret ? "Show as text" : "Mark as secret"}
-                    >
-                      <FontAwesomeIcon
-                        icon={field.secret ? "eye-slash" : "eye"}
-                        className="h-3.5 w-3.5"
-                      />
-                    </button>
-                    <button
-                      onClick={() => handleRemoveField(field.id)}
-                      className={`p-2 rounded transition-colors opacity-50 hover:opacity-100 ${statusTokens.error.icon} ${statusTokens.error.hoverBg}`}
-                      title="Remove field"
-                    >
-                      <FontAwesomeIcon icon="trash" className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {field.key.trim() && (
-                    <InputText
-                      type={field.secret ? "password" : "text"}
-                      value={formCredentials[field.key] || ""}
-                      onChange={(value) =>
-                        handleFieldValueChange(field.id, value)
-                      }
-                      placeholder={`Enter ${field.key}`}
-                    />
-                  )}
-                </div>
-              ))}
-
-              <button
-                onClick={handleAddField}
-                className="flex items-center gap-2 text-sm text-blue-400 hover:text-blue-300 transition-colors"
-              >
-                <FontAwesomeIcon icon="plus" className="h-3 w-3" />
-                Add Credential Field
-              </button>
-            </>
-          )}
-
-          {/* MCP provider edit: read-only config + editable credentials */}
-          {isEditing && isMcp && (
-            <>
-              {mcpConfigBlock}
-
-              {mcpFormFields.length > 0 && (
-                <>
-                  <div className="border-t border-white/10 pt-4">
-                    <p className="text-xs font-semibold opacity-40 uppercase tracking-wider">
-                      {provider.mcpConfig?.transport === "streamable_http"
-                        ? "Server Configuration"
-                        : "Authentication"}
-                    </p>
-                  </div>
-
-                  {mcpFormFields.map((field) => (
-                    <div key={field.key} className="flex flex-col gap-2">
-                      <label className="text-sm font-medium text-gray-400">
-                        {field.displayName}
-                      </label>
-                      {field.instructions && (
-                        <p className="text-sm opacity-50">
-                          {field.instructions}
-                        </p>
-                      )}
-                      <div className="flex gap-2">
-                        <div className="flex-1">
-                          <InputText
-                            type={field.secret ? "password" : "text"}
-                            value={formCredentials[field.key] || ""}
-                            onChange={(value) =>
-                              handleCredentialChange(field.key, value)
-                            }
-                            placeholder={
-                              field.type === "file"
-                                ? "Select a file..."
-                                : `Enter ${field.displayName.toLowerCase()}`
-                            }
-                          />
-                        </div>
-                        {field.type === "file" && (
-                          <button
-                            onClick={async () => {
-                              const filepath =
-                                await window.mainApi.dialog.chooseFile(true, [
-                                  "json",
-                                ]);
-                              if (filepath)
-                                handleCredentialChange(field.key, filepath);
-                            }}
-                            className="px-3 py-1.5 text-sm rounded bg-white/10 hover:bg-white/20 transition-colors"
-                          >
-                            Browse
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
-            </>
-          )}
-
-          {/* Credential provider edit: editable credential fields */}
-          {isEditing && !isMcp && credentialKeys.length > 0 && (
-            <>
-              <div className="border-t border-white/10 pt-4">
-                <p className="text-xs font-semibold opacity-40 uppercase tracking-wider">
-                  Credentials
-                </p>
-              </div>
-
-              {credentialKeys.map((key) => (
-                <div key={key} className="flex flex-col gap-2">
-                  <label className="text-sm font-medium text-gray-400">
-                    {formatFieldName(key)}
-                  </label>
-                  <InputText
-                    type={isLikelySecret(key) ? "password" : "text"}
-                    value={formCredentials[key] || ""}
-                    onChange={(value) => handleCredentialChange(key, value)}
-                    placeholder={`Enter ${formatFieldName(key).toLowerCase()}`}
-                  />
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex-shrink-0 flex flex-row justify-end gap-2 px-6 py-4 border-t border-white/10">
-          <Button title="Cancel" onClick={onCancelEdit} size="sm" />
-          <Button
-            title={isCreating ? "Create" : "Save"}
-            onClick={isCreating ? onCreate : onSaveEdit}
-            size="sm"
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // ── Read-only detail view ──
   if (!providerName || !provider) return null;
 
-  const classLabel = isWs
-    ? "WebSocket"
-    : isMcp
-      ? "MCP server"
-      : "API credentials";
-  const STATUS_DOT = {
-    needsSetup: statusTokens.warning.solidBg,
-    connected: statusTokens.success.solidBg,
-    ready: "bg-gray-500",
-    problem: statusTokens.error.solidBg,
-  };
-  const statusDot = (status && STATUS_DOT[status.key]) || STATUS_DOT.ready;
-  const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
-  const wsById = (id) =>
-    (workspaces || []).find((w) => String(w.id) === String(id)) || null;
-  const resultBox = (result) =>
-    result ? (
-      <div
-        className={`p-3 rounded-lg border text-sm ${
-          result.success
-            ? `${statusTokens.success.border} ${statusTokens.success.text}`
-            : `${statusTokens.error.border} ${statusTokens.error.text}`
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <FontAwesomeIcon
-            icon={result.success ? "circle-check" : "circle-exclamation"}
-          />
-          <span>{result.message}</span>
-        </div>
-      </div>
-    ) : null;
-  const row = (label, value) => (
-    <div className="flex gap-3 text-sm">
-      <span className={`w-24 shrink-0 ${muted}`}>{label}</span>
-      {value}
-    </div>
+  // A saved secret not typed into or shown yet: an empty field.
+  const masked = new Set(
+    fields
+      .filter((f) => f.secret && hasSaved(f.key) && !touched.has(f.key))
+      .map((f) => f.key),
   );
+  const needsSetup = !!status && status.key === "needsSetup";
+  const problem = !!status && status.key === "problem";
+  // The fields its status says are missing go in Finish setting it up.
+  const missingNames = new Set((status && status.missing) || []);
+  const missingFields = needsSetup
+    ? fields.filter((f) => missingNames.has(f.displayName))
+    : [];
+  // A connector the account calls connected, but a bot's call to it was
+  // refused: why, and Reconnect (DASH-298 review).
+  const connectorRefused = isConnector && !!signInIssue;
+  const restFields = fields.filter((f) => !missingFields.includes(f));
+  const name = isConnector
+    ? connectorLabel(providerName, provider)
+    : providerName;
+
+  // Connect: save what's typed, then test it with those values.
+  const connect = async () => {
+    const ok = await save();
+    if (ok && (isMcp || isWs)) actions.test(draft.credentials);
+  };
+  const signInHere =
+    isMcp &&
+    !!authCommand &&
+    ((problem && status.signIn && signsInWithCommand(provider, authCommand)) ||
+      (needsSetup && status.label === "Sign in on this Mac"));
+
+  // Tools: an MCP server's come from a test; a connector's from the account.
+  const knownTools = isConnector
+    ? (connector && connector.tools) || null
+    : actions.tools;
+  const toolNames = (knownTools || []).map((t) => t.name);
+  const picked = Array.isArray(draft.allowedTools)
+    ? draft.allowedTools
+    : toolNames;
+  const setPicked = (list) =>
+    setDraft((d) => ({
+      ...d,
+      // Every tool ticked is "all tools" (no limit), as before.
+      allowedTools:
+        list.length === toolNames.length &&
+        !Array.isArray(baseline.allowedTools)
+          ? null
+          : toolNames.filter((n) => list.includes(n)),
+    }));
+  const changeTools = () => {
+    if (choosingTools) return setChoosingTools(false);
+    if (isMcp && !actions.tools) actions.test(draft.credentials);
+    setChoosingTools(true);
+  };
+
+  // The header's secondary actions (John's rule: one or two are icon buttons
+  // with tooltips; a ··· only for three or more).
+  const openClaude = () =>
+    window.mainApi &&
+    window.mainApi.shell &&
+    window.mainApi.shell.openExternal("https://claude.ai/settings/connectors");
+  const headerIcons = [
+    onEditConnection && (isMcp || isWs)
+      ? {
+          label: "Edit connection",
+          icon: "plug",
+          onClick: () => onEditConnection(providerName),
+        }
+      : null,
+    isConnector && claude
+      ? {
+          label: "Reconnect on claude.ai",
+          icon: "arrow-up-right-from-square",
+          onClick: openClaude,
+        }
+      : null,
+    onDelete
+      ? {
+          label: isConnector ? "Remove from Dash" : "Delete provider",
+          icon: "trash",
+          danger: true,
+          onClick: () => onDelete(providerName),
+        }
+      : null,
+  ].filter(Boolean);
+  const result = actions.authResult || actions.testResult;
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-5 gap-5">
-      {/* Header: name, type · class, status; actions */}
-      <div className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1 min-w-0">
-          <h3 className={`text-lg font-semibold truncate ${strong}`}>
-            {providerName}
-          </h3>
-          <span className={`text-sm ${muted}`}>
-            {provider.type ? `${provider.type} · ` : ""}
-            {classLabel}
-            {provider.isDefaultForType ? " · default for its type" : ""}
-          </span>
-          {status ? (
-            <span className="flex flex-row flex-wrap items-center gap-1.5 text-sm">
-              <span
-                className={`inline-block h-2 w-2 rounded-full ${statusDot}`}
-              />
-              <span
-                className={
-                  status.key === "needsSetup"
-                    ? statusTokens.warning.icon
-                    : status.key === "problem"
-                      ? statusTokens.error.icon
-                      : ""
-                }
-              >
-                {status.label}
-              </span>
-              {status.missing && status.missing.length ? (
-                <span className={`text-xs ${muted}`}>
-                  {`Missing: ${status.missing.join(", ")}`}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex flex-row flex-wrap items-center gap-2">
-          {isMcp && resolvedAuthCommand && (
-            <Button3
-              title={isAuthorizing ? "Authorizing..." : "Authorize"}
-              onClick={handleAuthorize}
-              size="sm"
-            />
-          )}
-          {isMcp && (
-            <Button3
-              title={isTesting ? "Testing..." : "Test Connection"}
-              onClick={handleTestConnection}
-              size="sm"
-            />
-          )}
-          {isWs && (
-            <Button3
-              title={isWsTesting ? "Testing..." : "Test Connection"}
-              onClick={handleWsTestConnection}
-              size="sm"
-            />
-          )}
-          {isMcp && selectedTools && onSaveAllowedTools && (
-            <Button
-              title="Update Allowed Tools"
-              onClick={() => onSaveAllowedTools(providerName, selectedTools)}
-              size="sm"
-            />
-          )}
-          <Button3
-            title="Edit"
-            onClick={() => onStartEdit(providerName, provider)}
-            size="sm"
-          />
-          <Button3
-            title="Delete"
-            onClick={() => onDelete(providerName)}
-            size="sm"
-          />
-        </div>
-      </div>
-
-      {/* Its open issue (issues PRD): it couldn't start, or its sign-in
-          expired — the error, and Reconnect / Sign in. */}
-      {status && status.key === "problem" ? (
-        <AlertBanner
-          variant="error"
-          size="compact"
-          title={status.label}
-          message={status.detail || ""}
-        >
-          <span className="flex flex-col gap-2" data-testid="provider-health">
-            {status.issue && status.issue.hint ? (
-              <span>{status.issue.hint}</span>
-            ) : null}
-            {isMcp ? (
-              <span className="flex flex-row flex-wrap items-center gap-2">
-                {status.signIn &&
-                signsInWithCommand(provider, resolvedAuthCommand) ? (
-                  <Button
-                    title={isAuthorizing ? "Signing in…" : "Sign in"}
-                    size="sm"
-                    onClick={handleAuthorize}
-                  />
-                ) : (
-                  <Button
-                    title={reconnectState.busy ? "Reconnecting…" : "Reconnect"}
-                    size="sm"
-                    disabled={reconnectState.busy}
-                    onClick={async () => {
-                      setReconnectState({ busy: true, note: "" });
-                      const res = await reconnectProvider(
-                        dashApi,
-                        providerName,
-                        provider,
-                      );
-                      setReconnectState({
-                        busy: false,
-                        note: res.ok
-                          ? "It started again."
-                          : `It didn't start: ${withoutProvidersPageTip(
-                              res.message,
-                            )}`,
-                      });
-                    }}
-                  />
-                )}
-                {reconnectState.note ? (
-                  <span role="status">{reconnectState.note}</span>
-                ) : null}
-              </span>
-            ) : null}
-          </span>
-        </AlertBanner>
-      ) : null}
-
-      {/* From a loaded profile (dash-profiles): where it came from, and a
-          program it runs waits for the user's OK. */}
-      {status && status.runApproval ? (
+    <div
+      className="flex flex-col flex-1 min-h-0"
+      data-testid="provider-settings"
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2">
         <div
-          className={`flex flex-col gap-2 rounded-lg border p-3 text-sm ${hairline}`}
-          data-testid="provider-run-approval"
+          className="flex flex-row items-center gap-3 pb-4 min-w-0"
+          data-testid="provider-header"
         >
-          <span className={strong}>
-            {`"${providerName}" came with your profile${
-              provider.fromProfile ? ` "${provider.fromProfile}"` : ""
-            }. ${
-              runsProgram
-                ? "To connect, it runs this program on this Mac:"
-                : "It connects to this address — the key you add is sent there:"
-            }`}
-          </span>
-          <code
-            className={`block rounded-md border px-3 py-2 font-mono text-xs break-all ${hairline}`}
-          >
-            {runsProgram
-              ? [provider.mcpConfig.command, ...(provider.mcpConfig.args || [])]
-                  .filter(Boolean)
-                  .join(" ")
-              : (provider.mcpConfig && provider.mcpConfig.url) || ""}
-          </code>
-          <span className={muted}>
-            {`Only allow it if you know this profile — you made it, or someone you trust did. It won't ${
-              runsProgram ? "run" : "connect"
-            } until you do.`}
-          </span>
-          {onApproveRun ? (
-            <span className="flex flex-row flex-wrap items-center gap-3">
-              <Button
-                title="Allow"
-                size="sm"
-                onClick={async () =>
-                  setApproveError((await onApproveRun(providerName)) || null)
-                }
-              />
-              {approveError ? <span role="alert">{approveError}</span> : null}
-            </span>
+          <ProviderIcon name={name} large />
+          <div className="flex-1 min-w-0 flex flex-col">
+            <SectionLabel text={KIND_LABEL[cls]} />
+            {renaming ? (
+              <div
+                className="flex flex-row gap-2"
+                data-testid="provider-rename"
+              >
+                <InputText
+                  ariaLabel="Provider name"
+                  value={draft.name}
+                  autoFocus
+                  onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
+                />
+                {cls === "credential" ? (
+                  <InputText
+                    ariaLabel="Type"
+                    placeholder="Type (e.g. algolia)"
+                    value={draft.type}
+                    onChange={(v) => setDraft((d) => ({ ...d, type: v }))}
+                  />
+                ) : null}
+              </div>
+            ) : isConnector ? (
+              <h1 className="text-xl font-semibold truncate">{name}</h1>
+            ) : (
+              // Rename in place: the name becomes its field, saved with Save.
+              <button
+                type="button"
+                title="Click to rename"
+                aria-label={`Rename ${name}`}
+                onClick={() => setRenaming(true)}
+                className="text-left text-xl font-semibold truncate min-w-0"
+              >
+                {name}
+              </button>
+            )}
+          </div>
+          {status ? (
+            <StatusBadge state={badgeState(status.key)} label={status.label} />
           ) : null}
+          {isMcp || isWs ? (
+            <Button2
+              title={actions.testing ? "Testing…" : "Test connection"}
+              disabled={actions.testing}
+              // What's typed, saved or not (DASH-298 review).
+              onClick={() => actions.test(draft.credentials)}
+            />
+          ) : null}
+          {headerIcons.map((b) => (
+            <ButtonIcon3
+              key={b.label}
+              icon={b.icon}
+              variant="outline"
+              ariaLabel={b.label}
+              tooltip={b.label}
+              danger={!!b.danger}
+              onClick={b.onClick}
+            />
+          ))}
         </div>
-      ) : status && status.fromProfile ? (
-        <AlertBanner
-          variant="warning"
-          size="compact"
-          message={
-            status.label === "Sign in on this Mac"
-              ? `Came with your profile "${status.fromProfile}". Sign-ins stay on the Mac they were made on — sign in here with Authorize.`
-              : `Came with your profile "${status.fromProfile}" without its key — add it with Edit. Its other settings came along.`
+        {result ? (
+          <div className="pb-3" data-testid="provider-test-result">
+            <AlertBanner
+              variant={result.success ? "success" : "error"}
+              size="compact"
+              message={result.message}
+            />
+          </div>
+        ) : null}
+        {error ? (
+          <div className="pb-3">
+            <AlertBanner variant="error" size="compact" message={error} />
+          </div>
+        ) : null}
+
+        {needsSetup || problem || connectorRefused ? (
+          <FinishSetupSection
+            title={
+              connectorRefused && !needsSetup && !problem
+                ? "Bots couldn't sign in"
+                : null
+            }
+            providerName={providerName}
+            provider={provider}
+            status={status}
+            waiting={waitingText(usage)}
+            missingFields={missingFields}
+            values={draft.credentials}
+            masked={masked}
+            onReveal={reveal}
+            onChange={setCredential}
+            onConnect={connect}
+            connecting={saving || actions.testing}
+            approve={
+              status.runApproval && onApproveRun
+                ? {
+                    onApprove: async () =>
+                      setApproveError(
+                        (await onApproveRun(providerName)) || null,
+                      ),
+                    error: approveError,
+                  }
+                : null
+            }
+            signIn={
+              signInHere
+                ? {
+                    busy: actions.authorizing,
+                    onClick: () => actions.authorize(draft.credentials),
+                  }
+                : null
+            }
+            reconnect={
+              problem && isMcp && !signInHere
+                ? {
+                    busy: actions.reconnecting,
+                    note: actions.reconnectNote,
+                    onClick: actions.reconnect,
+                  }
+                : null
+            }
+            extra={
+              isConnector && claude && provider.mcpConfig ? (
+                <ConnectorWhy
+                  providerName={name}
+                  server={provider.mcpConfig.server}
+                  claude={claude}
+                  signInIssue={signInIssue}
+                  onRebind={onRebind}
+                />
+              ) : isWs &&
+                !(provider.wsConfig && provider.wsConfig.url) &&
+                onEditConnection ? (
+                <div>
+                  <Button2
+                    title="Add its address…"
+                    size="sm"
+                    onClick={() => onEditConnection(providerName)}
+                  />
+                </div>
+              ) : null
+            }
+          />
+        ) : null}
+
+        <SignInSection
+          fields={restFields}
+          values={draft.credentials}
+          masked={masked}
+          onReveal={reveal}
+          onChange={setCredential}
+          authorize={
+            isMcp && authCommand && !signInHere
+              ? {
+                  busy: actions.authorizing,
+                  onClick: () => actions.authorize(draft.credentials),
+                }
+              : null
+          }
+          empty={
+            isConnector
+              ? "Signs in with your Claude account. Bots can use it when they run on your Claude subscription; widgets and bots on an API key can't yet."
+              : missingFields.length
+                ? "Its key goes in Finish setting it up, above."
+                : authCommand ||
+                    (isMcp &&
+                      provider.mcpConfig.transport === "streamable_http")
+                  ? "It signs in through its own sign-in page."
+                  : "Nothing to sign in to."
           }
         />
-      ) : null}
 
-      {/* Default-for-type: any widget that needs this type and hasn't been
-          bound explicitly uses this provider. Single winner per type —
-          turning it on clears the flag on every sibling of the same type. */}
-      {provider.type && onToggleDefaultForType && (
-        <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={!!provider.isDefaultForType}
-            onChange={(e) =>
-              onToggleDefaultForType(providerName, provider, e.target.checked)
-            }
-            className="h-4 w-4"
-          />
-          <span>
-            Use as default for{" "}
-            <code
-              className={`text-xs px-1.5 py-0.5 rounded border ${hairline}`}
-            >
-              {provider.type}
-            </code>{" "}
-            widgets
-          </span>
-        </label>
-      )}
-
-      {/* Used by */}
-      {usage ? (
-        <div data-testid="provider-used-by" className="flex flex-col gap-2">
-          <div className="flex flex-row items-center justify-between gap-3">
-            <SectionLabel text="Used by" />
-            {onChooseWhereToUse && provider && provider.type ? (
-              <Button3
-                title="Choose where to use…"
-                size="xs"
-                onClick={() => onChooseWhereToUse(providerName)}
+        {isMcp || isConnector ? (
+          <ToolsSection
+            summary={toolsText(draft.allowedTools, knownTools)}
+            choosing={choosingTools}
+            busy={choosingTools && isMcp && actions.testing}
+            onChange={changeTools}
+          >
+            {!knownTools || !knownTools.length ? (
+              <span className={`text-sm ${muted}`}>
+                {isConnector
+                  ? "Its tools show here once it's connected in your Claude account."
+                  : actions.testing
+                    ? "Starting it to find its tools…"
+                    : "It didn't list any tools. Test connection says why."}
+              </span>
+            ) : isConnector ? (
+              <ConnectorToolList
+                tools={knownTools}
+                picked={new Set(picked)}
+                onChange={(set) => setPicked(Array.from(set))}
               />
-            ) : null}
-          </div>
-          {usage.count ? (
-            <div className="flex flex-col gap-1.5">
-              {usage.dashboards.map((d) => {
-                const ws = wsById(d.workspaceId);
-                return (
-                  <div
-                    key={`d-${d.workspaceId}`}
-                    className="flex flex-row items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="flex flex-row items-center gap-2 min-w-0">
-                      <FontAwesomeIcon icon="clone" className={muted} />
-                      <span className="truncate">{d.workspaceName}</span>
-                      <span className={`text-xs ${muted}`}>
-                        {plural(d.widgets, "widget")}
-                      </span>
-                    </span>
-                    {ws && onOpenWorkspace ? (
-                      <Button3
-                        title="Open"
-                        size="xs"
-                        onClick={() => onOpenWorkspace(ws)}
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-              {usage.bots.map((b) => {
-                const ws = b.workspaceId ? wsById(b.workspaceId) : null;
-                return (
-                  <div
-                    key={`b-${b.id}`}
-                    className="flex flex-row items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="flex flex-row items-center gap-2 min-w-0">
-                      <FontAwesomeIcon icon="robot" className={muted} />
-                      <span className="truncate">{b.name}</span>
-                      <span className={`text-xs ${muted}`}>
-                        {ws ? ws.name : "Unassigned"}
-                      </span>
-                    </span>
-                    {ws && onOpenBotInBotsView ? (
-                      <Button3
-                        title="Open in Bots view"
-                        size="xs"
-                        onClick={() => onOpenBotInBotsView(ws, b.id)}
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>
-              No dashboards or bots use it yet.
-            </span>
-          )}
-        </div>
-      ) : null}
-
-      {/* MCP: server configuration, then connection & tools */}
-      {isMcp && provider.mcpConfig && (
-        <>
-          <div className="flex flex-col gap-2">
-            <SectionLabel text="Server configuration" />
-            {row(
-              "Transport",
-              <span>
-                {isBuiltinMcpConfig(provider.mcpConfig)
-                  ? "Built into Dash"
-                  : provider.mcpConfig.transport === "streamable_http"
-                    ? "Streamable HTTP"
-                    : "stdio"}
-              </span>,
-            )}
-            {isBuiltinMcpConfig(provider.mcpConfig) ? (
-              row(
-                "Runs",
-                <span className={`text-xs ${muted}`}>
-                  Inside Dash — nothing to install
-                </span>,
-              )
-            ) : provider.mcpConfig.transport === "streamable_http" ? (
-              row(
-                "Endpoint",
-                <span className={`text-xs ${muted}`}>
-                  Remote hosted server
-                </span>,
-              )
             ) : (
-              <>
-                {row(
-                  "Command",
-                  <code
-                    className={`text-xs px-2 py-0.5 rounded border break-all ${hairline}`}
-                  >
-                    {provider.mcpConfig.command}{" "}
-                    {(provider.mcpConfig.args || []).join(" ")}
-                  </code>,
-                )}
-                {provider.mcpConfig.envMapping &&
-                  Object.keys(provider.mcpConfig.envMapping).length > 0 &&
-                  row(
-                    "Env vars",
-                    <span className="text-xs">
-                      {Object.keys(provider.mcpConfig.envMapping).join(", ")}
-                    </span>,
-                  )}
-              </>
+              <ToolSelector
+                tools={knownTools}
+                selectedTools={picked}
+                onSelectionChange={setPicked}
+              />
             )}
-          </div>
+          </ToolsSection>
+        ) : null}
 
-          <div className="flex flex-col gap-3">
-            <SectionLabel text="Connection & tools" />
-            {resultBox(authResult)}
-            {resultBox(testResult)}
+        <UsedBySection
+          usage={usage}
+          workspaces={workspaces}
+          onOpenWorkspace={onOpenWorkspace}
+          onOpenBotInBotsView={onOpenBotInBotsView}
+        />
 
-            {/* Tool selection after a successful test */}
-            {testResult?.success &&
-              testResult.tools?.length > 0 &&
-              selectedTools && (
-                <ToolSelector
-                  tools={testResult.tools}
-                  selectedTools={selectedTools}
-                  onSelectionChange={setSelectedTools}
-                />
-              )}
-
-            {/* Allowed tools (read-only until a test) */}
-            {!testResult &&
-              provider?.allowedTools &&
-              provider.allowedTools.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {provider.allowedTools.map((tool) => (
-                      <span
-                        key={tool}
-                        className={`text-xs font-mono px-2 py-0.5 rounded border ${hairline} ${muted}`}
-                      >
-                        {tool}
-                      </span>
-                    ))}
-                  </div>
-                  <p className={`text-xs ${muted}`}>
-                    {provider.allowedTools.length} tool
-                    {provider.allowedTools.length !== 1 ? "s" : ""} allowed —
-                    test connection to modify
-                  </p>
-                </div>
-              )}
-
-            {!testResult &&
-              (!provider?.allowedTools ||
-                provider.allowedTools.length === 0) && (
-                <p className={`text-sm ${muted}`}>
-                  No tools configured — use Test Connection to discover
-                  available tools.
-                </p>
-              )}
-          </div>
-        </>
-      )}
-
-      {/* WebSocket: connection */}
-      {isWs && provider.wsConfig && (
-        <div className="flex flex-col gap-2">
-          <SectionLabel text="Connection" />
-          {row(
-            "URL",
-            <code
-              className={`text-xs px-2 py-0.5 rounded border break-all ${hairline}`}
-            >
-              {provider.wsConfig.url}
-            </code>,
-          )}
-          {provider.wsConfig.headers &&
-            Object.keys(provider.wsConfig.headers).length > 0 &&
-            row(
-              "Headers",
-              <span className="text-xs">
-                {Object.keys(provider.wsConfig.headers).join(", ")}
-              </span>,
-            )}
-          {provider.wsConfig.subprotocols &&
-            provider.wsConfig.subprotocols.length > 0 &&
-            row(
-              "Subprotocols",
-              <span className="text-xs">
-                {provider.wsConfig.subprotocols.join(", ")}
-              </span>,
-            )}
-          {resultBox(wsTestResult)}
-        </div>
-      )}
+        <HowItConnectsSection rows={connectionRows(provider)} />
+      </div>
+      <SettingsSaveBar
+        note={SAVE_NOTE}
+        dirty={dirty}
+        saving={saving}
+        canSave={!!draft.name.trim()}
+        onSave={save}
+        onDiscard={discard}
+        testId="provider-save-bar"
+        statusTestId="provider-changes"
+      />
     </div>
   );
 };
+
+export default ProviderDetail;

@@ -97,15 +97,11 @@ describe("Create-provider forms — consistent back-to-chooser button", () => {
   const readSection = (name) =>
     fs.readFileSync(path.join(sectionsDir, name), "utf8");
 
-  test("ProviderDetail accepts onBack prop and renders Back conditionally", () => {
-    const source = readDetail("ProviderDetail.js");
-    // Prop is destructured in the component signature
+  test("a new API key (NewApiKeyProvider) takes onBack and shows Back only with it", () => {
+    // DASH-298: the credential create form is the detail's "new" state.
+    const source = readDetail("NewApiKeyProvider.js");
     expect(source).toMatch(/onBack[\s,=}]/);
-    // Renders only when onBack is provided
-    expect(source).toMatch(/\{onBack\s*&&/);
-    // Uses a chevron-left back arrow + "Back" label in that branch
-    expect(source).toMatch(/\{onBack\s*&&[\s\S]{0,500}chevron-left/);
-    expect(source).toMatch(/\{onBack\s*&&[\s\S]{0,500}Back/);
+    expect(source).toMatch(/\{onBack \?[\s\S]{0,300}Back/);
   });
 
   test("McpCatalogDetail accepts onBack prop and renders Back conditionally", () => {
@@ -153,12 +149,15 @@ describe("Create-provider forms — consistent back-to-chooser button", () => {
     // the read-only detail wins on the next render.
     const source = readSection("ProvidersSection.js");
     expect(source).toMatch(/onClick=\{\(\) => selectProvider\(name\)\}/);
+    // DASH-298: through the unsaved-changes guard, which closes every flow.
     const selectBlock = source.match(
-      /const selectProvider = \(name\) => \{[\s\S]*?\n  \};/,
+      /const selectProvider = \(name\) =>[\s\S]*?\n    \}\);/,
     );
     expect(selectBlock).toBeTruthy();
     expect(selectBlock[0]).toMatch(/setSelectedName\(name\)/);
-    expect(selectBlock[0]).toMatch(/setIsShowingClassChooser\(false\)/);
+    expect(selectBlock[0]).toMatch(/closeFlows\(\)/);
+    const close = source.match(/function closeFlows\(\) \{[\s\S]*?\n  \}/);
+    expect(close[0]).toMatch(/setIsShowingClassChooser\(false\)/);
   });
 });
 
@@ -182,10 +181,10 @@ describe("Providers list — search and class filter", () => {
     expect(source).toMatch(/setSearchQuery/);
   });
 
-  test("the class filter defaults to all and offers the three classes", () => {
+  test("the filter defaults to All and offers Needs setup and Connected (DASH-298)", () => {
     const source = readSection("ProvidersSection.js");
-    expect(source).toMatch(/providerTab[^=]*=\s*useState\(["']all["']\)/);
-    for (const value of ["all", "credentials", "mcp", "websocket"]) {
+    expect(source).toMatch(/\[show, setShow\] = useState\("all"\)/);
+    for (const value of ["all", "needs", "connected"]) {
       expect(source).toMatch(new RegExp(`value: "${value}"`));
     }
   });

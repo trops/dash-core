@@ -40,16 +40,37 @@ function InputText({
   // <input>; style-only props don't.
   inputClassName: _inputClassName,
   className: _className,
+  // dash-react ≥ DASH-298: a password's Show / Hide.
+  revealable = false,
+  onReveal = null,
   ...rest
 }) {
+  const [shown, setShown] = React.useState(false);
+  const canReveal = revealable && type === "password";
+  const name = label || ariaLabel || placeholder || "value";
   return React.createElement(
     "label",
     null,
     label,
+    canReveal
+      ? React.createElement(
+          "button",
+          {
+            type: "button",
+            "aria-label": `${shown ? "Hide" : "Show"} ${name}`,
+            onClick: (e) => {
+              e.preventDefault();
+              if (!shown && onReveal) onReveal();
+              setShown((v) => !v);
+            },
+          },
+          "eye",
+        )
+      : null,
     React.createElement("input", {
       ...rest,
       id,
-      type,
+      type: canReveal && shown ? "text" : type,
       "aria-label": ariaLabel || undefined,
       value: value,
       onChange: (e) => onChange(e.target.value),

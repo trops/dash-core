@@ -503,6 +503,8 @@ export const BotsPage = ({
             options={STATUS_FILTERS}
             value={statusFilter}
             onChange={setStatusFilter}
+            // xs (DASH-298): all four fit the 272px column.
+            size="xs"
             block
           />
         </>

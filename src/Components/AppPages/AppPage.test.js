@@ -135,17 +135,24 @@ describe("AppPage", () => {
     },
   );
 
-  it.each([
-    ["providers", "New Provider"],
-    ["themes", "New Theme"],
-  ])("%s: the primary action asks the section to create", (key, label) => {
-    render(<AppPage pageKey={key} />);
-    expect(screen.getByTestId("create")).toHaveTextContent("false");
-    fireEvent.click(screen.getByText(label));
-    expect(screen.getByTestId("create")).toHaveTextContent("true");
-    fireEvent.click(screen.getByText("ack"));
-    expect(screen.getByTestId("create")).toHaveTextContent("false");
+  it("Providers has its own heading row and New provider (DASH-298)", () => {
+    render(<AppPage pageKey="providers" />);
+    expect(screen.getByTestId("section-providers")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).toBeNull();
+    expect(screen.queryByText("New Provider")).toBeNull();
   });
+
+  it.each([["themes", "New Theme"]])(
+    "%s: the primary action asks the section to create",
+    (key, label) => {
+      render(<AppPage pageKey={key} />);
+      expect(screen.getByTestId("create")).toHaveTextContent("false");
+      fireEvent.click(screen.getByText(label));
+      expect(screen.getByTestId("create")).toHaveTextContent("true");
+      fireEvent.click(screen.getByText("ack"));
+      expect(screen.getByTestId("create")).toHaveTextContent("false");
+    },
+  );
 
   it("Dashboards always shows the dashboards — no Dashboards / Folders switch (NAV-017)", () => {
     render(<AppPage pageKey="dashboards" onReloadMenuItems={() => {}} />);
