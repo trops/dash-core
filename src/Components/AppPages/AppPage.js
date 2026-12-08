@@ -21,9 +21,9 @@ const OPENS_WORKSPACE = {
 };
 
 // Pages with their own heading row and New button (DASH-297, DASH-298,
-// DASH-299, DASH-300, DASH-301, DASH-302: Settings › Bots, Providers,
-// Skills, Widgets, Dashboards and Jobs on the list + flat detail layout): no
-// Manage band above them.
+// DASH-299, DASH-300, DASH-301, DASH-302, DASH-303: Settings › Bots,
+// Providers, Skills, Widgets, Dashboards, Jobs and Issues on the list + flat
+// detail layout): no Manage band above them.
 const OWN_HEADING = new Set([
   "dashboards",
   "bots",
@@ -31,6 +31,7 @@ const OWN_HEADING = new Set([
   "skills",
   "widgets",
   "jobs",
+  "issues",
 ]);
 
 const CREATE_LABEL = {

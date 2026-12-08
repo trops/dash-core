@@ -132,88 +132,143 @@ afterEach(() => {
 });
 
 const rows = () => screen.getAllByTestId("issue-row");
+// A row's button (its ×N sits beside it, outside the button).
+const pick = (n) =>
+  fireEvent.click(within(rows()[n]).getAllByRole("button")[0]);
+const detail = () => screen.getByTestId("issue-detail");
+// The fixes shown as buttons (not the ··· for the rest).
+const fixButtons = (fix) =>
+  within(fix)
+    .getAllByRole("button")
+    .filter((b) => b.getAttribute("aria-label") !== "More fixes")
+    .map((b) => b.textContent);
+// A fix: its button, or its item behind ···.
+const clickFix = (name) => {
+  const b = screen.queryByRole("button", { name });
+  if (b) return fireEvent.click(b);
+  fireEvent.click(screen.getByRole("button", { name: "More fixes" }));
+  return fireEvent.click(screen.getByText(name));
+};
 
-test("lists open issues, newest first, with name, kind, what, where and count", async () => {
+test("the list: Issues, search, Open / Muted / Resolved, grouped by kind", async () => {
+  renderPage();
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  expect(screen.getByRole("heading", { name: "Issues" })).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Search issues")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("radiogroup", { name: "Status" }))
+      .getAllByRole("radio")
+      .map((r) => r.textContent),
+  ).toEqual(["Open", "Muted", "Resolved"]);
+  expect(
+    screen.getAllByTestId("issue-group").map((g) => g.textContent),
+  ).toEqual(["Widgets", "Bots", "Providers"]);
+  // No add button.
+  expect(screen.queryByRole("button", { name: /^\+/ })).toBeNull();
+});
+
+test("a row: its dot, title, where, and ×N when it happened more than once", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
   const first = rows()[0];
-  expect(within(first).getByText("Shopping List")).toBeInTheDocument();
-  expect(within(first).getByText("Widget")).toBeInTheDocument();
   expect(
-    within(first).getByText(
-      "Notes MCP › search_notes: connect ECONNREFUSED 127.0.0.1:3845",
-    ),
+    within(first).getByText("Shopping List: Notes MCP › search_notes failed"),
   ).toBeInTheDocument();
-  expect(within(first).getByText("Life HQ")).toBeInTheDocument();
-  expect(within(first).getByText("×12")).toBeInTheDocument();
-  expect(within(rows()[1]).getByText("Bot")).toBeInTheDocument();
-  expect(within(rows()[2]).getByText("Provider")).toBeInTheDocument();
+  expect(within(first).getByText("widget on Life HQ")).toBeInTheDocument();
+  expect(within(first).getByTestId("issue-row-count")).toHaveTextContent("×12");
+  // Once: no count.
+  expect(within(rows()[1]).queryByTestId("issue-row-count")).toBeNull();
+  expect(within(rows()[2]).getByText("provider")).toBeInTheDocument();
 });
 
-test("filters by kind, dashboard and Open / Resolved", async () => {
+test("search finds issues by title, name and dashboard", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(screen.getByRole("radio", { name: /^Bots/ }));
+  fireEvent.change(screen.getByPlaceholderText("Search issues"), {
+    target: { value: "morning" },
+  });
   await waitFor(() => expect(rows()).toHaveLength(1));
-  expect(within(rows()[0]).getByText("Morning Summary")).toBeInTheDocument();
+  expect(screen.getAllByTestId("issue-group")[0]).toHaveTextContent("Bots");
+  fireEvent.change(screen.getByPlaceholderText("Search issues"), {
+    target: { value: "life hq" },
+  });
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  fireEvent.change(screen.getByPlaceholderText("Search issues"), {
+    target: { value: "nothing like this" },
+  });
+  expect(await screen.findByText("No issues match.")).toBeInTheDocument();
+});
 
-  fireEvent.click(screen.getByRole("radio", { name: /^All/ }));
-  // The app's filter menu (FilterMenu), not a select.
-  fireEvent.click(
-    within(
-      screen.getByRole("group", { name: "Dashboard filter" }),
-    ).getByLabelText("Smart Home"),
-  );
-  await waitFor(() =>
-    expect(
-      screen.getByText("No open issues match these filters."),
-    ).toBeInTheDocument(),
-  );
-
+test("Resolved shows the resolved ones", async () => {
+  renderPage();
+  await waitFor(() => expect(rows()).toHaveLength(3));
   fireEvent.click(screen.getByRole("radio", { name: "Resolved" }));
   await waitFor(() => expect(rows()).toHaveLength(1));
-  expect(within(rows()[0]).getByText("Weather")).toBeInTheDocument();
+  expect(
+    within(rows()[0]).getByText("Weather couldn't show"),
+  ).toBeInTheDocument();
+  expect(detail()).toHaveTextContent(/Resolved today/);
+  expect(
+    within(detail()).queryByRole("button", { name: "Mark resolved" }),
+  ).toBeNull();
 });
 
-test("the detail shows the call, what it was asked with, the error, the cause and the timeline", async () => {
+test("the detail header: alert tile, Issue · where, the title, Mark resolved and Mute", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  const detail = screen.getByTestId("issue-detail");
+  const header = screen.getByTestId("issue-header");
+  expect(header).toHaveTextContent("Issue · widget on Life HQ");
   expect(
-    within(detail).getByText("Shopping List: Notes MCP › search_notes failed"),
-  ).toBeInTheDocument();
-  expect(within(detail).getByText("Notes MCP")).toBeInTheDocument();
-  expect(within(detail).getByText("search_notes")).toBeInTheDocument();
-  expect(
-    within(detail).getByText('{ "query": "shopping list", "limit": 20 }'),
+    within(header).getByRole("heading", {
+      name: "Shopping List: Notes MCP › search_notes failed",
+    }),
   ).toBeInTheDocument();
   expect(
-    within(detail).getByText("connect ECONNREFUSED 127.0.0.1:3845"),
+    within(header).getByRole("button", { name: "Mark resolved" }),
   ).toBeInTheDocument();
   expect(
-    within(detail).getByText(`"Notes aren't available right now."`),
+    within(header).getByRole("button", { name: "Mute" }),
   ).toBeInTheDocument();
-  expect(within(detail).getByRole("note")).toHaveTextContent(
-    /Likely cause: Notes MCP's server isn't answering/,
+});
+
+test("the detail's sections, in order: What happened, Fix it, Error", async () => {
+  renderPage();
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  const d = detail();
+  expect(
+    within(d)
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent),
+  ).toEqual(["What happened", "Fix it", "Error"]);
+  const what = screen.getByTestId("issue-what");
+  expect(what).toHaveTextContent(/Notes MCP's server isn't answering/);
+  expect(what).toHaveTextContent(
+    `The widget showed "Notes aren't available right now."`,
   );
-  expect(
-    within(detail).getByText(/Widget on Life HQ · 12 times since/),
-  ).toBeInTheDocument();
-  const timeline = within(detail).getByTestId("issue-timeline");
-  expect(
-    within(timeline).getByText("search_notes failed for the first time"),
-  ).toBeInTheDocument();
+  expect(what).toHaveTextContent(/Happened 12 times since .*, last today/);
+  const error = screen.getByTestId("issue-error");
+  expect(error).toHaveTextContent(
+    "Notes MCP › search_notes: connect ECONNREFUSED 127.0.0.1:3845",
+  );
+  expect(error).toHaveTextContent(
+    'Asked with { "query": "shopping list", "limit": 20 }',
+  );
 });
 
 test("a row opens its detail", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[2]);
-  const detail = screen.getByTestId("issue-detail");
+  pick(2);
   expect(
-    within(detail).getByText("Home Assistant MCP: sign-in expired"),
+    within(detail()).getByText("Home Assistant MCP: sign-in expired"),
   ).toBeInTheDocument();
-  expect(rows()[2]).toHaveAttribute("aria-current", "true");
+  expect(within(rows()[2]).getAllByRole("button")[0]).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(screen.getByTestId("issue-header")).toHaveTextContent(
+    "Issue · provider",
+  );
 });
 
 test("Mark resolved resolves it and it leaves the open list", async () => {
@@ -226,19 +281,128 @@ test("Mark resolved resolves it and it leaves the open list", async () => {
   await waitFor(() => expect(rows()).toHaveLength(2));
 });
 
-test("Clear resolved shows when viewing resolved ones", async () => {
+test("Clear resolved: only on Resolved with issues, and it asks first", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
   expect(screen.queryByRole("button", { name: "Clear resolved" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Resolved" }));
   await waitFor(() => expect(rows()).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: "Clear resolved" }));
+  expect(t.api.clearResolved).not.toHaveBeenCalled();
+  expect(screen.getByText("Clear resolved issues?")).toBeInTheDocument();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Clear resolved" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   });
   expect(t.api.clearResolved).toHaveBeenCalled();
   await waitFor(() =>
     expect(screen.getByText("No resolved issues.")).toBeInTheDocument(),
   );
+  expect(screen.queryByRole("button", { name: "Clear resolved" })).toBeNull();
+});
+
+test("Fix it: the quickest fix is the primary button", async () => {
+  renderPage(
+    {},
+    {
+      "Notes MCP": {
+        providerClass: "mcp",
+        mcpConfig: { command: "notes" },
+        credentials: {},
+      },
+    },
+  );
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  const fix = screen.getByTestId("issue-fix");
+  expect(fixButtons(fix)).toEqual([
+    "Reconnect Notes MCP",
+    "Retry the call",
+    "Open the widget",
+  ]);
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  expect(within(fix).getByText("Fix with AI")).toBeInTheDocument();
+});
+
+test("every fix stays reachable: widget, bot and provider", async () => {
+  renderPage();
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  let fix = screen.getByTestId("issue-fix");
+  // Notes MCP isn't an MCP provider here: Open it.
+  expect(fixButtons(fix)).toEqual([
+    "Open Notes MCP",
+    "Retry the call",
+    "Open the widget",
+  ]);
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  expect(within(fix).getByText("Fix with AI")).toBeInTheDocument();
+  pick(1);
+  fix = screen.getByTestId("issue-fix");
+  expect(
+    within(fix)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Open the bot", "Fix with AI"]);
+  const events = [];
+  const keep = (e) => events.push(e);
+  window.addEventListener("dash:open-bot", keep);
+  fireEvent.click(within(fix).getByRole("button", { name: "Open the bot" }));
+  window.removeEventListener("dash:open-bot", keep);
+  expect(events[0].detail).toMatchObject({ botId: "b1" });
+  pick(2);
+  fix = screen.getByTestId("issue-fix");
+  expect(
+    within(fix)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Open Home Assistant MCP", "Fix with AI"]);
+});
+
+test("Fix it: three buttons at most; the rest behind ···", async () => {
+  t.set([{ ...widgetIssue }]);
+  renderPage(
+    {},
+    {
+      "Notes MCP": {
+        providerClass: "mcp",
+        mcpConfig: { command: "notes" },
+        credentials: {},
+      },
+    },
+  );
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  const fix = screen.getByTestId("issue-fix");
+  // Reconnect, Retry, Open the widget, Fix with AI: four fixes.
+  expect(
+    within(fix)
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-label") !== "More fixes")
+      .map((b) => b.textContent),
+  ).toEqual(["Reconnect Notes MCP", "Retry the call", "Open the widget"]);
+  expect(within(fix).getByTestId("overflow-menu")).toBeInTheDocument();
+  fireEvent.click(within(fix).getByRole("button", { name: "More fixes" }));
+  const events = [];
+  const keep = (e) => events.push(e);
+  window.addEventListener("dash:edit-widget-with-ai", keep);
+  fireEvent.click(await within(fix).findByText("Fix with AI"));
+  window.removeEventListener("dash:edit-widget-with-ai", keep);
+  expect(events).toHaveLength(1);
+});
+
+test("an MCP provider with its own sign-in command offers Sign in", async () => {
+  renderPage(
+    {},
+    {
+      "Home Assistant MCP": {
+        providerClass: "mcp",
+        mcpConfig: { command: "ha", authCommand: "ha login" },
+        credentials: {},
+      },
+    },
+  );
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  pick(2);
+  expect(
+    screen.getByRole("button", { name: "Sign in to Home Assistant MCP" }),
+  ).toBeInTheDocument();
 });
 
 test("widget actions: Retry runs this copy, Fix with AI sends its place and the error, Open the widget opens its dashboard", async () => {
@@ -257,7 +421,7 @@ test("widget actions: Retry runs this copy, Fix with AI sends its place and the 
   await waitFor(() => expect(rows()).toHaveLength(3));
   fireEvent.click(screen.getByRole("button", { name: "Retry the call" }));
   expect(screen.getByRole("status")).toHaveTextContent("Retrying…");
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  clickFix("Fix with AI");
   fireEvent.click(screen.getByRole("button", { name: "Open the widget" }));
   window.removeEventListener("dash:retry-widget", cell);
   window.removeEventListener("dash:retry-widget", keep);
@@ -314,7 +478,7 @@ test("Fix with AI on an older issue without its place sends the widget and error
   window.addEventListener("dash:edit-widget-with-ai", keep);
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(1));
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  clickFix("Fix with AI");
   window.removeEventListener("dash:edit-widget-with-ai", keep);
   expect(events[0].detail.widgetComponentName).toBe("acme.notes.ShoppingList");
   expect(events[0].detail.workspaceId).toBe("7");
@@ -364,8 +528,8 @@ test("a bot's Fix with AI opens Ask AI with a draft", async () => {
   window.addEventListener("dash:open-workspace", keep);
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[1]);
-  fireEvent.click(screen.getByRole("button", { name: "Fix with AI" }));
+  pick(1);
+  clickFix("Fix with AI");
   window.removeEventListener("dash:open-workspace", keep);
   expect(events[0].detail.key).toBe("role:dashlead");
   // The error is quoted, as data.
@@ -374,19 +538,19 @@ test("a bot's Fix with AI opens Ask AI with a draft", async () => {
   );
 });
 
-test("a bot warning says its message once; the timeline stays short", async () => {
+test("a bot warning with no likely cause: its first line in plain words, the message in Error", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[1]);
-  const detail = screen.getByTestId("issue-detail");
-  expect(within(detail).getAllByText(/so it answered without it/)).toHaveLength(
-    1,
+  pick(1);
+  expect(screen.getByTestId("issue-what")).toHaveTextContent(
+    /so it answered without it/,
   );
-  const timeline = within(detail).getByTestId("issue-timeline");
-  expect(timeline).not.toHaveTextContent("Gmail");
-  expect(
-    within(timeline).getByText("It happened for the first time"),
-  ).toBeInTheDocument();
+  expect(screen.getByTestId("issue-error")).toHaveTextContent(
+    /so it answered without it/,
+  );
+  expect(screen.getByTestId("issue-what")).toHaveTextContent(
+    /Happened once, today/,
+  );
 });
 
 test("a bot warning about a provider offers Reconnect for it", async () => {
@@ -426,7 +590,7 @@ test("an expired sign-in without its own sign-in command offers Reconnect", asyn
     },
   );
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[2]);
+  pick(2);
   expect(
     screen.getByRole("button", { name: "Reconnect Home Assistant MCP" }),
   ).toBeInTheDocument();
@@ -445,7 +609,7 @@ test("a link to one issue opens on it", async () => {
   renderPage({ issueLink: { issueId: "i2", nonce: 1 } });
   await waitFor(() => expect(rows()).toHaveLength(3));
   expect(
-    within(screen.getByTestId("issue-detail")).getByText(
+    within(detail()).getByText(
       "Morning Summary: Gmail wasn't connected when the run started",
     ),
   ).toBeInTheDocument();
@@ -500,12 +664,12 @@ test("a provider's JSON error reads plainly; Show raw shows all of it", async ()
   expect(screen.queryByTestId("issue-raw-error")).toBeNull();
 });
 
-test("Mute errors like this: says exactly what it mutes, then it moves to Muted", async () => {
+test("Mute: an icon button that asks first, then it moves to Muted", async () => {
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(3));
   fireEvent.click(
-    within(screen.getByTestId("issue-detail")).getByRole("button", {
-      name: "Mute errors like this",
+    within(screen.getByTestId("issue-header")).getByRole("button", {
+      name: "Mute",
     }),
   );
   const confirm = await screen.findByTestId("mute-confirm");
@@ -514,15 +678,13 @@ test("Mute errors like this: says exactly what it mutes, then it moves to Muted"
   );
   expect(confirm.textContent).toContain("Shopping List (Life HQ)");
   expect(confirm.textContent).toContain("Notes MCP › search_notes");
-  expect(confirm.textContent).toContain("connect ECONNREFUSED 127.0.0.1:3845");
-  fireEvent.click(screen.getByRole("button", { name: "Mute" }));
+  const buttons = screen.getAllByRole("button", { name: "Mute" });
+  fireEvent.click(buttons[buttons.length - 1]);
   await waitFor(() => expect(t.api.mute).toHaveBeenCalledWith("i1"));
   await waitFor(() => expect(rows()).toHaveLength(2));
-  expect(screen.getByText("1 muted error is hidden.")).toBeInTheDocument();
-  expect(screen.getByRole("radio", { name: "Muted · 1" })).toBeInTheDocument();
 });
 
-test("Muted: the muted issue, how often since, and Unmute", async () => {
+test("Muted: since when, how often since, and Unmute", async () => {
   t = mockIssuesApi([
     {
       ...widgetIssue,
@@ -534,37 +696,32 @@ test("Muted: the muted issue, how often since, and Unmute", async () => {
   ]);
   renderPage();
   await waitFor(() => expect(rows()).toHaveLength(1));
-  fireEvent.click(screen.getByRole("radio", { name: "Muted · 1" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Muted" }));
   await waitFor(() =>
-    expect(within(rows()[0]).getByText("Shopping List")).toBeInTheDocument(),
+    expect(
+      within(rows()[0]).getByText(
+        "Shopping List: Notes MCP › search_notes failed",
+      ),
+    ).toBeInTheDocument(),
   );
-  const detail = screen.getByTestId("issue-detail");
-  expect(within(detail).getByText("Muted")).toBeInTheDocument();
   expect(screen.getByTestId("issue-muted").textContent).toContain(
     "214 times since you muted it",
   );
-  // Newest first: it happened at 0:45, after it was muted at 0:40.
-  const said = within(screen.getByTestId("issue-timeline"))
-    .getAllByText(/./)
-    .map((n) => n.textContent);
-  expect(said.indexOf("You muted it")).toBeGreaterThan(
-    said.indexOf("search_notes failed"),
-  );
+  const header = screen.getByTestId("issue-header");
   expect(
-    within(detail).queryByRole("button", { name: "Mark resolved" }),
+    within(header).queryByRole("button", { name: "Mark resolved" }),
   ).toBeNull();
-  fireEvent.click(within(detail).getByRole("button", { name: "Unmute" }));
+  expect(within(header).queryByRole("button", { name: "Mute" })).toBeNull();
+  fireEvent.click(within(header).getByRole("button", { name: "Unmute" }));
   await waitFor(() => expect(t.api.unmute).toHaveBeenCalledWith("i1"));
   // It happened since it was muted: shown back in Open.
   await waitFor(() =>
-    expect(screen.getByRole("radio", { name: /^Open/ })).toHaveAttribute(
+    expect(screen.getByRole("radio", { name: "Open" })).toHaveAttribute(
       "aria-checked",
       "true",
     ),
   );
-  await waitFor(() =>
-    expect(within(rows()[0]).getByText("Shopping List")).toBeInTheDocument(),
-  );
+  await waitFor(() => expect(rows()).toHaveLength(2));
 });
 
 test("a bot whose model was retired: what happened, and what to use from now on", async () => {

@@ -1,35 +1,85 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Button3,
+  ConfirmationModal,
   EmptyState,
-  FilterMenu,
   FontAwesomeIcon,
+  SearchInput,
   SegmentedControl,
 } from "@trops/dash-react";
 import { ManageLayout } from "../AppPages/ManageLayout";
+import { SettingsFooterSlot } from "../Settings/SettingsSaveBar";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useIssues } from "../../hooks/useIssues";
 import { IssueRow } from "./IssueRow";
 import { IssueDetail } from "./IssueDetail";
 import { clearResolved } from "./issueActions";
-
-const KINDS = [
-  { value: "all", label: "All" },
-  { value: "widget", label: "Widgets" },
-  { value: "bot", label: "Bots" },
-  { value: "provider", label: "Providers" },
-];
+import { assetName, callText, errorText, whereText } from "./issueText";
 
 const STATUSES = [
   { value: "open", label: "Open" },
-  { value: "resolved", label: "Resolved" },
   { value: "muted", label: "Muted" },
+  { value: "resolved", label: "Resolved" },
 ];
 
+// The list's groups, in order (the mockup): whichever kinds have issues.
+const GROUPS = [
+  { kind: "widget", label: "Widgets" },
+  { kind: "bot", label: "Bots" },
+  { kind: "provider", label: "Providers" },
+];
+
+const FOOTER_NOTE = "Each issue says what broke and the quickest fix.";
+
+/** The Settings window's footer note (DASH-298's slot), when in Settings. */
+const FooterNote = ({ text }) => {
+  const slot = useContext(SettingsFooterSlot);
+  return slot && slot.note ? createPortal(text, slot.note) : null;
+};
+
 /**
- * IssuesPage — the Issues Manage page (issues PRD): what went wrong in
- * widgets, bots and providers, newest first. Filters: kind, dashboard,
- * Open / Resolved / Muted. A row opens its detail beside the list.
+ * Issues matching a search: its title, name, where it happened (its
+ * dashboard), the call and the error.
+ */
+export function searchIssues(issues, query) {
+  const q = String(query || "")
+    .trim()
+    .toLowerCase();
+  if (!q) return issues;
+  return issues.filter((i) =>
+    [
+      i.title,
+      assetName(i),
+      whereText(i, { long: true }),
+      callText(i.call),
+      errorText(i),
+    ]
+      .filter(Boolean)
+      .some((s) => String(s).toLowerCase().includes(q)),
+  );
+}
+
+/** Issues under their kind's label: [{ kind, label, items }]. */
+export function groupIssues(issues) {
+  const known = GROUPS.map((g) => ({
+    ...g,
+    items: issues.filter((i) => i.asset && i.asset.kind === g.kind),
+  }));
+  const other = issues.filter(
+    (i) => !GROUPS.some((g) => i.asset && i.asset.kind === g.kind),
+  );
+  return [...known, { kind: "other", label: "Other", items: other }].filter(
+    (g) => g.items.length,
+  );
+}
+
+/**
+ * IssuesPage — Settings › Issues (DASH-303, the mockup; before it the
+ * issues PRD's Manage page): a narrow list column — "Issues", search,
+ * Open / Muted / Resolved, the issues under Widgets, Bots and Providers,
+ * and Clear resolved under it — beside a flat detail (IssueDetail). The
+ * search also finds issues by their dashboard.
  *
  * @param {object} issueLink  { issueId, nonce } — open on that issue.
  */
@@ -40,162 +90,113 @@ export const IssuesPage = ({
   issueLink = null,
 }) => {
   const { muted } = useConfigTokens();
-  const [kind, setKind] = useState("all");
-  // Dashboards picked in the filter (none = all).
-  const [dashboards, setDashboards] = useState([]);
+  const [query, setQuery] = useState("");
   const [status, setStatus] = useState("open");
+  const [confirmClear, setConfirmClear] = useState(false);
   const [selectedId, setSelectedId] = useState(
     (issueLink && issueLink.issueId) || null,
   );
-  const {
-    issues: listed,
-    counts,
-    loading,
-  } = useIssues({
-    status,
-    kind: kind === "all" ? null : kind,
-    workspaceId: dashboards.length === 1 ? dashboards[0] : null,
-  });
-  // How many are muted, for the Status label and the note under Open.
+  const { issues: listed, loading } = useIssues({ status });
+  // How many are muted, for the empty state.
   const { issues: mutedIssues } = useIssues({ status: "muted" });
   const mutedCount = mutedIssues.length;
-  // Several dashboards picked: keep the issues on any of them.
-  const issues =
-    dashboards.length > 1
-      ? listed.filter(
-          (i) =>
-            i.asset &&
-            i.asset.workspaceId != null &&
-            dashboards.includes(String(i.asset.workspaceId)),
-        )
-      : listed;
 
   // A link to one issue (a widget's problems chip): show it, whatever the
   // filters were.
   useEffect(() => {
     if (!issueLink || !issueLink.issueId) return;
-    setKind("all");
-    setDashboards([]);
+    setQuery("");
     setStatus("open");
     setSelectedId(issueLink.issueId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issueLink && issueLink.issueId, issueLink && issueLink.nonce]);
 
-  const dashboardOptions = useMemo(
-    () =>
-      (workspaces || [])
-        .filter((w) => w && w.id != null)
-        .map((w) => ({ value: String(w.id), label: w.name || "Untitled" })),
-    [workspaces],
-  );
+  const issues = useMemo(() => searchIssues(listed, query), [listed, query]);
+  const groups = useMemo(() => groupIssues(issues), [issues]);
+  const ordered = groups.flatMap((g) => g.items);
 
   const shown =
-    issues.find((i) => i.id === selectedId) ||
-    (issues.length ? issues[0] : null);
-
-  const kindOptions = KINDS.map((k) => {
-    const n =
-      status === "open"
-        ? k.value === "all"
-          ? counts.total
-          : counts[k.value]
-        : 0;
-    return n ? { ...k, label: `${k.label} · ${n}` } : k;
-  });
+    ordered.find((i) => i.id === selectedId) ||
+    (ordered.length ? ordered[0] : null);
 
   const toolbar = (
     <>
-      <SegmentedControl
-        ariaLabel="Kind"
-        options={kindOptions}
-        value={kind}
-        onChange={setKind}
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder="Search issues"
       />
-      <span className="flex-1" />
-      {dashboardOptions.length ? (
-        <FilterMenu
-          label="Dashboard"
-          options={dashboardOptions}
-          selected={dashboards}
-          onChange={(v) => setDashboards(Array.isArray(v) ? v : [])}
-        />
-      ) : null}
       <SegmentedControl
         ariaLabel="Status"
-        options={STATUSES.map((s) =>
-          s.value === "muted" && mutedCount
-            ? { ...s, label: `Muted · ${mutedCount}` }
-            : s,
-        )}
+        options={STATUSES}
         value={status}
         onChange={setStatus}
+        size="xs"
+        block
       />
-      {status === "resolved" && issues.length ? (
-        <Button3
-          title="Clear resolved"
-          size="sm"
-          onClick={() => clearResolved()}
-        />
-      ) : null}
     </>
   );
 
-  const nothing =
-    status === "open"
-      ? kind === "all" && !dashboards.length
-        ? "Nothing has gone wrong. Problems in your widgets, bots and providers show here."
-        : "No open issues match these filters."
+  const nothing = query.trim()
+    ? "No issues match."
+    : status === "open"
+      ? "Nothing has gone wrong. Problems in your widgets, bots and providers show here."
       : status === "muted"
         ? "Nothing is muted. Mute an error that keeps coming back and doesn't matter, and it shows here instead."
         : "No resolved issues.";
 
   const list = issues.length ? (
-    <>
-      {issues.map((i) => (
-        <IssueRow
-          key={i.id}
-          issue={i}
-          active={shown && shown.id === i.id}
-          onClick={() => setSelectedId(i.id)}
-        />
-      ))}
-      {status === "muted" ? (
-        <span className={`text-xs px-2 py-1 ${muted}`}>
-          Muted errors never show on a card, in the menu count or in Open. One
-          that stops happening for 30 days is removed from here.
-        </span>
-      ) : null}
-      {status === "open" && mutedCount ? (
-        <span
-          className={`text-xs px-2 py-1 flex flex-row items-center gap-2 ${muted}`}
+    groups.map((g) => (
+      <div
+        key={g.kind}
+        className="flex flex-col gap-px mb-2"
+        data-testid="issue-group-items"
+      >
+        <div
+          className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
         >
-          {`${mutedCount} muted ${mutedCount === 1 ? "error is" : "errors are"} hidden.`}
-          <Button3
-            title="See muted"
-            size="xs"
-            onClick={() => setStatus("muted")}
+          <span data-testid="issue-group" className="flex-1 truncate">
+            {g.label}
+          </span>
+          <span className="font-medium tracking-normal">{g.items.length}</span>
+        </div>
+        {g.items.map((i) => (
+          <IssueRow
+            key={i.id}
+            issue={i}
+            active={!!shown && shown.id === i.id}
+            onClick={() => setSelectedId(i.id)}
           />
-        </span>
-      ) : null}
-    </>
+        ))}
+      </div>
+    ))
   ) : loading ? null : (
     <span className={`text-sm px-2 py-1 ${muted}`}>{nothing}</span>
   );
 
   const allClear =
-    !loading &&
-    status === "open" &&
-    kind === "all" &&
-    !dashboards.length &&
-    !issues.length;
+    !loading && status === "open" && !query.trim() && !listed.length;
 
   return (
     <ManageLayout
+      layout="columns"
       testId="issues-page"
-      listLabel="Issues"
-      detailTestId="issue-detail-pane"
+      heading="Issues"
       toolbar={toolbar}
+      listLabel="Issues"
       list={list}
+      // Only on Resolved, with something to clear — and it asks first.
+      listFooter={
+        status === "resolved" && listed.length ? (
+          <Button3
+            title="Clear resolved"
+            size="sm"
+            onClick={() => setConfirmClear(true)}
+          />
+        ) : null
+      }
+      detailLabel="Issue"
+      detailTestId="issue-detail-pane"
       detail={
         shown ? (
           <IssueDetail
@@ -244,7 +245,26 @@ export const IssuesPage = ({
           </EmptyState>
         ) : null
       }
-    />
+    >
+      <FooterNote text={FOOTER_NOTE} />
+      {confirmClear ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setConfirmClear(false)}
+          title="Clear resolved issues?"
+          message={`Forgets ${listed.length} resolved issue${
+            listed.length === 1 ? "" : "s"
+          }. This can't be undone.`}
+          confirmLabel="Clear"
+          variant="danger"
+          onConfirm={() => {
+            setConfirmClear(false);
+            clearResolved();
+          }}
+          onCancel={() => setConfirmClear(false)}
+        />
+      ) : null}
+    </ManageLayout>
   );
 };
 

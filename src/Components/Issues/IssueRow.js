@@ -1,86 +1,66 @@
 import React from "react";
-import { StatusBadge, useStatusTokens } from "@trops/dash-react";
+import { ListRow, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { IssueDot } from "./IssueParts";
-import {
-  assetName,
-  kindLabel,
-  whatText,
-  whenText,
-  whereText,
-} from "./issueText";
+import { headlineOf } from "./IssueDetail";
+import { whereKicker } from "./issueText";
 
-const KIND_STATE = { widget: "neutral", bot: "info", provider: "success" };
-
-/** The kind of thing an issue is about, as a small badge. */
-export const IssueKindBadge = ({ kind }) => (
-  <StatusBadge state={KIND_STATE[kind] || "neutral"} label={kindLabel(kind)} />
-);
+/** Its dot: red / amber when open, a ring when muted, green when resolved. */
+export const rowSeverity = (issue) =>
+  issue.status === "resolved"
+    ? "ok"
+    : issue.status === "muted"
+      ? "muted"
+      : issue.severity;
 
 /**
- * IssueRow — one issue in the Issues list: its dot, the asset's name and
- * kind, what went wrong, where, when, and how many times.
+ * IssueRow — one issue in Settings › Issues (DASH-303, the mockup): its
+ * status dot, its title, where it happened, and ×N when it happened more
+ * than once.
  */
-export const IssueRow = ({ issue, active = false, onClick, now }) => {
-  const { muted, strong, hairline, selectedBg, selectedBorder } =
-    useConfigTokens();
+export const IssueRow = ({ issue, active = false, onClick }) => {
+  const { muted } = useConfigTokens();
   const status = useStatusTokens();
-  const kind = issue && issue.asset && issue.asset.kind;
-  const where = whereText(issue);
+  const { title } = headlineOf(issue);
+  const where = whereKicker(issue);
   const n = (issue && issue.count) || 1;
   return (
-    <div role="listitem">
-      <button
-        type="button"
-        data-testid="issue-row"
-        aria-current={active ? "true" : undefined}
-        onClick={onClick}
-        className={`w-full text-left flex flex-row items-start gap-2.5 p-3 rounded-lg border ${
-          active ? `${selectedBg} ${selectedBorder}` : hairline
-        }`}
-      >
-        <IssueDot
-          severity={
-            issue.status === "resolved"
-              ? "ok"
-              : issue.status === "muted"
-                ? "muted"
-                : issue.severity
-          }
-          className="mt-1.5"
-        />
-        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-          <span className="flex flex-row items-center gap-2 min-w-0">
-            <span className={`text-sm font-semibold truncate ${strong}`}>
-              {assetName(issue)}
-            </span>
-            <IssueKindBadge kind={kind} />
-          </span>
-          <span className={`text-xs truncate ${strong}`}>
-            {whatText(issue)}
-          </span>
-          {where ? (
-            <span className={`text-xs truncate ${muted}`}>{where}</span>
-          ) : null}
+    <ListRow
+      testId="issue-row"
+      size="sm"
+      icon={<IssueDot severity={rowSeverity(issue)} className="mx-1.5" />}
+      title={
+        <span data-name className="block truncate" title={title}>
+          {title}
         </span>
-        <span className="flex-shrink-0 flex flex-col items-end gap-1">
-          <span className={`text-xs ${muted}`}>
-            {whenText(issue.lastAt, now)}
+      }
+      meta={
+        where ? (
+          <span className="block truncate" title={where}>
+            {where}
           </span>
-          {n > 1 ? (
-            <span
-              className={`text-xs font-semibold px-2 rounded-full ${
-                issue.status === "muted"
-                  ? `border ${hairline} ${muted}`
-                  : `${status.error.bg} ${status.error.text}`
-              }`}
-            >
-              {`×${n}`}
-            </span>
-          ) : null}
-        </span>
-      </button>
-    </div>
+        ) : null
+      }
+      ariaLabel={[title, where, n > 1 ? `${n} times` : ""]
+        .filter(Boolean)
+        .join(", ")}
+      selected={active}
+      onClick={onClick}
+      control={
+        n > 1 ? (
+          <span
+            data-testid="issue-row-count"
+            className={`text-xs whitespace-nowrap pr-2 ${
+              issue.status === "open"
+                ? `font-semibold ${status.warning.text}`
+                : muted
+            }`}
+          >
+            {`×${n}`}
+          </span>
+        ) : null
+      }
+    />
   );
 };
 

@@ -151,15 +151,6 @@ export function rawErrorText(issue) {
     .raw;
 }
 
-/** One line for a list row: "Notes MCP › search_notes: ECONNREFUSED…". */
-export function whatText(issue) {
-  if (!issue) return "";
-  const call = callText(issue.call);
-  const err = errorText(issue);
-  if (call && err) return `${call}: ${err}`;
-  return err || issue.title || "";
-}
-
 /** Its name, for the row's first line. */
 export function assetName(issue) {
   const a = (issue && issue.asset) || {};
@@ -181,16 +172,31 @@ export function whereText(issue, { long = false } = {}) {
   return dash ? `${kind} on ${dash}` : kind;
 }
 
-/** The detail's sub line: "Widget on Life HQ · 12 times since 7:30 AM · last today 8:02 AM". */
-export function detailLine(issue, now = new Date()) {
-  const last = whenLongText(issue && issue.lastAt, now);
-  return [
-    whereText(issue, { long: true }),
-    countText(issue, now),
-    last ? `last ${last.charAt(0).toLowerCase()}${last.slice(1)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const lowerFirst = (s) =>
+  s ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : "";
+
+/** "Today 8:02 AM" → "today 8:02 AM" mid-sentence; a date ("Dec 6") keeps its capital. */
+export const midSentence = (s) =>
+  /^(Today|Yesterday)\b/.test(s || "") ? lowerFirst(s) : s || "";
+
+/** Where, for the detail's kicker: "widget on Life HQ", "bot", "provider". */
+export function whereKicker(issue) {
+  return lowerFirst(whereText(issue, { long: true }));
+}
+
+/**
+ * When and how often, in words (DASH-303): "Happened 12 times since 7:30
+ * AM, last today 8:02 AM." / "Happened once, today 8:02 AM."
+ */
+export function happenedText(issue, now = new Date()) {
+  if (!issue) return "";
+  const n = issue.count || 1;
+  const last = midSentence(whenLongText(issue.lastAt, now));
+  if (n < 2) return `Happened once${last ? `, ${last}` : ""}.`;
+  const since = midSentence(whenText(issue.firstAt, now));
+  return `Happened ${n} times${since ? ` since ${since}` : ""}${
+    last ? `, last ${last}` : ""
+  }.`;
 }
 
 /**
@@ -265,9 +271,7 @@ export const problemsText = (n) => `${n} problem${n === 1 ? "" : "s"}`;
 /** "Muted since today 9:04 AM" — or "Muted". */
 export function mutedSinceText(issue, now = new Date()) {
   const at = whenLongText(issue && issue.mutedAt, now);
-  return at
-    ? `Muted since ${at.charAt(0).toLowerCase()}${at.slice(1)}`
-    : "Muted";
+  return at ? `Muted since ${midSentence(at)}` : "Muted";
 }
 
 /** "214 times since you muted it", or that it hasn't happened since. */

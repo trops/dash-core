@@ -1,10 +1,13 @@
 import {
   firstLineClipped,
+  happenedText,
   isSignInIssue,
+  mutedSinceText,
   quotedError,
+  whereKicker,
   withoutProvidersPageTip,
 } from "./issueText";
-import { headlineOf, timelineOf } from "./IssueDetail";
+import { errorLines, headlineOf, whatHappenedLines } from "./IssueDetail";
 import { fixWithAiDraft } from "./issueActions";
 
 describe("isSignInIssue — from the issue's cause", () => {
@@ -54,7 +57,7 @@ describe("withoutProvidersPageTip / firstLineClipped", () => {
   });
 });
 
-describe("headlineOf / timelineOf — a bot warning says its message once", () => {
+describe("headlineOf / errorLines — a bot warning says its message once", () => {
   const warning = {
     status: "open",
     severity: "warning",
@@ -80,13 +83,60 @@ describe("headlineOf / timelineOf — a bot warning says its message once", () =
       "Totally different",
     );
   });
-  it("timeline: short entries, never the whole message again", () => {
-    const whats = timelineOf(warning).map((t) => t.what);
-    expect(whats).toEqual([
-      "Happened again",
-      "Something",
-      "It happened for the first time",
-    ]);
+  it("Error says the message once: none when the title already says it", () => {
+    expect(errorLines(warning)).toEqual([]);
+  });
+});
+
+describe("happenedText / whereKicker / whatHappenedLines (DASH-303)", () => {
+  const now = new Date(2026, 11, 8, 17, 30);
+  const at = (h, m) => new Date(2026, 11, 8, h, m).toISOString();
+  it("once, or how many times since when", () => {
+    expect(happenedText({ count: 1, lastAt: at(15, 18) }, now)).toMatch(
+      /^Happened once, today 3:18\sPM\.$/,
+    );
+    expect(
+      happenedText({ count: 3, firstAt: at(9, 0), lastAt: at(17, 1) }, now),
+    ).toMatch(/^Happened 3 times since 9:00\sAM, last today 5:01\sPM\.$/);
+  });
+  it("a date keeps its capital", () => {
+    const dec6 = new Date(2026, 11, 6, 8, 48).toISOString();
+    expect(happenedText({ count: 1, lastAt: dec6 }, now)).toMatch(
+      /^Happened once, Dec 6/,
+    );
+  });
+  it("the muted line: today in lower case, a date keeps its capital", () => {
+    expect(mutedSinceText({ mutedAt: at(15, 7) }, now)).toMatch(
+      /^Muted since today 3:07/,
+    );
+    const dec6 = new Date(2026, 11, 6, 8, 48).toISOString();
+    expect(mutedSinceText({ mutedAt: dec6 }, now)).toMatch(
+      /^Muted since Dec 6/,
+    );
+  });
+  it("a bot issue with no likely cause says the error's first line", () => {
+    expect(
+      whatHappenedLines({
+        title: "Digest's run failed",
+        message: "Gmail said no\nmore detail",
+        asset: { kind: "bot", name: "Digest" },
+      }),
+    ).toEqual(["Gmail said no"]);
+  });
+  it("where, for the kicker", () => {
+    expect(
+      whereKicker({ asset: { kind: "widget", dashboardName: "Life HQ" } }),
+    ).toBe("widget on Life HQ");
+    expect(whereKicker({ asset: { kind: "bot" } })).toBe("bot");
+    expect(whereKicker({ asset: { kind: "provider" } })).toBe("provider");
+  });
+  it("a failed call with no likely cause says what it tried", () => {
+    expect(
+      whatHappenedLines({
+        asset: { kind: "widget", name: "Weather" },
+        call: { provider: "Weather MCP", tool: "forecast" },
+      }),
+    ).toEqual(["Weather asked for forecast from Weather MCP, and it failed."]);
   });
 });
 
