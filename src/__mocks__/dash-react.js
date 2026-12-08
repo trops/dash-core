@@ -121,7 +121,16 @@ function SelectMenu({ name, selectedValue, onChange, children }) {
   );
 }
 
-function TextArea({ label, value, onChange, placeholder, rows, ...htmlProps }) {
+function TextArea({
+  label,
+  value,
+  onChange,
+  placeholder,
+  rows,
+  // Like dash-react: its accessible name when there's no visible label.
+  ariaLabel,
+  ...htmlProps
+}) {
   // dash-react spreads extra props (onKeyDown, aria-label…) onto <textarea>.
   const {
     className: _c,
@@ -140,6 +149,7 @@ function TextArea({ label, value, onChange, placeholder, rows, ...htmlProps }) {
     label,
     React.createElement("textarea", {
       ...rest,
+      "aria-label": ariaLabel || undefined,
       "data-autogrow": autoGrow ? "true" : undefined,
       value: value,
       onChange: (e) => onChange(e.target.value),

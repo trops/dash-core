@@ -4,6 +4,8 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+// The suggestions open from the list's line (DASH-299): Review.
 import { ThemeContext } from "@trops/dash-react";
 import { SkillsPage } from "./SkillsPage";
 import { costText, suggestionRequest } from "./SkillSuggestions";
@@ -45,7 +47,7 @@ afterEach(() => {
 describe("suggested skills", () => {
   it("says which bot keeps failing what, how often and what it cost", async () => {
     setup({ open: [PATTERN], added: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Suggestions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     expect(
       await screen.findByText(
         /Brief Bot failed “Short answer” in 3 of its last 6 jobs/,
@@ -63,7 +65,7 @@ describe("suggested skills", () => {
     const { skills } = setup({ open: [PATTERN], added: [] });
     const opened = jest.fn();
     window.addEventListener("dash:open-workspace", opened);
-    fireEvent.click(await screen.findByRole("button", { name: "Suggestions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Make a skill with AI" }),
     );
@@ -80,7 +82,7 @@ describe("suggested skills", () => {
 
   it("Dismiss hides it", async () => {
     const { skills } = setup({ open: [PATTERN], added: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Suggestions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
     await waitFor(() =>
       expect(skills.actOnSuggestion).toHaveBeenCalledWith(
@@ -106,7 +108,7 @@ describe("suggested skills", () => {
         },
       ],
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Suggestions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     expect(
       await screen.findByText("No bot keeps failing the same check right now."),
     ).toBeInTheDocument();
