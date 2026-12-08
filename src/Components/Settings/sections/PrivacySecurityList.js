@@ -112,7 +112,9 @@ export const PrivacySecurityList = ({
 
       {shownBots.length > 0 ? (
         <>
-          <ListGroupLabel text="Bots" />
+          <div className="flex-shrink-0 pt-2">
+            <ListGroupLabel text="Bots" />
+          </div>
           {shownBots.map((b) =>
             row(
               botKey(b.botId),
@@ -128,20 +130,26 @@ export const PrivacySecurityList = ({
         <>
           {withGrants.length > 0 ? (
             <>
-              <ListGroupLabel text="Has grants" />
+              <div className="flex-shrink-0 pt-2">
+                <ListGroupLabel text="Has grants" />
+              </div>
               {withGrants.map(packageRow)}
             </>
           ) : null}
           {withoutGrants.length > 0 ? (
             <>
-              <ListGroupLabel text="No grants" />
+              <div className="flex-shrink-0 pt-2">
+                <ListGroupLabel text="No grants" />
+              </div>
               {withoutGrants.map(packageRow)}
             </>
           ) : null}
         </>
       ) : filtered.length > 0 ? (
         <>
-          <ListGroupLabel text="Packages" />
+          <div className="flex-shrink-0 pt-2">
+            <ListGroupLabel text="Packages" />
+          </div>
           {filtered.map(packageRow)}
         </>
       ) : null}

@@ -102,9 +102,9 @@ const NotificationsBody = ({ workspaces }) => {
   );
   const packageOptions = useMemo(
     () =>
-      [
-        ...new Set(widgetInstances.map((w) => w.package).filter(Boolean)),
-      ].sort(sortByName),
+      [...new Set(widgetInstances.map((w) => w.package).filter(Boolean))].sort(
+        sortByName,
+      ),
     [widgetInstances],
   );
   const hasActiveFilters =
@@ -212,13 +212,15 @@ const NotificationsBody = ({ workspaces }) => {
         onClick={() => setSelectedKey(GLOBAL_KEY)}
         testId="notifications-row-global"
       />
-      <ListGroupLabel
-        text={
-          hasActiveFilters
-            ? `Widgets · ${filteredInstances.length} of ${widgetInstances.length}`
-            : `Widgets · ${widgetInstances.length}`
-        }
-      />
+      <div className="flex-shrink-0 pt-2">
+        <ListGroupLabel
+          text={
+            hasActiveFilters
+              ? `Widgets · ${filteredInstances.length} of ${widgetInstances.length}`
+              : `Widgets · ${widgetInstances.length}`
+          }
+        />
+      </div>
       {widgetInstances.length === 0 ? (
         <span className={`text-sm px-2 ${muted}`}>
           No widgets with notifications yet. Widgets that send them show here.
@@ -248,7 +250,7 @@ const NotificationsBody = ({ workspaces }) => {
         onChange={setSearchQuery}
         placeholder="Search widgets"
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col gap-2">
         <SelectInput
           ariaLabel="Dashboard"
           value={filterDashboard}
