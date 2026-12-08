@@ -64,10 +64,8 @@ describe("DashboardStage — full-screen edit shell", () => {
     expect(header[1]).not.toMatch(/onOpenConfig=/);
   });
 
-  test("the team strip shows on a dashboard with a team, only while viewing it (DASH-290)", () => {
-    expect(source).toMatch(
-      /const hasTeamStrip =\s*\(popout \|\| previewMode\) &&\s*!!workspaceSelected &&\s*\(team\.members \|\| \[\]\)\.length > 0;/,
-    );
+  test("the stage places the team with teamPlacement (DASH-290)", () => {
+    expect(source).toMatch(/const placement = teamPlacement\(\{/);
     expect(source).toMatch(/\{hasTeamStrip \? \(\s*<div[^>]*>\s*<TeamStrip/);
   });
 

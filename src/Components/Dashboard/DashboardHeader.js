@@ -19,10 +19,11 @@ import deepEqual from "deep-equal";
  *
  * Viewing: the title, a settings cog (Dashboard settings, DASH-289) and
  * "Edit layout"; Pop out beside it. The team strip under it carries the
- * team (TeamStrip). The stage's other views — the team diagram (Bots) and
- * its jobs — are opened from the strip's ⋯; while one shows, the title is
- * a breadcrumb ("← Code Factory › Team") whose name goes back. Editing: what's being edited,
- * + Row / + Column, Cancel and Save.
+ * team (TeamStrip). The stage's other views — the team (Bots view) and its
+ * jobs — open from the strip's ⋯, or from quiet "Team" and "Jobs" actions
+ * here when there's no strip (a dashboard with no bots). While one shows,
+ * the title is a breadcrumb ("← Code Factory › Team") whose name goes back.
+ * Editing: what's being edited, + Row / + Column, Cancel and Save.
  */
 const VIEW_NAMES = { bots: "Team", goals: "Jobs" };
 
@@ -42,13 +43,15 @@ export const DashboardHeader = ({
   onAddColumn = null,
   // Name, folder, theme, layout toggles and Dashboard Config moved to the
   // EditPanel (create-entry phase 1b).
-  // The stage's view: "dashboard", or the team diagram ("bots") / its jobs
-  // ("goals") opened from the team strip. The breadcrumb's name calls
-  // `onStageModeChange("dashboard")`.
+  // The stage's view: "dashboard", the team ("bots") or its jobs ("goals").
+  // `onStageModeChange(mode)` switches; the breadcrumb's name passes
+  // "dashboard".
   stageMode = "dashboard",
   onStageModeChange = null,
-  // A dashboard with no team strip still shows its jobs when it has some
-  // (goals-ledger PRD): waiting for you (amber) or being worked on.
+  // No team strip (a dashboard with no bots): quiet "Team" and "Jobs"
+  // actions open those views; Jobs shows what waits for you (amber) or is
+  // being worked on.
+  onOpenTeam = null,
   onOpenJobs = null,
   goalsAttention = 0,
   goalsWorking = 0,
@@ -60,6 +63,7 @@ export const DashboardHeader = ({
     (c) => c.toUpperCase(),
   );
   const muted = `${currentTheme["text-neutral-medium"] || ""} dr-role-muted`;
+  const strong = `${currentTheme["text-neutral-light"] || ""} dr-role-text`;
 
   useEffect(() => {
     if (deepEqual(workspace, workspaceSelected) === false) {
@@ -101,11 +105,10 @@ export const DashboardHeader = ({
                 <span className={muted} aria-hidden="true">
                   ›
                 </span>
-                <SubHeading
-                  title={VIEW_NAMES[stageMode] || stageMode}
-                  padding={false}
-                  className="truncate"
-                />
+                {/* The same type scale as the name before it. */}
+                <span className={`text-sm font-semibold truncate ${strong}`}>
+                  {VIEW_NAMES[stageMode] || stageMode}
+                </span>
               </>
             )}
             {onDashboard && onOpenSettings !== null ? (
@@ -114,28 +117,39 @@ export const DashboardHeader = ({
                 variant="outline"
                 ariaLabel="Dashboard settings"
                 tooltip="Dashboard settings"
+                className="h-8 w-8"
                 onClick={onOpenSettings}
               />
             ) : null}
-            {onDashboard && onOpenJobs !== null && jobsCount > 0 ? (
-              <button
-                type="button"
-                className="rounded-full"
-                onClick={onOpenJobs}
-                data-testid="header-jobs"
-              >
-                <StatusBadge
-                  dot={false}
-                  state={goalsAttention > 0 ? "warning" : "info"}
-                >
-                  {goalsAttention > 0
-                    ? `${goalsAttention} need${goalsAttention === 1 ? "s" : ""} you`
-                    : `${goalsWorking} job${goalsWorking === 1 ? "" : "s"} running`}
-                </StatusBadge>
-              </button>
-            ) : null}
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
+            {onDashboard && onOpenTeam !== null ? (
+              <Button3 onClick={onOpenTeam} testId="header-team">
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="users" className="h-3 w-3" />
+                  Team
+                </span>
+              </Button3>
+            ) : null}
+            {onDashboard && onOpenJobs !== null ? (
+              <Button3 onClick={onOpenJobs} testId="header-jobs">
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="list-check" className="h-3 w-3" />
+                  Jobs
+                  {jobsCount > 0 ? (
+                    <StatusBadge
+                      dot={false}
+                      size="sm"
+                      state={goalsAttention > 0 ? "warning" : "info"}
+                    >
+                      {goalsAttention > 0
+                        ? `${goalsAttention} need${goalsAttention === 1 ? "s" : ""} you`
+                        : `${goalsWorking} running`}
+                    </StatusBadge>
+                  ) : null}
+                </span>
+              </Button3>
+            ) : null}
             {onDashboard && onPopout !== null ? (
               <ButtonIcon3
                 icon="arrow-up-right-from-square"

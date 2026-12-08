@@ -219,12 +219,15 @@ export function useTeamBots(workspaceId) {
     });
     const approvalsFor = (botId) =>
       approvals.filter((a) => a && a.request && a.request.botId === botId);
+    // Who's paused, by id (the team strip's Pause / Resume, DASH-290).
+    const pausedIds = new Set((paused && paused.bots) || EMPTY);
     return {
       loading,
       lead,
       members,
       bots,
       running,
+      pausedIds,
       approvals,
       lastRunByBot,
       statusOf,

@@ -18,9 +18,10 @@ import { RETRY_WIDGET_EVENT } from "../../Issues/issueActions";
  * The element tree is identical in both modes — only the slots' content and
  * the root's classes change — so the widget passed as `children` stays
  * mounted when the dashboard switches modes instead of being rebuilt (and
- * reconnecting its providers). Both modes are one WidgetChrome-style card
- * (DASH-290): edit mode shows the edit header and footer; view mode shows
- * the widget's title and its ⋯ menu (Pop out).
+ * reconnecting its providers). Viewing it's bare (DASH-290): the widget
+ * draws itself; the frame only overlays its ⋯ menu (Pop out, on hover or
+ * focus), the problems chip and the problem edge. Editing it's one
+ * WidgetChrome-style card with the edit header and footer.
  *
  * Declared at module level on purpose: a component declared inside another
  * component's render is a new type on every render and remounts its subtree.
@@ -29,17 +30,17 @@ import { RETRY_WIDGET_EVENT } from "../../Issues/issueActions";
  * @param {React.ReactNode} header  edit-mode header (WidgetCard.Header)
  * @param {React.ReactNode} footer  edit-mode footer (WidgetCard.Footer)
  * @param {Function} [onPopout]     view mode: pop the widget out (its ⋯)
- * @param {React.ReactNode} [badge] view mode: shown beside the title's menu
+ * @param {React.ReactNode} [badge] view mode: shown at the top right
  * @param {object} [issueTarget]    this copy — { component, itemId,
  *   workspaceId } (itemId = widgetItemId(item)) — for its open issues
- *   (issues PRD): a problem-coloured edge, its problems chip beside the
- *   title in view mode (the card header has it while editing), and Retry
+ *   (issues PRD): a problem-coloured edge, its problems chip at the top
+ *   right in view mode (the card header has it while editing), and Retry
  *   from the Issues screens remounts just this copy.
  * @param {Function} [onSeeIssue]   view mode: the chip's "See what went wrong"
  * @param {React.ReactNode} children the cell body wrapping the widget — the
  *   same component type in both modes
  * @param {Function} [onSelect]     edit mode: select this widget (phase 1c)
- * @param {string}   [label]        the widget's name: view mode's title,
+ * @param {string}   [label]        the widget's name: its ⋯ menu's label,
  *   and the frame's name for screen readers while editing
  * @param {boolean}  [selected]     edit mode: this widget is selected
  * @param {boolean}  [related]      edit mode: connected to the selection
@@ -110,11 +111,17 @@ export function GridCellFrame({
           : undefined;
   const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
   const status = useStatusTokens();
-  // One card around the widget in both modes, WidgetChrome's look
-  // (DASH-290, the dash-react Screens/Main story): its surface, a hairline,
-  // 12px corners, no line under the title. Theme tokens only (they follow
-  // light/dark). The state — selected, related, a problem — is a 2px edge
-  // drawn over the card's own; dimmed fades the whole card.
+  // Viewing, the frame is bare (DASH-290, John's call): no card, padding or
+  // title of its own — a widget draws its own content and Panel, and the
+  // dashboard can read as one space. It only adds what isn't decoration,
+  // as overlays that take no room: the ⋯ menu (Pop out) at the top right on
+  // hover or keyboard focus, the problems chip, and the problem edge.
+  // Editing, it's one WidgetChrome-style card (12px corners, a hairline, no
+  // line under the header) with the edit header. Theme tokens only (they
+  // follow light/dark). Selected / related / a problem are a 2px edge drawn
+  // over it; dimmed fades the whole card.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const chrome = getStylesForItem(themeObjects.WIDGET_CHROME, currentTheme, {});
   const hairline = `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
   const edge =
@@ -126,19 +133,15 @@ export function GridCellFrame({
           ? `border-2 ${status.error.accentBorder}`
           : "";
   const fadeClass = state === "dimmed" ? "opacity-50" : "";
-  // Viewing: the title and the widget's menu (WidgetChrome's header), with
-  // its problems chip before the menu — never over the widget itself.
-  const viewHeader = (
-    <div
-      className="flex flex-row items-center justify-between gap-2 px-4 pt-3 pb-1"
-      data-testid="widget-frame-header"
-    >
-      <div
-        className={`text-sm font-semibold truncate ${chrome.textColor || ""}`}
+  const menuShown = hovered || focused;
+  // Viewing: the problems chip and the ⋯, in one row at the top right,
+  // never over the widget's own title at the left.
+  const viewCorner =
+    hasIssues || badge || showPopout ? (
+      <span
+        className="absolute top-1 right-1 z-10 flex flex-row items-center gap-1"
+        data-testid="widget-frame-corner"
       >
-        {label}
-      </div>
-      <div className="flex flex-row items-center gap-1 shrink-0">
         {badge}
         {hasIssues ? (
           <WidgetIssueChip
@@ -150,24 +153,34 @@ export function GridCellFrame({
           />
         ) : null}
         {showPopout ? (
-          <OverflowMenu
-            quiet
-            ariaLabel={label ? `${label} widget menu` : "Widget menu"}
-            items={[
-              {
-                label: "Pop out",
-                icon: "arrow-up-right-from-square",
-                onClick: () => onPopout(),
-              },
-            ]}
-          />
+          <span
+            className={`dr-row-actions transition-opacity ${
+              menuShown ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+            data-testid="widget-frame-menu"
+          >
+            <OverflowMenu
+              quiet
+              ariaLabel={label ? `${label} widget menu` : "Widget menu"}
+              items={[
+                {
+                  label: "Pop out",
+                  icon: "arrow-up-right-from-square",
+                  onClick: () => onPopout(),
+                },
+              ]}
+            />
+          </span>
         ) : null}
-      </div>
-    </div>
-  );
+      </span>
+    ) : null;
   return (
     <div
-      className={`dr-card relative flex flex-col w-full h-full min-h-0 overflow-hidden rounded-xl border ${chrome.backgroundColor || ""} ${hairline} ${fadeClass}`}
+      className={
+        editing
+          ? `dr-card relative flex flex-col w-full h-full min-h-0 overflow-hidden rounded-xl border ${chrome.backgroundColor || ""} ${hairline} ${fadeClass}`
+          : "relative flex flex-col w-full h-full min-h-0"
+      }
       data-state={state}
       data-testid="widget-frame"
       role={canSelect ? "group" : undefined}
@@ -185,26 +198,33 @@ export function GridCellFrame({
             }
           : undefined
       }
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
     >
-      {editing ? header : viewHeader}
+      {editing ? header : null}
       {/* The same element in both modes, so the widget stays mounted. */}
-      <div
-        className={`relative flex-1 min-h-0 flex flex-col ${
-          editing ? "" : "overflow-auto px-4 pb-4"
-        }`}
-      >
-        <WidgetFrameContext.Provider value={true}>
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        {/* Editing, the card has the widget's name and edge, so what's
+            drawn in its place (the guard's Paused / Stopped) leaves out its
+            own; viewing, the frame is bare and they keep theirs. */}
+        <WidgetFrameContext.Provider value={!!editing}>
           <React.Fragment key={`retry-${retryCount}`}>
             {children}
           </React.Fragment>
         </WidgetFrameContext.Provider>
       </div>
-      {editing ? footer : null}
+      {editing ? footer : viewCorner}
       {edge ? (
         <span
           aria-hidden="true"
           data-testid="widget-frame-edge"
-          className={`pointer-events-none absolute inset-0 rounded-xl ${edge}`}
+          className={`pointer-events-none absolute inset-0 ${
+            editing ? "rounded-xl" : "rounded-lg"
+          } ${edge}`}
         />
       ) : null}
     </div>

@@ -13,13 +13,14 @@ import {
   waitFor,
 } from "@testing-library/react";
 
-let mockContacts;
-jest.mock("./useBotContacts", () => ({
-  useBotContacts: () => mockContacts,
-}));
 let mockSetup;
 jest.mock("./useTeamSetup", () => ({
   useTeamSetup: () => mockSetup,
+}));
+// Setup opens over the dashboard; its checklist is tested on its own.
+jest.mock("./TeamSetupModal", () => ({
+  TeamSetupModal: ({ open, workspace }) =>
+    open ? <div data-testid="team-setup-modal">{workspace.name}</div> : null,
 }));
 
 import {
@@ -55,21 +56,13 @@ function team(extra = {}) {
     members,
     bots: [lead, ...members],
     running: [],
+    pausedIds: new Set(),
     badge: { count: 0 },
     ...extra,
   };
 }
 
-function setup({ t = team(), contacts = {}, api = {}, props = {} } = {}) {
-  mockContacts = {
-    bots: [lead, triage, planner, coder, reviewer, qa],
-    running: [],
-    paused: new Set(),
-    budgets: {},
-    stop: jest.fn().mockResolvedValue(undefined),
-    setBotPaused: jest.fn().mockResolvedValue(undefined),
-    ...contacts,
-  };
+function setup({ t = team(), api = {}, props = {} } = {}) {
   mockSetup = mockSetup || { ready: true, untested: null };
   const bots = {
     run: jest.fn().mockResolvedValue({ status: "completed" }),
@@ -78,6 +71,9 @@ function setup({ t = team(), contacts = {}, api = {}, props = {} } = {}) {
       .mockResolvedValue({ jobId: "job_1", item: { id: "T-1" } }),
     listJobs: jest.fn().mockResolvedValue([]),
     stopJob: jest.fn().mockResolvedValue({}),
+    stop: jest.fn().mockResolvedValue({}),
+    pauseBot: jest.fn().mockResolvedValue({}),
+    resumeBot: jest.fn().mockResolvedValue({}),
     ...api,
   };
   window.mainApi = { bots };
@@ -138,20 +134,21 @@ describe("TeamStrip — pure parts", () => {
 });
 
 describe("TeamStrip", () => {
-  it("shows nothing for a dashboard without a team", () => {
-    setup({ t: team({ members: [], bots: [lead] }) });
+  it("shows nothing for a dashboard with no bots at all", () => {
+    setup({ t: team({ lead: null, members: [], bots: [] }) });
     expect(screen.queryByTestId("team-strip")).toBeNull();
   });
 
-  it("shows four faces and +N, the team and its next run", () => {
+  it("shows four faces (the lead first) and +N, every bot counted, and its next run", () => {
     setup();
-    expect(screen.getByText("Code Factory team · 5 bots")).toBeInTheDocument();
+    expect(screen.getByText("Code Factory team · 6 bots")).toBeInTheDocument();
+    expect(screen.getByLabelText("Lead settings")).toBeInTheDocument();
     expect(screen.getByTestId("team-next-run")).toHaveTextContent(
       "Next run every weekday at 9:00 AM",
     );
     expect(screen.getByLabelText("Planner settings")).toBeInTheDocument();
     expect(screen.queryByLabelText("QA settings")).toBeNull();
-    expect(screen.getByText("+1")).toBeInTheDocument();
+    expect(screen.getByText("+2")).toBeInTheDocument();
   });
 
   it("a face opens that bot's settings window; +N opens the team", () => {
@@ -162,7 +159,7 @@ describe("TeamStrip", () => {
     expect(events).toEqual([
       { type: "dash:open-bot", detail: { botId: "b3" } },
     ]);
-    fireEvent.click(screen.getByText("+1"));
+    fireEvent.click(screen.getByText("+2"));
     expect(handlers.onOpenTeam).toHaveBeenCalled();
   });
 
@@ -185,23 +182,23 @@ describe("TeamStrip", () => {
 
   it("Pause pauses every bot; a paused team says so and Resume turns them on", async () => {
     const offPause = listen("dash:bots-pause-changed");
-    setup();
+    const { bots } = setup();
     await act(async () => {
       fireEvent.click(screen.getByLabelText("Pause"));
     });
     offPause();
-    expect(mockContacts.setBotPaused).toHaveBeenCalledTimes(5);
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", true);
+    expect(bots.pauseBot).toHaveBeenCalledTimes(5);
+    expect(bots.pauseBot).toHaveBeenCalledWith("b1");
     expect(events.map((e) => e.type)).toContain("dash:bots-pause-changed");
-    // Paused.
-    setup({
-      contacts: { paused: new Set(["b1", "b2", "b3", "b4", "b5"]) },
+    // Paused (as useTeamBots has it).
+    const again = setup({
+      t: team({ pausedIds: new Set(["b1", "b2", "b3", "b4", "b5"]) }),
     });
     expect(screen.getAllByText("Paused").length).toBeGreaterThan(0);
     await act(async () => {
       fireEvent.click(screen.getAllByLabelText("Resume")[0]);
     });
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", false);
+    expect(again.bots.resumeBot).toHaveBeenCalledWith("b1");
   });
 
   it("running: the badge says so and opens its jobs; Stop asks, then stops its jobs and bots", async () => {
@@ -228,7 +225,7 @@ describe("TeamStrip", () => {
     });
     expect(bots.listJobs).toHaveBeenCalledWith(7, { open: true });
     expect(bots.stopJob).toHaveBeenCalledWith("job_9");
-    expect(mockContacts.stop).toHaveBeenCalledWith("b3");
+    expect(bots.stop).toHaveBeenCalledWith("b3");
     expect(screen.getByTestId("team-strip-status")).toHaveTextContent(
       "Stopped 1 job.",
     );
@@ -272,15 +269,12 @@ describe("TeamStrip", () => {
     );
     fireEvent.click(screen.getByText("Open setup ›"));
     off();
-    expect(events).toEqual([
-      {
-        type: "dash:open-page",
-        detail: { page: "bots", teamId: 7, setup: true },
-      },
-    ]);
+    // In place, over the dashboard: not Manage › Bots.
+    expect(events).toEqual([]);
+    expect(screen.getByTestId("team-setup-modal")).toBeInTheDocument();
   });
 
-  it("Setup opens the team's setup and shows its status", () => {
+  it("Setup opens the team's setup in place and shows its status", () => {
     mockSetup = {
       ready: false,
       short: "Setup · 2",
@@ -290,7 +284,10 @@ describe("TeamStrip", () => {
     setup();
     fireEvent.click(screen.getByText("Setup · 2"));
     off();
-    expect(events[0].detail).toEqual({ page: "bots", teamId: 7, setup: true });
+    expect(events).toEqual([]);
+    expect(screen.getByTestId("team-setup-modal")).toHaveTextContent(
+      "Code Factory",
+    );
   });
 
   it("+ Add bot opens the Add bot window joined to this team", () => {
@@ -303,10 +300,10 @@ describe("TeamStrip", () => {
     ]);
   });
 
-  it("⋯ opens the team diagram and its jobs", () => {
+  it("⋯ opens the team and its jobs", () => {
     const { handlers } = setup();
     fireEvent.click(screen.getByLabelText("More team views"));
-    fireEvent.click(screen.getByText("Team diagram"));
+    fireEvent.click(screen.getByText("Team"));
     expect(handlers.onOpenTeam).toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText("More team views"));
     fireEvent.click(screen.getByText("Jobs"));
@@ -327,6 +324,37 @@ describe("TeamStrip", () => {
       "2 need you",
     );
     fireEvent.click(screen.getByTestId("team-needs-you"));
+    expect(handlers.onOpenJobs).toHaveBeenCalled();
+  });
+
+  it("a bot running outside a job: the badge opens the team, not Jobs", () => {
+    const { handlers } = setup({ t: team({ running: ["b3"] }) });
+    expect(screen.getByTestId("team-running")).toHaveTextContent(
+      "1 bot running",
+    );
+    fireEvent.click(screen.getByTestId("team-running"));
+    expect(handlers.onOpenTeam).toHaveBeenCalled();
+    expect(handlers.onOpenJobs).not.toHaveBeenCalled();
+  });
+
+  it("a team that is only its lead: its face, attention, + Add bot and ⋯", () => {
+    const target = { botId: "l1", tab: "activity" };
+    const { handlers } = setup({
+      t: team({
+        members: [],
+        bots: [lead],
+        badge: { count: 1, label: "1 approval waits: Lead", target },
+      }),
+    });
+    expect(screen.getByText("Code Factory team · 1 bot")).toBeInTheDocument();
+    expect(screen.getByLabelText("Lead settings")).toBeInTheDocument();
+    expect(screen.getByText("Add bot")).toBeInTheDocument();
+    expect(screen.queryByText("Run now")).toBeNull();
+    expect(screen.queryByText("Test")).toBeNull();
+    fireEvent.click(screen.getByTestId("team-attention"));
+    expect(handlers.onOpenAttention).toHaveBeenCalledWith(target);
+    fireEvent.click(screen.getByLabelText("More team views"));
+    fireEvent.click(screen.getByText("Jobs"));
     expect(handlers.onOpenJobs).toHaveBeenCalled();
   });
 });

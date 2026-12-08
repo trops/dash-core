@@ -83,6 +83,7 @@ import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { BotsView } from "../Bots/BotsView";
 import { TeamStrip } from "../Bots/TeamStrip";
+import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
 import { goalCounts, shownGoals } from "../Goals/goalText";
@@ -403,10 +404,16 @@ const DashboardStageInner = ({
   const goalsWorking = goalCount.working + dashboardJobCount.running;
   // The team strip (DASH-290): on a dashboard with a team, while viewing
   // it (not while its layout is edited).
-  const hasTeamStrip =
-    (popout || previewMode) &&
-    !!workspaceSelected &&
-    (team.members || []).length > 0;
+  // A team that is only its lead gets a small strip (its face, attention,
+  // + Add bot); a dashboard with no bots at all gets quiet Team / Jobs
+  // actions in the header instead.
+  const placement = teamPlacement({
+    popout,
+    previewMode,
+    workspace: workspaceSelected,
+    team,
+  });
+  const hasTeamStrip = placement.strip;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it
   // shows in preview and in popouts, never in edit mode. A popout opened from
@@ -611,6 +618,24 @@ const DashboardStageInner = ({
     [workspaceSelected],
   );
 
+  const leaveBotsGuardedRef = useRef(null);
+  // Escape on the Team or Jobs view goes back to the dashboard (DASH-290),
+  // unless something on top (a window, a menu) takes it.
+  useEffect(() => {
+    if (stageMode === "dashboard" || !workspaceSelected) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (
+        typeof document !== "undefined" &&
+        document.querySelector('[role="dialog"], [aria-modal="true"]')
+      )
+        return;
+      leaveBotsGuardedRef.current(() => setStageMode("dashboard"));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stageMode, workspaceSelected, setStageMode]);
+
   // Unsaved bot edits in the Bots view's Settings tab. Leaving the Bots view
   // (the header's Dashboard switch, or the edit button) asks first.
   const botsDirtyRef = useRef(false);
@@ -622,6 +647,7 @@ const DashboardStageInner = ({
     }
     action();
   };
+  leaveBotsGuardedRef.current = leaveBotsGuarded;
 
   // The Bot monitor's "Open in Bots view": switch in place when it's the
   // dashboard you're viewing; otherwise open that dashboard as a popout in
@@ -3430,10 +3456,15 @@ const DashboardStageInner = ({
                               : leaveBotsGuarded(() => setStageMode(mode))
                         : null
                     }
-                    // No team strip: its jobs, when it has some, by the
-                    // title (the strip has them otherwise).
+                    // No team strip: the Team and Jobs views from the
+                    // header (the strip's ⋯ has them otherwise).
+                    onOpenTeam={
+                      placement.headerActions
+                        ? () => setStageMode("bots")
+                        : null
+                    }
                     onOpenJobs={
-                      (popout || previewMode) && !hasTeamStrip
+                      placement.headerActions
                         ? () => setStageMode("goals")
                         : null
                     }
@@ -3557,7 +3588,7 @@ const DashboardStageInner = ({
                       <>
                         {/* The team, on the dashboard (DASH-290). */}
                         {hasTeamStrip ? (
-                          <div className="flex-shrink-0 px-4 pb-2">
+                          <div className="flex-shrink-0 px-7 pb-4">
                             <TeamStrip
                               workspace={workspaceSelected}
                               team={team}

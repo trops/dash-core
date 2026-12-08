@@ -76,18 +76,28 @@ describe("DashboardHeader — viewing, on the mockup layout (DASH-290)", () => {
     expect(screen.getByText("Jobs")).toBeInTheDocument();
   });
 
-  it("with no team strip, its jobs show by the title when it has some", () => {
+  it("with no team strip: quiet Team and Jobs actions, Jobs with what's going on", () => {
     const onOpenJobs = jest.fn();
-    const { rerender } = renderHeader({
-      onOpenJobs,
-      goalsAttention: 0,
-      goalsWorking: 2,
-    });
-    expect(screen.getByTestId("header-jobs")).toHaveTextContent(
-      "2 jobs running",
-    );
+    const onOpenTeam = jest.fn();
+    const { rerender } = renderHeader({ onOpenJobs, onOpenTeam });
+    // Always offered, even with nothing going on.
+    expect(screen.getByTestId("header-jobs")).toHaveTextContent("Jobs");
+    fireEvent.click(screen.getByTestId("header-team"));
+    expect(onOpenTeam).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("header-jobs"));
     expect(onOpenJobs).toHaveBeenCalled();
+    rerender(
+      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
+        <DashboardHeader
+          workspace={workspace}
+          preview
+          onOpenJobs={onOpenJobs}
+          goalsAttention={0}
+          goalsWorking={2}
+        />
+      </ThemeContext.Provider>,
+    );
+    expect(screen.getByTestId("header-jobs")).toHaveTextContent("2 running");
     rerender(
       <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
         <DashboardHeader
@@ -102,15 +112,10 @@ describe("DashboardHeader — viewing, on the mockup layout (DASH-290)", () => {
     expect(screen.getByTestId("header-jobs")).toHaveTextContent("1 needs you");
   });
 
-  it("no jobs link with nothing going on, or without a host for it", () => {
-    const { rerender } = renderHeader({ onOpenJobs: jest.fn() });
+  it("no Team or Jobs actions when the strip has them", () => {
+    renderHeader({ goalsWorking: 3 });
     expect(screen.queryByTestId("header-jobs")).toBeNull();
-    rerender(
-      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
-        <DashboardHeader workspace={workspace} preview goalsWorking={3} />
-      </ThemeContext.Provider>,
-    );
-    expect(screen.queryByTestId("header-jobs")).toBeNull();
+    expect(screen.queryByTestId("header-team")).toBeNull();
   });
 
   it("edit mode has no cog or view breadcrumb", () => {

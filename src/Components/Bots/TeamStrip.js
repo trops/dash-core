@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Button,
   Button2,
@@ -15,10 +15,9 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { avatarFamily } from "../AppPages/botSummary";
 import { OverflowMenu } from "../AppPages/ManageLayout";
 import { scheduleLabel } from "../Create/planChecklist";
-import { useBotContacts } from "./useBotContacts";
 import { useBotRun } from "./BotRunControls";
 import { useTeamSetup } from "./useTeamSetup";
-import { openTeamSetup } from "./openTeamSetup";
+import { TeamSetupModal } from "./TeamSetupModal";
 import { openJob } from "./TeamSetupChecklist";
 import { diagramEdges } from "./teamDiagram";
 import { helperIds, workOrder } from "./teamFlow";
@@ -31,16 +30,22 @@ import { helperIds, workOrder } from "./teamFlow";
  * (the stage's Bots and Jobs views, which no longer have a switch in the
  * header).
  *
- * Built on what the Bots view uses: useTeamBots (`team`), useBotRun for
- * Run now (the team's first bot in work order, as the diagram lays it out),
- * useBotContacts for pause and stop, useTeamSetup for Setup, and the
- * team's self-test (bots.testTeam).
+ * Built on what the Bots view uses: useTeamBots (`team`: its bots, who's
+ * running and who's paused — reloaded whenever any of that changes,
+ * wherever it was changed), useBotRun for Run now (the team's first bot in
+ * work order, as the diagram lays it out), useTeamSetup for Setup, and the
+ * team's self-test (bots.testTeam). Setup opens in place
+ * (TeamSetupModal). A team that is only its lead gets a small strip: its
+ * face, what needs attention, + Add bot and ⋯.
+ *
+ * The count is every bot of the team, the lead included, as the Bots view
+ * counts it.
  *
  * @param {object} workspace  the dashboard
  * @param {object} team       useTeamBots(workspace.id)
  * @param {number} [jobsRunning]  its jobs being worked on
  * @param {number} [needsYou]     its jobs and goals waiting for the user
- * @param {() => void} [onOpenTeam]  the team diagram (Bots view)
+ * @param {() => void} [onOpenTeam]  the team view (Bots view)
  * @param {() => void} [onOpenJobs]  its jobs (Jobs view)
  * @param {(target) => void} [onOpenAttention]  the bot the team's badge
  *   is about (team.badge.target)
@@ -48,6 +53,7 @@ import { helperIds, workOrder } from "./teamFlow";
 
 const SHOWN = 4;
 const EMPTY = [];
+const EMPTY_SET = new Set();
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function botsApi() {
@@ -117,28 +123,51 @@ export const TeamStrip = ({
 }) => {
   const { muted, strong } = useConfigTokens();
   const members = (team && team.members) || EMPTY;
+  const all = (team && team.bots) || EMPTY;
+  const lead = (team && team.lead) || null;
   const workspaceId = workspace ? workspace.id : null;
-  const c = useBotContacts();
+  const running = (team && team.running) || EMPTY;
+  const pausedIds = (team && team.pausedIds) || EMPTY_SET;
+  // useBotRun's view of the bots, from the team (no second load of them).
+  const setBotPaused = useCallback(async (botId, pause) => {
+    const b = botsApi();
+    if (!b) return;
+    if (pause && b.pauseBot) await b.pauseBot(botId);
+    if (!pause && b.resumeBot) await b.resumeBot(botId);
+  }, []);
+  const stopBot = useCallback(async (botId) => {
+    const b = botsApi();
+    if (b && b.stop) await b.stop(botId);
+  }, []);
+  const c = useMemo(
+    () => ({
+      bots: all,
+      running,
+      paused: pausedIds,
+      budgets: {},
+      setBotPaused,
+      stop: stopBot,
+    }),
+    [all, running, pausedIds, setBotPaused, stopBot],
+  );
   const entry = useMemo(() => entryBot(members), [members]);
   const run = useBotRun(entry, c);
-  const setup = useTeamSetup(workspaceId, team ? team.bots || members : []);
+  const setup = useTeamSetup(workspaceId, all);
   const [note, setNote] = useState(null);
   // The note's next step: the team's setup (a self-test needs its test
   // item there).
   const [noteFix, setNoteFix] = useState(false);
   const [testing, setTesting] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
 
-  if (!workspace || !members.length) return null;
+  if (!workspace || !all.length) return null;
+  const hasMembers = members.length > 0;
 
-  const pausedSet = (c && c.paused) || new Set();
-  const paused = members.every((b) => pausedSet.has(b.id));
-  const runningIds = new Set(
-    ((team && team.running) || EMPTY).map((r) => (r && r.id) || r),
-  );
+  const paused = hasMembers && members.every((b) => pausedIds.has(b.id));
+  const runningIds = new Set(running.map((r) => (r && r.id) || r));
   const runningBots = members.filter((b) => runningIds.has(b.id));
   const busy = jobsRunning > 0 || runningBots.length > 0;
-
   const setupOk = setup.ready && !setup.untested;
 
   // One line says what the last action did: a new one replaces Run now's.
@@ -148,13 +177,13 @@ export const TeamStrip = ({
     setNote(text);
     setNoteFix(fix);
   };
+  const openSetup = () => setSetupOpen(true);
 
   const togglePause = async () => {
-    if (!c || !c.setBotPaused) return;
     const pause = !paused;
     say(null);
     for (const b of members) {
-      if (pausedSet.has(b.id) !== pause) await c.setBotPaused(b.id, pause);
+      if (pausedIds.has(b.id) !== pause) await setBotPaused(b.id, pause);
     }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("dash:bots-pause-changed"));
@@ -176,16 +205,14 @@ export const TeamStrip = ({
     } catch (_e) {
       jobs = [];
     }
-    const running = jobs.filter((j) => j && j.status === "running");
-    for (const j of running) {
+    const going = jobs.filter((j) => j && j.status === "running");
+    for (const j of going) {
       if (b && b.stopJob) await b.stopJob(j.id);
     }
-    for (const bot of runningBots) {
-      if (c && c.stop) await c.stop(bot.id);
-    }
+    for (const bot of runningBots) await stopBot(bot.id);
     say(
-      running.length
-        ? `Stopped ${plural(running.length, "job", "jobs")}.`
+      going.length
+        ? `Stopped ${plural(going.length, "job", "jobs")}.`
         : "Stopped.",
     );
   };
@@ -231,27 +258,36 @@ export const TeamStrip = ({
       new CustomEvent("dash:open-bot", { detail: { botId: bot.id } }),
     );
 
-  const shown = members.slice(0, SHOWN);
-  const more = members.length - shown.length;
+  // The lead first, then its bots, as the Bots view lists them.
+  const faces = [lead, ...members].filter(Boolean);
+  const shown = faces.slice(0, SHOWN);
+  const more = faces.length - shown.length;
   const badge = team && team.badge && team.badge.count ? team.badge : null;
   const said = run.runStatus || note;
+  const runningWord =
+    jobsRunning > 0
+      ? `${plural(jobsRunning, "job", "jobs")} running`
+      : `${plural(runningBots.length, "bot", "bots")} running`;
 
   return (
     <section aria-label="Team" data-testid="team-strip">
-      <Card variant="outline" padding="px-4 py-3">
+      <Card variant="outline" padding="px-4 py-3" rounded="rounded-xl">
         <div className="flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex flex-row flex-wrap items-center gap-3 min-w-0">
-            <div className="flex flex-row items-center gap-0.5">
-              {shown.map((b) => (
+            <div className="flex flex-row items-center">
+              {shown.map((b, i) => (
                 <button
                   key={b.id}
                   type="button"
-                  className="rounded-full"
+                  className={`rounded-full ${i ? "-ml-1.5" : ""}`}
                   aria-label={`${b.name} settings`}
                   title={b.name}
                   onClick={() => openBot(b)}
                 >
-                  <ChatAvatar color={avatarFamily(b)}>
+                  <ChatAvatar
+                    color={avatarFamily(b)}
+                    className="h-7 w-7 rounded-full text-xs"
+                  >
                     {initialsOf(b)}
                   </ChatAvatar>
                 </button>
@@ -259,15 +295,18 @@ export const TeamStrip = ({
               {more > 0 ? (
                 <button
                   type="button"
-                  className="rounded-full"
+                  className="rounded-full -ml-1.5"
                   aria-label={`${plural(more, "more bot", "more bots")}: the team`}
-                  title={members
+                  title={faces
                     .slice(SHOWN)
                     .map((b) => b.name)
                     .join(", ")}
                   onClick={onOpenTeam || undefined}
                 >
-                  <ChatAvatar variant="soft">{`+${more}`}</ChatAvatar>
+                  <ChatAvatar
+                    variant="soft"
+                    className="h-7 w-7 rounded-full text-xs"
+                  >{`+${more}`}</ChatAvatar>
                 </button>
               ) : null}
             </div>
@@ -275,13 +314,15 @@ export const TeamStrip = ({
               <SubHeading3
                 padding={false}
                 title={`${workspace.name || "This dashboard"} team · ${plural(
-                  members.length,
+                  all.length,
                   "bot",
                   "bots",
                 )}`}
               />
               <span className={`text-sm ${muted}`} data-testid="team-next-run">
-                {nextRunText(members, entry)}
+                {hasMembers
+                  ? nextRunText(members, entry)
+                  : "Only its lead · add a bot to give it work"}
               </span>
             </div>
             {paused ? (
@@ -292,13 +333,14 @@ export const TeamStrip = ({
               <button
                 type="button"
                 className="rounded-full"
-                onClick={onOpenJobs || undefined}
+                // A bot running outside a job isn't in Jobs: the team then.
+                onClick={
+                  (jobsRunning > 0 ? onOpenJobs : onOpenTeam) || undefined
+                }
                 data-testid="team-running"
               >
                 <StatusBadge dot={false} state="info">
-                  {jobsRunning > 0
-                    ? `${plural(jobsRunning, "job", "jobs")} running`
-                    : `${plural(runningBots.length, "bot", "bots")} running`}
+                  {runningWord}
                 </StatusBadge>
               </button>
             ) : null}
@@ -333,47 +375,55 @@ export const TeamStrip = ({
             ) : null}
           </div>
           <div className="flex flex-row flex-wrap items-center gap-2">
-            <Button
-              onClick={() => {
-                setNote(null);
-                setNoteFix(false);
-                run.runNow();
-              }}
-              disabled={!run.canRun || run.isRunning || run.isOver}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <FontAwesomeIcon icon="play" className="h-3 w-3" />
-                Run now
-              </span>
-            </Button>
-            <ButtonIcon3
-              variant="outline"
-              icon={paused ? "play" : "pause"}
-              ariaLabel={paused ? "Resume" : "Pause"}
-              tooltip={paused ? "Resume the team" : "Pause the team"}
-              onClick={togglePause}
-            />
-            <Button2 onClick={() => setConfirmStop(true)} disabled={!busy}>
-              <span className="inline-flex items-center gap-1.5">
-                <FontAwesomeIcon icon="stop" className="h-3 w-3" />
-                Stop
-              </span>
-            </Button2>
-            <Button2 onClick={test} disabled={testing}>
-              <span className="inline-flex items-center gap-1.5">
-                <FontAwesomeIcon icon="flask" className="h-3 w-3" />
-                Test
-              </span>
-            </Button2>
-            <Button2 onClick={() => openTeamSetup(workspaceId)}>
-              <span
-                className="inline-flex items-center gap-1.5"
-                title={setup.badge || undefined}
-              >
-                <StatusBadge compact state={setupOk ? "success" : "warning"} />
-                {setupLabel(setup)}
-              </span>
-            </Button2>
+            {hasMembers ? (
+              <>
+                <Button
+                  onClick={() => {
+                    setNote(null);
+                    setNoteFix(false);
+                    run.runNow();
+                  }}
+                  disabled={!run.canRun || run.isRunning || run.isOver}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <FontAwesomeIcon icon="play" className="h-3 w-3" />
+                    Run now
+                  </span>
+                </Button>
+                <ButtonIcon3
+                  variant="outline"
+                  icon={paused ? "play" : "pause"}
+                  ariaLabel={paused ? "Resume" : "Pause"}
+                  tooltip={paused ? "Resume the team" : "Pause the team"}
+                  className="h-9 w-9"
+                  onClick={togglePause}
+                />
+                <Button2 onClick={() => setConfirmStop(true)} disabled={!busy}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <FontAwesomeIcon icon="stop" className="h-3 w-3" />
+                    Stop
+                  </span>
+                </Button2>
+                <Button2 onClick={test} disabled={testing}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <FontAwesomeIcon icon="flask" className="h-3 w-3" />
+                    Test
+                  </span>
+                </Button2>
+                <Button2 onClick={openSetup}>
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    title={setup.badge || undefined}
+                  >
+                    <StatusBadge
+                      compact
+                      state={setupOk ? "success" : "warning"}
+                    />
+                    {setupLabel(setup)}
+                  </span>
+                </Button2>
+              </>
+            ) : null}
             <Button3 onClick={addBot}>
               <span className="inline-flex items-center gap-1.5">
                 <FontAwesomeIcon icon="plus" className="h-3 w-3" />
@@ -386,7 +436,7 @@ export const TeamStrip = ({
               items={[
                 onOpenTeam
                   ? {
-                      label: "Team diagram",
+                      label: "Team",
                       icon: "diagram-project",
                       onClick: onOpenTeam,
                     }
@@ -413,7 +463,7 @@ export const TeamStrip = ({
                   className={`underline ${strong}`}
                   onClick={() => {
                     say(null);
-                    openTeamSetup(workspaceId);
+                    openSetup();
                   }}
                 >
                   {run.runFix ? "Finish setup ›" : "Open setup ›"}
@@ -437,6 +487,12 @@ export const TeamStrip = ({
         variant="danger"
         onConfirm={stopAll}
         onCancel={() => setConfirmStop(false)}
+      />
+      <TeamSetupModal
+        open={setupOpen}
+        workspace={workspace}
+        bots={members}
+        onClose={() => setSetupOpen(false)}
       />
     </section>
   );

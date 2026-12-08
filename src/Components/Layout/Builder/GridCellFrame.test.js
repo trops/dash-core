@@ -62,18 +62,25 @@ describe("GridCellFrame", () => {
     expect(screen.getByText("edit footer")).toBeInTheDocument();
   });
 
-  test("view mode: the widget's title and its ⋯ menu pop it out; editing has neither", () => {
+  test("view mode: a ⋯ in the corner pops it out — shown on hover or keyboard focus; editing has none", () => {
     const onPopout = jest.fn();
     const { rerender } = render(
       frame(false, { onPopout, label: "Important Emails" }),
     );
-    const head = screen.getByTestId("widget-frame-header");
-    expect(head).toHaveTextContent("Important Emails");
-    fireEvent.click(screen.getByLabelText("Important Emails widget menu"));
+    const menu = screen.getByTestId("widget-frame-menu");
+    expect(menu.className).toMatch(/opacity-0/);
+    fireEvent.mouseEnter(screen.getByTestId("widget-frame"));
+    expect(menu.className).toMatch(/opacity-100/);
+    fireEvent.mouseLeave(screen.getByTestId("widget-frame"));
+    expect(menu.className).toMatch(/opacity-0/);
+    // Keyboard: focusing the ⋯ shows it.
+    const button = screen.getByLabelText("Important Emails widget menu");
+    fireEvent.focus(button);
+    expect(menu.className).toMatch(/opacity-100/);
+    fireEvent.click(button);
     fireEvent.click(screen.getByText("Pop out"));
     expect(onPopout).toHaveBeenCalled();
     rerender(frame(true, { onPopout, label: "Important Emails" }));
-    expect(screen.queryByTestId("widget-frame-header")).toBeNull();
     expect(screen.queryByLabelText("Important Emails widget menu")).toBeNull();
   });
 
@@ -83,30 +90,35 @@ describe("GridCellFrame", () => {
   });
 });
 
-describe("GridCellFrame — WidgetChrome's look in both modes (DASH-290)", () => {
-  test("one card: 12px corners, a hairline, no line under the title", () => {
-    const { container, rerender } = render(frame(false, { label: "A" }));
-    const cls = () => container.firstChild.className;
-    expect(cls()).toMatch(/dr-card/);
-    expect(cls()).toMatch(/rounded-xl/);
-    expect(cls()).not.toMatch(/border-b/);
-    expect(screen.getByTestId("widget-frame-header").className).not.toMatch(
-      /border-b/,
-    );
-    rerender(frame(true, { label: "A" }));
-    expect(cls()).toMatch(/dr-card/);
-    expect(cls()).toMatch(/rounded-xl/);
+describe("GridCellFrame — bare when viewing, a card when editing (DASH-290)", () => {
+  test("viewing adds no card, padding or title", () => {
+    const { container } = render(frame(false, { label: "A" }));
+    const cls = container.firstChild.className;
+    expect(cls).not.toMatch(/dr-card|border|rounded|p-\d|px-/);
+    expect(screen.queryByText("A")).toBeNull();
   });
 
-  test("what's drawn in the widget's place knows it's framed", () => {
+  test("editing is one card with 12px corners", () => {
+    const { container } = render(frame(true, { label: "A" }));
+    expect(container.firstChild.className).toMatch(/dr-card/);
+    expect(container.firstChild.className).toMatch(/rounded-xl/);
+  });
+
+  test("what's drawn in the widget's place is framed only while editing", () => {
     const { WidgetFrameContext } = require("./widgetFrameContext");
     const Probe = () => (
       <WidgetFrameContext.Consumer>
         {(framed) => <span>{framed ? "framed" : "bare"}</span>}
       </WidgetFrameContext.Consumer>
     );
-    render(
+    const { rerender } = render(
       <GridCellFrame editing={false}>
+        <Probe />
+      </GridCellFrame>,
+    );
+    expect(screen.getByText("bare")).toBeInTheDocument();
+    rerender(
+      <GridCellFrame editing>
         <Probe />
       </GridCellFrame>,
     );
@@ -209,7 +221,7 @@ describe("GridCellFrame — a copy with open issues (issues PRD)", () => {
     delete window.mainApi;
   });
 
-  test("view mode: the chip sits in the title row (with the menu), and the cell gets the problem edge", async () => {
+  test("view mode: the chip sits in the top-right corner (with the ⋯), and the cell gets the problem edge", async () => {
     mockIssuesApi([issue]);
     render(
       frame(false, {
@@ -219,10 +231,11 @@ describe("GridCellFrame — a copy with open issues (issues PRD)", () => {
       }),
     );
     const chip = await screen.findByTestId("widget-issue-chip");
-    const head = screen.getByTestId("widget-frame-header");
-    expect(head).toContainElement(chip);
+    const corner = screen.getByTestId("widget-frame-corner");
+    expect(corner).toContainElement(chip);
+    expect(corner.className).toMatch(/absolute top-1 right-1/);
     expect(
-      within(head).getByLabelText("Shopping List widget menu"),
+      within(corner).getByLabelText("Shopping List widget menu"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("widget-frame-edge").className).toMatch(
       /border-2 border-red-500/,
