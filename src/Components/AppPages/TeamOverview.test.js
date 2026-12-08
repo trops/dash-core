@@ -124,7 +124,7 @@ describe("TeamOverview — Team settings on Settings › Bots (DASH-297)", () =>
     expect(screen.queryByTestId("team-setup-checklist")).toBeNull();
   });
 
-  it("a team that declares settings has them as Work, with its own Save", async () => {
+  it("Work saves from the page's one Save bar", async () => {
     const setTeamValues = jest.fn().mockResolvedValue({});
     window.mainApi = {
       bots: {
@@ -143,14 +143,18 @@ describe("TeamOverview — Team settings on Settings › Bots (DASH-297)", () =>
       target: { value: "trops/dash-react" },
     });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
-    fireEvent.click(
-      within(work).getByRole("button", { name: "Save settings" }),
-    );
+    expect(
+      within(work).queryByRole("button", { name: "Save settings" }),
+    ).toBeNull();
+    const bar = screen.getByTestId("team-save-bar");
+    expect(bar).toHaveTextContent("Unsaved changes");
+    fireEvent.click(within(bar).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(setTeamValues).toHaveBeenCalledWith("7", {
         values: { repos: "trops/dash-react" },
       }),
     );
+    await waitFor(() => expect(bar).toHaveTextContent("No unsaved changes"));
   });
 
   it("a bot's row in the table opens its window", () => {

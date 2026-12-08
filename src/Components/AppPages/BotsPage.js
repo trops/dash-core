@@ -445,9 +445,13 @@ export const BotsPage = ({
           : "Team settings"
       }
       detailTestId="bot-detail"
-      // Spending and the log scroll themselves; a team's settings scroll in
-      // the pane.
-      detailFlush={pageView === "spending" || pageView === "log"}
+      // Spending, the log and a team's settings (its Save bar at the foot)
+      // scroll themselves; the Dash team's settings scroll in the pane.
+      detailFlush={
+        pageView === "spending" ||
+        pageView === "log" ||
+        (!pageView && !!shownTeam && shownTeam.kind !== "dash")
+      }
       toolbar={
         <>
           <SearchInput
@@ -460,6 +464,7 @@ export const BotsPage = ({
             options={STATUS_FILTERS}
             value={statusFilter}
             onChange={setStatusFilter}
+            block
           />
         </>
       }

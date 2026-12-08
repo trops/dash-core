@@ -616,6 +616,24 @@ describe("BotsPage — setup status (DASH-119, DASH-120)", () => {
     opensWindow("b2", "settings");
   });
 
+  it("a bot card's edit saves from the page's one Save bar", async () => {
+    const { botsApi } = setup();
+    fireEvent.click(teamRow("Mail"));
+    const card = screen.getByTestId("setup-bot-card-b2");
+    fireEvent.change(within(card).getByLabelText("Inbox to read"), {
+      target: { value: "Primary" },
+    });
+    expect(screen.queryByTestId("setup-unsaved-bar")).toBeNull();
+    const bar = screen.getByTestId("team-save-bar");
+    fireEvent.click(within(bar).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(botsApi.save).toHaveBeenCalledWith({
+        id: "b2",
+        settingValues: { inbox: "Primary" },
+      }),
+    );
+  });
+
   it("asks before leaving a team with unsaved settings", () => {
     setup();
     fireEvent.click(teamRow("Mail"));

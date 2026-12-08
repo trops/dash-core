@@ -22,7 +22,7 @@ A **team** is a dashboard with bots on it. **Bots** (left nav) lists your teams;
 
 While a step is left, a team's settings have a numbered checklist (`TeamSetupChecklist`). With every step done it's hidden: **Check setup and self-test** under How jobs run brings it back.
 
-1. **Bots that need something from you**: each bot with a required setting has a card with its fields. One Save for all. The team's own settings are its Work section, with their own Save.
+1. **Bots that need something from you**: each bot with a required setting has a card with its fields. One Save for all. The team's own settings are its Work section. The page has one Save and Discard at its foot for both.
 2. **Check setup**: finds a provider that doesn't start, an AI sign-in that expired, a setting with no value, a repo the GitHub token can't read or push to, a repo check missing from its repo. Each problem has "Go to it". Commands that came with an installed package are **off** until you turn them on ("Review and turn on").
 3. **Repo checks**: only for a team with repos.
 4. **Run self-test** (see [Self-tests](#self-tests)).

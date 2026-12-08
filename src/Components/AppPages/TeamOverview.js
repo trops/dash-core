@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Button,
   Button2,
   Button3,
   SectionLabel,
@@ -115,6 +116,9 @@ export const TeamOverview = ({
   // Its unsaved settings: the checklist's bot cards and Work, apart.
   const [setupDirty, setSetupDirty] = useState(false);
   const [workDirty, setWorkDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const setupSave = useRef(null);
+  const workSave = useRef(null);
   const dirtyRef = useRef(onDirtyChange);
   dirtyRef.current = onDirtyChange;
   useEffect(() => {
@@ -201,126 +205,185 @@ export const TeamOverview = ({
       ? "You talk to each of these directly. Pick one for its settings window."
       : `Talk to this team through ${lead ? lead.name : "its lead"}. Pick a bot for its settings window.`;
 
+  const dirty = setupDirty || workDirty;
+  // One Save / Discard for the whole team page (DASH-297, the mockup's
+  // footer): the setup checklist's bot cards and Work together.
+  const saveAll = async () => {
+    setSaving(true);
+    try {
+      if (setupSave.current) await setupSave.current.save();
+      if (workSave.current) await workSave.current.save();
+    } finally {
+      setSaving(false);
+    }
+  };
+  const discardAll = () => {
+    if (setupSave.current) setupSave.current.discard();
+    if (workSave.current) workSave.current.discard();
+  };
+
   return (
-    <div className={`flex flex-col ${strong}`} data-testid="team-overview">
-      <TeamSettingsHeader
-        name={title}
-        badge={<TeamSetupBadge status={setup} />}
-        actions={
-          <>
-            {lead ? (
-              <Button2 title="Open conversation" onClick={onOpenConversation} />
-            ) : null}
-            {team.workspace && onOpenDashboard ? (
-              <Button2
-                title="Open dashboard"
-                onClick={() => onOpenDashboard(team.workspace)}
-              />
-            ) : null}
-          </>
-        }
-      />
-      {isEmpty ? null : (
-        <DetailSection title="Needs you" testId="team-needs-section">
-          {/* Cards with their buttons, answered here (DASH-124). */}
-          <TeamNeedsYouCards
-            workspaceId={team.workspace ? team.workspace.id : null}
-            bots={[...(lead ? [lead] : []), ...(team.allMembers || [])]}
-            approvals={approvals}
-            testId="team-needs"
-            empty={<NothingWaiting />}
-          />
-        </DetailSection>
-      )}
-      {hasSetup ? (
-        // Set up this team (DASH-120), while a step is left; Team setup
-        // lands here (DASH-118).
-        <div ref={setupRef} data-testid="team-setup">
-          <TeamSetupChecklist
-            key={String(team.workspace.id)}
+    <div
+      className={`flex flex-col flex-1 min-h-0 ${strong}`}
+      data-testid="team-overview"
+    >
+      <div
+        className="flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2"
+        data-testid="team-overview-scroll"
+      >
+        <TeamSettingsHeader
+          name={title}
+          badge={<TeamSetupBadge status={setup} />}
+          actions={
+            <>
+              {lead ? (
+                <Button2
+                  title="Open conversation"
+                  onClick={onOpenConversation}
+                />
+              ) : null}
+              {team.workspace && onOpenDashboard ? (
+                <Button2
+                  title="Open dashboard"
+                  onClick={() => onOpenDashboard(team.workspace)}
+                />
+              ) : null}
+            </>
+          }
+        />
+        {isEmpty ? null : (
+          <DetailSection title="Needs you" testId="team-needs-section">
+            {/* Cards with their buttons, answered here (DASH-124). */}
+            <TeamNeedsYouCards
+              workspaceId={team.workspace ? team.workspace.id : null}
+              bots={[...(lead ? [lead] : []), ...(team.allMembers || [])]}
+              approvals={approvals}
+              testId="team-needs"
+              empty={<NothingWaiting />}
+            />
+          </DetailSection>
+        )}
+        {hasSetup ? (
+          // Set up this team (DASH-120), while a step is left; Team setup
+          // lands here (DASH-118).
+          <div ref={setupRef} data-testid="team-setup">
+            <TeamSetupChecklist
+              key={String(team.workspace.id)}
+              workspaceId={team.workspace.id}
+              bots={team.allMembers || []}
+              onOpenBotSettings={onOpenBotSettings}
+              onBotsChanged={onBotsChanged}
+              onDirtyChange={setSetupDirty}
+              flat
+              teamSettingsApart
+              open={showSetup}
+              onHide={() => setShowSetup(false)}
+              onDoneChange={setSetupDone}
+              saveRef={setupSave}
+            />
+          </div>
+        ) : (
+          // Not set up yet (DASH-119): what each bot needs, and the first
+          // one's Settings. Nothing (no line either) once it is.
+          <div className={`empty:hidden border-t py-4 ${hairline}`}>
+            <TeamSetupBanner
+              status={setup}
+              onFinish={
+                onOpenBotSettings
+                  ? (first) => onOpenBotSettings(first.botId)
+                  : null
+              }
+            />
+          </div>
+        )}
+        {hasSetup ? (
+          // The team's shared settings (DASH-57), when it declares some.
+          <TeamSettingsPanel
+            key={`work-${team.workspace.id}`}
             workspaceId={team.workspace.id}
-            bots={team.allMembers || []}
-            onOpenBotSettings={onOpenBotSettings}
-            onBotsChanged={onBotsChanged}
-            onDirtyChange={setSetupDirty}
+            onDirtyChange={setWorkDirty}
             flat
-            teamSettingsApart
-            open={showSetup}
-            onHide={() => setShowSetup(false)}
-            onDoneChange={setSetupDone}
+            hideSave
+            ref={workSave}
           />
-        </div>
-      ) : (
-        // Not set up yet (DASH-119): what each bot needs, and the first
-        // one's Settings. Nothing (no line either) once it is.
-        <div className={`empty:hidden border-t py-4 ${hairline}`}>
-          <TeamSetupBanner
-            status={setup}
-            onFinish={
-              onOpenBotSettings
-                ? (first) => onOpenBotSettings(first.botId)
-                : null
+        ) : null}
+        {hasSetup ? (
+          <TeamJobSettings
+            workspaceId={team.workspace.id}
+            onOpenMcpSettings={
+              onOpenSettings ? () => onOpenSettings("mcp-server") : null
+            }
+            flat
+          >
+            {setupDone && !showSetup ? (
+              <div
+                className="flex flex-row flex-wrap items-center gap-3 py-2"
+                data-testid="setup-done-row"
+              >
+                <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                  <span className="text-sm font-semibold">Setup</span>
+                  <span className={`text-xs ${muted}`}>
+                    Every setup step is done.
+                  </span>
+                </span>
+                <Button3
+                  title="Check setup and self-test"
+                  size="sm"
+                  onClick={() => setShowSetup(true)}
+                />
+              </div>
+            ) : null}
+          </TeamJobSettings>
+        ) : null}
+        {hasSetup ? <TeamSkills workspaceId={team.workspace.id} flat /> : null}
+        <DetailSection
+          title={isEmpty ? "Dashboards" : "Bots on this team"}
+          help={tableHelp}
+          testId="team-bots-section"
+        >
+          <Table
+            columns={columns}
+            data={data}
+            sortable={false}
+            compact
+            onRowClick={
+              isEmpty
+                ? onPickTeam
+                  ? (row) => onPickTeam(row.key)
+                  : null
+                : (row) => onPickBot(row.id)
             }
           />
-        </div>
-      )}
+        </DetailSection>
+      </div>
       {hasSetup ? (
-        // The team's shared settings (DASH-57), when it declares some.
-        <TeamSettingsPanel
-          key={`work-${team.workspace.id}`}
-          workspaceId={team.workspace.id}
-          onDirtyChange={setWorkDirty}
-          flat
-        />
-      ) : null}
-      {hasSetup ? (
-        <TeamJobSettings
-          workspaceId={team.workspace.id}
-          onOpenMcpSettings={
-            onOpenSettings ? () => onOpenSettings("mcp-server") : null
-          }
-          flat
+        <div
+          className={`flex-shrink-0 flex flex-row flex-wrap items-center gap-3 border-t px-7 py-3 ${hairline}`}
+          data-testid="team-save-bar"
         >
-          {setupDone && !showSetup ? (
-            <div
-              className="flex flex-row flex-wrap items-center gap-3 py-2"
-              data-testid="setup-done-row"
-            >
-              <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                <span className="text-sm font-semibold">Setup</span>
-                <span className={`text-xs ${muted}`}>
-                  Every setup step is done.
-                </span>
-              </span>
-              <Button3
-                title="Check setup and self-test"
-                size="sm"
-                onClick={() => setShowSetup(true)}
-              />
-            </div>
-          ) : null}
-        </TeamJobSettings>
+          <span className={`flex-1 min-w-0 text-xs ${muted}`}>
+            Click a team for its settings. Click a bot to open its own settings
+            window.
+          </span>
+          <span
+            className={`text-sm ${dirty ? strong : muted}`}
+            data-testid="team-changes"
+            role="status"
+          >
+            {dirty ? "Unsaved changes" : "No unsaved changes"}
+          </span>
+          <Button2
+            title="Discard"
+            disabled={!dirty || saving}
+            onClick={discardAll}
+          />
+          <Button
+            title={saving ? "Saving…" : "Save"}
+            disabled={!dirty || saving}
+            onClick={saveAll}
+          />
+        </div>
       ) : null}
-      {hasSetup ? <TeamSkills workspaceId={team.workspace.id} flat /> : null}
-      <DetailSection
-        title={isEmpty ? "Dashboards" : "Bots on this team"}
-        help={tableHelp}
-        testId="team-bots-section"
-      >
-        <Table
-          columns={columns}
-          data={data}
-          sortable={false}
-          compact
-          onRowClick={
-            isEmpty
-              ? onPickTeam
-                ? (row) => onPickTeam(row.key)
-                : null
-              : (row) => onPickBot(row.id)
-          }
-        />
-      </DetailSection>
     </div>
   );
 };

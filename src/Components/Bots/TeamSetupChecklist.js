@@ -191,6 +191,9 @@ export const TeamSetupChecklist = ({
   onHide = null,
   onDoneChange = null,
   teamSettingsApart = false,
+  // The page's own Save / Discard bar (DASH-297): { save(), discard() } is
+  // put here, and this checklist's unsaved bar is left out.
+  saveRef = null,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
@@ -280,6 +283,8 @@ export const TeamSetupChecklist = ({
       if (onBotsChanged) onBotsChanged();
     }
   };
+
+  if (saveRef) saveRef.current = { save, discard };
 
   // The team's old settings (DASH-57): how many are empty.
   const [teamEmpty, setTeamEmpty] = useState(0);
@@ -590,7 +595,7 @@ export const TeamSetupChecklist = ({
                 workspaceId={workspaceId}
               />
             )}
-            {dirty || saveErrors.length ? (
+            {!saveRef && (dirty || saveErrors.length) ? (
               <div
                 role="status"
                 data-testid="setup-unsaved-bar"

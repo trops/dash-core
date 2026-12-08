@@ -79,7 +79,7 @@ export const ManageLayout = ({
             <section
               aria-label={typeof heading === "string" ? heading : listLabel}
               data-testid={testId ? `${testId}-list-pane` : undefined}
-              className={`w-64 flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
+              className={`w-72 flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
             >
               <div className="flex-shrink-0 flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2.5">
                 <div className="flex flex-row items-center justify-between gap-2 min-w-0">
