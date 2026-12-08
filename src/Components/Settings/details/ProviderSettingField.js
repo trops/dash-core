@@ -162,7 +162,6 @@ export const ProviderSettingField = ({
   showLabel = true,
 }) => {
   const statusTokens = useStatusTokens();
-  const [revealed, setRevealed] = useState(false);
 
   const label = (
     <FormLabel title={field.displayName} required={field.required} />
@@ -241,7 +240,10 @@ export const ProviderSettingField = ({
       <div className="flex gap-2 items-center">
         <div className="flex-1">
           <InputText
-            type={field.secret && !revealed ? "password" : "text"}
+            type={field.secret ? "password" : "text"}
+            // dash-react's own Show / Hide (DASH-298).
+            revealable={revealable && field.type !== "file"}
+            onReveal={onReveal}
             ariaLabel={field.displayName}
             value={hasSettingValue(value) ? String(value) : ""}
             onChange={(v) => onChange(v)}
@@ -253,16 +255,6 @@ export const ProviderSettingField = ({
             }
           />
         </div>
-        {field.secret && revealable && field.type !== "file" ? (
-          <ButtonIcon
-            icon={revealed ? "eye-slash" : "eye"}
-            ariaLabel={`${revealed ? "Hide" : "Show"} ${field.displayName}`}
-            onClick={() => {
-              if (!revealed && onReveal) onReveal();
-              setRevealed((r) => !r);
-            }}
-          />
-        ) : null}
         {field.type === "file" && (
           <ButtonIcon
             icon="file"

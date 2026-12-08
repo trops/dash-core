@@ -1145,7 +1145,7 @@ export const ProvidersSection = ({
             options={SHOW}
             value={show}
             onChange={setShow}
-            size="compact"
+            size="xs"
             block
           />
         </>

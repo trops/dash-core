@@ -34,9 +34,7 @@ export const NewApiKeyProvider = ({
   const [name, setName] = useState("");
   const [type, setType] = useState(initialType || "");
   const nextId = useRef(1);
-  const [rows, setRows] = useState([
-    { id: "f0", key: "apiKey", value: "", shown: false },
-  ]);
+  const [rows, setRows] = useState([{ id: "f0", key: "apiKey", value: "" }]);
   const [saving, setSaving] = useState(false);
   const dirty =
     !!name.trim() ||
@@ -117,17 +115,13 @@ export const NewApiKeyProvider = ({
               <div className="flex-1 min-w-0">
                 <InputText
                   ariaLabel={`${r.key || "Field"} value`}
-                  type={r.shown ? "text" : "password"}
+                  type="password"
+                  revealable
                   placeholder={r.key ? `Enter ${r.key}` : "Its value"}
                   value={r.value}
                   onChange={(v) => set(r.id, { value: v })}
                 />
               </div>
-              <ButtonIcon
-                icon={r.shown ? "eye-slash" : "eye"}
-                ariaLabel={r.shown ? "Hide value" : "Show value"}
-                onClick={() => set(r.id, { shown: !r.shown })}
-              />
               <ButtonIcon
                 icon="trash"
                 ariaLabel="Remove field"
@@ -141,10 +135,7 @@ export const NewApiKeyProvider = ({
               size="sm"
               onClick={() => {
                 const id = `f${nextId.current++}`;
-                setRows((rs) => [
-                  ...rs,
-                  { id, key: "", value: "", shown: false },
-                ]);
+                setRows((rs) => [...rs, { id, key: "", value: "" }]);
               }}
             />
           </div>

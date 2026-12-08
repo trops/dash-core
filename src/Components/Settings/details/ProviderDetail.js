@@ -7,7 +7,6 @@ import {
   InputText,
   SectionLabel,
   StatusBadge,
-  useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { avatarFamily, initialsOf } from "../../AppPages/botSummary";
@@ -104,7 +103,6 @@ export const ProviderDetail = ({
   error = null,
 }) => {
   const { muted } = useConfigTokens();
-  const statusTokens = useStatusTokens();
   const cls = classOfProvider(provider);
   const isMcp = cls === "mcp";
   const isWs = cls === "websocket";
@@ -353,7 +351,7 @@ export const ProviderDetail = ({
               variant="outline"
               ariaLabel={b.label}
               tooltip={b.label}
-              textColor={b.danger ? statusTokens.error.icon : undefined}
+              danger={!!b.danger}
               onClick={b.onClick}
             />
           ))}
