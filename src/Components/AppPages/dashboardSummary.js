@@ -1,7 +1,8 @@
 /**
  * dashboardSummary — what the Dashboards page shows about a dashboard
  * (app-navigation PRD NAV-005): its pages and each page's grid, every widget
- * (name + package), the providers it uses, and how many required providers
+ * (name + package + the required provider types it has no provider
+ * for), the providers it uses, and how many required providers
  * are unresolved. Pure; the same derivations Dashboard Config uses.
  */
 import {
@@ -75,6 +76,8 @@ export function dashboardSummary(workspace, ctx = {}) {
       name: pickWidgetDisplayName(item, cfg),
       component: item.component,
       package: packageOf(item.component),
+      // Required provider types with no working provider (DASH-301).
+      missing: [],
     });
   });
 
@@ -90,9 +93,16 @@ export function dashboardSummary(workspace, ctx = {}) {
     providers = Array.from(
       new Set(bindings.map((b) => b.resolvedProviderName).filter(Boolean)),
     );
-    unresolvedProviders = bindings.filter(
+    const unresolved = bindings.filter(
       (b) => b.required && !b.resolvedProviderName,
-    ).length;
+    );
+    unresolvedProviders = unresolved.length;
+    for (const b of unresolved) {
+      const w = widgets.find((x) => String(x.id) === String(b.widgetId));
+      if (w && !w.missing.includes(b.providerType)) {
+        w.missing.push(b.providerType);
+      }
+    }
   }
 
   return { pages, widgets, providers, unresolvedProviders };

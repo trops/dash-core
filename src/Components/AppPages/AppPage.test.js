@@ -55,6 +55,9 @@ const renderMock = (name, props) => (
     {props.onNewBot ? (
       <button onClick={props.onNewBot}>+ New bot</button>
     ) : null}
+    {props.onNewDashboard ? (
+      <button onClick={props.onNewDashboard}>+ New dashboard</button>
+    ) : null}
     {props.onOpenPrivacySettings ? (
       <button onClick={props.onOpenPrivacySettings}>privacy</button>
     ) : null}
@@ -119,7 +122,7 @@ describe("AppPage", () => {
 
   it.each([
     ["bots", "+ New bot", "bot"],
-    ["dashboards", "New Dashboard", "dashboard"],
+    ["dashboards", "+ New dashboard", "dashboard"],
   ])(
     "%s: the primary action opens a Dash Lead conversation about making one (release 6c)",
     (key, label, type) => {
@@ -140,6 +143,13 @@ describe("AppPage", () => {
       expect(screen.getByTestId("create")).toHaveTextContent("false");
     },
   );
+
+  it("Dashboards has its own heading row: no Manage band (DASH-301)", () => {
+    render(<AppPage pageKey="dashboards" />);
+    expect(screen.getByTestId("section-dashboards")).toBeInTheDocument();
+    expect(screen.queryByText("Manage")).toBeNull();
+    expect(screen.queryByText("New Dashboard")).toBeNull();
+  });
 
   it("Providers has its own heading row and New provider (DASH-298)", () => {
     render(<AppPage pageKey="providers" />);
