@@ -152,12 +152,15 @@ const DetailHeader = ({ icon, kicker, name, mono = false, children }) => (
 );
 
 /** A row of a flat list: a name, a muted note, an action. */
-const Line = ({ name, note, noteClass, action, testId }) => {
+const Line = ({ name, note, noteClass, action, testId, first = false }) => {
   const { muted, hairline } = useConfigTokens();
+  // A thin line between rows only: the section's own line is above them.
   return (
     <div
       data-testid={testId}
-      className={`flex flex-row items-center gap-3 py-2 border-b text-sm ${hairline}`}
+      className={`flex flex-row items-center gap-3 py-2 text-sm ${
+        first ? "" : `border-t ${hairline}`
+      }`}
     >
       <span className="flex-1 min-w-0 truncate">{name}</span>
       {note ? (
@@ -233,9 +236,11 @@ export const PackageDetail = ({
     : pkg.isDraft
       ? "draft"
       : own
-        ? published
-          ? "yours · published"
-          : "yours · not published"
+        ? !signedIn
+          ? "yours"
+          : published
+            ? "yours · published"
+            : "yours · not published"
         : pkg.loadedInPlace || pkg.copiedFromFolder
           ? "from a folder"
           : "installed";
@@ -398,9 +403,10 @@ export const PackageDetail = ({
 
       <DetailSection title="Widgets in it" testId="package-widgets">
         <div className="flex flex-col">
-          {pkg.widgets.map((w) => (
+          {pkg.widgets.map((w, i) => (
             <Line
               key={w.name}
+              first={!i}
               testId="package-widget"
               name={widgetTitle(w)}
               note={usedText(pkg, w)}
@@ -420,7 +426,7 @@ export const PackageDetail = ({
       <DetailSection title="Needs providers" testId="needs-providers">
         {providers.length ? (
           <div className="flex flex-col">
-            {providers.map(({ type, providerClass }) => {
+            {providers.map(({ type, providerClass }, i) => {
               const found = Object.entries(appProviders || {}).find(
                 ([, p]) => p && p.type === type,
               );
@@ -430,6 +436,7 @@ export const PackageDetail = ({
               return (
                 <Line
                   key={type}
+                  first={!i}
                   testId="needed-provider"
                   name={type}
                   note={short.text}
@@ -569,11 +576,12 @@ export const WidgetDetail = ({
       <DetailSection title="Used on" testId="widget-used-on">
         {usage.length ? (
           <div className="flex flex-col">
-            {usage.map((u) => {
+            {usage.map((u, i) => {
               const ws = workspaces.find((w) => w.id === u.workspaceId);
               return (
                 <Line
                   key={u.workspaceId}
+                  first={!i}
                   name={u.workspaceName}
                   note={u.count > 1 ? `${plural(u.count, "time")}` : null}
                   action={
