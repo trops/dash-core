@@ -151,7 +151,7 @@ function setup(props = {}) {
     onNewDashboard: jest.fn(),
   };
   const setDirty = jest.fn();
-  render(
+  const tree = (more = {}) => (
     <SettingsLeaveGuard.Provider value={{ setDirty }}>
       <ThemeContext.Provider
         value={{
@@ -174,12 +174,16 @@ function setup(props = {}) {
             credentials={{ appId: "app" }}
             {...handlers}
             {...props}
+            {...more}
           />
         </AppContext.Provider>
       </ThemeContext.Provider>
-    </SettingsLeaveGuard.Provider>,
+    </SettingsLeaveGuard.Provider>
   );
-  return { dashApi, setDirty, ...handlers };
+  const { rerender } = render(tree());
+  // The page again with new props (a reload, a ⌘K link).
+  const update = (more) => rerender(tree(more));
+  return { dashApi, setDirty, update, ...handlers };
 }
 
 const list = () => screen.getByRole("list", { name: "Dashboards" });
@@ -350,6 +354,11 @@ describe("DashboardsPage — dashboard detail", () => {
     expect(notReady).toHaveTextContent("Not ready");
     expect(notReady).toHaveTextContent("has no Gmail provider");
     expect(notReady).toHaveTextContent("1 bot needs your approval");
+    // The text sends you to Dashboard settings: it's right there.
+    fireEvent.click(
+      within(notReady).getByRole("button", { name: "Dashboard settings" }),
+    );
+    expect(h.onOpenDashboardConfig).toHaveBeenCalledWith(ks);
 
     const basics = within(detail()).getByTestId("dashboard-basics");
     expect(within(basics).getByLabelText("Folder")).toHaveValue("1");
@@ -546,6 +555,14 @@ describe("DashboardsPage — dashboard detail", () => {
 });
 
 describe("DashboardsPage — folder detail", () => {
+  it("+ New folder at the foot of the list opens a new folder", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "+ New folder" }));
+    expect(within(detail()).getByTestId("folder-header")).toHaveTextContent(
+      "New folder",
+    );
+  });
+
   it("a folder: kicker, name in place, its dashboards with Open, a trash icon", () => {
     const h = setup();
     pickFolder("Work");
@@ -686,6 +703,60 @@ describe("DashboardsPage — unsaved changes", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Needs attention" }));
     expect(screen.getByTestId("confirmation-modal")).toHaveTextContent(
       "Discard unsaved changes?",
+    );
+  });
+
+  it("⌘K New folder asks first; Cancel keeps the edit, Discard opens it", () => {
+    const h = setup();
+    edit();
+    h.update({ folderLink: { newFolder: true, nonce: 2 } });
+    const ask = screen.getByTestId("confirmation-modal");
+    expect(ask).toHaveTextContent("Discard unsaved changes?");
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(within(detail()).getByLabelText("Dashboard name")).toHaveValue(
+      "Sales 2",
+    );
+    h.update({ folderLink: { newFolder: true, nonce: 3 } });
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByRole("button", {
+        name: "Discard",
+      }),
+    );
+    expect(within(detail()).getByTestId("folder-header")).toHaveTextContent(
+      "New folder",
+    );
+  });
+
+  it("dragging a dashboard while there are edits asks first and moves nothing on Cancel", () => {
+    const h = setup();
+    edit();
+    drag("Loose", screen.getByTestId("folder-1"));
+    const ask = screen.getByTestId("confirmation-modal");
+    expect(ask).toHaveTextContent("Discard unsaved changes?");
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(h.dashApi.saveWorkspace).not.toHaveBeenCalled();
+    expect(within(detail()).getByLabelText("Dashboard name")).toHaveValue(
+      "Sales 2",
+    );
+  });
+
+  it("the first edit pins the shown dashboard: a list that reorders keeps it and its edits", () => {
+    const h = setup();
+    // Nothing clicked: the detail shows the list's first dashboard.
+    edit();
+    // A newer dashboard arrives in the same folder and sorts first.
+    const newer = {
+      id: 10,
+      name: "Newer",
+      menuId: 2,
+      pages: [],
+      layout: [],
+      updatedAt: "2999-01-01T00:00:00Z",
+    };
+    h.update({ workspaces: [newer, sales, ks, loose] });
+    expect(rowNames()[0]).toBe("Newer");
+    expect(within(detail()).getByLabelText("Dashboard name")).toHaveValue(
+      "Sales 2",
     );
   });
 

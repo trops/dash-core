@@ -24,19 +24,20 @@ export const DASHBOARDS_NOTE =
  */
 export const HeaderIcon = ({ icon, onClick = null, label }) => {
   const { muted, hairline } = useConfigTokens();
-  const cls = `flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-lg border text-lg ${hairline} ${muted}`;
   return onClick ? (
-    <button
-      type="button"
-      className={cls}
-      aria-label={label}
-      title={label}
+    <ButtonIcon3
+      icon={icon}
+      variant="outline"
+      ariaLabel={label}
+      tooltip={label}
+      className="h-10 w-10"
       onClick={onClick}
-    >
-      <FontAwesomeIcon icon={icon} />
-    </button>
+    />
   ) : (
-    <span aria-hidden="true" className={cls}>
+    <span
+      aria-hidden="true"
+      className={`flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-lg border text-lg ${hairline} ${muted}`}
+    >
       <FontAwesomeIcon icon={icon} />
     </span>
   );
