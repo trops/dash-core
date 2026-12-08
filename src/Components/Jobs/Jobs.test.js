@@ -269,11 +269,13 @@ describe("a job's work item (DASH-100)", () => {
     withApi([withItem, ...JOBS.slice(1)]);
     render(<JobsPage workspaces={WORKSPACES} />);
     const rows = await screen.findAllByTestId("job-row");
-    expect(
-      within(rows[0]).getByText("DASH-93 · Slugs drop accented letters"),
-    ).toBeInTheDocument();
+    const row = rows.find((r) =>
+      within(r).queryByText("DASH-93 · Slugs drop accented letters"),
+    );
+    fireEvent.click(within(row).getByRole("button"));
     const detail = await screen.findByTestId("job-detail");
-    expect(within(detail).getByTestId("job-item-link")).toHaveTextContent(
+    // Its work item is its Result's link (DASH-302) while no PR is.
+    expect(within(detail).getByTestId("job-result-link")).toHaveTextContent(
       "Open DASH-93",
     );
     expect(within(detail).getByTestId("job-workspace")).toHaveTextContent(
@@ -288,21 +290,27 @@ describe("JobsPage", () => {
     render(<JobsPage workspaces={WORKSPACES} />);
     const rows = await screen.findAllByTestId("job-row");
     expect(rows).toHaveLength(3);
-    // A heading per dashboard (the Dashboard filter lists them too).
-    const list = screen.getByTestId("jobs-page");
-    for (const name of ["Woodworking Projects", "Morning Brief"]) {
-      expect(
-        within(list)
-          .getAllByText(name)
-          .some((el) => el.tagName === "SPAN"),
-      ).toBe(true);
-    }
-    // No bot chain on the row (DASH-169): where it is, in a line.
-    expect(within(rows[0]).getByTestId("job-row-status")).toHaveTextContent(
-      "Running · Drafter",
+    // Grouped by status (DASH-302): Needs you, Running, …, Failed.
+    expect(
+      screen.getAllByTestId("job-group-label").map((l) => l.textContent),
+    ).toEqual(["Needs you", "Running", "Failed"]);
+    // Each row: its title, then "<dashboard> · <bot>"; no bot chain.
+    expect(rows[1]).toHaveTextContent(
+      "Walnut U desk, 60 inches wide" + "Woodworking Projects · Drafter",
     );
-    expect(within(rows[0]).queryByText("Designer")).toBeNull();
-    const detail = await screen.findByTestId("job-detail");
+    expect(rows[2]).toHaveTextContent("Morning Brief · Inbox Reader");
+    expect(within(rows[1]).queryByText("Designer")).toBeNull();
+    // The first (Needs you) opens; the running one on a click.
+    expect(await screen.findByTestId("job-detail")).toHaveTextContent(
+      "Spool shelf",
+    );
+    fireEvent.click(within(rows[1]).getByRole("button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("job-detail")).toHaveTextContent(
+        "Walnut U desk",
+      ),
+    );
+    const detail = screen.getByTestId("job-detail");
     // A running step shows its activity; what it said opens on request.
     fireEvent.click(await within(detail).findByText("What Drafter said"));
     await waitFor(() =>
@@ -314,19 +322,21 @@ describe("JobsPage", () => {
       within(detail).getByText("Handed on by Designer"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /Running · 1/ }),
+      screen.getByRole("radio", { name: /Needs you · 1/ }),
     ).toBeInTheDocument();
   });
 
   it("a job waiting on a paused bot offers to turn it on; a running one can be stopped", async () => {
     const calls = withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
-    fireEvent.click(await screen.findByText("Spool shelf"));
+    // Spool shelf needs you: it's the one open.
     fireEvent.click(
       await screen.findByRole("button", { name: "Resume Drafter" }),
     );
     expect(calls.resume).toEqual(["dra"]);
-    fireEvent.click(screen.getByText("Walnut U desk, 60 inches wide"));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Walnut U desk, 60 inches wide/ }),
+    );
     const stop = await screen.findByRole("button", { name: "Stop job" });
     // In the header, by the title, above its steps (DASH-175).
     const detail = screen.getByTestId("job-detail");
@@ -348,8 +358,10 @@ describe("JobsPage", () => {
   it("a finished job is deleted only after you say yes", async () => {
     const calls = withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
-    fireEvent.click(await screen.findByText("Daily brief"));
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Daily brief/ }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Delete job" }));
     expect(calls.del).toEqual([]);
     expect(screen.getByText("Delete this job?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -428,7 +440,7 @@ describe("Search and Run again", () => {
     withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
     await screen.findAllByTestId("job-row");
-    fireEvent.change(screen.getByPlaceholderText("Search jobs…"), {
+    fireEvent.change(screen.getByPlaceholderText("Search jobs"), {
       target: { value: "inbox reader" },
     });
     const rows = await screen.findAllByTestId("job-row");
@@ -439,13 +451,15 @@ describe("Search and Run again", () => {
   it("a failed job runs again: its lead is asked the same thing", async () => {
     const calls = withApi();
     render(<JobsPage workspaces={WORKSPACES} />);
-    fireEvent.click(await screen.findByText("Daily brief"));
-    // One Run the job again, in its failure header (DASH-165); an app
-    // without its handler asks the lead the same thing as a new job.
-    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Run the job again" }),
+      await screen.findByRole("button", { name: /^Daily brief/ }),
     );
+    // One Run again, in the header (DASH-302): the job again (DASH-165);
+    // an app without its handler asks the lead the same thing as a new job.
+    expect(
+      screen.queryByRole("button", { name: "Run the job again" }),
+    ).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Run again" }));
     await waitFor(() => expect(calls.asked[0]).toBe("lead2"));
     expect(calls.asked[1]).toMatch(/^Write today's brief from my inbox\./);
     expect(
@@ -502,19 +516,26 @@ describe("Queued jobs (DASH-81)", () => {
   it("the Jobs page shows it Queued with its place, and it can be taken out of the queue", async () => {
     const calls = withApi([QUEUED, ...JOBS]);
     render(<JobsPage workspaces={WORKSPACES} />);
-    // First in the list, so it's the one open.
-    const detail = await screen.findByTestId("job-detail");
-    expect(within(detail).getByText("Cherry side table")).toBeInTheDocument();
+    // Under Queued (DASH-302), after Needs you and Running.
+    await screen.findAllByTestId("job-row");
+    expect(
+      screen.getAllByTestId("job-group-label").map((l) => l.textContent),
+    ).toEqual(["Needs you", "Running", "Queued", "Failed"]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Cherry side table/ }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("job-detail")).toHaveTextContent(
+        "Cherry side table",
+      ),
+    );
+    const detail = screen.getByTestId("job-detail");
+    expect(within(detail).getByTestId("status-badge")).toHaveTextContent(
+      "Queued",
+    );
     expect(
       within(detail).getByText(/Waiting its turn: 2nd in line/),
     ).toBeInTheDocument();
-    const row = screen
-      .getAllByTestId("job-row")
-      .find((r) => within(r).queryByText("Cherry side table"));
-    expect(within(row).getByTestId("job-row-status")).toHaveTextContent(
-      "2nd in line",
-    );
-    expect(screen.getByText(/Queued · 1/)).toBeInTheDocument();
     fireEvent.click(
       within(detail).getByRole("button", { name: "Take out of the queue" }),
     );
@@ -690,7 +711,7 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     // The same detail, not a new one.
     expect(screen.getByTestId("job-detail")).toBe(detail);
     expect(screen.getByTestId("job-needs-you")).toHaveTextContent(
-      "Needs you · PR Bot is waiting for you",
+      "PR Bot is waiting for you",
     );
     fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(calls.taskAction).toEqual([["t1", "done"]]));
@@ -954,7 +975,7 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     });
     render(<JobsPage workspaces={WORKSPACES} />);
     const card = await screen.findByTestId("job-paused");
-    const header = screen.getByTestId("job-needs-you");
+    const header = screen.getByTestId("job-needs-you-section");
     expect(header).toHaveTextContent("PR Bot is paused");
     const step = document.getElementById("job-step-s1");
     step.scrollIntoView = jest.fn();

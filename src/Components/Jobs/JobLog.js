@@ -93,7 +93,7 @@ function copyWithCommand(t) {
 }
 
 /** A Copy link that says Copied for a moment (or that it couldn't). */
-const CopyLink = ({ text, title = "Copy" }) => {
+export const CopyLink = ({ text, title = "Copy" }) => {
   const [done, setDone] = useState(null);
   useEffect(() => {
     if (done === null) return undefined;
@@ -106,7 +106,10 @@ const CopyLink = ({ text, title = "Copy" }) => {
         done === true ? "Copied" : done === false ? "Couldn't copy" : title
       }
       onClick={async () => {
-        setDone(await copyText(typeof text === "function" ? text() : text));
+        // `text` may be a function, and its text may need reading first.
+        setDone(
+          await copyText(typeof text === "function" ? await text() : text),
+        );
       }}
     />
   );

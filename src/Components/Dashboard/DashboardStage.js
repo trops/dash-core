@@ -3797,6 +3797,8 @@ const DashboardStageInner = ({
                   issueLink={issueLink}
                   jobLink={jobLink}
                   botsLink={botsLink}
+                  // Jobs' This dashboard (DASH-302).
+                  currentWorkspaceId={workspaceSelected?.id ?? null}
                   workspaces={workspaceConfig}
                   menuItems={menuItems}
                   dashApi={dashApi}

@@ -44,7 +44,7 @@ const firstStep = (job) =>
  * (rerunJob, or rerunStep in an older preload: both restart the job). An
  * app without its handler starts the first bot, or the lead, as a new job.
  */
-async function runAgain(job, view, note, { startOver = false } = {}) {
+export async function runAgain(job, view, note, { startOver = false } = {}) {
   const api = botsApi();
   if (!api) return { error: "This version of Dash can't run it again." };
   const restart = api.rerunJob
@@ -88,7 +88,12 @@ async function runAgain(job, view, note, { startOver = false } = {}) {
   return { note: "The job is starting again — it shows as a new job." };
 }
 
-export const FailureHeader = ({ job, view, onGo }) => {
+/**
+ * `flat` (Settings › Jobs' Why it failed, DASH-302): no box, as a flat
+ * section's content; its plain Run the job again is the header's Run
+ * again there, so it isn't here twice.
+ */
+export const FailureHeader = ({ job, view, onGo, flat = false }) => {
   const { muted, strong } = useConfigTokens();
   const status = useStatusTokens();
   const [busy, setBusy] = useState(false);
@@ -157,7 +162,11 @@ export const FailureHeader = ({ job, view, onGo }) => {
   return (
     <div
       data-testid="job-failure"
-      className={`flex flex-col gap-2 p-3 rounded-lg border ${tone.accentBorder} ${tone.bg}`}
+      className={
+        flat
+          ? "flex flex-col gap-2"
+          : `flex flex-col gap-2 p-3 rounded-lg border ${tone.accentBorder} ${tone.bg}`
+      }
     >
       <span
         className={`text-sm font-semibold break-words ${tone.strongText}`}
@@ -225,7 +234,7 @@ export const FailureHeader = ({ job, view, onGo }) => {
                 onClick={fix}
               />
             ) : null}
-            {view.rerun ? (
+            {view.rerun && !flat ? (
               action.type === "rerun" ? (
                 <Button
                   title="Run the job again"

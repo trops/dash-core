@@ -460,8 +460,12 @@ describe("a step on the Jobs page (DASH-123)", () => {
     await waitFor(() =>
       expect(within(detail).getAllByTestId("handoff-card")).toHaveLength(1),
     );
+    // Its dashboard is in the header's kicker (DASH-302).
+    expect(within(detail).getByTestId("job-header")).toHaveTextContent(
+      "Job · Factory",
+    );
     expect(within(detail).getByTestId("job-start-line").textContent).toMatch(
-      /^Factory · Self-test started by you · /,
+      /^Self-test started by you · /,
     );
     const [first, second] = within(detail).getAllByTestId("job-step");
     expect(within(first).getByText("Ticket Bot")).toBeInTheDocument();

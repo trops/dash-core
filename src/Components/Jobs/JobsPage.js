@@ -1,20 +1,23 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Button,
   Button3,
   EmptyState,
-  FilterMenu,
   FontAwesomeIcon,
+  ListRow,
   SearchInput,
   SegmentedControl,
-  StatusBadge,
   useStatusTokens,
 } from "@trops/dash-react";
+import { SettingsFooterSlot } from "../Settings/SettingsSaveBar";
+import { JobPageDetail } from "./JobPageDetail";
+import { groupJobs, jobWhereText } from "./jobDetailView";
 import { ManageLayout } from "../AppPages/ManageLayout";
+import { JobBadge, JobDot, JobLogHead, JobNumber } from "./JobParts";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJob, useJobAhead, useJobs } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
-import { useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { FailureHeader } from "./FailureHeader";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
@@ -22,19 +25,14 @@ import { useApprovals } from "./NeedsYouCards";
 import { rowStatusText } from "./jobRowView";
 import { JobBuildLog, stepAnchor } from "./JobBuildLog";
 import { JobLedger } from "./JobLedger";
-import { jobLogHead } from "./jobLogView";
 import {
-  JOB_STATUS,
   REMOVED_TEXT,
-  STEP_STATUS,
   pickShownJob,
   shownStatus,
   canRunAgain,
   triesText,
   filterJobs,
   searchJobs,
-  groupByDashboard,
-  jobNumberText,
   jobTitleText,
   workspaceText,
   jobCounts,
@@ -43,7 +41,6 @@ import {
   queueText,
   startLineText,
   startedByText,
-  statusTone,
   tookText,
   whenText,
 } from "./jobText";
@@ -55,47 +52,6 @@ const PAGE_SIZE = 300;
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
-
-/** A job's or a step's status, as a dot. */
-export const JobDot = ({ status, className = "" }) => {
-  const tokens = useStatusTokens();
-  const { hairline } = useConfigTokens();
-  const tone = statusTone(status);
-  // A status colour (dash-react status tokens), or an outline when muted.
-  const fill = tone ? (tokens[tone] || {}).solidBg : `border ${hairline}`;
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-block w-2.5 h-2.5 rounded-full flex-shrink-0 ${fill} ${className}`}
-    />
-  );
-};
-
-/** A status as a small badge. */
-export const JobBadge = ({ status, step = false }) => (
-  <StatusBadge
-    state={statusTone(status) || "neutral"}
-    label={(step ? STEP_STATUS : JOB_STATUS)[status] || status}
-  />
-);
-
-/**
- * A job's number (DASH-170), "#42", in the row's and header's quiet mono
- * type. Nothing for a job without one.
- */
-export const JobNumber = ({ job, className = "" }) => {
-  const { muted } = useConfigTokens();
-  const text = jobNumberText(job);
-  if (!text) return null;
-  return (
-    <span
-      data-testid="job-number"
-      className={`font-mono text-xs flex-shrink-0 ${muted} ${className}`}
-    >
-      {text}
-    </span>
-  );
-};
 
 /**
  * One job in the list (DASH-169, DASH-170): its number and title, then
@@ -147,6 +103,8 @@ export const JobRow = ({ job, active = false, onClick, now, approvals }) => {
 };
 
 export { stepAnchor };
+// Its marks live in JobParts (DASH-302); here too, as they always were.
+export { JobBadge, JobDot, JobLogHead, JobNumber };
 
 /** Scroll to a step of the open job. */
 function goToStep(step) {
@@ -170,26 +128,6 @@ const NeedsYouHeader = ({ text, onGo }) => {
       </span>
       <Button3 title="Go to it" size="sm" onClick={onGo} />
     </div>
-  );
-};
-
-/**
- * "Bot 6 of 9 · running for 12m 40s" (DASH-168): the job's top line, like
- * the Build log's, counting on each second while it runs.
- */
-export const JobLogHead = ({ job, now, ahead }) => {
-  const { muted, strong, tone } = useLogTones();
-  const head = jobLogHead(job, { now, ahead });
-  if (!head.lead) return null;
-  const color =
-    { running: tone.running, bad: tone.bad, warn: tone.warn, ok: tone.ok }[
-      head.tone
-    ] || strong;
-  return (
-    <span className="text-sm" data-testid="job-log-head">
-      <span className={`font-semibold ${color}`}>{head.lead}</span>
-      {head.rest ? <span className={muted}>{` · ${head.rest}`}</span> : null}
-    </span>
   );
 };
 
@@ -398,59 +336,91 @@ export const JobDetail = ({
   );
 };
 
-const FILTERS = [
+// The list's filter (the mockup): All, This dashboard, Needs you. Its
+// status filters are the list's groups now; a dashboard's jobs, This
+// dashboard or its name in the search.
+const CHIPS = [
   { value: "all", label: "All" },
-  { value: "running", label: "Running" },
-  { value: "queued", label: "Queued" },
+  { value: "here", label: "This dashboard" },
   { value: "needs-you", label: "Needs you" },
-  { value: "failed", label: "Failed" },
-  { value: "done", label: "Done" },
 ];
+const FOOTER_NOTE =
+  "Answer what needs you right here. The job carries on by itself.";
+
+/** The Settings window's footer note (DASH-298's slot), when in Settings. */
+const FooterNote = ({ text }) => {
+  const slot = useContext(SettingsFooterSlot);
+  return slot && slot.note ? createPortal(text, slot.note) : null;
+};
 
 /**
- * JobsPage — every job, on every dashboard (DASH-31): each chain of work
- * through a team lead, what started it and each bot's step, until it's
- * done. Filters: status and dashboard. A row opens its timeline beside the
- * list. `workspaceId`: one dashboard's jobs only (its Jobs tab).
+ * JobsPage — Settings › Jobs (DASH-31; DASH-302: the list + flat detail
+ * layout): every job on every dashboard, under Needs you, Running,
+ * Queued, Done and Failed, each row its status dot, title and
+ * "<dashboard> · <bot>". The picked job (the newest until one is) shows
+ * beside the list (JobPageDetail). `workspaceId`: one dashboard's jobs
+ * only.
  *
  * @param {object} jobLink  { jobId, stepId?, nonce } — open on that job,
  *   at that step (DASH-166).
+ * @param {string|number} currentWorkspaceId  the dashboard in front: This
+ *   dashboard's
  */
 export const JobsPage = ({
   workspaces = [],
   jobLink = null,
   workspaceId = null,
+  currentWorkspaceId = null,
 }) => {
   const { muted } = useConfigTokens();
-  const [filter, setFilter] = useState("all");
-  const [dashboards, setDashboards] = useState([]);
+  const [chip, setChip] = useState("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(
     (jobLink && jobLink.jobId) || null,
   );
   const { jobs: all, loading } = useJobs(workspaceId, { limit: PAGE_SIZE });
-  // A running job's time moves on its own.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     if (!jobLink || !jobLink.jobId) return;
-    setFilter("all");
-    setDashboards([]);
+    setChip("all");
     setSelectedId(jobLink.jobId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobLink && jobLink.jobId, jobLink && jobLink.nonce]);
 
-  const onDashboards =
-    dashboards.length && workspaceId == null
-      ? all.filter((j) => dashboards.includes(String(j.workspaceId)))
-      : all;
-  const counts = jobCounts(onDashboards);
-  const jobs = searchJobs(filterJobs(onDashboards, filter), query);
-  const groups = groupByDashboard(jobs, workspaces);
+  const nameOf = (id) => {
+    const w = (workspaces || []).find((d) => String(d.id) === String(id));
+    return w ? w.name : null;
+  };
+  const here = workspaceId == null ? currentWorkspaceId : null;
+  const chips = here == null ? CHIPS.filter((c) => c.value !== "here") : CHIPS;
+  const counts = jobCounts(all);
+  const chipOptions = chips.map((c) =>
+    c.value === "needs-you" && counts.needsYou
+      ? { ...c, label: `${c.label} · ${counts.needsYou}` }
+      : c,
+  );
+  const shownChip = chips.some((c) => c.value === chip) ? chip : "all";
+  const onChip =
+    shownChip === "here"
+      ? all.filter((j) => String(j.workspaceId) === String(here))
+      : shownChip === "needs-you"
+        ? filterJobs(all, "needs-you")
+        : all;
+  // What's typed finds a job's words, its bots, or its dashboard's name.
+  const q = query.trim().toLowerCase();
+  const found = searchJobs(onChip, query);
+  const jobs = q
+    ? onChip.filter(
+        (j) =>
+          found.includes(j) ||
+          String(nameOf(j.workspaceId) || "")
+            .toLowerCase()
+            .includes(q),
+      )
+    : onChip;
+  const groups = groupJobs(jobs);
+  // The list's order: the first group's first job is the one shown.
+  const ordered = groups.flatMap((g) => g.jobs);
   // A job linked from elsewhere that isn't among those read: read it alone.
   const listed = jobs.find((j) => j.id === selectedId) || null;
   const { job: linked, gone: linkedGone } = useJob(
@@ -462,83 +432,49 @@ export const JobsPage = ({
     listed,
     linked,
     linkedGone,
-    jobs,
+    jobs: ordered,
   });
-  const nameOf = (id) => {
-    const w = (workspaces || []).find((d) => String(d.id) === String(id));
-    return w ? w.name : null;
-  };
-
-  const dashboardOptions = useMemo(
-    () =>
-      (workspaces || [])
-        .filter((w) => w && w.id != null)
-        .map((w) => ({ value: String(w.id), label: w.name || "Untitled" })),
-    [workspaces],
-  );
-
-  const filterOptions = FILTERS.map((f) => {
-    const n =
-      f.value === "running"
-        ? counts.running
-        : f.value === "queued"
-          ? counts.queued
-          : f.value === "needs-you"
-            ? counts.needsYou
-            : 0;
-    return n ? { ...f, label: `${f.label} · ${n}` } : f;
-  });
-
-  const toolbar = (
-    <>
-      <SegmentedControl
-        ariaLabel="Status"
-        options={filterOptions}
-        value={filter}
-        onChange={setFilter}
-      />
-      <div className="flex-1 min-w-48 max-w-sm">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder="Search jobs…"
-        />
-      </div>
-      {workspaceId == null && dashboardOptions.length ? (
-        <FilterMenu
-          label="Dashboard"
-          options={dashboardOptions}
-          selected={dashboards}
-          onChange={(v) => setDashboards(Array.isArray(v) ? v : [])}
-        />
-      ) : null}
-    </>
-  );
+  const whereOf = (j) =>
+    jobWhereText(j, workspaceId == null ? nameOf(j.workspaceId) : null);
 
   const list = jobs.length ? (
     groups.map((g) => (
-      <div key={String(g.workspaceId)} className="flex flex-col gap-2">
-        {workspaceId == null ? (
-          <span
-            className={`text-xs font-semibold uppercase tracking-wider px-1 pt-2 ${muted}`}
-          >
-            {g.name}
+      <div
+        key={g.key}
+        className="flex flex-col gap-px mb-2"
+        data-testid="job-group"
+      >
+        <div
+          className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
+        >
+          <span data-testid="job-group-label" className="flex-1 truncate">
+            {g.label}
           </span>
-        ) : null}
+          <span className="font-medium tracking-normal">{g.jobs.length}</span>
+        </div>
         {g.jobs.map((j) => (
-          <JobRow
+          <ListRow
             key={j.id}
-            job={j}
-            active={shown && shown.id === j.id}
+            testId="job-row"
+            size="sm"
+            icon={<JobDot status={shownStatus(j)} className="mx-1.5" />}
+            title={
+              <span className="flex flex-row items-baseline gap-1.5 min-w-0">
+                <JobNumber job={j} />
+                <span className="truncate">{jobTitleText(j)}</span>
+              </span>
+            }
+            meta={whereOf(j) || null}
+            ariaLabel={`${jobTitleText(j)}: ${g.label}`}
+            selected={!!shown && shown.id === j.id}
             onClick={() => setSelectedId(j.id)}
-            now={now}
           />
         ))}
       </div>
     ))
   ) : loading ? null : (
-    <span className={`text-sm px-2 py-1 ${muted}`}>
-      No jobs match these filters.
+    <span className={`text-sm px-2 ${muted}`}>
+      {q ? `No jobs match \u201c${query.trim()}\u201d.` : "No jobs here."}
     </span>
   );
 
@@ -546,14 +482,33 @@ export const JobsPage = ({
 
   return (
     <ManageLayout
+      layout="columns"
       testId="jobs-page"
+      heading="Jobs"
       listLabel="Jobs"
+      detailLabel="Job"
       detailTestId="job-detail-pane"
-      toolbar={toolbar}
+      toolbar={
+        <>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search jobs"
+          />
+          <SegmentedControl
+            ariaLabel="Show"
+            options={chipOptions}
+            value={shownChip}
+            onChange={setChip}
+            size="xs"
+            block
+          />
+        </>
+      }
       list={list}
       detail={
         shown ? (
-          <JobDetail
+          <JobPageDetail
             key={shown.id}
             job={shown}
             onDeleted={() => setSelectedId(null)}
@@ -589,7 +544,9 @@ export const JobsPage = ({
           />
         ) : null
       }
-    />
+    >
+      <FooterNote text={FOOTER_NOTE} />
+    </ManageLayout>
   );
 };
 
