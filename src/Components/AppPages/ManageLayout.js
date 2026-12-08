@@ -318,13 +318,16 @@ export const OverflowMenu = ({
         {shown.map((item) => (
           <MenuItem2
             key={item.label}
-            textColor={item.danger ? statusTokens.error.text : null}
             onClick={() => {
               setOpen(false);
               item.onClick();
             }}
           >
-            <span className="inline-flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-2 ${
+                item.danger ? statusTokens.error.icon : ""
+              }`}
+            >
               {item.icon ? (
                 <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
               ) : null}

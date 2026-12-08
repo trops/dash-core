@@ -116,7 +116,6 @@ export const WidgetIcon = ({ widget, large = false }) => {
  * with tooltips; three or more go in a ··· menu.
  */
 const HeaderActions = ({ items }) => {
-  const statusTokens = useStatusTokens();
   if (items.length >= 3) return <OverflowMenu items={items} />;
   return items.map((b) => (
     <ButtonIcon3
@@ -125,7 +124,7 @@ const HeaderActions = ({ items }) => {
       variant="outline"
       ariaLabel={b.label}
       tooltip={b.label}
-      textColor={b.danger ? statusTokens.error.icon : undefined}
+      danger={!!b.danger}
       onClick={b.onClick}
     />
   ));

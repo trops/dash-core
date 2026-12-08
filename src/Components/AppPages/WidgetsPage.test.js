@@ -534,6 +534,12 @@ describe("WidgetsPage package detail (DASH-300)", () => {
       "Publish new version…",
       "Uninstall package…",
     ]);
+    // Uninstall is in the error colour.
+    expect(
+      within(detail())
+        .getByRole("menuitem", { name: "Uninstall package…" })
+        .querySelector("span"),
+    ).toHaveClass("text-red-400");
     fireEvent.click(
       within(detail()).getByRole("menuitem", { name: "Open in Finder" }),
     );

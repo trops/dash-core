@@ -538,7 +538,8 @@ export const WidgetsPage = ({
             options={CHIPS}
             value={chip}
             onChange={setChip}
-            size="compact"
+            // xs (DASH-298): all four fit the 272px column.
+            size="xs"
             block
           />
         </>
