@@ -41,16 +41,32 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  * A theme's swatch (the mockup): its four colours side by side in a square.
  * The colours are the theme's own (data), so they're inline.
  */
+/**
+ * A theme's four colours as shown: a ThemeModel theme's base shades (a
+ * channel left unset still has the colour Dash gives it), else the raw
+ * theme's own.
+ */
+export function shownColors(theme) {
+  const cv = (theme && theme.dark && theme.dark.cssValue) || null;
+  const raw = themeColors(theme);
+  const out = {};
+  for (const c of THEME_CHANNELS) {
+    const v = (cv && cv[`bg-${c}-500`]) || raw[c];
+    if (v) out[c] = v;
+  }
+  return out;
+}
+
 export const ThemeSwatch = ({ theme, size = 22 }) => {
   const { hairline } = useConfigTokens();
-  const cs = themeColors(theme);
+  const cs = shownColors(theme);
   const stops = THEME_CHANNELS.map((c) => cs[c]).filter(Boolean);
   const step = stops.length ? 100 / stops.length : 100;
   return (
     <span
       aria-hidden="true"
       data-testid="theme-swatch"
-      className={`flex-shrink-0 border ${hairline} ${
+      className={`block flex-shrink-0 border ${hairline} ${
         size > 30 ? "rounded-lg" : "rounded-md"
       }`}
       style={{
@@ -170,7 +186,7 @@ export const ThemeDetail = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, edited, row.theme]);
-  const colors = themeColors(edited);
+  const colors = shownColors(previewTheme);
 
   const save = async () => {
     if (!onSave) return false;
@@ -215,7 +231,7 @@ export const ThemeDetail = ({
           className="flex flex-row items-center gap-3 pb-4 min-w-0"
           data-testid="theme-header"
         >
-          <ThemeSwatch theme={edited} size={40} />
+          <ThemeSwatch theme={previewTheme} size={40} />
           <div className="flex-1 min-w-0 flex flex-col">
             <SectionLabel text={`Theme · ${kind}`} />
             <NameInPlace
@@ -353,13 +369,15 @@ export const ThemeDetail = ({
         </DetailSection>
 
         <DetailSection title="Strength" testId="theme-strength">
-          <SegmentedControl
-            ariaLabel="Strength"
-            options={STRENGTH_OPTIONS}
-            value={draft.strength}
-            onChange={(strength) => setDraft((d) => ({ ...d, strength }))}
-            size="xs"
-          />
+          <span className="self-start">
+            <SegmentedControl
+              ariaLabel="Strength"
+              options={STRENGTH_OPTIONS}
+              value={draft.strength}
+              onChange={(strength) => setDraft((d) => ({ ...d, strength }))}
+              size="xs"
+            />
+          </span>
         </DetailSection>
 
         <DetailSection title="Used by" testId="theme-used-by">
