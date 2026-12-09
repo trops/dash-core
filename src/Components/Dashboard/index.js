@@ -8,5 +8,7 @@ export * from "./DashboardHeader";
 export * from "./DashboardMonitor";
 export * from "./PinnedSidebar";
 export * from "./WidgetPopoutStage";
+// A job popped out into its own window (DASH-308).
+export { JobWindow, JobWindowStage } from "../Jobs/JobWindow";
 // Re-export from canonical location for backward compatibility
 export { DashboardPublisher } from "../../DashboardPublisher";

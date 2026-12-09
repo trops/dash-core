@@ -341,8 +341,9 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
       within(inbox).getAllByRole("button", { name: "Open job #12" })[1],
     );
     const sheet = await screen.findByTestId("job-sheet");
-    expect(await within(sheet).findByTestId("job-detail")).toHaveTextContent(
-      "formatCount(-1200)",
+    // The board's body: its steps (bot, what it said, how long).
+    expect(await within(sheet).findByTestId("job-step-list")).toHaveTextContent(
+      "Coder",
     );
     // The board's head and foot (DASH-308).
     expect(within(sheet).getByTestId("job-sheet-head")).toHaveTextContent(
