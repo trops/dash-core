@@ -1728,93 +1728,11 @@ describe("BotDetail — Test", () => {
     );
   });
 
-  it("a saved bot with unsaved changes says so until it's tested", async () => {
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
+  it("a saved bot has no Test it: its jobs are the proof (DASH-313)", () => {
+    const bot = { id: "b1", name: "Digest", instructions: "Sum up the week." };
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
-    expect(screen.queryByTestId("bot-test-note")).toBeNull();
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Find five deals." },
-      },
-    );
-    expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
-      "Changed since its last test.",
-    );
-    // Save still works: an edit isn't held hostage to a test.
-    expect(screen.getByText("Save")).not.toBeDisabled();
-    fireEvent.click(screen.getByText("Test"));
-    await act(async () => {
-      resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
-    });
-    expect(screen.queryByTestId("bot-test-note")).toBeNull();
-  });
-
-  it("a saved bot with unsaved changes tests with its id; its sample goes with Save", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
-    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Find five deals." },
-      },
-    );
-    fireEvent.click(screen.getByText("Test"));
-    const [definition] = window.mainApi.bots.test.mock.calls[0];
-    expect(definition).toMatchObject({
-      id: "bot_1",
-      instructions: "Find five deals.",
-    });
-    await act(async () => {
-      resolveTest({
-        status: "completed",
-        answer: "ok",
-        shape: { kind: "text", lines: 1, chars: 2 },
-        sample: SAMPLE,
-      });
-    });
-    expect(window.mainApi.bots.test.mock.calls[0][1].keep).toBe(false);
-    expect(
-      screen.getByText(/kept as its sample when you save it/),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].sample).toEqual(SAMPLE);
-  });
-
-  it("a saved bot with no changes keeps its sample at once, not on Save", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
-    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
-    fireEvent.click(screen.getByText("Test"));
-    expect(window.mainApi.bots.test.mock.calls[0][1].keep).toBe(true);
-    await act(async () => {
-      resolveTest({
-        status: "completed",
-        answer: "ok",
-        sample: SAMPLE,
-        sampleKept: true,
-      });
-    });
-    expect(
-      screen.getByText(/kept as Deal Finder's sample/),
-    ).toBeInTheDocument();
+    expect(screen.queryByTestId("bot-test")).toBeNull();
+    expect(screen.queryByText("Test")).toBeNull();
   });
 
   it("a later test that doesn't finish keeps the last good sample", async () => {

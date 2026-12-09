@@ -132,7 +132,8 @@ describe("BotDetail pages (DASH-287)", () => {
     );
     expect(screen.queryByTestId(/^settings-section-/)).toBeNull();
     expect(screen.queryByTestId("bot-detail-footer")).toBeNull();
-    expect(screen.getByRole("button", { name: "Test" })).toBeInTheDocument();
+    // No "try it" panel on a settings page (DASH-313): its jobs are the proof.
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
   });
 
   it("a Watch page shows none of the form", () => {

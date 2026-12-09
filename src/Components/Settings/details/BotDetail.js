@@ -639,9 +639,7 @@ export const BotDetail = ({
       ? testedSnapshot
         ? "Changed since its test: test it again to create it."
         : "Test it first: Create turns on once a test finishes."
-      : !isCreating && dirty && !testedNow
-        ? "Changed since its last test."
-        : null;
+      : null;
 
   const canTest =
     !hasBuiltin &&

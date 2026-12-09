@@ -312,7 +312,8 @@ export const SoulPage = ({ form }) => {
         />
       ) : null}
       {/* Add bot tests from its footer (DASH-288 review); its answer shows
-          here once a test has run. */}
+          here once a test has run. Bot settings has no Test it (the board;
+          no "try it" panels on settings pages): its jobs are the proof. */}
       {newBot ? (
         botTest.phase !== "idle" ? (
           <Field label="Its test" testId="bot-test">
@@ -327,7 +328,7 @@ export const SoulPage = ({ form }) => {
             </div>
           </Field>
         ) : null
-      ) : hasBuiltin ? null : (
+      ) : hasBuiltin || !isCreating ? null : (
         <Field
           label="Test it"
           hint="Runs it once as the form stands, before you save. Nothing it changes is kept."
