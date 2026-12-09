@@ -386,7 +386,15 @@ export const TableSetting = ({
  * bar saves or discards it through the ref ({ save() → ok, discard() }).
  */
 export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
-  { workspaceId, onDirtyChange = null, hideSave = false, flat = false },
+  {
+    workspaceId,
+    onDirtyChange = null,
+    hideSave = false,
+    flat = false,
+    // Settings shown elsewhere (the Team setup sheet's "Stop and ask me
+    // before" rows, DASH-311): left out of the form, kept as they are.
+    omit = null,
+  },
   ref,
 ) {
   const { hairline, muted } = useConfigTokens();
@@ -407,12 +415,16 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
     } catch (_e) {
       t = null;
     }
-    const declared = (t && Array.isArray(t.declared) && t.declared) || [];
+    const skip = new Set(Array.isArray(omit) ? omit : []);
+    const declared = (
+      (t && Array.isArray(t.declared) && t.declared) ||
+      []
+    ).filter((s) => s && !skip.has(s.name));
     const values = (t && t.values) || {};
     setTeam({ declared, values, usedBy: (t && t.usedBy) || null });
     setDraft(values);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [workspaceId, Array.isArray(omit) ? omit.join("|") : ""]);
 
   useEffect(() => {
     load();

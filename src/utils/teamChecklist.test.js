@@ -184,3 +184,88 @@ describe("selfTestBlock (DASH-121)", () => {
     expect(selfTestBlock({ check: ok, item: "T-1" })).toBeNull();
   });
 });
+
+describe("setupSteps — the Team setup board's five steps (DASH-311)", () => {
+  const {
+    setupSteps,
+    setupCountText,
+    teamTools,
+    toolProblems,
+  } = require("./teamChecklist");
+  const gh = { id: "g", name: "Coder", mcpServers: ["GitHub", "Jira"] };
+  const jira = { id: "j", name: "Triage", mcpServers: ["Jira"] };
+  const ok = { ok: true, problems: [], off: [], at: "2026-12-09T10:00:00Z" };
+  const tested = { lastTest: { at: "2026-12-09T09:00:00Z" } };
+
+  it("names the tools the bots use once each, leads left out", () => {
+    expect(teamTools([gh, jira, { ...lead, mcpServers: ["Slack"] }])).toEqual([
+      "GitHub",
+      "Jira",
+    ]);
+  });
+
+  it("is five steps in the board's order", () => {
+    const r = setupSteps({ bots: [gh], check: ok, team: tested });
+    expect(r.steps.map((s) => s.title)).toEqual([
+      "Connect the tools",
+      "Check the bots",
+      "How the team runs",
+      "Run a first job",
+      "Go live",
+    ]);
+    expect(r).toMatchObject({ done: 5, total: 5 });
+    expect(setupCountText(r)).toBe("Setup 5/5");
+  });
+
+  it("the tools wait for a check, and fail on a connection problem", () => {
+    expect(setupSteps({ bots: [gh] }).steps[0].done).toBe(false);
+    expect(setupSteps({ bots: [] }).steps[0].done).toBe(true);
+    const bad = {
+      ok: false,
+      problems: [{ kind: "provider", message: "Jira didn't start" }],
+    };
+    expect(toolProblems(bad)).toHaveLength(1);
+    const r = setupSteps({ bots: [gh], check: bad });
+    expect(r.steps[0].done).toBe(false);
+    expect(r.steps[1].done).toBe(false);
+  });
+
+  it("the bots need a passing check, no command off and no setting empty", () => {
+    expect(setupSteps({ bots: [ws], check: ok }).steps[1].done).toBe(false);
+    expect(
+      setupSteps({ bots: [jira], check: { ...ok, off: [{ botId: "j" }] } })
+        .steps[1].done,
+    ).toBe(false);
+    expect(setupSteps({ bots: [jira], check: ok }).steps[1].done).toBe(true);
+  });
+
+  it("how the team runs waits for its empty settings", () => {
+    const team = {
+      declared: [
+        { name: "workRoot", type: "folder" },
+        { name: "approvePlans", type: "boolean" },
+      ],
+      values: {},
+    };
+    const r = setupSteps({ team });
+    expect(r.steps[2].done).toBe(false);
+    expect(r.teamEmpty).toBe(1);
+    expect(
+      setupSteps({ team: { ...team, values: { workRoot: "~/f" } } }).steps[2]
+        .done,
+    ).toBe(true);
+  });
+
+  it("a first job is a passed self-test with no change since", () => {
+    expect(setupSteps({ team: tested }).steps[3].done).toBe(true);
+    expect(
+      setupSteps({ team: { ...tested, untested: { what: "x" } } }).steps[3]
+        .done,
+    ).toBe(false);
+  });
+
+  it("live is no bot paused", () => {
+    expect(setupSteps({ paused: 2 }).steps[4].done).toBe(false);
+    expect(setupSteps({ paused: 0 }).steps[4].done).toBe(true);
+  });
+});

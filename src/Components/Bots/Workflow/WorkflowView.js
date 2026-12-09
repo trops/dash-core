@@ -18,7 +18,7 @@ import {
 import { BotPageModal } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
-import { TeamSetupModal } from "../TeamSetupModal";
+import { TeamSetupSheet } from "../TeamSetupSheet";
 import { openJob } from "../TeamSetupChecklist";
 import {
   insertBot,
@@ -673,11 +673,14 @@ export const WorkflowView = ({
           onClose={() => setChecksWin(null)}
         />
       ) : null}
-      <TeamSetupModal
+      <TeamSetupSheet
         open={setupOpen}
         workspace={workspace}
         bots={members}
+        botCount={bots.length}
+        pausedIds={pausedIds}
         onClose={() => setSetupOpen(false)}
+        onOpenWorkflow={() => {}}
       />
       <TeamBudgetDialog
         open={budgetOpen}

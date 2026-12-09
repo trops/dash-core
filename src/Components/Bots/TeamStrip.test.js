@@ -1,8 +1,9 @@
 /**
  * DASH-290 — the team strip on the dashboard, drawn as the approved Main
  * board (DASH-308): faces (plain), "<team> · N bots" (opens the team),
- * next run, what it's doing, Run now / Pause / Stop / Test / ● Setup /
- * + Add bot. No ⋯ menu.
+ * next run, what it's doing, Run now / Pause / Stop / Test / ● Setup N/5 /
+ * + Add bot (DASH-311: the count is the Team setup board's steps). No ⋯
+ * menu. The command bar's team commands run through it.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -15,22 +16,18 @@ import {
 } from "@testing-library/react";
 
 let mockSetup;
+let mockSteps;
 jest.mock("./useTeamSetup", () => ({
   useTeamSetup: () => mockSetup,
+  useSetupSteps: () => mockSteps,
 }));
-// Setup opens over the dashboard; its checklist is tested on its own.
-jest.mock("./TeamSetupModal", () => ({
-  TeamSetupModal: ({ open, workspace }) =>
-    open ? <div data-testid="team-setup-modal">{workspace.name}</div> : null,
+// Setup opens over the dashboard; its sheet is tested on its own.
+jest.mock("./TeamSetupSheet", () => ({
+  TeamSetupSheet: ({ open, workspace }) =>
+    open ? <div data-testid="team-setup-sheet">{workspace.name}</div> : null,
 }));
 
-import {
-  TeamStrip,
-  entryBot,
-  initialsOf,
-  nextRunText,
-  setupLabel,
-} from "./TeamStrip";
+import { TeamStrip, entryBot, initialsOf, nextRunText } from "./TeamStrip";
 
 const WS = { id: 7, name: "Code Factory" };
 const triage = {
@@ -99,6 +96,7 @@ const listen = (type) => {
 beforeEach(() => {
   events = [];
   mockSetup = { ready: true, untested: null };
+  mockSteps = { done: 5, total: 5 };
 });
 afterEach(() => {
   delete window.mainApi;
@@ -123,14 +121,6 @@ describe("TeamStrip — pure parts", () => {
     expect(nextRunText([coder], coder)).toBe(
       "No schedule · runs when you start it",
     );
-  });
-
-  it("Setup says the team's setup status", () => {
-    expect(setupLabel({ ready: true })).toBe("Setup");
-    expect(setupLabel({ ready: true, untested: "a change" })).toBe(
-      "Setup · untested",
-    );
-    expect(setupLabel({ ready: false, short: "Setup · 2" })).toBe("Setup · 2");
   });
 });
 
@@ -160,9 +150,50 @@ describe("TeamStrip", () => {
     expect(screen.queryByLabelText("More team views")).toBeNull();
   });
 
-  it("Setup carries the board's dot, green when the team is set up", () => {
+  it("Setup carries the board's dot and how many of its 5 steps are done", () => {
     setup();
     expect(screen.getByTestId("team-setup-dot")).toHaveTextContent("●");
+    expect(screen.getByText("Setup 5/5")).toBeInTheDocument();
+    expect(screen.getByTestId("team-setup-dot")).toHaveStyle({
+      color: "var(--st-done)",
+    });
+  });
+
+  it("a step left shows in the count, the dot amber", () => {
+    mockSteps = { done: 3, total: 5 };
+    setup();
+    expect(screen.getByText("Setup 3/5")).toBeInTheDocument();
+    expect(screen.getByTestId("team-setup-dot")).toHaveStyle({
+      color: "var(--st-wait)",
+    });
+  });
+
+  it("the command bar's team commands run as Run now and Test do", async () => {
+    const { bots } = setup();
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("dash:team-command", {
+          detail: { workspaceId: 8, action: "run" },
+        }),
+      );
+    });
+    expect(bots.run).not.toHaveBeenCalled();
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("dash:team-command", {
+          detail: { workspaceId: 7, action: "run" },
+        }),
+      );
+    });
+    await waitFor(() => expect(bots.run).toHaveBeenCalledWith("b1"));
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("dash:team-command", {
+          detail: { workspaceId: "7", action: "test" },
+        }),
+      );
+    });
+    expect(bots.testTeam).toHaveBeenCalledWith(7);
   });
 
   it("Run now runs the chain's first bot and says how it went", async () => {
@@ -273,21 +304,17 @@ describe("TeamStrip", () => {
     off();
     // In place, over the dashboard: not Manage › Bots.
     expect(events).toEqual([]);
-    expect(screen.getByTestId("team-setup-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("team-setup-sheet")).toBeInTheDocument();
   });
 
-  it("Setup opens the team's setup in place and shows its status", () => {
-    mockSetup = {
-      ready: false,
-      short: "Setup · 2",
-      badge: "Setup · 2 bots need you",
-    };
+  it("Setup opens the team's setup sheet in place", () => {
+    mockSteps = { done: 2, total: 5 };
     const off = listen("dash:open-page");
     setup();
-    fireEvent.click(screen.getByText("Setup · 2"));
+    fireEvent.click(screen.getByText("Setup 2/5"));
     off();
     expect(events).toEqual([]);
-    expect(screen.getByTestId("team-setup-modal")).toHaveTextContent(
+    expect(screen.getByTestId("team-setup-sheet")).toHaveTextContent(
       "Code Factory",
     );
   });

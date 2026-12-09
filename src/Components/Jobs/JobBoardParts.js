@@ -92,6 +92,7 @@ const TONE = {
   stop: { background: "var(--st-stop-bg)", color: "var(--st-stop)" },
   todo: { background: "var(--st-stop-bg)", color: "var(--st-stop)" },
   run: { background: "var(--accent-soft)", color: "var(--accent-text)" },
+  test: { background: "var(--st-test-bg)", color: "var(--st-test)" },
 };
 
 /** The boards' small status chip ("Done", "Needs you", "Next"). */
