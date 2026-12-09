@@ -180,8 +180,9 @@ export const DashSidebar = ({
         data-testid="dash-nav"
       >
         <Sidebar.Header>
-          <div className="flex items-center justify-between gap-2 px-2 pb-3">
+          <div className="relative flex items-center justify-between gap-2 px-2 pb-3">
             <CollapsibleContent>
+              {/* The board's brand: "Dash" across the nav's width. */}
               <div className="flex-1 min-w-0">
                 <SubHeading3
                   padding={false}
@@ -190,7 +191,15 @@ export const DashSidebar = ({
                 />
               </div>
             </CollapsibleContent>
-            <div className="flex flex-row items-center gap-1">
+            <div
+              className="flex flex-row items-center gap-1"
+              // Over the brand's row, so "Dash" spans it (the board's).
+              style={
+                collapsed
+                  ? undefined
+                  : { position: "absolute", right: 0, top: 0 }
+              }
+            >
               {/* The account menu (kept, DASH-308): beside the collapse
                   button, so Settings has the board's full row. */}
               {collapsed ? null : (
