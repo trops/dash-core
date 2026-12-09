@@ -1,11 +1,12 @@
 /**
  * auroraTokens — the Aurora design tokens for a theme, at its strength.
  *
- * Aurora keeps its look (dark/light base, glass panels, glow, spacing, text
- * colours); a theme colours it within limits:
+ * Aurora keeps its look (the approved boards' flat dark/light base, spacing,
+ * text colours; no glass, glow or background mesh); a theme colours it
+ * within limits:
  *   - its accent (the first colourful channel) drives buttons, selected
- *     states, focus rings, links and the background glow, in shades picked
- *     to read at 4.5:1;
+ *     states, ticked boxes, focus rings and links, in shades picked to read
+ *     at 4.5:1;
  *   - backgrounds, cards, panels, chat and lines take a tint of its primary
  *     colour — how much is the theme's Strength (subtle / balanced / bold).
  *
@@ -31,16 +32,18 @@ const MIX = {
   },
 };
 
-// Aurora's own base values (dash-react designSystem.css), mixed toward.
+// Aurora's own base values (dash-react designSystem.css :root and
+// [data-mode="light"]), mixed toward. Dark is the approved boards' flat,
+// opaque surfaces (DASH-309/DASH-310); keep equal to dash-react's.
 const BASE = {
   dark: {
-    bg: "#0a0b10",
-    chatShell: "#0d0e13",
-    chatStage: "#1a1b22",
-    raised: "rgba(23, 25, 34, 0.55)",
-    solid: "#16181d",
-    hairline: "rgba(255, 255, 255, 0.08)",
-    hairlineStrong: "rgba(255, 255, 255, 0.14)",
+    bg: "#0d1017",
+    chatShell: "#0a0c11",
+    chatStage: "#141824",
+    raised: "#141824",
+    solid: "#141824",
+    hairline: "#262c3d",
+    hairlineStrong: "#2f3648",
   },
   light: {
     bg: "#f6f7fb",
@@ -163,7 +166,6 @@ export function auroraTokens(pals, mode, strength) {
   const accentText = dark
     ? readable(accentPal, [400, 300, 200, 100, 50], seen)
     : readable(accentPal, [600, 700, 800, 900, 950], seen);
-  const glow = dark ? [18, 13, 9] : [14, 10, 7];
   const tokens = {
     "--bg": mix(dark ? p[950] : p[100], k.bg, base.bg),
     "--chat-shell": mix(dark ? p[950] : p[100], k.chatShell, base.chatShell),
@@ -180,15 +182,15 @@ export function auroraTokens(pals, mode, strength) {
     "--accent-2": accent2,
     "--accent-soft": mix(accent, dark ? 16 : 14, "transparent"),
     "--accent-grad": `linear-gradient(135deg, ${fill}, ${fill})`,
+    "--accent-fill": fill,
     "--brand-grad": `linear-gradient(140deg, ${accent}, ${accent2})`,
-    "--accent-glow": `0 4px 18px ${mix(accent, dark ? 35 : 30, "transparent")}`,
+    // The boards have no glow and a flat page: dash-react paints none, and
+    // these stay "none" so a theme doesn't bring them back (the keys stay:
+    // readers use var(--mesh), var(--bg)).
+    "--accent-glow": "none",
     "--focus-ring": accentText,
     "--accent-text": accentText,
-    "--mesh": [
-      `radial-gradient(520px 380px at 2% -12%, ${mix(accent, glow[0], "transparent")}, transparent 62%)`,
-      `radial-gradient(560px 400px at 98% 4%, ${mix(accent2, glow[1], "transparent")}, transparent 60%)`,
-      `radial-gradient(600px 520px at 60% 115%, ${mix(accent, glow[2], "transparent")}, transparent 60%)`,
-    ].join(", "),
+    "--mesh": "none",
   };
   return tokens;
 }

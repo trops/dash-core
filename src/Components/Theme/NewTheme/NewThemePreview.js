@@ -17,19 +17,19 @@ import { ThemePartsStyle } from "../ThemePartsStyle";
 // Aurora's dark base (dash-react designSystem.css :root), so a Dark preview
 // stays dark inside a light app; Light comes from [data-mode="light"].
 export const DARK_BASE = {
-  "--raised-2": "rgba(0, 0, 0, 0.25)",
-  "--hairline-strong": "rgba(255, 255, 255, 0.14)",
-  "--text": "#f0f1f5",
-  "--text-2": "#a4a9b8",
-  "--text-3": "#9095a6",
+  "--raised-2": "#0d1017",
+  "--hairline-strong": "#2f3648",
+  "--text": "#e6e8ef",
+  "--text-2": "#c9cedb",
+  "--text-3": "#9aa1b2",
   "--green": "#52d59a",
   "--green-soft": "rgba(82, 213, 154, 0.15)",
   "--amber": "#e6b25a",
   "--amber-soft": "rgba(230, 178, 90, 0.15)",
   "--red": "#f47076",
   "--red-soft": "rgba(244, 112, 118, 0.15)",
-  "--shadow": "0 6px 20px rgba(0, 0, 0, 0.28)",
-  "--card-shadow": "0 10px 34px rgba(0, 0, 0, 0.32)",
+  "--shadow": "0 12px 32px rgba(0, 0, 0, 0.5)",
+  "--card-shadow": "none",
 };
 
 const ROWS = [
