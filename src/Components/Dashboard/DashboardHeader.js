@@ -112,14 +112,18 @@ export const DashboardHeader = ({
               </>
             )}
             {onDashboard && onOpenSettings !== null ? (
-              <ButtonIcon3
-                icon="cog"
-                variant="outline"
-                ariaLabel="Dashboard settings"
-                tooltip="Dashboard settings"
-                className="h-8 w-8"
+              // The board's quiet bordered cog (DASH-308): ButtonIcon3's
+              // outline variant paints the strong text colour.
+              <button
+                type="button"
+                aria-label="Dashboard settings"
+                title="Dashboard settings"
+                className="flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg border text-sm dr-role-muted"
+                style={{ borderColor: "var(--hairline-strong)" }}
                 onClick={onOpenSettings}
-              />
+              >
+                <FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />
+              </button>
             ) : null}
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">

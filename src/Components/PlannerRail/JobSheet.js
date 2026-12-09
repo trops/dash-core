@@ -1,16 +1,16 @@
-import React, { useContext } from "react";
+import React from "react";
 import {
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
   Panel,
-  PanelHeader,
   StatusBadge,
-  ThemeContext,
 } from "@trops/dash-react";
+import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJob } from "../../hooks/useJobs";
 import { JobDetail } from "../Jobs/JobsPage";
-import { JOB_STATUS, jobNumberText, openJob } from "../Jobs/jobText";
+import { jobNumberText, jobTitleText, openJob } from "../Jobs/jobText";
+import { jobChipText } from "./PlannerJobs";
 import { jobBadgeState } from "./plannerRailView";
 
 /**
@@ -18,8 +18,9 @@ import { jobBadgeState } from "./plannerRailView";
  * job sheet): over the dashboard, beside the rail, which stays usable
  * (no backdrop, as in the mockup; × or the rail's Escape closes it). The
  * job's detail is the Jobs page's (JobDetail: its steps, the plan waiting
- * on you, Stop, Run again);
- * "Pop out" opens it on the Jobs page.
+ * on you, Run again); its head and foot are the board's (DASH-308): the
+ * state, "Job #12 · Code Factory · try 1", Pop out, ×, the title, and
+ * Stop job under it. "Pop out" opens it on the Jobs page.
  *
  * @param {{ jobId, stepId?, nonce }} sheet
  * @param {number} right  how far from the window's right edge (the rail)
@@ -27,13 +28,14 @@ import { jobBadgeState } from "./plannerRailView";
  * @param {() => void} onClose
  */
 export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
-  const { currentTheme } = useContext(ThemeContext) || {};
-  const muted = (currentTheme && currentTheme["text-neutral-medium"]) || "";
+  const { muted, strong, hairline } = useConfigTokens();
   const { job, gone } = useJob(sheet ? sheet.jobId : null);
   if (!sheet) return null;
   const shown = job && String(job.id) === String(sheet.jobId) ? job : null;
   const number = shown ? jobNumberText(shown) : "";
   const where = shown ? dashboards[String(shown.workspaceId)] || "" : "";
+  const going =
+    !!shown && (shown.status === "running" || shown.status === "needs-you");
   return (
     <>
       <aside
@@ -48,23 +50,30 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
           rounded="rounded-none"
           className="dr-modal-surface flex flex-col h-full min-h-0"
         >
-          <PanelHeader
-            title={
+          {/* The board's head: state and "Job #12 · Code Factory · try
+              1", Pop out and ×, then the job's title. */}
+          <div
+            className={`flex-shrink-0 flex flex-col gap-2 px-5 py-4 border-b ${hairline}`}
+            data-testid="job-sheet-head"
+          >
+            <div className="flex flex-row items-center justify-between gap-2">
               <span className="flex flex-row items-center gap-2 min-w-0">
                 {shown ? (
                   <StatusBadge dot={false} state={jobBadgeState(shown)} live>
-                    {JOB_STATUS[shown.status] || shown.status}
+                    {jobChipText(shown)}
                   </StatusBadge>
                 ) : null}
-                <span className={`truncate text-sm font-normal ${muted}`}>
-                  {[number ? `Job ${number}` : "Job", where]
+                <span className="truncate text-xs dr-role-faint">
+                  {[
+                    number ? `Job ${number}` : "Job",
+                    where,
+                    shown ? `try ${Number(shown.try) || 1}` : "",
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
               </span>
-            }
-            actions={
-              <>
+              <span className="flex flex-row items-center gap-1 flex-shrink-0">
                 <Button3
                   size="sm"
                   ariaLabel="Pop out to the Jobs page"
@@ -73,24 +82,35 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
                     onClose();
                   }}
                 >
-                  <FontAwesomeIcon
-                    icon="arrow-up-right-from-square"
-                    className="h-3 w-3"
-                  />
-                  Pop out
+                  <span className="inline-flex items-center gap-1.5">
+                    <FontAwesomeIcon
+                      icon="arrow-up-right-from-square"
+                      className="h-3 w-3"
+                    />
+                    Pop out
+                  </span>
                 </Button3>
                 <ButtonIcon3
                   icon="xmark"
                   ariaLabel="Close job"
                   onClick={onClose}
                 />
-              </>
-            }
-          />
+              </span>
+            </div>
+            {shown ? (
+              <h2
+                className={`font-semibold break-words ${strong}`}
+                style={{ fontSize: 17, fontFamily: "var(--font-heading)" }}
+              >
+                {jobTitleText(shown)}
+              </h2>
+            ) : null}
+          </div>
           <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
             {shown ? (
               <JobDetail
                 job={shown}
+                inSheet
                 dashboardName={where || null}
                 goTo={
                   sheet.stepId
@@ -108,6 +128,28 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
               </span>
             )}
           </div>
+          {going ? (
+            <div
+              className={`flex-shrink-0 flex flex-row flex-wrap justify-between gap-2 px-5 py-3 border-t ${hairline}`}
+              data-testid="job-sheet-foot"
+            >
+              <Button3
+                danger
+                onClick={() => {
+                  const api =
+                    typeof window !== "undefined" && window.mainApi
+                      ? window.mainApi.bots
+                      : null;
+                  if (api && api.stopJob) api.stopJob(shown.id);
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="stop" className="h-3 w-3" />
+                  Stop job
+                </span>
+              </Button3>
+            </div>
+          ) : null}
         </Panel>
       </aside>
     </>

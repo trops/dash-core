@@ -8,25 +8,26 @@ import React, {
 } from "react";
 import {
   Button2,
+  Button3,
   ButtonIcon3,
   FontAwesomeIcon,
   Panel,
-  PanelHeader,
   SegmentedControl,
   Tag3,
 } from "@trops/dash-react";
 import { WorkspaceContext } from "../../Context/WorkspaceContext";
+import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { useNeedsList } from "../Bots/BotNotifications/useNeedsList";
-import { useRecentRuns } from "../Bots/BotNotifications/useRecentRuns";
 import { dashboardNames, useSeenAt } from "../Bots/BotNotifications/seenAt";
 import { NeedsYouSection } from "../Bots/BotNotifications/NeedsYouSection";
-import { ActivitySection } from "../Bots/BotNotifications/ActivitySection";
 import { openPlace } from "../Bots/BotNotifications/notificationPlaces";
 import { useJobs } from "../../hooks/useJobs";
-import { jobIndex } from "../Jobs/jobText";
 import { OpenJobContext } from "../Jobs/openJobContext";
 import { PlannerLead } from "./PlannerLead";
+import { PlannerChats, leadChats } from "./PlannerChats";
+import { useRecentEntries } from "../LeadWorkspace/leadHelpers";
+import { LeadWorkspace } from "../LeadWorkspace/LeadWorkspace";
 import { PlannerJobs } from "./PlannerJobs";
 import { PlannerLauncher } from "./PlannerLauncher";
 import { JobSheet } from "./JobSheet";
@@ -39,9 +40,45 @@ import {
   useWindowWidth,
 } from "./usePlannerOpen";
 import { RailComposer } from "./RailComposer";
-import { launcherLine, railJobs, railLead } from "./plannerRailView";
+import {
+  defaultLeadRequest,
+  lastReplyText,
+  latestChats,
+  launcherLine,
+  railJobs,
+  railLead,
+} from "./plannerRailView";
 
 const EMPTY = [];
+
+/**
+ * The last reply in a lead's newest chat (the launcher's line when nothing
+ * needs you, DASH-308): read again when that chat changes.
+ */
+function useLastReply(id, chats) {
+  const [line, setLine] = useState("");
+  const at = (chats.find((t) => t.id === id) || {}).updatedAt || 0;
+  useEffect(() => {
+    let alive = true;
+    const b =
+      typeof window !== "undefined" && window.mainApi
+        ? window.mainApi.bots
+        : null;
+    if (!id || !b || !b.getCreateRecent) {
+      setLine("");
+      return undefined;
+    }
+    Promise.resolve(b.getCreateRecent(id))
+      .then((entry) => {
+        if (alive) setLine(lastReplyText(entry));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id, at]);
+  return line;
+}
 
 /**
  * PlannerRail — the Planner beside the dashboard (DASH-291, the mockup's
@@ -49,14 +86,17 @@ const EMPTY = [];
  * Lead / Inbox / Running / History, a launcher when it's closed, and a job
  * sheet over the dashboard.
  *
- * - Lead: the Lead conversation (PlannerLead), which used to open as a
- *   window. "Full view" opens it large over the app (its conversations and
- *   outputs as columns); it opens there by itself when the conversation
- *   needs the room (a way of making something, the wizard's Looks step,
- *   expanded outputs), and "Back to the rail" brings it back.
+ * - Lead: straight into the Lead conversation (PlannerLead; the board has
+ *   no bar of switches under the tabs, DASH-308). It opens large over the
+ *   app (its conversations and outputs as columns) by itself when the
+ *   conversation needs the room (a way of making something, the wizard's
+ *   Looks step, an output opened from the chat), and "Back to the rail"
+ *   brings it back.
  * - Inbox: what needs you, from every dashboard (NeedsYouSection).
- * - Running: jobs going and queued, with Stop. History: jobs that ended,
- *   then what the bots did (ActivitySection). This dashboard's or all.
+ * - Running: every dashboard's jobs going and queued, as the Inbox
+ *   board's cards (Open, Stop). History: your past Lead chats (each opens
+ *   in a window over the app, DASH-308), then the jobs that ended, with
+ *   the board's filter.
  * - Opening a job shows it in the job sheet (JobSheet), over the
  *   dashboard; the rail stays usable.
  *
@@ -90,11 +130,11 @@ export const PlannerRail = ({
   const [autoOff, setAutoOff] = useState(false);
   // A door opened in the editor: the Lead shows over it until it's closed.
   const [overEditor, setOverEditor] = useState(false);
-  const [scope, setScope] = useState("here");
   const [sheet, setSheet] = useState(null);
   // A message from the composer under Inbox, Running or History.
   const [send, setSend] = useState(null);
   const pauseAll = usePauseAll();
+  const { strong } = useConfigTokens();
   const width = railWidth(useWindowWidth());
 
   const seenAt = useSeenAt(!(open && tab === "inbox"));
@@ -103,11 +143,8 @@ export const PlannerRail = ({
     contacts,
     bots,
     leads,
-    recentJobs,
   } = useNeedsYou({ current, dashboards, seenAt });
   const list = useNeedsList(allNeeds);
-  const runs = useRecentRuns();
-  const jobsBy = useMemo(() => jobIndex(recentJobs), [recentJobs]);
   const lead = railLead(leads, current);
   const { jobs: openJobs } = useJobs(null, { open: true });
   const { jobs: ended } = useJobs(null, {
@@ -115,12 +152,23 @@ export const PlannerRail = ({
     skip: !(open && tab === "history"),
   });
   const jobs = useMemo(
-    () => railJobs({ open: openJobs, ended, current, scope }),
-    [openJobs, ended, current, scope],
+    () => railJobs({ open: openJobs, ended, current, scope: "all" }),
+    [openJobs, ended, current],
   );
-
-  // Another dashboard: its jobs.
-  useEffect(() => setScope("here"), [current]);
+  // A past chat from History, open in a window over the app (DASH-308).
+  const [past, setPast] = useState(null);
+  // The leads' chats: History lists them; the Lead opens straight into
+  // its newest; the launcher says its last reply.
+  const { entries: recents, now: recentsNow } = useRecentEntries();
+  const chats = useMemo(
+    () => leadChats(recents, recentsNow),
+    [recents, recentsNow],
+  );
+  const latest = useMemo(() => latestChats(chats), [chats]);
+  const leadLine = useLastReply(
+    defaultLeadRequest(leads, current, latest).recentId || null,
+    chats,
+  );
   // A door: the rail opens on the Lead.
   const seq = request ? request.seq : null;
   useEffect(() => {
@@ -225,6 +273,7 @@ export const PlannerRail = ({
               setFull(false);
               setAutoOff(true);
               setOverEditor(false);
+              setPast(null);
               const fn = propsRef.current[k];
               return fn ? fn(...args) : undefined;
             }
@@ -233,6 +282,26 @@ export const PlannerRail = ({
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doorKeys, doorDashboards]);
+  // An output opened from the chat in the narrow rail: the full view,
+  // where its column shows it beside the chat.
+  const openFull = useCallback(() => setFull(true), []);
+  const openPast = useCallback(
+    (t) =>
+      setPast({
+        key: t.owner || "role:dashlead",
+        recentId: t.id,
+        seq: `past:${t.id}:${Date.now()}`,
+      }),
+    [],
+  );
+  // A job from the past chat: the window closes, the sheet opens.
+  const openFromPast = useCallback(
+    (place) => {
+      setPast(null);
+      openHere(place);
+    },
+    [openHere],
+  );
   const sendToLead = useCallback((text) => {
     setTab("lead");
     setSend({ text, seq: Date.now() });
@@ -277,47 +346,62 @@ export const PlannerRail = ({
           rounded={expanded ? "rounded-xl" : "rounded-none"}
           className="flex flex-col h-full min-h-0 overflow-hidden"
         >
-          <PanelHeader
-            title="Planner and activity"
-            actions={
-              <>
-                {pauseAll.can ? (
-                  <Button2
-                    size="sm"
-                    onClick={pauseAll.toggle}
-                    ariaLabel={
-                      pauseAll.paused ? "Resume all bots" : "Pause all bots"
-                    }
-                  >
+          {/* The board's head: its title, Pause all and ✕ (no bar under
+              the tabs; the Lead tab goes straight into the chat). */}
+          <div
+            className="flex-shrink-0 flex flex-row items-center justify-between gap-2 px-4 pt-4"
+            data-testid="planner-rail-head"
+          >
+            <h2
+              className={`text-base font-semibold truncate ${strong}`}
+              style={{ fontFamily: "var(--font-heading)" }}
+            >
+              Planner and activity
+            </h2>
+            <div className="flex flex-row items-center gap-2 flex-shrink-0">
+              {pauseAll.can ? (
+                <Button2
+                  size="sm"
+                  onClick={pauseAll.toggle}
+                  ariaLabel={
+                    pauseAll.paused ? "Resume all bots" : "Pause all bots"
+                  }
+                >
+                  <span className="inline-flex items-center gap-1.5">
                     <FontAwesomeIcon
                       icon={pauseAll.paused ? "play" : "pause"}
                       className="h-3 w-3"
                     />
                     {pauseAll.paused ? "Resume all" : "Pause all"}
-                  </Button2>
-                ) : null}
-                {tab === "lead" ? (
-                  <ButtonIcon3
-                    icon={expanded ? "compress" : "expand"}
-                    ariaLabel={expanded ? "Back to the rail" : "Full view"}
-                    tooltip={expanded ? "Back to the rail" : "Full view"}
-                    onClick={() => (expanded ? back() : setFull(true))}
-                  />
-                ) : null}
+                  </span>
+                </Button2>
+              ) : null}
+              {/* The full view opens by itself when the Lead needs the
+                  room; from there this goes back to the rail. */}
+              {expanded ? (
                 <ButtonIcon3
-                  icon="xmark"
-                  ariaLabel="Close the Planner"
-                  onClick={() => {
-                    setOpen(false);
-                    setOverEditor(false);
-                    setFull(false);
-                  }}
+                  icon="compress"
+                  ariaLabel="Back to the rail"
+                  tooltip="Back to the rail"
+                  onClick={back}
                 />
-              </>
-            }
-          />
+              ) : null}
+              <Button3
+                size="sm"
+                ariaLabel="Close the Planner"
+                className="font-medium"
+                onClick={() => {
+                  setOpen(false);
+                  setOverEditor(false);
+                  setFull(false);
+                }}
+              >
+                ✕
+              </Button3>
+            </div>
+          </div>
           <div
-            className="px-4 pt-3 pb-1 flex-shrink-0"
+            className="px-4 pt-3 pb-3 flex-shrink-0"
             // In the full view the tabs keep the rail's width.
             style={expanded ? { maxWidth: 432 } : undefined}
           >
@@ -354,6 +438,8 @@ export const PlannerRail = ({
                 hidden={tab !== "lead"}
                 expanded={expanded}
                 onWantsFull={setWantsFull}
+                onExpand={openFull}
+                latest={latest}
                 onBack={back}
                 leadProps={doors}
                 sendRequest={send}
@@ -373,27 +459,23 @@ export const PlannerRail = ({
                   onOpen={openHere}
                 />
               ) : (
-                <PlannerJobs
-                  kind={tab}
-                  jobs={tab === "running" ? jobs.running : jobs.history}
-                  scope={scope}
-                  hasDashboard={current != null}
-                  onScope={setScope}
-                  onOpen={openHere}
-                  after={
-                    tab === "history" ? (
-                      <ActivitySection
-                        runs={runs}
-                        bots={bots}
-                        dashboards={dashboards}
-                        current={current}
-                        jobsBy={jobsBy}
-                        scope={scope}
-                        onOpen={openHere}
-                      />
-                    ) : null
-                  }
-                />
+                <>
+                  {/* History: past chats first (each opens in a window),
+                      then the jobs that ended. */}
+                  {tab === "history" ? (
+                    <PlannerChats
+                      threads={chats}
+                      leads={leads}
+                      onOpen={openPast}
+                    />
+                  ) : null}
+                  <PlannerJobs
+                    kind={tab}
+                    jobs={tab === "running" ? jobs.running : jobs.history}
+                    dashboards={dashboards}
+                    onOpen={openHere}
+                  />
+                </>
               )}
             </div>
           )}
@@ -403,6 +485,17 @@ export const PlannerRail = ({
           )}
         </Panel>
       </aside>
+      {past ? (
+        <OpenJobContext.Provider value={openFromPast}>
+          <LeadWorkspace
+            key={past.seq}
+            {...doors}
+            layout="modal"
+            request={past}
+            onClose={() => setPast(null)}
+          />
+        </OpenJobContext.Provider>
+      ) : null}
       <JobSheet
         sheet={sheet}
         right={railOpen ? width : 0}
@@ -412,7 +505,7 @@ export const PlannerRail = ({
       {!open && !editing ? (
         <PlannerLauncher
           name={lead.name}
-          line={launcherLine(list.needs)}
+          line={launcherLine(list.needs) || leadLine}
           count={count}
           pulse={pulse}
           onOpen={() => setOpen(true)}

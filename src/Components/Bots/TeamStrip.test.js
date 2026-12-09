@@ -1,7 +1,8 @@
 /**
- * DASH-290 — the team strip on the dashboard (dash-react Screens/Main):
- * faces, "<team> · N bots", next run, what it's doing, Run now / Pause /
- * Stop / Test / Setup / + Add bot, and ⋯ to the team diagram and jobs.
+ * DASH-290 — the team strip on the dashboard, drawn as the approved Main
+ * board (DASH-308): faces (plain), "<team> · N bots" (opens the team),
+ * next run, what it's doing, Run now / Pause / Stop / Test / ● Setup /
+ * + Add bot. No ⋯ menu.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -142,25 +143,26 @@ describe("TeamStrip", () => {
   it("shows four faces (the lead first) and +N, every bot counted, and its next run", () => {
     setup();
     expect(screen.getByText("Code Factory team · 6 bots")).toBeInTheDocument();
-    expect(screen.getByLabelText("Lead settings")).toBeInTheDocument();
+    const faces = screen.getByTestId("team-faces");
+    expect(faces).toHaveTextContent("LePlTrCo+2");
+    expect(faces).toHaveAttribute("aria-hidden", "true");
+    // The board's faces are plain: no buttons.
+    expect(faces.querySelector("button")).toBeNull();
     expect(screen.getByTestId("team-next-run")).toHaveTextContent(
       "Next run every weekday at 9:00 AM",
     );
-    expect(screen.getByLabelText("Planner settings")).toBeInTheDocument();
-    expect(screen.queryByLabelText("QA settings")).toBeNull();
-    expect(screen.getByText("+2")).toBeInTheDocument();
   });
 
-  it("a face opens that bot's settings window; +N opens the team", () => {
-    const off = listen("dash:open-bot");
+  it("the team's name opens the team; there is no ⋯ menu", () => {
     const { handlers } = setup();
-    fireEvent.click(screen.getByLabelText("Coder settings"));
-    off();
-    expect(events).toEqual([
-      { type: "dash:open-bot", detail: { botId: "b3" } },
-    ]);
-    fireEvent.click(screen.getByText("+2"));
+    fireEvent.click(screen.getByText("Code Factory team · 6 bots"));
     expect(handlers.onOpenTeam).toHaveBeenCalled();
+    expect(screen.queryByLabelText("More team views")).toBeNull();
+  });
+
+  it("Setup carries the board's dot, green when the team is set up", () => {
+    setup();
+    expect(screen.getByTestId("team-setup-dot")).toHaveTextContent("●");
   });
 
   it("Run now runs the chain's first bot and says how it went", async () => {
@@ -293,20 +295,19 @@ describe("TeamStrip", () => {
   it("+ Add bot opens the Add bot window joined to this team", () => {
     const off = listen("dash:new-bot");
     setup();
-    fireEvent.click(screen.getByText("Add bot"));
+    fireEvent.click(screen.getByText("+ Add bot"));
     off();
     expect(events).toEqual([
       { type: "dash:new-bot", detail: { workspaceId: 7 } },
     ]);
   });
 
-  it("⋯ opens the team and its jobs", () => {
-    const { handlers } = setup();
-    fireEvent.click(screen.getByLabelText("More team views"));
-    fireEvent.click(screen.getByText("Team"));
-    expect(handlers.onOpenTeam).toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText("More team views"));
-    fireEvent.click(screen.getByText("Jobs"));
+  it("N jobs running opens its jobs", () => {
+    const { handlers } = setup({ props: { jobsRunning: 1 } });
+    expect(screen.getByTestId("team-running")).toHaveTextContent(
+      "1 job running",
+    );
+    fireEvent.click(screen.getByTestId("team-running"));
     expect(handlers.onOpenJobs).toHaveBeenCalled();
   });
 
@@ -316,15 +317,11 @@ describe("TeamStrip", () => {
       t: team({
         badge: { count: 1, label: "1 bot's last run failed: Coder", target },
       }),
-      props: { needsYou: 2 },
     });
     fireEvent.click(screen.getByTestId("team-attention"));
     expect(handlers.onOpenAttention).toHaveBeenCalledWith(target);
-    expect(screen.getByTestId("team-needs-you")).toHaveTextContent(
-      "2 need you",
-    );
-    fireEvent.click(screen.getByTestId("team-needs-you"));
-    expect(handlers.onOpenJobs).toHaveBeenCalled();
+    // What needs you is in the Planner rail's Inbox, not on the strip.
+    expect(screen.queryByTestId("team-needs-you")).toBeNull();
   });
 
   it("a bot running outside a job: the badge opens the team, not Jobs", () => {
@@ -337,7 +334,7 @@ describe("TeamStrip", () => {
     expect(handlers.onOpenJobs).not.toHaveBeenCalled();
   });
 
-  it("a team that is only its lead: its face, attention, + Add bot and ⋯", () => {
+  it("a team that is only its lead: its face, attention and + Add bot", () => {
     const target = { botId: "l1", tab: "activity" };
     const { handlers } = setup({
       t: team({
@@ -347,14 +344,11 @@ describe("TeamStrip", () => {
       }),
     });
     expect(screen.getByText("Code Factory team · 1 bot")).toBeInTheDocument();
-    expect(screen.getByLabelText("Lead settings")).toBeInTheDocument();
-    expect(screen.getByText("Add bot")).toBeInTheDocument();
+    expect(screen.getByTestId("team-faces")).toHaveTextContent("Le");
+    expect(screen.getByText("+ Add bot")).toBeInTheDocument();
     expect(screen.queryByText("Run now")).toBeNull();
     expect(screen.queryByText("Test")).toBeNull();
     fireEvent.click(screen.getByTestId("team-attention"));
     expect(handlers.onOpenAttention).toHaveBeenCalledWith(target);
-    fireEvent.click(screen.getByLabelText("More team views"));
-    fireEvent.click(screen.getByText("Jobs"));
-    expect(handlers.onOpenJobs).toHaveBeenCalled();
   });
 });

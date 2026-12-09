@@ -59,6 +59,18 @@ jest.mock("../LeadWorkspace/LeadWorkspace", () => {
           { onClick: () => p.onOpenPage && p.onOpenPage("widgets") },
           "open page",
         ),
+        React.createElement(
+          "button",
+          { onClick: () => p.onExpand && p.onExpand() },
+          "open output",
+        ),
+        p.request && p.request.recentId
+          ? React.createElement(
+              "span",
+              { "data-testid": "lead-recent" },
+              p.request.recentId,
+            )
+          : null,
       ),
   };
 });
@@ -221,6 +233,34 @@ describe("PlannerRail — Lead", () => {
     );
   });
 
+  it("the Lead opens straight into its lead's newest chat; the launcher says its last reply", async () => {
+    window.mainApi.bots.listCreateRecent = jest.fn(async () => [
+      {
+        id: "q1",
+        kind: "question",
+        with: "lead:lead1",
+        title: "What's left on DASH-264?",
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    window.mainApi.bots.getCreateRecent = jest.fn(async () => ({
+      conversation: {
+        messages: [
+          { who: "you", text: "What's left on DASH-264?" },
+          { who: "lead", text: "Nothing started yet." },
+        ],
+      },
+    }));
+    render(<Rail />);
+    expect(
+      await screen.findByTestId("planner-launcher-line"),
+    ).toHaveTextContent("Nothing started yet.");
+    fireEvent.click(
+      within(screen.getByTestId("planner-launcher")).getByRole("button"),
+    );
+    expect(await screen.findByTestId("lead-recent")).toHaveTextContent("q1");
+  });
+
   it("a door opens the rail on the Lead, with what it asked for", () => {
     const { rerender } = render(<Rail />);
     expect(rail()).toHaveClass("hidden");
@@ -237,11 +277,16 @@ describe("PlannerRail — Lead", () => {
     );
   });
 
-  it("Full view, and the Lead asking for room, open it large; Back to the rail", () => {
+  it("no bar or Full view: the Lead asking for room, or an output opened, open it large; Back to the rail", () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     const onOpenPage = jest.fn();
     render(<Rail leadProps={{ onOpenPage }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Full view" }));
+    // The board's head: its title, Pause all and ✕ only.
+    expect(screen.queryByRole("button", { name: "Full view" })).toBeNull();
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
+      "Planner and activity",
+    );
+    fireEvent.click(screen.getByText("open output"));
     expect(rail()).toHaveAttribute("data-expanded", "true");
     expect(screen.getByTestId("lead-stub")).toHaveAttribute(
       "data-expanded",
@@ -299,6 +344,15 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
     expect(await within(sheet).findByTestId("job-detail")).toHaveTextContent(
       "formatCount(-1200)",
     );
+    // The board's head and foot (DASH-308).
+    expect(within(sheet).getByTestId("job-sheet-head")).toHaveTextContent(
+      "RunningJob #12 · Code Factory · try 1",
+    );
+    expect(within(sheet).getByRole("heading")).toHaveTextContent(
+      "formatCount(-1200)",
+    );
+    fireEvent.click(within(sheet).getByText("Stop job"));
+    expect(window.mainApi.bots.stopJob).toHaveBeenCalledWith("job_12");
     // The rail stays usable: it's beside the sheet, not under it.
     expect(rail()).not.toHaveClass("hidden");
     fireEvent.click(screen.getByRole("button", { name: "Close job" }));
@@ -310,16 +364,51 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
     render(<Rail />);
     fireEvent.click(tab("Running"));
     const running = await screen.findByTestId("planner-running");
-    await within(running).findByText(/#12 · formatCount/);
-    fireEvent.click(
-      within(running).getByRole("button", { name: /Stop job #12/ }),
-    );
+    // The board's card: where and when, the title, its step.
+    const card = await within(running).findByRole("button", {
+      name: "Open job #12 · formatCount(-1200)",
+    });
+    expect(card).toHaveTextContent("Code Factory · Job #12 · started");
+    expect(card).toHaveTextContent("Coder · 1 of 1");
+    fireEvent.click(within(card).getByRole("button", { name: "Stop" }));
     expect(window.mainApi.bots.stopJob).toHaveBeenCalledWith("job_12");
+    expect(screen.queryByTestId("job-sheet")).toBeNull();
     fireEvent.click(tab("History"));
     const history = await screen.findByTestId("planner-history");
-    fireEvent.click(await within(history).findByText(/#11 · formatBytes/));
+    // The filter, with its counts.
+    expect(
+      within(history).getByTestId("planner-history-filter"),
+    ).toHaveTextContent("AllDone 1Failed 0Stopped 0Tests");
+    fireEvent.click(await within(history).findByText("formatBytes"));
     expect(await screen.findByTestId("job-sheet")).toBeInTheDocument();
     expect(window.mainApi.bots.getJob).toHaveBeenCalledWith("job_11");
+  });
+
+  it("History lists past chats first; one opens in a window, not in the rail", async () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    window.mainApi.bots.listCreateRecent = jest.fn(async () => [
+      {
+        id: "q1",
+        kind: "question",
+        with: "lead:lead1",
+        title: "What did my bots do today?",
+        updatedAt: new Date().toISOString(),
+      },
+    ]);
+    render(<Rail />);
+    fireEvent.click(tab("History"));
+    const list = await screen.findByTestId("planner-chats");
+    fireEvent.click(
+      await within(list).findByText("What did my bots do today?"),
+    );
+    const windows = screen
+      .getAllByTestId("lead-stub")
+      .filter((el) => el.getAttribute("data-layout") === "modal");
+    expect(windows).toHaveLength(1);
+    expect(windows[0]).toHaveAttribute("data-key", "lead:lead1");
+    expect(within(windows[0]).getByTestId("lead-recent")).toHaveTextContent(
+      "q1",
+    );
   });
 
   it("a clicked OS notification opens the Inbox", async () => {
@@ -403,9 +492,9 @@ describe("PlannerRail — review fixes", () => {
   it("Escape closes the job sheet first, then the full view", async () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail />);
-    fireEvent.click(screen.getByRole("button", { name: "Full view" }));
+    fireEvent.click(screen.getByText("wants room"));
     fireEvent.click(tab("Running"));
-    fireEvent.click(await screen.findByText(/#12 · formatCount/));
+    fireEvent.click(await screen.findByText("formatCount(-1200)"));
     expect(await screen.findByTestId("job-sheet")).toBeInTheDocument();
     fireEvent.click(tab("Lead"));
     expect(rail()).toHaveAttribute("data-expanded", "true");

@@ -76,6 +76,9 @@ export function useLeadWorkspace({
   // { text, seq } — a message from the rail's composer (DASH-291): sent in
   // the open conversation, or asked as a new one.
   sendRequest = null,
+  // The rail's full view (DASH-308): an output opened from the chat in the
+  // folded rail (a plan, a build log) shows there, beside the chat.
+  onExpand = null,
 }) {
   const props = {
     onClose,
@@ -91,6 +94,7 @@ export function useLeadWorkspace({
     layout,
     expanded,
     onActiveChange,
+    onExpand,
   };
   const contacts = useLeadContacts(props);
   const built = useLeadBuild({ ...props, ...contacts });

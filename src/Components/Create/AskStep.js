@@ -1010,6 +1010,8 @@ export const AskStep = ({
         // Same word as the dock's first question (one label per action);
         // the rail's composer says Send (the story's).
         sendLabel={inRail ? "Send" : "Ask"}
+        // The rail's box is one line, as the board's (DASH-308).
+        rows={inRail ? 1 : undefined}
         className="flex-shrink-0 w-full"
       />
     </div>

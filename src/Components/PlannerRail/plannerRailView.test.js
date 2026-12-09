@@ -3,9 +3,14 @@
  */
 import {
   defaultLeadRequest,
+  historyFilter,
+  historyOptions,
   initials,
   jobBadgeState,
+  jobProgress,
   jobRowTitle,
+  lastReplyText,
+  latestChats,
   launcherLine,
   railJobs,
   railLead,
@@ -88,5 +93,79 @@ describe("who the Lead is with", () => {
     expect(defaultLeadRequest(leads, null).key).toBe("role:dashlead");
     expect(railLead(leads, "1").name).toBe("Probe lead");
     expect(railLead(leads, null).name).toBe("Dash Lead");
+  });
+});
+
+describe("DASH-308: the board's rail", () => {
+  const leads = [{ dashboardId: "1", botId: "b1", leadName: "Planner" }];
+  it("the Lead opens straight into its lead's newest chat", () => {
+    const latest = latestChats([
+      { id: "q2", owner: "lead:b1" },
+      { id: "q1", owner: "lead:b1" },
+      { id: "q0", owner: "role:dashlead" },
+    ]);
+    expect(latest).toEqual({ "lead:b1": "q2", "role:dashlead": "q0" });
+    expect(defaultLeadRequest(leads, "1", latest)).toEqual({
+      key: "lead:b1",
+      recentId: "q2",
+      seq: "auto:lead:b1:q2",
+      auto: true,
+    });
+    expect(defaultLeadRequest(leads, "1", {}).recentId).toBeUndefined();
+  });
+
+  it("the launcher's line is the chat's last reply", () => {
+    const entry = {
+      conversation: {
+        messages: [
+          { who: "lead", text: "Morning." },
+          { who: "you", text: "What's left on DASH-264?" },
+          { who: "lead", text: "Nothing started yet.\nWant me to queue it?" },
+          { who: "you", text: "" },
+        ],
+      },
+    };
+    expect(lastReplyText(entry)).toBe(
+      "Nothing started yet. Want me to queue it?",
+    );
+    expect(lastReplyText(null)).toBe("");
+    expect(lastReplyText(entry, 10)).toBe("Nothing s…");
+  });
+
+  it("History's filter counts, and keeps what it says", () => {
+    const jobs = [
+      { id: 1, status: "done" },
+      { id: 2, status: "failed" },
+      { id: 3, status: "done", test: true },
+      { id: 4, status: "stopped" },
+    ];
+    expect(historyOptions(jobs).map((o) => o.label)).toEqual([
+      "All",
+      "Done 2",
+      "Failed 1",
+      "Stopped 1",
+      "Tests",
+    ]);
+    expect(historyFilter(jobs, "tests").map((j) => j.id)).toEqual([3]);
+    expect(historyFilter(jobs, "all")).toHaveLength(4);
+  });
+
+  it("a job's step: the first not done, of how many, and its bot", () => {
+    const job = {
+      steps: [
+        { status: "done", botName: "Setup" },
+        { status: "done", botName: "Triage" },
+        { status: "needs-you", botName: "Planner" },
+        { status: "queued", botName: "Coder" },
+        { status: "queued", botName: "Reviewer" },
+      ],
+    };
+    expect(jobProgress(job)).toEqual({
+      at: 3,
+      total: 5,
+      bot: "Planner",
+      share: 0.6,
+    });
+    expect(jobProgress({}).total).toBe(0);
   });
 });
