@@ -165,3 +165,19 @@ test("no primary, no tokens; paletteOf needs a 500", () => {
   const pal = paletteOf((t, s) => PAL.rose[s], "primary");
   expect(pal[500]).toBe("#f43f5e");
 });
+
+test("dark base is the approved boards' flat look: no mesh, no glow", () => {
+  const t = auroraTokens({ primary: PAL.indigo }, "dark", "subtle");
+  // Surfaces mix toward the boards' values (dash-react designSystem.css).
+  expect(t["--bg"]).toContain("#0d1017");
+  expect(t["--chat-shell"]).toContain("#0a0c11");
+  expect(t["--chat-stage"]).toContain("#141824");
+  expect(t["--raised"]).toContain("#141824");
+  expect(t["--solid"]).toContain("#141824");
+  expect(t["--hairline"]).toContain("#262c3d");
+  expect(t["--hairline-strong"]).toContain("#2f3648");
+  expect(t["--mesh"]).toBe("none");
+  expect(t["--accent-glow"]).toBe("none");
+  // A ticked box takes the same fill as a primary button.
+  expect(t["--accent-fill"]).toBe(fillOf(t));
+});
