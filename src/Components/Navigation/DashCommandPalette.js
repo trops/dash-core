@@ -1,349 +1,539 @@
-import React, { useState, useCallback } from "react";
-import { CommandPalette, FontAwesomeIcon } from "@trops/dash-react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { APP_PAGES } from "./appPages";
+import { useJobs } from "../../hooks/useJobs";
+import { jobNumberText, jobTitleText, openJob } from "../Jobs/jobText";
+import { usePauseAll } from "../PlannerRail/usePlannerOpen";
+
+/**
+ * DashCommandPalette — the command bar, ⌘K (the approved CommandBar board,
+ * DASH-311): one field, then what matches it in two groups — "Do it"
+ * (actions: run the dashboard's team now, its self-test, pause all bots,
+ * its Listeners, add a bot, then Dash's own: Create…, New Dashboard, …)
+ * and "Open" (recent jobs, the other dashboards, Settings' pages, …).
+ * ↑↓ move, ↵ runs the one picked, Escape (or a click outside) closes.
+ *
+ * Built here, not on dash-react's CommandPalette: it has no keyboard
+ * moves, picked row or footer. Not on Panel either: a Panel draws a raw
+ * field as a well, and the board's field is bare.
+ *
+ * What a command does goes out as it always did (the stage's callbacks);
+ * the team's Run now and self-test go to its strip ("dash:team-command"),
+ * which runs them as its own buttons do and says what happened there.
+ */
+
+/** Does every word typed start a word of the command (or its keywords)? */
+export function matches(query, text) {
+  const q = String(query || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!q.length) return true;
+  const words = String(text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9#]+/)
+    .filter(Boolean);
+  return q.every((w) => words.some((x) => x.startsWith(w)));
+}
+
+/** "Job #12 · DASH-251 · formatCount" */
+export function jobLabel(job) {
+  const n = jobNumberText(job);
+  const title = jobTitleText(job);
+  return [n ? `Job ${n}` : "Job", title].filter(Boolean).join(" · ");
+}
+
+// The board shows the latest job.
+export const RECENT_JOBS = 1;
+
+/**
+ * The commands, in the board's order: [{ group, key, label, keywords?,
+ * hint?, run }]. `on` holds what each does; a command whose callback
+ * isn't there isn't listed.
+ */
+export function commandList({
+  workspaces = [],
+  currentWorkspaceId = null,
+  hasTeam = false,
+  jobs = [],
+  pausedAll = false,
+  canPauseAll = false,
+  providers = {},
+  themes = {},
+  currentThemeKey = null,
+  themeVariant = "dark",
+  debugMode = false,
+  on = {},
+} = {}) {
+  const ws =
+    (workspaces || []).find(
+      (w) => currentWorkspaceId != null && w.id === currentWorkspaceId,
+    ) || null;
+  const name = ws ? ws.name || "this dashboard" : null;
+  const doIt = [];
+  const open = [];
+  if (ws && hasTeam && on.teamCommand) {
+    doIt.push({
+      key: "team-run",
+      label: `Run ${name} team now`,
+      keywords: "start job go",
+      run: () => on.teamCommand(ws.id, "run"),
+    });
+    doIt.push({
+      key: "team-test",
+      label: `Run a self-test on ${name}`,
+      keywords: "test check first job",
+      run: () => on.teamCommand(ws.id, "test"),
+    });
+  }
+  if (canPauseAll && on.togglePauseAll) {
+    doIt.push({
+      key: "pause-all",
+      label: pausedAll ? "Resume all bots" : "Pause all bots",
+      keywords: pausedAll ? "turn on unpause" : "stop hold",
+      run: on.togglePauseAll,
+    });
+  }
+  if (ws && on.openDashboardSettings) {
+    doIt.push({
+      key: "listeners",
+      label: "Dashboard settings › Listeners",
+      keywords: "events wiring",
+      run: () => on.openDashboardSettings("listeners"),
+    });
+  }
+  if (ws && on.addBot) {
+    doIt.push({
+      key: "add-bot",
+      label: `Add a bot to ${name}`,
+      keywords: "new create",
+      run: () => on.addBot(ws.id),
+    });
+  }
+  // Dash's own actions (kept; the board has no place for them).
+  if (on.create)
+    doIt.push({
+      key: "create",
+      label: "Create…",
+      keywords: "new",
+      hint: "⌘N",
+      run: on.create,
+    });
+  if (on.newDashboard)
+    doIt.push({
+      key: "new-dashboard",
+      label: "New Dashboard",
+      run: on.newDashboard,
+    });
+  if (on.loadDashboard)
+    doIt.push({
+      key: "load-dashboard",
+      label: "Load Dashboard…",
+      keywords: "import",
+      run: on.loadDashboard,
+    });
+  if (on.newFolder)
+    doIt.push({ key: "new-folder", label: "New Folder", run: on.newFolder });
+  if (on.newProvider)
+    doIt.push({
+      key: "new-provider",
+      label: "Create New Provider",
+      keywords: "connect",
+      run: on.newProvider,
+    });
+  if (on.toggleVariant)
+    doIt.push({
+      key: "toggle-variant",
+      label: `Toggle ${themeVariant === "dark" ? "Light" : "Dark"} Mode`,
+      keywords: "theme",
+      run: on.toggleVariant,
+    });
+  if (on.themeEditor)
+    doIt.push({
+      key: "theme-editor",
+      label: "Open Theme Editor…",
+      keywords: "theme",
+      run: on.themeEditor,
+    });
+  if (on.changeTheme) {
+    for (const [key, theme] of Object.entries(themes || {})) {
+      doIt.push({
+        key: `theme-${key}`,
+        label: `Use theme ${(theme && theme.name) || key}`,
+        hint: key === currentThemeKey ? "active" : null,
+        run: () => on.changeTheme(key),
+      });
+    }
+  }
+  if (on.toggleDebug)
+    doIt.push({
+      key: "debug",
+      label: `Toggle Debug Mode ${debugMode ? "(On)" : "(Off)"}`,
+      run: on.toggleDebug,
+    });
+
+  // Open: recent jobs, the other dashboards, Settings' pages.
+  for (const j of (jobs || []).slice(0, RECENT_JOBS)) {
+    if (!j || j.id == null) continue;
+    open.push({
+      key: `job-${j.id}`,
+      label: jobLabel(j),
+      keywords: "job run",
+      run: () => (on.openJob ? on.openJob(j.id) : openJob(j.id)),
+    });
+  }
+  if (on.openWorkspace) {
+    for (const w of workspaces || []) {
+      if (!w || (ws && w.id === ws.id)) continue;
+      open.push({
+        key: `ws-${w.id}`,
+        label: w.name || "Untitled",
+        keywords: "dashboard",
+        run: () => on.openWorkspace(w),
+      });
+    }
+  }
+  if (on.openPage) {
+    for (const p of APP_PAGES) {
+      open.push({
+        key: `page-${p.key}`,
+        label: `Settings › ${p.label}`,
+        keywords: "go to",
+        run: () => on.openPage(p.key),
+      });
+    }
+  }
+  if (on.openProvider) {
+    for (const [pname, provider] of Object.entries(providers || {})) {
+      open.push({
+        key: `prov-${pname}`,
+        label: `Settings › Providers › ${pname}`,
+        keywords: (provider && provider.type) || "",
+        run: () => on.openProvider(pname),
+      });
+    }
+  }
+  if (on.discover)
+    open.push({
+      key: "discover-widgets",
+      label: "Discover Widgets",
+      keywords: "install",
+      run: on.discover,
+    });
+  if (on.settings)
+    open.push({
+      key: "settings",
+      label: "Application Settings",
+      hint: "⌘,",
+      run: on.settings,
+    });
+  return [
+    ...doIt.map((c) => ({ ...c, group: "Do it" })),
+    ...open.map((c) => ({ ...c, group: "Open" })),
+  ];
+}
+
+const KBD = {
+  fontFamily: "var(--mono)",
+  fontSize: 11,
+  border: "1px solid var(--hairline-strong)",
+  borderRadius: 4,
+  padding: "1px 5px",
+  color: "var(--text-3)",
+};
 
 export const DashCommandPalette = ({
   isOpen,
   setIsOpen,
-  // Dashboard data
   workspaces = [],
-  // The dashboard shown (marked in the list).
+  // The dashboard shown: its team's commands and Listeners.
   currentWorkspaceId = null,
-  menuItems = [],
-  // Provider data
+  // The shown dashboard has a team with bots (its strip shows).
+  hasTeam = false,
   providers = {},
-  // Theme data
   themes = {},
   currentThemeKey = null,
   themeVariant = "dark",
-  // Dashboard actions
   onOpenWorkspace = null,
   onCreateNewWorkspace = null,
   onCreateNewFolder = null,
   onLoadDashboard = null,
   // Starts a Dash Lead conversation (lead-workspace release 3c).
   onCreate = null,
-  // Theme actions
   onChangeTheme = null,
   onOpenThemeManager = null,
   onToggleThemeVariant = null,
-  // Provider actions
   onCreateNewProvider = null,
   // Opens a provider on the Providers page (app-navigation NAV-007 AC2).
   onOpenProviderDetail = null,
-  // Settings actions
   onOpenSettings = null,
   onToggleDebugMode = null,
   debugMode = false,
-  // Discover
   onOpenDiscover = null,
-  // Manage pages (app-navigation NAV-004 AC3): opens a page in Settings.
+  // Settings' pages (app-navigation NAV-004 AC3).
   onOpenPage = null,
+  // The shown dashboard's settings window, on a page ("listeners").
+  onOpenDashboardSettings = null,
 }) => {
   const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const pauseAll = usePauseAll();
+  const { jobs } = useJobs(null, { limit: RECENT_JOBS, skip: !isOpen });
 
-  const handleSelect = useCallback(
-    (action) => {
-      if (action) action();
-      setIsOpen(false);
-    },
-    [setIsOpen],
+  // ⌘K / Ctrl+K opens and closes it, anywhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        setIsOpen((prev) => !prev);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [setIsOpen]);
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery("");
+      setAt(0);
+    } else if (inputRef.current) inputRef.current.focus();
+  }, [isOpen]);
+
+  const all = useMemo(
+    () =>
+      commandList({
+        workspaces,
+        currentWorkspaceId,
+        hasTeam,
+        jobs,
+        pausedAll: pauseAll.paused,
+        canPauseAll: pauseAll.can,
+        providers,
+        themes,
+        currentThemeKey,
+        themeVariant,
+        debugMode,
+        on: {
+          teamCommand: (workspaceId, action) =>
+            window.dispatchEvent(
+              new CustomEvent("dash:team-command", {
+                detail: { workspaceId, action },
+              }),
+            ),
+          togglePauseAll: async () => {
+            const was = pauseAll.paused;
+            await pauseAll.toggle();
+            window.dispatchEvent(
+              new CustomEvent("dash:notify", {
+                detail: {
+                  type: "success",
+                  message: was ? "All bots are back on." : "All bots paused.",
+                },
+              }),
+            );
+          },
+          openDashboardSettings: onOpenDashboardSettings,
+          addBot: (workspaceId) =>
+            window.dispatchEvent(
+              new CustomEvent("dash:new-bot", { detail: { workspaceId } }),
+            ),
+          create: onCreate,
+          newDashboard: onCreateNewWorkspace,
+          loadDashboard: onLoadDashboard,
+          newFolder: onCreateNewFolder,
+          newProvider: onCreateNewProvider,
+          toggleVariant: onToggleThemeVariant,
+          themeEditor: onOpenThemeManager,
+          changeTheme: onChangeTheme,
+          toggleDebug: onToggleDebugMode,
+          openWorkspace: onOpenWorkspace,
+          openPage: onOpenPage,
+          openProvider: onOpenProviderDetail,
+          discover: onOpenDiscover,
+          settings: onOpenSettings,
+        },
+      }),
+    // The callbacks are the stage's; their identity changing doesn't
+    // change the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      workspaces,
+      currentWorkspaceId,
+      hasTeam,
+      jobs,
+      pauseAll.paused,
+      pauseAll.can,
+      providers,
+      themes,
+      currentThemeKey,
+      themeVariant,
+      debugMode,
+      isOpen,
+    ],
   );
-
-  const matchesQuery = useCallback(
-    (text) => {
-      if (!query) return true;
-      return text.toLowerCase().includes(query.toLowerCase());
-    },
-    [query],
+  const shown = all.filter((c) =>
+    matches(query, `${c.label} ${c.keywords || ""}`),
   );
+  const pick = Math.min(at, Math.max(0, shown.length - 1));
 
-  // "Go to" the Manage pages.
-  const goToItems = onOpenPage
-    ? APP_PAGES.filter(
-        (p) => matchesQuery(p.label) || matchesQuery(`Go to ${p.label}`),
-      )
-    : [];
+  const close = useCallback(() => setIsOpen(false), [setIsOpen]);
+  const runIt = (c) => {
+    if (!c) return;
+    close();
+    if (c.run) c.run();
+  };
+  const onKeyDown = (e) => {
+    const n = shown.length;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (n) setAt((pick + 1) % n);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (n) setAt((pick - 1 + n) % n);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runIt(shown[pick]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  };
+  useEffect(() => {
+    const el =
+      listRef.current &&
+      listRef.current.querySelector(`[data-command-index="${pick}"]`);
+    if (el && typeof el.scrollIntoView === "function")
+      el.scrollIntoView({ block: "nearest" });
+  }, [pick]);
 
-  // Build dashboard items
-  const dashboardItems = workspaces
-    .filter((ws) => matchesQuery(ws.name || "Untitled"))
-    .map((ws) => {
-      const widgetCount = (ws.layout || []).length;
-      const versionDate =
-        ws.version && ws.version > 1
-          ? new Date(ws.version).toLocaleDateString()
-          : null;
-
-      return {
-        key: `ws-${ws.id}`,
-        label: ws.name || "Untitled",
-        detail: versionDate
-          ? `${widgetCount} widget${
-              widgetCount !== 1 ? "s" : ""
-            } · ${versionDate}`
-          : `${widgetCount} widget${widgetCount !== 1 ? "s" : ""}`,
-        isOpen: currentWorkspaceId != null && ws.id === currentWorkspaceId,
-        action: () => onOpenWorkspace && onOpenWorkspace(ws),
-      };
-    });
-
-  const dashboardActions = [
-    onCreate &&
-      matchesQuery("Create") && {
-        key: "create",
-        label: "Create…",
-        icon: "plus",
-        // DashboardStage binds ⌘N / Ctrl+N to it (consolidation 2a).
-        shortcut: "⌘N",
-        action: () => onCreate(),
-      },
-    matchesQuery("New Dashboard") && {
-      key: "new-dashboard",
-      label: "New Dashboard",
-      icon: "plus",
-      action: () => onCreateNewWorkspace && onCreateNewWorkspace(),
-    },
-    matchesQuery("Load Dashboard") && {
-      key: "load-dashboard",
-      label: "Load Dashboard...",
-      icon: "database",
-      action: () => onLoadDashboard && onLoadDashboard(),
-    },
-    matchesQuery("New Folder") && {
-      key: "new-folder",
-      label: "New Folder",
-      icon: "folder-plus",
-      action: () => onCreateNewFolder && onCreateNewFolder(),
-    },
-  ].filter(Boolean);
-
-  const showDashboards =
-    dashboardItems.length > 0 || dashboardActions.length > 0;
-
-  // Build provider items
-  const providerList = Object.entries(providers)
-    .filter(([name]) => matchesQuery(name))
-    .map(([name, provider]) => ({
-      key: `prov-${name}`,
-      label: name,
-      type: provider.type || "",
-    }));
-
-  const providerActions = [
-    matchesQuery("Create New Provider") && {
-      key: "create-provider",
-      label: "Create New Provider",
-      icon: "plus",
-      action: () => onCreateNewProvider && onCreateNewProvider(),
-    },
-    matchesQuery("Manage Providers") && {
-      key: "manage-providers",
-      label: "Manage Providers...",
-      icon: "cog",
-      action: () => onOpenSettings && onOpenSettings(),
-    },
-  ].filter(Boolean);
-
-  const showProviders = providerList.length > 0 || providerActions.length > 0;
-
-  // Build theme items
-  const themeList = Object.entries(themes)
-    .filter(([, theme]) => matchesQuery(theme.name || ""))
-    .map(([key, theme]) => ({
-      key: `theme-${key}`,
-      label: theme.name || key,
-      isActive: key === currentThemeKey,
-      action: () => onChangeTheme && onChangeTheme(key),
-    }));
-
-  const themeActions = [
-    matchesQuery("Toggle Light Dark Mode") && {
-      key: "toggle-variant",
-      label: `Toggle ${themeVariant === "dark" ? "Light" : "Dark"} Mode`,
-      icon: themeVariant === "dark" ? "sun" : "moon",
-      action: () => onToggleThemeVariant && onToggleThemeVariant(),
-    },
-    matchesQuery("Open Theme Editor") && {
-      key: "theme-editor",
-      label: "Open Theme Editor...",
-      icon: "palette",
-      action: () => onOpenThemeManager && onOpenThemeManager(),
-    },
-  ].filter(Boolean);
-
-  const showThemes = themeList.length > 0 || themeActions.length > 0;
-
-  // Build settings items
-  const settingsItems = [
-    matchesQuery("Discover Widgets") && {
-      key: "discover-widgets",
-      label: "Discover Widgets",
-      icon: "compass",
-      action: () => onOpenDiscover && onOpenDiscover(),
-    },
-    matchesQuery("Application Settings") && {
-      key: "settings",
-      label: "Application Settings",
-      icon: "cog",
-      shortcut: "⌘,",
-      action: () => onOpenSettings && onOpenSettings(),
-    },
-    matchesQuery("Toggle Debug Mode") && {
-      key: "debug",
-      label: `Toggle Debug Mode ${debugMode ? "(On)" : "(Off)"}`,
-      icon: "hammer",
-      action: () => onToggleDebugMode && onToggleDebugMode(),
-    },
-  ].filter(Boolean);
-
-  const showSettings = settingsItems.length > 0;
-
+  if (!isOpen) return null;
+  let lastGroup = null;
   return (
-    <CommandPalette
-      isOpen={isOpen}
-      setIsOpen={setIsOpen}
-      placeholder="Search commands..."
-      onQueryChange={setQuery}
-    >
-      {/* Go to — the Manage pages */}
-      {goToItems.length > 0 && (
-        <CommandPalette.Group label="Go to">
-          {goToItems.map((p) => (
-            <CommandPalette.Item
-              key={`goto-${p.key}`}
-              icon={<FontAwesomeIcon icon={p.icon} className="h-3.5 w-3.5" />}
-              onSelect={() => handleSelect(() => onOpenPage(p.key))}
-            >
-              {p.label}
-            </CommandPalette.Item>
-          ))}
-        </CommandPalette.Group>
-      )}
-
-      {/* Dashboards Group */}
-      {showDashboards && (
-        <CommandPalette.Group label="Dashboards">
-          {dashboardItems.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={<FontAwesomeIcon icon="clone" className="h-3.5 w-3.5" />}
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-              {item.isOpen && (
-                <span className="text-xs opacity-40 ml-2">open</span>
-              )}
-              <span className="text-xs opacity-30 ml-2">{item.detail}</span>
-            </CommandPalette.Item>
-          ))}
-          {dashboardActions.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={
-                <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
-              }
-              shortcut={item.shortcut || null}
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-            </CommandPalette.Item>
-          ))}
-        </CommandPalette.Group>
-      )}
-
-      {/* Providers Group */}
-      {showProviders && (
-        <CommandPalette.Group label="Providers">
-          {providerList.length === 0 && !query && (
-            <CommandPalette.Item
-              icon={
-                <FontAwesomeIcon
-                  icon="plug"
-                  className="h-3.5 w-3.5 opacity-40"
-                />
-              }
-            >
-              <span className="opacity-40">No providers configured</span>
-            </CommandPalette.Item>
-          )}
-          {providerList.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={<FontAwesomeIcon icon="plug" className="h-3.5 w-3.5" />}
-              onSelect={
-                onOpenProviderDetail
-                  ? () => handleSelect(() => onOpenProviderDetail(item.label))
-                  : undefined
-              }
-            >
-              {item.label}
-              {item.type && (
-                <span className="text-xs opacity-40 ml-2">{item.type}</span>
-              )}
-            </CommandPalette.Item>
-          ))}
-          {providerActions.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={
-                <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
-              }
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-            </CommandPalette.Item>
-          ))}
-        </CommandPalette.Group>
-      )}
-
-      {/* Themes Group */}
-      {showThemes && (
-        <CommandPalette.Group label="Themes">
-          {themeList.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={<FontAwesomeIcon icon="palette" className="h-3.5 w-3.5" />}
-              active={item.isActive}
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-              {item.isActive && (
-                <span className="text-xs opacity-40 ml-2">active</span>
-              )}
-            </CommandPalette.Item>
-          ))}
-          {themeActions.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={
-                <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
-              }
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-            </CommandPalette.Item>
-          ))}
-        </CommandPalette.Group>
-      )}
-
-      {/* Settings Group */}
-      {showSettings && (
-        <CommandPalette.Group label="Settings">
-          {settingsItems.map((item) => (
-            <CommandPalette.Item
-              key={item.key}
-              icon={
-                <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
-              }
-              shortcut={item.shortcut || null}
-              onSelect={() => handleSelect(item.action)}
-            >
-              {item.label}
-            </CommandPalette.Item>
-          ))}
-        </CommandPalette.Group>
-      )}
-    </CommandPalette>
+    <div className="fixed inset-0 z-50" data-testid="command-bar">
+      <div
+        className="absolute inset-0"
+        style={{ background: "rgba(5, 6, 10, 0.55)" }}
+        aria-hidden="true"
+        onMouseDown={close}
+      />
+      <div
+        role="dialog"
+        aria-label="Command bar"
+        className="relative mx-auto overflow-hidden"
+        style={{
+          marginTop: 120,
+          width: "min(680px, calc(100% - 32px))",
+          borderRadius: 14,
+          border: "1px solid var(--hairline-strong)",
+          boxShadow: "0 32px 64px rgba(0, 0, 0, 0.6)",
+          background: "var(--solid)",
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <div className="flex flex-col">
+          <div
+            className="flex flex-row items-center gap-2.5"
+            style={{
+              padding: "14px 16px",
+              borderBottom: "1px solid var(--hairline)",
+            }}
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              aria-label="Command"
+              value={query}
+              placeholder="Type a command or search"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setAt(0);
+              }}
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 p-0"
+              style={{ fontSize: 16, color: "var(--text)" }}
+            />
+            <span style={KBD}>esc</span>
+          </div>
+          <div
+            ref={listRef}
+            className="overflow-y-auto"
+            style={{ maxHeight: "min(60vh, 480px)" }}
+          >
+            {shown.length ? null : (
+              <div
+                className="dr-role-faint"
+                style={{ padding: "12px 16px", fontSize: 13 }}
+              >
+                Nothing matches.
+              </div>
+            )}
+            {shown.map((c, i) => {
+              const head = c.group !== lastGroup ? c.group : null;
+              lastGroup = c.group;
+              const on = i === pick;
+              return (
+                <React.Fragment key={c.key}>
+                  {head ? (
+                    <div
+                      className="uppercase"
+                      style={{
+                        fontSize: 11,
+                        letterSpacing: ".08em",
+                        color: "var(--text-label)",
+                        padding: "12px 16px 4px",
+                      }}
+                    >
+                      {head}
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-command-index={i}
+                    data-group={c.group}
+                    className={`flex flex-row items-center justify-between gap-3 w-full text-left ${
+                      on ? "dr-list-row-selected" : ""
+                    }`}
+                    style={{
+                      padding: "10px 16px",
+                      fontSize: 14,
+                      color: "var(--text)",
+                    }}
+                    onMouseMove={on ? undefined : () => setAt(i)}
+                    onClick={() => runIt(c)}
+                  >
+                    <span className="truncate">{c.label}</span>
+                    {on ? (
+                      <span style={KBD}>↵</span>
+                    ) : c.hint ? (
+                      <span className="dr-role-faint" style={{ fontSize: 12 }}>
+                        {c.hint}
+                      </span>
+                    ) : null}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+          <div
+            className="flex flex-row flex-wrap gap-4"
+            style={{
+              padding: "10px 16px",
+              borderTop: "1px solid var(--hairline)",
+              fontSize: 12,
+              color: "var(--text-3)",
+            }}
+          >
+            <span>↑↓ move</span>
+            <span>↵ run</span>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

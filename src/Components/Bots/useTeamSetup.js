@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { teamSetupStatus } from "../../utils/teamSetupStatus";
+import { setupSteps } from "../../utils/teamChecklist";
 import {
   lastSetupCheck,
   noteSetupChanged,
@@ -131,6 +132,60 @@ export function useTeamSetup(workspaceId, bots) {
     keyOf(workspaceId) === null ? [] : [{ workspaceId, bots }],
   );
   return statuses.get(keyOf(workspaceId)) || teamSetupStatus({ bots: [] });
+}
+
+/**
+ * useSetupSteps — a team's five setup steps (the TeamSetup board,
+ * DASH-311), live: its team settings (read again when its setup changes or
+ * one of its jobs ends), the last Check setup (teamSetupStore) and which of
+ * its bots are paused. The Team setup sheet and the strip's "Setup N/5"
+ * both read it, so they always agree.
+ * @param {string|number} workspaceId
+ * @param {object[]} bots     the team's bots, as saved
+ * @param {Set<string>} [pausedIds]
+ * @returns {{ steps, done, total, teamEmpty, waiting, team, check, reload }}
+ */
+export function useSetupSteps(workspaceId, bots, pausedIds = null) {
+  const id = keyOf(workspaceId);
+  const [team, setTeam] = useState(null);
+  const [check, setCheck] = useState(() => (id ? lastSetupCheck(id) : null));
+  const [seq, setSeq] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setCheck(id ? lastSetupCheck(id) : null);
+    const b = api();
+    const load = () => {
+      if (!id || !b || !b.getTeamSettings) return;
+      Promise.resolve(b.getTeamSettings(id))
+        .then((t) => alive && setTeam(t || null))
+        .catch(() => {});
+    };
+    load();
+    const off = onSetupChanged((changed) => {
+      if (!alive || changed !== id) return;
+      setCheck(lastSetupCheck(id));
+      load();
+    });
+    const offJobs = onJobsChanged((msg) => {
+      if (!alive || keyOf(msg.workspaceId) !== id) return;
+      if (msg.status === "done" || msg.status === "failed") load();
+    });
+    return () => {
+      alive = false;
+      off();
+      offJobs();
+    };
+  }, [id, seq]);
+  const list = Array.isArray(bots) ? bots : [];
+  const paused = pausedIds
+    ? list.filter((b) => b && pausedIds.has(b.id)).length
+    : list.filter((b) => b && b.paused).length;
+  return {
+    ...setupSteps({ bots: list, check, team, paused }),
+    team,
+    check,
+    reload: () => setSeq((n) => n + 1),
+  };
 }
 
 export default useTeamSetup;

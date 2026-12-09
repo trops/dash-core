@@ -112,7 +112,7 @@ const Step = ({ n, step, help, children, testId, flat = false }) => {
 };
 
 /** One bot's card in step 1: its settings, editable here. */
-const BotSetupCard = ({
+export const BotSetupCard = ({
   card,
   bot,
   workspaceId,

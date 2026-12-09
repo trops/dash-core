@@ -1056,6 +1056,11 @@ const DashboardStageInner = ({
   // providers (tracked per session via `configModalAutoOpenedFor` so
   // switching tabs doesn't re-fire the modal).
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  // The page Dashboard settings opens on (the command bar's Listeners).
+  const [configModalTab, setConfigModalTab] = useState("providers");
+  useEffect(() => {
+    if (!isConfigModalOpen) setConfigModalTab("providers");
+  }, [isConfigModalOpen]);
   const configModalAutoOpenedFor = useRef(new Set());
   const [dismissedUnresolvedForWorkspace, setDismissedUnresolvedForWorkspace] =
     useState(new Set());
@@ -3963,7 +3968,7 @@ const DashboardStageInner = ({
                   );
                 }
               }}
-              initialTab="providers"
+              initialTab={configModalTab}
             />
 
             {/* Phase 3A first-run onboarding. Gated on
@@ -3996,8 +4001,17 @@ const DashboardStageInner = ({
           setIsOpen={setIsCommandPaletteOpen}
           workspaces={workspaceConfig}
           currentWorkspaceId={shownId}
-          menuItems={menuItems}
           onOpenPage={handleOpenPage}
+          hasTeam={
+            !!hasTeamStrip &&
+            !!workspaceSelected &&
+            String(workspaceSelected.id) === String(shownId) &&
+            ((team && team.members) || []).length > 0
+          }
+          onOpenDashboardSettings={(tab) => {
+            setConfigModalTab(tab || "providers");
+            setIsConfigModalOpen(true);
+          }}
           onOpenWorkspace={handleOpenTabGuarded}
           onCreateNewWorkspace={openDashLead}
           onCreateNewFolder={() =>
