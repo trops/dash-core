@@ -150,7 +150,7 @@ export const TeamStrip = ({
   const [confirmStop, setConfirmStop] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
 
-  // The command bar's "Run <team> now" and "Run a self-test on <team>"
+  // The command bar's "Run <team> team now" and "Test the <team> team"
   // (DASH-311): the same as this strip's Run now and Test.
   const commands = useRef(null);
   useEffect(() => {
