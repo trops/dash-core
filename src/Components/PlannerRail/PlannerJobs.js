@@ -48,7 +48,7 @@ const TestChip = () => (
   </span>
 );
 
-/** "Waiting on you", "Running", "Failed at Coder", "Stopped by you"… */
+/** "Waiting on you", "Running", "Failed at Coder", "Stopped"… */
 export function jobChipText(job) {
   if (!job) return "";
   if (job.status === "needs-you") return "Waiting on you";
@@ -58,7 +58,14 @@ export function jobChipText(job) {
     const at = failureStep(job);
     return at && at.botName ? `Failed at ${at.botName}` : "Failed";
   }
-  if (job.status === "stopped") return "Stopped by you";
+  // The board's "Stopped by you": the job doesn't keep who stopped it,
+  // only when Dash closed under it.
+  if (job.status === "stopped") {
+    const closed = (job.steps || []).some(
+      (st) => st && /^Dash closed/.test(String(st.summary || "")),
+    );
+    return closed ? "Stopped when Dash closed" : "Stopped";
+  }
   if (job.status === "done") return job.test ? "Passed" : "Done";
   return job.status || "";
 }
