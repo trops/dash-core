@@ -271,7 +271,7 @@ export function ServiceCard({ name, label, children }) {
       style={{
         border: "1px solid var(--hairline-strong)",
         borderRadius: 10,
-        padding: "4px 14px 6px",
+        padding: name ? "4px 14px 6px" : "2px 14px 4px",
       }}
     >
       {name && (

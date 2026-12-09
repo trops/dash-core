@@ -174,6 +174,7 @@ export function StartsWhen({
       <ServiceCard label="Triggers">
         {/* Always on: Run now and the lead start jobs. */}
         <TriggerRow
+          first
           label="By hand, or by asking the lead"
           on
           onFlip={() => {}}
