@@ -175,6 +175,32 @@ describe("BotChecksModal", () => {
     ]);
   });
 
+  it("opens on the step it's asked for (the Workflow screen's rows, DASH-307)", () => {
+    open({ openAt: 1 });
+    expect(panel().getByLabelText("Name")).toHaveValue("You approve");
+  });
+
+  it("opens on Add a check, and the new check goes in at its place (DASH-307)", async () => {
+    const { onSave } = open({ addAt: 1 });
+    fireEvent.click(
+      within(screen.getByTestId("add-check")).getByRole("button", {
+        name: "A command",
+      }),
+    );
+    expect(rows()).toHaveLength(3);
+    expect(rows()[1]).toHaveTextContent("A command passes");
+    fireEvent.change(panel().getByLabelText("Command"), {
+      target: { value: "npm test" },
+    });
+    save();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].checks.steps.map((s) => s.name)).toEqual([
+      "No bananas",
+      "A command passes",
+      "You approve",
+    ]);
+  });
+
   it("drag a check onto another to move it", () => {
     open();
     fireEvent.dragStart(rows()[1]);
