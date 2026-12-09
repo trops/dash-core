@@ -86,8 +86,8 @@ export function commandList({
     });
     doIt.push({
       key: "team-test",
-      label: `Run a self-test on ${name}`,
-      keywords: "test check first job",
+      label: `Test the ${name} team`,
+      keywords: "self-test check first job",
       run: () => on.teamCommand(ws.id, "test"),
     });
   }
@@ -183,7 +183,7 @@ export function commandList({
     open.push({
       key: `job-${j.id}`,
       label: jobLabel(j),
-      keywords: "job run",
+      keywords: "job",
       run: () => (on.openJob ? on.openJob(j.id) : openJob(j.id)),
     });
   }

@@ -82,7 +82,7 @@ describe("DashCommandPalette — the board's rows", () => {
     const r = rows();
     expect(r.slice(0, 5)).toEqual([
       "Run Code Factory team now",
-      "Run a self-test on Code Factory",
+      "Test the Code Factory team",
       "Pause all bots",
       "Dashboard settings › Listeners",
       "Add a bot to Code Factory",
@@ -103,12 +103,14 @@ describe("DashCommandPalette — the board's rows", () => {
   });
 
   it("filters by the words typed", () => {
+    // John: "run" is only for running the team, not a job or the self-test.
+    mockJobs = [
+      { id: "j12", number: 12, item: { id: "DASH-251", title: "formatCount" } },
+    ];
     open();
+    expect(rows()).toContain("Job #12 · DASH-251 · formatCount");
     type("run");
-    expect(rows()).toEqual([
-      "Run Code Factory team now",
-      "Run a self-test on Code Factory",
-    ]);
+    expect(rows()).toEqual(["Run Code Factory team now"]);
     type("zzz");
     expect(screen.getByText("Nothing matches.")).toBeInTheDocument();
   });
