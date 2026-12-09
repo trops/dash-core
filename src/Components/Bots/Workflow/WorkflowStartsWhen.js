@@ -171,7 +171,7 @@ export function StartsWhen({
       <DetailHead kicker="Starts when" title="What starts a job" />
       <Caption>Turn on any that should start a job.</Caption>
       <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
-      <ServiceCard name="Dash">
+      <ServiceCard label="Triggers">
         {/* Always on: Run now and the lead start jobs. */}
         <TriggerRow
           label="By hand, or by asking the lead"

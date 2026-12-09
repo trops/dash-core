@@ -257,16 +257,16 @@ export function TriggerRow({
 }
 
 /**
- * A service's triggers in one bordered box with a bold heading (the board's
+ * The triggers in one bordered box, with an optional bold heading (the board's
  * `.svcbox`: 1px hairline, 10px corners, rows inset 14px, heading 8px from
  * the top). Plain layout around dash-react parts; it never grows past its
  * panel.
  */
-export function ServiceCard({ name, children }) {
+export function ServiceCard({ name, label, children }) {
   const t = useDashTokens();
   return (
     <section
-      aria-label={name}
+      aria-label={name || label}
       className="w-full min-w-0 box-border"
       style={{
         border: "1px solid var(--hairline-strong)",
@@ -274,21 +274,23 @@ export function ServiceCard({ name, children }) {
         padding: "4px 14px 6px",
       }}
     >
-      <div
-        className={`flex items-center gap-2 text-sm font-semibold ${t.text}`}
-        style={{ padding: "8px 0 6px" }}
-      >
-        <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
-          <Tag
-            rounded="rounded-md"
-            padding="p-0"
-            className="w-full h-full justify-center"
-          >
-            {name.slice(0, 1)}
-          </Tag>
-        </span>
-        {name}
-      </div>
+      {name && (
+        <div
+          className={`flex items-center gap-2 text-sm font-semibold ${t.text}`}
+          style={{ padding: "8px 0 6px" }}
+        >
+          <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
+            <Tag
+              rounded="rounded-md"
+              padding="p-0"
+              className="w-full h-full justify-center"
+            >
+              {name.slice(0, 1)}
+            </Tag>
+          </span>
+          {name}
+        </div>
+      )}
       {children}
     </section>
   );
