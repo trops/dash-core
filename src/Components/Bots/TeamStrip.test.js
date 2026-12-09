@@ -168,32 +168,61 @@ describe("TeamStrip", () => {
     });
   });
 
-  it("the command bar's team commands run as Run now and Test do", async () => {
+  it("the command bar's team commands: a strip on screen takes them", async () => {
+    // jsdom lays nothing out: the strip counts as on screen here.
+    const rects = jest
+      .spyOn(Element.prototype, "getClientRects")
+      .mockReturnValue([{}]);
     const { bots } = setup();
+    const send = async (detail) => {
+      const d = { ...detail, handled: false };
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent("dash:team-command", { detail: d }),
+        );
+      });
+      return d.handled;
+    };
+    expect(await send({ workspaceId: 8, action: "run" })).toBe(false);
+    expect(bots.run).not.toHaveBeenCalled();
+    expect(await send({ workspaceId: 7, action: "run" })).toBe(true);
+    await waitFor(() => expect(bots.run).toHaveBeenCalledWith("b1"));
+    expect(await send({ workspaceId: "7", action: "test" })).toBe(true);
+    expect(bots.testTeam).toHaveBeenCalledWith(7);
+    rects.mockRestore();
+  });
+
+  it("a strip that isn't on screen leaves the command to the bar", async () => {
+    const { bots } = setup();
+    const d = { workspaceId: 7, action: "run", handled: false };
     await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent("dash:team-command", {
-          detail: { workspaceId: 8, action: "run" },
-        }),
-      );
+      window.dispatchEvent(new CustomEvent("dash:team-command", { detail: d }));
+    });
+    expect(d.handled).toBe(false);
+    expect(bots.run).not.toHaveBeenCalled();
+  });
+
+  it("Run now on a team that can't take work says why, with Finish setup", async () => {
+    const needs = {
+      ...triage,
+      settings: [{ name: "workFolder", label: "Work folder", required: true }],
+      settingValues: {},
+    };
+    const members = [planner, needs, coder, reviewer, qa];
+    const { bots } = setup({
+      t: team({ members, bots: [lead, ...members] }),
+      api: {
+        getTeamValues: jest.fn(async () => ({ declared: [], values: {} })),
+      },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Run now"));
     });
     expect(bots.run).not.toHaveBeenCalled();
-    await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent("dash:team-command", {
-          detail: { workspaceId: 7, action: "run" },
-        }),
-      );
-    });
-    await waitFor(() => expect(bots.run).toHaveBeenCalledWith("b1"));
-    await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent("dash:team-command", {
-          detail: { workspaceId: "7", action: "test" },
-        }),
-      );
-    });
-    expect(bots.testTeam).toHaveBeenCalledWith(7);
+    expect(screen.getByTestId("team-strip-status")).toHaveTextContent(
+      "This team can't take work yet",
+    );
+    expect(screen.getByText("Finish setup ›")).toBeInTheDocument();
   });
 
   it("Run now runs the chain's first bot and says how it went", async () => {
