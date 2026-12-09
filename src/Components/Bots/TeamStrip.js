@@ -22,9 +22,8 @@ import { useBotRun } from "./BotRunControls";
 import { useSetupSteps } from "./useTeamSetup";
 import { TeamSetupSheet } from "./TeamSetupSheet";
 import { openJob } from "./TeamSetupChecklist";
+import { entryBot, runTeam, testTeam } from "./teamRun";
 import { setupCountText } from "../../utils/teamChecklist";
-import { diagramEdges } from "./teamDiagram";
-import { helperIds, workOrder } from "./teamFlow";
 
 /**
  * TeamStrip — a dashboard's team on the dashboard itself (DASH-290; drawn
@@ -74,18 +73,8 @@ export function initialsOf(bot) {
   return two.charAt(0).toUpperCase() + two.slice(1).toLowerCase();
 }
 
-/**
- * The bot a team's Run now starts: the first in work order (the diagram's
- * first column — a chain's start), else the first member.
- */
-export function entryBot(members = []) {
-  const list = (members || []).filter(Boolean);
-  if (!list.length) return null;
-  const edges = diagramEdges(list, null);
-  const columns = workOrder(list, edges, helperIds(list, edges));
-  const id = columns.length ? columns[0].main : null;
-  return list.find((b) => b.id === id) || list[0];
-}
+// The bot a team's Run now starts (DASH-311: shared with the command bar).
+export { entryBot };
 
 /** "Next run every weekday at 9:00 AM", or what starts it. */
 export function nextRunText(members = [], entry = null) {
@@ -150,15 +139,19 @@ export const TeamStrip = ({
   const [confirmStop, setConfirmStop] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
 
-  // The command bar's "Run <team> now" and "Run a self-test on <team>"
+  // The command bar's "Run <team> team now" and "Test the <team> team"
   // (DASH-311): the same as this strip's Run now and Test.
   const commands = useRef(null);
+  const stripRef = useRef(null);
   useEffect(() => {
     const on = (e) => {
       const d = (e && e.detail) || {};
       if (workspaceId == null || String(d.workspaceId) !== String(workspaceId))
         return;
-      if (commands.current) commands.current(d.action);
+      // Only a strip on screen answers; else the bar runs it and toasts.
+      const el = stripRef.current;
+      if (!el || !el.getClientRects().length) return;
+      if (commands.current && commands.current(d.action)) d.handled = true;
     };
     window.addEventListener("dash:team-command", on);
     return () => window.removeEventListener("dash:team-command", on);
@@ -174,9 +167,8 @@ export const TeamStrip = ({
   const setupOk = setup.done >= setup.total;
 
   // One line says what the last action did: a new one replaces Run now's.
+  // fix: "finish" (Run now refused: the setup) or "open" (a self-test).
   const say = (text, fix = false) => {
-    run.setRunStatus(null);
-    run.setRunFix(null);
     setNote(text);
     setNoteFix(fix);
   };
@@ -220,43 +212,45 @@ export const TeamStrip = ({
     );
   };
 
-  // Test: the team's self-test (the setup checklist's step 4): its chain's
+  // Run now: the team's first bot in work order, once its setup lets it
+  // take work (teamRun, shared with the command bar).
+  const runNow = async () => {
+    say(null);
+    const r = await runTeam(workspaceId, {
+      bots: all,
+      pausedIds,
+      onStart: (text) => say(text),
+    });
+    say(r.text, r.fix ? "finish" : false);
+  };
+
+  // Test: the team's self-test (the setup sheet's first job): its chain's
   // first bot on the test item, as a test job, which opens on the Jobs
   // page. Setup problems fail that job's first step, saying why.
   const test = async () => {
-    const b = botsApi();
     say(null);
-    if (!b || !b.testTeam) {
-      say("This version of Dash can't run a self-test yet.");
-      return;
-    }
     setTesting(true);
     try {
-      const r = await b.testTeam(workspaceId);
-      if (r && r.error) {
-        say(r.error, true);
-        return;
-      }
-      say(
-        r && r.item && r.item.id
-          ? `The self-test started on ${r.item.id}.`
-          : "The self-test started.",
-      );
-      if (r && r.jobId) openJob(r.jobId);
-    } catch (e) {
-      say((e && e.message) || "Couldn't start it.", true);
+      const r = await testTeam(workspaceId);
+      say(r.text, r.fix ? "open" : false);
+      if (r.jobId) openJob(r.jobId);
     } finally {
       setTesting(false);
     }
   };
 
+  // The command bar's commands: true when this strip took it.
   commands.current = (action) => {
-    if (!hasMembers) return;
+    if (!hasMembers) return false;
     if (action === "run" && run.canRun && !run.isRunning && !run.isOver) {
-      setNote(null);
-      setNoteFix(false);
-      run.runNow();
-    } else if (action === "test" && !testing) test();
+      runNow();
+      return true;
+    }
+    if (action === "test" && !testing) {
+      test();
+      return true;
+    }
+    return false;
   };
 
   // + Add bot: the Add bot window (DASH-288), joining this team.
@@ -275,14 +269,14 @@ export const TeamStrip = ({
   const shown = faces.slice(0, SHOWN);
   const more = faces.length - shown.length;
   const badge = team && team.badge && team.badge.count ? team.badge : null;
-  const said = run.runStatus || note;
+  const said = note;
   const runningWord =
     jobsRunning > 0
       ? `${plural(jobsRunning, "job", "jobs")} running`
       : `${plural(runningBots.length, "bot", "bots")} running`;
 
   return (
-    <section aria-label="Team" data-testid="team-strip">
+    <section aria-label="Team" data-testid="team-strip" ref={stripRef}>
       <Card variant="outline" padding="px-3.5 py-3" rounded="rounded-xl">
         <div className="flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex flex-row flex-wrap items-center gap-3 min-w-0">
@@ -390,11 +384,7 @@ export const TeamStrip = ({
             {hasMembers ? (
               <>
                 <Button
-                  onClick={() => {
-                    setNote(null);
-                    setNoteFix(false);
-                    run.runNow();
-                  }}
+                  onClick={runNow}
                   disabled={!run.canRun || run.isRunning || run.isOver}
                 >
                   <span className="inline-flex items-center gap-1.5">
@@ -448,7 +438,7 @@ export const TeamStrip = ({
             data-testid="team-strip-status"
           >
             {said}
-            {run.runFix || (!run.runStatus && noteFix) ? (
+            {noteFix ? (
               <>
                 {" "}
                 <button
@@ -459,7 +449,7 @@ export const TeamStrip = ({
                     openSetup();
                   }}
                 >
-                  {run.runFix ? "Finish setup ›" : "Open setup ›"}
+                  {noteFix === "finish" ? "Finish setup ›" : "Open setup ›"}
                 </button>
               </>
             ) : null}

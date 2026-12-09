@@ -3263,7 +3263,22 @@ const DashboardStageInner = ({
                 onClose={() =>
                   setToasts((prev) => prev.filter((x) => x.id !== t.id))
                 }
-              />
+              >
+                {/* A toast's way to act on it (the command bar's "Open
+                    <dashboard>" when a team can't start, DASH-311). */}
+                {t.action && typeof t.action.run === "function" ? (
+                  <div className="mt-2">
+                    <Button3
+                      size="sm"
+                      title={t.action.label || "Open"}
+                      onClick={() => {
+                        setToasts((prev) => prev.filter((x) => x.id !== t.id));
+                        t.action.run();
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </Toast>
             </div>
           ))}
         </div>
@@ -4000,14 +4015,9 @@ const DashboardStageInner = ({
           isOpen={isCommandPaletteOpen}
           setIsOpen={setIsCommandPaletteOpen}
           workspaces={workspaceConfig}
-          currentWorkspaceId={shownId}
+          // Over Settings there's no dashboard shown: every team alike.
+          currentWorkspaceId={isAppSettingsOpen ? null : shownId}
           onOpenPage={handleOpenPage}
-          hasTeam={
-            !!hasTeamStrip &&
-            !!workspaceSelected &&
-            String(workspaceSelected.id) === String(shownId) &&
-            ((team && team.members) || []).length > 0
-          }
           onOpenDashboardSettings={(tab) => {
             setConfigModalTab(tab || "providers");
             setIsConfigModalOpen(true);

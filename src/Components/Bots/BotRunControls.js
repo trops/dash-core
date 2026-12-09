@@ -4,6 +4,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useBotContacts } from "./useBotContacts";
 import { useTeamSetup } from "./useTeamSetup";
 import { cantStartText } from "../../utils/teamSetupStatus";
+import { runResultText } from "./teamRun";
 
 /**
  * A bot's primary controls (DASH-182): Run now, Turn on / Pause, and Stop
@@ -76,23 +77,7 @@ export function useBotRun(bot, c, onChanged = null) {
     setRunStatus("Running…");
     try {
       const res = await b.run(id);
-      if (res && res.skipped) {
-        setRunStatus(`It didn't run: ${res.reason || "it was skipped"}.`);
-      } else if (
-        res &&
-        (res.status === "stopped" || res.status === "interrupted")
-      ) {
-        // Stopped by you (or Dash quitting) before it finished.
-        setRunStatus("It was stopped before it finished.");
-      } else if (res && res.status === "failed") {
-        setRunStatus(`The run failed: ${res.error || "no details"}.`);
-      } else {
-        setRunStatus(
-          wasPaused
-            ? `It worked. ${bot.name} is still paused — turn it on?`
-            : "It worked.",
-        );
-      }
+      setRunStatus(runResultText(res, { name: bot.name, wasPaused }));
     } catch (err) {
       setRunStatus((err && err.message) || "Couldn't start the bot.");
     }

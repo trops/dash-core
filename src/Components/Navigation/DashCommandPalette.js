@@ -9,6 +9,7 @@ import { APP_PAGES } from "./appPages";
 import { useJobs } from "../../hooks/useJobs";
 import { jobNumberText, jobTitleText, openJob } from "../Jobs/jobText";
 import { usePauseAll } from "../PlannerRail/usePlannerOpen";
+import { runTeam, testTeam } from "../Bots/teamRun";
 
 /**
  * DashCommandPalette — the command bar, ⌘K (the approved CommandBar board,
@@ -23,8 +24,8 @@ import { usePauseAll } from "../PlannerRail/usePlannerOpen";
  * field as a well, and the board's field is bare.
  *
  * What a command does goes out as it always did (the stage's callbacks);
- * the team's Run now and self-test go to its strip ("dash:team-command"),
- * which runs them as its own buttons do and says what happened there.
+ * every team's Run now and self-test go to its strip when it's on screen
+ * ("dash:team-command"), else run through teamRun with a toast.
  */
 
 /** Does every word typed start a word of the command (or its keywords)? */
@@ -59,7 +60,7 @@ export const RECENT_JOBS = 1;
 export function commandList({
   workspaces = [],
   currentWorkspaceId = null,
-  hasTeam = false,
+  teams = [],
   jobs = [],
   pausedAll = false,
   canPauseAll = false,
@@ -77,19 +78,33 @@ export function commandList({
   const name = ws ? ws.name || "this dashboard" : null;
   const doIt = [];
   const open = [];
-  if (ws && hasTeam && on.teamCommand) {
-    doIt.push({
-      key: "team-run",
-      label: `Run ${name} team now`,
-      keywords: "start job go",
-      run: () => on.teamCommand(ws.id, "run"),
-    });
-    doIt.push({
-      key: "team-test",
-      label: `Run a self-test on ${name}`,
-      keywords: "test check first job",
-      run: () => on.teamCommand(ws.id, "test"),
-    });
+  // Every dashboard with a team (DASH-311): its Run now, then its
+  // self-test, the shown dashboard's first. "run algolia" narrows them.
+  if (on.teamCommand) {
+    const withTeam = new Set((teams || []).map(String));
+    const teamWs = (workspaces || []).filter(
+      (w) => w && withTeam.has(String(w.id)),
+    );
+    teamWs.sort((a, b) =>
+      ws && a.id === ws.id ? -1 : ws && b.id === ws.id ? 1 : 0,
+    );
+    const nameOf = (w) => w.name || "Untitled";
+    for (const w of teamWs) {
+      doIt.push({
+        key: `team-run-${w.id}`,
+        label: `Run ${nameOf(w)} team now`,
+        keywords: "start go",
+        run: () => on.teamCommand(w, "run"),
+      });
+    }
+    for (const w of teamWs) {
+      doIt.push({
+        key: `team-test-${w.id}`,
+        label: `Test the ${nameOf(w)} team`,
+        keywords: "self-test check first job",
+        run: () => on.teamCommand(w, "test"),
+      });
+    }
   }
   if (canPauseAll && on.togglePauseAll) {
     doIt.push({
@@ -183,7 +198,7 @@ export function commandList({
     open.push({
       key: `job-${j.id}`,
       label: jobLabel(j),
-      keywords: "job run",
+      keywords: "job",
       run: () => (on.openJob ? on.openJob(j.id) : openJob(j.id)),
     });
   }
@@ -238,6 +253,84 @@ export function commandList({
   ];
 }
 
+const notify = (detail) =>
+  window.dispatchEvent(new CustomEvent("dash:notify", { detail }));
+
+/**
+ * A team's Run now or self-test from the bar (DASH-311), for any
+ * dashboard: its strip takes it when it's on screen (and says what
+ * happened there); otherwise teamRun does exactly what the strip does and
+ * a toast says how it went — when it can't start, why, with a way to open
+ * that dashboard.
+ * @param {{ id, name }} workspace
+ * @param {"run"|"test"} action
+ */
+export async function runTeamCommand(
+  workspace,
+  action,
+  { onOpenWorkspace = null } = {},
+) {
+  const detail = { workspaceId: workspace.id, action, handled: false };
+  window.dispatchEvent(new CustomEvent("dash:team-command", { detail }));
+  if (detail.handled) return null;
+  const name = workspace.name || "This dashboard";
+  const open = onOpenWorkspace
+    ? { label: `Open ${name}`, run: () => onOpenWorkspace(workspace) }
+    : null;
+  const r =
+    action === "test"
+      ? await testTeam(workspace.id)
+      : await runTeam(workspace.id, {
+          onStart: () =>
+            notify({ type: "info", message: `Running the ${name} team…` }),
+        });
+  if (r.ok) {
+    notify({ type: "success", title: name, message: r.text });
+    if (r.jobId) openJob(r.jobId);
+  } else {
+    notify({
+      type: "warning",
+      title: name,
+      message: r.text,
+      duration: 8000,
+      ...(r.fix && open ? { action: open } : {}),
+    });
+  }
+  return r;
+}
+
+/** The dashboards whose team has a bot besides its lead (ids as strings). */
+export function teamsOf(bots = []) {
+  const out = new Set();
+  for (const b of bots || []) {
+    if (!b || b.workspaceId == null) continue;
+    if (b.role === "lead" || b.system === "dash-team") continue;
+    out.add(String(b.workspaceId));
+  }
+  return [...out];
+}
+
+/** Every team, read while the bar is open. */
+function useTeams(isOpen) {
+  const [teams, setTeams] = useState([]);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const api =
+      typeof window !== "undefined" && window.mainApi
+        ? window.mainApi.bots
+        : null;
+    if (!api || !api.list) return undefined;
+    let alive = true;
+    Promise.resolve(api.list())
+      .then((l) => alive && setTeams(teamsOf(Array.isArray(l) ? l : [])))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOpen]);
+  return teams;
+}
+
 const KBD = {
   fontFamily: "var(--mono)",
   fontSize: 11,
@@ -253,8 +346,6 @@ export const DashCommandPalette = ({
   workspaces = [],
   // The dashboard shown: its team's commands and Listeners.
   currentWorkspaceId = null,
-  // The shown dashboard has a team with bots (its strip shows).
-  hasTeam = false,
   providers = {},
   themes = {},
   currentThemeKey = null,
@@ -286,6 +377,7 @@ export const DashCommandPalette = ({
   const listRef = useRef(null);
   const pauseAll = usePauseAll();
   const { jobs } = useJobs(null, { limit: RECENT_JOBS, skip: !isOpen });
+  const teams = useTeams(isOpen);
 
   // ⌘K / Ctrl+K opens and closes it, anywhere.
   useEffect(() => {
@@ -310,7 +402,7 @@ export const DashCommandPalette = ({
       commandList({
         workspaces,
         currentWorkspaceId,
-        hasTeam,
+        teams,
         jobs,
         pausedAll: pauseAll.paused,
         canPauseAll: pauseAll.can,
@@ -320,12 +412,8 @@ export const DashCommandPalette = ({
         themeVariant,
         debugMode,
         on: {
-          teamCommand: (workspaceId, action) =>
-            window.dispatchEvent(
-              new CustomEvent("dash:team-command", {
-                detail: { workspaceId, action },
-              }),
-            ),
+          teamCommand: (w, action) =>
+            runTeamCommand(w, action, { onOpenWorkspace }),
           togglePauseAll: async () => {
             const was = pauseAll.paused;
             await pauseAll.toggle();
@@ -365,7 +453,7 @@ export const DashCommandPalette = ({
     [
       workspaces,
       currentWorkspaceId,
-      hasTeam,
+      teams,
       jobs,
       pauseAll.paused,
       pauseAll.can,
