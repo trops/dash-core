@@ -227,4 +227,109 @@ export function checklistLine({ done, total }) {
     : `${done} of ${total} done · do them in order`;
 }
 
+// ---- The Team setup board (DASH-311) ---------------------------------------
+
+// Check setup problems that are about a connection: the tools step's.
+const TOOL_PROBLEMS = new Set([
+  "provider",
+  "tracker",
+  "repo-read",
+  "repo-push",
+]);
+
+/**
+ * The tools a team's bots use (their providers), each named once, in the
+ * team's order: "GitHub · Jira" on the board's first step.
+ * @param {object[]} bots  the team's bots (leads and Dash team bots left out)
+ */
+export function teamTools(bots = []) {
+  const out = [];
+  for (const b of Array.isArray(bots) ? bots : []) {
+    if (skipped(b)) continue;
+    for (const name of Array.isArray(b.mcpServers) ? b.mcpServers : []) {
+      if (typeof name === "string" && name && !out.includes(name))
+        out.push(name);
+    }
+  }
+  return out;
+}
+
+/** The last Check setup's problems about a connection. */
+export function toolProblems(check) {
+  return isObj(check) && Array.isArray(check.problems)
+    ? check.problems.filter((p) => p && TOOL_PROBLEMS.has(p.kind))
+    : [];
+}
+
+/**
+ * The board's five steps (TeamSetup board, DASH-311), each { key, title,
+ * done }, and how many are done: the Team setup sheet numbers them and the
+ * team strip's "● Setup N/5" counts them, from the same facts.
+ *
+ *   1. Connect the tools: every provider the bots use started at the last
+ *      Check setup (a team whose bots use none has nothing to connect).
+ *   2. Check the bots: the last Check setup passed, no package command is
+ *      off, and no bot has a required setting empty.
+ *   3. How the team runs: none of the team's own settings is empty.
+ *   4. Run a first job: a self-test passed since the last change.
+ *   5. Go live: none of the team's bots is paused.
+ *
+ * @param {object} p
+ * @param {object[]} [p.bots]       the team's bots, as saved
+ * @param {object|null} [p.check]   the last Check setup ({ ok, problems, off })
+ * @param {object|null} [p.team]    its team settings ({ declared, values,
+ *   lastTest, untested })
+ * @param {number} [p.paused]       how many of its bots are paused
+ */
+export function setupSteps({
+  bots = [],
+  check = null,
+  team = null,
+  paused = 0,
+} = {}) {
+  const tools = teamTools(bots);
+  const checked = isObj(check) && typeof check.ok === "boolean";
+  const off = checked && Array.isArray(check.off) && check.off.length > 0;
+  const waiting = botSetupCards(bots).filter((c) => !c.ready).length;
+  const declared =
+    (isObj(team) && Array.isArray(team.declared) && team.declared) || [];
+  const values = (isObj(team) && isObj(team.values) && team.values) || {};
+  const teamEmpty = declared.filter((s) => {
+    if (!s || s.type === "boolean") return false;
+    const v = Object.prototype.hasOwnProperty.call(values, s.name)
+      ? values[s.name]
+      : s.default;
+    return (
+      v === undefined ||
+      v === null ||
+      v === "" ||
+      (Array.isArray(v) && !v.length)
+    );
+  }).length;
+  const tested = !!(isObj(team) && isObj(team.lastTest) && team.lastTest.at);
+  const untested = !!(isObj(team) && team.untested);
+  const steps = [
+    {
+      key: "tools",
+      title: "Connect the tools",
+      done: !tools.length || (checked && toolProblems(check).length === 0),
+    },
+    {
+      key: "bots",
+      title: "Check the bots",
+      done: checked && check.ok === true && !off && waiting === 0,
+    },
+    { key: "runs", title: "How the team runs", done: teamEmpty === 0 },
+    { key: "test", title: "Run a first job", done: tested && !untested },
+    { key: "live", title: "Go live", done: !(paused > 0) },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  return { steps, done, total: steps.length, teamEmpty, waiting };
+}
+
+/** The strip's Setup button: "Setup 4/5". */
+export function setupCountText({ done, total }) {
+  return `Setup ${done}/${total}`;
+}
+
 export default checklistSteps;

@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Button,
   Button2,
@@ -13,9 +19,10 @@ import {
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { scheduleLabel } from "../Create/planChecklist";
 import { useBotRun } from "./BotRunControls";
-import { useTeamSetup } from "./useTeamSetup";
-import { TeamSetupModal } from "./TeamSetupModal";
+import { useSetupSteps } from "./useTeamSetup";
+import { TeamSetupSheet } from "./TeamSetupSheet";
 import { openJob } from "./TeamSetupChecklist";
+import { setupCountText } from "../../utils/teamChecklist";
 import { diagramEdges } from "./teamDiagram";
 import { helperIds, workOrder } from "./teamFlow";
 
@@ -23,7 +30,7 @@ import { helperIds, workOrder } from "./teamFlow";
  * TeamStrip — a dashboard's team on the dashboard itself (DASH-290; drawn
  * as the approved Main board, DASH-308): its bots' faces (small grey
  * circles), "<team> · N bots", when it next runs and what it's doing, then
- * Run now, Pause / Resume, Stop, Test, ● Setup and + Add bot. The team's
+ * Run now, Pause / Resume, Stop, Test, ● Setup N/5 and + Add bot. The team's
  * name opens the team view (the stage's Bots view; DASH-307 makes it the
  * Workflow screen); "N jobs running" opens its jobs. What needs you is in
  * the Planner rail's Inbox, not here.
@@ -31,9 +38,9 @@ import { helperIds, workOrder } from "./teamFlow";
  * Built on what the Bots view uses: useTeamBots (`team`: its bots, who's
  * running and who's paused — reloaded whenever any of that changes,
  * wherever it was changed), useBotRun for Run now (the team's first bot in
- * work order, as the diagram lays it out), useTeamSetup for Setup, and the
- * team's self-test (bots.testTeam). Setup opens in place
- * (TeamSetupModal). A team that is only its lead gets a small strip: its
+ * work order, as the diagram lays it out), useSetupSteps for Setup's count
+ * (the Team setup board's five steps, DASH-311), and the team's self-test
+ * (bots.testTeam). Setup opens in place (TeamSetupSheet). A team that is only its lead gets a small strip: its
  * face, what needs attention, + Add bot and ⋯.
  *
  * The count is every bot of the team, the lead included, as the Bots view
@@ -95,20 +102,6 @@ export function nextRunText(members = [], entry = null) {
   return "No schedule · runs when you start it";
 }
 
-/**
- * The Setup button's words: the team's setup status, the same one its
- * badge shows everywhere (DASH-119) — "Setup" when it's ready, "Setup · 2"
- * when two bots need something, "Setup · untested" after a change. Not the
- * mockup's "5/5": the setup checklist's count needs the team's repos read
- * from GitHub, too slow for every dashboard view, and a second count here
- * would disagree with it.
- */
-export function setupLabel(setup) {
-  if (!setup || (setup.ready && !setup.untested)) return "Setup";
-  if (setup.ready) return "Setup · untested";
-  return setup.short || "Setup";
-}
-
 export const TeamStrip = ({
   workspace,
   team,
@@ -148,7 +141,7 @@ export const TeamStrip = ({
   );
   const entry = useMemo(() => entryBot(members), [members]);
   const run = useBotRun(entry, c);
-  const setup = useTeamSetup(workspaceId, all);
+  const setup = useSetupSteps(workspaceId, members, pausedIds);
   const [note, setNote] = useState(null);
   // The note's next step: the team's setup (a self-test needs its test
   // item there).
@@ -157,6 +150,20 @@ export const TeamStrip = ({
   const [confirmStop, setConfirmStop] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
 
+  // The command bar's "Run <team> now" and "Run a self-test on <team>"
+  // (DASH-311): the same as this strip's Run now and Test.
+  const commands = useRef(null);
+  useEffect(() => {
+    const on = (e) => {
+      const d = (e && e.detail) || {};
+      if (workspaceId == null || String(d.workspaceId) !== String(workspaceId))
+        return;
+      if (commands.current) commands.current(d.action);
+    };
+    window.addEventListener("dash:team-command", on);
+    return () => window.removeEventListener("dash:team-command", on);
+  }, [workspaceId]);
+
   if (!workspace || !all.length) return null;
   const hasMembers = members.length > 0;
 
@@ -164,7 +171,7 @@ export const TeamStrip = ({
   const runningIds = new Set(running.map((r) => (r && r.id) || r));
   const runningBots = members.filter((b) => runningIds.has(b.id));
   const busy = jobsRunning > 0 || runningBots.length > 0;
-  const setupOk = setup.ready && !setup.untested;
+  const setupOk = setup.done >= setup.total;
 
   // One line says what the last action did: a new one replaces Run now's.
   const say = (text, fix = false) => {
@@ -241,6 +248,15 @@ export const TeamStrip = ({
     } finally {
       setTesting(false);
     }
+  };
+
+  commands.current = (action) => {
+    if (!hasMembers) return;
+    if (action === "run" && run.canRun && !run.isRunning && !run.isOver) {
+      setNote(null);
+      setNoteFix(false);
+      run.runNow();
+    } else if (action === "test" && !testing) test();
   };
 
   // + Add bot: the Add bot window (DASH-288), joining this team.
@@ -407,10 +423,7 @@ export const TeamStrip = ({
                   </span>
                 </Button2>
                 <Button2 onClick={openSetup}>
-                  <span
-                    className="inline-flex items-center gap-1.5"
-                    title={setup.badge || undefined}
-                  >
+                  <span className="inline-flex items-center gap-1.5">
                     <span
                       aria-hidden="true"
                       data-testid="team-setup-dot"
@@ -420,7 +433,7 @@ export const TeamStrip = ({
                     >
                       ●
                     </span>
-                    {setupLabel(setup)}
+                    {setupCountText(setup)}
                   </span>
                 </Button2>
               </>
@@ -468,11 +481,14 @@ export const TeamStrip = ({
         onConfirm={stopAll}
         onCancel={() => setConfirmStop(false)}
       />
-      <TeamSetupModal
+      <TeamSetupSheet
         open={setupOpen}
         workspace={workspace}
         bots={members}
+        botCount={all.length}
+        pausedIds={pausedIds}
         onClose={() => setSetupOpen(false)}
+        onOpenWorkflow={onOpenTeam}
       />
     </section>
   );

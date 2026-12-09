@@ -30,7 +30,7 @@ jest.mock("../BotChecksModal", () => ({
 jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
 }));
-jest.mock("../TeamSetupModal", () => ({ TeamSetupModal: () => null }));
+jest.mock("../TeamSetupSheet", () => ({ TeamSetupSheet: () => null }));
 jest.mock("../TeamBudgetDialog", () => ({ TeamBudgetDialog: () => null }));
 jest.mock("./useTeamActions", () => ({
   useTeamActions: () => ({
