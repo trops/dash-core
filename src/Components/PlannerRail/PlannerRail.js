@@ -474,6 +474,8 @@ export const PlannerRail = ({
                     jobs={tab === "running" ? jobs.running : jobs.history}
                     dashboards={dashboards}
                     onOpen={openHere}
+                    // Past chats above: no "nothing here" under them.
+                    quiet={tab === "history" && chats.length > 0}
                   />
                 </>
               )}

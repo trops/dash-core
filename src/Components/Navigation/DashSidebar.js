@@ -186,7 +186,7 @@ export const DashSidebar = ({
                 <SubHeading3
                   padding={false}
                   title="Dash"
-                  className="font-bold"
+                  className="font-bold w-full"
                 />
               </div>
             </CollapsibleContent>
