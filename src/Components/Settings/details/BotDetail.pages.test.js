@@ -132,7 +132,8 @@ describe("BotDetail pages (DASH-287)", () => {
     );
     expect(screen.queryByTestId(/^settings-section-/)).toBeNull();
     expect(screen.queryByTestId("bot-detail-footer")).toBeNull();
-    expect(screen.getByRole("button", { name: "Test" })).toBeInTheDocument();
+    // No "try it" panel on a settings page (DASH-313): its jobs are the proof.
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
   });
 
   it("a Watch page shows none of the form", () => {
@@ -200,8 +201,12 @@ describe("BotDetail pages (DASH-287)", () => {
 
   it("Tools: the ask level, the services it uses on top, its tools", async () => {
     setup({ initialPage: "tools" });
-    const ask = screen.getByRole("radiogroup", { name: "Approval policy" });
-    fireEvent.click(within(ask).getByRole("radio", { name: "Don't ask" }));
+    // The board's row of buttons, the chosen one pressed (DASH-313).
+    const ask = screen.getByRole("group", { name: "Approval policy" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Don't ask" }));
+    expect(
+      within(ask).getByRole("button", { name: "Don't ask" }),
+    ).toHaveAttribute("aria-pressed", "true");
     const list = await screen.findByTestId("services-list");
     const uses = within(list).getByRole("group", { name: "Triage uses" });
     expect(within(uses).getByText("Jira")).toBeInTheDocument();
@@ -249,7 +254,9 @@ describe("BotDetail pages (DASH-287)", () => {
     expect(screen.getByText("Dash default")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fewer turns" }));
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("35");
-    fireEvent.click(screen.getByRole("button", { name: "Use default (40)" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use Dash default (40)" }),
+    );
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("40");
     expect(screen.getByTestId("changes")).toHaveTextContent("0");
   });
@@ -340,12 +347,13 @@ describe("BotDetail pages (DASH-287)", () => {
     );
   });
 
-  it("Model: source, limits and engine behind More", () => {
+  it("Model: the board's Engine on the page; source and limits behind More", () => {
     setup({ initialPage: "model" });
+    expect(screen.getByLabelText("Engine")).toBeInTheDocument();
     expect(screen.queryByLabelText("Model source")).toBeNull();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "More: model source, cost and time limits, engine",
+        name: "More: model source, cost and time limits",
       }),
     );
     expect(screen.getByLabelText("Model source")).toBeInTheDocument();

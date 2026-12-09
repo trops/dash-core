@@ -17,6 +17,7 @@ import {
   PlanOutput,
 } from "./PlanViews";
 import { BuildInChat, PastBuild, PastFix } from "./BuildViews";
+import { botChatCards } from "./BotQuestionCards";
 import { ChatMessage } from "@trops/dash-react";
 import { ChooseProviderDialog } from "../Create/ProviderPick";
 import { JobStrip } from "../Jobs/JobStrip";
@@ -116,6 +117,12 @@ export function chatSteps(ctx) {
         .filter((j) => j >= 0)
     : [];
   const lastFix = fixAts.length ? fixAts[fixAts.length - 1] : -1;
+  // A new bot with the lead (DASH-313, the AddBotLead board): its
+  // questions as cards and its plan as a bot draft card.
+  const { botCards, botCard, createdCard } = botChatCards({
+    ...{ wp, making, wizardOn, reuseOn, next, contact, planActions },
+    ...{ starting, walking, buildIt },
+  });
   const renderAfterMessage = (m, i, api) => {
     // Under a fix: the Builder changing the widget, then the widget changed
     // (the latest), or what an earlier one did.
@@ -145,20 +152,22 @@ export function chatSteps(ctx) {
         <>
           {builds.map((b) =>
             b === wp.build ? (
-              <BuildInChat
-                key={b.buildId}
-                build={b}
-                state={pb.state}
-                leadName={leadName}
-                current
-                earlier={lastFix >= 0}
-                yes={yesLabel(wp.plan, { rawThemes, username })}
-                actions={buildActions}
-                restored={pb.restored}
-                change={buildChange(b)}
-                cell={buildCell(b)}
-                actionError={pb.actionError || buildError}
-              />
+              <React.Fragment key={b.buildId}>
+                <BuildInChat
+                  build={b}
+                  state={pb.state}
+                  leadName={leadName}
+                  current
+                  earlier={lastFix >= 0}
+                  yes={yesLabel(wp.plan, { rawThemes, username })}
+                  actions={buildActions}
+                  restored={pb.restored}
+                  change={buildChange(b)}
+                  cell={buildCell(b)}
+                  actionError={pb.actionError || buildError}
+                />
+                {createdCard(pb.state)}
+              </React.Fragment>
             ) : (
               <PastBuild
                 key={b.buildId}
@@ -583,6 +592,8 @@ export function chatSteps(ctx) {
     const choices =
       i === choicesAt && pickCard && !api.busy ? (
         pickCard
+      ) : i === choicesAt && botCards && botCard(api) ? (
+        botCard(api)
       ) : i === choicesAt && wizardOn && !api.busy ? (
         reviewCard
       ) : i === choicesAt && reuseOn && !api.busy ? (
@@ -623,6 +634,8 @@ export function chatSteps(ctx) {
     if (m.who === "step" && wp.step && m.id === wp.step.id && wp.plan) {
       // Nothing is planned until the user picks: the pick, not the plan.
       if (pickCard) return choicesAt === -1 ? pickCard : choices;
+      // A new bot: its cards are the plan (no plan card above them).
+      if (botCards) return choicesAt === -1 ? botCard(api) : choices;
       // The wizard's widget: its review, under the lead's answer.
       if (wizardOn) return choicesAt === -1 ? reviewCard : choices;
       if (reuseOn) return choicesAt === -1 ? reuseCard : choices;

@@ -418,7 +418,9 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
   it("shows running status / tool count for each provider", async () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
     await screen.findByLabelText("Use Gmail");
-    expect(screen.getByText(/17 tools/)).toBeInTheDocument();
+    // Its tools, counted as the board does (DASH-313); one whose tools
+    // aren't known says how it stands.
+    expect(screen.getByText("3 tools")).toBeInTheDocument();
     expect(screen.getByText(/starts when the bot runs/i)).toBeInTheDocument();
   });
 
@@ -1135,19 +1137,28 @@ describe("BotDetail (approval policy)", () => {
         onSave={onSave}
       />,
     );
-    const policy = screen.getByRole("radiogroup", { name: "Approval policy" });
+    // The board's buttons and its hint (DASH-313).
+    const policy = screen.getByRole("group", { name: "Approval policy" });
     expect(
-      within(policy).getByRole("radio", { name: "Ask before writes" }),
-    ).toHaveAttribute("aria-checked", "true");
+      within(policy).getByRole("button", { name: "Ask before writes" }),
+    ).toHaveAttribute("aria-pressed", "true");
     expect(
-      screen.getByText(/read-only tools run without asking/i),
+      screen.getByText(
+        "Writes: editing files, moving tickets, commenting, pushing.",
+      ),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(policy).getByRole("radio", { name: "Ask me every time" }),
+      within(policy).getByRole("button", { name: "Ask me every time" }),
     );
     expect(
-      screen.getByText(/asks before every tool, reads included/i),
-    ).toBeInTheDocument();
+      within(policy).getByRole("button", { name: "Ask me every time" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    // Unattended keeps its own warning.
+    fireEvent.click(within(policy).getByRole("button", { name: "Unattended" }));
+    expect(screen.getByText(/Never asks, on any run/)).toBeInTheDocument();
+    fireEvent.click(
+      within(policy).getByRole("button", { name: "Ask me every time" }),
+    );
     fireEvent.click(screen.getByText("Save"));
     expect(onSave.mock.calls[0][0].approvalPolicy).toBe("ask-every");
   });
@@ -1418,15 +1429,16 @@ describe("BotDetail — Settings › AI defaults", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      // Its job's default, first in the one model list (the model it is
-      // shows under it in dash-react's picker).
-      await screen.findByRole("option", { name: "Bots default" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("option", {
-        name: "Default · Brief (from Settings › AI)",
+      // Its job's default, first in the one model list (the board's words;
+      // the model it is shows under it in dash-react's picker).
+      await screen.findByRole("option", {
+        name: "Default (from Settings › AI models)",
       }),
     ).toBeInTheDocument();
+    // How much it thinks shows the style it gets from Settings › AI.
+    await waitFor(() =>
+      expect(screen.getByLabelText("How much it thinks")).toHaveValue("brief"),
+    );
     // Max turns starts on Settings › AI's 25.
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("25");
     expect(screen.getByText("Dash default")).toBeInTheDocument();
@@ -1446,9 +1458,9 @@ describe("BotDetail — Settings › AI defaults", () => {
   it("a bot can have its own style and run limits", async () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
-    await screen.findByRole("option", {
-      name: "Default · Brief (from Settings › AI)",
-    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("How much it thinks")).toHaveValue("brief"),
+    );
     fill();
     fireEvent.change(screen.getByLabelText("How much it thinks"), {
       target: { value: "thorough" },
@@ -1716,93 +1728,11 @@ describe("BotDetail — Test", () => {
     );
   });
 
-  it("a saved bot with unsaved changes says so until it's tested", async () => {
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
+  it("a saved bot has no Test it: its jobs are the proof (DASH-313)", () => {
+    const bot = { id: "b1", name: "Digest", instructions: "Sum up the week." };
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
-    expect(screen.queryByTestId("bot-test-note")).toBeNull();
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Find five deals." },
-      },
-    );
-    expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
-      "Changed since its last test.",
-    );
-    // Save still works: an edit isn't held hostage to a test.
-    expect(screen.getByText("Save")).not.toBeDisabled();
-    fireEvent.click(screen.getByText("Test"));
-    await act(async () => {
-      resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
-    });
-    expect(screen.queryByTestId("bot-test-note")).toBeNull();
-  });
-
-  it("a saved bot with unsaved changes tests with its id; its sample goes with Save", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
-    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Find five deals." },
-      },
-    );
-    fireEvent.click(screen.getByText("Test"));
-    const [definition] = window.mainApi.bots.test.mock.calls[0];
-    expect(definition).toMatchObject({
-      id: "bot_1",
-      instructions: "Find five deals.",
-    });
-    await act(async () => {
-      resolveTest({
-        status: "completed",
-        answer: "ok",
-        shape: { kind: "text", lines: 1, chars: 2 },
-        sample: SAMPLE,
-      });
-    });
-    expect(window.mainApi.bots.test.mock.calls[0][1].keep).toBe(false);
-    expect(
-      screen.getByText(/kept as its sample when you save it/),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].sample).toEqual(SAMPLE);
-  });
-
-  it("a saved bot with no changes keeps its sample at once, not on Save", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    const bot = {
-      id: "bot_1",
-      name: "Deal Finder",
-      instructions: "Find deals.",
-      workspaceId: null,
-    };
-    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
-    fireEvent.click(screen.getByText("Test"));
-    expect(window.mainApi.bots.test.mock.calls[0][1].keep).toBe(true);
-    await act(async () => {
-      resolveTest({
-        status: "completed",
-        answer: "ok",
-        sample: SAMPLE,
-        sampleKept: true,
-      });
-    });
-    expect(
-      screen.getByText(/kept as Deal Finder's sample/),
-    ).toBeInTheDocument();
+    expect(screen.queryByTestId("bot-test")).toBeNull();
+    expect(screen.queryByText("Test")).toBeNull();
   });
 
   it("a later test that doesn't finish keeps the last good sample", async () => {

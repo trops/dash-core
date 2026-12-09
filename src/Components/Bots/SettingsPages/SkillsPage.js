@@ -39,9 +39,13 @@ export function skillRows({ library = [], mine = [], team = [], query = "" }) {
       team: true,
     })),
   ].filter((r) => hit(r.name));
+  // The user's own skills first, then Dash's built-in ones (DASH-313:
+  // the board's "Your library" is the user's).
+  const builtIn = (s) => (s && s.source === "built-in" ? 1 : 0);
   const rest = library
     .filter((s) => !mine.includes(s.name) && !team.includes(s.name))
     .filter((s) => hit(s.name))
+    .sort((a, b) => builtIn(a) - builtIn(b))
     .map((s) => ({ key: s.name, name: s.name, skill: s, on: false }));
   return { attached, rest };
 }
@@ -175,7 +179,6 @@ export const SkillsPage = ({ form }) => {
 
   const row = (r) => (
     <ListRow
-      size="lg"
       testId={`skill-${r.name}`}
       className="rounded-none"
       chosen={r.on}

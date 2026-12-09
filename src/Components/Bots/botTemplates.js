@@ -14,7 +14,24 @@
  * services (a word a provider's name contains, e.g. "github"), builtinTools
  * ("all" | "read-only" | "none"), commands (allowed without asking) }.
  */
+// In the board's order (DASH-313): Writes docs, Reviews PRs, Watches CI.
 export const BOT_TEMPLATES = [
+  {
+    key: "docs",
+    label: "Writes docs",
+    line: "After review, updates README",
+    name: "Docs",
+    soul: `# Docs
+
+You keep documentation in step with code changes.
+- Read the change and the docs it affects.
+- Update only what the change makes wrong or missing.
+- Keep the existing tone and structure.`,
+    skills: ["git-pr-workflow"],
+    services: ["github"],
+    builtinTools: "all",
+    commands: ["npm test", "git diff"],
+  },
   {
     key: "review",
     label: "Reviews PRs",
@@ -46,22 +63,6 @@ You watch the builds and act when one goes red.
     services: ["github"],
     builtinTools: "all",
     commands: ["npm test", "npm run lint", "git log"],
-  },
-  {
-    key: "docs",
-    label: "Writes docs",
-    line: "After review, updates README",
-    name: "Docs",
-    soul: `# Docs
-
-You keep documentation in step with code changes.
-- Read the change and the docs it affects.
-- Update only what the change makes wrong or missing.
-- Keep the existing tone and structure.`,
-    skills: ["git-pr-workflow"],
-    services: ["github"],
-    builtinTools: "all",
-    commands: ["npm test", "git diff"],
   },
 ];
 

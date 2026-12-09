@@ -3,7 +3,6 @@ import {
   AlertBanner,
   Button,
   Button2,
-  Button3,
   ChatAvatar,
   ConfirmationModal,
   Modal,
@@ -13,7 +12,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { BotDetail } from "../Settings/details/BotDetail";
-import { ADD_BOT_STEPS, nextStep } from "./SettingsPages/pages";
+import { ADD_BOT_STEPS } from "./SettingsPages/pages";
 import { copyExtras } from "./botCopy";
 import { dropBotForm, keepBotForm } from "./botFormDrafts";
 import { AppContext } from "../../Context/App/AppContext";
@@ -59,8 +58,8 @@ function botsApi() {
  * the Bot settings window's frame with a new bot's steps in its menu — Name
  * and SOUL.md (with templates that fill both in), Skills, Tools and
  * permissions, Commands, Model — the same pages an existing bot has
- * (SettingsPages), one bot form (BotDetail) kept across them. Back and Next
- * walk the steps; the menu jumps to any. "Create bot" saves it through
+ * (SettingsPages), one bot form (BotDetail) kept across them. The menu
+ * moves between the steps (the board has no Back / Next, DASH-313). "Create bot" saves it through
  * `mainApi.bots.save` once it has a name and a job (and, as before, once a
  * test of it finishes: bot-test-run).
  *
@@ -189,8 +188,6 @@ export const NewBotModal = ({
     : [];
   const [, title, what, when] =
     ADD_BOT_STEPS.find(([k]) => k === step) || ADD_BOT_STEPS[0];
-  const back = nextStep(step, -1);
-  const next = nextStep(step, 1);
   // A new bot is created once a test of the form as it stands finishes
   // (bot-test-run): the footer offers it on every step.
   const testing = form.testPhase === "testing";
@@ -244,12 +241,7 @@ export const NewBotModal = ({
             title={form.name || "New bot"}
             status={
               <span data-testid="new-bot-status">
-                {[
-                  copy ? "New bot, a copy" : "New bot",
-                  ws ? `Joins the ${ws.name || "dashboard"} team` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {copy ? "New bot, a copy" : "New bot"}
               </span>
             }
             actions={
@@ -262,19 +254,21 @@ export const NewBotModal = ({
           />
           <Sidebar width="w-[260px]">
             <Sidebar.Content className="px-3">
-              <Sidebar.Group label="The bot" className="space-y-0.5">
-                {ADD_BOT_STEPS.map(([key, label]) => (
-                  <Sidebar.Item
-                    key={key}
-                    active={key === step}
-                    attention={
-                      key === "soul" && (form.needsJob || form.needsTest)
-                    }
-                    onClick={() => setStep(key)}
-                  >
-                    {label}
-                  </Sidebar.Item>
-                ))}
+              <Sidebar.Group label="The bot">
+                <div className="flex flex-col gap-0.5">
+                  {ADD_BOT_STEPS.map(([key, label]) => (
+                    <Sidebar.Item
+                      key={key}
+                      active={key === step}
+                      attention={
+                        key === "soul" && (form.needsJob || form.needsTest)
+                      }
+                      onClick={() => setStep(key)}
+                    >
+                      {label}
+                    </Sidebar.Item>
+                  ))}
+                </div>
               </Sidebar.Group>
             </Sidebar.Content>
           </Sidebar>
@@ -333,15 +327,9 @@ export const NewBotModal = ({
             </div>
           </SettingsModal.Body>
           <SettingsModal.Footer note={note}>
-            <Button3 title="Cancel" onClick={cancel} />
-            <Button2
-              title="Back"
-              disabled={!back}
-              onClick={() => back && setStep(back)}
-            />
-            {next ? (
-              <Button2 title="Next" onClick={() => setStep(next)} />
-            ) : null}
+            {/* The board's footer: Create bot (✕ closes; the menu moves
+                between steps). Test stays: a new bot is created once a
+                test of it finishes (bot-test-run). */}
             {form.needsTest || testing ? (
               <Button2
                 title={

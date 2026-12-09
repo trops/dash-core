@@ -20,13 +20,12 @@ const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
 const role = { id: "r", name: "Planner", system: "dash-team" };
 
 describe("pageGroups", () => {
-  it("a bot: Watch and The bot, in the mockup's order", () => {
+  it("a bot: Watch and The bot, in the board's order, then More (DASH-313)", () => {
     expect(pageGroups(pageContext(bot, { hasDashboard: true }))).toEqual([
       {
         label: "Watch",
         items: [
           { key: "activity", label: "Activity" },
-          { key: "log", label: "Log" },
           { key: "spend", label: "Spending" },
           { key: "used", label: "Used in" },
         ],
@@ -39,6 +38,12 @@ describe("pageGroups", () => {
           { key: "tools", label: "Tools and permissions" },
           { key: "cmds", label: "Commands" },
           { key: "model", label: "Model" },
+        ],
+      },
+      {
+        label: "More",
+        items: [
+          { key: "log", label: "Log" },
           { key: "runs", label: "When it runs" },
           { key: "steps", label: "Setup and teardown" },
           { key: "job", label: "Its own settings" },
@@ -47,11 +52,14 @@ describe("pageGroups", () => {
     ]);
   });
 
-  it("there's no How it runs group, for any bot (the menu fits)", () => {
+  it("the board's two groups come first; the kept pages are under them (the menu fits)", () => {
     for (const b of [bot, lead, role, { ...bot, step: { use: "x" } }]) {
       const groups = pageGroups(pageContext(b, { hasDashboard: true }));
-      expect(groups.map((g) => g.label)).not.toContain("How it runs");
-      expect(groups.length).toBeLessThanOrEqual(2);
+      expect(groups.map((g) => g.label).slice(0, 2)).toEqual([
+        "Watch",
+        "The bot",
+      ]);
+      expect(groups.length).toBeLessThanOrEqual(3);
       // 12 pages at most: they fit the window without a scroll.
       expect(groups.flatMap((g) => g.items).length).toBeLessThanOrEqual(12);
     }
@@ -180,20 +188,92 @@ describe("the pages' helpers", () => {
     expect(commandLines(" git \n\nnpm test\n")).toEqual(["git", "npm test"]);
   });
 
-  it("usedIn: its dashboard, what it runs after and what runs after it", () => {
+  it("usedIn: the workflow it's a step in, by its team's line (DASH-313)", () => {
     const a = { id: "a", name: "A", workspaceId: 7 };
     const b = {
       id: "b",
       name: "B",
       workspaceId: 7,
-      subscriptions: [{ eventType: "bot:local/a[a].completed" }],
+      subscriptions: [
+        { eventType: "bot:local/a[a].completed", action: "handOn" },
+      ],
     };
     const ws = [{ id: 7, name: "Kitchen" }];
-    expect(usedIn(a, [a, b], ws).ws.name).toBe("Kitchen");
-    // B runs on A's Completed: a hand-on, listed once, under sends.
-    expect(usedIn(a, [a, b], ws).sends.map((x) => x.name)).toEqual(["B"]);
-    expect(usedIn(a, [a, b], ws).then).toEqual([]);
-    expect(usedIn(b, [a, b], ws).after.map((x) => x.name)).toEqual(["A"]);
-    expect(usedIn({ id: "z", workspaceId: null }, [], ws).ws).toBeNull();
+    expect(usedIn(b, [a, b], ws)).toEqual([
+      { key: "7", name: "Kitchen", dash: "Kitchen", step: 2, ws: ws[0] },
+    ]);
+    // The workflow's own name, from the team's settings.
+    expect(usedIn(a, [a, b], ws, { 7: "Fix bugs" })[0]).toMatchObject({
+      name: "Fix bugs",
+      step: 1,
+    });
+    expect(usedIn({ id: "z", workspaceId: null }, [], ws)).toEqual([]);
+    expect(usedIn({ ...a, role: "lead" }, [a, b], ws)).toEqual([]);
+  });
+});
+
+describe("the board's new parts (DASH-313)", () => {
+  const { weekLine, capHint } = require("./SpendPage");
+  const { soulNames, soulNote } = require("./SoulPage");
+  const { notInDash, signInText } = require("./ToolsPage");
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const at = (days) => new Date(now - days * 86400000).toISOString();
+
+  it("Spending: the last 7 days in the board's words", () => {
+    expect(weekLine([], now)).toBe("No runs in the last 7 days.");
+    expect(
+      weekLine(
+        [
+          { startedAt: at(1), cost: { usd: 0.02 } },
+          { startedAt: at(2), cost: { usd: 0.04 } },
+          { startedAt: at(9), cost: { usd: 5 } },
+        ],
+        now,
+      ),
+    ).toBe("About 3¢ a run · 2 runs · $0.06 in all");
+    expect(
+      weekLine([{ startedAt: at(1), cost: { includedInPlan: true } }], now),
+    ).toBe("1 run · covered by your Claude plan");
+  });
+
+  it("Spending: what the cap means", () => {
+    expect(capHint("Triage", null)).toBe("Triage can spend without a limit.");
+    expect(capHint("Triage", { budget: 5, usd: 1 })).toBe(
+      "At the cap, Triage pauses and its jobs wait in your Inbox. About 20% used this month.",
+    );
+  });
+
+  it("SOUL.md: lines that name a ticket, folder or repo", () => {
+    expect(soulNames("# Triage\n\nSort new work.")).toEqual([]);
+    expect(soulNote("Sort new work.")).toMatch(/^Looks general\./);
+    expect(
+      soulNames(
+        "Fix DASH-12 first.\nWork in ~/code/app.\nClone github.com/trops/dash-core",
+      ).map((h) => [h.line, h.what]),
+    ).toEqual([
+      [1, "a ticket key"],
+      [2, "a folder"],
+      [3, "a repo"],
+    ]);
+    expect(soulNote("Fix DASH-12 first.")).toMatch(
+      /^Not general: line 1 names a ticket key\./,
+    );
+  });
+
+  it("Tools: the catalog's providers this Dash doesn't have yet", () => {
+    const catalog = [
+      {
+        id: "github",
+        name: "GitHub",
+        credentialSchema: { token: { displayName: "Token" } },
+      },
+      { id: "slack", name: "Slack" },
+    ];
+    expect(
+      notInDash(catalog, { "My GitHub": { type: "github" } }).map((c) => c.id),
+    ).toEqual(["slack"]);
+    expect(notInDash(catalog, {}, "git").map((c) => c.id)).toEqual(["github"]);
+    expect(signInText(catalog[0])).toBe("Token");
+    expect(signInText(catalog[1])).toBe("None");
   });
 });

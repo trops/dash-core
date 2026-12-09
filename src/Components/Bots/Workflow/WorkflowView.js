@@ -654,6 +654,9 @@ export const WorkflowView = ({
         }}
         workspaces={workspaces}
         onOpenSettings={onOpenSettings}
+        // Used in › Open: this workflow is behind the window, so closing
+        // it shows it (DASH-313).
+        onOpenInBotsView={() => {}}
         pageProps={{
           onChanged: refresh,
           onDirtyChange: onDirtyChange || undefined,

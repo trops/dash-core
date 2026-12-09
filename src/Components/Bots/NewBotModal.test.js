@@ -97,22 +97,21 @@ describe("NewBotModal — Add bot", () => {
     );
   });
 
-  test("Back and Next walk the steps; the menu jumps to any; nothing typed is lost", () => {
+  test("the menu walks the steps (the board has no Back / Next); nothing typed is lost", () => {
     setup({});
-    expect(footerButton("Back")).toBeDisabled();
-    type(nameBox(), "Digest");
-    fireEvent.click(footerButton("Next"));
-    expect(screen.getByTestId("new-bot-step-skills")).toBeInTheDocument();
-    fireEvent.click(footerButton("Next"));
-    expect(screen.getByTestId("new-bot-step-tools")).toBeInTheDocument();
-    fireEvent.click(footerButton("Next"));
-    expect(screen.getByTestId("new-bot-step-cmds")).toBeInTheDocument();
-    fireEvent.click(footerButton("Next"));
-    expect(screen.getByTestId("new-bot-step-model")).toBeInTheDocument();
-    // The last step has no Next.
+    // The board's footer: Create bot only.
+    expect(within(footer()).queryByRole("button", { name: "Back" })).toBeNull();
     expect(within(footer()).queryByRole("button", { name: "Next" })).toBeNull();
-    fireEvent.click(footerButton("Back"));
+    expect(
+      within(footer()).queryByRole("button", { name: "Cancel" }),
+    ).toBeNull();
+    type(nameBox(), "Digest");
+    fireEvent.click(menuItem("Skills"));
+    expect(screen.getByTestId("new-bot-step-skills")).toBeInTheDocument();
+    fireEvent.click(menuItem("Commands"));
     expect(screen.getByTestId("new-bot-step-cmds")).toBeInTheDocument();
+    fireEvent.click(menuItem("Model"));
+    expect(screen.getByTestId("new-bot-step-model")).toBeInTheDocument();
     fireEvent.click(menuItem("Name and SOUL.md"));
     expect(nameBox()).toHaveValue("Digest");
   });
@@ -123,7 +122,7 @@ describe("NewBotModal — Add bot", () => {
       within(screen.getByTestId("bot-templates"))
         .getAllByRole("button")
         .map((b) => b.querySelector("span").textContent),
-    ).toEqual(["Reviews PRs", "Watches CI", "Writes docs"]);
+    ).toEqual(["Writes docs", "Reviews PRs", "Watches CI"]);
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     expect(nameBox()).toHaveValue("Reviewer");
     expect(soulBox().value).toMatch(/^# Reviewer/);
@@ -193,26 +192,28 @@ describe("NewBotModal — Add bot", () => {
     );
   });
 
-  test("Cancel with something entered asks first", () => {
+  const closeButton = () => screen.getByRole("button", { name: "Close" });
+
+  test("✕ with something entered asks first", () => {
     const { onClose } = setup({});
     type(nameBox(), "Half done");
-    fireEvent.click(footerButton("Cancel"));
+    fireEvent.click(closeButton());
     const ask = screen.getByTestId("confirmation-modal");
     expect(ask).toHaveTextContent("Close without creating it?");
     expect(ask).toHaveTextContent("kept in Recent");
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByText("Cancel"));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
-    fireEvent.click(footerButton("Cancel"));
+    fireEvent.click(closeButton());
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Close"),
     );
     expect(onClose).toHaveBeenCalled();
   });
 
-  test("Cancel on an untouched form closes at once", () => {
+  test("✕ on an untouched form closes at once", () => {
     const { onClose } = setup({});
-    fireEvent.click(footerButton("Cancel"));
+    fireEvent.click(closeButton());
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(onClose).toHaveBeenCalled();
   });
@@ -235,9 +236,8 @@ describe("NewBotModal — Add bot", () => {
 
   test("a bot for a dashboard joins its team and shows its results there", async () => {
     const { api } = setup({ workspaceId: 7 });
-    expect(screen.getByTestId("new-bot-status")).toHaveTextContent(
-      "Joins the Support team",
-    );
+    // The board's subtitle: "New bot"; its team shows in the checkbox.
+    expect(screen.getByTestId("new-bot-status")).toHaveTextContent("New bot");
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     expect(screen.getByLabelText("Show its results on Support")).toBeChecked();
     fireEvent.click(footerButton("Create bot"));
@@ -412,7 +412,7 @@ describe("NewBotModal — Add bot", () => {
 
 describe("botTemplates", () => {
   test("three templates, each with a name, SOUL.md and defaults", () => {
-    expect(BOT_TEMPLATES.map((t) => t.key)).toEqual(["review", "ci", "docs"]);
+    expect(BOT_TEMPLATES.map((t) => t.key)).toEqual(["docs", "review", "ci"]);
     BOT_TEMPLATES.forEach((t) => {
       expect(t.label).toBeTruthy();
       expect(t.line).toBeTruthy();

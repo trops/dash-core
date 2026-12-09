@@ -54,15 +54,8 @@ const GROUPS = [
   ["theme", "Theme"],
 ];
 
-/**
- * An option that means "let me type it" rather than an answer (the Planner
- * sometimes offers one): it focuses the question's field instead.
- */
-export function isTypeItOption(option) {
-  return /\b(type|write|enter)\b.*\b(it|my own|myself)\b|^other\b|something else/i.test(
-    String(option || ""),
-  );
-}
+// Kept here for its callers; it lives with the other pure question helpers.
+export { isTypeItOption } from "./planChecklist";
 
 /** The line under a piece's name: package · providers · notes, or for a
  * layout, what it is ("New dashboard layout"). */

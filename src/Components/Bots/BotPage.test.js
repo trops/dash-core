@@ -26,8 +26,8 @@ jest.mock("./BotRunHistory", () => ({
     return <div>runs of {props.bot.name}</div>;
   },
 }));
-jest.mock("./BotSpending", () => ({
-  BotSpending: ({ bot }) => <div>spending of {bot.name}</div>,
+jest.mock("./SettingsPages/SpendPage", () => ({
+  SpendPage: ({ bot }) => <div>spending of {bot.name}</div>,
 }));
 let mockLogProps;
 jest.mock("../AppPages/AuditLogView", () => ({
@@ -155,8 +155,11 @@ describe("BotPage header", () => {
     expect(screen.queryByTestId("chat-stub")).toBeNull();
   });
 
-  it("Run now and Pause come first, before the actions that wrap (DASH-182)", () => {
-    setup({ actions: <button>⋯</button> });
+  it("the board's buttons sit at the right: Run now, Pause, Duplicate; a host's actions and ⋯ before them (DASH-313)", () => {
+    setup({
+      actions: <button>Host</button>,
+      menuItems: [{ label: "Move up", onClick: () => {} }],
+    });
     const controls = screen.getByTestId("bot-run-controls");
     expect(
       within(controls).getByRole("button", { name: "Run now" }),
@@ -164,13 +167,30 @@ describe("BotPage header", () => {
     expect(
       within(controls).getByRole("button", { name: "Pause" }),
     ).toBeInTheDocument();
-    // The ⋯ menu (Open in its Bots view, the host's items) comes after.
-    const openIn = screen.getByRole("button", { name: "More actions" });
-    // The controls precede the secondary actions in the header.
+    const more = screen.getByRole("button", { name: "More actions" });
+    const host = screen.getByRole("button", { name: "Host" });
+    const dup = screen.getByRole("button", { name: "Duplicate" });
     expect(
-      controls.compareDocumentPosition(openIn) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      host.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(
+      more.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      controls.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("Duplicate opens Add bot with a copy of it, on its dashboard (DASH-313)", () => {
+    const heard = jest.fn();
+    window.addEventListener("dash:new-bot", heard);
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    window.removeEventListener("dash:new-bot", heard);
+    expect(heard).toHaveBeenCalled();
+    const detail = heard.mock.calls[0][0].detail;
+    expect(String(detail.workspaceId)).toBe(String(workspaces[0].id));
+    expect(detail.initial.name).toMatch(/^Inbox Watch/);
   });
 
   it('an old "conversation" tab request opens Activity', () => {
@@ -220,23 +240,12 @@ describe("BotPage header", () => {
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   });
 
-  it("Open in Bots view only for a bot on a dashboard (in the ⋯ menu)", () => {
-    const { onOpenInBotsView } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(
-      screen.getByRole("menuitem", {
-        name: "Open in Kitchen Sink's Bots view",
-      }),
-    );
-    expect(onOpenInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
-  });
-
-  it("no Bots view item for an unassigned bot (and no empty ⋯)", () => {
-    setup({ botId: "b2" });
+  it("no ⋯ of its own: its workflow opens from Used in (DASH-313)", () => {
+    setup();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 
-  it("the host's ⋯ items join Open in its Bots view", () => {
+  it("the host's ⋯ items show in a ⋯ menu", () => {
     const remove = jest.fn();
     setup({ menuItems: [{ label: "Remove from team", onClick: remove }] });
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -345,7 +354,7 @@ describe("BotPage pages (DASH-287)", () => {
       within(watch)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Activity", "Log", "Spending", "Used in"]);
+    ).toEqual(["Activity", "Spending", "Used in"]);
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
         .getAllByRole("button")
@@ -356,12 +365,18 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
+    ]);
+    // The kept pages the board has no spot for, under its groups (DASH-313).
+    expect(
+      within(screen.getByRole("group", { name: "More" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "Log",
       "When it runs",
       "Setup and teardown",
       "Its own settings",
     ]);
-    // Two groups: the menu fits without a scroll (DASH-287 review).
-    expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
     tab("Activity");
     expect(screen.getByText("runs of Inbox Watch")).toBeInTheDocument();
     tab("Log");
@@ -371,12 +386,10 @@ describe("BotPage pages (DASH-287)", () => {
     tab("Spending");
     expect(screen.getByText("spending of Inbox Watch")).toBeInTheDocument();
     tab("Used in");
+    // The workflows it's a step in (DASH-313): read-only.
     expect(screen.getByTestId("bot-used-in")).toBeInTheDocument();
-    // Read-only: changes are made on When it runs.
     expect(screen.queryByTestId("sends-work-to")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Change these in When it runs ›" }),
-    );
+    tab("When it runs");
     expect(current()).toHaveTextContent("When it runs");
     tab("Skills");
     expect(
@@ -435,8 +448,12 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
-      "When it runs",
     ]);
+    expect(
+      within(screen.getByRole("group", { name: "More" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Log", "When it runs"]);
   });
 
   it("an old Team tasks or Results request opens When it runs", () => {

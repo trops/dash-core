@@ -6,8 +6,8 @@
  */
 
 // Pages BotPage shows itself, read-only; the rest are the bot form's
-// (BotDetail), saved by the footer. Two groups so the menu never scrolls:
-// the settings the mockup has no page for live on "When it runs".
+// (BotDetail), saved by the footer. The board's two groups (Watch, The
+// bot), then More: the kept pages it has no spot for (DASH-313).
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -19,7 +19,6 @@ const ALL_GROUPS = [
     label: "Watch",
     items: [
       { key: "activity", label: "Activity", words: "runs history jobs" },
-      { key: "log", label: "Log", words: "audit tools calls" },
       { key: "spend", label: "Spending", words: "cost budget money cap" },
       {
         key: "used",
@@ -61,6 +60,14 @@ const ALL_GROUPS = [
         label: "Model",
         words: "ai engine style turns steps limits minutes cost program",
       },
+    ],
+  },
+  // Kept pages the board has no spot for (DASH-313): under the board's
+  // two groups, so its pages stay where it draws them.
+  {
+    label: "More",
+    items: [
+      { key: "log", label: "Log", words: "audit tools calls" },
       {
         key: "runs",
         label: "When it runs",
@@ -180,13 +187,13 @@ export function pageText(page, name = "this bot") {
     ],
     spend: [
       "Spending",
-      `How much ${n} costs, and its monthly limit.`,
-      "It is costing more than you expect, or you want a limit.",
+      `How much ${n} costs, per run and per day, and an optional cap.`,
+      "It is costing more than you expect, or you want a monthly limit.",
     ],
     used: [
       "Used in",
-      `Where ${n} works: its dashboard, what runs it and what it hands its work to. Changes to the bot apply everywhere it runs.`,
-      "Before a change, to see what it affects. Change these in When it runs.",
+      "The workflows this bot is a step in. Changes to the bot apply in all of them.",
+      "Before a change, to see what it affects.",
     ],
     soul: [
       "SOUL.md",
@@ -200,17 +207,17 @@ export function pageText(page, name = "this bot") {
     ],
     tools: [
       "Tools and permissions",
-      "Which services it can use, what it may do with each without asking you, and the folders it works in.",
+      "Which kinds of services it can use and what it may do with each without asking you.",
       "It says it can't reach something, asks too often, or should ask before something risky.",
     ],
     cmds: [
       "Commands",
-      "Shell commands it may run without asking you, like npm test or git status, and ones it never runs.",
+      "Shell commands it may run without asking you, like npm test or git status.",
       "It keeps asking before a safe command, or should never run one.",
     ],
     model: [
       "Model",
-      `Which AI model runs ${n}, how much it thinks, and how long one run may go on.`,
+      `Which AI model runs ${n} and how hard it thinks.`,
       "You want it cheaper and faster, or better on tricky work.",
     ],
     runs: [
