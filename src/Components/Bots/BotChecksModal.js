@@ -86,6 +86,10 @@ function startOf(choice) {
  *   Planner's next run.")
  * @param {boolean} [handsOn]  no longer used: "Hands on" moved to the
  *   bot's Settings tab (DASH-127). Callers may still pass it.
+ * @param {number} [openAt]  the check selected when it opens (the Workflow
+ *   screen's check or approval row, DASH-307); else the first
+ * @param {number} [addAt]  opens on "Add a check", which goes in at this
+ *   place in the list (the Workflow screen's + between steps)
  */
 export const BotChecksModal = ({
   bot,
@@ -93,6 +97,8 @@ export const BotChecksModal = ({
   onSave,
   onClose,
   footerNote = null,
+  openAt = null,
+  addAt = null,
 }) => {
   const { currentTheme = {} } = useContext(ThemeContext) || {};
   const { muted, strong, hairline, fieldBg, selectedBg, selectedBorder } =
@@ -102,10 +108,15 @@ export const BotChecksModal = ({
     grow: false,
   });
   const [draft, setDraft] = useState(() => draftOf(bot && bot.checks));
-  const [selected, setSelected] = useState(
-    bot && bot.checks && (bot.checks.steps || []).length ? 0 : null,
+  const [selected, setSelected] = useState(() => {
+    const n = bot && bot.checks ? (bot.checks.steps || []).length : 0;
+    if (!n) return null;
+    return Number.isInteger(openAt) && openAt >= 0 && openAt < n ? openAt : 0;
+  });
+  const [adding, setAdding] = useState(Number.isInteger(addAt));
+  const [insertAt, setInsertAt] = useState(
+    Number.isInteger(addAt) ? addAt : null,
   );
-  const [adding, setAdding] = useState(false);
   const [dragFrom, setDragFrom] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -127,7 +138,12 @@ export const BotChecksModal = ({
   const last = draft.steps.length - 1;
 
   const addAtEnd = (s) => {
-    const at = draft.steps.length;
+    // Added from the Workflow screen's +: at its place, once.
+    const at =
+      insertAt !== null
+        ? Math.max(0, Math.min(insertAt, draft.steps.length))
+        : draft.steps.length;
+    setInsertAt(null);
     // A reviewer starts on the team's only other bot.
     const ready =
       s && s.kind === "reviewer" && !s.botId && others.length
@@ -485,7 +501,10 @@ export const BotChecksModal = ({
         bot={bot}
         canReview={others.length > 0}
         onAdd={addAtEnd}
-        onCancel={() => setAdding(false)}
+        onCancel={() => {
+          setAdding(false);
+          setInsertAt(null);
+        }}
       />
       <div className="flex flex-col gap-2">
         <span className={`text-xs ${muted}`}>Or start a blank one:</span>

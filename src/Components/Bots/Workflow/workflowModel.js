@@ -1,0 +1,479 @@
+/**
+ * workflowModel.js — the Workflow screen's line (DASH-307, the approved
+ * Workflow board), read from and written to what the engine already keeps.
+ *
+ * A dashboard's workflow is its team:
+ *
+ *   the line      the team's bots in hand-on order: each bot after the first
+ *                 runs when the one before it completes (a `completed`
+ *                 subscription, electron/bots/botEvents.js)
+ *   a bot step    one of those bots
+ *   a check step  one of that bot's own checks (bot-checks: a check or a
+ *                 reviewer); a fail goes back to that bot (↺ <bot>)
+ *   a stop step   one of its checks of kind "you" (it waits for your OK)
+ *   what starts   the first bot's schedules and its subscriptions to events
+ *   a job         from anything outside the line (a widget event, another
+ *                 dashboard's bot finishing)
+ *
+ * Every change here is a list of bot saves ({ id, …fields }) the screen
+ * hands to bots.save, so the line is always what is stored.
+ *
+ * Pure: no React, no IPC.
+ */
+import { addTrigger, parseBotEventType } from "../teamDiagram";
+import { actionOf } from "../triggerActionView";
+
+export const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+export const DAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+// Cron's day numbers for Monday … Sunday.
+const CRON_DAY = [1, 2, 3, 4, 5, 6, 0];
+export const WEEKDAYS = [1, 1, 1, 1, 1, 0, 0];
+export const DEFAULT_TIME = "09:00";
+// What a scheduled start asks the first bot (a schedule needs words).
+export const SCHEDULE_PROMPT = "Start the workflow: take the next item.";
+
+const list = (v) => (Array.isArray(v) ? v : []);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A subscription that hands a team bot's finished work to this one. */
+function chainSource(sub, ids) {
+  if (!sub || actionOf(sub) !== "handOn") return null;
+  const p = parseBotEventType(sub.eventType);
+  if (!p || p.event !== "completed" || !ids.has(p.botId)) return null;
+  return p.botId;
+}
+
+/**
+ * Who hands on to whom inside the team (the lead too): `{ from, to }`.
+ * A bot listening to itself doesn't count.
+ */
+export function teamEdges(bots = []) {
+  const all = list(bots).filter(Boolean);
+  const ids = new Set(all.map((b) => b.id));
+  const out = [];
+  for (const to of all) {
+    for (const sub of list(to.subscriptions)) {
+      const from = chainSource(sub, ids);
+      if (from && from !== to.id) out.push({ from, to: to.id });
+    }
+  }
+  return out;
+}
+
+/**
+ * The bots in the workflow, in order: from the first bot that hands on and
+ * is handed nothing, along the hand-ons (the first one each time). A team
+ * with no hand-ons yet: its first bot (not the lead). Nobody twice.
+ */
+export function lineBots(bots = []) {
+  const all = list(bots).filter(Boolean);
+  const edges = teamEdges(all);
+  const byId = new Map(all.map((b) => [b.id, b]));
+  const into = new Set(edges.map((e) => e.to));
+  const from = new Set(edges.map((e) => e.from));
+  const start = all.find((b) => from.has(b.id) && !into.has(b.id));
+  if (!start) {
+    const first = all.find((b) => b.role !== "lead");
+    return first ? [first] : [];
+  }
+  const out = [];
+  const seen = new Set();
+  let cur = start;
+  while (cur && !seen.has(cur.id)) {
+    out.push(cur);
+    seen.add(cur.id);
+    const next = edges.find((e) => e.from === cur.id && !seen.has(e.to));
+    cur = next ? byId.get(next.to) : null;
+  }
+  return out;
+}
+
+/** What a check does when it fails: back (to its bot), ask, stop. */
+export function failOf(step, checks) {
+  const f = (step && step.onFail) || (checks && checks.onFail) || "retry";
+  return f === "you" ? "ask" : f === "stop" ? "stop" : "back";
+}
+
+/** "↺ Triage", "⏸ ask me", "✕ stop": the mark at a check's right. */
+export function loopText(step) {
+  if (step.fail === "ask") return "⏸ ask me";
+  if (step.fail === "stop") return "✕ stop";
+  return `↺ ${step.back}`;
+}
+
+/**
+ * The line's steps, top to bottom: each bot, then its own checks.
+ * `{ k: "bot"|"check"|"stop", name, botId, bot, index? (its place in the
+ * bot's checks), back?, fail? }`.
+ */
+export function lineSteps(line = []) {
+  const out = [];
+  for (const bot of line) {
+    out.push({ k: "bot", name: bot.name || "Bot", botId: bot.id, bot });
+    const checks = bot.checks || null;
+    list(checks && checks.steps).forEach((s, index) => {
+      out.push({
+        k: s.kind === "you" ? "stop" : "check",
+        name: s.name || (s.kind === "you" ? "You approve" : "Check"),
+        botId: bot.id,
+        bot,
+        index,
+        back: bot.name || "Bot",
+        fail: s.kind === "you" ? null : failOf(s, checks),
+      });
+    });
+  }
+  return out;
+}
+
+/**
+ * Where a step added at gap `at` (0 = before the first step) goes: the
+ * nearest bot above it and the place in that bot's checks. Null above the
+ * first bot (a check needs work to check).
+ */
+export function ownerAt(steps = [], at = 0) {
+  for (let i = Math.min(at, steps.length) - 1; i >= 0; i--) {
+    const s = steps[i];
+    if (s.k === "bot") {
+      const index = steps
+        .slice(i + 1, at)
+        .filter((x) => x.botId === s.botId && x.k !== "bot").length;
+      return { botId: s.botId, bot: s.bot, index };
+    }
+  }
+  return null;
+}
+
+// ---- Schedules -------------------------------------------------------------
+
+/** The first bot's schedule: `{ index, cron, prompt }` or null. */
+export function scheduleOf(bot) {
+  const i = list(bot && bot.schedules).findIndex((s) => s && s.cron);
+  return i < 0 ? null : { index: i, ...bot.schedules[i] };
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/**
+ * Days (Monday … Sunday, 1/0) and "HH:MM" from a cron "m h * * dow", or
+ * null when it isn't one the board's days and time can show.
+ */
+export function parseCron(cron) {
+  const parts = String(cron || "")
+    .trim()
+    .split(/\s+/);
+  if (parts.length !== 5) return null;
+  const [m, h, dom, mon, dow] = parts;
+  if (!/^\d+$/.test(m) || !/^\d+$/.test(h) || dom !== "*" || mon !== "*")
+    return null;
+  if (Number(m) > 59 || Number(h) > 23) return null;
+  const on = new Set();
+  if (dow === "*") CRON_DAY.forEach((d) => on.add(d));
+  else {
+    for (const piece of dow.split(",")) {
+      const r = piece.match(/^(\d)(?:-(\d))?$/);
+      if (!r) return null;
+      const a = Number(r[1]);
+      const b = r[2] !== undefined ? Number(r[2]) : a;
+      if (a > 7 || b > 7 || b < a) return null;
+      for (let d = a; d <= b; d++) on.add(d === 7 ? 0 : d);
+    }
+  }
+  return {
+    days: CRON_DAY.map((d) => (on.has(d) ? 1 : 0)),
+    time: `${pad(h)}:${pad(m)}`,
+  };
+}
+
+/** The cron for days (Monday … Sunday) at "HH:MM"; null with no day. */
+export function cronFor(days = WEEKDAYS, time = DEFAULT_TIME) {
+  const t = String(time || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!t || Number(t[1]) > 23 || Number(t[2]) > 59) return null;
+  const picked = CRON_DAY.filter((_, i) => days[i]);
+  if (!picked.length) return null;
+  let dow;
+  if (picked.length === 7) dow = "*";
+  else if (same(days, WEEKDAYS)) dow = "1-5";
+  else dow = picked.sort((a, b) => a - b).join(",");
+  return `${Number(t[2])} ${Number(t[1])} * * ${dow}`;
+}
+
+/** "Weekdays", "Every day", "M W F", "No days picked". */
+export function daysText(days = []) {
+  const n = days.reduce((a, b) => a + (b ? 1 : 0), 0);
+  if (n === 7) return "Every day";
+  if (n === 5 && !days[5] && !days[6]) return "Weekdays";
+  if (n === 0) return "No days picked";
+  return DAY_LETTERS.filter((_, i) => days[i]).join(" ");
+}
+
+/** "Weekdays at 09:00", or the cron itself when the days can't show it. */
+export function scheduleText(cron) {
+  const p = parseCron(cron);
+  return p ? `${daysText(p.days)} at ${p.time}` : `on the schedule ${cron}`;
+}
+
+/** The first bot with its schedule set (days and time), or removed. */
+export function withSchedule(bot, cron) {
+  const schedules = list(bot && bot.schedules).slice();
+  const cur = scheduleOf(bot);
+  if (!cron) {
+    if (cur) schedules.splice(cur.index, 1);
+    return { id: bot.id, schedules };
+  }
+  if (cur) schedules[cur.index] = { ...schedules[cur.index], cron };
+  else schedules.push({ cron, prompt: SCHEDULE_PROMPT });
+  return { id: bot.id, schedules };
+}
+
+// ---- What starts a job --------------------------------------------------------
+
+/**
+ * The first bot's triggers from outside the line: widget events
+ * (`kind: "event"`) and other dashboards' bots finishing (`kind: "after"`).
+ */
+export function entryTriggers(entry, teamIds = new Set()) {
+  const out = [];
+  for (const sub of list(entry && entry.subscriptions)) {
+    if (!sub || !sub.eventType) continue;
+    const p = parseBotEventType(sub.eventType);
+    if (p) {
+      if (teamIds.has(p.botId)) continue;
+      if (p.event === "completed" || p.event === "failed")
+        out.push({ kind: "after", sub, botId: p.botId, event: p.event });
+      continue;
+    }
+    out.push({ kind: "event", sub });
+  }
+  return out;
+}
+
+/**
+ * The trigger row's words: what starts a job, then "or when you ask".
+ * `names(botId)` → the workflow a bot finishing belongs to.
+ */
+export function triggerLine({ entry, teamIds, names = () => null }) {
+  const parts = [];
+  const sched = scheduleOf(entry);
+  if (sched) parts.push(scheduleText(sched.cron));
+  for (const t of entryTriggers(entry, teamIds)) {
+    if (t.kind === "event")
+      parts.push(`on ${t.sub.source?.event || t.sub.label || "an event"}`);
+    else if (t.event === "completed") {
+      const n = names(t.botId);
+      parts.push(`after ${n || "another workflow"}`);
+    }
+  }
+  const uniq = [...new Set(parts)];
+  return uniq.length
+    ? `${uniq.join(" · ")} · or when you ask`
+    : "Only when you ask. Click to add a schedule or trigger.";
+}
+
+// ---- Changing the line --------------------------------------------------------
+
+/**
+ * The saves that make `next` the line (was `prev`): each bot in it hands
+ * on to the one after it and to no other line bot; a bot taken out stops
+ * listening to line bots. The first bot's triggers (schedules, events from
+ * outside the line) follow the first place. `checks`: `{ [botId]: checks }`
+ * to save too. Only bots that change are saved.
+ */
+export function rewire(bots = [], prev = [], next = [], checks = {}) {
+  const all = list(bots).filter(Boolean);
+  const byId = new Map(all.map((b) => [b.id, b]));
+  const touched = new Set([...prev, ...next].map((b) => b.id));
+  const lineIds = new Set(touched);
+  const out = new Map();
+  const cur = (id) => out.get(id) || { ...byId.get(id) };
+
+  // Every bot involved hands on only from the bot before it in `next`
+  // (a link it already has is kept as it is).
+  const before = new Map(next.map((b, i) => [b.id, i ? next[i - 1].id : null]));
+  for (const id of touched) {
+    const want = before.get(id) || null;
+    const b = cur(id);
+    let has = false;
+    b.subscriptions = list(b.subscriptions).filter((s) => {
+      const src = chainSource(s, lineIds);
+      if (!src) return true;
+      if (src === want && !has) {
+        has = true;
+        return true;
+      }
+      return false;
+    });
+    out.set(
+      id,
+      want && !has
+        ? addTrigger(
+            b,
+            byId.get(want) || { id: want },
+            "completed",
+            "Completed",
+            "",
+          )
+        : b,
+    );
+  }
+  // The first bot's own triggers go with the first place.
+  const oldFirst = prev[0] && prev[0].id;
+  const newFirst = next[0] && next[0].id;
+  if (oldFirst && newFirst && oldFirst !== newFirst) {
+    const from = cur(oldFirst);
+    const to = cur(newFirst);
+    const outside = list(from.subscriptions).filter(
+      (s) => !chainSource(s, lineIds),
+    );
+    const outsideKeys = new Set(outside.map((s) => s.eventType));
+    to.schedules = [...list(to.schedules), ...list(from.schedules)];
+    to.subscriptions = [
+      ...list(to.subscriptions).filter((s) => !outsideKeys.has(s.eventType)),
+      ...outside,
+    ];
+    from.schedules = [];
+    from.subscriptions = list(from.subscriptions).filter(
+      (s) => !outsideKeys.has(s.eventType),
+    );
+    out.set(oldFirst, from);
+    out.set(newFirst, to);
+  }
+  for (const [id, c] of Object.entries(checks || {})) {
+    if (!byId.has(id) && !out.has(id)) continue;
+    const b = cur(id);
+    b.checks = c;
+    out.set(id, b);
+  }
+  const saves = [];
+  for (const [id, b] of out) {
+    const was = byId.get(id) || {};
+    const save = { id };
+    for (const f of ["subscriptions", "schedules", "checks"]) {
+      if (b[f] !== undefined && !same(b[f] ?? null, was[f] ?? null))
+        save[f] = b[f];
+    }
+    if (Object.keys(save).length > 1) saves.push(save);
+  }
+  return saves;
+}
+
+/** A bot's checks with steps cut out at `from` (the rest stay), or null. */
+function cutChecks(checks, from) {
+  const steps = list(checks && checks.steps);
+  const kept = steps.slice(0, from);
+  return {
+    kept: kept.length ? { ...checks, steps: kept } : null,
+    moved: steps.slice(from),
+  };
+}
+
+const withSteps = (checks, steps) =>
+  steps.length
+    ? {
+        onFail: "retry",
+        maxTries: 3,
+        handsOn: "answer",
+        ...(checks || {}),
+        steps,
+      }
+    : null;
+
+/**
+ * Put `bot` in the line at gap `at`: after the bot above it (whose checks
+ * below the gap now check the new bot's work), else first.
+ */
+export function insertBot(bots, line, steps, at, bot) {
+  const owner = ownerAt(steps, at);
+  const without = line.filter((b) => b.id !== bot.id);
+  const pos = owner ? without.findIndex((b) => b.id === owner.botId) + 1 : 0;
+  const next = [...without.slice(0, pos), bot, ...without.slice(pos)];
+  const checks = {};
+  if (owner) {
+    const { kept, moved } = cutChecks(owner.bot.checks, owner.index);
+    if (moved.length) {
+      checks[owner.botId] = kept;
+      checks[bot.id] = withSteps(bot.checks, [
+        ...list(bot.checks && bot.checks.steps),
+        ...moved,
+      ]);
+    }
+  }
+  return rewire(bots, line, next, checks);
+}
+
+/**
+ * Take a bot out of the line. Its checks stay in the line on the bot
+ * before it (they now send work back there); `moved` says how many.
+ */
+export function removeBot(bots, line, botId) {
+  const i = line.findIndex((b) => b.id === botId);
+  if (i < 0) return { saves: [], moved: 0, to: null };
+  const bot = line[i];
+  const next = line.filter((b) => b.id !== botId);
+  const prevBot = i > 0 ? line[i - 1] : null;
+  const own = list(bot.checks && bot.checks.steps);
+  const checks = {};
+  if (prevBot && own.length) {
+    checks[prevBot.id] = withSteps(prevBot.checks, [
+      ...list(prevBot.checks && prevBot.checks.steps),
+      ...own,
+    ]);
+    checks[bot.id] = null;
+  }
+  return {
+    saves: rewire(bots, line, next, checks),
+    // Checks that sent work back to it (its stops send nothing back).
+    moved: prevBot ? own.filter((x) => x.kind !== "you").length : 0,
+    to: prevBot ? prevBot.name : null,
+  };
+}
+
+/** Swap a bot with the one before (-1) or after (+1) it; its checks go too. */
+export function moveBot(bots, line, botId, d) {
+  const i = line.findIndex((b) => b.id === botId);
+  const j = i + d;
+  if (i < 0 || j < 0 || j >= line.length) return [];
+  const next = line.slice();
+  [next[i], next[j]] = [next[j], next[i]];
+  return rewire(bots, line, next);
+}
+
+/** A stop ("You approve") added to `owner`'s checks at `index`. */
+export function insertStop(owner, index) {
+  const steps = list(owner.checks && owner.checks.steps).slice();
+  const ids = new Set(steps.map((s) => s.id));
+  let n = steps.length + 1;
+  while (ids.has(`step_c${n}`)) n++;
+  steps.splice(Math.max(0, Math.min(index, steps.length)), 0, {
+    id: `step_c${n}`,
+    kind: "you",
+    name: "You approve",
+  });
+  return { id: owner.id, checks: withSteps(owner.checks, steps) };
+}
+
+/** What to save to put bots back as they were (Undo). */
+export function restoreOf(bots = [], saves = []) {
+  const byId = new Map(list(bots).map((b) => [b.id, b]));
+  return saves
+    .map((s) => {
+      const was = byId.get(s.id);
+      if (!was) return null;
+      const back = { id: s.id };
+      for (const f of Object.keys(s)) {
+        if (f !== "id") back[f] = was[f] === undefined ? null : was[f];
+      }
+      if (back.subscriptions === null) back.subscriptions = [];
+      if (back.schedules === null) back.schedules = [];
+      return back;
+    })
+    .filter(Boolean);
+}

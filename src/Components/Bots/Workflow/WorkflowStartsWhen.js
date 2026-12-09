@@ -1,0 +1,338 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Button2,
+  ButtonIcon3,
+  Caption,
+  InputText,
+  SelectInput,
+} from "@trops/dash-react";
+import { ComponentManager } from "../../../ComponentManager";
+import {
+  buildWidgetEventCatalog,
+  widgetSubscription,
+  botSubscription,
+} from "../../Settings/details/eventCatalog";
+import { botRefOf } from "../teamDiagram";
+import {
+  DAY_LETTERS,
+  DAY_NAMES,
+  DEFAULT_TIME,
+  WEEKDAYS,
+  cronFor,
+  daysText,
+  entryTriggers,
+  lineBots,
+  parseCron,
+  scheduleOf,
+  withSchedule,
+} from "./workflowModel";
+import { DetailHead, Field, ServiceCard, TriggerRow } from "./WorkflowParts";
+
+/**
+ * Other dashboards' workflows, for "After another workflow finishes": each
+ * one's last bot (its finishing is the workflow finishing), named by its
+ * dashboard. `{ value: botId, label, bot }`.
+ */
+export function useOtherFlows(allBots, workspaces, workspaceId) {
+  return useMemo(() => {
+    const byWs = new Map();
+    for (const b of allBots || []) {
+      if (!b || b.workspaceId == null) continue;
+      const k = String(b.workspaceId);
+      if (k === String(workspaceId)) continue;
+      if (!byWs.has(k)) byWs.set(k, []);
+      byWs.get(k).push(b);
+    }
+    const out = [];
+    for (const [k, list] of byWs) {
+      const l = lineBots(list);
+      const last = l[l.length - 1];
+      if (!last || last.role === "lead") continue;
+      const ws = (workspaces || []).find((w) => w && String(w.id) === k);
+      out.push({ value: last.id, label: ws ? ws.name : last.name, bot: last });
+    }
+    return out;
+  }, [allBots, workspaces, workspaceId]);
+}
+
+const TIME_RE = /^\d{1,2}:\d{2}$/;
+
+/**
+ * "What starts a job" (the board's Starts when card, DASH-307): Queue jobs
+ * (the team's one job at a time), then the Dash triggers — by hand or by
+ * asking the lead (always), the first bot's schedule (days and time), a
+ * widget event on this dashboard, another dashboard's workflow finishing.
+ * Each change is saved on the first bot right away.
+ *
+ * Jira and GitHub triggers aren't here: Dash doesn't listen to provider
+ * events yet (DASH-307 can't-do list).
+ */
+export function StartsWhen({
+  workspace,
+  entry,
+  teamIds,
+  queue,
+  otherFlows,
+  onQueue,
+  saveAll,
+  latest,
+}) {
+  const sched = scheduleOf(entry);
+  const parsed = sched ? parseCron(sched.cron) : null;
+  const [days, setDays] = useState(parsed ? parsed.days : WEEKDAYS);
+  const [time, setTime] = useState(parsed ? parsed.time : DEFAULT_TIME);
+  const [schedOn, setSchedOn] = useState(!!sched);
+  const savedCron = sched ? sched.cron : null;
+  useEffect(() => {
+    const p = savedCron ? parseCron(savedCron) : null;
+    if (p) {
+      setDays(p.days);
+      setTime(p.time);
+    }
+    if (savedCron) setSchedOn(true);
+  }, [savedCron]);
+  const saveSchedule = async (on, d, tm) => {
+    if (!entry) return;
+    if (on && !TIME_RE.test(tm)) return;
+    // No day picked: nothing to run on, so no schedule is kept.
+    const cron = on ? cronFor(d, tm) : null;
+    await saveAll([withSchedule(await latest(entry.id), cron)]);
+  };
+  const flipSchedule = (on) => {
+    setSchedOn(on);
+    saveSchedule(on, days, time);
+  };
+  const flipDay = (i) => {
+    const d = days.slice();
+    d[i] = d[i] ? 0 : 1;
+    setDays(d);
+    saveSchedule(true, d, time);
+  };
+  const setTimeTo = (tm) => {
+    setTime(tm);
+    if (TIME_RE.test(tm)) saveSchedule(true, days, tm);
+  };
+
+  // Events the dashboard's widgets publish ("An event is published").
+  const widgetEvents = useMemo(() => {
+    if (!workspace) return [];
+    const cat = buildWidgetEventCatalog([workspace], (c) =>
+      ComponentManager.config(c),
+    );
+    const out = [];
+    for (const ws of cat) {
+      for (const w of ws.widgets) {
+        for (const ev of w.events) {
+          const sub = widgetSubscription(ws, w, ev);
+          out.push({ value: sub.eventType, label: `${w.label} › ${ev}`, sub });
+        }
+      }
+    }
+    return out;
+  }, [workspace]);
+
+  const triggers = entryTriggers(entry, teamIds);
+  const eventTrig = triggers.find((x) => x.kind === "event") || null;
+  const afterTrigs = triggers.filter((x) => x.kind === "after");
+  const afterBotId = afterTrigs.length ? afterTrigs[0].botId : null;
+  const afterAlways = afterTrigs.some((x) => x.event === "failed");
+
+  const setEntrySubs = async (keep, add) => {
+    if (!entry) return;
+    const cur = await latest(entry.id);
+    const subs = (cur.subscriptions || []).filter(keep);
+    await saveAll([{ id: entry.id, subscriptions: [...subs, ...add] }]);
+  };
+  const isTrig = (kind) => (s) =>
+    triggers.some((x) => x.kind === kind && x.sub.eventType === s.eventType);
+  const setEvent = (value) => {
+    const ev = widgetEvents.find((e) => e.value === value);
+    return setEntrySubs((s) => !isTrig("event")(s), ev ? [ev.sub] : []);
+  };
+  const afterSubs = (botId, always) => {
+    const f = otherFlows.find((o) => o.value === botId);
+    if (!f) return [];
+    const from = { botId: f.bot.id, ref: botRefOf(f.bot), name: f.label };
+    const subs = [
+      botSubscription(from, { event: "completed", label: "Completed" }),
+    ];
+    if (always)
+      subs.push(botSubscription(from, { event: "failed", label: "Failed" }));
+    return subs;
+  };
+  const setAfter = (botId, always) =>
+    setEntrySubs(
+      (s) => !isTrig("after")(s),
+      botId ? afterSubs(botId, always) : [],
+    );
+
+  return (
+    <>
+      <DetailHead kicker="Starts when" title="What starts a job" />
+      <Caption>Turn on any that should start a job.</Caption>
+      <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
+      <ServiceCard label="Triggers">
+        {/* Always on: Run now and the lead start jobs. */}
+        <TriggerRow
+          first
+          label="By hand, or by asking the lead"
+          on
+          onFlip={() => {}}
+        />
+        <TriggerRow
+          label="On a schedule"
+          meta={schedOn ? `${daysText(days)} at ${time}` : null}
+          on={schedOn}
+          onFlip={flipSchedule}
+          disabled={!entry}
+        >
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {DAY_LETTERS.map((d, i) => (
+                <ButtonIcon3
+                  key={i}
+                  text={d}
+                  ariaLabel={DAY_NAMES[i]}
+                  ariaPressed={!!days[i]}
+                  shape="square"
+                  textSize="text-xs"
+                  className={days[i] ? "" : "dr-role-muted"}
+                  onClick={() => flipDay(i)}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Caption>at</Caption>
+              <InputText
+                ariaLabel="Time"
+                value={time}
+                onChange={setTimeTo}
+                className="w-20"
+                height="h-8"
+                padding="px-2.5"
+                inputClassName="font-mono text-xs"
+              />
+              {["07:00", "09:00", "17:00"].map((x) => (
+                <Button2
+                  key={x}
+                  title={x}
+                  size="sm"
+                  onClick={() => setTimeTo(x)}
+                />
+              ))}
+            </div>
+          </div>
+        </TriggerRow>
+        <TriggerRow
+          label="An event is published"
+          on={!!eventTrig}
+          disabled={!entry || !widgetEvents.length}
+          onFlip={(on) =>
+            setEvent(on && widgetEvents[0] ? widgetEvents[0].value : null)
+          }
+        >
+          <SelectInput
+            size="sm"
+            ariaLabel="Event"
+            value={eventTrig ? eventTrig.sub.eventType : ""}
+            onChange={setEvent}
+            options={widgetEvents.map((e) => ({
+              value: e.value,
+              label: e.label,
+            }))}
+          />
+        </TriggerRow>
+        <TriggerRow
+          label="After another workflow finishes"
+          on={!!afterBotId}
+          disabled={!entry || !otherFlows.length}
+          onFlip={(on) =>
+            setAfter(on && otherFlows[0] ? otherFlows[0].value : null, false)
+          }
+        >
+          <SelectInput
+            size="sm"
+            ariaLabel="Workflow to follow"
+            className="flex-1"
+            value={afterBotId || ""}
+            onChange={(v) => setAfter(v, afterAlways)}
+            options={otherFlows.map((o) => ({
+              value: o.value,
+              label: o.label,
+            }))}
+          />
+          <SelectInput
+            size="sm"
+            ariaLabel="When"
+            value={afterAlways ? "always" : "passed"}
+            onChange={(v) => setAfter(afterBotId, v === "always")}
+            options={[
+              { value: "passed", label: "If it passed" },
+              { value: "always", label: "Always" },
+            ]}
+          />
+        </TriggerRow>
+      </ServiceCard>
+    </>
+  );
+}
+
+/**
+ * "When it ends" (the board's card for the end row): how you're told, and
+ * where the result shows — the team's Bot activity widget, added here in
+ * one click when the dashboard doesn't have it ("Show team activity" from
+ * the old team view). Clean up, the brief's done checks, Slack and "only
+ * if it failed" aren't here: the engine has none of them yet (DASH-307
+ * can't-do list).
+ */
+export function WhenItEnds({ workspace, onAddActivity }) {
+  const has = useMemo(() => {
+    const pages = (workspace && workspace.pages) || [];
+    const layouts = [
+      ...((workspace && workspace.layout) || []),
+      ...pages.flatMap((p) => p.layout || []),
+    ];
+    return layouts.some(
+      (c) => c && /BotActivity$/.test(String(c.component || "")),
+    );
+  }, [workspace]);
+  const [note, setNote] = useState(null);
+  const add = async () => {
+    const r = await onAddActivity();
+    if (r) setNote(r.error || "Added to this dashboard.");
+  };
+  return (
+    <>
+      <DetailHead
+        kicker="When it ends"
+        title="After the last step, pass or fail"
+      />
+      <Field label="Tell me how it went">
+        <SelectInput
+          size="sm"
+          ariaLabel="Tell me how it went"
+          value="rail"
+          options={[{ value: "rail", label: "In the Activity rail" }]}
+        />
+      </Field>
+      <Field label="Show the result in">
+        <SelectInput
+          size="sm"
+          ariaLabel="Show the result in"
+          value="activity"
+          options={[{ value: "activity", label: "Bot activity widget" }]}
+        />
+        {has || note ? (
+          <Caption>{note || "It's on this dashboard."}</Caption>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Caption>
+              The Bot activity widget isn&apos;t on this dashboard yet.
+            </Caption>
+            <Button2 title="Add it here" size="sm" onClick={add} />
+          </div>
+        )}
+      </Field>
+    </>
+  );
+}

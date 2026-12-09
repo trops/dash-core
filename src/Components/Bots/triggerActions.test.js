@@ -4,16 +4,6 @@
  * side panel: how it reads, how it's saved, and that old links stay
  * hand-ons.
  */
-import React from "react";
-import "@testing-library/jest-dom";
-import {
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { TeamChart } from "./TeamChart";
 import {
   actionChoices,
   actionOf,
@@ -226,103 +216,5 @@ describe("the job says which actions fired", () => {
         startedBy: { kind: "fresh", label: "Ticket Bot", by: "Reporter" },
       }),
     ).toBe("Ticket Bot, run fresh after Reporter");
-  });
-});
-
-describe("the side panel edits a row in place", () => {
-  const draw = (members) => {
-    const onSaveTrigger = jest.fn().mockResolvedValue();
-    render(
-      <TeamChart
-        lead={null}
-        members={members}
-        selectedId="reporter"
-        canWire
-        width={1000}
-        choicesFor={() => [
-          { event: "completed", label: "Completed" },
-          { event: "failed", label: "Failed" },
-        ]}
-        onSelect={() => {}}
-        onOpen={() => {}}
-        onSaveTrigger={onSaveTrigger}
-        onRemoveTrigger={jest.fn().mockResolvedValue()}
-      />,
-    );
-    return onSaveTrigger;
-  };
-
-  it("pen → pick Run fresh, add instructions and a condition → saved", async () => {
-    const save = draw([
-      reporter,
-      ticket([{ eventType: ev("reporter", "completed") }]),
-    ]);
-    const box = screen.getByTestId("event-box-completed");
-    expect(
-      within(box).getByTestId("listener-action-bot:ticket"),
-    ).toHaveTextContent("→ hand on to Ticket Bot");
-    fireEvent.click(
-      within(box).getByRole("button", { name: "Change what Ticket Bot does" }),
-    );
-    const edit = within(box).getByTestId("listener-edit-bot:ticket");
-    fireEvent.change(
-      within(edit).getByRole("combobox", { name: "What it does" }),
-      {
-        target: { value: "run" },
-      },
-    );
-    fireEvent.change(within(edit).getByLabelText("Instructions (optional)"), {
-      target: { value: "Take the next ticket" },
-    });
-    fireEvent.change(within(edit).getByLabelText("Only when (optional)"), {
-      target: { value: "outcome = pr-open" },
-    });
-    fireEvent.click(within(edit).getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({
-        mode: "edit",
-        sourceId: "reporter",
-        targetId: "ticket",
-        oldEventType: ev("reporter", "completed"),
-        event: "completed",
-        label: "Completed",
-        note: "Take the next ticket",
-        action: "run",
-        when: "outcome = pr-open",
-      }),
-    );
-  });
-
-  it("a bad condition can't be saved", () => {
-    draw([reporter, ticket([{ eventType: ev("reporter", "completed") }])]);
-    const box = screen.getByTestId("event-box-completed");
-    fireEvent.click(
-      within(box).getByRole("button", { name: "Change what Ticket Bot does" }),
-    );
-    const edit = within(box).getByTestId("listener-edit-bot:ticket");
-    fireEvent.change(within(edit).getByLabelText("Only when (optional)"), {
-      target: { value: "whenever" },
-    });
-    expect(within(edit).getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(within(edit).getByText(/key = value/)).toBeInTheDocument();
-  });
-
-  it("Notify me adds the bot's own notify subscription", async () => {
-    const save = draw([reporter, ticket()]);
-    const box = screen.getByTestId("event-box-failed");
-    fireEvent.change(within(box).getByRole("combobox"), {
-      target: { value: "self:notify" },
-    });
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          mode: "add",
-          sourceId: "reporter",
-          targetId: "reporter",
-          event: "failed",
-          action: "notify",
-        }),
-      ),
-    );
   });
 });

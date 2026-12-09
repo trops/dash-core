@@ -17,27 +17,6 @@ const lead = fs.readFileSync(
   "utf8",
 );
 
-describe("DashboardStage — a line from the Bots diagram", () => {
-  test("refused while the dashboard is being edited or has unsaved edits, saying why", () => {
-    expect(stage).toMatch(
-      /function changeFromDiagram\(change, what\) \{[\s\S]{0,600}if \(!previewModeRef\.current \|\| isDirty\) \{[\s\S]{0,300}Save or cancel your edits to[\s\S]{0,200}refused\.refused = true;\s*reject\(refused\);/,
-    );
-  });
-  test("shown at once, saved, and put back if the save fails", () => {
-    expect(stage).toMatch(
-      /const next = reconcileWorkspaceAfterLayoutChange\(change\(before\)\);\s*updateTabWorkspace\(next\);\s*const failed = \(_e, error\) => \{\s*updateTabWorkspace\(before\);/,
-    );
-  });
-  test("the Bots view gets it", () => {
-    expect(stage).toMatch(/onChangeDashboard=\{changeFromDiagram\}/);
-  });
-  test("Change with AI carries the wire", () => {
-    expect(stage).toMatch(
-      /wire: d\.wire && typeof d\.wire === "object" \? d\.wire : null/,
-    );
-  });
-});
-
 describe("DashboardStage — dash:wire-bot-to-widget", () => {
   test("the dashboard on screen: staged while editing, else saved right away", () => {
     expect(stage).toMatch(

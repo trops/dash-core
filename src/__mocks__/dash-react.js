@@ -1666,6 +1666,10 @@ module.exports = {
   ChatToolCall,
   ChatComposer,
   ListRow,
+  // dash-react Panel2 and Toast: plain boxes around their children.
+  Panel2: ({ children }) => React.createElement("div", null, children),
+  Toast: ({ children, title, message }) =>
+    React.createElement("div", { role: "status" }, title, message, children),
   PanelHeader,
   SectionLabel,
   SubHeading2,

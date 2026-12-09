@@ -36,7 +36,9 @@ describe("DashboardStage — Bots view wiring (TEAM-011)", () => {
     expect(stageSrc).toMatch(
       /<TeamStrip\s+workspace=\{workspaceSelected\}\s+team=\{team\}/,
     );
-    expect(stageSrc).toMatch(/stageMode === "bots" \? \(\s*<BotsView/);
+    expect(stageSrc).toMatch(
+      /stageMode === "bots" \? \([\s\S]{0,200}<WorkflowView/,
+    );
   });
 
   it("offers the Bots view in preview and in popouts (B3), never in edit mode", () => {

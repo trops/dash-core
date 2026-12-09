@@ -80,7 +80,7 @@ import { useMissingWidgets } from "../../hooks/useMissingWidgets";
 import { MissingWidgetsModal } from "../../Widget/MissingWidgetsModal";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
-import { BotsView } from "../Bots/BotsView";
+import { WorkflowView } from "../Bots/Workflow/WorkflowView";
 import { TeamStrip } from "../Bots/TeamStrip";
 import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
@@ -2198,40 +2198,6 @@ const DashboardStageInner = ({
     saveRightAway(reconciled, "dashboard settings");
   }
 
-  // ─── A line from a bot to a widget (team-dashboards TD-009) ──────
-  // From the Bots diagram: saved right away — never over unsaved edits or
-  // while the dashboard is being edited (it says why instead).
-  function changeFromDiagram(change, what) {
-    return new Promise((resolve, reject) => {
-      const before = workspaceSelected;
-      if (!before || !dashApi || !credentials?.appId) {
-        reject(new Error("the dashboard isn't open"));
-        return;
-      }
-      if (!previewModeRef.current || isDirty) {
-        const refused = new Error(
-          `Save or cancel your edits to ${before.name || "this dashboard"} first, then try again.`,
-        );
-        refused.refused = true;
-        reject(refused);
-        return;
-      }
-      const next = reconcileWorkspaceAfterLayoutChange(change(before));
-      updateTabWorkspace(next);
-      const failed = (_e, error) => {
-        updateTabWorkspace(before);
-        reject(
-          new Error(saveErrorText(error) || `the ${what} change didn't save`),
-        );
-      };
-      try {
-        dashApi.saveWorkspace(credentials.appId, next, () => resolve(), failed);
-      } catch (e) {
-        failed(null, e);
-      }
-    });
-  }
-
   // A widget the Dash team just changed to show what a bot sends: its
   // listener goes in now. While the dashboard is being edited (a copy was
   // put in the widget's place) it waits for the edit's Save; otherwise it's
@@ -3339,49 +3305,52 @@ const DashboardStageInner = ({
             <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
               {workspaceSelected !== null ? (
                 <>
-                  <DashboardHeader
-                    workspace={workspaceSelected}
-                    preview={popout ? true : previewMode}
-                    onClickEdit={
-                      popout
-                        ? null
-                        : () => leaveBotsGuarded(handleToggleEditMode)
-                    }
-                    onPopout={popout ? null : handlePopout}
-                    onSaveChanges={popout ? null : handleClickSaveWorkspace}
-                    // The cog (DASH-290): Dashboard settings (DASH-289).
-                    onOpenSettings={
-                      popout ? null : () => setIsConfigModalOpen(true)
-                    }
-                    selectionLabel={editSelection?.label || null}
-                    selectionKind={editSelection?.kind || null}
-                    onClearSelection={() => setEditSelection(null)}
-                    onAddRow={() => dispatchEditAction("add-row")}
-                    onAddColumn={() => dispatchEditAction("add-column")}
-                    stageMode={stageMode}
-                    onStageModeChange={
-                      popout || previewMode
-                        ? (mode) =>
-                            mode === "bots"
-                              ? setStageMode(mode)
-                              : leaveBotsGuarded(() => setStageMode(mode))
-                        : null
-                    }
-                    // No team strip: the Team and Jobs views from the
-                    // header (the strip's ⋯ has them otherwise).
-                    onOpenTeam={
-                      placement.headerActions
-                        ? () => setStageMode("bots")
-                        : null
-                    }
-                    onOpenJobs={
-                      placement.headerActions
-                        ? () => setStageMode("goals")
-                        : null
-                    }
-                    goalsAttention={goalsAttention}
-                    goalsWorking={goalsWorking}
-                  />
+                  {/* The Workflow screen (the Team view) has its own header. */}
+                  {stageMode === "bots" ? null : (
+                    <DashboardHeader
+                      workspace={workspaceSelected}
+                      preview={popout ? true : previewMode}
+                      onClickEdit={
+                        popout
+                          ? null
+                          : () => leaveBotsGuarded(handleToggleEditMode)
+                      }
+                      onPopout={popout ? null : handlePopout}
+                      onSaveChanges={popout ? null : handleClickSaveWorkspace}
+                      // The cog (DASH-290): Dashboard settings (DASH-289).
+                      onOpenSettings={
+                        popout ? null : () => setIsConfigModalOpen(true)
+                      }
+                      selectionLabel={editSelection?.label || null}
+                      selectionKind={editSelection?.kind || null}
+                      onClearSelection={() => setEditSelection(null)}
+                      onAddRow={() => dispatchEditAction("add-row")}
+                      onAddColumn={() => dispatchEditAction("add-column")}
+                      stageMode={stageMode}
+                      onStageModeChange={
+                        popout || previewMode
+                          ? (mode) =>
+                              mode === "bots"
+                                ? setStageMode(mode)
+                                : leaveBotsGuarded(() => setStageMode(mode))
+                          : null
+                      }
+                      // No team strip: the Team and Jobs views from the
+                      // header (the strip's ⋯ has them otherwise).
+                      onOpenTeam={
+                        placement.headerActions
+                          ? () => setStageMode("bots")
+                          : null
+                      }
+                      onOpenJobs={
+                        placement.headerActions
+                          ? () => setStageMode("goals")
+                          : null
+                      }
+                      goalsAttention={goalsAttention}
+                      goalsWorking={goalsWorking}
+                    />
+                  )}
                   <DashboardThemeProvider
                     themeKey={workspaceSelected?.themeKey}
                   >
@@ -3471,17 +3440,21 @@ const DashboardStageInner = ({
                         </AlertBanner>
                       )}
                     {stageMode === "bots" ? (
-                      <BotsView
+                      // The Team view is the Workflow screen (DASH-307),
+                      // with its own header ("← <dashboard>").
+                      <WorkflowView
                         key={workspaceSelected.id}
                         workspace={workspaceSelected}
                         workspaces={workspaceConfig}
                         team={team}
                         focus={botsFocus}
+                        onBack={() =>
+                          leaveBotsGuarded(() => setStageMode("dashboard"))
+                        }
                         onDirtyChange={(d) => {
                           botsDirtyRef.current = d;
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
-                        onChangeDashboard={changeFromDiagram}
                       />
                     ) : stageMode === "goals" ? (
                       <GoalsView
