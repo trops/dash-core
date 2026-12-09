@@ -28,7 +28,7 @@ export const commandLines = (text) =>
     .filter(Boolean);
 
 /** A list of commands: removable rows, an add box, optional presets. */
-function CommandList({ label, hint, text, setText, empty, common = [] }) {
+function CommandList({ label, hint, text, setText, empty, common = [], name }) {
   const t = useDashTokens();
   const [draft, setDraft] = useState("");
   const cmds = commandLines(text);
@@ -40,7 +40,7 @@ function CommandList({ label, hint, text, setText, empty, common = [] }) {
   };
   const presets = common.filter((c) => !cmds.includes(c));
   return (
-    <Field label={label} hint={hint} testId={`commands-${label}`}>
+    <Field label={label} hint={hint} testId={`commands-${name}`}>
       <Card variant="outline" padding="p-0" className="overflow-hidden">
         {cmds.length === 0 ? (
           <div className="px-3 py-2.5">
@@ -78,12 +78,12 @@ function CommandList({ label, hint, text, setText, empty, common = [] }) {
             if (e && e.key === "Enter") add(draft);
           }}
           placeholder="Add a command, e.g. npm run build"
-          ariaLabel={`Add a command to ${label}`}
+          ariaLabel={`Add a command to ${name}`}
         />
         <Button2
           size="sm"
           title="Add"
-          ariaLabel={`Add to ${label}`}
+          ariaLabel={`Add to ${name}`}
           disabled={!draft.trim()}
           onClick={() => add(draft)}
         />
@@ -122,6 +122,22 @@ export const CommandsPage = ({ form }) => {
   const botName = name.trim() || "This bot";
   return (
     <div className="flex flex-col gap-4" data-testid="bot-commands">
+      {/* The board's list first: what it runs without asking. */}
+      <CommandList
+        name="Runs without asking"
+        hint={
+          form.newBot
+            ? "This bot may run these without asking you. Anything else asks first."
+            : `${botName} may run these without asking you. Anything else asks first, by the rule in Tools and permissions.`
+        }
+        text={allowedCommands}
+        setText={setAllowedCommands}
+        empty="None yet: it asks before every command."
+        // Add bot offers the board's four; Bot settings all six.
+        common={form.newBot ? COMMON_COMMANDS.slice(0, 4) : COMMON_COMMANDS}
+      />
+      {/* Kept under it (no spot on the board): commands need its
+          built-in tools, and the ones it never runs. */}
       {builtinTools !== "all" ? (
         <AlertBanner
           quiet
@@ -140,14 +156,7 @@ export const CommandsPage = ({ form }) => {
         </AlertBanner>
       ) : null}
       <CommandList
-        label="Runs without asking"
-        hint={`${botName} may run these, and anything after them (git covers git status), without asking you. Anything else asks first, by the rule in Tools and permissions.`}
-        text={allowedCommands}
-        setText={setAllowedCommands}
-        empty="None yet: it asks before every command."
-        common={COMMON_COMMANDS}
-      />
-      <CommandList
+        name="Never runs"
         label="Never runs"
         hint="Always blocked, whatever is listed: git push --force, git reset --hard, rm -rf, pushing to the main branch, and publishing a package."
         text={blockedCommands}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
   AlertBanner,
   Button2,
@@ -6,6 +6,7 @@ import {
   ButtonIcon3,
   Card,
   Checkbox,
+  DataList,
   Field,
   ListRow,
   OneList,
@@ -16,6 +17,8 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { AlwaysAllowedList } from "../AlwaysAllowedList";
+import { AddProviderDialog } from "../AddProviderDialog";
+import { AppContext } from "../../../Context/App/AppContext";
 import {
   APPROVAL_HINTS,
   BUILTIN_HINTS,
@@ -233,11 +236,71 @@ function ToolPicker({ s, form }) {
   );
 }
 
-/** How many of a provider's tools are on: "3 of 8 tools", or its status. */
+/**
+ * How many of a provider's tools are on: "3 of 8 tools"; one it doesn't
+ * use: "8 tools" (the board's count); null when its tools aren't known.
+ */
 function toolCount(s, on, form) {
-  if (!on || !Array.isArray(s.tools) || !s.tools.length) return null;
+  if (!Array.isArray(s.tools) || !s.tools.length) return null;
+  // A Claude connector not picked says how it stands (connected, sign in).
+  if (!on) return s.connector ? null : `${s.tools.length} tools`;
   const n = s.tools.filter((tool) => form.isToolOn(s.serverName, tool)).length;
   return `${n} of ${s.tools.length} tools`;
+}
+
+/**
+ * The catalog's providers this Dash doesn't have yet (the board's "Not in
+ * Dash yet · connect to install"), filtered by a search. Pure.
+ * @param {object[]} catalog  mcpGetCatalog's entries ({ id, name, … })
+ * @param {object} providers  the user's providers ({ [name]: { type } })
+ */
+export function notInDash(catalog = [], providers = {}, query = "") {
+  const have = new Set(
+    Object.values(providers || {})
+      .map((p) => p && p.type)
+      .filter(Boolean),
+  );
+  const q = String(query || "").toLowerCase();
+  return (catalog || [])
+    .filter((c) => c && c.id && !have.has(c.id))
+    .filter(
+      (c) =>
+        !q ||
+        String(c.name || "")
+          .toLowerCase()
+          .includes(q),
+    );
+}
+
+/** What signing in to a catalog provider asks for, in words. */
+export function signInText(entry) {
+  const fields = Object.values((entry && entry.credentialSchema) || {})
+    .map((f) => f && (f.displayName || f.name))
+    .filter(Boolean);
+  return fields.length ? fields.join(", ") : "None";
+}
+
+/** The MCP catalog (Settings › Providers' list), loaded once. */
+function useCatalog() {
+  const app = useContext(AppContext) || {};
+  const dashApi = app.dashApi;
+  const [catalog, setCatalog] = useState([]);
+  useEffect(() => {
+    if (!dashApi || typeof dashApi.mcpGetCatalog !== "function")
+      return undefined;
+    let alive = true;
+    dashApi.mcpGetCatalog(
+      (event, result) => {
+        if (alive && result && Array.isArray(result.catalog))
+          setCatalog(result.catalog);
+      },
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [dashApi]);
+  return catalog;
 }
 
 /** The services: one list, the ones it uses on top. */
@@ -256,6 +319,9 @@ function Services({ form }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
   const [all, setAll] = useState(false);
+  // Connect (a catalog provider) or "+ Add your own": the Providers dialog.
+  const [adding, setAdding] = useState(null);
+  const catalog = useCatalog();
   const botName = form.name.trim() || "This bot";
   const q = query.toLowerCase();
   const shown = availableServers.filter(
@@ -272,7 +338,6 @@ function Services({ form }) {
     const count = toolCount(s, on, form);
     return (
       <ListRow
-        size="lg"
         testId={`service-${s.serverName}`}
         className="rounded-none"
         chosen={on}
@@ -296,7 +361,7 @@ function Services({ form }) {
           </>
         }
         control={
-          <span className={`text-sm ${count ? t.accent : t.muted}`}>
+          <span className={`text-sm ${count && on ? t.accent : t.muted}`}>
             {blocked ? "Needs your Claude subscription" : count || s.status}
           </span>
         }
@@ -318,10 +383,50 @@ function Services({ form }) {
     );
   };
 
+  // A provider Dash doesn't have yet: Connect sets it up (the Providers
+  // dialog, the same form as Settings › Providers), then it's in Dash.
+  const catalogRow = ({ catalog: c, key }) => (
+    <ListRow
+      testId={`service-catalog-${c.id}`}
+      className="rounded-none"
+      title={bold(c.name)}
+      control={
+        <Button2
+          size="sm"
+          title="Connect"
+          ariaLabel={`Connect ${c.name}`}
+          onClick={() => setAdding({ catalogId: c.id })}
+        />
+      }
+      expanded={open === key}
+      onToggle={(next) => setOpen(next ? key : "")}
+      expandLabel={`Show ${c.name}`}
+      details={
+        <DataList className="w-full">
+          {[
+            ["What it does", c.description || "—"],
+            ["Sign-in", signInText(c)],
+            ["From", "Dash's provider catalog"],
+          ].map(([label, value]) => (
+            <DataList.Item
+              key={label}
+              label={label}
+              value={value}
+              align="start"
+              labelWidth="w-28"
+              padding="py-0.5"
+              divider={false}
+            />
+          ))}
+        </DataList>
+      }
+    />
+  );
+
   return (
     <Field
       label="Services"
-      hint={`${selectedServers.length} in use · Your providers from Settings › Providers. It starts any that aren't running when it runs.`}
+      hint={`${selectedServers.length} in use · Which projects and repos comes from the dashboard and the task.`}
       testId="bot-providers"
     >
       {connectorWarning ? (
@@ -361,7 +466,7 @@ function Services({ form }) {
             initialCount={8}
             showAll={all || query !== ""}
             onShowAll={() => setAll(true)}
-            renderRow={row}
+            renderRow={(r) => (r.catalog ? catalogRow(r) : row(r))}
             empty="No services match."
             sections={[
               {
@@ -380,8 +485,28 @@ function Services({ form }) {
                 label: "Also in Dash",
                 items: rest.map((s) => ({ ...s, key: s.serverName })),
               },
+              {
+                label: "Not in Dash yet · connect to install",
+                items: notInDash(catalog, form.providers, query).map((c) => ({
+                  key: `catalog:${c.id}`,
+                  catalog: c,
+                })),
+              },
             ]}
           />
+          <div>
+            <Button3
+              size="sm"
+              title="+ Add your own MCP server (URL or command)"
+              onClick={() => setAdding({ custom: {} })}
+            />
+          </div>
+          {adding ? (
+            <AddProviderDialog
+              request={adding}
+              onClose={() => setAdding(null)}
+            />
+          ) : null}
         </>
       ) : sourcesLoaded ? (
         <span className={`text-sm ${t.muted}`}>
@@ -482,17 +607,34 @@ export const ToolsPage = ({ form }) => {
             ? "When it wants to change something"
             : `When ${botName} wants to change something`
         }
-        hint={form.newBot ? null : APPROVAL_HINTS[approvalPolicy] || null}
+        hint={
+          form.newBot
+            ? null
+            : approvalPolicy === "unattended"
+              ? APPROVAL_HINTS.unattended
+              : "Writes: editing files, moving tickets, commenting, pushing."
+        }
         hintBelow
       >
-        <div className="flex">
-          <SegmentedControl
-            size="compact"
-            ariaLabel="Approval policy"
-            value={approvalPolicy}
-            onChange={setApprovalPolicy}
-            options={ASK_OPTIONS}
-          />
+        {/* The board's row of small buttons, the chosen one marked;
+            Unattended (DASH-27) is kept as a fourth. */}
+        <div
+          className="flex flex-row flex-wrap gap-2"
+          role="group"
+          aria-label="Approval policy"
+        >
+          {ASK_OPTIONS.map((o) => (
+            <ButtonIcon3
+              key={o.value}
+              size="sm"
+              shape="square"
+              className="font-medium"
+              text={o.label}
+              selected={approvalPolicy === o.value}
+              ariaPressed={approvalPolicy === o.value}
+              onClick={() => setApprovalPolicy(o.value)}
+            />
+          ))}
         </div>
       </Field>
       <Services form={form} />

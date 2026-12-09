@@ -970,3 +970,13 @@ export function editNote(edits) {
   if (!edits || !edits.length) return "";
   return `(I changed the plan: ${edits.join("; ")}. Keep these changes.)`;
 }
+
+/**
+ * An option that means "let me type it" rather than an answer (the Planner
+ * sometimes offers one): it focuses the question's field instead.
+ */
+export function isTypeItOption(option) {
+  return /\b(type|write|enter)\b.*\b(it|my own|myself)\b|^other\b|something else/i.test(
+    String(option || ""),
+  );
+}

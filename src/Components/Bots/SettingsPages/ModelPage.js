@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Button3,
+  ButtonIcon3,
   Field,
   InputText,
   NumberStepper,
@@ -10,10 +11,6 @@ import {
 import ProgramPicker from "../ProgramPicker";
 import { PROGRAM_SOURCE_OPTION } from "../programView";
 import { ModelPicker } from "../../Settings/ModelPicker";
-import {
-  STYLE_LABELS,
-  STYLE_OPTIONS,
-} from "../../Settings/sections/aiSettingsText";
 import {
   ENGINE_OPTIONS,
   defaultProviderOption,
@@ -39,6 +36,24 @@ export function turnsState(stepsLimit, defaultSteps) {
     defaultValue,
   };
 }
+
+// How much it thinks, in the board's words (DASH-313). Bot settings: a
+// select; Add bot: three chips.
+export const THINK_OPTIONS = [
+  { value: "normal", label: "Standard", chip: "Standard" },
+  { value: "brief", label: "Brief: a line or two, cheapest", chip: "Quick" },
+  {
+    value: "thorough",
+    label: "Deep: slower, better on hard tickets",
+    chip: "Deep",
+  },
+];
+
+// Add bot's chips, in the board's order: Quick, Standard, Deep.
+const CHIP_ORDER = ["brief", "normal", "thorough"];
+
+/** The style shown: its own, else the one it gets from Settings › AI. */
+export const thinkValue = (style, jobStyle) => style || jobStyle || "normal";
 
 const defaultHint = (v, unit = "") =>
   v ? `Default · ${unit === "$" ? "$" + v : v + unit}` : "Default · no limit";
@@ -94,55 +109,94 @@ export const ModelPage = ({ form }) => {
     ([v, decimal]) =>
       String(v || "").trim() && limitValue(v, decimal) === undefined,
   );
+  const newBot = !!form.newBot;
+  const think = thinkValue(style, jobStyle);
+  const modelField = (
+    <Field label="Model">
+      <ModelPicker
+        ariaLabel="Model"
+        padding={SELECT_PAD}
+        singleLine
+        models={modelOptions}
+        value={model}
+        onChange={setModel}
+        first={[defaultChoice]}
+      />
+    </Field>
+  );
+  const engineField = program ? null : (
+    <Field
+      label="Engine"
+      hint="Leave this unless Dash support asks you to change it."
+      hintBelow
+    >
+      <SelectInput
+        padding={SELECT_PAD}
+        ariaLabel="Engine"
+        value={engine}
+        onChange={setEngine}
+        options={ENGINE_OPTIONS}
+      />
+    </Field>
+  );
   return (
     <>
       {program ? (
         <ProgramPicker step={step} onChange={setStep} />
+      ) : newBot ? (
+        // Add bot (the board): how much it thinks, as three chips; its
+        // model is the team default until changed in Bot settings.
+        <Field label="How much it thinks">
+          <div
+            className="flex flex-row flex-wrap gap-2"
+            role="group"
+            aria-label="How much it thinks"
+          >
+            {CHIP_ORDER.map((v) =>
+              THINK_OPTIONS.find((o) => o.value === v),
+            ).map((o) => (
+              <ButtonIcon3
+                key={o.value}
+                size="sm"
+                shape="square"
+                className="font-medium"
+                text={o.chip}
+                selected={think === o.value}
+                ariaPressed={think === o.value}
+                onClick={() => setStyle(o.value)}
+              />
+            ))}
+          </div>
+        </Field>
       ) : (
         <>
-          <Field label="Model">
-            <ModelPicker
-              ariaLabel="Model"
-              padding={SELECT_PAD}
-              singleLine
-              models={modelOptions}
-              value={model}
-              onChange={setModel}
-              first={[defaultChoice]}
-            />
-          </Field>
-          <Field
-            label="How much it thinks"
-            hint="Brief thinks less and answers in a line or two: the cheapest."
-            hintBelow
-          >
+          {modelField}
+          <Field label="How much it thinks">
             <SelectInput
               padding={SELECT_PAD}
               ariaLabel="How much it thinks"
-              value={style}
+              // Always one of the three: no "Select an option" line.
+              placeholder=""
+              value={think}
               onChange={setStyle}
-              options={[
-                {
-                  value: "",
-                  label: jobStyle
-                    ? `Default · ${STYLE_LABELS[jobStyle]} (from Settings › AI)`
-                    : "Default (from Settings › AI)",
-                },
-                ...STYLE_OPTIONS,
-              ]}
+              options={THINK_OPTIONS.map(({ value, label }) => ({
+                value,
+                label,
+              }))}
             />
           </Field>
         </>
       )}
       <div data-testid="bot-run-limits" className="flex flex-col gap-4">
-        <Field label="Max turns per run">
+        <Field label="Max turns per try">
           <NumberStepper
-            ariaLabel="Max turns per run"
+            ariaLabel="Max turns per try"
             unit="turns"
             value={turns.value}
             isDefault={turns.isDefault}
-            defaultValue={turns.defaultValue}
+            defaultValue={turns.defaultValue || FALLBACK_TURNS}
             defaultHint="Dash default"
+            useDefaultTitle={`Use Dash default (${turns.defaultValue || FALLBACK_TURNS})`}
             onChange={(n) => setStepsLimit(String(n))}
             onUseDefault={() => setStepsLimit("")}
             min={1}
@@ -151,17 +205,25 @@ export const ModelPage = ({ form }) => {
           />
         </Field>
       </div>
+      {newBot ? null : engineField}
+      {/* Kept under the board's fields (no spot on it): where its AI
+          comes from, a run's cost and time limits. */}
       <div>
         <Button3
           size="sm"
           title={
-            more ? "Less" : "More: model source, cost and time limits, engine"
+            more
+              ? "Less"
+              : newBot
+                ? "More: model, model source, cost and time limits, engine"
+                : "More: model source, cost and time limits"
           }
           onClick={() => setMore(!more)}
         />
       </div>
       {more ? (
         <>
+          {newBot && !program ? modelField : null}
           <Field
             label="Model source"
             hint="Which AI powers it: an API key from your Anthropic, OpenAI or xAI providers, or Claude Code (CLI), which uses your Claude login with no API key."
@@ -220,21 +282,7 @@ export const ModelPage = ({ form }) => {
               </div>
             </div>
           </Field>
-          {program ? null : (
-            <Field
-              label="Engine"
-              hint="Leave this unless Dash support asks you to change it. Claude Agent gives it native file, shell and code tools."
-              hintBelow
-            >
-              <SelectInput
-                padding={SELECT_PAD}
-                ariaLabel="Engine"
-                value={engine}
-                onChange={setEngine}
-                options={ENGINE_OPTIONS}
-              />
-            </Field>
-          )}
+          {newBot ? engineField : null}
         </>
       ) : null}
     </>

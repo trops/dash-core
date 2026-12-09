@@ -491,12 +491,15 @@ export const BotDetail = ({
   const jobName = (JOB_ROWS.find((r) => r.job === job) || {}).name || "Its";
   const defaultChoice = {
     value: "",
-    label: `${jobName} default`,
-    description: jobModel
-      ? isLatest(jobModel)
-        ? `${choiceLabel(modelOptions, jobModel)} · ${choiceNow(modelOptions, jobModel)}`
-        : choiceLabel(modelOptions, jobModel)
-      : "from Settings › AI",
+    // The board's words (DASH-313); which job's default is in the line.
+    label: "Default (from Settings › AI models)",
+    description: `${jobName} default · ${
+      jobModel
+        ? isLatest(jobModel)
+          ? `${choiceLabel(modelOptions, jobModel)} · ${choiceNow(modelOptions, jobModel)}`
+          : choiceLabel(modelOptions, jobModel)
+        : "from Settings › AI"
+    }`,
   };
 
   const toggleServer = (serverName) => {

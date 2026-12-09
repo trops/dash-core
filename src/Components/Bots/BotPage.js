@@ -21,7 +21,8 @@ import { AuditLogView } from "../AppPages/AuditLogView";
 import { approvalText, avatarFamily, initialsOf } from "../AppPages/botSummary";
 import { ApprovalPreview } from "./ApprovalPreview";
 import { BotRunHistory } from "./BotRunHistory";
-import { BotSpending } from "./BotSpending";
+import { SpendPage } from "./SettingsPages/SpendPage";
+import { botCopy } from "./botCopy";
 import { LeadActivity } from "./McpTasksPanel";
 import { OverflowMenu } from "../AppPages/ManageLayout";
 import { botStatus } from "./botConversation";
@@ -363,28 +364,35 @@ export const BotPage = ({
         <AuditLogView bots={bots} botIds={logBotIds} hideBotFilter />
       </div>
     ),
-    spend: <BotSpending bot={bot} />,
+    spend: <SpendPage bot={bot} />,
     used: (
       <UsedInPage
         bot={bot}
         bots={bots}
         workspaces={workspaces}
         onOpenInBotsView={onOpenInBotsView}
-        onChange={keys.includes("runs") ? () => setPage("runs") : null}
       />
     ),
   }[shown];
-  // The ⋯ menu: Open in its Bots view, then the host's items.
-  const moreItems = [
-    ws && onOpenInBotsView
-      ? {
-          label: `Open in ${ws.name}'s Bots view`,
-          icon: "diagram-project",
-          onClick: () => onOpenInBotsView(ws, bot.id),
-        }
-      : null,
-    ...(menuItems || []),
-  ].filter(Boolean);
+  // The ⋯ menu: the host's items (the Workflow screen's Move up / down…);
+  // its workflow opens from Used in (DASH-313).
+  const moreItems = (menuItems || []).filter(Boolean);
+  // ⧉ Duplicate (the board): Add bot with a copy of this bot, on its
+  // dashboard. Not a lead or a Dash team role (one per team / built in).
+  const canCopy = !isTeamRole && !isLead;
+  function duplicate() {
+    const { initial, note } = botCopy(bot, {
+      workspaceId: ws ? ws.id : null,
+      dashboardName: ws ? ws.name : "",
+      fromDashboardName: ws ? ws.name : "",
+    });
+    window.dispatchEvent(
+      new CustomEvent("dash:new-bot", {
+        detail: { workspaceId: ws ? ws.id : null, initial, note },
+      }),
+    );
+    if (onClose) close();
+  }
   const groups = pageGroups(ctx, query);
   const footNote = form.error ? (
     <span className={statusTokens.error.text} role="alert">
@@ -395,7 +403,7 @@ export const BotPage = ({
   ) : form.testNote ? (
     <span data-testid="bot-test-note">{form.testNote}</span>
   ) : (
-    "Changes apply from its next run. Its runs are the proof: see Activity."
+    "Changes apply from the next job. Its jobs are the proof: see Activity."
   );
 
   return (
@@ -413,8 +421,13 @@ export const BotPage = ({
           status={<span data-testid="bot-page-status">{statusLine}</span>}
           actions={
             <>
-              {/* First, and never shrinking: Run now, Stop, Pause / Turn
-                  on (DASH-182). */}
+              {/* Kept, with no spot on the board: the host's actions and
+                  its ⋯ (the Workflow screen's Move up / down). First, so
+                  the board's buttons keep their places at the right. */}
+              {actions}
+              {moreItems.length ? <OverflowMenu items={moreItems} /> : null}
+              {/* Run now, Stop, Pause / Turn on (DASH-182), never
+                  shrinking. */}
               <BotRunButtons run={run} icons />
               {/* A lead, or a bot on no dashboard, is talked to in the
                   lead workspace (lead-workspace release 2); of the Dash
@@ -428,8 +441,15 @@ export const BotPage = ({
                   onClick={talk}
                 />
               ) : null}
-              {actions}
-              {moreItems.length ? <OverflowMenu items={moreItems} /> : null}
+              {canCopy ? (
+                <ButtonIcon3
+                  icon="clone"
+                  variant="outline"
+                  ariaLabel="Duplicate"
+                  tooltip="Duplicate"
+                  onClick={duplicate}
+                />
+              ) : null}
             </>
           }
           onClose={onClose ? close : null}
@@ -446,20 +466,20 @@ export const BotPage = ({
           </Sidebar.Header>
           <Sidebar.Content className="px-3">
             {groups.map((g) => (
-              <Sidebar.Group
-                key={g.label}
-                label={g.label}
-                className="space-y-0.5"
-              >
-                {g.items.map((p) => (
-                  <Sidebar.Item
-                    key={p.key}
-                    active={p.key === shown}
-                    onClick={() => setPage(p.key)}
-                  >
-                    {p.label}
-                  </Sidebar.Item>
-                ))}
+              <Sidebar.Group key={g.label} label={g.label}>
+                {/* The board's 2px between items (the group's own gap is
+                    4px). */}
+                <div className="flex flex-col gap-0.5">
+                  {g.items.map((p) => (
+                    <Sidebar.Item
+                      key={p.key}
+                      active={p.key === shown}
+                      onClick={() => setPage(p.key)}
+                    >
+                      {p.label}
+                    </Sidebar.Item>
+                  ))}
+                </div>
               </Sidebar.Group>
             ))}
             {groups.length === 0 ? (

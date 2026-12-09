@@ -21,6 +21,8 @@ import {
 
 export const SOUL_BOX = { height: "220px", resize: "vertical" };
 const LEAD_BOX = { height: "128px", resize: "vertical" };
+// Add bot's SOUL.md: the board's 96px box, growing with what's typed.
+const NEW_SOUL_BOX = { minHeight: "96px" };
 
 /**
  * Add bot's templates (DASH-288): three cards; none picked is a blank bot.
@@ -143,6 +145,44 @@ function TemplatePicker({ form }) {
   );
 }
 
+// What a SOUL.md shouldn't name (the Bot settings board, DASH-313): those
+// come from the dashboard and the task, so the bot stays reusable.
+const SOUL_NAMES = [
+  ["a ticket key", /\b[A-Z][A-Z0-9]{1,9}-\d+\b/],
+  ["a folder", /(^|[\s(`'"])(~\/|\/Users\/|\/home\/|[A-Za-z]:\\)[^\s`'")]*/],
+  [
+    "a repo",
+    /\b(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+|\b[\w-]+\/[\w.-]+\.git\b/,
+  ],
+];
+
+/**
+ * The lines of a SOUL.md that name a ticket, folder or repo: [{ line, what,
+ * text }] (line from 1). Pure.
+ */
+export function soulNames(text) {
+  const out = [];
+  String(text || "")
+    .split("\n")
+    .forEach((raw, i) => {
+      const hit = SOUL_NAMES.find(([, re]) => re.test(raw));
+      if (hit) out.push({ line: i + 1, what: hit[0], text: raw.trim() });
+    });
+  return out;
+}
+
+/** The note under a SOUL.md: looks general, or which lines name what. */
+export function soulNote(text) {
+  const hits = soulNames(text);
+  if (!hits.length)
+    return "Looks general. Dash warns you here if this names a repo, folder or ticket key: those belong in the task or its dashboard.";
+  const list = hits
+    .slice(0, 3)
+    .map((h) => `line ${h.line} names ${h.what}`)
+    .join(", ");
+  return `Not general: ${list}${hits.length > 3 ? ", and more" : ""}. Repos, folders and tickets belong in the task or its dashboard, so this bot works anywhere.`;
+}
+
 /**
  * SOUL.md: its name and its instructions (a lead's or a Dash team role's
  * own, added after the built-in ones), and a test run of the form as it
@@ -185,32 +225,38 @@ export const SoulPage = ({ form }) => {
       // step fits; Bot settings: the mockup's fixed box (DASH-287 review).
       rows={hasBuiltin ? 5 : newBot ? 4 : 10}
       autoGrow={!!newBot}
-      inputClassName="font-mono text-sm"
-      style={hasBuiltin ? LEAD_BOX : newBot ? undefined : SOUL_BOX}
+      inputClassName={newBot ? "text-[14px]" : "font-mono text-sm"}
+      style={hasBuiltin ? LEAD_BOX : newBot ? NEW_SOUL_BOX : SOUL_BOX}
       data-testid="bot-instructions"
     />
   );
+  // Bot settings: the board's SOUL.md box comes first; its name (kept: the
+  // board has no spot for renaming) and the always-on rules under it.
+  const nameFirst = !!newBot || hasBuiltin || program;
+  const nameField = (
+    <Field
+      label="Name"
+      hint={
+        newBot
+          ? "The cursor starts here. Everything else already has a sensible team default."
+          : null
+      }
+      hintBelow
+    >
+      <InputText
+        autoFocus={!!newBot}
+        value={name}
+        onChange={setName}
+        placeholder={newBot ? "e.g. Docs" : "e.g. PR Digest"}
+        ariaLabel="Name"
+        height={newBot ? "h-10" : "h-9"}
+        inputClassName={newBot ? "text-[14px]" : "text-sm"}
+      />
+    </Field>
+  );
   return (
     <>
-      <Field
-        label="Name"
-        hint={
-          newBot
-            ? "Everything else already has a sensible default: change it now or later."
-            : null
-        }
-        hintBelow
-      >
-        <InputText
-          autoFocus={!!newBot}
-          value={name}
-          onChange={setName}
-          placeholder={newBot ? "e.g. Docs" : "e.g. PR Digest"}
-          ariaLabel="Name"
-          height={newBot ? "h-10" : "h-9"}
-          inputClassName="text-sm"
-        />
-      </Field>
+      {nameFirst ? nameField : null}
       {hasBuiltin ? (
         <>
           <BuiltinInstructions
@@ -235,8 +281,22 @@ export const SoulPage = ({ form }) => {
       ) : (
         <>
           {newBot ? <Field label="SOUL.md">{soul}</Field> : soul}
+          {/* The board's note under it: general, or what it names. */}
+          {newBot ? null : (
+            <div data-testid="soul-note">
+              <AlertBanner
+                quiet
+                showIcon={false}
+                animate={false}
+                variant={soulNames(instructions).length ? "warning" : "info"}
+              >
+                {soulNote(instructions)}
+              </AlertBanner>
+            </div>
+          )}
           {/* Add bot: the templates right under what they fill in. */}
           {newBot ? <TemplatePicker form={form} /> : null}
+          {nameFirst ? null : nameField}
           {/* Add bot leaves the always-on rules to Bot settings, so its
               first step fits (DASH-288 review). */}
           {newBot ? null : (

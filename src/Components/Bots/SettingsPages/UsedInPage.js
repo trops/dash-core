@@ -1,199 +1,121 @@
-import React from "react";
-import {
-  Button2,
-  Button3,
-  Card,
-  Field,
-  ListRow,
-  useDashTokens,
-} from "@trops/dash-react";
-import { eventText, runsAfter, thenTriggers } from "../teamDiagram";
-import { sendsWorkTo } from "../checksView";
+import React, { useEffect, useState } from "react";
+import { Button2, Card, useDashTokens } from "@trops/dash-react";
+import { lineBots } from "../Workflow/workflowModel";
 import { bold } from "./parts";
 
 /**
- * What "Used in" lists for a bot (DASH-287, from the team diagram's data:
- * BotFlowSummary's runs after / then triggers): its dashboard, the bots
- * it runs after, and the bots that run after it.
+ * The workflows a bot is a step in (the Bot settings board's Used in,
+ * DASH-313). A dashboard's workflow is its team's line of bots
+ * (workflowModel): a bot on it is step N of "<workflow name>". Pure.
+ *
+ * @param {object} bot
+ * @param {object[]} bots  every bot
+ * @param {object[]} workspaces  dashboards ({ id, name })
+ * @param {object} [names]  { [workspaceId]: its workflow's name } (team
+ *   settings' workflowName); the dashboard's name otherwise
+ * @returns {Array<{ key, name, dash, step, ws }>}
  */
-export function usedIn(bot, bots = [], workspaces = []) {
-  if (!bot) return { ws: null, after: [], then: [], sends: [] };
-  const onTeam =
-    bot.workspaceId !== null &&
-    bot.workspaceId !== undefined &&
-    bot.workspaceId !== "";
-  const ws = onTeam
-    ? workspaces.find((w) => String(w.id) === String(bot.workspaceId)) || {
-        id: bot.workspaceId,
-        name: "Its dashboard",
-      }
-    : null;
-  if (!onTeam || bot.role === "lead")
-    return { ws, after: [], then: [], sends: [] };
-  const team = bots.filter(
-    (b) => b && String(b.workspaceId) === String(bot.workspaceId),
+export function usedIn(bot, bots = [], workspaces = [], names = {}) {
+  if (!bot || bot.role === "lead") return [];
+  const wsId = bot.workspaceId;
+  if (wsId === null || wsId === undefined || wsId === "") return [];
+  const team = (bots || []).filter(
+    (b) => b && String(b.workspaceId) === String(wsId),
   );
-  const nameOf = (id) => {
-    const b = bots.find((x) => x.id === id);
-    return b ? b.name : null;
+  const step = lineBots(team).findIndex((b) => b.id === bot.id);
+  if (step < 0) return [];
+  const ws = (workspaces || []).find((w) => String(w.id) === String(wsId)) || {
+    id: wsId,
+    name: "Its dashboard",
   };
-  // Its hand-ons are listed once, under Sends its work to.
-  const sends = sendsWorkTo(bot, team).targets;
-  const handOn = (x) =>
-    x.event === "completed" && sends.some((t) => t.id === x.botId);
-  return {
-    ws,
-    after: runsAfter(bot, team, nameOf),
-    then: thenTriggers(bot.id, team).filter((x) => !handOn(x)),
-    sends,
-  };
+  return [
+    {
+      key: String(wsId),
+      name: (names && names[String(wsId)]) || ws.name,
+      dash: ws.name,
+      step: step + 1,
+      ws,
+    },
+  ];
 }
 
-function Box({ rows, empty, testId }) {
-  const t = useDashTokens();
-  return (
-    <Card
-      variant="outline"
-      padding="p-0"
-      className="overflow-hidden"
-      testId={testId}
-    >
-      {rows.length === 0 ? (
-        <div className={`px-3 py-2.5 text-sm ${t.muted}`}>{empty}</div>
-      ) : null}
-      {rows.map((r, i) => (
-        <div key={r.key} className={i ? `border-t ${t.hairline}` : ""}>
-          {r.node}
-        </div>
-      ))}
-    </Card>
-  );
+/** Its dashboard's workflow name (team settings), read once. */
+function useWorkflowNames(bot) {
+  const [names, setNames] = useState({});
+  const wsId = bot ? bot.workspaceId : null;
+  useEffect(() => {
+    let alive = true;
+    const b = typeof window !== "undefined" && window.mainApi?.bots;
+    if (!b || !b.getTeamSettings || wsId === null || wsId === undefined)
+      return undefined;
+    Promise.resolve(b.getTeamSettings(wsId))
+      .then((s) => {
+        if (alive && s && s.workflowName)
+          setNames({ [String(wsId)]: s.workflowName });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [wsId]);
+  return names;
 }
 
 /**
- * Used in: its dashboard, what runs it, what else it triggers and where it
- * sends its work. Read-only (nothing on a Watch page saves): they're
- * changed on When it runs (`onChange`).
+ * Used in: one row per workflow it's a step in — its name, the dashboard
+ * and the step — with Open (that workflow). Read-only.
  */
 export const UsedInPage = ({
   bot,
   bots = [],
   workspaces = [],
   onOpenInBotsView = null,
-  onChange = null,
 }) => {
   const t = useDashTokens();
-  const { ws, after, then, sends } = usedIn(bot, bots, workspaces);
-  const isLead = bot.role === "lead";
+  const names = useWorkflowNames(bot);
+  const rows = usedIn(bot, bots, workspaces, names);
   const name = bot.name || "This bot";
-  const line = (key, title, sub) => ({
-    key,
-    node: (
-      <ListRow
-        size="lg"
-        className="rounded-none"
-        title={
-          <>
-            {bold(title)}
-            {sub ? (
-              <span className={`font-normal ${t.muted}`}> · {sub}</span>
-            ) : null}
-          </>
-        }
-      />
-    ),
-  });
+  const empty =
+    bot.role === "lead"
+      ? `${name} is its dashboard's lead: it answers you and drafts bots, and is a step in no workflow.`
+      : bot.workspaceId === null ||
+          bot.workspaceId === undefined ||
+          bot.workspaceId === ""
+        ? `${name} is on no dashboard: you talk to it directly.`
+        : `${name} isn't a step in its dashboard's workflow yet.`;
   return (
-    <div className="flex flex-col gap-4" data-testid="bot-used-in">
-      <Field label="Dashboard">
-        <Box
-          testId="used-in-dashboard"
-          empty={`${name} is on no dashboard: you talk to it directly, and it runs on its schedule or when you ask.`}
-          rows={
-            ws
-              ? [
-                  {
-                    key: "ws",
-                    node: (
-                      <ListRow
-                        size="lg"
-                        className="rounded-none"
-                        title={
-                          <>
-                            {bold(ws.name)}
-                            <span className={`font-normal ${t.muted}`}>
-                              {isLead ? " · its team lead" : " · on its team"}
-                            </span>
-                          </>
-                        }
-                        control={
-                          onOpenInBotsView ? (
-                            <Button2
-                              size="sm"
-                              title="Open"
-                              ariaLabel={`Open ${ws.name}'s Bots view`}
-                              className="mr-2"
-                              onClick={() => onOpenInBotsView(ws, bot.id)}
-                            />
-                          ) : null
-                        }
-                      />
-                    ),
-                  },
-                ]
-              : []
-          }
-        />
-      </Field>
-      {ws && isLead ? (
-        <span className={`text-sm ${t.muted}`}>
-          The lead answers questions and drafts bots; other bots don&apos;t
-          trigger it.
-        </span>
+    <Card
+      variant="outline"
+      padding="p-0"
+      className="overflow-hidden"
+      testId="bot-used-in"
+    >
+      {rows.length === 0 ? (
+        <div className={`px-3 py-2.5 text-sm ${t.muted}`}>{empty}</div>
       ) : null}
-      {ws && !isLead ? (
-        <>
-          <Field label="Runs after">
-            <Box
-              testId="used-in-after"
-              empty="Nothing: it runs on its schedule or when you ask."
-              rows={after.map((a, i) =>
-                line(
-                  `a${i}`,
-                  `${a.name}${a.offTeam ? " (other dashboard)" : ""}`,
-                  eventText(a.event),
-                ),
-              )}
-            />
-          </Field>
-          <Field label="Then triggers">
-            <Box
-              testId="used-in-then"
-              empty="Nothing yet: no bot runs after this one."
-              rows={then.map((x, i) =>
-                line(`t${i}`, x.name, eventText(x.event)),
-              )}
-            />
-          </Field>
-          <Field label="Sends its work to">
-            <Box
-              testId="used-in-sends"
-              empty="Nowhere: its work stays with it."
-              rows={sends.map((x) => line(`s${x.id}`, x.name, "its work"))}
-            />
-          </Field>
-        </>
-      ) : null}
-      {onChange ? (
-        <div>
-          <Button3
-            size="sm"
-            title="Change these in When it runs ›"
-            onClick={onChange}
-          />
+      {rows.map((r, i) => (
+        <div key={r.key} className={i ? `border-t ${t.hairline}` : ""}>
+          {/* The board's row: name, where and which step, then Open. */}
+          <div
+            className="flex flex-row items-center gap-2.5 min-h-9 px-3 py-1.5 text-sm"
+            data-testid="used-in-row"
+          >
+            <span className={`flex-1 min-w-0 truncate ${t.text}`}>
+              {bold(r.name)}
+              <span className={t.muted}>{` · ${r.dash}, step ${r.step}`}</span>
+            </span>
+            {onOpenInBotsView ? (
+              <Button2
+                size="sm"
+                title="Open"
+                ariaLabel={`Open ${r.name}`}
+                onClick={() => onOpenInBotsView(r.ws, bot.id)}
+              />
+            ) : null}
+          </div>
         </div>
-      ) : null}
-    </div>
+      ))}
+    </Card>
   );
 };
 
