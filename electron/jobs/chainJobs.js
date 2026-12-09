@@ -99,4 +99,46 @@ function chainAfter(store, fromBot, max = 20) {
   return out;
 }
 
-module.exports = { startsChain, chainStartedBy, chainAfter };
+/**
+ * Is this lead's run a step in its team's workflow line (DASH-312)? It was
+ * handed on by another bot on its team (the board's Triage → Planner), so
+ * its work goes on like any bot's: its checks (an approval stop), then its
+ * `completed` to the next step. A lead's chat in Dash (the Planner rail), a
+ * task or ask, a widget event, a fresh run, or a hand-on from another
+ * dashboard's bot isn't: those stay a conversation, as before.
+ */
+function leadInLine(store, bot, opts = {}) {
+  if (!bot || bot.role !== "lead" || bot.workspaceId == null) return false;
+  if (!opts || opts.trigger !== "event") return false;
+  const src = opts.source;
+  if (!src || src.fresh || !src.originBotId || src.originBotId === bot.id) {
+    return false;
+  }
+  const from =
+    store && typeof store.get === "function"
+      ? store.get(src.originBotId)
+      : null;
+  return (
+    !!from &&
+    from.workspaceId != null &&
+    String(from.workspaceId) === String(bot.workspaceId)
+  );
+}
+
+/**
+ * A lead's run that is a conversation, not team work: any lead's run but a
+ * step in its team's line (leadInLine). Its answer stays off the bus.
+ */
+function leadTalks(store, botId, opts = {}) {
+  const bot =
+    store && typeof store.get === "function" ? store.get(botId) : null;
+  return !!bot && bot.role === "lead" && !leadInLine(store, bot, opts);
+}
+
+module.exports = {
+  startsChain,
+  chainStartedBy,
+  chainAfter,
+  leadInLine,
+  leadTalks,
+};
