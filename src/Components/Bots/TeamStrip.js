@@ -9,11 +9,8 @@ import {
   ConfirmationModal,
   FontAwesomeIcon,
   StatusBadge,
-  SubHeading3,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { avatarFamily } from "../AppPages/botSummary";
-import { OverflowMenu } from "../AppPages/ManageLayout";
 import { scheduleLabel } from "../Create/planChecklist";
 import { useBotRun } from "./BotRunControls";
 import { useTeamSetup } from "./useTeamSetup";
@@ -23,12 +20,13 @@ import { diagramEdges } from "./teamDiagram";
 import { helperIds, workOrder } from "./teamFlow";
 
 /**
- * TeamStrip — a dashboard's team on the dashboard itself (DASH-290, the
- * dash-react Screens/Main story): its bots' faces, "<team> · N bots", when
- * it next runs and what it's doing, then Run now, Pause / Resume, Stop,
- * Test, Setup and + Add bot. ⋯ opens the team diagram and its jobs
- * (the stage's Bots and Jobs views, which no longer have a switch in the
- * header).
+ * TeamStrip — a dashboard's team on the dashboard itself (DASH-290; drawn
+ * as the approved Main board, DASH-308): its bots' faces (small grey
+ * circles), "<team> · N bots", when it next runs and what it's doing, then
+ * Run now, Pause / Resume, Stop, Test, ● Setup and + Add bot. The team's
+ * name opens the team view (the stage's Bots view; DASH-307 makes it the
+ * Workflow screen); "N jobs running" opens its jobs. What needs you is in
+ * the Planner rail's Inbox, not here.
  *
  * Built on what the Bots view uses: useTeamBots (`team`: its bots, who's
  * running and who's paused — reloaded whenever any of that changes,
@@ -44,7 +42,6 @@ import { helperIds, workOrder } from "./teamFlow";
  * @param {object} workspace  the dashboard
  * @param {object} team       useTeamBots(workspace.id)
  * @param {number} [jobsRunning]  its jobs being worked on
- * @param {number} [needsYou]     its jobs and goals waiting for the user
  * @param {() => void} [onOpenTeam]  the team view (Bots view)
  * @param {() => void} [onOpenJobs]  its jobs (Jobs view)
  * @param {(target) => void} [onOpenAttention]  the bot the team's badge
@@ -116,7 +113,6 @@ export const TeamStrip = ({
   workspace,
   team,
   jobsRunning = 0,
-  needsYou = 0,
   onOpenTeam = null,
   onOpenJobs = null,
   onOpenAttention = null,
@@ -271,55 +267,67 @@ export const TeamStrip = ({
 
   return (
     <section aria-label="Team" data-testid="team-strip">
-      <Card variant="outline" padding="px-4 py-3" rounded="rounded-xl">
+      <Card variant="outline" padding="px-3.5 py-3" rounded="rounded-xl">
         <div className="flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex flex-row flex-wrap items-center gap-3 min-w-0">
-            <div className="flex flex-row items-center">
-              {shown.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`rounded-full ${i ? "-ml-1.5" : ""}`}
-                  aria-label={`${b.name} settings`}
-                  title={b.name}
-                  onClick={() => openBot(b)}
-                >
-                  <ChatAvatar
-                    color={avatarFamily(b)}
-                    className="h-7 w-7 rounded-full text-xs"
-                  >
-                    {initialsOf(b)}
-                  </ChatAvatar>
-                </button>
-              ))}
-              {more > 0 ? (
-                <button
-                  type="button"
-                  className="rounded-full -ml-1.5"
-                  aria-label={`${plural(more, "more bot", "more bots")}: the team`}
-                  title={faces
-                    .slice(SHOWN)
-                    .map((b) => b.name)
-                    .join(", ")}
-                  onClick={onOpenTeam || undefined}
+            {/* The faces, as the board draws them: small grey circles,
+                each ringed in the strip's colour so they overlap neatly. */}
+            <span
+              className="flex flex-row items-center"
+              aria-hidden="true"
+              data-testid="team-faces"
+            >
+              {[...shown, ...(more > 0 ? [null] : [])].map((b, i) => (
+                <span
+                  key={b ? b.id : "more"}
+                  className="flex rounded-full"
+                  title={
+                    b
+                      ? b.name
+                      : faces
+                          .slice(SHOWN)
+                          .map((x) => x.name)
+                          .join(", ")
+                  }
+                  style={{
+                    width: 30,
+                    height: 30,
+                    boxSizing: "border-box",
+                    border: "2px solid var(--raised)",
+                    marginLeft: i ? -6 : 0,
+                  }}
                 >
                   <ChatAvatar
                     variant="soft"
-                    className="h-7 w-7 rounded-full text-xs"
-                  >{`+${more}`}</ChatAvatar>
-                </button>
-              ) : null}
-            </div>
+                    className="h-full w-full rounded-full text-xs"
+                  >
+                    {b ? initialsOf(b) : `+${more}`}
+                  </ChatAvatar>
+                </span>
+              ))}
+            </span>
             <div className="flex flex-col min-w-0">
-              <SubHeading3
-                padding={false}
-                title={`${workspace.name || "This dashboard"} team · ${plural(
+              {/* The team's name opens the team (its bots and how work
+                  moves between them). */}
+              <button
+                type="button"
+                className={`text-left text-sm font-semibold ${strong}`}
+                title="Open the team"
+                onClick={onOpenTeam || undefined}
+                disabled={!onOpenTeam}
+                data-testid="team-name"
+              >
+                {`${workspace.name || "This dashboard"} team · ${plural(
                   all.length,
                   "bot",
                   "bots",
                 )}`}
-              />
-              <span className={`text-sm ${muted}`} data-testid="team-next-run">
+              </button>
+              <span
+                className="text-xs dr-role-faint"
+                style={{ fontSize: 12.5 }}
+                data-testid="team-next-run"
+              >
                 {hasMembers
                   ? nextRunText(members, entry)
                   : "Only its lead · add a bot to give it work"}
@@ -341,18 +349,6 @@ export const TeamStrip = ({
               >
                 <StatusBadge dot={false} state="info">
                   {runningWord}
-                </StatusBadge>
-              </button>
-            ) : null}
-            {needsYou > 0 ? (
-              <button
-                type="button"
-                className="rounded-full"
-                onClick={onOpenJobs || undefined}
-                data-testid="team-needs-you"
-              >
-                <StatusBadge dot={false} state="warning">
-                  {`${needsYou} need${needsYou === 1 ? "s" : ""} you`}
                 </StatusBadge>
               </button>
             ) : null}
@@ -395,7 +391,7 @@ export const TeamStrip = ({
                   icon={paused ? "play" : "pause"}
                   ariaLabel={paused ? "Resume" : "Pause"}
                   tooltip={paused ? "Resume the team" : "Pause the team"}
-                  className="h-9 w-9"
+                  className="h-9 w-9 font-medium"
                   onClick={togglePause}
                 />
                 <Button2 onClick={() => setConfirmStop(true)} disabled={!busy}>
@@ -415,37 +411,21 @@ export const TeamStrip = ({
                     className="inline-flex items-center gap-1.5"
                     title={setup.badge || undefined}
                   >
-                    <StatusBadge
-                      compact
-                      state={setupOk ? "success" : "warning"}
-                    />
+                    <span
+                      aria-hidden="true"
+                      data-testid="team-setup-dot"
+                      style={{
+                        color: setupOk ? "var(--st-done)" : "var(--st-wait)",
+                      }}
+                    >
+                      ●
+                    </span>
                     {setupLabel(setup)}
                   </span>
                 </Button2>
               </>
             ) : null}
-            <Button3 onClick={addBot}>
-              <span className="inline-flex items-center gap-1.5">
-                <FontAwesomeIcon icon="plus" className="h-3 w-3" />
-                Add bot
-              </span>
-            </Button3>
-            <OverflowMenu
-              quiet
-              ariaLabel="More team views"
-              items={[
-                onOpenTeam
-                  ? {
-                      label: "Team",
-                      icon: "diagram-project",
-                      onClick: onOpenTeam,
-                    }
-                  : null,
-                onOpenJobs
-                  ? { label: "Jobs", icon: "list-check", onClick: onOpenJobs }
-                  : null,
-              ]}
-            />
+            <Button3 onClick={addBot}>+ Add bot</Button3>
           </div>
         </div>
         {said ? (

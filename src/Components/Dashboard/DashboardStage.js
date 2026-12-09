@@ -3504,7 +3504,6 @@ const DashboardStageInner = ({
                               workspace={workspaceSelected}
                               team={team}
                               jobsRunning={dashboardJobCount.running}
-                              needsYou={goalsAttention}
                               onOpenTeam={() => setStageMode("bots")}
                               onOpenJobs={() => setStageMode("goals")}
                               onOpenAttention={(target) =>

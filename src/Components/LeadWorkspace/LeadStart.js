@@ -3,10 +3,12 @@ import {
   Button2,
   Button3,
   ChatComposer,
+  ChatMessage,
   FontAwesomeIcon,
 } from "@trops/dash-react";
 import { START_FROM, waysFor } from "./workspaceStart";
 import { RailSuggestions } from "../PlannerRail/RailComposer";
+import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
 
 /**
  * LeadStart — a new conversation's start (split from LeadWorkspace,
@@ -48,9 +50,15 @@ export const LeadStart = ({ ws }) => {
   const name = contact ? contact.name : "Planner";
   return (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-6 py-6">
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto flex flex-col ${
+          railBox ? "px-4 py-2" : "px-6 py-6"
+        }`}
+      >
         <div
-          className="flex flex-col gap-4 max-w-5xl my-auto"
+          className={`flex flex-col max-w-5xl ${
+            railBox ? "gap-3" : "gap-4 my-auto"
+          }`}
           data-testid="workspace-start"
         >
           {ways ? (
@@ -58,11 +66,24 @@ export const LeadStart = ({ ws }) => {
               <Button3 size="sm" title="← Back" onClick={backToWays} />
             </div>
           ) : null}
-          <span className={`text-2xl font-semibold ${strong}`}>
-            {start.title}
-          </span>
-          {ways ? goesOn : null}
-          <span className={`text-sm ${muted}`}>{start.text}</span>
+          {railBox ? (
+            // The rail (DASH-308, the Main board): the lead says what it
+            // does, as its first message; suggestions sit over the box.
+            <>
+              {ways ? goesOn : null}
+              <ChatMessage role="reply" avatar={false} testId="rail-lead-hello">
+                {start.text}
+              </ChatMessage>
+            </>
+          ) : (
+            <>
+              <span className={`text-2xl font-semibold ${strong}`}>
+                {start.title}
+              </span>
+              {ways ? goesOn : null}
+              <span className={`text-sm ${muted}`}>{start.text}</span>
+            </>
+          )}
           {seedError ? (
             <span
               className={`text-sm ${muted}`}
@@ -72,7 +93,7 @@ export const LeadStart = ({ ws }) => {
               {seedError}
             </span>
           ) : null}
-          {start.starters.length ? (
+          {start.starters.length && !railBox ? (
             <div className="flex flex-row flex-wrap gap-2">
               {start.starters.map((s) => (
                 <Button2 key={s} size="sm" title={s} onClick={() => ask(s)} />
@@ -186,7 +207,15 @@ export const LeadStart = ({ ws }) => {
         placeholder={railBox ? `Message ${name}` : "Reply"}
         hint={null}
         sendLabel={railBox ? "Send" : "Ask"}
-        above={railBox ? <RailSuggestions onPick={(t) => ask(t)} /> : null}
+        above={
+          railBox ? (
+            <RailSuggestions
+              items={start.starters.length ? start.starters : RAIL_STARTERS}
+              onPick={(t) => ask(t)}
+            />
+          ) : null
+        }
+        rows={railBox ? 1 : undefined}
         className="flex-shrink-0"
       />
     </>

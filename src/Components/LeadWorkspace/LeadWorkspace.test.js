@@ -3046,7 +3046,7 @@ describe("a smaller window", () => {
     );
   });
 
-  it("in the Planner rail (DASH-291) the columns fold even in a wide window, and it has no close of its own", () => {
+  it("in the Planner rail (DASH-291) it is only the chat even in a wide window: no ☰, no Outputs, no close (DASH-308)", () => {
     window.innerWidth = 1600;
     const onClose = jest.fn();
     const { rerender } = render(
@@ -3062,13 +3062,16 @@ describe("a smaller window", () => {
     );
     // No window around it.
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("workspace-nav")).toHaveClass("hidden");
+    // The board: who it's with, then the chat — no bar of switches.
+    expect(screen.queryByTestId("workspace-nav")).toBeNull();
     expect(
-      screen.getByRole("complementary", { hidden: true, name: "Outputs" }),
-    ).toHaveClass("hidden");
+      screen.queryByRole("complementary", { hidden: true, name: "Outputs" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Outputs/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: /^Outputs/ }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Conversations and leads" }),
+    ).toBeNull();
+    expect(screen.getByTestId("rail-lead-head")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     // Its full view unfolds them, still without a close (the rail has it).
     rerender(

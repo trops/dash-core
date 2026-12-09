@@ -5,6 +5,7 @@ import {
   Button3,
   FontAwesomeIcon,
   RadioGroup,
+  StatusBadge,
   ThemeContext,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -34,6 +35,23 @@ import {
 
 // "Always allowed" cards kept at once.
 const SAVED_KEPT = 3;
+
+/** The board's chip on an Inbox card: what kind of thing waits on you. */
+export const KIND_CHIP = {
+  approval: "Permission",
+  plan: "Plan",
+  job: "Needs you",
+  botchange: "Bot change",
+  failed: "Failed",
+  test: "Test",
+  botform: "Bot form",
+};
+
+// The Inbox board's ask card: amber-edged, the kind's chip first.
+const ASK_CARD = {
+  background: "var(--ask-bg)",
+  borderColor: "var(--ask-edge)",
+};
 
 /**
  * NeedsYouSection — what needs you, from every dashboard (split from
@@ -236,25 +254,31 @@ export const NeedsYouSection = ({
         needs.map((n) => (
           <div
             key={n.id}
-            className={`flex flex-col gap-2 rounded-xl border p-3 ${
-              n.isNew ? statusTokens.warning.accentBorder : hairline
-            } ${selectedBg} dr-role-surface`}
+            className="flex flex-col gap-2 rounded-xl border p-3"
+            style={ASK_CARD}
             data-testid="bot-notifications-item"
             data-kind={n.kind}
           >
-            <span className={`text-xs ${muted}`}>
-              {n.job ? (
-                <>
-                  <JobNumberLink job={n.job} className={link} onOpen={onOpen} />
-                  {" · "}
-                </>
-              ) : null}
-              {n.who}
+            <span className="flex flex-row flex-wrap items-center gap-1.5 text-xs dr-role-faint">
+              <StatusBadge dot={false} state="warning">
+                {KIND_CHIP[n.kind] || "Needs you"}
+              </StatusBadge>
+              <span>
+                {n.who}
+                {n.job ? (
+                  <>
+                    {" · "}
+                    <JobNumberLink
+                      job={n.job}
+                      className={link}
+                      onOpen={onOpen}
+                    />
+                  </>
+                ) : null}
+              </span>
             </span>
             <span className="flex flex-row items-center gap-2">
-              <span
-                className={`flex-1 min-w-0 text-sm font-semibold ${strong}`}
-              >
+              <span className={`flex-1 min-w-0 text-sm ${strong}`}>
                 {n.title}
               </span>
               {n.where ? (
@@ -394,7 +418,7 @@ export const NeedsYouSection = ({
             <div className="flex flex-row flex-wrap items-center gap-2">
               {n.kind === "approval" ? (
                 <>
-                  <Button2
+                  <Button
                     size="sm"
                     title="Allow once"
                     disabled={!!busy[n.id]}
@@ -405,7 +429,7 @@ export const NeedsYouSection = ({
                     }
                   />
                   {canAlwaysAllow(n.request) ? (
-                    <Button
+                    <Button2
                       size="sm"
                       title="Always allow"
                       disabled={!!busy[n.id]}
@@ -414,6 +438,7 @@ export const NeedsYouSection = ({
                   ) : null}
                   <Button3
                     size="sm"
+                    danger
                     title="Deny"
                     disabled={!!busy[n.id]}
                     onClick={() =>
@@ -460,7 +485,7 @@ export const NeedsYouSection = ({
               ) : n.kind === "botchange" ? (
                 // No passphrase: the user is at Dash (DASH-42).
                 <>
-                  <Button2
+                  <Button
                     size="sm"
                     title="Confirm"
                     disabled={!!busy[n.id]}
@@ -468,6 +493,7 @@ export const NeedsYouSection = ({
                   />
                   <Button3
                     size="sm"
+                    danger
                     title="Deny"
                     disabled={!!busy[n.id]}
                     onClick={() => answerChange(n, false)}

@@ -180,11 +180,41 @@ export const DashSidebar = ({
         data-testid="dash-nav"
       >
         <Sidebar.Header>
-          <div className="flex items-center justify-between gap-2 px-2 pt-2 pb-3">
+          <div className="relative flex items-center justify-between gap-2 px-2 pb-3">
             <CollapsibleContent>
-              <SubHeading3 padding={false} title="Dash" className="font-bold" />
+              {/* The board's brand: "Dash" across the nav's width. */}
+              <div className="flex-1 min-w-0">
+                <SubHeading3
+                  padding={false}
+                  title="Dash"
+                  className="font-bold w-full"
+                />
+              </div>
             </CollapsibleContent>
-            <Sidebar.Trigger />
+            <div
+              className="flex flex-row items-center gap-1"
+              // Over the brand's row, so "Dash" spans it (the board's).
+              style={
+                collapsed
+                  ? undefined
+                  : { position: "absolute", right: 0, top: 0 }
+              }
+            >
+              {/* The account menu (kept, DASH-308): beside the collapse
+                  button, so Settings has the board's full row. */}
+              {collapsed ? null : (
+                <FooterPopover
+                  themeVariant={themeVariant}
+                  changeThemeVariant={changeThemeVariant}
+                  authStatus={authStatus}
+                  authProfile={authProfile}
+                  onOpenSettings={onOpenSettings}
+                  onSignIn={onSignIn}
+                  onSignOut={onSignOut}
+                />
+              )}
+              <Sidebar.Trigger />
+            </div>
           </div>
           <CollapsibleContent>
             <SearchInput
@@ -192,6 +222,8 @@ export const DashSidebar = ({
               onChange={setQuery}
               placeholder="Search or run…"
               ariaLabel="Search dashboards"
+              // The board's quiet "Search or run…" (DASH-308).
+              inputClassName="dr-role-faint"
               onKeyDown={onSearchKey}
             />
           </CollapsibleContent>
@@ -228,7 +260,10 @@ export const DashSidebar = ({
                     setQuery("");
                   }}
                 >
-                  {ws.name || "Untitled"}
+                  {/* A long name wraps, as on the board (DASH-308). */}
+                  <span style={{ whiteSpace: "normal" }}>
+                    {ws.name || "Untitled"}
+                  </span>
                 </Sidebar.Item>
               ))}
             </Sidebar.Group>
@@ -276,19 +311,6 @@ export const DashSidebar = ({
                 Settings
               </Sidebar.Item>
             </div>
-            {collapsed ? null : (
-              <div className="flex-shrink-0">
-                <FooterPopover
-                  themeVariant={themeVariant}
-                  changeThemeVariant={changeThemeVariant}
-                  authStatus={authStatus}
-                  authProfile={authProfile}
-                  onOpenSettings={onOpenSettings}
-                  onSignIn={onSignIn}
-                  onSignOut={onSignOut}
-                />
-              </div>
-            )}
           </div>
         </Sidebar.Footer>
       </div>
@@ -297,8 +319,8 @@ export const DashSidebar = ({
 };
 
 /**
- * The account menu beside Settings: profiles, light / dark, Do Not
- * Disturb, Check for updates, sign in / out.
+ * The account menu, top right of the nav beside its collapse button:
+ * profiles, light / dark, Do Not Disturb, Check for updates, sign in / out.
  */
 const FooterPopover = ({
   themeVariant,
@@ -425,11 +447,23 @@ const FooterPopover = ({
                   <Popover.Panel
                     static
                     className={`fixed w-56 rounded-lg border ${panelStyles.borderColor || ""} ${panelStyles.backgroundColor || ""} ${panelStyles.textColor || ""} shadow-xl`}
-                    style={{
-                      zIndex: 9999,
-                      left: rect?.left ?? 0,
-                      bottom: rect ? window.innerHeight - rect.top + 8 : 0,
-                    }}
+                    // Under the button at the top of the nav; over it when
+                    // it sits low.
+                    style={
+                      rect && rect.top < window.innerHeight / 2
+                        ? {
+                            zIndex: 9999,
+                            left: rect.left,
+                            top: rect.bottom + 8,
+                          }
+                        : {
+                            zIndex: 9999,
+                            left: rect?.left ?? 0,
+                            bottom: rect
+                              ? window.innerHeight - rect.top + 8
+                              : 0,
+                          }
+                    }
                   >
                     <div className="p-1.5 space-y-0.5">
                       {/* Profiles (dash-profiles PRD) — only once there is

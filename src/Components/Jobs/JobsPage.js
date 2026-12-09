@@ -141,6 +141,9 @@ export const JobDetail = ({
   goTo = null,
   // You deleted it (DASH-179): the page shows the newest job instead.
   onDeleted = null,
+  // In the Planner rail's job sheet (DASH-308): its head has the title and
+  // state, and its foot Stop job, as the board draws them.
+  inSheet = false,
 }) => {
   const { muted, strong } = useConfigTokens();
   // The list's copy has no step summaries; this one does.
@@ -189,16 +192,20 @@ export const JobDetail = ({
         {/* Its title, and Stop by it, top right (DASH-175): no scrolling. */}
         <div className="flex flex-row flex-wrap items-start gap-3">
           <div className="flex flex-col gap-1 flex-1 min-w-0">
-            <span className="flex flex-row flex-wrap items-center gap-2">
-              <JobNumber job={job} className="text-sm" />
-              <span className={`text-base font-semibold break-words ${strong}`}>
-                {jobTitleText(job)}
+            {inSheet ? null : (
+              <span className="flex flex-row flex-wrap items-center gap-2">
+                <JobNumber job={job} className="text-sm" />
+                <span
+                  className={`text-base font-semibold break-words ${strong}`}
+                >
+                  {jobTitleText(job)}
+                </span>
+                <JobBadge status={shownStatus(job)} />
               </span>
-              <JobBadge status={shownStatus(job)} />
-            </span>
+            )}
             <JobLogHead job={job} now={now} ahead={ahead} />
           </div>
-          {going ? (
+          {going && !inSheet ? (
             <Button3
               title="Stop job"
               size="sm"

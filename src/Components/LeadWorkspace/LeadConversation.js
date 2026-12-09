@@ -1,7 +1,7 @@
 import React from "react";
 import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
-import { FontAwesomeIcon } from "@trops/dash-react";
+import { ChatAvatar, FontAwesomeIcon } from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
 import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
@@ -14,7 +14,7 @@ import { openTeamSetup } from "../Bots/openTeamSetup";
 import { stepRun } from "./ModelInfo";
 import { workingLine } from "./workspaceBuild";
 import { LeadStart } from "./LeadStart";
-import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
+import { RAIL_STARTERS, initials } from "../PlannerRail/plannerRailView";
 
 /**
  * LeadConversation — the conversation in the middle (split from
@@ -102,94 +102,111 @@ export const LeadConversation = ({ ws }) => {
         narrow ? "" : "mx-3 my-3 rounded-xl border overflow-hidden"
       } ${hairline} ${panel.backgroundColor || ""}`}
     >
-      <header
-        ref={headerRef}
-        className={`flex-shrink-0 flex flex-row items-center px-6 py-3 border-b ${hairline}`}
-      >
-        {/* Folded (frame 35): plain bordered toggles — Button3 can't
-                say it's open (aria-expanded). */}
-        {narrow ? (
-          <button
-            ref={navBtn}
-            type="button"
-            aria-label="Conversations and leads"
-            aria-expanded={navOpen}
-            onClick={() => {
-              setOutsOpen(false);
-              setNavOpen((v) => !v);
-            }}
-            className={`${layout === "rail" ? "min-w-0" : "flex-shrink-0 max-w-xs"} mr-3 truncate rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${navOpen ? selectedBg : ""}`}
-            // In the rail it shares the row with the title (DASH-291).
-            style={layout === "rail" ? { maxWidth: "50%" } : undefined}
-          >
-            {`☰ ${contact ? contact.name : "Conversations"}`}
-          </button>
-        ) : null}
-        <span
-          className={`flex-1 min-w-0 text-sm font-semibold truncate ${strong}`}
+      {layout === "rail" && narrow ? (
+        // The rail (DASH-308, the Main board): straight into the chat —
+        // who it's with, no bar of switches. Past chats are in History.
+        <header
+          ref={headerRef}
+          className="flex-shrink-0 flex flex-row items-center gap-2.5 px-4 pb-2"
+          data-testid="rail-lead-head"
         >
-          {title}
-        </span>
-        {/* Where the widget's steps are, small (the chat asks them). */}
-        {!narrow && (pickCard || wizardOn || reuseOn) ? (
-          <span className="flex-shrink-0 ml-3">
-            <StepBar
-              compact
-              current={headerStep}
-              done={headerDone}
-              {...(headerSteps ? { steps: headerSteps } : {})}
-            />
+          <ChatAvatar variant="soft" className="h-8 w-8 rounded-full text-xs">
+            {initials(contact ? contact.name : "Planner")}
+          </ChatAvatar>
+          <span className={`text-sm font-semibold truncate ${strong}`}>
+            {contact ? contact.name : "Planner"}
           </span>
-        ) : null}
-        {/* Step 4 draws the looks across the window: no side column,
-                so the window's × is here. */}
-        {!narrow && wizardStage === "looks" && layout !== "rail" ? (
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className={`flex-shrink-0 ml-3 flex items-center justify-center h-8 w-8 rounded-lg ${muted}`}
-          >
-            <FontAwesomeIcon icon="xmark" className="h-4 w-4" />
-          </button>
-        ) : null}
-        {narrow ? (
-          <span className="flex-shrink-0 flex flex-row items-center gap-2 ml-3">
+        </header>
+      ) : (
+        <header
+          ref={headerRef}
+          className={`flex-shrink-0 flex flex-row items-center px-6 py-3 border-b ${hairline}`}
+        >
+          {/* Folded (frame 35): plain bordered toggles — Button3 can't
+                  say it's open (aria-expanded). */}
+          {narrow ? (
             <button
-              ref={outsBtn}
+              ref={navBtn}
               type="button"
-              aria-label={`Outputs ${sideSummary.count}${needsYou ? " — something needs you" : ""}`}
-              aria-expanded={outsOpen}
+              aria-label="Conversations and leads"
+              aria-expanded={navOpen}
               onClick={() => {
-                setNavOpen(false);
-                setOutsOpen((v) => !v);
+                setOutsOpen(false);
+                setNavOpen((v) => !v);
               }}
-              className={`flex flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${outsOpen ? selectedBg : ""}`}
+              className={`${layout === "rail" ? "min-w-0" : "flex-shrink-0 max-w-xs"} mr-3 truncate rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${navOpen ? selectedBg : ""}`}
+              // In the rail it shares the row with the title (DASH-291).
+              style={layout === "rail" ? { maxWidth: "50%" } : undefined}
             >
-              {`Outputs ${sideSummary.count}`}
-              {/* Something needs you (frame 35). */}
-              {needsYou ? (
-                <span
-                  aria-hidden="true"
-                  data-testid="workspace-outputs-dot"
-                  className={`inline-block h-2 w-2 rounded-full ${statusTokens.warning.solidBg}`}
-                />
-              ) : null}
+              {`☰ ${contact ? contact.name : "Conversations"}`}
             </button>
-            {/* In the rail, its header has the close. */}
-            {layout === "rail" ? null : (
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={onClose}
-                className={`flex items-center justify-center h-8 w-8 rounded-lg ${muted}`}
-              >
-                <FontAwesomeIcon icon="xmark" className="h-4 w-4" />
-              </button>
-            )}
+          ) : null}
+          <span
+            className={`flex-1 min-w-0 text-sm font-semibold truncate ${strong}`}
+          >
+            {title}
           </span>
-        ) : null}
-      </header>
+          {/* Where the widget's steps are, small (the chat asks them). */}
+          {!narrow && (pickCard || wizardOn || reuseOn) ? (
+            <span className="flex-shrink-0 ml-3">
+              <StepBar
+                compact
+                current={headerStep}
+                done={headerDone}
+                {...(headerSteps ? { steps: headerSteps } : {})}
+              />
+            </span>
+          ) : null}
+          {/* Step 4 draws the looks across the window: no side column,
+                  so the window's × is here. */}
+          {!narrow && wizardStage === "looks" && layout !== "rail" ? (
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className={`flex-shrink-0 ml-3 flex items-center justify-center h-8 w-8 rounded-lg ${muted}`}
+            >
+              <FontAwesomeIcon icon="xmark" className="h-4 w-4" />
+            </button>
+          ) : null}
+          {narrow ? (
+            <span className="flex-shrink-0 flex flex-row items-center gap-2 ml-3">
+              <button
+                ref={outsBtn}
+                type="button"
+                aria-label={`Outputs ${sideSummary.count}${needsYou ? " — something needs you" : ""}`}
+                aria-expanded={outsOpen}
+                onClick={() => {
+                  setNavOpen(false);
+                  setOutsOpen((v) => !v);
+                }}
+                className={`flex flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm ${hairline} ${strong} ${outsOpen ? selectedBg : ""}`}
+              >
+                {`Outputs ${sideSummary.count}`}
+                {/* Something needs you (frame 35). */}
+                {needsYou ? (
+                  <span
+                    aria-hidden="true"
+                    data-testid="workspace-outputs-dot"
+                    className={`inline-block h-2 w-2 rounded-full ${statusTokens.warning.solidBg}`}
+                  />
+                ) : null}
+              </button>
+              {/* In the rail, its header has the close. */}
+              {layout === "rail" ? null : (
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={onClose}
+                  className={`flex items-center justify-center h-8 w-8 rounded-lg ${muted}`}
+                >
+                  <FontAwesomeIcon icon="xmark" className="h-4 w-4" />
+                </button>
+              )}
+            </span>
+          ) : null}
+        </header>
+      )}
       {/* What this conversation is about (frame 41): a page's New —
               also when it's reopened. */}
       {aboutShown ? (

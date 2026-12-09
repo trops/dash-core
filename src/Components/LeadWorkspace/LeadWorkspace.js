@@ -31,9 +31,10 @@ export function wantsFullView(ws) {
  *
  * Two layouts (DASH-291):
  * - "modal": a large window over the app.
- * - "rail": inside the Planner rail. The left and right columns fold to ☰
- *   and Outputs, as in a small window; `expanded` (the rail's full view)
- *   unfolds them. It asks for the full view through `onWantsFull` when the
+ * - "rail": inside the Planner rail: only the conversation (DASH-308 — no
+ *   ☰ or Outputs drawers; an output opened from the chat opens the rail's
+ *   full view through `onExpand`); `expanded` (the full view) unfolds the
+ *   columns. It asks for the full view through `onWantsFull` when the
  *   conversation needs the room (wantsFullView).
  *
  * A conversation always stays with the lead it was started with: switching
@@ -92,6 +93,9 @@ export const LeadWorkspace = (props) => {
     wp,
   } = ws;
   const rail = layout === "rail";
+  // The folded rail (DASH-308): only the conversation — no ☰ or Outputs
+  // drawers; its outputs open in the rail's full view.
+  const folded = rail && !props.expanded;
   const shell = (
     <div
       className={`dr-chat-shell relative flex flex-row h-full w-full overflow-hidden ${
@@ -105,7 +109,7 @@ export const LeadWorkspace = (props) => {
       {/* A folded column open over the conversation (frames 35, 36):
         clicking beside it, or Escape, closes it. Under the header, so ☰
         and Outputs still toggle; the window's × waits until it closes. */}
-      {drawerOpen ? (
+      {drawerOpen && !folded ? (
         <button
           type="button"
           aria-label="Close panel"
@@ -120,9 +124,9 @@ export const LeadWorkspace = (props) => {
           }}
         />
       ) : null}
-      <LeadNav ws={ws} />
+      {folded ? null : <LeadNav ws={ws} />}
       <LeadConversation ws={ws} />
-      <LeadOutputs ws={ws} />
+      {folded ? null : <LeadOutputs ws={ws} />}
     </div>
   );
   const after = (

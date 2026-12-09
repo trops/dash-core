@@ -45,7 +45,7 @@ import { buildKind } from "./workspaceBuild";
  * @param {object} ctx  useLeadWorkspace's props
  */
 export function useLeadContacts(ctx) {
-  const { expanded, layout, onClose, request } = ctx;
+  const { expanded, layout, onClose, request, onExpand = null } = ctx;
   // rawThemes: whose a changed theme is (theme change round).
   // changeCurrentTheme: Use the remix for the app (theme change leftovers).
   const { currentTheme, rawThemes, changeCurrentTheme, themeKey } =
@@ -260,7 +260,13 @@ export function useLeadContacts(ctx) {
   // words can still be coming after the Planner's plan arrived.
   const [askBusy, setAskBusy] = useState(false);
   // What's open on the right: "plan", a step's id, or the overview (null).
-  const [sideOpen, setSideOpen] = useState(null);
+  const [sideOpen, setSideShown] = useState(null);
+  // The folded rail has no Outputs drawer (DASH-308): an output opened
+  // from the chat opens the rail's full view, where its column shows it.
+  const setSideOpen = (what) => {
+    setSideShown(what);
+    if (what != null && layout === "rail" && !expanded && onExpand) onExpand();
+  };
   // Change the plan instead: the next reply goes to the Planner, not to the
   // Builder as a fix.
   const [planChange, setPlanChange] = useState(false);

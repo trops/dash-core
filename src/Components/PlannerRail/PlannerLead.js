@@ -26,6 +26,10 @@ import { defaultLeadRequest } from "./plannerRailView";
  * @param {object} leadProps  LeadWorkspace's door callbacks (onOpenPage, …)
  * @param {{ text, seq }|null} sendRequest  a message from the rail's
  *   composer
+ * @param {() => void} onExpand  the rail's full view (an output opened
+ *   from the chat shows there)
+ * @param {object} [latest]  each lead's newest chat ({ [leadKey]: id }):
+ *   the Lead opens straight into it (DASH-308)
  */
 const PlannerLeadView = ({
   request = null,
@@ -37,6 +41,8 @@ const PlannerLeadView = ({
   onBack,
   leadProps = {},
   sendRequest = null,
+  onExpand,
+  latest = null,
 }) => {
   const [asked, setAsked] = useState(request);
   const [active, setActive] = useState(false);
@@ -58,7 +64,9 @@ const PlannerLeadView = ({
   // kept while one is open.
   const lastReq = useRef(null);
   const req =
-    asked || (active && lastReq.current) || defaultLeadRequest(leads, current);
+    asked ||
+    (active && lastReq.current) ||
+    defaultLeadRequest(leads, current, latest || {});
   lastReq.current = req;
   return (
     <div
@@ -73,6 +81,7 @@ const PlannerLeadView = ({
         expanded={expanded}
         onActiveChange={setActive}
         onWantsFull={onWantsFull}
+        onExpand={onExpand}
         onClose={onBack}
         sendRequest={sendRequest}
       />

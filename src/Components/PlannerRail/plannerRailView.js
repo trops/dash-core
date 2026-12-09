@@ -72,6 +72,54 @@ export function railJobs({ open = [], ended = [], current = null, scope }) {
 }
 
 /**
+ * History's filter (DASH-308, the Inbox board): All, Done, Failed,
+ * Stopped (each with its count) and Tests — the self-tests.
+ */
+export const HISTORY_FILTERS = ["all", "done", "failed", "stopped", "tests"];
+
+/** The ended jobs a History filter keeps. */
+export function historyFilter(jobs, filter = "all") {
+  const list = jobs || [];
+  if (filter === "tests") return list.filter((j) => j && j.test);
+  if (filter === "all" || !HISTORY_FILTERS.includes(filter)) return list;
+  return list.filter((j) => j && j.status === filter);
+}
+
+/** History's filter options: "All", "Done 13", "Failed 2", … "Tests". */
+export function historyOptions(jobs) {
+  const n = (f) => historyFilter(jobs, f).length;
+  return [
+    { value: "all", label: "All" },
+    { value: "done", label: `Done ${n("done")}` },
+    { value: "failed", label: `Failed ${n("failed")}` },
+    { value: "stopped", label: `Stopped ${n("stopped")}` },
+    { value: "tests", label: "Tests" },
+  ];
+}
+
+const STEP_DONE = ["done", "skipped"];
+
+/**
+ * Where a job is (the board's "Planner · 2 of 5" and its bar): the step
+ * it's on (the first not done), counted from 1, of how many, and its bot.
+ * @returns {{ at: number, total: number, bot: string, share: number }}
+ */
+export function jobProgress(job) {
+  const steps = ((job && job.steps) || []).filter(Boolean);
+  const total = steps.length;
+  if (!total) return { at: 0, total: 0, bot: "", share: 0 };
+  const i = steps.findIndex((st) => !STEP_DONE.includes(st.status));
+  const at = i < 0 ? total : i + 1;
+  const cur = steps[Math.min(at, total) - 1];
+  return {
+    at,
+    total,
+    bot: (cur && cur.botName) || "",
+    share: Math.max(0, Math.min(1, at / total)),
+  };
+}
+
+/**
  * The launcher's line (the mockup's "Plan for job #12 needs your OK"):
  * the newest thing that needs you, or what the rail is for.
  */
@@ -100,9 +148,12 @@ export function initials(name) {
 /**
  * Who the rail's Lead talks to when nothing asked for someone: the shown
  * dashboard's lead, or the Dash Lead (no dashboard, or one without a
- * lead). `seq` is stable per lead, so the Lead isn't started over.
+ * lead) — straight into its newest chat when it has one (DASH-308, the
+ * Main board: the Lead tab is the chat; past ones are in History).
+ * `seq` is stable per lead and chat, so the Lead isn't started over.
+ * @param {object} [latest]  { [leadKey]: its newest chat's id }
  */
-export function defaultLeadRequest(leads, current) {
+export function defaultLeadRequest(leads, current, latest = {}) {
   const lead =
     current != null
       ? (leads || []).find(
@@ -110,7 +161,37 @@ export function defaultLeadRequest(leads, current) {
         )
       : null;
   const key = lead ? `lead:${lead.botId}` : "role:dashlead";
-  return { key, seq: `auto:${key}`, auto: true };
+  const recentId = (latest && latest[key]) || null;
+  return recentId
+    ? { key, recentId, seq: `auto:${key}:${recentId}`, auto: true }
+    : { key, seq: `auto:${key}`, auto: true };
+}
+
+/** Each lead's newest chat: { [leadKey]: id }, from leadChats(). */
+export function latestChats(threads) {
+  const out = {};
+  for (const t of threads || []) {
+    if (t && t.owner && !out[t.owner]) out[t.owner] = t.id;
+  }
+  return out;
+}
+
+/** A chat's last reply, for the launcher's line (one line, clipped). */
+export function lastReplyText(entry, max = 80) {
+  const conv = (entry && entry.conversation) || {};
+  const list = Array.isArray(conv.messages) ? conv.messages : [];
+  const last = [...list]
+    .reverse()
+    .find(
+      (m) =>
+        m &&
+        m.who !== "you" &&
+        m.who !== "note" &&
+        m.who !== "step" &&
+        String(m.text || "").trim(),
+    );
+  const t = last ? String(last.text).replace(/\s+/g, " ").trim() : "";
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
 /** The lead the rail is about, for its launcher and header. */
