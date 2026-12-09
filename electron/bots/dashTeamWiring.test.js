@@ -178,7 +178,7 @@ describe("botController — role tools (CRE-011, slice 3a)", () => {
   it("team runs stay off the event bus", () => {
     assert.match(
       ctrl,
-      /!isLead\(this\._store\.get\(botId\)\) &&\s*!isDashTeam\(this\._store\.get\(botId\)\)/,
+      /!leadTalks\(this\._store, botId, opts\) &&\s*!isDashTeam\(this\._store\.get\(botId\)\)/,
     );
   });
 });

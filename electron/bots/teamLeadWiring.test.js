@@ -60,8 +60,8 @@ describe("botController — team lead wiring", () => {
     );
   });
 
-  it("leads' answers never go on the event bus", () => {
-    assert.match(ctrl, /!isLead\(this\._store\.get\(botId\)\)/);
+  it("leads' answers never go on the event bus (but a step in its line, DASH-312)", () => {
+    assert.match(ctrl, /!leadTalks\(this\._store, botId, opts\)/);
   });
 
   it("Ask the lead continues the session only for follow-ups", () => {

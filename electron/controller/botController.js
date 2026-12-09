@@ -55,6 +55,7 @@ const {
   startsChain,
   chainStartedBy,
   chainAfter,
+  leadTalks,
 } = require("../jobs/chainJobs");
 const { createJobLog } = require("../jobs/jobLog");
 const { logEventOf, endEventOf } = require("../jobs/stepLogEvents");
@@ -4476,7 +4477,6 @@ const botController = {
     const last = steps[steps.length - 1];
     if (!last || (job.leadId && last.botId === job.leadId)) return [];
     const from = this._store.get(last.botId);
-    if (!from || isLead(from)) return [];
     const there = new Set(steps.map((s) => s.botId));
     return chainAfter(this._store, from).filter((b) => !there.has(b.botId));
   },
@@ -6669,12 +6669,12 @@ const botController = {
   _run(botId, opts) {
     // Track the run for bot events — unless one is already in progress (the
     // runner will skip this one, and the active run keeps its own cause).
-    // A team lead's answers are a conversation with the user, not team work —
-    // they don't go on the event bus (so they can't trigger bots); nor do the
-    // Dash team's runs, which are the app's own work.
+    // A team lead's answers are a conversation with the user, not team work:
+    // never on the bus (so they can't trigger bots), unless it's a step in its
+    // team's line (DASH-312). Nor are the Dash team's runs (the app's own).
     const publishes =
       !this._runner.listActive().includes(botId) &&
-      !isLead(this._store.get(botId)) &&
+      !leadTalks(this._store, botId, opts) &&
       !isDashTeam(this._store.get(botId));
     const alreadyRunning = !publishes;
     // The goal this run works on (goals ledger): carried from the event
