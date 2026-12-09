@@ -173,7 +173,7 @@ export const JobWindow = ({ jobId, dashboards = {}, onBack = null }) => {
         <aside
           aria-label="Job details"
           className={`flex flex-col gap-4 px-5 py-5 border-l ${hairline}`}
-          style={{ flex: "1 1 300px", maxWidth: 360 }}
+          style={{ flex: "0 0 300px" }}
         >
           <JobDetailsCard
             job={job}

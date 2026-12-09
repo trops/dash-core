@@ -2,7 +2,6 @@ import React from "react";
 import {
   Button2,
   Button3,
-  ButtonIcon3,
   FontAwesomeIcon,
   Panel,
   StatusBadge,
@@ -132,11 +131,14 @@ export const JobSheet = ({ sheet, right = 0, dashboards = {}, onClose }) => {
                     Pop out
                   </span>
                 </Button3>
-                <ButtonIcon3
-                  icon="xmark"
+                <Button3
+                  size="sm"
                   ariaLabel="Close job"
+                  className="font-medium"
                   onClick={onClose}
-                />
+                >
+                  ✕
+                </Button3>
               </span>
             </div>
             {shown ? (
