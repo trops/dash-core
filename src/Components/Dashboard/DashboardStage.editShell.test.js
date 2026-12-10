@@ -28,10 +28,9 @@ describe("DashboardStage — full-screen edit shell", () => {
     );
   });
 
-  test("edit mode keeps the app's left rail (DASH-314, the EditMode board)", () => {
-    expect(source).toMatch(/\{!popout && \(\s*<DashSidebar/);
-    expect(source).not.toMatch(
-      /!popout && !isEditingDashboard && \(\s*<DashSidebar/,
+  test("the app's left rail hides while editing", () => {
+    expect(source).toMatch(
+      /\{!popout && !isEditingDashboard && \(\s*<DashSidebar/,
     );
   });
 

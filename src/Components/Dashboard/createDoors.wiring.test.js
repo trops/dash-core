@@ -75,14 +75,11 @@ describe("removed for good", () => {
 // Lead-workspace release 6c-2: a cell's Build with AI, on the grid and in
 // the Edit panel, opens a conversation with its dashboard's lead.
 describe("an empty cell's AI doors open its lead's conversation (lead-workspace 6c)", () => {
-  // DASH-314 (the EditMode board): the empty cell on the grid is just its
-  // +; picking it puts Build with AI in the edit rail (the stage's door,
-  // below).
-  it("Build with AI is the edit rail's, once an empty cell is picked", () => {
+  it("Build with AI on the grid", () => {
     const grid = read("Layout", "Builder", "LayoutGridContainer.js");
-    expect(grid).not.toMatch(/Build with AI\n/);
-    const rail = read("Dashboard", "AddWidgetRail.js");
-    expect(rail).toMatch(/title="Build with AI"/);
+    expect(grid).toMatch(
+      /new CustomEvent\("dash:open-workspace", \{\s*detail: \{\s*cell: \{\s*cellNumber,\s*gridItemId: item\.id,\s*workspaceId: workspace\?\.id,\s*scope: workspaceScope \|\| "main",/,
+    );
     expect(grid).not.toMatch(/dash:open-create/);
     expect(grid).not.toMatch(/dash:open-widget-builder/);
   });
