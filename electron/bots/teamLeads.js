@@ -224,8 +224,43 @@ function planEnsureLead({
   };
 }
 
+/**
+ * Turning a dashboard's lead off (DASH-320). A lead with your own
+ * instructions is a real bot (Code Factory's Planner): it is kept as an
+ * ordinary team bot, marked `formerLead` so turning the lead back on gives
+ * it its role back. Only a lead with nothing of yours in it (no
+ * instructions of its own, Dash made it) is deleted, as before.
+ *
+ * @returns {{ action: "none" } | { action: "delete", id } | { action: "demote", id, patch }}
+ */
+function planTurnOffLead(lead) {
+  if (!lead) return { action: "none" };
+  const own = typeof lead.instructions === "string" && lead.instructions.trim();
+  if (!own) return { action: "delete", id: lead.id };
+  return {
+    action: "demote",
+    id: lead.id,
+    patch: { role: undefined, formerLead: true },
+  };
+}
+
+/**
+ * Turning it back on: the team's former lead (kept by planTurnOffLead)
+ * gets its role back instead of a new lead being made. Null: make one.
+ */
+function planTurnOnLead(bots, workspaceId) {
+  const former = (Array.isArray(bots) ? bots : []).find(
+    (b) => b && b.formerLead && isOnTeam(b, workspaceId),
+  );
+  return former
+    ? { id: former.id, patch: { role: "lead", formerLead: undefined } }
+    : null;
+}
+
 module.exports = {
   isLead,
+  planTurnOffLead,
+  planTurnOnLead,
   leadOf,
   defaultLeadProvider,
   leadDefinition,

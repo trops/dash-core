@@ -216,6 +216,7 @@ const {
   handleTeamTool,
 } = require("../bots/teamTools");
 const { isLead, leadOf, planEnsureLead } = require("../bots/teamLeads");
+const { setLeadEnabledIn } = require("../bots/leadToggle");
 const {
   builtinFor,
   userPartOf,
@@ -2816,19 +2817,13 @@ const botController = {
     return { lead, created: true };
   },
 
-  /** Turn a dashboard's lead off (removes it) or back on (re-creates it). */
+  /** Turn a dashboard's lead off (keeps a real bot, DASH-320) or on. */
   setLeadEnabled({ workspaceId, enabled, dashboardName } = {}) {
-    this._store.setTeamSettings(workspaceId, { leadEnabled: !!enabled });
-    if (enabled) {
-      return this.ensureLead({ workspaceId, dashboardName, force: true });
-    }
-    const lead = leadOf(this._store.list(), workspaceId);
-    if (lead) {
-      this._scheduler.unregister(lead.id);
-      grantStore.revokeGrant(lead.id);
-      this._store.delete(lead.id);
-    }
-    return { lead: null, created: false, reason: "turned-off" };
+    return setLeadEnabledIn(
+      this,
+      { workspaceId, enabled, dashboardName },
+      grantStore,
+    );
   },
 
   getTeamSettings(workspaceId) {
