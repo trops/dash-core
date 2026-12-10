@@ -28,6 +28,13 @@ import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
 import { brokenRows } from "../../Dashboard/SendsTo";
+import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
+import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
+import {
+  AddInPlaceContext,
+  usePreviewGhost,
+} from "../../Dashboard/AddFlows/addFlowStore";
+import { firstFreeCell } from "./gridShape";
 import { isContainer, isWorkspace } from "../../../utils/layout";
 import {
   GRID_CELL_WIDGET_TYPE,
@@ -321,6 +328,11 @@ export const LayoutGridContainer = memo(
     // Select-to-edit (phase 1c): the editor's current selection.
     const editSelection = useContext(EditSelectionContext);
     const workspaceScope = useContext(WorkspaceScopeContext);
+    // A dashboard being viewed: its empty cells offer "+ Add something
+    // here", and the lead's "Preview on dashboard" shows in the first
+    // (DASH-315).
+    const addInPlace = useContext(AddInPlaceContext);
+    const [ghost] = usePreviewGhost();
 
     // Edit-mode chrome (grid controls, empty cells) reads theme tokens so it
     // follows light and dark themes — no fixed palette classes.
@@ -782,6 +794,21 @@ export const LayoutGridContainer = memo(
     // An empty cell outside edit mode: just its outline. Its number is for
     // editing (QA 2026-10-22: a stray "1.1" on an empty dashboard).
     function renderPreviewEmptyCell(cellNumber) {
+      if (addInPlace && workspaceScope === "main" && item && item.grid) {
+        if (
+          ghost &&
+          String(ghost.workspaceId) === String(addInPlace.workspaceId) &&
+          firstFreeCell(item.grid) === cellNumber
+        ) {
+          return <PreviewGhost ghost={ghost} />;
+        }
+        return (
+          <AddInPlaceTile
+            cell={{ gridItemId: item.id, cellNumber, scope: "main" }}
+            ctx={addInPlace}
+          />
+        );
+      }
       return (
         <div
           className="w-full h-full border-2 border-dashed border-gray-800 rounded flex items-center justify-center"

@@ -18,6 +18,7 @@ import {
 } from "./PlanViews";
 import { BuildInChat, PastBuild, PastFix } from "./BuildViews";
 import { botChatCards } from "./BotQuestionCards";
+import { leadOfferCards } from "./LeadOffers";
 import { ChatMessage } from "@trops/dash-react";
 import { ChooseProviderDialog } from "../Create/ProviderPick";
 import { JobStrip } from "../Jobs/JobStrip";
@@ -122,6 +123,11 @@ export function chatSteps(ctx) {
   const { botCards, botCard, createdCard } = botChatCards({
     ...{ wp, making, wizardOn, reuseOn, next, contact, planActions },
     ...{ starting, walking, buildIt },
+  });
+  // A plan that only adds widgets you can have and new bots to a dashboard
+  // (DASH-315, the AddViaLead board): its pieces as cards to add one by one.
+  const { offers, offerCard } = leadOfferCards({
+    ...{ wp, wizardOn, reuseOn, botCards, next },
   });
   const renderAfterMessage = (m, i, api) => {
     // Under a fix: the Builder changing the widget, then the widget changed
@@ -594,6 +600,8 @@ export function chatSteps(ctx) {
         pickCard
       ) : i === choicesAt && botCards && botCard(api) ? (
         botCard(api)
+      ) : i === choicesAt && offers && offerCard(api) ? (
+        offerCard(api)
       ) : i === choicesAt && wizardOn && !api.busy ? (
         reviewCard
       ) : i === choicesAt && reuseOn && !api.busy ? (
@@ -636,6 +644,8 @@ export function chatSteps(ctx) {
       if (pickCard) return choicesAt === -1 ? pickCard : choices;
       // A new bot: its cards are the plan (no plan card above them).
       if (botCards) return choicesAt === -1 ? botCard(api) : choices;
+      // Offers: the cards are the plan.
+      if (offers) return choicesAt === -1 ? offerCard(api) : choices;
       // The wizard's widget: its review, under the lead's answer.
       if (wizardOn) return choicesAt === -1 ? reviewCard : choices;
       if (reuseOn) return choicesAt === -1 ? reuseCard : choices;
