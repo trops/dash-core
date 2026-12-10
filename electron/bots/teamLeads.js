@@ -228,15 +228,39 @@ function planEnsureLead({
  * Turning a dashboard's lead off (DASH-320). A lead with your own
  * instructions is a real bot (Code Factory's Planner): it is kept as an
  * ordinary team bot, marked `formerLead` so turning the lead back on gives
- * it its role back. Only a lead with nothing of yours in it (no
- * instructions of its own, Dash made it) is deleted, as before.
+ * it its role back. A lead that's a step of the team's workflow is kept
+ * the same way (DASH-321): it has checks, a schedule or triggers, or a team
+ * bot takes its work, so deleting it would break the line. Only a lead
+ * with nothing of yours in it (no instructions of its own, not in the
+ * workflow: Dash made it) is deleted, as before.
  *
+ * @param {object} lead
+ * @param {object[]} [bots]  every bot (who takes the lead's work)
  * @returns {{ action: "none" } | { action: "delete", id } | { action: "demote", id, patch }}
  */
-function planTurnOffLead(lead) {
+/** A lead wired into its team's work: its own checks, schedules or
+ * triggers, or a bot on its team subscribed to its events. */
+function inWorkflow(lead, bots = []) {
+  const has = (v) => Array.isArray(v) && v.length > 0;
+  if (has(lead.subscriptions) || has(lead.schedules)) return true;
+  if (lead.checks && has(lead.checks.steps)) return true;
+  const mark = `[${lead.id}].`;
+  return (Array.isArray(bots) ? bots : []).some(
+    (b) =>
+      b &&
+      b.id !== lead.id &&
+      b.workspaceId != null &&
+      String(b.workspaceId) === String(lead.workspaceId) &&
+      (b.subscriptions || []).some(
+        (s) => s && String(s.eventType || "").includes(mark),
+      ),
+  );
+}
+
+function planTurnOffLead(lead, bots = []) {
   if (!lead) return { action: "none" };
   const own = typeof lead.instructions === "string" && lead.instructions.trim();
-  if (!own) return { action: "delete", id: lead.id };
+  if (!own && !inWorkflow(lead, bots)) return { action: "delete", id: lead.id };
   return {
     action: "demote",
     id: lead.id,

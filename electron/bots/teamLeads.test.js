@@ -361,6 +361,34 @@ describe("turning a lead off keeps a real bot (DASH-320)", () => {
     assert.deepEqual(planTurnOffLead(null), { action: "none" });
   });
 
+  it("a lead that's a workflow step is kept too, instructions or not (DASH-321)", () => {
+    const bare = { ...planner, instructions: "" };
+    const kept = (lead, bots) => planTurnOffLead(lead, bots).action;
+    assert.equal(
+      kept({ ...bare, checks: { steps: [{ id: "c1", kind: "you" }] } }),
+      "demote",
+    );
+    assert.equal(
+      kept({
+        ...bare,
+        subscriptions: [{ eventType: "bot:x[bot_t].completed" }],
+      }),
+      "demote",
+    );
+    assert.equal(
+      kept({ ...bare, schedules: [{ cron: "0 9 * * *" }] }),
+      "demote",
+    );
+    const coder = {
+      id: "bot_coder",
+      workspaceId: "ws1",
+      subscriptions: [{ eventType: "bot:local/lead[bot_planner].completed" }],
+    };
+    assert.equal(kept(bare, [bare, coder]), "demote");
+    // Another dashboard's bot doesn't count.
+    assert.equal(kept(bare, [{ ...coder, workspaceId: "ws2" }]), "delete");
+  });
+
   it("turning it back on gives the former lead its role back", () => {
     const kept = { ...planner, role: undefined, formerLead: true };
     const other = { id: "bot_coder", name: "Coder", workspaceId: "ws1" };

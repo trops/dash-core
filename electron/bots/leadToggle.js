@@ -29,7 +29,8 @@ function setLeadEnabledIn(
     }
     return ctrl.ensureLead({ workspaceId, dashboardName, force: true });
   }
-  const plan = planTurnOffLead(leadOf(store.list(), workspaceId));
+  const all = store.list();
+  const plan = planTurnOffLead(leadOf(all, workspaceId), all);
   if (plan.action === "delete") {
     ctrl._scheduler.unregister(plan.id);
     if (grants) grants.revokeGrant(plan.id);
