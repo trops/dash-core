@@ -78,11 +78,24 @@ export function teamEdges(bots = []) {
 }
 
 /**
- * The bots in the workflow, in order: from the first bot that hands on and
- * is handed nothing, along the hand-ons (the first one each time). A team
- * with no hand-ons yet: its first bot (not the lead). Nobody twice.
+ * Where the dashboard keeps its workflow's first bot (`workspace.workflow`,
+ * DASH-321): a botId, null for a workflow emptied on the Workflow screen,
+ * or undefined when it was never set (a team from before it).
  */
-export function lineBots(bots = []) {
+export function storedFirst(workspace) {
+  const wf = workspace && workspace.workflow;
+  if (!wf || typeof wf !== "object") return undefined;
+  return typeof wf.first === "string" && wf.first ? wf.first : null;
+}
+
+/**
+ * The bots in the workflow, in order: from the first bot that hands on and
+ * is handed nothing, along the hand-ons (the first one each time). Nobody
+ * twice. A team with no hand-ons is a line of one, or none: the bot kept
+ * as the workflow's first (`first`, storedFirst) — the lead too — else,
+ * when nothing was kept, its first bot that isn't the lead.
+ */
+export function lineBots(bots = [], first = undefined) {
   const all = list(bots).filter(Boolean);
   const edges = teamEdges(all);
   const byId = new Map(all.map((b) => [b.id, b]));
@@ -94,8 +107,12 @@ export function lineBots(bots = []) {
     all.find((b) => from.has(b.id) && !into.has(b.id)) ||
     all.find((b) => b.role !== "lead" && from.has(b.id));
   if (!start) {
-    const first = all.find((b) => b.role !== "lead");
-    return first ? [first] : [];
+    if (first !== undefined) {
+      const kept = first ? byId.get(first) : null;
+      if (kept || first === null) return kept ? [kept] : [];
+    }
+    const solo = all.find((b) => b.role !== "lead");
+    return solo ? [solo] : [];
   }
   const out = [];
   const seen = new Set();
@@ -399,15 +416,43 @@ const withSteps = (checks, steps) =>
       }
     : null;
 
+/** The line with `bot` put in at gap `at` (after the bot above it). */
+export function lineWith(line, steps, at, bot) {
+  const owner = ownerAt(steps, at);
+  const without = line.filter((b) => b.id !== bot.id);
+  const pos = owner ? without.findIndex((b) => b.id === owner.botId) + 1 : 0;
+  return [...without.slice(0, pos), bot, ...without.slice(pos)];
+}
+
+/** The line with a bot swapped with the one before (-1) or after (+1). */
+export function lineMoved(line, botId, d) {
+  const i = line.findIndex((b) => b.id === botId);
+  const j = i + d;
+  if (i < 0 || j < 0 || j >= line.length) return line;
+  const next = line.slice();
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/**
+ * The workflow's first bot to keep on the dashboard after a change that
+ * makes `next` the line: `{ first }`, or null when nothing needs saving. A
+ * line of one (or none) has no hand-ons, so only this keeps it; a longer
+ * line is its hand-ons, and the dashboard isn't written.
+ */
+export function firstToKeep(kept, next = []) {
+  if (next.length > 1) return null;
+  const first = next[0] ? next[0].id : null;
+  return kept === first ? null : { first };
+}
+
 /**
  * Put `bot` in the line at gap `at`: after the bot above it (whose checks
  * below the gap now check the new bot's work), else first.
  */
 export function insertBot(bots, line, steps, at, bot) {
   const owner = ownerAt(steps, at);
-  const without = line.filter((b) => b.id !== bot.id);
-  const pos = owner ? without.findIndex((b) => b.id === owner.botId) + 1 : 0;
-  const next = [...without.slice(0, pos), bot, ...without.slice(pos)];
+  const next = lineWith(line, steps, at, bot);
   const checks = {};
   if (owner) {
     const { kept, moved } = cutChecks(owner.bot.checks, owner.index);
@@ -419,7 +464,11 @@ export function insertBot(bots, line, steps, at, bot) {
       ]);
     }
   }
-  return rewire(bots, line, next, checks);
+  // A bot just made may not be in the team's list yet.
+  const all = list(bots).some((b) => b && b.id === bot.id)
+    ? bots
+    : [...list(bots), bot];
+  return rewire(all, line, next, checks);
 }
 
 /**
@@ -428,7 +477,7 @@ export function insertBot(bots, line, steps, at, bot) {
  */
 export function removeBot(bots, line, botId) {
   const i = line.findIndex((b) => b.id === botId);
-  if (i < 0) return { saves: [], moved: 0, to: null };
+  if (i < 0) return { saves: [], line, moved: 0, to: null };
   const bot = line[i];
   const next = line.filter((b) => b.id !== botId);
   const prevBot = i > 0 ? line[i - 1] : null;
@@ -443,6 +492,7 @@ export function removeBot(bots, line, botId) {
   }
   return {
     saves: rewire(bots, line, next, checks),
+    line: next,
     // Checks that sent work back to it (its stops send nothing back).
     moved: prevBot ? own.filter((x) => x.kind !== "you").length : 0,
     to: prevBot ? prevBot.name : null,
@@ -451,12 +501,8 @@ export function removeBot(bots, line, botId) {
 
 /** Swap a bot with the one before (-1) or after (+1) it; its checks go too. */
 export function moveBot(bots, line, botId, d) {
-  const i = line.findIndex((b) => b.id === botId);
-  const j = i + d;
-  if (i < 0 || j < 0 || j >= line.length) return [];
-  const next = line.slice();
-  [next[i], next[j]] = [next[j], next[i]];
-  return rewire(bots, line, next);
+  const next = lineMoved(line, botId, d);
+  return next === line ? [] : rewire(bots, line, next);
 }
 
 /** A stop ("You approve") added to `owner`'s checks at `index`. */

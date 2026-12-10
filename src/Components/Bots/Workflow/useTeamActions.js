@@ -12,7 +12,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The team's actions the old team view had, kept on the Workflow screen
- * (DASH-307): + Add bot (the Add bot window), Export team, Publish team or
+ * (DASH-307): + Add bot (the Add bot window; `addBot({ onMade })` hears
+ * the bot it makes), Export team, Publish team or
  * a bot (with its registry sign-in and dialog), and a bot widget placed on
  * the dashboard. What they did goes to `setNote` ({ text, details? }).
  * Render `dialogs` once.
@@ -23,10 +24,17 @@ export function useTeamActions({ workspace, refresh, setNote }) {
   const [publish, setPublish] = useState(null); // { target, preview, result, error }
   const [publishing, setPublishing] = useState(false);
 
-  const addBot = () =>
+  // `onMade(bot)`: called with the bot once Add bot creates it (a step's
+  // "make a new one" puts it in the line there, DASH-321).
+  const addBot = (opts) => {
+    const onMade =
+      opts && typeof opts.onMade === "function" ? opts.onMade : null;
     window.dispatchEvent(
-      new CustomEvent("dash:new-bot", { detail: { workspaceId } }),
+      new CustomEvent("dash:new-bot", {
+        detail: { workspaceId, ...(onMade ? { onMade } : {}) },
+      }),
     );
+  };
 
   const exportTeam = async () => {
     const b = botsApi();

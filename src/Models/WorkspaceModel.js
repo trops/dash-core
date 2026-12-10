@@ -6,6 +6,7 @@ import { cleanForeignWidgetsFromWorkspace } from "../utils/cleanForeignWidgetsFr
 import { migrateLayoutItemTypes } from "../utils/migrateLayoutItemTypes";
 import { ComponentManager } from "../ComponentManager";
 import { cleanBrief } from "../utils/dashboardBrief";
+import { cleanWorkflow } from "../utils/dashboardWorkflow";
 
 /**
  * Default layout for a brand-new workspace: a single 1x1 grid container
@@ -65,6 +66,7 @@ export const WorkspaceModel = (workspaceItem) => {
     "selectedProviders",
     "themeKey",
     "brief",
+    "workflow",
   ];
   const validWorkspaceTypes = ["layout", "widget", "workspace"];
 
@@ -181,6 +183,9 @@ export const WorkspaceModel = (workspaceItem) => {
   // bot on its team reads first. Kept only when it says something.
   const brief = cleanBrief(obj.brief);
   if (brief) workspace.brief = brief;
+  // Its workflow's first bot (DASH-321): a line of one has no hand-ons.
+  const workflow = cleanWorkflow(obj.workflow);
+  if (workflow) workspace.workflow = workflow;
 
   // Cross-dashboard contamination cleanup. Some earlier code path
   // (most likely a shared sidebarLayout array reference between two

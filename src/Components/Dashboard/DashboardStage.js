@@ -48,6 +48,7 @@ import {
 import { OnboardingModal } from "./OnboardingModal";
 import { untitledDashboardName } from "../../utils/untitledDashboardName";
 import { cleanBrief } from "../../utils/dashboardBrief";
+import { cleanWorkflow } from "../../utils/dashboardWorkflow";
 
 import { DashCommandPalette } from "../Navigation/DashCommandPalette";
 import { PageTabBar } from "../Navigation/PageTabBar";
@@ -773,8 +774,12 @@ const DashboardStageInner = ({
   // for a dashboard joins its team; a dashboard that's gone means none.
   // detail: { workspaceId | null, initial?, note?, draftId? }
   const [newBotRequest, setNewBotRequest] = useState(null);
+  // Who asked to hear the bot Add bot makes (detail.onMade): the Workflow
+  // screen's "make a new one" places it as that step (DASH-321).
+  const newBotMadeRef = useRef(null);
   const newBotRef = useRef(null);
   newBotRef.current = (d) => {
+    newBotMadeRef.current = typeof d.onMade === "function" ? d.onMade : null;
     const ws =
       d.workspaceId === undefined ||
       d.workspaceId === null ||
@@ -3520,6 +3525,17 @@ const DashboardStageInner = ({
                             "brief",
                           )
                         }
+                        // Its first bot (DASH-321): a line of one has no
+                        // hand-ons to keep it.
+                        onSaveWorkflow={(workflow) =>
+                          saveRightAway(
+                            {
+                              ...workspaceSelected,
+                              workflow: cleanWorkflow(workflow),
+                            },
+                            "workflow",
+                          )
+                        }
                       />
                     ) : stageMode === "goals" ? (
                       <GoalsView
@@ -3825,9 +3841,12 @@ const DashboardStageInner = ({
               key={newBotRequest ? newBotRequest.seq : "none"}
               request={newBotRequest}
               onClose={() => setNewBotRequest(null)}
-              onSaved={(bot) =>
-                setBotPageRequest({ botId: bot.id, tab: "activity" })
-              }
+              onSaved={(bot) => {
+                const made = newBotMadeRef.current;
+                newBotMadeRef.current = null;
+                if (made) made(bot);
+                setBotPageRequest({ botId: bot.id, tab: "activity" });
+              }}
               workspaces={workspaceConfig}
             />
             <BotPageModal
