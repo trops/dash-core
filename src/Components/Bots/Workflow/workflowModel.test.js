@@ -91,6 +91,41 @@ describe("the line", () => {
     expect(lineBots([])).toEqual([]);
   });
 
+  it("follows teams wired before the Workflow screen: run (fresh) and their own events", () => {
+    // The old team diagram's wiring: "Reporter › completed → run Ticket Bot
+    // (fresh)", a bot's own event, and a failure that goes back.
+    const run = (id, event = "completed") => ({
+      ...after(id),
+      eventType: ev(id, event),
+      action: "run",
+    });
+    const bots = [
+      bot("reporter"),
+      bot("ticket", { subscriptions: [run("reporter")] }),
+      bot("planner", { subscriptions: [run("ticket", "tool.publish_event")] }),
+      bot("coder", {
+        subscriptions: [run("planner"), run("reviewer", "failed")],
+      }),
+      bot("reviewer", { subscriptions: [after("coder")] }),
+    ];
+    expect(lineBots(bots).map((b) => b.id)).toEqual([
+      "reporter",
+      "ticket",
+      "planner",
+      "coder",
+      "reviewer",
+    ]);
+  });
+
+  it("a line that loops back to its first bot still shows every bot", () => {
+    const bots = [
+      bot("a", { subscriptions: [after("c")] }),
+      bot("b", { subscriptions: [after("a")] }),
+      bot("c", { subscriptions: [after("b")] }),
+    ];
+    expect(lineBots(bots).map((b) => b.id)).toEqual(["a", "b", "c"]);
+  });
+
   it("each bot, then its checks and stops, with where a fail goes", () => {
     const steps = lineSteps(lineBots(team()));
     expect(steps.map((s) => [s.k, s.name])).toEqual([

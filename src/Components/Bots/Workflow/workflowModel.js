@@ -43,11 +43,20 @@ export const SCHEDULE_PROMPT = "Start the workflow: take the next item.";
 const list = (v) => (Array.isArray(v) ? v : []);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** A subscription that hands a team bot's finished work to this one. */
+// What makes a link part of the line: the next bot starts when a team bot
+// does something. "hand on" and "run (fresh)" both start it; teams wired
+// before the Workflow screen (the old team diagram) mostly used "run" and
+// their own events, and showing only their first bot hid the rest.
+const LINE_ACTIONS = new Set(["handOn", "run"]);
+
+/**
+ * A subscription that starts this bot when a team bot finishes or sends an
+ * event. A failure isn't a hand-on (it's a way back), so it doesn't count.
+ */
 function chainSource(sub, ids) {
-  if (!sub || actionOf(sub) !== "handOn") return null;
+  if (!sub || !LINE_ACTIONS.has(actionOf(sub))) return null;
   const p = parseBotEventType(sub.eventType);
-  if (!p || p.event !== "completed" || !ids.has(p.botId)) return null;
+  if (!p || p.event === "failed" || !ids.has(p.botId)) return null;
   return p.botId;
 }
 
@@ -79,7 +88,11 @@ export function lineBots(bots = []) {
   const byId = new Map(all.map((b) => [b.id, b]));
   const into = new Set(edges.map((e) => e.to));
   const from = new Set(edges.map((e) => e.from));
-  const start = all.find((b) => from.has(b.id) && !into.has(b.id));
+  // Where the line starts: the bot that hands on and is handed nothing; in
+  // a loop (the last bot hands back to the first), the first that hands on.
+  const start =
+    all.find((b) => from.has(b.id) && !into.has(b.id)) ||
+    all.find((b) => b.role !== "lead" && from.has(b.id));
   if (!start) {
     const first = all.find((b) => b.role !== "lead");
     return first ? [first] : [];
