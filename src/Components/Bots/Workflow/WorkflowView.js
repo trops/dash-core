@@ -17,7 +17,6 @@ import {
 } from "@trops/dash-react";
 import { BotPageModal } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
-import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { TeamSetupSheet } from "../TeamSetupSheet";
 import { openJob } from "../TeamSetupChecklist";
 import {
@@ -55,7 +54,8 @@ import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
  *
  * - Header: ← the dashboard, "Workflows /", the workflow's name (its menu),
  *   On / Paused (pauses the team), then the team's kept actions: Setup &
- *   test, + Add bot and ⋯ (budget, export, publish).
+ *   test and + Add bot. (Team budget, Export and Publish team are in
+ *   Dashboard settings › Bots, DASH-322.)
  * - The line: the trigger row, each step with a + before it (A bot does
  *   work / Check the work / Stop for my OK), the end row, then "Try it for
  *   real" (the team's self-test on its test item).
@@ -149,7 +149,6 @@ export const WorkflowView = ({
   const [botWin, setBotWin] = useState(null); // { botId, tab, seq }
   const [checksWin, setChecksWin] = useState(null); // { botId, openAt?, addAt? }
   const [setupOpen, setSetupOpen] = useState(false);
-  const [budgetOpen, setBudgetOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
@@ -387,11 +386,6 @@ export const WorkflowView = ({
       onPick={() => setSel("start")}
       onSetup={() => setSetupOpen(true)}
       onAddBot={addBot}
-      menuItems={[
-        { label: "Team budget…", onClick: () => setBudgetOpen(true) },
-        { label: "Export team", onClick: actions.exportTeam },
-        { label: "Publish team…", onClick: () => openPublish("team") },
-      ]}
     />
   );
 
@@ -734,11 +728,6 @@ export const WorkflowView = ({
         pausedIds={pausedIds}
         onClose={() => setSetupOpen(false)}
         onOpenWorkflow={() => {}}
-      />
-      <TeamBudgetDialog
-        open={budgetOpen}
-        workspace={workspace}
-        onClose={() => setBudgetOpen(false)}
       />
       {briefOpen ? (
         <DashboardBrief
