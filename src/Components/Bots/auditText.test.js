@@ -123,6 +123,36 @@ test("budgets", () => {
   ).toBe("Kept Writer running this month over its dashboard's $20.00 budget");
 });
 
+test("budgets a day or a week (DASH-324)", () => {
+  expect(
+    auditSentence({
+      type: "budget-set",
+      scope: "bot",
+      monthlyUsd: 5,
+      period: "day",
+      ...bot,
+    }),
+  ).toBe("Set Writer's daily limit to $5.00");
+  expect(
+    auditSentence({
+      type: "budget-set",
+      scope: "bot",
+      monthlyUsd: 30,
+      period: "week",
+      ...bot,
+    }),
+  ).toBe("Set Writer's weekly limit to $30.00");
+  expect(
+    auditSentence({
+      type: "budget-override",
+      ...bot,
+      budgetUsd: 5,
+      budgetScope: "bot",
+      budgetPeriod: "day",
+    }),
+  ).toBe("Kept Writer running today over its $5.00 daily budget");
+});
+
 test("bots, and a bot that's gone", () => {
   expect(auditSentence({ type: "pause-bot", botId: "x" })).toBe("Paused a bot");
   expect(auditSentence({ type: "approval-asked", botId: "x", tool: "t" })).toBe(

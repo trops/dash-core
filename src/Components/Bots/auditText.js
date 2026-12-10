@@ -38,20 +38,28 @@ const BUDGET_OWNER = {
 function budgetSet(e) {
   const usd = e.monthlyUsd;
   const removed = usd === null || usd === undefined;
+  // A cap may be a day's or a week's (DASH-324); older entries are monthly.
+  const every = { day: "daily", week: "weekly" }[e.period] || "monthly";
   let whose;
-  if (e.scope === "bot") whose = `${possessive(botOf(e))} monthly limit`;
+  if (e.scope === "bot") whose = `${possessive(botOf(e))} ${every} limit`;
   else if (e.scope === "workspace") {
     whose = e.dashboardName
-      ? `the ${e.dashboardName} dashboard's monthly limit`
-      : "a dashboard's monthly limit";
-  } else whose = "the overall monthly limit";
+      ? `the ${e.dashboardName} dashboard's ${every} limit`
+      : `a dashboard's ${every} limit`;
+  } else whose = `the overall ${every} limit`;
   return removed ? `Removed ${whose}` : `Set ${whose} to ${money(usd)}`;
 }
 
 function budgetOverride(e) {
   const owner = BUDGET_OWNER[e.budgetScope] || "its";
-  const budget = e.budgetUsd ? `${money(e.budgetUsd)} budget` : "budget";
-  return `Kept ${botOf(e)} running this month over ${owner} ${budget}`;
+  // For the cap's period (DASH-324); older entries are a month's.
+  const every = { day: "daily ", week: "weekly " }[e.budgetPeriod] || "";
+  const budget = e.budgetUsd
+    ? `${money(e.budgetUsd)} ${every}budget`
+    : "budget";
+  const when =
+    { day: "today", week: "this week" }[e.budgetPeriod] || "this month";
+  return `Kept ${botOf(e)} running ${when} over ${owner} ${budget}`;
 }
 
 /** One log entry as a sentence. */

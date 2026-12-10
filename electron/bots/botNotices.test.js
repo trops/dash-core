@@ -109,6 +109,27 @@ describe("budgetNotice", () => {
     );
   });
 
+  it("a day or week cap says so (DASH-324)", () => {
+    const day = { ...scope("bot:b1", "exceeded"), period: "day" };
+    assert.equal(
+      budgetNotice({
+        bot,
+        before: status(scope("bot:b1", "ok")),
+        after: status(day),
+      }).body,
+      "Writer is over its $5.00 daily budget. Open it to keep it running.",
+    );
+    const week = { ...scope("bot:b1", "warn"), period: "week" };
+    assert.equal(
+      budgetNotice({
+        bot,
+        before: status(scope("bot:b1", "ok")),
+        after: status(week),
+      }).body,
+      "Writer has used 80% of its $5.00 weekly budget.",
+    );
+  });
+
   it("straight from under 80% to over: one notice, the over one", () => {
     const n = budgetNotice({
       bot,

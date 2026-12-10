@@ -1,18 +1,29 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Button3,
   ButtonIcon3,
   Field,
+  InputText,
+  SelectInput,
   useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useRecentRuns } from "../BotSpending";
 import { useSpending } from "../useSpending";
 import { money } from "../spendingText";
+import { SELECT_PAD } from "./parts";
 
 const DAY = 24 * 60 * 60 * 1000;
-// The board's caps: none, $5 or $20 a month (DASH-313).
-export const CAPS = [null, 5, 20];
+// A cap is an amount a day, a week (from Monday) or a month (DASH-324).
+export const PERIODS = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+];
+const PERIOD_WORD = { day: "a day", week: "a week", month: "a month" };
+const PERIOD_NOW = { day: "today", week: "this week", month: "this month" };
+// What "A cap" starts at: the old first preset.
+export const FIRST_CAP = { amount: 5, period: "month" };
 
 const cents = (usd) =>
   usd >= 1 ? money(usd) : `${Math.max(1, Math.round(usd * 100))}¢`;
@@ -39,20 +50,55 @@ export function weekLine(runs, now = Date.now()) {
   return `About ${cents(usd / paid.length)} a run · ${n} · ${money(usd)} in all`;
 }
 
+const AMOUNT = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/** A positive dollar amount, cents allowed ("5", "2.50", "$7.5"), or null. */
+export function parseAmount(text) {
+  const raw = text === null || text === undefined ? "" : String(text);
+  const t = raw.trim().replace(/^\$/, "");
+  if (!AMOUNT.test(t)) return null;
+  const amount = Math.round(Number(t) * 100) / 100;
+  return amount > 0 ? amount : null;
+}
+
+/** "5" / "2.50" — an amount as the field shows it. */
+export function amountText(amount) {
+  if (typeof amount !== "number") return "";
+  return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+}
+
+/** The bot's cap from its Spending row ({ budget, period }), or null. */
+export function capOf(row) {
+  if (!row || typeof row.budget !== "number" || !(row.budget > 0)) return null;
+  return {
+    amount: row.budget,
+    period: PERIOD_WORD[row.period] ? row.period : "month",
+  };
+}
+
+/** "$5 a day", "$7.50 a week", "$20 a month"; "No cap". */
+export function capText(cap) {
+  if (!cap) return "No cap";
+  return `$${amountText(cap.amount)} ${PERIOD_WORD[cap.period] || "a month"}`;
+}
+
 /** What the cap means, under its buttons. */
 export function capHint(name, row) {
-  const budget = row && typeof row.budget === "number" ? row.budget : null;
-  if (budget === null) return `${name} can spend without a limit.`;
-  const used =
-    budget > 0 ? Math.round(((Number(row.usd) || 0) / budget) * 100) : 0;
-  return `At the cap, ${name} pauses and its jobs wait in your Inbox. About ${used}% used this month.`;
+  const cap = capOf(row);
+  if (!cap) return `${name} can spend without a limit.`;
+  const spent =
+    typeof row.periodUsd === "number" ? row.periodUsd : Number(row.usd) || 0;
+  const used = Math.round((spent / cap.amount) * 100);
+  return `At the cap, ${name} pauses and its jobs wait in your Inbox. About ${used}% used ${PERIOD_NOW[cap.period]}.`;
 }
 
 /**
- * Spending (the Bot settings board, DASH-313): the last 7 days, then a
- * monthly cap — No cap, $5 or $20 a month. A cap set elsewhere to another
- * amount shows as its own button. Saved on its own (not with the footer's
- * Save), as the budget always was. Over the cap: Keep running this month.
+ * Spending (the Bot settings board, DASH-313): the last 7 days, then the
+ * spending cap — No cap, or a cap: an amount in dollars a Day, Week or
+ * Month (DASH-324). Saved on its own (not with the footer's Save), as the
+ * budget always was: choosing a cap, its period, and its amount (on Enter or
+ * on leaving the field). Over the cap: Keep running today / this week /
+ * this month.
  */
 export const SpendPage = ({ bot }) => {
   const t = useDashTokens();
@@ -60,9 +106,28 @@ export const SpendPage = ({ bot }) => {
   const runs = useRecentRuns(bot.id);
   const { summary, setBudget, keepRunning } = useSpending();
   const row = ((summary && summary.bots) || []).find((b) => b.id === bot.id);
-  const budget = row && typeof row.budget === "number" ? row.budget : null;
-  const caps = CAPS.includes(budget) ? CAPS : [...CAPS, budget];
+  const cap = capOf(row);
   const name = bot.name || "This bot";
+  // The amount as typed; back to the saved one whenever that changes.
+  const savedAmount = cap ? cap.amount : null;
+  const [draft, setDraft] = useState(amountText(savedAmount));
+  useEffect(() => {
+    setDraft(amountText(savedAmount));
+  }, [savedAmount]);
+  const typed = parseAmount(draft);
+  const bad = cap !== null && typed === null;
+  const now = PERIOD_NOW[(cap && cap.period) || "month"];
+
+  const save = (next) => setBudget("bot", bot.id, next);
+  const saveAmount = () => {
+    if (!cap || typed === null || typed === cap.amount) return;
+    save({ amount: typed, period: cap.period });
+  };
+  const savePeriod = (period) => {
+    if (!cap || !PERIOD_WORD[period] || period === cap.period) return;
+    save({ amount: typed === null ? cap.amount : typed, period });
+  };
+
   return (
     <div className="flex flex-col gap-3" data-testid="bot-spending">
       <Field
@@ -72,23 +137,69 @@ export const SpendPage = ({ bot }) => {
       />
       <Field
         label="Spending cap"
-        hint={capHint(name, row)}
+        hint={
+          bad
+            ? "Enter an amount in dollars, like 5 or 2.50."
+            : capHint(name, row)
+        }
         hintBelow
         testId="bot-budget"
       >
-        <div className="flex flex-row flex-wrap gap-2">
-          {caps.map((c) => (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-row flex-wrap gap-2">
             <ButtonIcon3
-              key={String(c)}
               size="sm"
               shape="square"
               className="font-medium"
-              text={c === null ? "No cap" : `$${c} a month`}
-              selected={budget === c}
-              ariaPressed={budget === c}
-              onClick={() => setBudget("bot", bot.id, c)}
+              text="No cap"
+              selected={cap === null}
+              ariaPressed={cap === null}
+              onClick={() => (cap ? save(null) : null)}
             />
-          ))}
+            <ButtonIcon3
+              size="sm"
+              shape="square"
+              className="font-medium"
+              text={cap ? capText(cap) : "A cap"}
+              selected={cap !== null}
+              ariaPressed={cap !== null}
+              onClick={() => (cap ? null : save(FIRST_CAP))}
+            />
+          </div>
+          {cap ? (
+            <div
+              className="flex flex-row flex-wrap items-center gap-2"
+              data-testid="bot-budget-cap"
+            >
+              <span className={`text-sm ${t.muted}`}>$</span>
+              <div className="w-28">
+                <InputText
+                  ariaLabel="Cap amount"
+                  height="h-9"
+                  inputClassName="text-sm"
+                  value={draft}
+                  onChange={setDraft}
+                  onBlur={saveAmount}
+                  onKeyDown={(e) => {
+                    if (e && e.key === "Enter") saveAmount();
+                  }}
+                  inputMode="decimal"
+                  aria-invalid={bad ? "true" : undefined}
+                />
+              </div>
+              <span className={`text-sm ${t.muted}`}>a</span>
+              <div className="w-32">
+                <SelectInput
+                  padding={SELECT_PAD}
+                  ariaLabel="Cap period"
+                  placeholder=""
+                  value={cap.period}
+                  onChange={savePeriod}
+                  options={PERIODS}
+                />
+              </div>
+            </div>
+          ) : null}
         </div>
       </Field>
       {row && row.over ? (
@@ -97,11 +208,11 @@ export const SpendPage = ({ bot }) => {
           data-testid="bot-budget-over"
         >
           <span className={status.warning.text}>
-            {`Over its cap: ${name} won't run until you raise it or keep it running this month.`}
+            {`Over its cap: ${name} won't run until you raise it or keep it running ${now}.`}
           </span>
           <div>
             <Button3
-              title="Keep running this month"
+              title={`Keep running ${now}`}
               size="sm"
               onClick={() => keepRunning(bot.id)}
             />

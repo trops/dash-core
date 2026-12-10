@@ -221,6 +221,15 @@ describe("budgets on the contacts (US-019)", () => {
       "the $50.00 overall monthly budget",
     );
     expect(budgetLimitText(null)).toBe("its budget");
+    // A bot's cap a day or a week (DASH-324).
+    expect(
+      budgetLimitText({ limit: { scope: "bot:x", budget: 5, period: "day" } }),
+    ).toBe("its $5.00 daily budget");
+    expect(
+      budgetLimitText({
+        limit: { scope: "bot:x", budget: 30, period: "week" },
+      }),
+    ).toBe("its $30.00 weekly budget");
   });
 
   test("needsYouItems: approvals first, then over budget, once each", () => {

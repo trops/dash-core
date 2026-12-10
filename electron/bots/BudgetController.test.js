@@ -224,7 +224,7 @@ describe("BudgetController monthly keying", () => {
     ctx.bc.resumeOverBudget("b1");
     assert.equal(ctx.bc.isOverBudget("b1"), false); // overridden this month
 
-    ctx.setNow(Date.UTC(2026, 9, 1)); // next month (Oct)
+    ctx.setNow(new Date(2026, 9, 1).getTime()); // next month (Oct, local)
     // Fresh month: no spend → not over budget; override doesn't carry over.
     assert.equal(ctx.bc.getSpend()["bot:b1"], undefined);
     assert.equal(ctx.bc.isOverBudget("b1"), false);
@@ -237,7 +237,12 @@ describe("BudgetController.setBudget/getBudgets", () => {
     const { bc } = make();
     bc.setBudget("global", null, 200);
     bc.setBudget("bot", "b1", 10);
-    assert.deepEqual(bc.getBudgets(), { global: 200, "bot:b1": 10 });
+    // A bot's cap is saved as { amount, period } (DASH-324); a number is a
+    // month's. The overall limit stays a number.
+    assert.deepEqual(bc.getBudgets(), {
+      global: 200,
+      "bot:b1": { amount: 10, period: "month" },
+    });
     bc.setBudget("bot", "b1", null); // clear
     assert.deepEqual(bc.getBudgets(), { global: 200 });
   });
@@ -381,5 +386,257 @@ describe("BudgetController — the default limit per bot (Settings › AI)", () 
     assert.equal(st.overall, "ok");
     assert.equal(st.scopes[0].budget, 50);
     assert.equal(st.scopes[0].fromDefault, undefined);
+  });
+});
+
+// ---- DASH-324: caps a day, a week or a month ------------------------------
+
+const local = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+// $1 of Opus input.
+const DOLLAR = usage(200_000, 0);
+
+function spend(ctx, botId, times = 1, workspaceId) {
+  for (let i = 0; i < times; i++) {
+    ctx.bc.recordUsage({
+      botId,
+      workspaceId,
+      providerId: "anthropic",
+      model: "opus",
+      usage: DOLLAR,
+    });
+  }
+}
+
+describe("BudgetController — reading caps saved before (DASH-324)", () => {
+  it("a bare number (DASH-313's $5 / $20, the old field) is a month's cap", () => {
+    for (const old of [5, 20, 12.5]) {
+      const bc = new BudgetController({
+        persistence: memPersistence({
+          budgets: { "bot:b1": old },
+          spend: { [new Date(local(2026, 12, 10)).getFullYear() + "-12"]: {} },
+          overrides: {},
+        }),
+        clock: () => local(2026, 12, 10),
+      });
+      assert.deepEqual(bc.getCaps(), {
+        "bot:b1": { amount: old, period: "month" },
+      });
+      const st = bc.status("b1");
+      assert.equal(st.scopes[0].budget, old);
+      assert.equal(st.scopes[0].period, "month");
+      // Not rewritten by reading.
+      assert.equal(bc.getBudgets()["bot:b1"], old);
+    }
+  });
+
+  it("an old store (no days, month spend only) still enforces its monthly cap", () => {
+    const bc = new BudgetController({
+      persistence: memPersistence({
+        budgets: { "bot:b1": 5 },
+        spend: { "2026-12": { "bot:b1": { usd: 6 } } },
+        overrides: {},
+      }),
+      clock: () => local(2026, 12, 10),
+    });
+    assert.equal(bc.isOverBudget("b1"), true);
+    assert.equal(bc.botStatus("b1").limit.period, "month");
+  });
+
+  it("a month's override saved before still keeps the bot running", () => {
+    const bc = new BudgetController({
+      persistence: memPersistence({
+        budgets: { "bot:b1": 5 },
+        spend: { "2026-12": { "bot:b1": { usd: 6 } } },
+        overrides: { "2026-12": { b1: true } },
+      }),
+      clock: () => local(2026, 12, 10),
+    });
+    assert.equal(bc.isOverBudget("b1"), false);
+    assert.equal(bc.botStatus("b1").keptRunning, true);
+  });
+
+  it("setBudget takes { amount, period } and rounds to cents", () => {
+    const { bc, audits } = make();
+    bc.setBudget("bot", "b1", { amount: 7.499, period: "week" });
+    assert.deepEqual(bc.getBudgets()["bot:b1"], {
+      amount: 7.5,
+      period: "week",
+    });
+    assert.deepEqual(audits.pop(), {
+      type: "budget-set",
+      scope: "bot:b1",
+      monthlyUsd: 7.5,
+      period: "week",
+    });
+    bc.setBudget("bot", "b1", { amount: 0, period: "day" }); // not a cap
+    assert.equal(bc.getBudgets()["bot:b1"], undefined);
+  });
+});
+
+describe("BudgetController — enforcing a cap per period (DASH-324)", () => {
+  function at(ms) {
+    let now = ms;
+    const bc = new BudgetController({
+      persistence: memPersistence(),
+      getPricing: (p, m) => (m === "opus" ? OPUS : null),
+      clock: () => now,
+    });
+    return {
+      bc,
+      setNow: (n) => {
+        now = n;
+      },
+    };
+  }
+
+  it("day: under the cap runs, at it stops; the next day runs again", () => {
+    const ctx = at(local(2026, 12, 10, 9)); // Thursday
+    ctx.bc.setBudget("bot", "b1", { amount: 3, period: "day" });
+    spend(ctx, "b1", 2);
+    assert.equal(ctx.bc.isOverBudget("b1"), false); // $2 of $3
+    assert.equal(ctx.bc.status("b1").scopes[0].spent, 2);
+    spend(ctx, "b1", 1);
+    assert.equal(ctx.bc.isOverBudget("b1"), true); // $3 of $3
+    assert.match(
+      ctx.bc.overDetail("b1"),
+      /its \$3\.00 a day cap; \$3\.00 spent today/,
+    );
+    ctx.setNow(local(2026, 12, 10, 23));
+    assert.equal(ctx.bc.isOverBudget("b1"), true); // still today
+    ctx.setNow(local(2026, 12, 11, 0)); // local midnight
+    assert.equal(ctx.bc.isOverBudget("b1"), false);
+    assert.equal(ctx.bc.status("b1").scopes[0].spent, 0);
+  });
+
+  it("week: counts Monday to Sunday, across a month's end", () => {
+    // Mon 2026-11-30 … Sun 2026-12-06.
+    const ctx = at(local(2026, 11, 30, 10));
+    ctx.bc.setBudget("bot", "b1", { amount: 3, period: "week" });
+    spend(ctx, "b1", 2); // Monday, November
+    ctx.setNow(local(2026, 12, 2)); // Wednesday, December
+    assert.equal(ctx.bc.isOverBudget("b1"), false); // $2 of $3
+    spend(ctx, "b1", 1);
+    assert.equal(ctx.bc.isOverBudget("b1"), true); // $3 this week
+    ctx.setNow(local(2026, 12, 6, 23)); // Sunday night
+    assert.equal(ctx.bc.isOverBudget("b1"), true);
+    ctx.setNow(local(2026, 12, 7, 0)); // Monday: a new week
+    assert.equal(ctx.bc.isOverBudget("b1"), false);
+    // The month bucket is December's only ($1), for the Spending view.
+    assert.equal(ctx.bc.getSpend()["bot:b1"].usd, 1);
+  });
+
+  it("month: the calendar month in local time", () => {
+    const ctx = at(local(2026, 12, 31, 22));
+    ctx.bc.setBudget("bot", "b1", { amount: 2, period: "month" });
+    spend(ctx, "b1", 1);
+    assert.equal(ctx.bc.isOverBudget("b1"), false);
+    spend(ctx, "b1", 1);
+    assert.equal(ctx.bc.isOverBudget("b1"), true);
+    assert.match(
+      ctx.bc.overDetail("b1"),
+      /a month cap; \$2\.00 spent this month/,
+    );
+    ctx.setNow(local(2027, 1, 1, 0));
+    assert.equal(ctx.bc.isOverBudget("b1"), false);
+  });
+
+  it("Keep running lasts for the cap's period: today for a day cap", () => {
+    const ctx = at(local(2026, 12, 10));
+    ctx.bc.setBudget("bot", "b1", { amount: 1, period: "day" });
+    spend(ctx, "b1", 1);
+    assert.equal(ctx.bc.isOverBudget("b1"), true);
+    ctx.bc.resumeOverBudget("b1");
+    assert.equal(ctx.bc.isOverBudget("b1"), false);
+    assert.equal(ctx.bc.botStatus("b1").keptRunning, true);
+    ctx.setNow(local(2026, 12, 11));
+    spend(ctx, "b1", 1);
+    // A new day: over again, the override was for yesterday.
+    assert.equal(ctx.bc.isOverBudget("b1"), true);
+  });
+
+  it("a dashboard's monthly limit still applies next to a bot's day cap", () => {
+    const ctx = at(local(2026, 12, 10));
+    ctx.bc.setBudget("bot", "b1", { amount: 100, period: "day" });
+    ctx.bc.setBudget("workspace", "w1", 2);
+    assert.equal(ctx.bc.getBudgets()["workspace:w1"], 2); // still a number
+    spend(ctx, "b1", 2, "w1");
+    assert.equal(ctx.bc.isOverBudget("b1", "w1"), true);
+    assert.match(
+      ctx.bc.overDetail("b1", "w1"),
+      /the dashboard's \$2\.00 a month cap/,
+    );
+  });
+
+  it("keeps 40 days of daily spend", () => {
+    const ctx = at(local(2026, 10, 1));
+    spend(ctx, "b1", 1);
+    ctx.setNow(local(2026, 12, 10));
+    spend(ctx, "b1", 1);
+    const store = ctx.bc._load();
+    assert.deepEqual(Object.keys(store.days), ["2026-12-10"]);
+  });
+});
+
+describe("BudgetController — reasons and the Spending view (DASH-324)", () => {
+  it("overReason keeps the words other screens match, then names the cap", () => {
+    let now = local(2026, 12, 10);
+    const bc = new BudgetController({
+      persistence: memPersistence(),
+      getPricing: () => OPUS,
+      clock: () => now,
+    });
+    bc.setBudget("bot", "b1", { amount: 1, period: "week" });
+    assert.equal(bc.overReason("b1"), null);
+    spend({ bc }, "b1", 1);
+    assert.equal(
+      bc.overReason("b1"),
+      "this bot is over its budget (its $1.00 a week cap; $1.00 spent this week)",
+    );
+    assert.equal(
+      bc.heldText({ id: "b1", name: "Coder" }),
+      "Coder is over its budget (its $1.00 a week cap; $1.00 spent this week), so it hasn't started.",
+    );
+  });
+
+  it("getSpend adds periodUsd for day and week caps, and copies the buckets", () => {
+    let now = local(2026, 12, 9);
+    const bc = new BudgetController({
+      persistence: memPersistence(),
+      getPricing: () => OPUS,
+      clock: () => now,
+    });
+    bc.setBudget("bot", "d", { amount: 5, period: "day" });
+    bc.setBudget("bot", "w", { amount: 5, period: "week" });
+    bc.setBudget("bot", "m", 5);
+    bc.setBudget("bot", "idle", { amount: 5, period: "day" });
+    spend({ bc }, "d", 2);
+    spend({ bc }, "w", 2);
+    spend({ bc }, "m", 2);
+    now = local(2026, 12, 10);
+    spend({ bc }, "d", 1);
+    spend({ bc }, "w", 1);
+    const s = bc.getSpend();
+    assert.equal(s["bot:d"].usd, 3);
+    assert.equal(s["bot:d"].periodUsd, 1); // today
+    assert.equal(s["bot:w"].periodUsd, 3); // this week
+    assert.equal(s["bot:m"].periodUsd, undefined); // a month: usd is it
+    assert.equal(s["bot:idle"].periodUsd, 0);
+    s["bot:d"].usd = 999;
+    assert.equal(bc.getSpend()["bot:d"].usd, 3);
+  });
+
+  it("Keep running covers this month too (a dashboard's monthly limit)", () => {
+    let now = local(2026, 12, 10);
+    const bc = new BudgetController({
+      persistence: memPersistence(),
+      getPricing: () => OPUS,
+      clock: () => now,
+    });
+    bc.setBudget("bot", "b1", { amount: 1, period: "day" });
+    bc.setBudget("workspace", "w1", 1);
+    spend({ bc }, "b1", 1, "w1");
+    assert.equal(bc.isOverBudget("b1", "w1"), true);
+    bc.resumeOverBudget("b1");
+    assert.equal(bc.isOverBudget("b1", "w1"), false);
   });
 });

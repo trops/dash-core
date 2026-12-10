@@ -93,7 +93,9 @@ function budgetNotice({
     if (now > was && (!top || now > RANK[top.state])) top = s;
   }
   if (!top) return null;
-  const limit = `${whose(top.scope, dashboardNameOf)} ${money(top.budget)} monthly budget`;
+  // A bot's cap may be a day's or a week's (DASH-324).
+  const every = { day: "daily", week: "weekly" }[top.period] || "monthly";
+  const limit = `${whose(top.scope, dashboardNameOf)} ${money(top.budget)} ${every} budget`;
   return top.state === "exceeded"
     ? {
         kind: "budget-exceeded",

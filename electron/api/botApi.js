@@ -234,7 +234,9 @@ const botApi = {
 
   // --- Budgets (US-019) ---
   getBudgets: () => ipcRenderer.invoke(BOTS_GET_BUDGETS),
-  /** scope: "bot"|"workspace"|"global" */
+  /** scope: "bot"|"workspace"|"global"; the limit: dollars a month, or
+   *  { amount, period: "day"|"week"|"month" } (DASH-324), or null. Sent as
+   *  `monthlyUsd`, the name dash-electron's handler passes on. */
   setBudget: (scope, id, monthlyUsd) =>
     ipcRenderer.invoke(BOTS_SET_BUDGET, { scope, id, monthlyUsd }),
   getSpend: (month) => ipcRenderer.invoke(BOTS_GET_SPEND, { month }),

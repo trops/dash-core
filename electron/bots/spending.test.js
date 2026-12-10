@@ -93,6 +93,54 @@ describe("summarizeSpending", () => {
     assert.equal(s.overall.budget, null);
   });
 
+  it("caps a day or a week: the period's spend decides (DASH-324)", () => {
+    const s = summarizeSpending({
+      month: "2026-12",
+      spend: {
+        "bot:a": { usd: 9, periodUsd: 2 },
+        "bot:b": { usd: 9, periodUsd: 24 },
+        "bot:c": { usd: 9 },
+      },
+      budgets: {
+        "bot:a": { amount: 2, period: "day" },
+        "bot:b": { amount: 30, period: "week" },
+        "bot:c": 20, // saved before: a month
+      },
+      bots: [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+        { id: "c", name: "C" },
+      ],
+    });
+    const by = Object.fromEntries(s.bots.map((b) => [b.id, b]));
+    assert.deepEqual(
+      ["a", "b", "c"].map((id) => [
+        by[id].usd,
+        by[id].budget,
+        by[id].period,
+        by[id].periodUsd,
+        by[id].state,
+      ]),
+      [
+        [9, 2, "day", 2, "exceeded"],
+        [9, 30, "week", 24, "warn"],
+        [9, 20, "month", 9, "ok"],
+      ],
+    );
+  });
+
+  it("no cap: period and periodUsd say so", () => {
+    const s = summarizeSpending({
+      month: "2026-12",
+      spend: { "bot:a": { usd: 1 } },
+      bots: [{ id: "a", name: "A" }],
+    });
+    assert.deepEqual(
+      [s.bots[0].budget, s.bots[0].period, s.bots[0].periodUsd],
+      [null, null, 1],
+    );
+  });
+
   it("stateOf: ok under 80%, warn at 80%, exceeded at 100%, ok with no limit", () => {
     assert.equal(stateOf(1, 5), "ok");
     assert.equal(stateOf(4, 5), "warn");
