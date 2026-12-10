@@ -225,7 +225,7 @@ describe("botController — budgets stop runs (US-019)", () => {
   it("an over-budget bot doesn't start (it would still spend on the model)", () => {
     assert.match(
       ctrl,
-      /return this\._budgets\.isOverBudget\(botId, bot\.workspaceId\)\s*\? "this bot is over its budget"/,
+      /return this\._budgets\.overReason\(botId, bot\.workspaceId\);/,
     );
   });
   it("budgetStatus covers user bots; keeping one running refreshes lists", () => {

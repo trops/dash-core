@@ -7,6 +7,8 @@
  */
 "use strict";
 
+const { readBudget } = require("./budgetPeriod");
+
 const WARN_AT = 0.8;
 
 /** "ok" | "warn" | "exceeded" — like BudgetController, from dollars. */
@@ -18,19 +20,27 @@ function stateOf(usd, budget) {
   return "ok";
 }
 
-/** One bucket as a row: dollars, tokens, plan tokens, limit, state. */
+/**
+ * One bucket as a row: this month's dollars and tokens, plan tokens, and its
+ * limit — budget (dollars), period ("day"|"week"|"month", DASH-324),
+ * periodUsd (spent in that period) and state (against the limit).
+ */
 function rowOf(spend, budgets, key) {
   const b = (spend && spend[key]) || {};
-  const budget =
-    budgets && typeof budgets[key] === "number" ? budgets[key] : null;
+  const cap = readBudget(budgets && budgets[key]);
   const usd = b.usd || 0;
+  // A day or week cap: what was spent in it (BudgetController.getSpend).
+  const periodUsd =
+    cap && cap.period !== "month" ? Number(b.periodUsd) || 0 : usd;
   return {
     usd,
     tokens: (b.inputTokens || 0) + (b.outputTokens || 0) + (b.cacheTokens || 0),
     planTokens: b.planTokens || 0,
     planUsd: b.planUsd || 0,
-    budget,
-    state: stateOf(usd, budget),
+    budget: cap ? cap.amount : null,
+    period: cap ? cap.period : null,
+    periodUsd: cap ? periodUsd : usd,
+    state: stateOf(cap ? periodUsd : usd, cap ? cap.amount : null),
   };
 }
 
@@ -40,7 +50,10 @@ const hasActivity = (r) => r.usd > 0 || r.tokens > 0 || r.budget !== null;
  * @param {{ month: string, spend: object, budgets: object,
  *   bots: object[], workspaces: object[],
  *   isOver: (botId: string, workspaceId: any) => boolean }} args
- *   spend — this month's buckets (BudgetController.getSpend())
+ *   spend — this month's buckets (BudgetController.getSpend()); a bucket's
+ *     periodUsd is what a day or week cap spent in its period
+ *   budgets — scopeKey → limit as saved (a number a month, or
+ *     { amount, period })
  * @returns {{ month, overall, bots, dashboards, providers }}
  *   bots: every user bot; dashboards and providers: those with spending or
  *   a limit

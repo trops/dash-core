@@ -48,10 +48,11 @@ export function budgetStateLabel(row) {
   return null;
 }
 
-/** "of $5.00 a month" | "No limit" */
+/** "of $5.00 a month" | "of $5.00 a day" | "No limit" */
 export function limitLine(row) {
+  const every = { day: "a day", week: "a week" }[row && row.period];
   return row && typeof row.budget === "number"
-    ? `of ${money(row.budget)} a month`
+    ? `of ${money(row.budget)} ${every || "a month"}`
     : "No limit";
 }
 

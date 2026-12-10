@@ -23,12 +23,14 @@ const money = (n) => "$" + (Number(n) || 0).toFixed(2);
 export function budgetLimitText(budget) {
   const l = budget && budget.limit;
   if (!l) return "its budget";
+  // A cap may be a day's or a week's (DASH-324).
+  const every = { day: "daily", week: "weekly" }[l.period] || "monthly";
   if (String(l.scope).startsWith("workspace:")) {
-    return `the dashboard's ${money(l.budget)} monthly budget`;
+    return `the dashboard's ${money(l.budget)} ${every} budget`;
   }
   if (l.scope === "global")
-    return `the ${money(l.budget)} overall monthly budget`;
-  return `its ${money(l.budget)} monthly budget`;
+    return `the ${money(l.budget)} overall ${every} budget`;
+  return `its ${money(l.budget)} ${every} budget`;
 }
 
 /** "now" · "4m" · "3h" · "Tue" · "Sep 30" — a row's time, kept short. */

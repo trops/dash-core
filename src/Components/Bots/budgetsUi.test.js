@@ -95,6 +95,8 @@ describe("spendingText", () => {
     expect(budgetStateLabel({ state: "ok", over: true })).toBe("Over budget");
     expect(budgetStateLabel({ state: "ok" })).toBeNull();
     expect(limitLine({ budget: 5 })).toBe("of $5.00 a month");
+    expect(limitLine({ budget: 5, period: "day" })).toBe("of $5.00 a day");
+    expect(limitLine({ budget: 30, period: "week" })).toBe("of $30.00 a week");
     expect(limitLine({ budget: null })).toBe("No limit");
     expect(providerName("claude-code")).toBe("Claude Code");
     expect(providerName("anthropic")).toBe("Anthropic API");

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
  * kept current: after runs, budget alerts and bot changes. Setting a limit
  * or keeping an over-budget bot running reloads it.
  *
- * @returns {{ summary: object|null, setBudget: (scope, id, usd|null) =>
+ * @returns {{ summary: object|null, setBudget: (scope, id,
+ *   usd|{ amount, period }|null) =>
  *   Promise, keepRunning: (botId) => Promise, reload: () => Promise }}
  *   summary — { month, overall, bots, dashboards, providers } (null while
  *   loading or where bots aren't available)
@@ -54,7 +55,15 @@ export function useSpending() {
     async (scope, id, usd) => {
       const b = api();
       if (!b || !b.setBudget) return;
-      await b.setBudget(scope, id, usd === null ? null : Number(usd));
+      // A cap { amount, period } (DASH-324) goes as it is; a number is a
+      // month's limit, as before.
+      const cap =
+        usd === null || usd === undefined
+          ? null
+          : typeof usd === "object"
+            ? { amount: Number(usd.amount), period: usd.period }
+            : Number(usd);
+      await b.setBudget(scope, id, cap);
       await reload();
     },
     [reload],

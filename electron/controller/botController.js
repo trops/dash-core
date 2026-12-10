@@ -747,6 +747,7 @@ const botController = {
       // Limit changes and "Keep running this month" (US-019 AC6); per-run
       // usage isn't logged — it's in Spending.
       audit: (entry) => this._logBudgetAudit(entry),
+      onNewDay: () => this._drainQueued(), // ends day/week caps (DASH-324)
       // Settings › AI: the monthly limit a bot without its own gets.
       defaultBudget: (botId) =>
         defaultMonthlyLimitFor(
@@ -973,9 +974,7 @@ const botController = {
         if (this._pause.isPaused(botId) && !testRun)
           return "this bot is paused";
         const bot = this._store.get(botId) || {};
-        return this._budgets.isOverBudget(botId, bot.workspaceId)
-          ? "this bot is over its budget"
-          : null;
+        return this._budgets.overReason(botId, bot.workspaceId);
       },
       // The run's options too: a planning hand-off (adviseOnly) gets no
       // build tools.
@@ -1745,7 +1744,7 @@ const botController = {
           why,
           summary: paused
             ? `${bot.name} is paused, so it hasn't started. Turn it on and it starts.`
-            : `${bot.name} is over its budget, so it hasn't started.`,
+            : this._budgets.heldText(bot),
           waiting: paused ? "paused" : "budget",
         });
       }
@@ -6435,7 +6434,7 @@ const botController = {
     if (entry.type === "budget-set") {
       const [scope, ...rest] = String(entry.scope || "").split(":");
       const id = rest.join(":") || null;
-      const out = { type: "budget-set", scope, monthlyUsd: entry.monthlyUsd };
+      const out = { ...entry, scope }; // monthlyUsd, and period (DASH-324)
       if (scope === "bot") out.botId = id;
       if (scope === "workspace") {
         out.workspaceId = id;
@@ -6456,6 +6455,7 @@ const botController = {
         botId: entry.botId,
         month: entry.month,
         budgetUsd: (st && st.limit && st.limit.budget) || null,
+        budgetPeriod: (st && st.limit && st.limit.period) || null,
         // Whose limit it went over: "bot", "workspace" or "global".
         budgetScope:
           (st && st.limit && String(st.limit.scope).split(":")[0]) || null,
@@ -6474,8 +6474,8 @@ const botController = {
     return this._budgets.getBudgets();
   },
 
-  setBudget(scope, id, monthlyUsd) {
-    const v = this._budgets.setBudget(scope, id, monthlyUsd);
+  setBudget(scope, id, cap) {
+    const v = this._budgets.setBudget(scope, id, cap); // { amount, period }
     // "Over budget" / "80% of budget" may have changed.
     this._broadcast(BOT_LIST_CHANGED, {});
     // A raised limit frees bots — what waited for them runs (US-011 AC8).
