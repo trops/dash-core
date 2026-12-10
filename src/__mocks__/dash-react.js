@@ -237,13 +237,14 @@ function FilterMenu({ label, options = [], selected = [], onChange }) {
   );
 }
 
-function SearchInput({ value, onChange, placeholder }) {
+function SearchInput({ value, onChange, placeholder, onKeyDown }) {
   return React.createElement("input", {
     type: "search",
     value: value || "",
     placeholder,
     "aria-label": placeholder,
     onChange: (e) => onChange && onChange(e.target.value),
+    onKeyDown,
   });
 }
 
@@ -941,6 +942,7 @@ SettingsModal.Title = function SettingsModalTitle({
   onClose,
   closable,
   closeLabel = "Close",
+  children,
 }) {
   return React.createElement(
     "header",
@@ -948,6 +950,7 @@ SettingsModal.Title = function SettingsModalTitle({
     avatar,
     title ? React.createElement("h2", null, title) : null,
     status ? React.createElement("div", null, status) : null,
+    children,
     actions,
     onClose && closable !== false
       ? React.createElement("button", {
@@ -961,10 +964,14 @@ SettingsModal.Title = function SettingsModalTitle({
 SettingsModal.Body = passThrough("main");
 SettingsModal.Header = passThrough("div");
 SettingsModal.Sidebar = passThrough("nav");
-SettingsModal.Footer = function SettingsModalFooter({ note, children }) {
+SettingsModal.Footer = function SettingsModalFooter({
+  note,
+  children,
+  className,
+}) {
   return React.createElement(
     "footer",
-    null,
+    { className },
     note ? React.createElement("div", null, note) : null,
     children,
   );

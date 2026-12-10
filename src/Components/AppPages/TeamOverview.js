@@ -362,9 +362,8 @@ export const TeamOverview = ({
       </div>
       {hasSetup ? (
         // One Save / Discard for the whole page (the mockup's footer): in
-        // Settings, the window's footer beside Done (DASH-298).
+        // Settings, the window's footer (DASH-298).
         <SettingsSaveBar
-          note="Click a team for its settings. Click a bot to open its own settings window."
           dirty={dirty}
           saving={saving}
           onSave={saveAll}

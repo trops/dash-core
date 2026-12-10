@@ -4,15 +4,23 @@
  * Settings holds the Manage pages (DASH-292): the left nav is the
  * dashboards list, so Bots, Jobs, Providers, Skills, Widgets, Issues and
  * Themes (and Dashboards, for its folders) are reached from Settings' menu,
- * with their counts, beside the app's own settings.
+ * with their counts, beside the app's own settings — in the Library
+ * board's groups (DASH-317), with ← Back and Search on top.
  */
 import React from "react";
-import { render, fireEvent, screen, within } from "@testing-library/react";
+import {
+  render,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 // The app's own sections aren't what's tested here (and pull in the app).
-jest.mock("./sections/GeneralSection", () => ({ GeneralSection: () => null }));
-jest.mock("./sections/AccountSection", () => ({ AccountSection: () => null }));
+jest.mock("./sections/AccountAppSection", () => ({
+  AccountAppSection: () => null,
+}));
 jest.mock("./sections/NotificationsSection", () => ({
   NotificationsSection: () => null,
 }));
@@ -48,34 +56,68 @@ function open(props = {}) {
 describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
   it("every Manage page is in the menu and opens in the window", () => {
     open();
-    const manage = screen.getByRole("group", { name: "Manage" });
-    const labels = [
-      "Dashboards",
-      "Bots",
-      "Providers",
-      "Skills",
-      "Widgets",
-      "Jobs",
-      "Issues",
-      "Themes",
-    ];
-    for (const label of labels) {
-      fireEvent.click(within(manage).getByRole("button", { name: label }));
-      expect(
-        within(manage).getByRole("button", { name: label }),
-      ).toHaveAttribute("aria-current", "page");
-      expect(screen.getByTestId("page")).toHaveTextContent(
-        `page:${label.toLowerCase()}`,
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    const pages = {
+      "Providers & tools": "providers",
+      Skills: "skills",
+      "Bots & teams": "bots",
+      Widgets: "widgets",
+      Themes: "themes",
+      Dashboards: "dashboards",
+      Jobs: "jobs",
+      Issues: "issues",
+    };
+    for (const [label, key] of Object.entries(pages)) {
+      fireEvent.click(within(nav).getByRole("button", { name: label }));
+      expect(within(nav).getByRole("button", { name: label })).toHaveAttribute(
+        "aria-current",
+        "page",
       );
+      expect(screen.getByTestId("page")).toHaveTextContent(`page:${key}`);
     }
   });
 
-  it("the app's settings are their own group", () => {
+  it("the board's groups, then More (DASH-317)", () => {
     open();
-    const app = screen.getByRole("group", { name: "App" });
-    for (const label of ["General", "Account", "Privacy & Security"]) {
-      expect(within(app).getByRole("button", { name: label })).toBeTruthy();
+    const groups = {
+      "What bots can use": ["Providers & tools", "AI models", "Skills"],
+      "What you build": ["Bots & teams", "Widgets", "Themes"],
+      "How Dash behaves": [
+        "Permissions & approvals",
+        "Notifications",
+        "Account & app",
+      ],
+      More: ["Dashboards", "Jobs", "Issues", "Profiles"],
+    };
+    for (const [group, labels] of Object.entries(groups)) {
+      const g = screen.getByRole("group", { name: group });
+      for (const label of labels) {
+        expect(within(g).getByRole("button", { name: label })).toBeTruthy();
+      }
     }
+  });
+
+  it("← Back to the dashboard closes Settings", () => {
+    const setIsOpen = jest.fn();
+    open({ setIsOpen, backTo: "Code Factory" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "\u2190 Back to Code Factory" }),
+    );
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("Search narrows the menu; Enter opens the first match", () => {
+    open();
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    fireEvent.change(search, { target: { value: "theme" } });
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Themes"]);
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(screen.getByTestId("page")).toHaveTextContent("page:themes");
   });
 
   it("opens on the page asked for, and moves when asked again while open", () => {
@@ -98,7 +140,9 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
 
   it("shows each page's count", () => {
     open({ pageAttention: { bots: 2, issues: 0 } });
-    expect(screen.getByRole("button", { name: /Bots/ })).toHaveTextContent("2");
+    expect(
+      screen.getByRole("button", { name: /Bots & teams/ }),
+    ).toHaveTextContent("2");
     expect(screen.getByRole("button", { name: "Issues" })).toHaveTextContent(
       /^Issues$/,
     );
@@ -106,7 +150,10 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
 
   it("without a page host it shows the app's settings only", () => {
     open({ renderPage: null, initialSection: "bots" });
-    expect(screen.queryByRole("group", { name: "Manage" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "What you build" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Account & app" }),
+    ).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("page")).toBeNull();
   });
 });
@@ -120,17 +167,17 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
   };
   const dirtyPage = (dirty) => () => <DirtyPage dirty={dirty} />;
 
-  it("Done with unsaved changes asks first; Cancel keeps Settings open, Discard closes it", () => {
+  it("← Back with unsaved changes asks first; Cancel keeps Settings open, Discard closes it", () => {
     const setIsOpen = jest.fn();
     open({ setIsOpen, renderPage: dirtyPage(true) });
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
     const ask = screen.getByTestId("confirmation-modal");
     expect(ask).toHaveTextContent("Discard unsaved changes?");
     expect(setIsOpen).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByText("Cancel"));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(setIsOpen).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
     );
@@ -139,7 +186,7 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
 
   it("another section with unsaved changes asks first", () => {
     open({ renderPage: dirtyPage(true) });
-    fireEvent.click(screen.getByRole("button", { name: "General" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account & app" }));
     expect(screen.getByTestId("confirmation-modal")).toBeInTheDocument();
     expect(screen.getByTestId("page")).toBeInTheDocument();
     fireEvent.click(
@@ -148,10 +195,10 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
     expect(screen.queryByTestId("page")).toBeNull();
   });
 
-  it("nothing unsaved: Done closes at once", () => {
+  it("nothing unsaved: ← Back closes at once", () => {
     const setIsOpen = jest.fn();
     open({ setIsOpen, renderPage: dirtyPage(false) });
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });
@@ -159,7 +206,7 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
 
 describe("AppSettingsModal — one footer (DASH-298)", () => {
   const { SettingsSaveBar } = require("./SettingsSaveBar");
-  it("a page's Save / Discard and note go in the window's footer, beside Done", () => {
+  it("a page's Save / Discard and note go in the window's footer", async () => {
     const onSave = jest.fn();
     open({
       renderPage: () => (
@@ -174,8 +221,11 @@ describe("AppSettingsModal — one footer (DASH-298)", () => {
       ),
     });
     const footer = screen
-      .getByRole("button", { name: "Done" })
+      .getByTestId("settings-footer-actions")
       .closest("footer");
+    // Shown once the page has put its bar in it (the board has no footer).
+    await waitFor(() => expect(footer).not.toHaveClass("hidden"));
+    expect(within(footer).queryByRole("button", { name: "Done" })).toBeNull();
     // Nothing of the bar is left in the page itself.
     expect(within(screen.getByTestId("page")).queryByRole("button")).toBeNull();
     expect(
@@ -187,6 +237,13 @@ describe("AppSettingsModal — one footer (DASH-298)", () => {
     expect(onSave).toHaveBeenCalled();
     // One footer: no second bar.
     expect(document.querySelectorAll("footer")).toHaveLength(1);
+  });
+
+  it("no bar: the footer is hidden", () => {
+    open();
+    expect(
+      screen.getByTestId("settings-footer-actions").closest("footer"),
+    ).toHaveClass("hidden");
   });
 
   it("outside Settings the bar is its own footer", () => {

@@ -3,7 +3,8 @@
  *
  * The App pages in the Settings window (DASH-305): each draws its own
  * title (no second header), a page's Save / Discard sits in the window's
- * footer beside Done, and leaving with unsaved changes asks first.
+ * footer, and leaving with unsaved changes asks first. General is part of
+ * Account & app (the Library board, DASH-317).
  */
 import React from "react";
 import {
@@ -60,9 +61,15 @@ function open(setIsOpen = jest.fn()) {
   return setIsOpen;
 }
 
-test("General draws its own title, once", () => {
+test("Account & app: one title, with Account, General and MCP Server in it", () => {
   open();
-  expect(screen.getAllByRole("heading", { name: "General" })).toHaveLength(1);
+  expect(
+    screen.getAllByRole("heading", { name: "Account & app" }),
+  ).toHaveLength(1);
+  expect(screen.getByRole("group", { name: "General" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { level: 2, name: "General" }),
+  ).toBeInTheDocument();
 });
 
 test("General's Save / Discard are in the window's footer", async () => {
@@ -82,7 +89,7 @@ test("leaving General with unsaved changes asks first", async () => {
   const setIsOpen = open();
   const sw = await screen.findByRole("switch", { name: "Start Dash at login" });
   fireEvent.click(sw);
-  fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
   expect(await screen.findByTestId("confirmation-modal")).toHaveTextContent(
     "Discard unsaved changes?",
   );
@@ -91,8 +98,6 @@ test("leaving General with unsaved changes asks first", async () => {
       name: "Discard",
     }),
   );
-  expect(
-    await screen.findByRole("heading", { name: "Account" }),
-  ).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "General" })).toBeNull();
   expect(setIsOpen).not.toHaveBeenCalledWith(false);
 });

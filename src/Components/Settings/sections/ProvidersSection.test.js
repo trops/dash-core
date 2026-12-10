@@ -1,8 +1,9 @@
 /**
- * ProvidersSection — the Providers Manage page (app-navigation PRD
- * NAV-007): a page-style filter bar over a list grouped by class with each
- * provider's status, a detail with status and Used by, and deep links that
- * select a provider or start the create flow. The create / edit forms are
+ * ProvidersSection — Settings › Providers & tools (the Library board,
+ * DASH-317; before it app-navigation NAV-007): a row per provider with its
+ * status chip and Finish setup, a detail opened in place (status, Used by)
+ * with "← Providers & tools" back, and deep links that select a provider or
+ * start the create flow. The create / edit forms are
  * mocked — their behaviour is unchanged and tested on their own.
  */
 import React from "react";
@@ -146,16 +147,23 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
 
 const list = () => screen.getByRole("list", { name: "Providers" });
 const detail = () => screen.getByTestId("provider-detail");
-const names = () =>
+const nameButtons = () =>
   within(list())
     .getAllByRole("button")
-    .map((b) => b.querySelector("[data-name]").textContent);
+    .filter((b) => b.querySelector("[data-name]"));
+const names = () =>
+  nameButtons().map((b) => b.querySelector("[data-name]").textContent);
 // A row: its button (the name) and its short status beside it.
 const rowButton = (name) =>
-  within(list())
-    .getAllByRole("button")
-    .find((b) => b.querySelector("[data-name]").textContent === name);
+  nameButtons().find(
+    (b) => b.querySelector("[data-name]").textContent === name,
+  );
 const row = (name) => rowButton(name).parentElement;
+// Back from an open provider to the page's rows.
+const back = () =>
+  fireEvent.click(
+    screen.getByRole("button", { name: "\u2190 Providers & tools" }),
+  );
 // The header's icon buttons (Edit connection, Delete provider).
 const fromMenu = (label) =>
   fireEvent.click(within(detail()).getByRole("button", { name: label }));
@@ -165,49 +173,49 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-describe("ProvidersSection list (NAV-007 AC1)", () => {
-  it("groups providers by class with each one's status", async () => {
+describe("ProvidersSection rows (the Library board, DASH-317)", () => {
+  it("a row per provider, in its kind's order, with its status as a chip", async () => {
     setup();
-    const headings = within(list())
-      .getAllByTestId("provider-group")
-      .map((h) => h.textContent);
-    expect(headings).toEqual(["Tools (MCP)", "API keys", "Live data"]);
+    expect(
+      screen.getByRole("heading", { name: "Providers & tools" }),
+    ).toBeInTheDocument();
     expect(names()).toEqual(["GitHub", "Slack", "Algolia", "Echo"]);
     await waitFor(() =>
       expect(within(row("Slack")).getByText("Connected")).toBeInTheDocument(),
     );
-    // Short, in the list (the mockup): what's missing is its key.
+    // Short (the board): what's missing is its key.
     expect(within(row("GitHub")).getByText("Needs key")).toBeInTheDocument();
     expect(within(row("Algolia")).getByText("Saved")).toBeInTheDocument();
+    // No search, filter or group headings: the board's flat rows.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByTestId("provider-group")).toBeNull();
+    // Nothing is open until one is picked.
+    expect(screen.queryByTestId("provider-detail")).toBeNull();
   });
 
-  it("filters by Needs setup, Connected and search (DASH-298)", async () => {
+  it("Finish setup shows on a row that needs setup, and opens it", () => {
     setup();
-    await waitFor(() =>
-      expect(within(row("Slack")).getByText("Connected")).toBeInTheDocument(),
+    expect(
+      within(row("Algolia")).queryByRole("button", { name: /Finish/ }),
+    ).toBeNull();
+    fireEvent.click(
+      within(row("GitHub")).getByRole("button", {
+        name: "Finish setting up GitHub",
+      }),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Needs setup" }));
-    expect(names()).toEqual(["GitHub"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Connected" }));
-    expect(names()).toEqual(["Slack", "Algolia", "Echo"]);
-    fireEvent.click(screen.getByRole("radio", { name: "All" }));
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "algo" },
-    });
-    expect(names()).toEqual(["Algolia"]);
-  });
-
-  it("each kind's label shows how many it has; they aren't buttons", () => {
-    setup();
-    const groups = within(list()).getAllByTestId("provider-group-items");
-    expect(groups[0]).toHaveTextContent("Tools (MCP)2");
-    expect(within(groups[0]).getAllByRole("button")).toHaveLength(2);
+    const finish = within(detail()).getByTestId("provider-finish-setup");
+    expect(within(finish).getByLabelText("Token")).toBeInTheDocument();
+    back();
+    expect(screen.queryByTestId("provider-detail")).toBeNull();
+    expect(names()).toContain("GitHub");
   });
 });
 
 describe("ProvidersSection detail (NAV-007)", () => {
-  it("selects the first provider and shows its status and what's missing", () => {
+  it("opens a provider and shows its status and what's missing", () => {
     setup();
+    fireEvent.click(rowButton("GitHub"));
     expect(within(detail()).getByText("GitHub")).toBeInTheDocument();
     expect(within(detail()).getByText("Needs setup")).toBeInTheDocument();
     // DASH-298: what's missing, asked for in Finish setting it up.
@@ -436,6 +444,7 @@ describe("ProvidersSection detail (NAV-007)", () => {
     await waitFor(() =>
       expect(within(detail()).getByText("Digest")).toBeInTheDocument(),
     );
+    back();
     fireEvent.click(rowButton("GitHub"));
     editConnection();
     fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
@@ -524,7 +533,7 @@ describe("ProvidersSection deep links (NAV-007 AC2)", () => {
 });
 
 describe("ProvidersSection empty state (design audit)", () => {
-  it("with no providers at all: one empty state with New provider, no search or filters", () => {
+  it("with no providers at all: one empty state with New provider", () => {
     setup({ appProviders: {} });
     const empty = screen.getByTestId("providers-empty");
     expect(empty).toHaveTextContent("No providers yet");
@@ -534,20 +543,8 @@ describe("ProvidersSection empty state (design audit)", () => {
     fireEvent.click(
       within(empty).getByRole("button", { name: "New provider" }),
     );
-    // The class chooser opens in the detail pane.
+    // The class chooser opens in place.
     expect(screen.getByTestId("provider-detail")).toBeInTheDocument();
-    expect(screen.getByRole("searchbox")).toBeInTheDocument();
-  });
-
-  it("filtered to nothing: keeps the filters and says no matches", () => {
-    setup();
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "zzz" },
-    });
-    expect(
-      within(list()).getByText("No providers match these filters."),
-    ).toBeTruthy();
-    expect(screen.queryByTestId("providers-empty")).toBeNull();
   });
 });
 
@@ -629,9 +626,7 @@ describe("ProvidersSection — Claude connectors", () => {
     window.mainApi.bots.listClaudeConnectors = jest
       .fn()
       .mockResolvedValue({ state: "ready", connectors: [CALENDAR] });
-    expect(
-      screen.getAllByTestId("provider-group").map((g) => g.textContent),
-    ).toContain("Claude connectors");
+    expect(names()).toContain("Google Calendar");
     fireEvent.click(rowButton("Google Calendar"));
     // DASH-298: the same flat detail, as a Claude connector.
     expect(
@@ -771,15 +766,16 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
     });
     // Closing Settings, or another section, asks too.
     expect(setDirty).toHaveBeenLastCalledWith(true);
-    fireEvent.click(rowButton("Echo"));
+    back();
     const ask = screen.getByTestId("confirmation-modal");
     expect(ask).toHaveTextContent("Discard unsaved changes?");
     fireEvent.click(within(ask).getByText("Cancel"));
     expect(within(detail()).getByLabelText("API Key")).toHaveValue("changed");
-    fireEvent.click(rowButton("Echo"));
+    back();
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
     );
+    fireEvent.click(rowButton("Echo"));
     expect(within(detail()).getByText("Echo")).toBeInTheDocument();
     expect(setDirty).toHaveBeenLastCalledWith(false);
     expect(dashApi.saveProvider).not.toHaveBeenCalled();
@@ -825,26 +821,5 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
       initialProviderType: "algolia",
     });
     expect(screen.getByLabelText("Provider type")).toHaveValue("algolia");
-  });
-});
-
-describe("ProvidersSection — edits survive search and the filter (DASH-298 review)", () => {
-  it("a dirty draft stays when Search or the filter would show another provider", () => {
-    setup();
-    // GitHub is shown first without being picked.
-    const finish = within(detail()).getByTestId("provider-finish-setup");
-    fireEvent.change(within(finish).getByLabelText("Token"), {
-      target: { value: "typed" },
-    });
-    fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "algo" },
-    });
-    expect(within(detail()).getByText("GitHub")).toBeInTheDocument();
-    expect(within(detail()).getByLabelText("Token")).toHaveValue("typed");
-    fireEvent.click(screen.getByRole("radio", { name: "Connected" }));
-    expect(within(detail()).getByLabelText("Token")).toHaveValue("typed");
-    expect(screen.getByTestId("provider-changes")).toHaveTextContent(
-      "Unsaved changes",
-    );
   });
 });

@@ -70,8 +70,12 @@ export const AppPage = ({
   issueLink = null,
   // Jobs deep link { jobId, nonce } (a lead's strip, DASH-31).
   jobLink = null,
-  // The dashboard in front: Jobs' This dashboard (DASH-302).
+  // The dashboard in front: Jobs' This dashboard (DASH-302), Widgets'
+  // "Add to <dashboard>" (DASH-317).
   currentWorkspaceId = null,
+  currentWorkspaceName = null,
+  // Widgets: add a widget (its key) to the dashboard in front.
+  onAddWidget = null,
   // Bots deep link { workspaceId, setup, nonce } (a team's setup, DASH-118).
   botsLink = null,
   workspaces = [],
@@ -154,6 +158,18 @@ export const AppPage = ({
         // A team's Open dashboard (lead-workspace release 5).
         onOpenWorkspace={onOpenWorkspace}
         onNewBot={startCreate}
+        // "+ New team" (the Library board): a team is a dashboard's bots,
+        // so it starts a new dashboard (its lead comes with it).
+        onNewTeam={() =>
+          window.dispatchEvent(
+            new CustomEvent("dash:open-workspace", {
+              detail: {
+                key: "role:dashlead",
+                making: { kind: "dashboard", from: "bots" },
+              },
+            }),
+          )
+        }
         {...createProps}
       />
     );
@@ -194,6 +210,9 @@ export const AppPage = ({
         onOpenPrivacySettings={onOpenPrivacySettings}
         // A needed provider's Open: Settings › Providers on it.
         onOpenAppSettings={onOpenAppSettings}
+        currentWorkspaceId={currentWorkspaceId}
+        currentWorkspaceName={currentWorkspaceName}
+        onAddWidget={onAddWidget}
         {...createProps}
       />
     );

@@ -34,6 +34,24 @@ export const AppSettingsPage = ({
   children,
 }) => {
   const { strong } = useConfigTokens();
+  const embedded = useContext(EmbeddedPage);
+  const outerDrafts = useContext(DraftParts);
+  // Part of a page that holds several (Account & app, DASH-317): its
+  // sections go straight into that page, under its one title and its one
+  // Save / Discard.
+  if (embedded) {
+    return (
+      <div
+        role="group"
+        aria-label={title}
+        data-testid={testId}
+        className="flex flex-col min-w-0 pb-2"
+      >
+        <h2 className="text-base font-semibold pt-2 pb-1">{title}</h2>
+        {children}
+      </div>
+    );
+  }
   const body = (
     <section
       aria-label={title}
@@ -44,8 +62,14 @@ export const AppSettingsPage = ({
       {children}
     </section>
   );
-  return drafts ? <PageDrafts>{body}</PageDrafts> : body;
+  return drafts && !outerDrafts ? <PageDrafts>{body}</PageDrafts> : body;
 };
+
+/**
+ * Inside it, an AppSettingsPage draws only its sections: a page made of
+ * several (Account & app) gives the title and the Save / Discard.
+ */
+export const EmbeddedPage = createContext(false);
 
 /** A flat section: a thin line above, its heading, then its rows. */
 export const SettingsSection = DetailSection;

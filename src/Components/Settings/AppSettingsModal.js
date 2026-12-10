@@ -1,55 +1,21 @@
 import React, { useState, useMemo } from "react";
 import {
-  Button,
+  Button3,
   ConfirmationModal,
+  SearchInput,
   SettingsModal,
   Sidebar,
   StatusBadge,
-  SubHeading,
 } from "@trops/dash-react";
-import { APP_PAGES } from "../Navigation/appPages";
-import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { GeneralSection } from "./sections/GeneralSection";
-import { AccountSection } from "./sections/AccountSection";
+import { AccountAppSection } from "./sections/AccountAppSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
-import { McpServerSection } from "./sections/McpServerSection";
 import { AiAssistantSection } from "./sections/AiAssistantSection";
 import { PrivacySecuritySection } from "./sections/PrivacySecuritySection";
 import { ProfilesSection } from "./sections/ProfilesSection";
 import { SettingsLeaveGuard } from "./settingsLeaveGuard";
 import { SettingsFooterSlot } from "./SettingsSaveBar";
+import { GROUPS, keyOf, searchSettings } from "./settingsMenu";
 
-// The app's settings. The Manage pages (Dashboards, Bots, Providers,
-// Skills, Widgets, Jobs, Issues, Themes) are here too since the left nav
-// became the dashboards list (DASH-292); DashboardStage draws them
-// (`renderPage`) and `openAppSettings` sends the old section keys
-// (folders, …) to their page.
-const SECTIONS = [
-  { key: "general", label: "General", icon: "cog" },
-  { key: "account", label: "Account", icon: "circle-user" },
-  // Separate setups on this computer (dash-profiles PRD).
-  { key: "profiles", label: "Profiles", icon: "user" },
-  { key: "notifications", label: "Notifications", icon: "bell" },
-  { key: "mcp-server", label: "MCP Server", icon: "server" },
-  // The key stays "ai-assistant" (links open it by key); the panel it was
-  // named for is gone (create-entry 5e-2c) — Create and the Widget Builder
-  // use this AI.
-  { key: "ai-assistant", label: "AI", icon: "wand-magic-sparkles" },
-  {
-    key: "privacy-security",
-    label: "Privacy & Security",
-    icon: "shield-halved",
-  },
-];
-
-// The Settings menu: the Manage pages, then the app's settings.
-const GROUPS = [
-  {
-    label: "Manage",
-    items: APP_PAGES.map((p) => ({ key: p.key, label: p.label, page: true })),
-  },
-  { label: "App", items: SECTIONS },
-];
 const ALL = GROUPS.flatMap((g) => g.items);
 
 /**
@@ -66,8 +32,11 @@ export function dialogOverPage(
 }
 
 /**
- * AppSettingsModal — Settings (a dash-react SettingsModal): a menu of the
- * Manage pages and the app's settings, the one picked beside it.
+ * AppSettingsModal — Settings (a dash-react SettingsModal), as the approved
+ * Library board draws it (DASH-317): a top bar with "← Back to <dashboard>",
+ * "Settings" and Search, the grouped menu, and the page picked beside it.
+ * A page's Save / Discard (and its note) show in a footer only while it
+ * has them.
  *
  * @param {string} initialSection  a section or Manage page key
  * @param {number} openSeq  a new value moves an open Settings to
@@ -75,14 +44,16 @@ export function dialogOverPage(
  * @param {(key) => node} renderPage  draws a Manage page (AppPage)
  * @param {object} pageAttention  { bots: 2, issues: 1, … } — counts in
  *   the menu
+ * @param {string} backTo  the dashboard Settings goes back to (its name)
  */
 export const AppSettingsModal = ({
   isOpen,
   setIsOpen,
-  initialSection = "general",
+  initialSection = "account",
   openSeq = 0,
   renderPage = null,
   pageAttention = {},
+  backTo = null,
   workspaces = [],
   authStatus = "loading",
   authProfile = null,
@@ -92,20 +63,23 @@ export const AppSettingsModal = ({
   // Refresh the sidebar and lists after the active profile changes.
   onReloadProfileContents = null,
 }) => {
-  const [activeSection, setActiveSection] = useState(initialSection);
+  const [activeSection, setActiveSection] = useState(keyOf(initialSection));
+  const [query, setQuery] = useState("");
   // A page's unsaved changes (DASH-297): closing Settings or another
   // section asks first. `leaveTo`: "close" | a section key, while asking.
   const [pageDirty, setPageDirty] = useState(false);
   const [leaveTo, setLeaveTo] = useState(null);
   const guard = useMemo(() => ({ setDirty: setPageDirty }), []);
   // The footer's two slots (DASH-298): a page's note, and its Save /
-  // Discard beside Done — one footer for the window, not two bars.
+  // Discard. The footer shows only while a page has put something in them
+  // (the board has no footer).
   const [noteSlot, setNoteSlot] = useState(null);
   const [actionsSlot, setActionsSlot] = useState(null);
   const footerSlot = useMemo(
     () => ({ note: noteSlot, actions: actionsSlot }),
     [noteSlot, actionsSlot],
   );
+  const footerUsed = useSlotsUsed(noteSlot, actionsSlot);
   const leave = (to) => {
     setLeaveTo(null);
     setPageDirty(false);
@@ -117,19 +91,28 @@ export const AppSettingsModal = ({
     if (pageDirty) setLeaveTo(to);
     else leave(to);
   };
-  const { hairline } = useConfigTokens();
 
   // Sync initialSection when modal opens with a different section, or is
   // asked again (openSeq) while open.
   React.useEffect(() => {
     if (isOpen) {
-      setActiveSection(initialSection);
+      setActiveSection(keyOf(initialSection));
+      setQuery("");
     }
   }, [isOpen, initialSection, openSeq]);
 
+  const usable = (it) => !it.page || renderPage;
+  const groups = searchSettings(
+    GROUPS.map((g) => ({ ...g, items: g.items.filter(usable) })).filter(
+      (g) => g.items.length,
+    ),
+    query,
+  );
   const activeDef =
-    ALL.find((s) => s.key === activeSection && (!s.page || renderPage)) ||
-    SECTIONS[0];
+    ALL.find((s) => s.key === activeSection && usable(s)) ||
+    ALL.find((s) => s.key === "account");
+  // Enter in Search opens the first match.
+  const firstMatch = groups.length ? groups[0].items[0] : null;
 
   return (
     <SettingsModal
@@ -142,52 +125,76 @@ export const AppSettingsModal = ({
         else if (!dialogOverPage()) requestLeave("close");
       }}
     >
-      <SettingsModal.Title>
-        <SubHeading title="Settings" padding={false} />
+      {/* The board's top bar: back to the dashboard, the title in the
+          middle, Search. */}
+      <SettingsModal.Title padding="px-5 py-3.5">
+        <div className="flex flex-row flex-wrap items-center justify-between gap-3 w-full min-w-0">
+          <Button3
+            title={backTo ? `← Back to ${backTo}` : "← Back"}
+            onClick={() => requestLeave("close")}
+          />
+          <h2 className="font-semibold" style={{ fontSize: 17 }}>
+            Settings
+          </h2>
+          <div style={{ width: 280 }}>
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Search"
+              ariaLabel="Search settings"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && firstMatch) {
+                  requestLeave(firstMatch.key);
+                }
+              }}
+            />
+          </div>
+        </div>
       </SettingsModal.Title>
 
-      {/* The menu: a Sidebar with a group per kind (the Bot settings
-          story's frame); the open item gets the accent tint. */}
+      {/* The menu: a Sidebar with the board's groups; the open item gets
+          the accent tint. */}
       <Sidebar width="w-56">
         <Sidebar.Content className="px-3">
           <nav aria-label="Settings sections" className="flex flex-col">
-            {GROUPS.map((g) => {
-              const items = g.items.filter((it) => !it.page || renderPage);
-              if (!items.length) return null;
-              return (
-                <Sidebar.Group key={g.label} label={g.label}>
-                  {items.map((it) => {
-                    const n = it.page ? pageAttention[it.key] || 0 : 0;
-                    return (
-                      <Sidebar.Item
-                        key={it.key}
-                        active={activeDef.key === it.key}
-                        onClick={() => requestLeave(it.key)}
-                        badge={
-                          n > 0 ? (
-                            <StatusBadge
-                              dot={false}
-                              size="xs"
-                              state={
-                                it.key === "issues"
-                                  ? "error"
-                                  : it.key === "jobs"
-                                    ? "info"
-                                    : "warning"
-                              }
-                            >
-                              {String(n)}
-                            </StatusBadge>
-                          ) : null
-                        }
-                      >
-                        {it.label}
-                      </Sidebar.Item>
-                    );
-                  })}
-                </Sidebar.Group>
-              );
-            })}
+            {groups.map((g) => (
+              <Sidebar.Group key={g.label} label={g.label}>
+                {g.items.map((it) => {
+                  const n = it.page ? pageAttention[it.key] || 0 : 0;
+                  return (
+                    <Sidebar.Item
+                      key={it.key}
+                      active={activeDef.key === it.key}
+                      onClick={() => requestLeave(it.key)}
+                      badge={
+                        n > 0 ? (
+                          <StatusBadge
+                            dot={false}
+                            size="xs"
+                            state={
+                              it.key === "issues"
+                                ? "error"
+                                : it.key === "jobs"
+                                  ? "info"
+                                  : "warning"
+                            }
+                          >
+                            {String(n)}
+                          </StatusBadge>
+                        ) : null
+                      }
+                    >
+                      {it.label}
+                    </Sidebar.Item>
+                  );
+                })}
+              </Sidebar.Group>
+            ))}
+            {!groups.length ? (
+              <span className="px-2.5 pt-3 text-sm opacity-60">
+                Nothing matches.
+              </span>
+            ) : null}
           </nav>
         </Sidebar.Content>
       </Sidebar>
@@ -204,7 +211,8 @@ export const AppSettingsModal = ({
           <SettingsFooterSlot.Provider value={footerSlot}>
             {activeDef.page ? renderPage(activeDef.key) : null}
             {activeDef.key === "account" && (
-              <AccountSection
+              <AccountAppSection
+                workspaces={workspaces}
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onSignIn={onSignIn}
@@ -212,12 +220,8 @@ export const AppSettingsModal = ({
                 onProfileUpdated={onProfileUpdated}
               />
             )}
-            {activeDef.key === "general" && <GeneralSection />}
             {activeDef.key === "notifications" && (
               <NotificationsSection workspaces={workspaces} />
-            )}
-            {activeDef.key === "mcp-server" && (
-              <McpServerSection workspaces={workspaces} />
             )}
             {activeDef.key === "ai-assistant" && <AiAssistantSection />}
             {activeDef.key === "profiles" && (
@@ -231,16 +235,16 @@ export const AppSettingsModal = ({
       </SettingsModal.Body>
 
       <SettingsModal.Footer
-        // A page's note (empty: the slot hides) and its Save / Discard, then
-        // a thin line and Done (DASH-298).
+        // A page's note (empty: the slot hides) and its Save / Discard.
+        // Hidden while neither has anything (DASH-317).
+        className={footerUsed ? "" : "hidden"}
         note={<span ref={setNoteSlot} data-testid="settings-footer-note" />}
       >
         <span
           ref={setActionsSlot}
           data-testid="settings-footer-actions"
-          className={`flex flex-row items-center gap-2 pr-3 border-r empty:hidden ${hairline}`}
+          className="flex flex-row items-center gap-2 empty:hidden"
         />
-        <Button title="Done" onClick={() => requestLeave("close")} />
       </SettingsModal.Footer>
       {/* Mounted only while asking, so it opens above Settings. */}
       {leaveTo ? (
@@ -258,3 +262,19 @@ export const AppSettingsModal = ({
     </SettingsModal>
   );
 };
+
+/** Whether either footer slot has anything in it (watched as it changes). */
+function useSlotsUsed(a, b) {
+  const [used, setUsed] = useState(false);
+  React.useEffect(() => {
+    const nodes = [a, b].filter(Boolean);
+    if (!nodes.length) return undefined;
+    const check = () => setUsed(nodes.some((n) => n.childNodes.length > 0));
+    check();
+    if (typeof MutationObserver === "undefined") return undefined;
+    const obs = new MutationObserver(check);
+    nodes.forEach((n) => obs.observe(n, { childList: true }));
+    return () => obs.disconnect();
+  }, [a, b]);
+  return used;
+}

@@ -1,9 +1,8 @@
-import React, { useContext, useEffect, useState } from "react";
-import { Button2, ConfirmationModal, useStatusTokens } from "@trops/dash-react";
+import React, { useContext, useState } from "react";
+import { ConfirmationModal } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import {
-  SettingRow,
   SettingsSection,
   SwitchRow,
   useDraft,
@@ -78,76 +77,15 @@ export function useEnforcementDraft({ shown = true } = {}) {
  * one off asks first.
  */
 export const EnforcementSettings = ({ draft }) => {
-  const { muted } = useConfigTokens();
-  const statusTokens = useStatusTokens();
   const { enforce, jit } = draft.value;
   // "enforce" | "jit" while asking before turning it off.
   const [pendingDisable, setPendingDisable] = useState(null);
-  const [lastTestResult, setLastTestResult] = useState(null);
-
-  // The test's result goes after 30 seconds.
-  useEffect(() => {
-    if (!lastTestResult) return undefined;
-    const timer = setTimeout(() => setLastTestResult(null), 30_000);
-    return () => clearTimeout(timer);
-  }, [lastTestResult]);
 
   const toggle = (flag, on) => {
     if (!on) setPendingDisable(flag);
     else draft.set(flag, true);
   };
 
-  // One-click JIT trigger: a fake widget with no grant calls the gate, it
-  // denies, JIT asks. The outcome says whether the answer was saved:
-  //   "Server not connected" → granted (the gate passed; there's no
-  //     test-server, which is expected)
-  //   "user declined" → denied; "expired" → timeout; else unknown.
-  const triggerTestJitPrompt = async () => {
-    setLastTestResult({ status: "pending", message: "Waiting for response…" });
-    try {
-      const result = await window.mainApi?.mcp?.callTool?.(
-        "test-server",
-        "test_tool",
-        { path: "/tmp/jit-probe.txt" },
-        null,
-        "@test/jit-probe",
-      );
-      const msg = result?.message || JSON.stringify(result || {});
-      if (/server not connected/i.test(msg)) {
-        setLastTestResult({
-          status: "granted",
-          message:
-            "Granted — your response was saved as a 'live' grant for @test/jit-probe.",
-        });
-      } else if (/user declined/i.test(msg)) {
-        setLastTestResult({
-          status: "denied",
-          message: "Denied — no grant written.",
-        });
-      } else if (/expired/i.test(msg)) {
-        setLastTestResult({
-          status: "timeout",
-          message: "Timed out — no response within 5 minutes.",
-        });
-      } else {
-        setLastTestResult({ status: "unknown", message: "Unexpected: " + msg });
-      }
-    } catch (e) {
-      setLastTestResult({
-        status: "error",
-        message: "Test threw: " + (e?.message || String(e)),
-      });
-    }
-  };
-  const resultTone = {
-    granted: statusTokens.success?.text,
-    denied: statusTokens.warning?.text,
-    timeout: statusTokens.warning?.text,
-    unknown: statusTokens.error?.text,
-    error: statusTokens.error?.text,
-  };
-  const testTone =
-    (lastTestResult && resultTone[lastTestResult.status]) || muted;
   const copy = pendingDisable ? DISABLE_COPY[pendingDisable] : null;
 
   return (
@@ -173,24 +111,8 @@ export const EnforcementSettings = ({ draft }) => {
         </div>
       </SettingsSection>
 
-      {enforce && jit ? (
-        <SettingsSection title="Try it" testId="privacy-test-prompt">
-          <SettingRow
-            label="Test JIT consent prompt"
-            description="Sends a pretend tool call from @test/jit-probe to test-server, so you see the consent prompt as it appears for real. The server lookup after it fails; that's expected."
-            extra={
-              lastTestResult ? (
-                <span className={`text-sm ${testTone}`} role="status">
-                  Last test ({lastTestResult.status}): {lastTestResult.message}
-                </span>
-              ) : null
-            }
-          >
-            <Button2 title="Test prompt" onClick={triggerTestJitPrompt} />
-          </SettingRow>
-        </SettingsSection>
-      ) : null}
-
+      {/* The "Try it" test-prompt panel is gone (DASH-317): no test
+          panels on settings pages; a widget's real call shows the prompt. */}
       {copy ? (
         <ConfirmationModal
           isOpen

@@ -174,22 +174,13 @@ describe("Providers list — search and class filter", () => {
   const readSection = (name) =>
     fs.readFileSync(path.join(sectionsDir, name), "utf8");
 
-  test("has a search input for filtering providers", () => {
+  test("no search or filter: the Library board's rows (DASH-317)", () => {
     const source = readSection("ProvidersSection.js");
-    expect(source).toMatch(/\bSearchInput\b/);
-    expect(source).toMatch(/placeholder=["']Search providers/i);
-    expect(source).toMatch(/setSearchQuery/);
+    expect(source).not.toMatch(/\bSearchInput\b/);
+    expect(source).not.toMatch(/SegmentedControl/);
   });
 
-  test("the filter defaults to All and offers Needs setup and Connected (DASH-298)", () => {
-    const source = readSection("ProvidersSection.js");
-    expect(source).toMatch(/\[show, setShow\] = useState\("all"\)/);
-    for (const value of ["all", "needs", "connected"]) {
-      expect(source).toMatch(new RegExp(`value: "${value}"`));
-    }
-  });
-
-  test("the list is grouped by class through groupProviders", () => {
+  test("the rows keep the kinds' order through groupProviders", () => {
     const source = readSection("ProvidersSection.js");
     expect(source).toMatch(/groupProviders\(/);
   });

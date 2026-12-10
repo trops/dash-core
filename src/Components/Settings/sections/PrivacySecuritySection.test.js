@@ -101,13 +101,11 @@ test("Settings: the switches wait for Save; turning one off asks first", async (
   );
 });
 
-test("Settings: Test prompt is a row action", async () => {
-  window.mainApi.mcp.callTool = jest
-    .fn()
-    .mockResolvedValue({ message: "Server not connected" });
+test("Settings: no Try it test panel (DASH-317)", async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole("button", { name: "Test prompt" }));
-  expect(await screen.findByText(/Last test \(granted\)/)).toBeInTheDocument();
+  await screen.findByRole("switch", { name: "Enforce widget MCP permissions" });
+  expect(screen.queryByRole("button", { name: "Test prompt" })).toBeNull();
+  expect(screen.queryByText("Try it")).toBeNull();
 });
 
 test("Help shows how grants work, with example rows", async () => {
