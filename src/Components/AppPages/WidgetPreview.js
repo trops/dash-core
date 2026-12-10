@@ -123,6 +123,11 @@ export const WidgetPreview = ({
   appProviders = {},
   getWidgetConfig = null,
   onSetUpProvider = null,
+  // The settings it runs with, over its defaults (the add flow's Try with
+  // your data, DASH-315), and its state as it changes (idle | loading |
+  // running | failed).
+  settings = null,
+  onState = null,
 }) => {
   const { muted, hairline } = useConfigTokens();
   // idle | loading | running | failed
@@ -132,6 +137,11 @@ export const WidgetPreview = ({
   const [runId, setRunId] = useState(0);
   // Providers picked in the preview (by type) — preview only.
   const [chosen, setChosen] = useState({});
+
+  useEffect(() => {
+    if (onState) onState(state);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   const Renderer = getWidgetPreviewRenderer();
   const { needs, selected, missing, unchosen } = previewProviders(
@@ -329,9 +339,12 @@ export const WidgetPreview = ({
                 userPrefs: null,
                 uuidString: `preview-${widget.name}`,
               }}
-              props={defaultProps(
-                getWidgetConfig ? getWidgetConfig(widget.name) : null,
-              )}
+              props={{
+                ...defaultProps(
+                  getWidgetConfig ? getWidgetConfig(widget.name) : null,
+                ),
+                ...(settings || {}),
+              }}
               onMounted={() => setError(null)}
               onError={(e) =>
                 setError(

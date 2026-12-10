@@ -25,6 +25,28 @@ import { isRegistryAuthError } from "./useRegistryAuthGate";
  *   showAllPackages / setShowAllPackages – toggle to show incompatible packages
  *   appCapabilities – the app's API namespaces
  */
+/**
+ * What installing a registry widget's package takes: its scoped id (e.g.
+ * "@trops/slack", the install key) and its download URL with the version
+ * and name filled in. Shared with the add flows' "Install and try"
+ * (DASH-315).
+ */
+export function registryInstallArgs(widget) {
+  const {
+    packageName,
+    packageScope,
+    downloadUrl = "",
+    packageVersion,
+  } = widget || {};
+  const scopedId = packageScope
+    ? `@${packageScope.replace(/^@/, "")}/${packageName}`
+    : packageName;
+  const resolvedUrl = String(downloadUrl || "")
+    .replace(/\{version\}/g, packageVersion)
+    .replace(/\{name\}/g, packageName);
+  return { scopedId, resolvedUrl };
+}
+
 export const useRegistrySearch = ({ filterByCapabilities = true } = {}) => {
   // Start in the loading state so consumers don't briefly render an
   // empty-list state during the initial debounce window before the first
@@ -160,17 +182,7 @@ export const useRegistrySearch = ({ filterByCapabilities = true } = {}) => {
     try {
       // No sign-in check first: public packages install signed out, and
       // the registry asks for one (caught below) when it's needed.
-      const { packageName, packageScope, downloadUrl, packageVersion } = widget;
-
-      // Build scoped ID (e.g. "@trops/slack") for the install key
-      const scopedId = packageScope
-        ? `@${packageScope.replace(/^@/, "")}/${packageName}`
-        : packageName;
-
-      // Resolve placeholders in the download URL
-      const resolvedUrl = downloadUrl
-        .replace(/\{version\}/g, packageVersion)
-        .replace(/\{name\}/g, packageName);
+      const { scopedId, resolvedUrl } = registryInstallArgs(widget);
 
       console.log(
         `[useRegistrySearch] Installing package: ${scopedId} from ${resolvedUrl}`,
