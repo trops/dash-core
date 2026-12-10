@@ -30,6 +30,7 @@ import {
   toolProblems,
 } from "../../utils/teamChecklist";
 import { turnOnAll, turnOnSteps } from "../../utils/offCommands";
+import { useScheduleOnly } from "../../hooks/useScheduleOnly";
 import { useJobs } from "../../hooks/useJobs";
 import { JobSheet } from "../PlannerRail/JobSheet";
 import { lineBots } from "./Workflow/workflowModel";
@@ -328,7 +329,9 @@ const SheetBody = ({
   );
   const firstJobId = startedId || (runningTest ? runningTest.id : null);
   const dirty = changed.length > 0 || teamDirty;
+  const scheduleOnly = useScheduleOnly(workspaceId); // DASH-321
   const blocked = selfTestBlock({
+    scheduleOnly,
     waiting: setup.waiting,
     teamEmpty: setup.teamEmpty,
     dirty,

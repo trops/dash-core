@@ -342,3 +342,25 @@ describe("DashCommandPalette — kept commands", () => {
     expect(list.map((c) => c.key)).toEqual([]);
   });
 });
+
+// DASH-321: a workflow that only runs on its schedule — its Run and Test
+// commands are listed, disabled, saying so.
+describe("commandList — schedule-only workflows", () => {
+  it("Run and Test are disabled with the reason; others aren't", () => {
+    const list = commandList({
+      workspaces: [
+        { id: 1, name: "Code Factory", workflow: { byHand: false } },
+        { id: 2, name: "Probe" },
+      ],
+      currentWorkspaceId: 1,
+      teams: [1, 2],
+      on: { teamCommand: jest.fn() },
+    });
+    const by = (k) => list.find((c) => c.key === k);
+    for (const k of ["team-run-1", "team-test-1"]) {
+      expect(by(k).disabled).toBe(true);
+      expect(by(k).hint).toBe("This workflow only runs on its schedule");
+    }
+    expect(by("team-run-2").disabled).toBeUndefined();
+  });
+});

@@ -84,7 +84,7 @@ export function teamEdges(bots = []) {
  */
 export function storedFirst(workspace) {
   const wf = workspace && workspace.workflow;
-  if (!wf || typeof wf !== "object") return undefined;
+  if (!wf || typeof wf !== "object" || !("first" in wf)) return undefined;
   return typeof wf.first === "string" && wf.first ? wf.first : null;
 }
 
@@ -288,9 +288,15 @@ export function entryTriggers(entry, teamIds = new Set()) {
 
 /**
  * The trigger row's words: what starts a job, then "or when you ask".
- * `names(botId)` → the workflow a bot finishing belongs to.
+ * `names(botId)` → the workflow a bot finishing belongs to. `byHand`
+ * false (DASH-321): only its schedule and triggers, so no "when you ask".
  */
-export function triggerLine({ entry, teamIds, names = () => null }) {
+export function triggerLine({
+  entry,
+  teamIds,
+  names = () => null,
+  byHand = true,
+}) {
   const parts = [];
   const sched = scheduleOf(entry);
   if (sched) parts.push(scheduleText(sched.cron));
@@ -303,6 +309,10 @@ export function triggerLine({ entry, teamIds, names = () => null }) {
     }
   }
   const uniq = [...new Set(parts)];
+  if (!byHand)
+    return uniq.length
+      ? uniq.join(" · ")
+      : "Nothing starts it. Click to add a schedule or trigger.";
   return uniq.length
     ? `${uniq.join(" · ")} · or when you ask`
     : "Only when you ask. Click to add a schedule or trigger.";

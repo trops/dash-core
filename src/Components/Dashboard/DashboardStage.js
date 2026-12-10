@@ -48,7 +48,10 @@ import {
 import { OnboardingModal } from "./OnboardingModal";
 import { untitledDashboardName } from "../../utils/untitledDashboardName";
 import { cleanBrief } from "../../utils/dashboardBrief";
-import { cleanWorkflow } from "../../utils/dashboardWorkflow";
+import {
+  cleanWorkflow,
+  rememberDashboards,
+} from "../../utils/dashboardWorkflow";
 
 import { DashCommandPalette } from "../Navigation/DashCommandPalette";
 import { PageTabBar } from "../Navigation/PageTabBar";
@@ -773,6 +776,18 @@ const DashboardStageInner = ({
   // the Bots view or a form kept in Recent: one window, on any page. A bot
   // for a dashboard joins its team; a dashboard that's gone means none.
   // detail: { workspaceId | null, initial?, note?, draftId? }
+  // Which workflows only run on their schedule (DASH-321): Run now, Test
+  // and Start a job anywhere in this window show disabled for them.
+  // The shown dashboard as just saved (its tab) wins over the list.
+  useEffect(() => {
+    const shown = workspaceSelected;
+    rememberDashboards([
+      ...(workspaceConfig || []).filter(
+        (w) => !shown || !w || String(w.id) !== String(shown.id),
+      ),
+      ...(shown ? [shown] : []),
+    ]);
+  }, [workspaceConfig, workspaceSelected]);
   const [newBotRequest, setNewBotRequest] = useState(null);
   // Who asked to hear the bot Add bot makes (detail.onMade): the Workflow
   // screen's "make a new one" places it as that step (DASH-321).
@@ -3531,7 +3546,10 @@ const DashboardStageInner = ({
                           saveRightAway(
                             {
                               ...workspaceSelected,
-                              workflow: cleanWorkflow(workflow),
+                              workflow: cleanWorkflow({
+                                ...(workspaceSelected.workflow || {}),
+                                ...workflow,
+                              }),
                             },
                             "workflow",
                           )

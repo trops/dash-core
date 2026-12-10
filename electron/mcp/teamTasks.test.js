@@ -79,6 +79,8 @@ function setup(over = {}) {
       jobQueue: over.jobQueue,
       waitForJobStart: over.waitForJobStart,
       teamQueueFull: over.teamQueueFull,
+      // A workflow that only runs on its schedule (DASH-321).
+      scheduleOnlyReason: over.scheduleOnlyReason,
       routeTask: async (task, teams, opts) => {
         routed.push({ task, teams: teams.map((x) => x.name) });
         if (opts && opts.from) routed.from = opts.from;
@@ -267,6 +269,28 @@ describe("give_task", () => {
       assert.match(r.message, re);
       assert.equal(tasks.list().length, 0);
     }
+  });
+
+  it("a workflow that only runs on its schedule refuses the task, saying so (DASH-321)", async () => {
+    const asked = [];
+    const { handlers, tasks, calls } = setup({
+      asks: [],
+      scheduleOnlyReason: (id, { opts }) => {
+        asked.push([String(id), opts.trigger]);
+        return String(id) === "7"
+          ? "This workflow only runs on its schedule"
+          : null;
+      },
+    });
+    const r = body(await handlers.give_task({ task: "x", team: "7" }));
+    assert.equal(r.status, "blocked");
+    assert.match(
+      r.message,
+      /Room Design: This workflow only runs on its schedule/,
+    );
+    assert.equal(tasks.list().length, 0);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(asked[0], ["7", "ask"]);
   });
 
   it("needs a task", async () => {

@@ -408,3 +408,30 @@ describe("TeamStrip", () => {
     expect(handlers.onOpenAttention).toHaveBeenCalledWith(target);
   });
 });
+
+// DASH-321: "By hand, or by asking the lead" off — Run now and Test show
+// disabled, saying the workflow only runs on its schedule.
+describe("TeamStrip — a workflow that only runs on its schedule", () => {
+  it("Run now and Test are disabled, with the reason", () => {
+    const { bots } = setup({
+      props: { workspace: { ...WS, workflow: { byHand: false } } },
+    });
+    const runBtn = screen.getByRole("button", { name: /Run now/ });
+    const testBtn = screen.getByRole("button", { name: /Test/ });
+    expect(runBtn).toBeDisabled();
+    expect(testBtn).toBeDisabled();
+    expect(screen.getByTestId("team-strip-status")).toHaveTextContent(
+      "This workflow only runs on its schedule",
+    );
+    fireEvent.click(runBtn);
+    expect(bots.run).not.toHaveBeenCalled();
+  });
+
+  it("on (the default): they work as before", () => {
+    setup();
+    expect(screen.getByRole("button", { name: /Run now/ })).toBeEnabled();
+    expect(
+      screen.queryByText("This workflow only runs on its schedule"),
+    ).toBeNull();
+  });
+});

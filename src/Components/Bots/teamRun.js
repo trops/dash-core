@@ -17,6 +17,7 @@ import { diagramEdges } from "./teamDiagram";
 import { helperIds, workOrder } from "./teamFlow";
 import { lastSetupCheck } from "./teamSetupStore";
 import { cantStartText, teamSetupStatus } from "../../utils/teamSetupStatus";
+import { scheduleOnlyText } from "../../utils/dashboardWorkflow";
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -89,6 +90,9 @@ async function teamValuesOf(workspaceId) {
  *   (null: it can), and the first bot to fix
  */
 export async function teamCantStart(workspaceId, teamBots) {
+  // Only its schedule starts it (DASH-321): not a setup thing to fix.
+  const only = scheduleOnlyText(workspaceId);
+  if (only) return { text: only, first: null, scheduleOnly: true };
   const status = teamSetupStatus({
     bots: teamBots,
     team: await teamValuesOf(workspaceId),
@@ -122,7 +126,8 @@ export async function runTeam(workspaceId, { bots, pausedIds, onStart } = {}) {
   }
   const cant = await teamCantStart(workspaceId, teamBots);
   if (cant.text) {
-    return { ok: false, text: cant.text, fix: cant.first || true, entry };
+    const fix = cant.scheduleOnly ? null : cant.first || true;
+    return { ok: false, text: cant.text, fix, entry };
   }
   let wasPaused = false;
   if (pausedIds) wasPaused = pausedIds.has(entry.id);
@@ -162,6 +167,8 @@ export async function runTeam(workspaceId, { bots, pausedIds, onStart } = {}) {
  * from starting (no test item, no chain) comes back as `fix`.
  */
 export async function testTeam(workspaceId) {
+  const only = scheduleOnlyText(workspaceId); // DASH-321
+  if (only) return { ok: false, text: only };
   const api = botsApi();
   if (!api || !api.testTeam) {
     return {
@@ -171,7 +178,8 @@ export async function testTeam(workspaceId) {
   }
   try {
     const r = await api.testTeam(workspaceId);
-    if (r && r.error) return { ok: false, text: r.error, fix: true };
+    if (r && r.error)
+      return { ok: false, text: r.error, fix: r.scheduleOnly ? null : true };
     return {
       ok: true,
       text:

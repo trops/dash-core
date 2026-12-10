@@ -199,14 +199,18 @@ export function testItemField({ bots = [], team = null } = {}) {
  * @param {boolean} [p.dirty]    unsaved settings on the page
  * @param {object|null} [p.check] the last Check setup
  * @param {string} [p.item]      the test item typed
+ * @param {string|null} [p.scheduleOnly]  why only its schedule starts it
+ *   (DASH-321), or null
  */
 export function selfTestBlock({
+  scheduleOnly = null,
   waiting = 0,
   teamEmpty = 0,
   dirty = false,
   check = null,
   item = "",
 } = {}) {
+  if (scheduleOnly) return scheduleOnly;
   if (dirty) return "Save your changes in step 1 first.";
   if (waiting || teamEmpty) return "Fill in the settings in step 1 first.";
   if (!check) return "Run Check setup in step 2 first.";

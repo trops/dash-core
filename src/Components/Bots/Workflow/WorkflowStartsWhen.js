@@ -63,7 +63,7 @@ const TIME_RE = /^\d{1,2}:\d{2}$/;
 /**
  * "What starts a job" (the board's Starts when card, DASH-307): Queue jobs
  * (the team's one job at a time), then the Dash triggers — by hand or by
- * asking the lead (always), the first bot's schedule (days and time), a
+ * asking the lead (on unless turned off, DASH-321), the first bot's schedule (days and time), a
  * widget event on this dashboard, another dashboard's workflow finishing.
  * Each change is saved on the first bot right away.
  *
@@ -75,6 +75,8 @@ export function StartsWhen({
   entry,
   teamIds,
   queue,
+  byHand = true,
+  onByHand = null,
   otherFlows,
   onQueue,
   saveAll,
@@ -175,12 +177,15 @@ export function StartsWhen({
       <Caption>Turn on any that should start a job.</Caption>
       <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
       <ServiceCard label="Triggers">
-        {/* Always on: Run now and the lead start jobs. */}
+        {/* Run now, Test and the lead start jobs (DASH-321): off, the
+            engine refuses them and only the schedule and triggers do. */}
         <TriggerRow
           first
           label="By hand, or by asking the lead"
-          on
-          onFlip={() => {}}
+          meta={byHand ? null : "Off: this workflow only runs on its schedule"}
+          on={byHand}
+          onFlip={onByHand || (() => {})}
+          disabled={!onByHand}
         />
         <TriggerRow
           label="On a schedule"

@@ -5,6 +5,7 @@
  */
 import { entryBot, runResultText, runTeam, testTeam } from "./teamRun";
 import { _resetSetupStore, rememberSetupCheck } from "./teamSetupStore";
+import { rememberDashboards } from "../../utils/dashboardWorkflow";
 
 const triage = {
   id: "b1",
@@ -118,6 +119,44 @@ describe("teamRun", () => {
       ok: false,
       text: "Set the team's test item first.",
       fix: true,
+    });
+  });
+});
+
+// DASH-321: a workflow that only runs on its schedule.
+describe("teamRun — schedule only", () => {
+  afterEach(() => rememberDashboards([]));
+
+  it("Run now, Test and a team's can-start say why, and nothing runs", async () => {
+    const api = withApi();
+    rememberDashboards([{ id: 3, workflow: { byHand: false } }]);
+    const r = await runTeam(3);
+    expect(r).toMatchObject({
+      ok: false,
+      text: "This workflow only runs on its schedule",
+      fix: null,
+    });
+    expect(api.run).not.toHaveBeenCalled();
+    const t = await testTeam(3);
+    expect(t).toMatchObject({
+      ok: false,
+      text: "This workflow only runs on its schedule",
+    });
+    expect(api.testTeam).not.toHaveBeenCalled();
+  });
+
+  it("the engine's refusal reads the same, with nothing to fix in setup", async () => {
+    withApi({
+      testTeam: jest.fn(async () => ({
+        error: "This workflow only runs on its schedule",
+        scheduleOnly: true,
+      })),
+    });
+    const t = await testTeam(3);
+    expect(t).toEqual({
+      ok: false,
+      text: "This workflow only runs on its schedule",
+      fix: null,
     });
   });
 });

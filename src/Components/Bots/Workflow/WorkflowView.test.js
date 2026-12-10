@@ -256,3 +256,46 @@ it("make a new one: the bot Add bot makes becomes that step", async () => {
   expect(saves.some((x) => x.id === "coder")).toBe(false);
   expect(screen.queryByText("New step")).toBeNull();
 });
+
+// DASH-321: the "By hand, or by asking the lead" switch is real: it saves
+// on the dashboard, and off, Run a first job shows disabled, saying why.
+it("By hand, or by asking the lead: flips and saves; off disables Run a first job", async () => {
+  window.mainApi.bots.getTeamSettings = jest.fn(async () => ({
+    workflowName: "Fix DASH bugs",
+    testItem: { id: "DASH-234" },
+  }));
+  const onSaveWorkflow = jest.fn(async () => {});
+  const ws = { id: 1, name: "Code Factory", layout: [] };
+  const { rerender } = render(
+    <WorkflowView workspace={ws} team={team} onSaveWorkflow={onSaveWorkflow} />,
+  );
+  const sw = () =>
+    screen.getByRole("switch", { name: /^By hand, or by asking the lead/ });
+  expect(sw()).toBeChecked();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Run a first job" }),
+    ).toBeEnabled(),
+  );
+  fireEvent.click(sw());
+  expect(onSaveWorkflow).toHaveBeenCalledWith({ byHand: false });
+  rerender(
+    <WorkflowView
+      workspace={{ ...ws, workflow: { byHand: false } }}
+      team={team}
+      onSaveWorkflow={onSaveWorkflow}
+    />,
+  );
+  expect(sw()).not.toBeChecked();
+  expect(
+    screen.getByRole("button", { name: "Run a first job" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText("This workflow only runs on its schedule."),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId("workflow-start")).toHaveTextContent(
+    /^Weekdays at 09:00$/,
+  );
+  fireEvent.click(sw());
+  expect(onSaveWorkflow).toHaveBeenLastCalledWith({ byHand: true });
+});
