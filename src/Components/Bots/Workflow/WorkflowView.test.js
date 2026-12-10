@@ -32,9 +32,10 @@ jest.mock("../../../ComponentManager", () => ({
 }));
 jest.mock("../TeamSetupSheet", () => ({ TeamSetupSheet: () => null }));
 jest.mock("../TeamBudgetDialog", () => ({ TeamBudgetDialog: () => null }));
+const mockAddBot = jest.fn();
 jest.mock("./useTeamActions", () => ({
   useTeamActions: () => ({
-    addBot: jest.fn(),
+    addBot: mockAddBot,
     exportTeam: jest.fn(),
     openPublish: jest.fn(),
     showOnDashboard: jest.fn(),
@@ -191,4 +192,67 @@ it("Remove step in the bot window takes it out; Undo puts it back", async () => 
   expect(coderBack.subscriptions.map((s) => s.eventType)).toEqual([
     ev("triage"),
   ]);
+});
+
+// DASH-321 (#12): a lead-only team's workflow starts empty; the first bot
+// added is kept as the dashboard's first bot, and shows.
+it("an empty workflow: the first bot added is kept on the dashboard", async () => {
+  const lead = bot("lead", { role: "lead", name: "Probe Lead" });
+  const onSaveWorkflow = jest.fn(async () => {});
+  const lone = { ...team, bots: [lead], members: [lead] };
+  const { rerender } = render(
+    <WorkflowView
+      workspace={{ id: 2, name: "Probe", layout: [] }}
+      team={lone}
+      onSaveWorkflow={onSaveWorkflow}
+    />,
+  );
+  expect(screen.queryAllByTestId("workflow-step")).toHaveLength(0);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Add a step at the end" }),
+  );
+  fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
+  fireEvent.change(screen.getByLabelText("Which bot"), {
+    target: { value: "lead" },
+  });
+  await waitFor(() =>
+    expect(onSaveWorkflow).toHaveBeenCalledWith({ first: "lead" }),
+  );
+  rerender(
+    <WorkflowView
+      workspace={{
+        id: 2,
+        name: "Probe",
+        layout: [],
+        workflow: { first: "lead" },
+      }}
+      team={lone}
+      onSaveWorkflow={onSaveWorkflow}
+    />,
+  );
+  const rows = screen.getAllByTestId("workflow-step");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent("Probe Lead");
+});
+
+// DASH-321 (#21): "make a new one" → Add bot → Create bot: the bot it makes
+// is placed where + was pressed.
+it("make a new one: the bot Add bot makes becomes that step", async () => {
+  mockAddBot.mockClear();
+  draw();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Add a step at the end" }),
+  );
+  fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
+  fireEvent.click(screen.getByRole("button", { name: "make a new one" }));
+  expect(mockAddBot).toHaveBeenCalledTimes(1);
+  const { onMade } = mockAddBot.mock.calls[0][0];
+  // Made in the Add bot window: not in the team's list yet.
+  await onMade(bot("fresh"));
+  await waitFor(() => expect(saves.some((x) => x.id === "fresh")).toBe(true));
+  const fresh = saves.find((x) => x.id === "fresh");
+  expect(fresh.subscriptions.map((x) => x.eventType)).toEqual([ev("coder")]);
+  // Coder's stop was below the +: it stays on Coder.
+  expect(saves.some((x) => x.id === "coder")).toBe(false);
+  expect(screen.queryByText("New step")).toBeNull();
 });

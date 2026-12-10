@@ -21,14 +21,18 @@ import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { TeamSetupSheet } from "../TeamSetupSheet";
 import { openJob } from "../TeamSetupChecklist";
 import {
+  firstToKeep,
   insertBot,
   insertStop,
   lineBots,
+  lineMoved,
   lineSteps,
+  lineWith,
   moveBot,
   ownerAt,
   removeBot,
   restoreOf,
+  storedFirst,
   triggerLine,
 } from "./workflowModel";
 import { StartsWhen, WhenItEnds, useOtherFlows } from "./WorkflowStartsWhen";
@@ -70,6 +74,8 @@ import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
  * @param {(section: string) => void} [onOpenSettings]
  * @param {(brief) => Promise<{error?}>} [onSaveBrief]  saves the dashboard
  *   brief on the dashboard (DASH-316); without it there's no brief link
+ * @param {({ first }) => void} [onSaveWorkflow]  keeps the workflow's first
+ *   bot on the dashboard (DASH-321): a line of one bot has no hand-ons
  */
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -89,6 +95,7 @@ export const WorkflowView = ({
   onDirtyChange = null,
   onOpenSettings = null,
   onSaveBrief = null,
+  onSaveWorkflow = null,
 }) => {
   const t = useDashTokens();
   const workspaceId = workspace ? workspace.id : null;
@@ -96,7 +103,8 @@ export const WorkflowView = ({
   const members = (team && team.members) || EMPTY;
   const pausedIds = (team && team.pausedIds) || new Set();
 
-  const line = useMemo(() => lineBots(bots), [bots]);
+  const kept = storedFirst(workspace);
+  const line = useMemo(() => lineBots(bots, kept), [bots, kept]);
   const steps = useMemo(() => lineSteps(line), [line]);
   const entry = line[0] || null;
   const teamIds = useMemo(() => new Set(bots.map((b) => b.id)), [bots]);
@@ -152,6 +160,13 @@ export const WorkflowView = ({
     for (const s of saves) await b.save(s);
     refresh();
   };
+  // A change that makes `next` the line: the bots' saves, then its first
+  // bot kept on the dashboard when that changed.
+  const saveLine = async (saves, next) => {
+    await saveAll(saves);
+    const f = firstToKeep(kept, next);
+    if (f && onSaveWorkflow) await onSaveWorkflow(f);
+  };
   const latest = async (id) => {
     const b = botsApi();
     const fresh =
@@ -203,22 +218,36 @@ export const WorkflowView = ({
     }
     await saveAll([insertStop(owner.bot, owner.index)]);
   };
+  const placeBot = async (bot, at) => {
+    const saves = insertBot(bots, line, steps, at, bot);
+    setPending(null);
+    setSel("start");
+    await saveLine(saves, lineWith(line, steps, at, bot));
+  };
   const pickBot = async (botId) => {
     const bot = bots.find((b) => b.id === botId);
     if (!bot || !pending) return;
-    const saves = insertBot(bots, line, steps, pending.at, bot);
-    setPending(null);
-    setSel("start");
-    await saveAll(saves);
+    await placeBot(bot, pending.at);
+  };
+  // "make a new one": Add bot, and the bot it makes is this step. The
+  // latest screen places it (the team may have changed meanwhile).
+  const placeRef = useRef(null);
+  placeRef.current = placeBot;
+  const makeBot = () => {
+    if (!pending) return;
+    const at = pending.at;
+    actions.addBot({ onMade: (bot) => placeRef.current(bot, at) });
   };
   const removeStep = async (botId) => {
     const n = stepNumber(botId);
     const bot = bots.find((b) => b.id === botId);
     const r = removeBot(bots, line, botId);
     const undo = restoreOf(bots, r.saves);
+    const was = line;
     setBotWin(null);
-    await saveAll(r.saves);
+    await saveLine(r.saves, r.line);
     setRemoved({
+      line: was,
       text: `Removed step ${n}: ${bot ? bot.name : "a bot"}.${
         r.moved
           ? ` ${plural(r.moved, "check", "checks")} that sent work back to ${bot ? bot.name : "it"} now ${r.moved > 1 ? "send" : "sends"} it to ${r.to}.`
@@ -229,12 +258,14 @@ export const WorkflowView = ({
   };
   const move = async (botId, d) => {
     setBotWin(null);
-    await saveAll(moveBot(bots, line, botId, d));
+    await saveLine(moveBot(bots, line, botId, d), lineMoved(line, botId, d));
   };
   const undo = async () => {
     const saves = removed ? removed.undo : [];
+    const was = removed ? removed.line : null;
     setRemoved(null);
-    await saveAll(saves);
+    if (was) await saveLine(saves, was);
+    else await saveAll(saves);
   };
 
   // A bot's checks saved from its editor; a removed step can be undone.
@@ -398,7 +429,7 @@ export const WorkflowView = ({
         />
         <div className="flex flex-wrap items-center gap-1">
           <Caption>Any of your bots, or</Caption>
-          <Button3 title="make a new one" size="sm" onClick={addBot} />
+          <Button3 title="make a new one" size="sm" onClick={makeBot} />
           <Caption>for this step.</Caption>
         </div>
       </Field>
@@ -492,8 +523,10 @@ export const WorkflowView = ({
                 onClick: async () => {
                   const b = botsApi();
                   if (!b) return;
-                  if (winIdx >= 0)
-                    await saveAll(removeBot(bots, line, winBot.id).saves);
+                  if (winIdx >= 0) {
+                    const r = removeBot(bots, line, winBot.id);
+                    await saveLine(r.saves, r.line);
+                  }
                   await b.save({ id: winBot.id, workspaceId: null });
                   setBotWin(null);
                   refresh();

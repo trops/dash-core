@@ -6,6 +6,7 @@ import {
   cronFor,
   daysText,
   entryTriggers,
+  firstToKeep,
   insertBot,
   insertStop,
   lineBots,
@@ -17,6 +18,7 @@ import {
   removeBot,
   restoreOf,
   rewire,
+  storedFirst,
   triggerLine,
   withSchedule,
 } from "./workflowModel";
@@ -89,6 +91,41 @@ describe("the line", () => {
       ),
     ).toEqual(["solo"]);
     expect(lineBots([])).toEqual([]);
+  });
+
+  it("follows teams wired before the Workflow screen: run (fresh) and their own events", () => {
+    // The old team diagram's wiring: "Reporter › completed → run Ticket Bot
+    // (fresh)", a bot's own event, and a failure that goes back.
+    const run = (id, event = "completed") => ({
+      ...after(id),
+      eventType: ev(id, event),
+      action: "run",
+    });
+    const bots = [
+      bot("reporter"),
+      bot("ticket", { subscriptions: [run("reporter")] }),
+      bot("planner", { subscriptions: [run("ticket", "tool.publish_event")] }),
+      bot("coder", {
+        subscriptions: [run("planner"), run("reviewer", "failed")],
+      }),
+      bot("reviewer", { subscriptions: [after("coder")] }),
+    ];
+    expect(lineBots(bots).map((b) => b.id)).toEqual([
+      "reporter",
+      "ticket",
+      "planner",
+      "coder",
+      "reviewer",
+    ]);
+  });
+
+  it("a line that loops back to its first bot still shows every bot", () => {
+    const bots = [
+      bot("a", { subscriptions: [after("c")] }),
+      bot("b", { subscriptions: [after("a")] }),
+      bot("c", { subscriptions: [after("b")] }),
+    ];
+    expect(lineBots(bots).map((b) => b.id)).toEqual(["a", "b", "c"]);
   });
 
   it("each bot, then its checks and stops, with where a fail goes", () => {
@@ -238,5 +275,83 @@ describe("changing the line", () => {
     expect(s.checks.steps.map((x) => x.kind)).toEqual(["you", "check"]);
     expect(s.checks.steps[0].name).toBe("You approve");
     expect(insertStop(bot("x"), 0).checks.steps).toHaveLength(1);
+  });
+});
+
+// DASH-321 (#12): a line of one bot has no hand-ons, so the dashboard keeps
+// its first bot (workspace.workflow.first).
+describe("a line of one bot", () => {
+  const lead = bot("lead", { role: "lead" });
+
+  it("is the bot kept as first, the lead too", () => {
+    expect(lineBots([lead], "lead").map((b) => b.id)).toEqual(["lead"]);
+    expect(lineBots([lead, bot("solo")], "lead").map((b) => b.id)).toEqual([
+      "lead",
+    ]);
+  });
+
+  it("a lead-only team with nothing kept is empty; null keeps it empty", () => {
+    expect(lineBots([lead])).toEqual([]);
+    expect(lineBots([lead, bot("solo")], null)).toEqual([]);
+  });
+
+  it("a kept bot that left the team falls back to the first bot", () => {
+    expect(lineBots([lead, bot("solo")], "gone").map((b) => b.id)).toEqual([
+      "solo",
+    ]);
+  });
+
+  it("hand-ons win over what's kept", () => {
+    expect(lineBots(team(), "tester").map((b) => b.id)).toEqual([
+      "triage",
+      "planner",
+      "coder",
+    ]);
+  });
+
+  it("storedFirst reads the dashboard: undefined, null or the bot", () => {
+    expect(storedFirst({ id: 1 })).toBeUndefined();
+    expect(storedFirst({ workflow: { first: null } })).toBeNull();
+    expect(storedFirst({ workflow: { first: "lead" } })).toBe("lead");
+  });
+
+  it("adding the first bot to an empty workflow keeps it as first", () => {
+    const bots = [lead];
+    const saves = insertBot(bots, [], [], 0, lead);
+    // No hand-on to save: only the dashboard's first bot says it's there.
+    expect(saves).toEqual([]);
+    expect(firstToKeep(undefined, [lead])).toEqual({ first: "lead" });
+    expect(firstToKeep("lead", [lead])).toBeNull();
+    // A longer line is its hand-ons: the dashboard isn't written.
+    expect(firstToKeep(undefined, [lead, bot("x")])).toBeNull();
+  });
+
+  it("a bot added after it hands on from it; the first stays", () => {
+    const bots = [lead, bot("helper")];
+    const line = lineBots(bots, "lead");
+    const saves = insertBot(bots, line, lineSteps(line), 1, bots[1]);
+    expect(
+      saves
+        .find((s) => s.id === "helper")
+        .subscriptions.map((s) => s.eventType),
+    ).toEqual([ev("lead")]);
+  });
+
+  it("a bot just made (not in the team's list yet) is placed too", () => {
+    const bots = [bot("solo")];
+    const line = lineBots(bots);
+    const made = bot("made");
+    const saves = insertBot(bots, line, lineSteps(line), 1, made);
+    expect(
+      saves.find((s) => s.id === "made").subscriptions.map((s) => s.eventType),
+    ).toEqual([ev("solo")]);
+  });
+
+  it("removing down to one bot keeps the one left as first; the last one empties it", () => {
+    const bots = [bot("a"), bot("b", { subscriptions: [after("a")] })];
+    const r = removeBot(bots, lineBots(bots), "a");
+    expect(r.line.map((b) => b.id)).toEqual(["b"]);
+    expect(firstToKeep("a", r.line)).toEqual({ first: "b" });
+    expect(firstToKeep("b", [])).toEqual({ first: null });
   });
 });

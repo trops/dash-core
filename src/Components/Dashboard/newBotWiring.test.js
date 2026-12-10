@@ -23,7 +23,15 @@ describe("DashboardStage — dash:new-bot", () => {
   });
   test("saved, its Bot settings window opens", () => {
     expect(src).toMatch(
-      /<NewBotModal[\s\S]{0,300}onSaved=\{\(bot\) =>\s*setBotPageRequest\(\{ botId: bot\.id, tab: "activity" \}\)/,
+      /<NewBotModal[\s\S]{0,500}onSaved=\{\(bot\) => \{[\s\S]{0,300}setBotPageRequest\(\{ botId: bot\.id, tab: "activity" \}\)/,
+    );
+  });
+  test("saved, whoever asked hears the bot (DASH-321: the Workflow step's make a new one)", () => {
+    expect(src).toMatch(
+      /newBotMadeRef\.current =\s*typeof d\.onMade === "function" \? d\.onMade : null/,
+    );
+    expect(src).toMatch(
+      /onSaved=\{\(bot\) => \{\s*const made = newBotMadeRef\.current;[\s\S]{0,120}if \(made\) made\(bot\);/,
     );
   });
   test("the Bots view no longer opens a new bot's form", () => {

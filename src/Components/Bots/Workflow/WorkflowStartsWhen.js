@@ -26,6 +26,7 @@ import {
   lineBots,
   parseCron,
   scheduleOf,
+  storedFirst,
   withSchedule,
 } from "./workflowModel";
 import { DetailHead, Field, ServiceCard, TriggerRow } from "./WorkflowParts";
@@ -47,10 +48,10 @@ export function useOtherFlows(allBots, workspaces, workspaceId) {
     }
     const out = [];
     for (const [k, list] of byWs) {
-      const l = lineBots(list);
+      const ws = (workspaces || []).find((w) => w && String(w.id) === k);
+      const l = lineBots(list, storedFirst(ws));
       const last = l[l.length - 1];
       if (!last || last.role === "lead") continue;
-      const ws = (workspaces || []).find((w) => w && String(w.id) === k);
       out.push({ value: last.id, label: ws ? ws.name : last.name, bot: last });
     }
     return out;
