@@ -10,6 +10,7 @@ import { WidgetFrameContext } from "./widgetFrameContext";
 import { useWidgetIssues, isIssueOfWidget } from "../../../hooks/useIssues";
 import { WidgetIssueChip } from "../../Issues/WidgetIssueChip";
 import { RETRY_WIDGET_EVENT } from "../../Issues/issueActions";
+import { EDIT_CARD_STYLE } from "./editModeStyle";
 
 /**
  * GridCellFrame — the frame around an occupied grid cell's widget, in BOTH
@@ -182,9 +183,13 @@ export function GridCellFrame({
     <div
       className={
         editing
-          ? `dr-card relative flex flex-col w-full h-full min-h-0 overflow-hidden rounded-xl border ${chrome.backgroundColor || ""} ${hairline} ${fadeClass}`
+          ? `relative flex flex-col w-full h-full min-h-0 overflow-hidden rounded-xl border ${chrome.backgroundColor || ""} ${hairline} ${fadeClass}`
           : "relative flex flex-col w-full h-full min-h-0"
       }
+      // Editing: the EditMode board's card (DASH-319), a solid surface
+      // with a dashed accent edge (not dr-card: its !important solid
+      // hairline would win over the dash).
+      style={editing ? EDIT_CARD_STYLE : undefined}
       data-state={state}
       data-testid="widget-frame"
       role={canSelect ? "group" : undefined}

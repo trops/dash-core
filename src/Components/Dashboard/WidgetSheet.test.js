@@ -1,6 +1,5 @@
 import { widgetTarget, withPlaceLayout } from "./WidgetSheet";
 import { brokenRows, sendRows } from "./SendsTo";
-import { addWidgetLists, widgetsOnDashboard } from "./AddWidgetRail";
 
 jest.mock("./WidgetPanel", () => ({ WidgetPanel: () => null }));
 jest.mock("../../Widgets/Bots", () => ({
@@ -101,27 +100,5 @@ describe("Sends and broken links (the WidgetMenu board's Events tab)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].from).toBe("gone");
     expect(brokenRows(tickets, ws)).toEqual([]);
-  });
-});
-
-describe("the edit rail's lists (the EditMode board)", () => {
-  const map = {
-    "dash.bots.Team": { type: "widget", displayName: "Team" },
-    "dash.bots.JobRun": { type: "widget", displayName: "Job run" },
-    "acme.Release": { type: "widget", displayName: "Release checklist" },
-  };
-  test("Dash widgets in the board's order, then Installed; search by name", () => {
-    const all = addWidgetLists(map);
-    expect(all.dash.map((r) => r.title)).toEqual(["Job run", "Team"]);
-    expect(all.installed.map((r) => r.title)).toEqual(["Release checklist"]);
-    const hit = addWidgetLists(map, "release");
-    expect(hit.dash).toEqual([]);
-    expect(hit.installed).toHaveLength(1);
-  });
-
-  test("what's on the dashboard already (any page) shows as Added", () => {
-    const on = widgetsOnDashboard(dashboard);
-    expect(on.has("acme.Tickets")).toBe(true);
-    expect(on.has("dash.bots.Team")).toBe(false);
   });
 });

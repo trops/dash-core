@@ -67,10 +67,6 @@ export const WidgetCardHeader = ({
   onToggleSelect = null,
   // Its dashboard, for its open issues (issues PRD); else the item's own.
   workspaceId = null,
-  // The EditMode board's card (DASH-314): no ⋮ (its panel and the card's
-  // footer have those), and a ⠿ drag mark at the right.
-  menu = true,
-  dragHandle = false,
 }) => {
   // One overflow menu holds both provider pickers AND action items,
   // so the widget title always gets the full header width regardless
@@ -421,16 +417,7 @@ export const WidgetCardHeader = ({
 
       {/* One ⋮ for the whole header, so the title gets the full width; a
           warning dot marks a required connection that isn't set. */}
-      {dragHandle ? (
-        <span
-          aria-label="Drag"
-          title="Drag"
-          className={`flex-shrink-0 cursor-grab select-none ${muted}`}
-        >
-          ⠿
-        </span>
-      ) : null}
-      {menu && menuItems.length > 0 && (
+      {menuItems.length > 0 && (
         <ActionMenu
           label={`${widgetName || cellNumber || "Widget"} options`}
           icon="ellipsis-vertical"

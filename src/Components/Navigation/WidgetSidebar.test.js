@@ -38,6 +38,9 @@ jest.mock("react-dnd", () => ({ useDrag: () => [{}, null] }), {
   virtual: true,
 });
 jest.mock("../../ComponentManager", () => ({ ComponentManager: {} }));
+// The built-in Dash widgets' module, without their render-time imports.
+jest.mock("../../Widget", () => ({ Widget: ({ children }) => children }));
+jest.mock("../Bots/useTeamBots", () => ({ useTeamBots: () => ({}) }));
 jest.mock("../../hooks/useWidgetRegistryVersion", () => ({
   useWidgetRegistryVersion: () => 0,
 }));
@@ -94,6 +97,30 @@ describe("WidgetSidebar — drafts stay out of the list", () => {
     expect(sidebarWidgets(map).map((w) => w.key)).toEqual([
       "trops.algolia.AlgoliaRulesList",
     ]);
+  });
+
+  // DASH-319: the new Dash widgets are in the library's "Bots (built in)",
+  // beside Bot activity and Bot results.
+  test("every built-in Dash widget is listed under Bots (built in)", () => {
+    const { registerBotWidgets } = require("../../Widgets/Bots");
+    const map = {};
+    registerBotWidgets({
+      registerWidget: (config, key) => {
+        map[key] = config;
+      },
+    });
+    const listed = sidebarWidgets(map);
+    expect(listed.map((w) => w.widget.displayName).sort()).toEqual([
+      "Bot activity",
+      "Bot results",
+      "Job run",
+      "Start a job",
+      "Talk to a bot",
+      "Team",
+    ]);
+    for (const { widget } of listed) {
+      expect(widget.package).toBe("Bots (built in)");
+    }
   });
 });
 

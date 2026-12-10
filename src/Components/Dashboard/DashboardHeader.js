@@ -1,13 +1,15 @@
 import React, { useContext, useEffect, useState } from "react";
 import {
+  Button,
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
   StatusBadge,
   SubHeading,
+  Tag,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
-import { EditBar } from "./EditBar";
+import { EDIT_BAR_STYLE } from "../Layout/Builder/editModeStyle";
 import deepEqual from "deep-equal";
 
 /**
@@ -20,9 +22,7 @@ import deepEqual from "deep-equal";
  * jobs — open from the strip's ⋯, or from quiet "Team" and "Jobs" actions
  * here when there's no strip (a dashboard with no bots). While one shows,
  * the title is a breadcrumb ("← Code Factory › Team") whose name goes back.
- * Editing: the EditMode board's bar (DASH-314) — "Editing <name>", the
- * page grid's Columns, Row height and Gap, how many changes wait, Cancel
- * and Done (saves and leaves edit mode).
+ * Editing: what's being edited, + Row / + Column, Cancel and Save.
  */
 const VIEW_NAMES = { bots: "Team", goals: "Jobs" };
 
@@ -37,11 +37,9 @@ export const DashboardHeader = ({
   // Select-to-edit (phase 1c): the breadcrumb and the grid buttons.
   selectionLabel = null,
   selectionKind = null,
-  // Editing (DASH-314): the shown page's grid ({ cols, rowSize, gap }, see
-  // gridShape), its change (a patch), and how many changes wait.
-  gridShape = null,
-  onGridChange = null,
-  changeCount = 0,
+  onClearSelection = null,
+  onAddRow = null,
+  onAddColumn = null,
   // Name, folder, theme, layout toggles and Dashboard Config moved to the
   // EditPanel (create-entry phase 1b).
   // The stage's view: "dashboard", the team ("bots") or its jobs ("goals").
@@ -174,15 +172,67 @@ export const DashboardHeader = ({
           </div>
         </>
       ) : (
-        <EditBar
-          title={dashboardTitle}
-          selectionLabel={selectionLabel}
-          gridShape={gridShape}
-          onGridChange={onGridChange}
-          changeCount={changeCount}
-          onCancel={onClickEdit}
-          onDone={onSaveChanges}
-        />
+        <div
+          role="toolbar"
+          aria-label="Layout editing"
+          // The EditMode board's bar (DASH-319): an accent-tinted box with
+          // the old editor's tools in it.
+          className="flex flex-row items-center justify-between gap-3 flex-1 min-w-0 rounded-xl border px-3.5 py-2.5"
+          style={EDIT_BAR_STYLE}
+        >
+          {/* Edit mode (create-entry phase 1b): say what is being edited;
+              name, folder, theme, layout toggles and Dashboard Config live
+              in the EditPanel on the right. */}
+          <nav
+            aria-label="What you are editing"
+            className="flex flex-row items-center gap-3 flex-1 min-w-0"
+          >
+            <Tag text="Editing" />
+            {selectionLabel ? (
+              <>
+                <Button3
+                  title={dashboardTitle}
+                  onClick={onClearSelection}
+                  size="sm"
+                />
+                <span className="opacity-50">›</span>
+                <span
+                  className={`font-semibold truncate ${currentTheme["text-primary-light"] || ""}`}
+                >
+                  {selectionLabel}
+                </span>
+                {selectionKind && (
+                  <span
+                    className={`text-xs ${currentTheme["text-primary-medium"] || ""} dr-role-accent`}
+                  >
+                    {selectionKind}
+                  </span>
+                )}
+              </>
+            ) : (
+              <strong className={`text-sm font-semibold truncate ${strong}`}>
+                {dashboardTitle}
+              </strong>
+            )}
+          </nav>
+          {/* +Row / +Column and Cancel stay quiet (ghost, as the board's
+              Cancel); Save is the one primary button. */}
+          <div className="flex flex-row gap-2 shrink-0 items-center">
+            {onAddRow && <Button3 title="+ Row" onClick={onAddRow} />}
+            {onAddColumn && <Button3 title="+ Column" onClick={onAddColumn} />}
+            {onClickEdit !== null && (
+              <Button3 title="Cancel" onClick={onClickEdit} />
+            )}
+            {onSaveChanges !== null && (
+              <Button onClick={onSaveChanges}>
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon icon="check" className="h-3 w-3" />
+                  Save
+                </span>
+              </Button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
