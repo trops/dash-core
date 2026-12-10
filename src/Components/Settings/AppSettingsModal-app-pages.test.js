@@ -72,17 +72,20 @@ test("Account & app: one title, with Account, General and MCP Server in it", () 
   ).toBeInTheDocument();
 });
 
-test("General's Save / Discard are in the window's footer", async () => {
+test("General's Save / Discard show in the window's footer once it has changes", async () => {
   open();
   const footer = await screen.findByTestId("settings-footer-actions");
+  // Nothing changed: no footer bar (the Library board has none, DASH-317).
+  expect(within(footer).queryByRole("button", { name: "Save" })).toBeNull();
+  fireEvent.click(
+    await screen.findByRole("switch", { name: "Start Dash at login" }),
+  );
   await waitFor(() =>
     expect(
       within(footer).getByRole("button", { name: "Save" }),
     ).toBeInTheDocument(),
   );
-  expect(
-    within(footer).getByRole("button", { name: "Discard" }),
-  ).toBeDisabled();
+  expect(within(footer).getByRole("button", { name: "Discard" })).toBeEnabled();
 });
 
 test("leaving General with unsaved changes asks first", async () => {
