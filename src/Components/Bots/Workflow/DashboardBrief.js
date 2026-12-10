@@ -87,18 +87,35 @@ function BotPick({ bots, shown, workflowName, onPick }) {
   const cur = bots.find((b) => b.id === shown) || null;
   return (
     <div className="relative">
-      <ListRow
-        testId="brief-bot-pick"
-        className="rounded-lg border"
-        ariaLabel={cur ? `${cur.name}, ${stepText(cur, workflowName)}` : null}
-        icon={cur ? <Face text={cur.av} /> : null}
-        title={cur ? cur.name : "No bots in this workflow yet"}
-        meta={
-          cur ? <Caption>{` · ${stepText(cur, workflowName)}`}</Caption> : null
-        }
-        control={<Caption aria-hidden="true">▾</Caption>}
-        onClick={bots.length ? () => setOpen((v) => !v) : null}
-      />
+      {/* The board's `.bbtn`: face, the name and "· step N of …" on one
+          line, then ▾ at its right edge, inside the box. */}
+      <button
+        type="button"
+        data-testid="brief-bot-pick"
+        aria-haspopup="true"
+        aria-expanded={open}
+        disabled={!bots.length}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-sm ${t.hairline} ${t.surface}`}
+      >
+        {cur ? <Face text={cur.av} /> : null}
+        <span
+          className="flex-1 min-w-0 truncate"
+          data-testid="brief-bot-pick-line"
+        >
+          <b className={`font-semibold ${t.text}`}>
+            {cur ? cur.name : "No bots in this workflow yet"}
+          </b>
+          {cur ? (
+            <span className={`text-xs ${t.muted}`}>
+              {` · ${stepText(cur, workflowName)}`}
+            </span>
+          ) : null}
+        </span>
+        <span aria-hidden="true" className={t.muted}>
+          ▾
+        </span>
+      </button>
       {open ? (
         <Card
           variant="default"
@@ -281,14 +298,12 @@ export function DashboardBrief({
                   rows={2}
                   value={brief.goal}
                   onChange={(v) => setBrief({ ...brief, goal: v })}
-                  placeholder="What this dashboard's bots are working toward."
                 />
                 <TextArea
                   label="House rules"
                   rows={4}
                   value={brief.rules}
                   onChange={(v) => setBrief({ ...brief, rules: v })}
-                  placeholder="One rule a line: branch names, where tickets go, what bots never do."
                 />
                 <div className="flex flex-col gap-1.5">
                   <span className={`text-sm font-semibold ${t.text}`}>

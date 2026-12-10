@@ -133,6 +133,13 @@ describe("the brief window (sections)", () => {
     expect(within(checks).getByText("ci.green")).toBeInTheDocument();
     expect(screen.getByText("+ Add check")).toBeInTheDocument();
   });
+  it("Goal and House rules have no placeholder text (the board has none)", () => {
+    renderBrief({ workspace: { id: 2, name: "Probe" } });
+    expect(screen.getByLabelText("Goal")).not.toHaveAttribute("placeholder");
+    expect(screen.getByLabelText("House rules")).not.toHaveAttribute(
+      "placeholder",
+    );
+  });
   it("Save brief saves what changed; Discard puts it back", async () => {
     const { onSave, onClose } = renderBrief();
     expect(screen.getByText("Save brief")).toBeDisabled();
@@ -196,10 +203,14 @@ describe("What a bot sees when a job starts (bot-menu)", () => {
       screen.getByText("What a bot sees when a job starts"),
     ).toBeInTheDocument();
     const pick = screen.getByTestId("brief-bot-pick");
-    expect(within(pick).getByText("Reviewer")).toBeInTheDocument();
-    expect(
-      within(pick).getByText("· step 7 of Fix DASH bugs"),
-    ).toBeInTheDocument();
+    // The board's `.bbtn`: one button, the name and its step on one line
+    // (one span), ▾ inside the box after it.
+    expect(pick.tagName).toBe("BUTTON");
+    expect(screen.getByTestId("brief-bot-pick-line").textContent).toBe(
+      "Reviewer · step 7 of Fix DASH bugs",
+    );
+    expect(pick.textContent).toBe("ReReviewer · step 7 of Fix DASH bugs▾");
+    expect(pick.lastElementChild.textContent).toBe("▾");
     const layers = screen.getAllByTestId("brief-layer");
     expect(layers.map((l) => l.textContent)).toEqual([
       "1 · Its SOUL.mdReviews pull requests and approves or asks for changes.",
@@ -210,9 +221,7 @@ describe("What a bot sees when a job starts (bot-menu)", () => {
   });
   it("its menu: Find a bot and the workflow's bots; picking one shows it", () => {
     renderBrief();
-    fireEvent.click(
-      within(screen.getByTestId("brief-bot-pick")).getByRole("button"),
-    );
+    fireEvent.click(screen.getByTestId("brief-bot-pick"));
     const menu = screen.getByTestId("brief-bot-menu");
     expect(within(menu).getByLabelText("Find a bot")).toBeInTheDocument();
     expect(
@@ -225,11 +234,9 @@ describe("What a bot sees when a job starts (bot-menu)", () => {
     });
     fireEvent.click(within(menu).getByText("Triage"));
     expect(screen.queryByTestId("brief-bot-menu")).toBeNull();
-    expect(
-      within(screen.getByTestId("brief-bot-pick")).getByText(
-        "· step 1 of Fix DASH bugs",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("brief-bot-pick-line").textContent).toBe(
+      "Triage · step 1 of Fix DASH bugs",
+    );
     expect(screen.getAllByTestId("brief-layer")[2].textContent).toMatch(
       /The job's task/,
     );
