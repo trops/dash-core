@@ -24,9 +24,9 @@ export const AccountAppSection = ({
       <section
         aria-label="Account & app"
         data-testid="account-app-page"
-        className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-6 pt-5 pb-2 ${strong}`}
+        className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-7 pt-5 pb-2 ${strong}`}
       >
-        <h1 className="text-xl font-semibold pb-3">Account &amp; app</h1>
+        <h1 className="text-xl font-semibold mb-3">Account &amp; app</h1>
         <EmbeddedPage.Provider value={true}>
           <AccountSection
             authStatus={authStatus}

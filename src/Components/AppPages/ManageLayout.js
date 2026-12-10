@@ -200,8 +200,12 @@ export const ManageLayout = ({
 export const PageHeading = ({ heading, action = null }) => {
   if (!heading && !action) return null;
   return (
-    <div className="flex-shrink-0 flex flex-row flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3.5 min-w-0">
-      <h2 className="text-xl font-semibold truncate">{heading}</h2>
+    <div className="flex-shrink-0 flex flex-row flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 min-w-0">
+      <h2
+        className={`text-xl font-semibold truncate ${action ? "" : "flex-1"}`}
+      >
+        {heading}
+      </h2>
       {action ? (
         <div className="flex flex-row items-center gap-2 flex-shrink-0">
           {action}
@@ -271,7 +275,7 @@ export const BoardPage = ({
           <PageHeading heading={heading} action={headingAction} />
           <section
             aria-label={typeof heading === "string" ? heading : undefined}
-            className="flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col gap-3.5 px-6 pb-5"
+            className="flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col gap-3.5 px-7 pb-5"
           >
             {children}
           </section>
@@ -326,7 +330,7 @@ export const BoardRow = ({
 /** A board page's sub-heading (the board's 14px h3: "Built into Dash"). */
 export const BoardSubheading = ({ children, action = null }) => (
   <div className="flex flex-row items-center justify-between gap-3 min-w-0">
-    <h3 className="text-sm font-semibold">{children}</h3>
+    <h3 className="flex-1 min-w-0 text-sm font-semibold">{children}</h3>
     {action}
   </div>
 );

@@ -63,7 +63,9 @@ export const SettingsSaveBar = ({
     </span>
   );
   if (slot) {
-    // In Settings: its footer, once it's drawn.
+    // In Settings: its footer, once it's drawn — only while there's
+    // something to save or say (the Library board has no footer, DASH-317).
+    if (!dirty && !saving && !note) return null;
     return (
       <>
         {slot.actions ? createPortal(actions, slot.actions) : null}

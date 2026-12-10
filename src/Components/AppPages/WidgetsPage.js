@@ -585,9 +585,7 @@ export const WidgetsPage = ({
       heading="Widgets"
       headingAction={
         <>
-          <BuildWidgetMenu onPick={pick} />
-          <Button2 title="Browse registry" onClick={() => pick("discover")} />
-          {/* Kept: installing a package from a file or a folder. */}
+          {/* Kept (left of the board's two): installing a package from a file or a folder. */}
           <OverflowMenu
             ariaLabel="More ways to add a widget"
             quiet
@@ -596,6 +594,8 @@ export const WidgetsPage = ({
               { label: "Install from a folder", onClick: () => pick("folder") },
             ]}
           />
+          <BuildWidgetMenu onPick={pick} />
+          <Button2 title="Browse registry" onClick={() => pick("discover")} />
         </>
       }
       detail={detail}

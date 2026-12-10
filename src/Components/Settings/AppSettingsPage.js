@@ -58,7 +58,7 @@ export const AppSettingsPage = ({
       data-testid={testId}
       className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-7 pt-5 pb-2 ${strong}`}
     >
-      <h1 className="text-xl font-semibold pb-4">{title}</h1>
+      <h1 className="text-xl font-semibold mb-4">{title}</h1>
       {children}
     </section>
   );

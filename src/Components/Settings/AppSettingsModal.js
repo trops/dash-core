@@ -117,6 +117,11 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
+      // The board's window: up to 1184px wide and the screen's height, less
+      // the padding around it (32px above and below); the window fills
+      // what's inside the padding.
+      width="w-full max-w-7xl px-12"
+      height="h-full py-8"
       // Escape or a click outside closes Settings through the unsaved
       // guard — unless a page's own dialog (Grant manually, a confirm) is
       // open over it: that click or Escape is the dialog's (DASH-295).
@@ -142,6 +147,8 @@ export const AppSettingsModal = ({
               onChange={setQuery}
               placeholder="Search"
               ariaLabel="Search settings"
+              // The board's 34px field.
+              style={{ height: 34, paddingTop: 0, paddingBottom: 0 }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && firstMatch) {
                   requestLeave(firstMatch.key);
