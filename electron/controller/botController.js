@@ -380,6 +380,7 @@ const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
+const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -623,6 +624,7 @@ const botController = {
   // The job ledger (DASH-229): reading it, the start gate, what a step was given.
   ...ledgerMethods,
   ...skillMethods,
+  scheduleOnlyReason: so.scheduleOnlyReason, // schedule-only (DASH-321)
   _ready: false,
 
   /**
@@ -3426,6 +3428,8 @@ const botController = {
    * @returns {Promise<{ jobId, botId } | { error }>}
    */
   async testTeam(workspaceId) {
+    const only = so.testRefused.call(this, workspaceId); // DASH-321
+    if (only) return only;
     const item = this.testItem(workspaceId);
     if (!item)
       return {
@@ -6700,8 +6704,8 @@ const botController = {
       (cause.jobId ? this._handOnJob(cause, bot) : null) ||
       (goal.goalId ? this._jobs.jobForGoal(goal.goalId) : null) ||
       null;
-    // One job at a time per team (DASH-81): held, or run as usual.
-    const held = this._gateTeamJob(botId, bot, { jobId, willStart, opts });
+    // Schedule-only refused (DASH-321); one job at a time per team (DASH-81).
+    const held = so.startGate.call(this, botId, bot, jobId, willStart, opts);
     if (held) return held;
     // Its setup checked before the job starts (DASH-108).
     const checked =
@@ -6869,6 +6873,7 @@ const botController = {
         via: opts.via || null,
         conversationId: opts.conversationId || null,
         jobId,
+        trigger: opts.trigger || null, // a bot it asks goes by it (DASH-321)
       };
       this._runVia.set(botId, viaEntry);
       // The run's goal, so a goal deleted mid-run is forgotten by it.
@@ -9661,7 +9666,7 @@ const botController = {
         const going =
           this._runsInProgress && this._runsInProgress.get(member.id);
         if (jobId && going && going.jobId === jobId) return going.promise;
-        const withJob = jobId ? { ...opts, jobId } : opts;
+        const withJob = so.withLeadRun(opts, jobId, leadEntry);
         return this._inUserRun(lead.id)
           ? this._asUserRun(member.id, () => this._run(member.id, withJob))
           : this._run(member.id, withJob);

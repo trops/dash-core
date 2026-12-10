@@ -8,6 +8,7 @@ import {
   checklistLine,
   checklistSteps,
   draftChanged,
+  selfTestBlock,
 } from "./teamChecklist";
 
 const folder = { name: "workFolder", label: "Work folder", required: true };
@@ -267,5 +268,20 @@ describe("setupSteps — the Team setup board's five steps (DASH-311)", () => {
   it("live is no bot paused", () => {
     expect(setupSteps({ paused: 2 }).steps[4].done).toBe(false);
     expect(setupSteps({ paused: 0 }).steps[4].done).toBe(true);
+  });
+});
+
+// DASH-321: a workflow that only runs on its schedule has no self-test.
+describe("selfTestBlock — schedule only", () => {
+  it("says so before anything else", () => {
+    expect(
+      selfTestBlock({
+        scheduleOnly: "This workflow only runs on its schedule",
+        dirty: true,
+      }),
+    ).toBe("This workflow only runs on its schedule");
+    expect(selfTestBlock({ dirty: true })).toBe(
+      "Save your changes in step 1 first.",
+    );
   });
 });

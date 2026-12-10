@@ -10,6 +10,7 @@ import { useJobs } from "../../hooks/useJobs";
 import { jobNumberText, jobTitleText, openJob } from "../Jobs/jobText";
 import { usePauseAll } from "../PlannerRail/usePlannerOpen";
 import { runTeam, testTeam } from "../Bots/teamRun";
+import { SCHEDULE_ONLY, byHandOn } from "../../utils/dashboardWorkflow";
 
 /**
  * DashCommandPalette — the command bar, ⌘K (the approved CommandBar board,
@@ -54,7 +55,7 @@ export const RECENT_JOBS = 1;
 
 /**
  * The commands, in the board's order: [{ group, key, label, keywords?,
- * hint?, run }]. `on` holds what each does; a command whose callback
+ * hint?, disabled?, run }]. `on` holds what each does; a command whose callback
  * isn't there isn't listed.
  */
 export function commandList({
@@ -89,12 +90,16 @@ export function commandList({
       ws && a.id === ws.id ? -1 : ws && b.id === ws.id ? 1 : 0,
     );
     const nameOf = (w) => w.name || "Untitled";
+    // Only its schedule starts it (DASH-321): shown, disabled, saying so.
+    const only = (w) =>
+      byHandOn(w) ? {} : { disabled: true, hint: SCHEDULE_ONLY };
     for (const w of teamWs) {
       doIt.push({
         key: `team-run-${w.id}`,
         label: `Run ${nameOf(w)} team now`,
         keywords: "start go",
         run: () => on.teamCommand(w, "run"),
+        ...only(w),
       });
     }
     for (const w of teamWs) {
@@ -103,6 +108,7 @@ export function commandList({
         label: `Test the ${nameOf(w)} team`,
         keywords: "self-test check first job",
         run: () => on.teamCommand(w, "test"),
+        ...only(w),
       });
     }
   }
@@ -472,7 +478,7 @@ export const DashCommandPalette = ({
 
   const close = useCallback(() => setIsOpen(false), [setIsOpen]);
   const runIt = (c) => {
-    if (!c) return;
+    if (!c || c.disabled) return;
     close();
     if (c.run) c.run();
   };
@@ -594,9 +600,14 @@ export const DashCommandPalette = ({
                     }}
                     onMouseMove={on ? undefined : () => setAt(i)}
                     onClick={() => runIt(c)}
+                    aria-disabled={c.disabled ? true : undefined}
                   >
-                    <span className="truncate">{c.label}</span>
-                    {on ? (
+                    <span
+                      className={`truncate ${c.disabled ? "dr-role-faint" : ""}`}
+                    >
+                      {c.label}
+                    </span>
+                    {on && !c.disabled ? (
                       <span style={KBD}>↵</span>
                     ) : c.hint ? (
                       <span className="dr-role-faint" style={{ fontSize: 12 }}>

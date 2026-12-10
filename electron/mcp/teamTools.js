@@ -634,6 +634,12 @@ function makeTeamToolHandlers({
     if (!takesTasks(teamId)) {
       return `${name} doesn't take tasks via MCP. The user can turn on "Takes tasks via MCP" in that dashboard's Bots view.`;
     }
+    // Only its schedule starts it (DASH-321).
+    const only =
+      typeof bots.scheduleOnlyReason === "function"
+        ? bots.scheduleOnlyReason(teamId, { opts: { trigger: "ask" } })
+        : null;
+    if (only) return `${name}: ${only}`;
     const lead = bots.list().find((b) => b.id === leadId);
     if (!lead) {
       return `${name} has no team lead. The user can turn one on in that dashboard's Bots view.`;

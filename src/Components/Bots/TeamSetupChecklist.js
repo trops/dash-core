@@ -53,6 +53,7 @@ import {
   testItemField,
 } from "../../utils/teamChecklist";
 import { onJobsChanged } from "../../hooks/useJobs";
+import { useScheduleOnly } from "../../hooks/useScheduleOnly";
 import { turnOnAll, turnOnSteps } from "../../utils/offCommands";
 
 /** The Jobs page, open on a job (DashboardStage's `dash:open-page`). */
@@ -433,7 +434,9 @@ export const TeamSetupChecklist = ({
     );
   }, [teamSettings && teamSettings.testItem && teamSettings.testItem.id]);
   const field = testItemField({ bots, team: { declared: teamDeclared } });
+  const scheduleOnly = useScheduleOnly(workspaceId); // DASH-321
   const blocked = selfTestBlock({
+    scheduleOnly,
     waiting: savedCards.filter((c) => !c.ready).length,
     teamEmpty,
     dirty,

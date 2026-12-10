@@ -36,6 +36,7 @@ import {
   triggerLine,
 } from "./workflowModel";
 import { StartsWhen, WhenItEnds, useOtherFlows } from "./WorkflowStartsWhen";
+import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
@@ -321,9 +322,14 @@ export const WorkflowView = ({
     const f = otherFlows.find((o) => o.value === botId);
     return f ? f.label : null;
   };
+  // "By hand, or by asking the lead" (DASH-321): off, only its schedule
+  // and triggers start it — Run a first job shows disabled, saying so.
+  const byHand = byHandOn(workspace);
   const trigText = entry
-    ? triggerLine({ entry, teamIds, names: flowName })
-    : "Only when you ask. Click to add a schedule or trigger.";
+    ? triggerLine({ entry, teamIds, names: flowName, byHand })
+    : byHand
+      ? "Only when you ask. Click to add a schedule or trigger."
+      : "Nothing starts it. Click to add a schedule or trigger.";
   const lastBot = line[line.length - 1] || null;
   const cleansUp = !!(
     lastBot &&
@@ -395,6 +401,10 @@ export const WorkflowView = ({
       entry={entry}
       teamIds={teamIds}
       queue={teamSettings.oneJobAtATime !== false}
+      byHand={byHand}
+      onByHand={
+        onSaveWorkflow ? (on) => onSaveWorkflow({ byHand: !!on }) : null
+      }
       otherFlows={otherFlows}
       onQueue={async (on) => {
         const b = botsApi();
@@ -656,11 +666,12 @@ export const WorkflowView = ({
                 <Button
                   title="Run a first job"
                   onClick={runFirst}
-                  disabled={busy || !testItem}
+                  disabled={!byHand || busy || !testItem}
                 />
               </div>
               <Caption>
                 {runNote ||
+                  (byHand ? null : `${SCHEDULE_ONLY}.`) ||
                   'A real job. It stops at every "Stop for my OK" step, so nothing leaves Dash until you say so.'}
               </Caption>
             </div>

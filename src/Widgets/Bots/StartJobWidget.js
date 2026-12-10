@@ -12,6 +12,7 @@ import { useJobs } from "../../hooks/useJobs";
 import { entryBot, teamCantStart } from "../../Components/Bots/teamRun";
 import { jobNumberText, startedJob } from "../../Components/Jobs/jobText";
 import { WidgetHead, botsApi, useWidgetTokens } from "./dashWidgetParts";
+import { useScheduleOnly } from "../../hooks/useScheduleOnly";
 
 /**
  * The bots a job can start with: the team's first bot in work order, then
@@ -52,6 +53,8 @@ export const StartJobContent = ({ dashboardId, team }) => {
     skip: dashboardId == null || !since,
   });
   const job = startedJob(jobs, since);
+  // Only its schedule starts it (DASH-321): Start shows disabled, saying so.
+  const scheduleOnly = useScheduleOnly(dashboardId ?? null);
 
   useEffect(() => {
     if (!botId && choices.length) setBotId(choices[0].id);
@@ -85,7 +88,9 @@ export const StartJobContent = ({ dashboardId, team }) => {
   };
 
   const shown =
-    note && note.ok && job ? `Started job ${jobNumberText(job)}` : note?.text;
+    note && note.ok && job
+      ? `Started job ${jobNumberText(job)}`
+      : note?.text || scheduleOnly;
   return (
     <div className="flex flex-col gap-2.5 min-w-0">
       <WidgetHead title="Start a job" />
@@ -114,7 +119,7 @@ export const StartJobContent = ({ dashboardId, team }) => {
         <Button
           title="Start"
           onClick={start}
-          disabled={busy || !task.trim() || !botId}
+          disabled={!!scheduleOnly || busy || !task.trim() || !botId}
         />
       </div>
       {shown ? (

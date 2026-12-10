@@ -23,6 +23,7 @@ import { useSetupSteps } from "./useTeamSetup";
 import { TeamSetupSheet } from "./TeamSetupSheet";
 import { openJob } from "./TeamSetupChecklist";
 import { entryBot, runTeam, testTeam } from "./teamRun";
+import { SCHEDULE_ONLY, byHandOn } from "../../utils/dashboardWorkflow";
 import { setupCountText } from "../../utils/teamChecklist";
 
 /**
@@ -239,9 +240,16 @@ export const TeamStrip = ({
     }
   };
 
+  // Only its schedule starts it (DASH-321): Run now and Test show disabled.
+  const onlyText = byHandOn(workspace) ? null : SCHEDULE_ONLY;
+
   // The command bar's commands: true when this strip took it.
   commands.current = (action) => {
     if (!hasMembers) return false;
+    if (onlyText && (action === "run" || action === "test")) {
+      say(onlyText);
+      return true;
+    }
     if (action === "run" && run.canRun && !run.isRunning && !run.isOver) {
       runNow();
       return true;
@@ -269,7 +277,7 @@ export const TeamStrip = ({
   const shown = faces.slice(0, SHOWN);
   const more = faces.length - shown.length;
   const badge = team && team.badge && team.badge.count ? team.badge : null;
-  const said = note;
+  const said = note || onlyText;
   const runningWord =
     jobsRunning > 0
       ? `${plural(jobsRunning, "job", "jobs")} running`
@@ -385,7 +393,9 @@ export const TeamStrip = ({
               <>
                 <Button
                   onClick={runNow}
-                  disabled={!run.canRun || run.isRunning || run.isOver}
+                  disabled={
+                    !!onlyText || !run.canRun || run.isRunning || run.isOver
+                  }
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <FontAwesomeIcon icon="play" className="h-3 w-3" />
@@ -406,7 +416,7 @@ export const TeamStrip = ({
                     Stop
                   </span>
                 </Button2>
-                <Button2 onClick={test} disabled={testing}>
+                <Button2 onClick={test} disabled={!!onlyText || testing}>
                   <span className="inline-flex items-center gap-1.5">
                     <FontAwesomeIcon icon="flask" className="h-3 w-3" />
                     Test

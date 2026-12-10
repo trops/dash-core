@@ -355,3 +355,25 @@ describe("a line of one bot", () => {
     expect(firstToKeep("b", [])).toEqual({ first: null });
   });
 });
+
+// DASH-321: "By hand, or by asking the lead" off.
+describe("the trigger row when only the schedule starts it", () => {
+  it("no 'or when you ask'", () => {
+    const t = team();
+    const ids = new Set(t.map((b) => b.id));
+    const entry = t.find((b) => b.id === "triage");
+    expect(triggerLine({ entry, teamIds: ids })).toBe(
+      "Weekdays at 09:00 · or when you ask",
+    );
+    expect(triggerLine({ entry, teamIds: ids, byHand: false })).toBe(
+      "Weekdays at 09:00",
+    );
+    expect(triggerLine({ entry: bot("x"), teamIds: ids, byHand: false })).toBe(
+      "Nothing starts it. Click to add a schedule or trigger.",
+    );
+  });
+
+  it("a workflow setting with no first bot doesn't empty the line", () => {
+    expect(storedFirst({ workflow: { byHand: false } })).toBeUndefined();
+  });
+});
