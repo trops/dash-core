@@ -56,6 +56,8 @@ import { EditPanel } from "./EditPanel";
 import { WidgetPanel } from "./WidgetPanel";
 import { WidgetSheet } from "./WidgetSheet";
 import { useWidgetMenu } from "./useWidgetMenu";
+import { useAddFlows } from "./AddFlows/useAddFlows";
+import { AddInPlaceContext } from "./AddFlows/addFlowStore";
 import { gridShapeOf, mainGridOf } from "../Layout/Builder/gridShape";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { moveWidgetToPage } from "../../utils/moveWidgetToPage";
@@ -2431,6 +2433,23 @@ const DashboardStageInner = ({
   // For an empty cell's and a widget's doors (registered once, above).
   activePageRef.current = currentActivePageId;
 
+  // The add flows while viewing (DASH-315): an empty cell's "+ Add
+  // something here", the gallery, Try with your data, the lead's preview.
+  const { addInPlace, modals: addFlowModals } = useAddFlows({
+    dashboard: workspaceSelected,
+    pageId: currentActivePageId,
+    enabled:
+      !popout &&
+      previewMode &&
+      !isEditingDashboard &&
+      stageMode === "dashboard" &&
+      !!workspaceSelected,
+    canSave: !!(dashApi && credentials?.appId),
+    save: (next) =>
+      saveRightAway(reconcileWorkspaceAfterLayoutChange(next), "widget"),
+    openProviders: () => openAppSettings("providers"),
+  });
+
   // Stable refs for tab/dashboard handlers so the open/close-dashboard
   // listener doesn't have to re-subscribe on every render.
   const handleCloseTabRef = useRef(null);
@@ -2763,7 +2782,7 @@ const DashboardStageInner = ({
     try {
       if (workspaceItem === undefined) return null;
       return (
-        <>
+        <AddInPlaceContext.Provider value={addInPlace}>
           {/* Marked open while it loads; its widgets paused if Dash froze
               on it last time (the widget guard). */}
           <WidgetPauseBanner dashboard={workspaceItem} />
@@ -2789,7 +2808,7 @@ const DashboardStageInner = ({
               </div>
             );
           })}
-        </>
+        </AddInPlaceContext.Provider>
       );
     } catch (e) {
       console.log(e);
@@ -3665,6 +3684,7 @@ const DashboardStageInner = ({
                 }}
               />
             ) : null}
+            {addFlowModals}
             {isEditingDashboard && (
               <PendingSettingsContext.Provider value={pendingSettings}>
                 <EditPanel
