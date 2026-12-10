@@ -310,5 +310,6 @@ it("the header has no team ⋯: budget, export and publish moved to Dashboard se
   }
   // The header's other actions stay.
   expect(screen.getByRole("button", { name: "Setup & test" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "+ Add bot" })).toBeTruthy();
+  // No "+ Add bot" either: bots are added with the line's + (John).
+  expect(screen.queryByRole("button", { name: "+ Add bot" })).toBeNull();
 });
