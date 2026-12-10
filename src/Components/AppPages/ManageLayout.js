@@ -5,6 +5,7 @@ import {
   DropdownPanel,
   FontAwesomeIcon,
   MenuItem2,
+  StatusBadge,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -334,6 +335,15 @@ export const OverflowMenu = ({
                   <FontAwesomeIcon icon={item.icon} className="h-3.5 w-3.5" />
                 ) : null}
                 {item.label}
+                {/* A count that needs a look (a widget's broken links). */}
+                {item.badge ? (
+                  <StatusBadge
+                    dot={false}
+                    size="sm"
+                    state="error"
+                    label={String(item.badge)}
+                  />
+                ) : null}
               </span>
             </MenuItem2>
           </React.Fragment>

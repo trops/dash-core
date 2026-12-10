@@ -38,6 +38,7 @@ import { WorkspaceScopeContext } from "./LayoutGridContainer";
 import { LayoutPageContext } from "./WorkspaceScopeContext";
 import { ProviderSelector } from "../../Provider/ProviderSelector";
 import { alreadyThere, cellProblem, followNewWidget } from "./cellPlacement";
+import { railGridAction } from "./gridShape";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
 import { ownPrefs } from "../../../utils/defaultChanges";
 
@@ -486,6 +487,18 @@ export const LayoutBuilder = ({
         detail.cellNumber,
         detail.widgetKey,
       );
+      return;
+    }
+
+    // The edit rail's Add and the edit bar's grid shape (DASH-314).
+    if (action === "add" || action === "set-grid") {
+      railGridAction(detail, {
+        ws,
+        scope,
+        pageId,
+        commit: commitWorkspace,
+        place: handleDropWidgetFromSidebar,
+      });
       return;
     }
 
@@ -1349,7 +1362,13 @@ export const LayoutBuilder = ({
     }
   }
 
-  function handleDropWidgetFromSidebar(gridContainerId, cellNumber, widgetKey) {
+  function handleDropWidgetFromSidebar(
+    gridContainerId,
+    cellNumber,
+    widgetKey,
+    // The workspace to place it in (the rail's Add after adding a row).
+    baseWorkspace = null,
+  ) {
     try {
       console.log(
         "[LayoutBuilder] Drop widget from sidebar:",
@@ -1368,7 +1387,7 @@ export const LayoutBuilder = ({
       };
 
       // Remove old widget from layout if the target cell is already occupied
-      let workspace = currentWorkspace;
+      let workspace = baseWorkspace || currentWorkspace;
       const gridContainer = workspace["layout"].find(
         (item) => item.id === gridContainerId,
       );

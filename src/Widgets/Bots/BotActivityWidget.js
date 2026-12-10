@@ -15,6 +15,7 @@ import {
   triggerLabel,
 } from "../../Components/Bots/botConversation";
 import { dayTime, openBotsView } from "./BotResultsWidget";
+import { WidgetHead, clockText } from "./dashWidgetParts";
 
 const STATUS_TEXT = {
   completed: "Completed",
@@ -104,30 +105,10 @@ export const BotActivityContent = ({ dashboardId, team }) => {
     if (g && g.day === day) g.rows.push(r);
     else groups.push({ day, rows: [r] });
   }
-  const tone = (status) =>
-    status === "completed"
-      ? ["success", "check"]
-      : status === "failed"
-        ? ["error", "exclamation"]
-        : status === "running"
-          ? ["info", "spinner"]
-          : ["neutral", "circle-stop"];
-
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div
-        className={`flex flex-row items-center gap-3 pb-3 border-b ${hairline}`}
-      >
-        <span
-          className={`dr-chat-card flex flex-shrink-0 items-center justify-center h-8 w-8 rounded-lg border ${hairline}`}
-        >
-          <FontAwesomeIcon icon="bolt" className={`h-3.5 w-3.5 ${muted}`} />
-        </span>
-        <span className={`flex-1 text-sm font-semibold ${strong}`}>
-          Bot activity
-        </span>
-      </div>
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pt-3">
+      <WidgetHead title="Bot activity" />
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pt-2.5">
         {approvals.map((a) => (
           <button
             key={a.id}
@@ -156,53 +137,45 @@ export const BotActivityContent = ({ dashboardId, team }) => {
         ) : null}
         {groups.map((g) => (
           <div key={g.day} className="flex flex-col">
-            <span
-              className={`text-xs font-semibold uppercase tracking-wider pt-2 pb-1 ${muted}`}
-            >
-              {g.day}
-            </span>
+            {g.day === "Today" ? null : (
+              <span
+                className={`text-xs font-semibold uppercase tracking-wider pt-2 pb-1 ${muted}`}
+              >
+                {g.day}
+              </span>
+            )}
             {g.rows.map((r, i) => {
-              const trigger = triggerLabel(r.run, nameOf);
               const t = r.run.endedAt || r.run.startedAt;
-              const [state, icon] = tone(r.run.status);
-              const s = statusTokens[state] || {};
-              const time = t
-                ? new Date(t).toLocaleTimeString(undefined, {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })
-                : null;
+              const failed = r.run.status === "failed";
+              const line = summaryLine(r.run);
               return (
                 <button
                   key={`${r.botId}-${t}-${i}`}
                   type="button"
                   data-testid="bot-activity-row"
+                  title={[
+                    STATUS_TEXT[r.run.status],
+                    triggerLabel(r.run, nameOf),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   onClick={() => openBotsView(dashboardId, r.botId, "activity")}
-                  className={`dr-clickable text-left flex flex-row items-start gap-3 rounded-lg px-1 py-2 ${i ? `border-t ${hairline}` : ""}`}
+                  className={`dr-clickable text-left flex flex-row items-baseline gap-2.5 py-1.5 text-sm ${i ? `border-t ${hairline}` : ""}`}
                 >
-                  <span
-                    className={`flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full ${s.bg || ""}`}
-                    aria-label={STATUS_TEXT[r.run.status] || r.run.status}
-                  >
-                    <FontAwesomeIcon
-                      icon={icon}
-                      className={`h-3 w-3 ${s.icon || muted} ${r.run.status === "running" ? "animate-spin" : ""}`}
-                    />
+                  <span className={`flex-none w-10 font-mono text-xs ${muted}`}>
+                    {r.run.status === "running" ? "now" : clockText(t)}
                   </span>
-                  <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-                    <span className="flex flex-row items-baseline gap-2">
-                      <span className={`text-sm font-semibold ${strong}`}>
-                        {r.botName}
-                      </span>
-                      <span className={`text-xs ${muted}`}>
-                        {[time, trigger].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-xs truncate ${r.run.status === "failed" ? statusTokens.error.icon || "" : muted}`}
-                    >
-                      {summaryLine(r.run)}
-                    </span>
+                  <span
+                    className={`flex-1 min-w-0 ${failed ? statusTokens.error.icon || "" : strong}`}
+                  >
+                    {[
+                      r.botName,
+                      r.run.status === "running"
+                        ? "is working"
+                        : line || STATUS_TEXT[r.run.status] || "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </button>
               );

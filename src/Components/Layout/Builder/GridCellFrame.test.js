@@ -84,6 +84,42 @@ describe("GridCellFrame", () => {
     expect(screen.queryByLabelText("Important Emails widget menu")).toBeNull();
   });
 
+  test("the WidgetMenu board's menu (DASH-314): its items, a count on Events", () => {
+    const calls = [];
+    const item = (label, extra = {}) => ({
+      label,
+      onClick: () => calls.push(label),
+      ...extra,
+    });
+    render(
+      frame(false, {
+        label: "Open tickets",
+        onPopout: () => {},
+        menuItems: [
+          item("Settings"),
+          item("Events", { badge: 1 }),
+          item("Pop out"),
+          item("Move or resize…"),
+          item("Remove from dashboard", { danger: true }),
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByLabelText("Open tickets widget menu"));
+    for (const name of [
+      "Settings",
+      "Pop out",
+      "Move or resize…",
+      "Remove from dashboard",
+    ]) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+    expect(screen.getByText("Events").parentElement).toHaveTextContent(
+      "Events1",
+    );
+    fireEvent.click(screen.getByText("Move or resize…"));
+    expect(calls).toEqual(["Move or resize…"]);
+  });
+
   test("no menu without a popout handler", () => {
     render(frame(false, { label: "Important Emails" }));
     expect(screen.queryByLabelText(/widget menu/)).toBeNull();

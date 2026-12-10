@@ -110,11 +110,19 @@ function useLastReply(id, chats) {
  * @param {object|null} request  the newest door's request ({ seq, … })
  * @param {boolean} editing  the dashboard is being edited
  * @param {object} leadProps  LeadWorkspace's door callbacks
+ * @param {number|null} inboxRequest  a new value opens the Inbox (over the
+ *   editor while editing: the edit rail's View, DASH-314)
+ * @param {(count: number) => void} [onNeedsCount]  what needs you, counted
+ * @param {boolean} [hideLauncher]  a sheet is over its corner (a widget's
+ *   settings, DASH-314)
  */
 export const PlannerRail = ({
   request = null,
   editing = false,
   leadProps = {},
+  inboxRequest = null,
+  onNeedsCount = null,
+  hideLauncher = false,
 }) => {
   const { workspaceData = null, workspaces = EMPTY } =
     useContext(WorkspaceContext) || {};
@@ -183,6 +191,15 @@ export const PlannerRail = ({
   useEffect(() => {
     if (!editing) setOverEditor(false);
   }, [editing]);
+  // The edit rail's View: the Inbox.
+  useEffect(() => {
+    if (inboxRequest == null) return;
+    setOpen(true);
+    setTab("inbox");
+    setFull(false);
+    if (editing) setOverEditor(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inboxRequest]);
   useEffect(() => {
     if (!wantsFull) setAutoOff(false);
   }, [wantsFull]);
@@ -308,6 +325,9 @@ export const PlannerRail = ({
   }, []);
 
   const count = list.needs.length;
+  useEffect(() => {
+    if (onNeedsCount) onNeedsCount(count);
+  }, [count, onNeedsCount]);
   const railOpen = shown && !expanded;
   const pulse = useAttentionPulse(list.newestAt, !open);
   return (
@@ -504,7 +524,7 @@ export const PlannerRail = ({
         dashboards={dashboards}
         onClose={closeSheet}
       />
-      {!open && !editing ? (
+      {!open && !editing && !hideLauncher ? (
         <PlannerLauncher
           name={lead.name}
           line={launcherLine(list.needs) || leadLine}

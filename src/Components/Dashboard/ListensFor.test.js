@@ -5,7 +5,7 @@ import { ListensFor } from "./ListensFor";
 
 /**
  * The widget panel's "Listens for" (consolidation Phase 3P): one row per
- * wiring, × to stop, "+ Listen for another widget" to add — the same
+ * wiring, × to stop, "+ Listen for something" to add — the same
  * listeners the old editor wrote, handed back for the dashboard's Save.
  */
 
@@ -93,7 +93,7 @@ test("× stops listening and hands back the change", () => {
   expect(screen.getByText("Nothing yet.")).toBeInTheDocument();
 });
 
-test("+ Listen for another widget: pick what to listen for, then Add", () => {
+test("+ Listen for something: pick what to listen for, then Add", () => {
   const item = hits({});
   const onUpdate = jest.fn();
   render(
@@ -105,7 +105,7 @@ test("+ Listen for another widget: pick what to listen for, then Add", () => {
     />,
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "+ Listen for another widget" }),
+    screen.getByRole("button", { name: "+ Listen for something" }),
   );
   fireEvent.change(screen.getByRole("combobox", { name: "When" }), {
     target: { value: "trops.algolia-search.AlgoliaSearchBox[4].queryChanged" },
@@ -143,7 +143,7 @@ test("nothing on the dashboard sends events: says so instead of a picker", () =>
     />,
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "+ Listen for another widget" }),
+    screen.getByRole("button", { name: "+ Listen for something" }),
   );
   expect(
     screen.getByText(

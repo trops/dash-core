@@ -37,6 +37,8 @@ import {
 import { widgetKey } from "../../Widget/widgetGuard";
 import { useConfigTokens } from "./ConfigListRow";
 import { ListensFor } from "./ListensFor";
+import { BrokenLinks, SendsTo } from "./SendsTo";
+import { forEachWidget } from "../../utils/providerResolution";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { versionLine } from "./useWidgetSources";
 import { refreshCopy } from "../../utils/refreshCopyDefaults";
@@ -140,7 +142,17 @@ export const WidgetPanel = ({
   sources = null,
   // Bumped when the dashboard saves: what's on screen is the new baseline.
   savedAt = 0,
+  // The widget sheet on the dashboard (DASH-314, the WidgetMenu board):
+  // one tab at a time — "settings" (its settings, connections, schedule…)
+  // or "events" (Sends, Listens for, its broken links) — with no View code
+  // / Open larger row, a Save bar that's always there, and Discard.
+  only = null,
+  cancelTitle = "Cancel",
+  // The Events tab's "All listeners on this dashboard" (Dashboard settings
+  // › Listeners).
+  onOpenAllListeners = null,
 }) => {
+  const sheet = only === "settings" || only === "events";
   const { currentTheme } = useContext(ThemeContext) || {};
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
@@ -161,6 +173,12 @@ export const WidgetPanel = ({
   const currentPrefsRef = useRef({});
   // A new baseline (after a save) draws the bar again.
   const [, setBaseline] = useState(0);
+  // Sends and broken links change other widgets' listeners: counted here,
+  // and Cancel puts the whole page back as it was when opened.
+  const [otherChanges, setOtherChanges] = useState(0);
+  const openedWorkspaceRef = useRef(workspace);
+  // "Pick another widget" opens Listens for's add.
+  const [listenRequest, setListenRequest] = useState(0);
   const refs = {
     settings: useRef(null),
     connections: useRef(null),
@@ -207,6 +225,8 @@ export const WidgetPanel = ({
     openedRef.current = local.item
       ? { ...local.item, userPrefs: currentPrefsRef.current }
       : local.item;
+    openedWorkspaceRef.current = local.workspace;
+    setOtherChanges(0);
     setDraftPrefs(null);
     setRevealAll(false);
     setBaseline((n) => n + 1);
@@ -272,7 +292,7 @@ export const WidgetPanel = ({
     shownKeys(userConfig, currentPrefs),
   );
   const failingKeys = Object.keys(failing);
-  const changes = changeCount(openedRef.current, current);
+  const changes = changeCount(openedRef.current, current) + otherChanges;
   // Save waits only for a setting changed since it was selected that fails
   // — one that was already wrong says so, but never blocks other edits.
   const openedPrefs = (openedRef.current && openedRef.current.userPrefs) || {};
@@ -321,6 +341,14 @@ export const WidgetPanel = ({
   // when it was selected — nothing else about it (where it sits stays).
   // Anything typed is applied first, so nothing lands on top of the undo.
   const cancel = () => {
+    if (otherChanges > 0 && openedWorkspaceRef.current && openedRef.current) {
+      onUpdate(openedRef.current, openedWorkspaceRef.current);
+      setOtherChanges(0);
+      setDraftPrefs(null);
+      setRevealAll(false);
+      setSettingsKey((k) => k + 1);
+      return;
+    }
     const flushed =
       typeof flushRef.current === "function" ? flushRef.current() : null;
     const ws = (flushed && flushed.workspace) || local.workspace;
@@ -417,19 +445,22 @@ export const WidgetPanel = ({
         )}
       </section>
 
-      <section
-        ref={refs.listeners}
-        aria-label="Listens for"
-        className="flex flex-col gap-2"
-      >
-        <SectionLabel>Listens for</SectionLabel>
-        <ListensFor
-          item={local.item}
-          workspace={local.workspace}
-          name={name}
-          onUpdate={onUpdate}
-        />
-      </section>
+      {/* The sheet has its own Events tab for these. */}
+      {sheet ? null : (
+        <section
+          ref={refs.listeners}
+          aria-label="Listens for"
+          className="flex flex-col gap-2"
+        >
+          <SectionLabel>Listens for</SectionLabel>
+          <ListensFor
+            item={local.item}
+            workspace={local.workspace}
+            name={name}
+            onUpdate={onUpdate}
+          />
+        </section>
+      )}
 
       {/* Only for widgets that have them; they wait for Save too. */}
       {has.notifications ? (
@@ -476,8 +507,81 @@ export const WidgetPanel = ({
     </>
   );
 
+  // A change to other widgets' listeners (Sends, broken links): this
+  // widget as it is in the changed page, and the page.
+  const onWiring = (nextWorkspace) => {
+    let self = local.item;
+    forEachWidget(nextWorkspace, (li) => {
+      if (
+        li &&
+        local.item &&
+        li.id === local.item.id &&
+        li.component === local.item.component
+      )
+        self = li;
+    });
+    setOtherChanges((n) => n + 1);
+    onUpdate(self, nextWorkspace);
+  };
+  const box = (label, body, ref = null) => (
+    <section
+      ref={ref}
+      aria-label={label}
+      className={`flex flex-col gap-2.5 rounded-xl border p-3.5 ${hairline}`}
+    >
+      <strong
+        className={`text-sm ${currentTheme?.["text-neutral-light"] || ""} dr-role-text`}
+      >
+        {label}
+      </strong>
+      {body}
+    </section>
+  );
+  const eventSections = (
+    <>
+      {box(
+        "Sends",
+        <SendsTo
+          item={local.item}
+          workspace={local.workspace}
+          name={name}
+          onUpdate={onWiring}
+        />,
+      )}
+      {box(
+        "Listens for",
+        <ListensFor
+          key={listenRequest}
+          item={local.item}
+          workspace={local.workspace}
+          name={name}
+          onUpdate={onUpdate}
+          startAdding={listenRequest > 0}
+        />,
+        refs.listeners,
+      )}
+      <BrokenLinks
+        item={local.item}
+        workspace={local.workspace}
+        onUpdate={onWiring}
+        onPickAnother={() => setListenRequest((n) => n + 1)}
+      />
+      {onOpenAllListeners ? (
+        // A link, as the board draws it: Dashboard settings › Listeners.
+        <button
+          type="button"
+          role="link"
+          onClick={onOpenAllListeners}
+          className={`self-start text-xs underline ${currentTheme?.["text-primary-light"] || ""} dr-role-accent`}
+        >
+          All listeners on this dashboard
+        </button>
+      ) : null}
+    </>
+  );
+
   const saveBar =
-    changes > 0 || blockingKeys.length > 0 ? (
+    sheet || changes > 0 || blockingKeys.length > 0 ? (
       <div
         role="group"
         aria-label="Unsaved changes"
@@ -492,14 +596,21 @@ export const WidgetPanel = ({
         >
           {blockingKeys.length
             ? fixFirstText(blockingKeys.length)
-            : unsavedText(changes)}
+            : changes > 0
+              ? unsavedText(changes)
+              : "No unsaved changes"}
         </span>
-        <Button2 title="Cancel" size="sm" onClick={cancel} />
+        <Button2
+          title={cancelTitle}
+          size={sheet ? "md" : "sm"}
+          onClick={cancel}
+          disabled={sheet && changes === 0}
+        />
         <Button
           title="Save"
-          size="sm"
+          size={sheet ? "md" : "sm"}
           onClick={save}
-          disabled={blockingKeys.length > 0}
+          disabled={blockingKeys.length > 0 || (sheet && changes === 0)}
         />
       </div>
     ) : null;
@@ -560,34 +671,57 @@ export const WidgetPanel = ({
 
   return (
     <div className="flex flex-col flex-1 min-h-0" data-testid="widget-panel">
-      <div className="flex flex-col gap-3 px-4 pt-2 pb-3">
-        <div className="flex flex-row flex-wrap gap-2">
-          <Button3
-            title="View code"
-            size="sm"
-            onClick={() => setCodeOpen(true)}
-          />
-          <Button3
-            title="Open larger ⤢"
-            size="sm"
-            ariaLabel="Open larger"
-            onClick={() => setLarger(true)}
-          />
-        </div>
-        {problemsLine}
-      </div>
-      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-6 px-4 pb-4">
-        {larger ? (
-          <span className={`text-sm ${muted}`}>Open in the larger view.</span>
-        ) : (
-          <>
-            {problemsSection}
-            {settingsSection}
-            {restSections}
-          </>
-        )}
-      </div>
-      {larger ? null : saveBar}
+      {sheet ? (
+        <>
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-4 px-5 py-4">
+            {only === "events" ? (
+              eventSections
+            ) : (
+              <>
+                {problemsLine}
+                {problemsSection}
+                {settingsSection}
+                {restSections}
+              </>
+            )}
+          </div>
+          {saveBar}
+        </>
+      ) : null}
+      {sheet ? null : (
+        <>
+          <div className="flex flex-col gap-3 px-4 pt-2 pb-3">
+            <div className="flex flex-row flex-wrap gap-2">
+              <Button3
+                title="View code"
+                size="sm"
+                onClick={() => setCodeOpen(true)}
+              />
+              <Button3
+                title="Open larger ⤢"
+                size="sm"
+                ariaLabel="Open larger"
+                onClick={() => setLarger(true)}
+              />
+            </div>
+            {problemsLine}
+          </div>
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-6 px-4 pb-4">
+            {larger ? (
+              <span className={`text-sm ${muted}`}>
+                Open in the larger view.
+              </span>
+            ) : (
+              <>
+                {problemsSection}
+                {settingsSection}
+                {restSections}
+              </>
+            )}
+          </div>
+          {larger ? null : saveBar}
+        </>
+      )}
 
       <Modal
         isOpen={larger}

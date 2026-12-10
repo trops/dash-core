@@ -86,11 +86,12 @@ describe("BotActivityContent (TEAM-012)", () => {
     // The run's last line (its conclusion), not the opening narration.
     expect(rows[0]).toHaveTextContent("Top priority: check the AWS alarm");
     expect(rows[0]).not.toHaveTextContent("load the tools");
-    // Trigger chains use bot names, never ids.
-    expect(rows[0]).toHaveTextContent(
+    // Trigger chains use bot names, never ids: the row's tooltip (the
+    // board's feed row is the time and one line, DASH-314).
+    expect(rows[0].getAttribute("title")).toContain(
       "Triggered by Inbox › Completed · Inbox → Writer",
     );
-    expect(rows[0]).not.toHaveTextContent("bot_i");
+    expect(rows[0].getAttribute("title")).not.toContain("bot_i");
     expect(rows[1]).toHaveTextContent("Inbox");
     expect(rows[1]).toHaveTextContent("invalid x-api-key");
     expect(screen.queryByText("Elsewhere")).toBeNull();

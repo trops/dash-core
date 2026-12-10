@@ -1,5 +1,39 @@
 import { BotResultsWidget } from "./BotResultsWidget";
 import { BotActivityWidget } from "./BotActivityWidget";
+import { StartJobWidget } from "./StartJobWidget";
+import { JobRunWidget } from "./JobRunWidget";
+import { TalkToBotWidget } from "./TalkToBotWidget";
+import { TeamWidget } from "./TeamWidget";
+
+// The DashWidgets board's built-in widgets (DASH-314): same package, no
+// providers, only this dashboard's team.
+const dashWidget = (
+  name,
+  displayName,
+  component,
+  icon,
+  description,
+  extra,
+) => ({
+  id: `dash.bots.${name}`,
+  scope: "dash",
+  packageName: "bots",
+  name,
+  displayName,
+  component,
+  canHaveChildren: false,
+  type: "widget",
+  workspace: "bots-workspace",
+  package: "Bots (built in)",
+  author: "Dash",
+  icon,
+  description,
+  events: [],
+  eventHandlers: [],
+  providers: [],
+  userConfig: {},
+  ...(extra || {}),
+});
 
 /**
  * Built-in bot widgets (bot-teams TEAM-012). They ship with dash-core —
@@ -56,6 +90,45 @@ export const BOT_WIDGET_CONFIGS = [
     providers: [],
     userConfig: {},
   },
+  dashWidget(
+    "StartJob",
+    "Start a job",
+    StartJobWidget,
+    "play",
+    "Start a job on this dashboard's team: what to do, and which bot starts it.",
+  ),
+  dashWidget(
+    "JobRun",
+    "Job run",
+    JobRunWidget,
+    "list-check",
+    "This dashboard's job, step by step, with Approve, Open and Stop.",
+  ),
+  dashWidget(
+    "TalkToBot",
+    "Talk to a bot",
+    TalkToBotWidget,
+    "comments",
+    "A conversation with this dashboard's lead, or a bot you pick.",
+    {
+      userConfig: {
+        botId: {
+          type: "text",
+          defaultValue: "",
+          displayName: "Bot",
+          instructions: "The bot to talk to. Empty: the dashboard's lead.",
+          required: false,
+        },
+      },
+    },
+  ),
+  dashWidget(
+    "Team",
+    "Team",
+    TeamWidget,
+    "users",
+    "This dashboard's bots and what each is doing.",
+  ),
 ];
 
 /** Register the built-in bot widgets with a ComponentManager. */

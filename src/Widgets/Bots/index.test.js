@@ -6,7 +6,7 @@ jest.mock("../../Components/Bots/useTeamBots", () => ({
 }));
 
 describe("built-in bot widgets (TEAM-012)", () => {
-  it("registers Bot results and Bot activity under dash.bots", () => {
+  it("registers the built-in bot widgets under dash.bots", () => {
     const registered = [];
     registerBotWidgets({
       registerWidget: (c, key) => registered.push([c.id, key, c.type]),
@@ -14,6 +14,11 @@ describe("built-in bot widgets (TEAM-012)", () => {
     expect(registered).toEqual([
       ["dash.bots.BotResults", "dash.bots.BotResults", "widget"],
       ["dash.bots.BotActivity", "dash.bots.BotActivity", "widget"],
+      // The DashWidgets board's (DASH-314).
+      ["dash.bots.StartJob", "dash.bots.StartJob", "widget"],
+      ["dash.bots.JobRun", "dash.bots.JobRun", "widget"],
+      ["dash.bots.TalkToBot", "dash.bots.TalkToBot", "widget"],
+      ["dash.bots.Team", "dash.bots.Team", "widget"],
     ]);
   });
 
@@ -24,7 +29,10 @@ describe("built-in bot widgets (TEAM-012)", () => {
       path.join(__dirname, "../../../electron/controller/botController.js"),
       "utf8",
     );
-    for (const c of BOT_WIDGET_CONFIGS) expect(ctrl).toContain(`"${c.id}"`);
+    // The two Show on dashboard places; the DashWidgets board's are added
+    // from the edit rail (DASH-314).
+    for (const c of BOT_WIDGET_CONFIGS.slice(0, 2))
+      expect(ctrl).toContain(`"${c.id}"`);
   });
 
   it("keeps the bot link as a widget setting", () => {

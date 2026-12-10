@@ -1,16 +1,13 @@
 import React, { useContext, useEffect, useState } from "react";
 import {
-  Button,
-  Button2,
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
   StatusBadge,
   SubHeading,
-  SubHeading3,
-  Tag,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
+import { EditBar } from "./EditBar";
 import deepEqual from "deep-equal";
 
 /**
@@ -23,7 +20,9 @@ import deepEqual from "deep-equal";
  * jobs — open from the strip's ⋯, or from quiet "Team" and "Jobs" actions
  * here when there's no strip (a dashboard with no bots). While one shows,
  * the title is a breadcrumb ("← Code Factory › Team") whose name goes back.
- * Editing: what's being edited, + Row / + Column, Cancel and Save.
+ * Editing: the EditMode board's bar (DASH-314) — "Editing <name>", the
+ * page grid's Columns, Row height and Gap, how many changes wait, Cancel
+ * and Done (saves and leaves edit mode).
  */
 const VIEW_NAMES = { bots: "Team", goals: "Jobs" };
 
@@ -38,9 +37,11 @@ export const DashboardHeader = ({
   // Select-to-edit (phase 1c): the breadcrumb and the grid buttons.
   selectionLabel = null,
   selectionKind = null,
-  onClearSelection = null,
-  onAddRow = null,
-  onAddColumn = null,
+  // Editing (DASH-314): the shown page's grid ({ cols, rowSize, gap }, see
+  // gridShape), its change (a patch), and how many changes wait.
+  gridShape = null,
+  onGridChange = null,
+  changeCount = 0,
   // Name, folder, theme, layout toggles and Dashboard Config moved to the
   // EditPanel (create-entry phase 1b).
   // The stage's view: "dashboard", the team ("bots") or its jobs ("goals").
@@ -173,64 +174,15 @@ export const DashboardHeader = ({
           </div>
         </>
       ) : (
-        <>
-          {/* Edit mode (create-entry phase 1b): say what is being edited;
-              name, folder, theme, layout toggles and Dashboard Config live
-              in the EditPanel on the right. */}
-          <nav
-            aria-label="What you are editing"
-            className="flex flex-row items-center gap-3 flex-1 min-w-0"
-          >
-            <Tag text="Editing" />
-            {selectionLabel ? (
-              <>
-                <Button3
-                  title={dashboardTitle}
-                  onClick={onClearSelection}
-                  size="sm"
-                />
-                <span className="opacity-50">›</span>
-                <span
-                  className={`font-semibold truncate ${currentTheme["text-primary-light"] || ""}`}
-                >
-                  {selectionLabel}
-                </span>
-                {selectionKind && (
-                  <span
-                    className={`text-xs ${currentTheme["text-primary-medium"] || ""} dr-role-accent`}
-                  >
-                    {selectionKind}
-                  </span>
-                )}
-              </>
-            ) : (
-              <SubHeading3
-                title={dashboardTitle}
-                padding={false}
-                className="font-bold text-base truncate"
-              />
-            )}
-          </nav>
-          {/* +Row / +Column stay quiet (ghost); Cancel is secondary; Save
-              is the one primary button. */}
-          <div className="flex flex-row gap-2 shrink-0 items-center">
-            {onAddRow && <Button3 title="+ Row" onClick={onAddRow} size="sm" />}
-            {onAddColumn && (
-              <Button3 title="+ Column" onClick={onAddColumn} size="sm" />
-            )}
-            {onClickEdit !== null && (
-              <Button2 title="Cancel" onClick={onClickEdit} size="sm" />
-            )}
-            {onSaveChanges !== null && (
-              <Button onClick={onSaveChanges} size="sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <FontAwesomeIcon icon="check" className="h-3 w-3" />
-                  Save
-                </span>
-              </Button>
-            )}
-          </div>
-        </>
+        <EditBar
+          title={dashboardTitle}
+          selectionLabel={selectionLabel}
+          gridShape={gridShape}
+          onGridChange={onGridChange}
+          changeCount={changeCount}
+          onCancel={onClickEdit}
+          onDone={onSaveChanges}
+        />
       )}
     </div>
   );
