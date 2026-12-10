@@ -326,3 +326,50 @@ describe("planEnsureLead", () => {
     );
   });
 });
+
+describe("turning a lead off keeps a real bot (DASH-320)", () => {
+  const { planTurnOffLead, planTurnOnLead } = require("./teamLeads");
+  const planner = {
+    id: "bot_planner",
+    name: "Planner",
+    role: "lead",
+    workspaceId: "ws1",
+    instructions: "Plan the ticket into steps for the Coder.",
+  };
+
+  it("a lead with your own instructions is kept and loses only its role", () => {
+    const plan = planTurnOffLead(planner);
+    assert.equal(plan.action, "demote");
+    assert.equal(plan.id, "bot_planner");
+    assert.equal(plan.patch.formerLead, true);
+    assert.ok("role" in plan.patch && plan.patch.role === undefined);
+    // Its instructions, name and team aren't touched.
+    assert.equal(plan.patch.instructions, undefined);
+    assert.equal(plan.patch.name, undefined);
+    assert.equal(plan.patch.workspaceId, undefined);
+  });
+
+  it("only a lead with nothing of yours in it is deleted", () => {
+    assert.deepEqual(
+      planTurnOffLead({ ...planner, id: "bot_auto", instructions: "" }),
+      { action: "delete", id: "bot_auto" },
+    );
+    assert.deepEqual(
+      planTurnOffLead({ ...planner, id: "bot_auto", instructions: "  " }),
+      { action: "delete", id: "bot_auto" },
+    );
+    assert.deepEqual(planTurnOffLead(null), { action: "none" });
+  });
+
+  it("turning it back on gives the former lead its role back", () => {
+    const kept = { ...planner, role: undefined, formerLead: true };
+    const other = { id: "bot_coder", name: "Coder", workspaceId: "ws1" };
+    assert.deepEqual(planTurnOnLead([other, kept], "ws1"), {
+      id: "bot_planner",
+      patch: { role: "lead", formerLead: undefined },
+    });
+    // Another dashboard's former lead isn't taken.
+    assert.equal(planTurnOnLead([kept], "ws2"), null);
+    assert.equal(planTurnOnLead([other], "ws1"), null);
+  });
+});
