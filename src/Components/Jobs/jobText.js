@@ -524,3 +524,14 @@ export function openJobOfBot(jobs, botId) {
     ) || null
   );
 }
+
+/** The job a Start set going: the newest one made since `since` (ms). */
+export function startedJob(jobs, since) {
+  if (!since) return null;
+  return (
+    (jobs || []).find((j) => {
+      const at = Date.parse(j.createdAt || j.startedAt || "");
+      return Number.isFinite(at) && at >= since - 1000;
+    }) || null
+  );
+}

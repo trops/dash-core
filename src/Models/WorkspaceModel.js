@@ -5,6 +5,7 @@ import { migrateScopedIdsInWorkspace } from "../utils/migrateScopedIdsInWorkspac
 import { cleanForeignWidgetsFromWorkspace } from "../utils/cleanForeignWidgetsFromWorkspace";
 import { migrateLayoutItemTypes } from "../utils/migrateLayoutItemTypes";
 import { ComponentManager } from "../ComponentManager";
+import { cleanBrief } from "../utils/dashboardBrief";
 
 /**
  * Default layout for a brand-new workspace: a single 1x1 grid container
@@ -63,6 +64,7 @@ export const WorkspaceModel = (workspaceItem) => {
     "version",
     "selectedProviders",
     "themeKey",
+    "brief",
   ];
   const validWorkspaceTypes = ["layout", "widget", "workspace"];
 
@@ -175,6 +177,10 @@ export const WorkspaceModel = (workspaceItem) => {
   // When it was last saved (the main process stamps it): newest-first lists
   // and "updated … ago" read it.
   if (obj.updatedAt) workspace.updatedAt = obj.updatedAt;
+  // The dashboard brief (DASH-316): goal, house rules and done checks every
+  // bot on its team reads first. Kept only when it says something.
+  const brief = cleanBrief(obj.brief);
+  if (brief) workspace.brief = brief;
 
   // Cross-dashboard contamination cleanup. Some earlier code path
   // (most likely a shared sidebarLayout array reference between two

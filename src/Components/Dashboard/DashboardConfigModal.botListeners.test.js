@@ -108,7 +108,8 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
     ]);
   });
 
-  it("counts bots apart from widgets when nothing can listen", async () => {
+  it("counts the bots that send when nothing can listen", async () => {
+    // The widget sends only what every widget sends: nothing for the workflow to start on (DASH-316).
     window.mainApi = {
       bots: {
         list: jest.fn().mockResolvedValue([
@@ -118,9 +119,6 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
         listToolSources: jest.fn().mockResolvedValue([]),
       },
     };
-    const emitterOnly = {
-      "trops.gmail.GmailInbox": { name: "Gmail Inbox", events: ["sent"] },
-    };
     render(
       <DashboardConfigModal
         isOpen
@@ -128,7 +126,7 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
         workspace={workspace}
         appProviders={{}}
         getWidgetRequirements={() => []}
-        getWidgetConfig={(c) => emitterOnly[c] || null}
+        getWidgetConfig={() => null}
         onSaveBindings={() => {}}
         onSaveListeners={() => {}}
         initialTab="listeners"
@@ -144,5 +142,58 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
         "No widget on this dashboard can listen for events yet.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("the workflow starts on a widget's event: ticked, saved on its first bot (DASH-316)", async () => {
+    const save = jest.fn().mockResolvedValue({});
+    window.mainApi = {
+      bots: {
+        list: jest
+          .fn()
+          .mockResolvedValue([
+            { id: "b1", name: "Triage", ref: "local/a", workspaceId: "7" },
+          ]),
+        listToolSources: jest.fn().mockResolvedValue([]),
+        getTeamSettings: jest
+          .fn()
+          .mockResolvedValue({ workflowName: "Fix DASH bugs" }),
+        save,
+      },
+    };
+    const emitterOnly = {
+      "trops.gmail.GmailInbox": { name: "Gmail Inbox", events: ["sent"] },
+    };
+    const setIsOpen = jest.fn();
+    render(
+      <DashboardConfigModal
+        isOpen
+        setIsOpen={setIsOpen}
+        workspace={workspace}
+        appProviders={{}}
+        getWidgetRequirements={() => []}
+        getWidgetConfig={(c) => emitterOnly[c] || null}
+        onSaveBindings={() => {}}
+        onSaveListeners={() => {}}
+        initialTab="listeners"
+      />,
+    );
+    fireEvent.click(
+      await screen.findByTestId("event-trops.gmail.GmailInbox|2|sent"),
+    );
+    const row = await screen.findByTestId("listener-workflow");
+    expect(within(row).getByText("Fix DASH bugs")).toBeInTheDocument();
+    expect(within(row).getByText("trigger")).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("checkbox"));
+    expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const saved = save.mock.calls[0][0];
+    expect(saved.id).toBe("b1");
+    expect(saved.subscriptions).toEqual([
+      expect.objectContaining({
+        eventType: "trops.gmail.GmailInbox[2].sent",
+        source: expect.objectContaining({ kind: "widget", event: "sent" }),
+      }),
+    ]);
   });
 });

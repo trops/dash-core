@@ -213,6 +213,7 @@ class BotRunner {
     // Virtual servers whose tools are auto-allowed (e.g. "bot-memory") — the
     // bot's own sandbox, not external actions. Forwarded to the gate ctx.
     this._internalServers = deps.internalServers || [];
+    this._briefFor = deps.briefFor || null; // the dashboard brief (DASH-316)
     this._isPaused = deps.isPaused || (() => false);
     // (botId) → reason string | null: a run that may not start at all (a
     // paused bot, CRE-011 AC3). Optional.
@@ -366,6 +367,16 @@ class BotRunner {
       // Its job's work item and workspace (DASH-100).
       context: (opts && opts.teamContext) || null,
     });
+  }
+
+  /** Its dashboard's brief for its prompt (DASH-316), or null. */
+  _briefOf(bot) {
+    if (!this._briefFor || !bot || bot.workspaceId == null) return null;
+    try {
+      return this._briefFor(bot.workspaceId) || null;
+    } catch (_e) {
+      return null;
+    }
   }
 
   async run(botId, opts = {}) {
@@ -807,6 +818,7 @@ class BotRunner {
           profile.instructions != null
             ? profile.instructions
             : bot.instructions,
+          this._briefOf(bot),
           profile.styleLine,
           ...(Array.isArray(toolNotes) ? toolNotes : []),
           canDo,

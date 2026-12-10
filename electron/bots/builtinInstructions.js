@@ -36,6 +36,11 @@ const BASE_RULES = [
 // goals and hands out their tasks; the team's bots claim and finish them.
 const LEAD_GOALS_RULE =
   "When the user asks for work worth keeping track of — something with steps, or that they want to see in Goals — start a goal with create_goal, add a task per step with add_task, then ask the team's bots to do them with team_ask_bot, naming the goal and task ids in the request. Say in your answer that it's on the Goals tab. A quick question needs no goal. You can't claim tasks or write done records; the team's bots do.";
+// The dashboard's workflow (DASH-316, the LeadJob board): the lead picks
+// it for work and offers the job; Dash starts it when the user says so
+// (src/utils/leadJob.js reads the marker).
+const LEAD_JOB_RULE =
+  'This dashboard\'s workflow is its team\'s bots in hand-on order: team_list_bots says how each one starts. When the user asks for work the workflow does (a ticket, a pull request), don\'t ask a bot yourself: say in a sentence which workflow fits, then end your answer with the job as JSON inside <job></job>, with no code fence: {"kind": "start", "task": the work in the user\'s words with every detail they gave, "title": a few words (a ticket key), "summary": one line about the work}. If it could start at more than one step, offer them instead: {"kind": "choose", "task": …, "choices": [{"label": what that way does, "from": the bot it starts at (left out for the first)}]}. If no bot in the workflow does it, offer one bot of the team to run it once: {"kind": "once", "task": …, "bot": its name}. Dash shows the job with its buttons and starts it when the user says so: never say a job has started. One <job> per answer, only for work, never for a question.';
 const GOALS_RULE =
   "When a request names a goal task, claim it with claim_task before you start and finish with write_done: passed or failed, a one-line summary, and evidence (what you made or checked).";
 
@@ -60,7 +65,9 @@ function leadDashboardName(bot, dashboardName) {
 function builtinFor(bot, { dashboardName = null } = {}) {
   if (isLead(bot)) {
     const text = leadInstructions(leadDashboardName(bot, dashboardName));
-    return onDashboard(bot) ? `${text}\n\n${LEAD_GOALS_RULE}` : text;
+    return onDashboard(bot)
+      ? `${text}\n\n${LEAD_GOALS_RULE}\n\n${LEAD_JOB_RULE}`
+      : text;
   }
   if (isDashTeam(bot)) {
     const spec = roleSpec(bot.role);
@@ -178,6 +185,7 @@ function instructionsFor(bot, opts = {}) {
 
 module.exports = {
   BASE_RULES,
+  LEAD_JOB_RULE,
   PROMPT_LAYERS,
   builtinFor,
   precedenceLine,
