@@ -4032,10 +4032,15 @@ const DashboardStageInner = ({
                 (name && ComponentManager.config(name)) || null
               }
               onSaveBindings={handleBulkProviderBindings}
+              workspaces={workspaceConfig}
               onOpenBotsView={() => {
                 // Bots view is a viewing mode: close the modal and leave
                 // edit mode (which asks first if there are unsaved edits).
                 setIsConfigModalOpen(false);
+                // "Open workflow" (DASH-323): the Workflow screen only. An
+                // earlier bot focus (the Bot monitor's, a popout's) would
+                // reopen its bot window when the screen mounts: drop it.
+                setBotsFocus(null);
                 if (workspaceSelected) {
                   setStageModeByWorkspace((prev) => ({
                     ...prev,
