@@ -9,15 +9,15 @@ import {
   StatusBadge,
   useDashTokens,
 } from "@trops/dash-react";
-import { OverflowMenu } from "../../AppPages/ManageLayout";
 
 /**
  * The Workflow screen's header (the board's top row, DASH-307): "← <the
  * dashboard>" back, "Workflows /", the workflow's name with its menu (a
  * dashboard has one workflow: its team), and On / Paused — a click pauses
  * or resumes the whole team. At the right, the team's actions the old team
- * view had (the board has no place for them): Setup & test, + Add bot and
- * ⋯ (budget, export, publish).
+ * view had (the board has no place for them): Setup & test and + Add bot.
+ * Team budget, Export and Publish team live in Dashboard settings › Bots
+ * (DASH-322).
  */
 export function WorkflowHeader({
   dashboardName,
@@ -30,7 +30,6 @@ export function WorkflowHeader({
   onPick,
   onSetup,
   onAddBot,
-  menuItems = [],
 }) {
   const t = useDashTokens();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -140,7 +139,6 @@ export function WorkflowHeader({
           <Button2 title="Setup & test" size="sm" onClick={onSetup} />
         ) : null}
         <Button3 title="+ Add bot" size="sm" onClick={onAddBot} />
-        <OverflowMenu ariaLabel="More team actions" items={menuItems} />
       </div>
     </div>
   );

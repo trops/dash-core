@@ -4,6 +4,26 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { BotsTab } from "./BotsTab";
 import { STATUS_DOT } from "../Bots/teamUtils";
 
+// The team's actions open the same windows the Workflow screen's ⋯ did
+// (DASH-322): stand-ins that show what they were opened with.
+jest.mock("../Bots/TeamBudgetDialog", () => ({
+  TeamBudgetDialog: ({ open, workspace }) =>
+    open ? (
+      <div data-testid="team-budget-dialog">{`budget:${workspace.id}`}</div>
+    ) : null,
+}));
+jest.mock("../Bots/PublishBotDialog", () => ({
+  PublishBotDialog: ({ preview }) => (
+    <div data-testid="publish-dialog">{`publish:${preview.title}`}</div>
+  ),
+}));
+jest.mock("../../hooks/useRegistryAuthGate", () => ({
+  useRegistryAuthGate: () => ({
+    ensureAuthed: jest.fn(async () => true),
+    authGate: null,
+  }),
+}));
+
 const workspace = { id: 7, name: "Kitchen Sink", layout: [] };
 const workspaces = [workspace, { id: 9, name: "Sales", layout: [] }];
 
@@ -44,6 +64,14 @@ function setup({
     onApprovalPending: jest.fn(() => "l2"),
     onStream: jest.fn(() => "l3"),
     removeListener: jest.fn(),
+    exportTeam: jest.fn().mockResolvedValue({
+      saved: true,
+      filePath: "/tmp/Kitchen Sink.dashteam.json",
+      members: 2,
+      notIncluded: [],
+    }),
+    previewPublish: jest.fn().mockResolvedValue({ title: "Kitchen Sink" }),
+    publish: jest.fn(),
   };
   window.mainApi = { bots: api };
   render(
@@ -127,5 +155,58 @@ describe("BotsTab — summary (TEAM-011)", () => {
       await screen.findByText(/No bots on this dashboard yet/),
     ).toBeInTheDocument();
     expect(screen.getByText("Open in Bots view")).toBeInTheDocument();
+  });
+});
+
+describe("BotsTab — the team's actions (DASH-322)", () => {
+  it("sit in the page header beside Open in Bots view", async () => {
+    setup();
+    await screen.findByText("Inbox Watch");
+    const header = screen.getByText("Open in Bots view").parentElement;
+    expect(header).toHaveTextContent(
+      "Team budget…Export teamPublish team…Open in Bots view",
+    );
+  });
+
+  it("Team budget… opens the Team budget window for this dashboard", async () => {
+    setup();
+    await screen.findByText("Inbox Watch");
+    expect(screen.queryByTestId("team-budget-dialog")).toBeNull();
+    fireEvent.click(screen.getByText("Team budget…"));
+    expect(screen.getByTestId("team-budget-dialog")).toHaveTextContent(
+      "budget:7",
+    );
+  });
+
+  it("Export team saves the team's file and says so", async () => {
+    const { api } = setup();
+    await screen.findByText("Inbox Watch");
+    fireEvent.click(screen.getByText("Export team"));
+    expect(
+      await screen.findByText("Saved Kitchen Sink.dashteam.json (2 bots)."),
+    ).toBeInTheDocument();
+    expect(api.exportTeam).toHaveBeenCalledWith(7, { name: "Kitchen Sink" });
+  });
+
+  it("Publish team… opens the publish dialog for the team", async () => {
+    const { api } = setup();
+    await screen.findByText("Inbox Watch");
+    fireEvent.click(screen.getByText("Publish team…"));
+    expect(await screen.findByTestId("publish-dialog")).toHaveTextContent(
+      "publish:Kitchen Sink",
+    );
+    expect(api.previewPublish).toHaveBeenCalledWith({
+      kind: "team",
+      workspaceId: 7,
+      name: "Kitchen Sink",
+    });
+  });
+
+  it("are there for an empty team too, as the Workflow ⋯ was", async () => {
+    setup({ bots: [] });
+    await screen.findByText(/No bots on this dashboard yet/);
+    for (const name of ["Team budget…", "Export team", "Publish team…"]) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
   });
 });

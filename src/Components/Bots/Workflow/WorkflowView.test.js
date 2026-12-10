@@ -31,7 +31,6 @@ jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
 }));
 jest.mock("../TeamSetupSheet", () => ({ TeamSetupSheet: () => null }));
-jest.mock("../TeamBudgetDialog", () => ({ TeamBudgetDialog: () => null }));
 const mockAddBot = jest.fn();
 jest.mock("./useTeamActions", () => ({
   useTeamActions: () => ({
@@ -298,4 +297,18 @@ it("By hand, or by asking the lead: flips and saves; off disables Run a first jo
   );
   fireEvent.click(sw());
   expect(onSaveWorkflow).toHaveBeenLastCalledWith({ byHand: true });
+});
+
+it("the header has no team ⋯: budget, export and publish moved to Dashboard settings › Bots (DASH-322)", async () => {
+  draw();
+  expect(await screen.findByText("Fix DASH bugs")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "More team actions" }),
+  ).toBeNull();
+  for (const name of ["Team budget…", "Export team", "Publish team…"]) {
+    expect(screen.queryByText(name)).toBeNull();
+  }
+  // The header's other actions stay.
+  expect(screen.getByRole("button", { name: "Setup & test" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "+ Add bot" })).toBeTruthy();
 });
