@@ -103,6 +103,11 @@ export const BotChat = ({
   onResume = null,
   overBudget = null,
   onKeepRunning = null,
+  // A widget's own words for its box (the Talk to a bot widget, DASH-314):
+  // "Message Planner" and Send; `compact` leaves out the hint line.
+  placeholder: ownPlaceholder = null,
+  sendLabel: ownSendLabel = null,
+  compact = false,
 }) => {
   // The box waits while the bot can't run. A paused bot can: a message the
   // user sends is a run they started.
@@ -508,15 +513,17 @@ export const BotChat = ({
         busy={!!live}
         disabled={blocked}
         ariaLabel="Message"
-        sendLabel={isLead ? "Ask" : "Send"}
+        sendLabel={ownSendLabel || (isLead ? "Ask" : "Send")}
         placeholder={
-          overBudget
-            ? `Keep ${bot.name} running to message it`
-            : isLead
-              ? "Ask the lead about this team…"
-              : (runs || EMPTY).length && !freshNext
-                ? `Reply to ${bot.name}…`
-                : `Message ${bot.name}…`
+          ownPlaceholder && !overBudget
+            ? ownPlaceholder
+            : overBudget
+              ? `Keep ${bot.name} running to message it`
+              : isLead
+                ? "Ask the lead about this team…"
+                : (runs || EMPTY).length && !freshNext
+                  ? `Reply to ${bot.name}…`
+                  : `Message ${bot.name}…`
         }
         above={
           paused || overBudget || notice || jobNote ? (
@@ -596,16 +603,18 @@ export const BotChat = ({
           ) : null
         }
         hint={
-          <span className="flex flex-row items-center justify-between gap-2">
-            <span>Enter to send · Shift+Enter for a new line</span>
-            {(runs || EMPTY).length ? (
-              <Button3
-                title="New conversation"
-                size="sm"
-                onClick={() => setFreshNext(true)}
-              />
-            ) : null}
-          </span>
+          compact ? null : (
+            <span className="flex flex-row items-center justify-between gap-2">
+              <span>Enter to send · Shift+Enter for a new line</span>
+              {(runs || EMPTY).length ? (
+                <Button3
+                  title="New conversation"
+                  size="sm"
+                  onClick={() => setFreshNext(true)}
+                />
+              ) : null}
+            </span>
+          )
         }
       />
     </div>

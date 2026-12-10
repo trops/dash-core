@@ -18,7 +18,7 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /**
  * ListensFor — the widget panel's "Listens for" section (consolidation
  * Phase 3P): what this widget does when another widget or a bot sends an
- * event, one row each, with × to stop and "+ Listen for another widget" to
+ * event, one row each, with × to stop and "+ Listen for something" to
  * add one. Same wiring as the old Listeners editor (item.listeners,
  * applyWiringChanges); changes go to onUpdate(item, workspace) and wait for
  * the dashboard's Save.
@@ -27,12 +27,20 @@ const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
  * @param {object} workspace  its page's workspace ({ ...dashboard, layout })
  * @param {string} name       the widget's name, for the empty lines
  * @param {(item: object, workspace: object) => void} onUpdate
+ * @param {boolean} [startAdding]  open with the add row showing
  */
-export const ListensFor = ({ item, workspace, name, onUpdate }) => {
+export const ListensFor = ({
+  item,
+  workspace,
+  name,
+  onUpdate,
+  // Open with the add row showing (a broken link's "Pick another widget").
+  startAdding = false,
+}) => {
   const { muted, strong, hairline, selectedBg } = useConfigTokens();
   const [itemSelected, setItemSelected] = useState(item);
   const [workspaceSelected, setWorkspaceSelected] = useState(workspace);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!startAdding);
   const [pickEvent, setPickEvent] = useState("");
   const [pickHandler, setPickHandler] = useState("");
 
@@ -233,7 +241,7 @@ export const ListensFor = ({ item, workspace, name, onUpdate }) => {
       ) : (
         <div>
           <Button3
-            title="+ Listen for another widget"
+            title="+ Listen for something"
             size="sm"
             onClick={() => setAdding(true)}
           />

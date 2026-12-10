@@ -30,6 +30,9 @@ import { RETRY_WIDGET_EVENT } from "../../Issues/issueActions";
  * @param {React.ReactNode} header  edit-mode header (WidgetCard.Header)
  * @param {React.ReactNode} footer  edit-mode footer (WidgetCard.Footer)
  * @param {Function} [onPopout]     view mode: pop the widget out (its ⋯)
+ * @param {Array}    [menuItems]    view mode: its ⋯ menu (DASH-314, the
+ *   WidgetMenu board: Settings, Events, Pop out, Move or resize…, Remove
+ *   from dashboard), OverflowMenu items; without it, just Pop out
  * @param {React.ReactNode} [badge] view mode: shown at the top right
  * @param {object} [issueTarget]    this copy — { component, itemId,
  *   workspaceId } (itemId = widgetItemId(item)) — for its open issues
@@ -51,6 +54,7 @@ export function GridCellFrame({
   header = null,
   footer = null,
   onPopout = null,
+  menuItems = null,
   badge = null,
   issueTarget = null,
   onSeeIssue = null,
@@ -98,7 +102,13 @@ export function GridCellFrame({
     window.addEventListener(RETRY_WIDGET_EVENT, onRetry);
     return () => window.removeEventListener(RETRY_WIDGET_EVENT, onRetry);
   }, [target.component]);
-  const showPopout = !editing && typeof onPopout === "function";
+  const viewItems =
+    Array.isArray(menuItems) && menuItems.length
+      ? menuItems
+      : typeof onPopout === "function"
+        ? [{ label: "Pop out", onClick: () => onPopout() }]
+        : [];
+  const showPopout = !editing && viewItems.length > 0;
   const canSelect = editing && typeof onSelect === "function";
   const state = !editing
     ? undefined
@@ -162,13 +172,7 @@ export function GridCellFrame({
             <OverflowMenu
               quiet
               ariaLabel={label ? `${label} widget menu` : "Widget menu"}
-              items={[
-                {
-                  label: "Pop out",
-                  icon: "arrow-up-right-from-square",
-                  onClick: () => onPopout(),
-                },
-              ]}
+              items={viewItems}
             />
           </span>
         ) : null}

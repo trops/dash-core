@@ -56,6 +56,9 @@ const WidgetCardHeader_Component = ({
   onToggleSelect = null,
   // Its dashboard — the header's problems chip (issues PRD).
   workspaceId = null,
+  // The EditMode board's card head (DASH-314): no ⋮, a ⠿ mark.
+  menu = true,
+  dragHandle = false,
 }) => {
   const { preview } = React.useContext(WidgetCardContext);
 
@@ -82,6 +85,8 @@ const WidgetCardHeader_Component = ({
       isSelectable={isSelectable}
       onToggleSelect={onToggleSelect}
       workspaceId={workspaceId}
+      menu={menu}
+      dragHandle={dragHandle}
     />
   );
 };

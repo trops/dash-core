@@ -54,6 +54,9 @@ import { PinnedSidebar } from "./PinnedSidebar";
 import { DashSidebar } from "../Navigation/DashSidebar";
 import { EditPanel } from "./EditPanel";
 import { WidgetPanel } from "./WidgetPanel";
+import { WidgetSheet } from "./WidgetSheet";
+import { useWidgetMenu } from "./useWidgetMenu";
+import { gridShapeOf, mainGridOf } from "../Layout/Builder/gridShape";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { moveWidgetToPage } from "../../utils/moveWidgetToPage";
 import {
@@ -1062,6 +1065,19 @@ const DashboardStageInner = ({
     if (!isConfigModalOpen) setConfigModalTab("providers");
   }, [isConfigModalOpen]);
   const configModalAutoOpenedFor = useRef(new Set());
+
+  // A widget's ⋯ menu while viewing (DASH-314): its sheet, Move or
+  // resize…, Remove from dashboard.
+  const { widgetSheet, setWidgetSheet, widgetToRemove, setWidgetToRemove } =
+    useWidgetMenu({
+      workspaceSelected,
+      isEditingDashboard,
+      startEditing: () => previewMode && handleToggleEditMode(),
+      setEditSelection,
+      canSave: !!(dashApi && credentials?.appId),
+      save: (next) =>
+        saveRightAway(reconcileWorkspaceAfterLayoutChange(next), "dashboard"),
+    });
   const [dismissedUnresolvedForWorkspace, setDismissedUnresolvedForWorkspace] =
     useState(new Set());
 
@@ -2838,6 +2854,33 @@ const DashboardStageInner = ({
 
   // What the Discard prompt will throw away (phase 1e). Computed only while
   // the prompt is open.
+  // The edit bar (DASH-314): the shown page's grid shape and how many
+  // changes wait; the edit rail's Inbox count and View.
+  const editGridShape = useMemo(() => {
+    if (!isEditingDashboard || !workspaceSelected) return null;
+    const page = (workspaceSelected.pages || []).find(
+      (p) => p && p.id === currentActivePageId,
+    );
+    return gridShapeOf(
+      mainGridOf((page && page.layout) || workspaceSelected.layout),
+    );
+  }, [isEditingDashboard, workspaceSelected, currentActivePageId]);
+  const editChangeCount = useMemo(
+    () =>
+      isEditingDashboard && isDirty
+        ? Math.max(
+            1,
+            describeEditChanges({
+              original: originalWorkspaceRef.current,
+              current: workspaceSelected,
+            }).discarded.length + pendingSettings.size(),
+          )
+        : 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isEditingDashboard, isDirty, workspaceSelected],
+  );
+  const [needsYouCount, setNeedsYouCount] = useState(0);
+  const [inboxRequest, setInboxRequest] = useState(null);
   const cancelChanges = useMemo(
     () =>
       pendingNavigation
@@ -3288,7 +3331,8 @@ const DashboardStageInner = ({
       <DndProvider backend={HTML5Backend}>
         <EditSelectionContext.Provider value={editSelectionValue}>
           <div className="flex flex-row flex-1 overflow-hidden">
-            {!popout && !isEditingDashboard && (
+            {/* Edit mode keeps the sidebar (DASH-314, the EditMode board). */}
+            {!popout && (
               <DashSidebar
                 collapsed={sidebarCollapsed}
                 onCollapsedChange={setSidebarCollapsed}
@@ -3343,9 +3387,15 @@ const DashboardStageInner = ({
                       }
                       selectionLabel={editSelection?.label || null}
                       selectionKind={editSelection?.kind || null}
-                      onClearSelection={() => setEditSelection(null)}
-                      onAddRow={() => dispatchEditAction("add-row")}
-                      onAddColumn={() => dispatchEditAction("add-column")}
+                      gridShape={isEditingDashboard ? editGridShape : null}
+                      onGridChange={(patch) =>
+                        dispatchEditAction("set-grid", null, {
+                          ...patch,
+                          uuid: undefined,
+                          scope: "main",
+                        })
+                      }
+                      changeCount={editChangeCount}
                       stageMode={stageMode}
                       onStageModeChange={
                         popout || previewMode
@@ -3592,6 +3642,29 @@ const DashboardStageInner = ({
                 </div>
               )}
             </div>
+            {!isEditingDashboard &&
+            !popout &&
+            widgetSheet &&
+            stageMode === "dashboard" &&
+            workspaceSelected ? (
+              <WidgetSheet
+                dashboard={workspaceSelected}
+                uuid={widgetSheet.uuid}
+                tab={widgetSheet.tab}
+                tabRequest={widgetSheet.request}
+                onClose={() => setWidgetSheet(null)}
+                onSave={(next) =>
+                  saveRightAway(
+                    reconcileWorkspaceAfterLayoutChange(next),
+                    "widget",
+                  )
+                }
+                onOpenAllListeners={() => {
+                  setConfigModalTab("listeners");
+                  setIsConfigModalOpen(true);
+                }}
+              />
+            ) : null}
             {isEditingDashboard && (
               <PendingSettingsContext.Provider value={pendingSettings}>
                 <EditPanel
@@ -3611,6 +3684,17 @@ const DashboardStageInner = ({
                   onOpenConfig={() => setIsConfigModalOpen(true)}
                   configUnresolvedCount={unresolvedCount}
                   selection={editSelection}
+                  onClearSelection={() => setEditSelection(null)}
+                  onAddWidget={(widgetKey) =>
+                    dispatchEditAction("add", null, {
+                      widgetKey,
+                      uuid: undefined,
+                      scope: "main",
+                    })
+                  }
+                  inboxCount={needsYouCount}
+                  onViewInbox={() => setInboxRequest(Date.now())}
+                  onOpenAllWidgets={() => openAppSettings("widgets")}
                   onWidgetAction={dispatchEditAction}
                   onPlaceWidget={(widgetKey) => {
                     if (editSelection?.kind !== "cell") return;
@@ -3729,6 +3813,11 @@ const DashboardStageInner = ({
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
+                  // The edit rail's Inbox note (DASH-314): its count, and
+                  // View opens the Inbox over the editor.
+                  inboxRequest={inboxRequest}
+                  onNeedsCount={setNeedsYouCount}
+                  hideLauncher={!!widgetSheet}
                   leadProps={{
                     onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,
@@ -4056,6 +4145,24 @@ const DashboardStageInner = ({
           and handleOpenTabGuarded when they intercept a destructive
           action mid-edit. Discard commits the pending navigation;
           Cancel keeps the user in edit mode with their changes. */}
+      {/* A widget's ⋯ › Remove from dashboard (DASH-314). */}
+      <ConfirmationModal
+        isOpen={Boolean(widgetToRemove)}
+        setIsOpen={(open) => {
+          if (!open) setWidgetToRemove(null);
+        }}
+        title={`Remove ${widgetToRemove?.label || "this widget"}?`}
+        message="It comes off this dashboard, with its settings and links. The widget itself stays installed."
+        confirmLabel="Remove"
+        cancelLabel="Keep it"
+        variant="danger"
+        onConfirm={() => {
+          const w = widgetToRemove;
+          setWidgetToRemove(null);
+          if (w && w.remove) w.remove();
+        }}
+        onCancel={() => setWidgetToRemove(null)}
+      />
       {/* Leaving the Bots view with unsaved bot settings. */}
       <ConfirmationModal
         isOpen={Boolean(pendingLeaveBots)}

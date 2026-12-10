@@ -130,17 +130,26 @@ describe("DashboardHeader — viewing, on the mockup layout (DASH-290)", () => {
   });
 });
 
-describe("DashboardHeader — edit mode (phase 1b)", () => {
-  it("says what is being edited, with Cancel and Save", () => {
+describe("DashboardHeader — edit mode: the EditMode board's bar (DASH-314)", () => {
+  it("says what is being edited, how many changes wait, with Cancel and Done", () => {
     const onClickEdit = jest.fn();
     const onSaveChanges = jest.fn();
-    renderHeader({ preview: false, onClickEdit, onSaveChanges });
-    expect(screen.getByText("Editing")).toBeInTheDocument();
-    expect(screen.getByText("Kitchen sink")).toBeInTheDocument();
+    renderHeader({
+      preview: false,
+      onClickEdit,
+      onSaveChanges,
+      changeCount: 3,
+    });
+    expect(
+      screen.getByRole("toolbar", { name: "Layout editing" }),
+    ).toHaveTextContent("Editing Kitchen sink");
+    expect(screen.getByText("3 changes")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Cancel"));
     expect(onClickEdit).toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Done"));
     expect(onSaveChanges).toHaveBeenCalled();
+    expect(screen.queryByText("Save")).toBeNull();
+    expect(screen.queryByText("+ Row")).toBeNull();
   });
 
   it("keeps dashboard settings out of the header (they live in the Edit panel)", () => {
@@ -163,40 +172,36 @@ describe("DashboardHeader — edit mode (phase 1b)", () => {
   });
 });
 
-describe("DashboardHeader — selection breadcrumb and grid buttons (phase 1c)", () => {
-  it("shows the selection, and the dashboard name goes back to the dashboard", () => {
-    const onClearSelection = jest.fn();
+describe("DashboardHeader — the bar's grid and selection (DASH-314)", () => {
+  it("Columns, Row height and Gap show the grid and change it", () => {
+    const onGridChange = jest.fn();
+    renderHeader({
+      preview: false,
+      onClickEdit: jest.fn(),
+      gridShape: { cols: 3, rowSize: "medium", gap: "gap-2" },
+      onGridChange,
+    });
+    expect(screen.getByLabelText("Columns")).toHaveValue("3");
+    expect(screen.getByLabelText("Row height")).toHaveValue("medium");
+    expect(screen.getByLabelText("Gap")).toHaveValue("gap-2");
+    fireEvent.change(screen.getByLabelText("Columns"), {
+      target: { value: "4" },
+    });
+    expect(onGridChange).toHaveBeenCalledWith({ cols: 4 });
+    fireEvent.change(screen.getByLabelText("Gap"), {
+      target: { value: "gap-4" },
+    });
+    expect(onGridChange).toHaveBeenCalledWith({ gap: "gap-4" });
+  });
+
+  it("names the selected widget after the dashboard", () => {
     renderHeader({
       preview: false,
       onClickEdit: jest.fn(),
       selectionLabel: "Important Emails",
-      selectionKind: "widget",
-      onClearSelection,
     });
-    expect(screen.getByText("Important Emails")).toBeInTheDocument();
-    expect(screen.getByText("widget")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Kitchen sink" }));
-    expect(onClearSelection).toHaveBeenCalled();
-  });
-
-  it("without a selection the name is plain text", () => {
-    renderHeader({ preview: false, onClickEdit: jest.fn() });
-    expect(screen.queryByRole("button", { name: "Kitchen sink" })).toBeNull();
-    expect(screen.getByText("Kitchen sink")).toBeInTheDocument();
-  });
-
-  it("adds a row or column", () => {
-    const onAddRow = jest.fn();
-    const onAddColumn = jest.fn();
-    renderHeader({
-      preview: false,
-      onClickEdit: jest.fn(),
-      onAddRow,
-      onAddColumn,
-    });
-    fireEvent.click(screen.getByText("+ Row"));
-    fireEvent.click(screen.getByText("+ Column"));
-    expect(onAddRow).toHaveBeenCalled();
-    expect(onAddColumn).toHaveBeenCalled();
+    expect(
+      screen.getByRole("toolbar", { name: "Layout editing" }),
+    ).toHaveTextContent("Editing Kitchen sink › Important Emails");
   });
 });
