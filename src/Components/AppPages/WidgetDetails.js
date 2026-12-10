@@ -498,7 +498,7 @@ export const PackageDetail = ({
           action={
             onOpenPrivacySettings ? (
               <Button3
-                title="Manage in Privacy & Security"
+                title="Manage in Permissions & approvals"
                 size="sm"
                 onClick={onOpenPrivacySettings}
               />
@@ -509,7 +509,7 @@ export const PackageDetail = ({
             {providers.length
               ? `Reaches ${providers.map((p) => p.type).join(", ")} through ${
                   providers.length === 1 ? "its provider" : "its providers"
-                }. What its widgets may use there is set in Privacy & Security.`
+                }. What its widgets may use there is set in Permissions & approvals.`
               : "It doesn't use any providers."}
           </span>
         </DetailSection>

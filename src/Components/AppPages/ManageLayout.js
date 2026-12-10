@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import {
+  Button3,
   ButtonIcon,
   ButtonIcon3,
   DropdownPanel,
@@ -70,57 +71,60 @@ export const ManageLayout = ({
     return (
       <div
         data-testid={testId}
-        className={`flex flex-row flex-1 min-h-0 min-w-0 ${strong}`}
+        className={`flex flex-col flex-1 min-h-0 min-w-0 ${strong}`}
       >
-        {empty ? (
-          <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
-            {empty}
-          </div>
-        ) : (
-          <>
-            <section
-              aria-label={typeof heading === "string" ? heading : listLabel}
-              data-testid={testId ? `${testId}-list-pane` : undefined}
-              // The mockups' 272px list column (DASH-298): no Tailwind
-              // width step is that size.
-              style={{ width: 272 }}
-              className={`flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
-            >
-              <div className="flex-shrink-0 flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2.5">
-                <div className="flex flex-row items-center justify-between gap-2 min-w-0">
-                  <h2 className="text-lg font-semibold truncate">{heading}</h2>
-                  {headingAction}
-                </div>
-                {toolbar}
-              </div>
-              <div
-                role="list"
-                aria-label={listLabel}
-                className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 px-2 pb-2"
+        {/* The page's heading across the page (the Library board, DASH-317):
+            20px, its actions at the right. */}
+        <PageHeading heading={heading} action={headingAction} />
+        <div className="flex flex-row flex-1 min-h-0 min-w-0">
+          {empty ? (
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
+              {empty}
+            </div>
+          ) : (
+            <>
+              <section
+                aria-label={typeof heading === "string" ? heading : listLabel}
+                data-testid={testId ? `${testId}-list-pane` : undefined}
+                // The mockups' 272px list column (DASH-298): no Tailwind
+                // width step is that size.
+                style={{ width: 272 }}
+                className={`flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
               >
-                {list}
-              </div>
-              {listFooter ? (
+                {toolbar ? (
+                  <div className="flex-shrink-0 flex flex-col gap-2.5 px-3.5 pt-1 pb-2.5">
+                    {toolbar}
+                  </div>
+                ) : null}
                 <div
-                  className={`flex-shrink-0 border-t px-4 py-2.5 ${hairline}`}
+                  role="list"
+                  aria-label={listLabel}
+                  className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 px-2 pb-2"
                 >
-                  {listFooter}
+                  {list}
                 </div>
-              ) : null}
-            </section>
-            <section
-              aria-label={detailLabel}
-              data-testid={detailTestId}
-              className={`flex-1 min-w-0 min-h-0 ${
-                detailFlush
-                  ? "flex flex-col overflow-hidden"
-                  : "overflow-y-auto px-7 pt-5 pb-2"
-              }`}
-            >
-              {detail}
-            </section>
-          </>
-        )}
+                {listFooter ? (
+                  <div
+                    className={`flex-shrink-0 border-t px-4 py-2.5 ${hairline}`}
+                  >
+                    {listFooter}
+                  </div>
+                ) : null}
+              </section>
+              <section
+                aria-label={detailLabel}
+                data-testid={detailTestId}
+                className={`flex-1 min-w-0 min-h-0 ${
+                  detailFlush
+                    ? "flex flex-col overflow-hidden"
+                    : "overflow-y-auto px-7 pt-5 pb-2"
+                }`}
+              >
+                {detail}
+              </section>
+            </>
+          )}
+        </div>
         {children}
       </div>
     );
@@ -188,6 +192,148 @@ export const ManageLayout = ({
     </div>
   );
 };
+
+/**
+ * PageHeading — a Settings page's heading row (the Library board,
+ * DASH-317): the page's name at 20px on the left, its actions on the right.
+ */
+export const PageHeading = ({ heading, action = null }) => {
+  if (!heading && !action) return null;
+  return (
+    <div className="flex-shrink-0 flex flex-row flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 min-w-0">
+      <h2
+        className={`text-xl font-semibold truncate ${action ? "" : "flex-1"}`}
+      >
+        {heading}
+      </h2>
+      {action ? (
+        <div className="flex flex-row items-center gap-2 flex-shrink-0">
+          {action}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * BoardPage — a Settings page drawn as the Library board (DASH-317): its
+ * heading and actions, then the page's sections down one column. Picking
+ * something opens it in place (`detail`), with "← <page>" back to the page.
+ *
+ * @param {node}     heading        the page's name
+ * @param {node}     headingAction  its buttons, at the right
+ * @param {node}     children       the page (shown while nothing is open)
+ * @param {node}     detail         what's open, or null
+ * @param {string}   backLabel      "← <backLabel>" over the open detail
+ * @param {() => *}  onBack
+ * @param {boolean}  detailFlush    the detail scrolls itself (forms with
+ *                                  their own footers)
+ * @param {string}   detailLabel    the open detail's accessible name
+ */
+export const BoardPage = ({
+  testId,
+  heading,
+  headingAction = null,
+  children,
+  detail = null,
+  backLabel = null,
+  onBack = null,
+  detailFlush = false,
+  detailLabel,
+  detailTestId,
+  modals = null,
+}) => {
+  const { strong } = useConfigTokens();
+  return (
+    <div
+      data-testid={testId}
+      className={`flex flex-col flex-1 min-h-0 min-w-0 ${strong}`}
+    >
+      {detail ? (
+        <>
+          <div className="flex-shrink-0 flex flex-row items-center px-4 pt-3">
+            <Button3
+              title={`\u2190 ${backLabel || heading}`}
+              size="sm"
+              onClick={onBack}
+            />
+          </div>
+          <section
+            aria-label={detailLabel}
+            data-testid={detailTestId}
+            className={`flex-1 min-w-0 min-h-0 ${
+              detailFlush
+                ? "flex flex-col overflow-hidden"
+                : "overflow-y-auto px-7 pt-3 pb-2"
+            }`}
+          >
+            {detail}
+          </section>
+        </>
+      ) : (
+        <>
+          <PageHeading heading={heading} action={headingAction} />
+          <section
+            aria-label={typeof heading === "string" ? heading : undefined}
+            className="flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col gap-3.5 px-7 pb-5"
+          >
+            {children}
+          </section>
+        </>
+      )}
+      {modals}
+    </div>
+  );
+};
+
+/**
+ * BoardRow — one row of a board page's list (the Library board's `.trow`):
+ * a thin line above (not on the first), the name in bold taking the room,
+ * then muted words, chips and buttons. `onOpen` makes the name a button
+ * that opens it.
+ */
+export const BoardRow = ({
+  name,
+  onOpen = null,
+  openLabel,
+  meta = null,
+  children,
+  testId,
+}) => {
+  const { muted, hairline } = useConfigTokens();
+  return (
+    <div
+      role="listitem"
+      data-testid={testId}
+      className={`flex flex-row flex-wrap items-center gap-3 py-2.5 border-t first:border-t-0 text-sm min-w-0 ${hairline}`}
+    >
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={openLabel}
+          className="flex-1 min-w-0 text-left font-semibold truncate hover:underline"
+        >
+          <span data-name>{name}</span>
+        </button>
+      ) : (
+        <strong className="flex-1 min-w-0 font-semibold truncate" data-name>
+          {name}
+        </strong>
+      )}
+      {meta ? <span className={`truncate ${muted}`}>{meta}</span> : null}
+      {children}
+    </div>
+  );
+};
+
+/** A board page's sub-heading (the board's 14px h3: "Built into Dash"). */
+export const BoardSubheading = ({ children, action = null }) => (
+  <div className="flex flex-row items-center justify-between gap-3 min-w-0">
+    <h3 className="flex-1 min-w-0 text-sm font-semibold">{children}</h3>
+    {action}
+  </div>
+);
 
 /**
  * DetailSection — one flat section of a `columns` detail (DASH-297): a thin

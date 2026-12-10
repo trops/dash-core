@@ -58,7 +58,7 @@ import { WidgetPanel } from "./WidgetPanel";
 import { WidgetSheet } from "./WidgetSheet";
 import { useWidgetMenu } from "./useWidgetMenu";
 import { useAddFlows } from "./AddFlows/useAddFlows";
-import { AddInPlaceContext } from "./AddFlows/addFlowStore";
+import { AddInPlaceContext, openAddWidget } from "./AddFlows/addFlowStore";
 import { gridShapeOf, mainGridOf } from "../Layout/Builder/gridShape";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { moveWidgetToPage } from "../../utils/moveWidgetToPage";
@@ -3889,6 +3889,8 @@ const DashboardStageInner = ({
               setIsOpen={setIsAppSettingsOpen}
               initialSection={appSettingsInitialSection}
               openSeq={appSettingsSeq}
+              // The board's "← Back to <dashboard>" (DASH-317).
+              backTo={workspaceSelected?.name || null}
               workspaces={workspaceConfig}
               // The Manage pages (DASH-292): in Settings, in the app theme.
               pageAttention={{
@@ -3908,6 +3910,16 @@ const DashboardStageInner = ({
                   botsLink={botsLink}
                   // Jobs' This dashboard (DASH-302).
                   currentWorkspaceId={workspaceSelected?.id ?? null}
+                  // Widgets' "Add to <dashboard>" (DASH-317): Settings
+                  // steps aside for the dashboard's Try with your data.
+                  currentWorkspaceName={workspaceSelected?.name || null}
+                  onAddWidget={fromSettings((widgetKey) =>
+                    openAddWidget({
+                      workspaceId: workspaceSelected?.id,
+                      open: "configure",
+                      widgetKey,
+                    }),
+                  )}
                   workspaces={workspaceConfig}
                   menuItems={menuItems}
                   dashApi={dashApi}

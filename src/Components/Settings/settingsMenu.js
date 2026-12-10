@@ -1,0 +1,97 @@
+/**
+ * settingsMenu — Settings' menu (pure; AppSettingsModal draws it).
+ */
+// The app's settings, as the approved Library board draws them (DASH-317):
+// three groups — what bots can use, what you build, how Dash behaves — then
+// More, the pages the board has no spot for (kept). The Manage pages
+// (Dashboards, Bots, Providers, Skills, Widgets, Jobs, Issues, Themes) are
+// drawn by DashboardStage (`renderPage`); `openAppSettings` sends the old
+// section keys (folders, …) to their page. `words`: what Search finds it by.
+const page = (key, label, words = "") => ({ key, label, page: true, words });
+export const GROUPS = [
+  {
+    label: "What bots can use",
+    items: [
+      page(
+        "providers",
+        "Providers & tools",
+        "mcp connections api keys sign in",
+      ),
+      {
+        // The key stays "ai-assistant" (links open it by key).
+        key: "ai-assistant",
+        label: "AI models",
+        words: "ai claude api key default models spending limits run limits",
+      },
+      page("skills", "Skills", "instructions"),
+    ],
+  },
+  {
+    label: "What you build",
+    items: [
+      page("bots", "Bots & teams", "bots teams leads spending activity log"),
+      page("widgets", "Widgets", "registry install build packages updates"),
+      page("themes", "Themes", "colors palette"),
+    ],
+  },
+  {
+    label: "How Dash behaves",
+    items: [
+      {
+        key: "privacy-security",
+        label: "Permissions & approvals",
+        words: "privacy security permissions grants consent widgets mcp bots",
+      },
+      { key: "notifications", label: "Notifications", words: "alerts" },
+      {
+        // Account, General and MCP Server on one page (the board's "Sign-in,
+        // updates, data folder, MCP server").
+        key: "account",
+        label: "Account & app",
+        words:
+          "sign in registry profile packages general starting up updates data folder app info mcp server claude code desktop",
+      },
+    ],
+  },
+  {
+    // Kept: worked-on pages the board has no spot for.
+    label: "More",
+    items: [
+      page("dashboards", "Dashboards", "folders"),
+      page("jobs", "Jobs", "runs"),
+      page("issues", "Issues", "problems errors"),
+      {
+        key: "profiles",
+        label: "Profiles",
+        words: "separate setups this computer",
+      },
+    ],
+  },
+];
+// Sections that are now part of another one.
+export const MERGED = { general: "account", "mcp-server": "account" };
+export const keyOf = (key) => MERGED[key] || key;
+
+/**
+ * The menu's items whose name or words have every word of the search.
+ * @returns {Array<{ label, items }>} the groups with any left
+ */
+export function searchSettings(groups, query) {
+  const words = String(query || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return groups;
+  return groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((it) => {
+        const text = `${it.label} ${it.words || ""}`.toLowerCase();
+        return words.every((w) => text.includes(w));
+      }),
+    }))
+    .filter((g) => g.items.length);
+}
+
+/** The menu's groups and items (for tests). */
+export const SETTINGS_GROUPS = GROUPS;

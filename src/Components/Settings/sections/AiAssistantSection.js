@@ -190,7 +190,7 @@ const AiBody = () => {
 
   if (!ai) {
     return (
-      <AppSettingsPage title="AI" testId="ai-page">
+      <AppSettingsPage title="AI models" testId="ai-page">
         <span className={`text-sm ${muted}`}>Loading…</span>
       </AppSettingsPage>
     );
@@ -296,7 +296,7 @@ const AiBody = () => {
       : hint;
 
   return (
-    <AppSettingsPage title="AI" testId="ai-settings">
+    <AppSettingsPage title="AI models" testId="ai-settings">
       {error ? (
         <div className="pb-3">
           <AlertBanner variant="error" size="compact" message={error} />

@@ -389,7 +389,7 @@ const PrivacySecurityBody = ({ workspaces }) => {
     <ManageLayout
       layout="columns"
       testId="privacy-security-page"
-      heading="Privacy & Security"
+      heading="Permissions & approvals"
       toolbar={
         <PrivacySecurityToolbar
           searchQuery={searchQuery}

@@ -18,16 +18,10 @@ import { pickWidgetDisplayName } from "../../../utils/widgetIdentity";
 import { providerLabel } from "../../Create/planChecklist";
 import { firstFreeCell, mainGridOf } from "../../Layout/Builder/gridShape";
 import { sidebarWidgets, widgetTitle } from "../../Navigation/WidgetSidebar";
+import { DASH_ORDER } from "./dashOrder";
 
 // The Dash widgets in the boards' order (DASH-314's rail, DASH-315's cards).
-export const DASH_ORDER = [
-  "dash.bots.JobRun",
-  "dash.bots.TalkToBot",
-  "dash.bots.BotActivity",
-  "dash.bots.StartJob",
-  "dash.bots.Team",
-  "dash.bots.BotResults",
-];
+export { DASH_ORDER };
 
 /** The gallery's categories, in the board's order. */
 export const GALLERY_CATEGORIES = [

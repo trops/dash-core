@@ -1,13 +1,11 @@
 import React, { useState, useContext, useRef, useEffect } from "react";
 import {
   Button,
+  Button2,
   ConfirmationModal,
   EmptyState,
   FontAwesomeIcon,
-  ListRow,
-  SearchInput,
-  SegmentedControl,
-  useStatusTokens,
+  StatusBadge,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
@@ -22,14 +20,14 @@ import {
   providerRenameMessage,
   providerShort,
 } from "../../AppPages/providerSummary";
-import { ManageLayout } from "../../AppPages/ManageLayout";
+import { BoardPage, BoardRow } from "../../AppPages/ManageLayout";
 import {
   applyProviderUse,
   planProviderUse,
   providerUseModel,
 } from "../../AppPages/providerUsePlan";
 import { ProviderUseDialog } from "../../AppPages/ProviderUseDialog";
-import { ProviderDetail, ProviderIcon } from "../details/ProviderDetail";
+import { ProviderDetail } from "../details/ProviderDetail";
 import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
 import { McpCatalogDetail } from "../details/McpCatalogDetail";
 import { CustomMcpServerForm } from "../details/CustomMcpServerForm";
@@ -49,22 +47,18 @@ import {
   headerTemplateToRows,
 } from "../../../utils/mcpUtils";
 
-// The list's filter (the mockup): everything, what needs the user, what's
-// set up.
-const SHOW = [
-  { value: "all", label: "All" },
-  { value: "needs", label: "Needs setup" },
-  { value: "connected", label: "Connected" },
-];
+// A row's chip: the status's tone as a badge state.
+const CHIP_STATE = { warning: "warning", error: "error", success: "success" };
 
 /**
- * ProvidersSection — Settings › Providers (DASH-298, the mockup; before it
- * app-navigation NAV-007): a narrow list column — "Providers" and "+ New
- * provider", search, All / Needs setup / Connected, then the providers
- * under their kind (Tools (MCP), Claude connectors, API keys, Live data),
- * each with a short status — beside a flat detail (ProviderDetail) edited
- * in place and saved by one Save / Discard. Leaving unsaved edits asks
- * first, here and when Settings closes.
+ * ProvidersSection — Settings › Providers & tools, as the Library board
+ * draws it (DASH-317; before it DASH-298 and app-navigation NAV-007): the
+ * heading, then a row per provider (its kind's order: Tools (MCP), Claude
+ * connectors, API keys, Live data) with its status as a chip and, when it
+ * needs setup, Finish setup. A row opens its detail (ProviderDetail) in
+ * place, with "← Providers & tools" back, edited in place and saved by one
+ * Save / Discard. Leaving unsaved edits asks first, here and when Settings
+ * closes. "+ New provider" is kept (the board has no spot for it).
  *
  * Creating one shows the class chooser (NewProviderPicker), then the MCP
  * catalog, a Claude connector, the WebSocket form, or a new API key in the
@@ -102,7 +96,6 @@ export const ProvidersSection = ({
   const refreshProviders = appContext?.refreshProviders;
 
   const { muted } = useConfigTokens();
-  const statusTokens = useStatusTokens();
   // MCP catalog: authCommand / credentialSchema lookups and status.
   const catalog = useMcpCatalog(dashApi);
   const workspaces = workspacesProp || [];
@@ -115,8 +108,6 @@ export const ProvidersSection = ({
   const knownUsage = (name) =>
     workspacesProp && status.botsLoaded ? status.usageOf(name) : null;
 
-  const [show, setShow] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
   const [selectedName, setSelectedName] = useState(null);
   // A new API key (the detail's "new" state), and its type from a link.
   const [isCreating, setIsCreating] = useState(false);
@@ -759,8 +750,8 @@ export const ProvidersSection = ({
   }, [initialCreateRequested, initialProviderName, providers]);
 
   const groups = groupProviders(providers, {
-    query: searchQuery,
-    show,
+    query: "",
+    show: "all",
     statusOf: (name) => status.statusOf(name).key,
   });
   const visibleNames = groups.flatMap((g) => g.items.map((i) => i.name));
@@ -774,13 +765,9 @@ export const ProvidersSection = ({
     isEditingMcp ||
     isEditingWs ||
     isAddingConnector;
-  // The selected provider, else the first one shown (like the other pages).
+  // The provider open in place of the page, if one is.
   const shownName =
-    selectedName && providers[selectedName]
-      ? selectedName
-      : !isFlowOpen
-        ? visibleNames[0] || null
-        : null;
+    selectedName && providers[selectedName] ? selectedName : null;
   const shownProvider = shownName ? providers[shownName] : null;
 
   // A program that came with a loaded profile: the user's OK lets it run.
@@ -813,67 +800,51 @@ export const ProvidersSection = ({
       else setIsEditingMcp(true);
     });
 
-  const toneClass = (tone) =>
-    tone === "warning"
-      ? `${statusTokens.warning.text} font-semibold`
-      : tone === "error"
-        ? statusTokens.error.text
-        : tone === "success"
-          ? statusTokens.success.text
-          : muted;
-
   const listContent = (
-    <>
-      {groups.map((g) => (
-        <div
-          key={g.cls}
-          className="flex flex-col gap-px mb-2"
-          data-testid="provider-group-items"
-        >
-          <div
-            className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
-          >
-            <span data-testid="provider-group" className="flex-1 truncate">
-              {g.label}
-            </span>
-            <span className="font-medium tracking-normal">
-              {g.items.length}
-            </span>
-          </div>
-          {g.items.map(({ name, provider, cls }) => {
-            const st = status.statusOf(name);
-            const short = providerShort(st);
-            const label =
-              cls === "connector" ? connectorLabel(name, provider) : name;
-            return (
-              <ListRow
-                key={name}
-                size="sm"
-                icon={<ProviderIcon name={label} />}
-                title={<span data-name>{label}</span>}
-                ariaLabel={`${label}: ${st.label}`}
-                selected={!isFlowOpen && name === shownName}
-                onClick={() => selectProvider(name)}
-                control={
-                  <span
-                    className={`text-xs whitespace-nowrap pr-2 ${toneClass(short.tone)}`}
-                    title={st.detail || st.label}
-                    data-testid="provider-row-status"
-                  >
-                    {short.text}
-                  </span>
-                }
-              />
-            );
-          })}
-        </div>
-      ))}
+    <div role="list" aria-label="Providers" className="flex flex-col">
+      {groups.flatMap((g) =>
+        g.items.map(({ name, provider, cls }) => {
+          const st = status.statusOf(name);
+          const short = providerShort(st);
+          const label =
+            cls === "connector" ? connectorLabel(name, provider) : name;
+          return (
+            <BoardRow
+              key={name}
+              testId="provider-row"
+              name={label}
+              openLabel={`${label}: ${st.label}`}
+              onOpen={() => selectProvider(name)}
+            >
+              {short.text ? (
+                <span
+                  title={st.detail || st.label}
+                  data-testid="provider-row-status"
+                >
+                  <StatusBadge
+                    state={CHIP_STATE[short.tone] || "neutral"}
+                    size="xs"
+                    dot={false}
+                    label={short.text}
+                  />
+                </span>
+              ) : null}
+              {st.key === "needsSetup" ? (
+                <Button2
+                  title="Finish setup"
+                  size="sm"
+                  ariaLabel={`Finish setting up ${label}`}
+                  onClick={() => selectProvider(name)}
+                />
+              ) : null}
+            </BoardRow>
+          );
+        }),
+      )}
       {!visibleNames.length ? (
-        <span className={`text-sm px-2 ${muted}`}>
-          No providers match these filters.
-        </span>
+        <span className={`text-sm ${muted}`}>No providers yet.</span>
       ) : null}
-    </>
+    </div>
   );
 
   // Closes whichever create-flow detail is open and re-opens the
@@ -1087,12 +1058,6 @@ export const ProvidersSection = ({
         error={isConnector ? connectorError : null}
       />
     );
-  } else if (!isFlowOpen) {
-    detailContent = (
-      <span className={`p-7 text-sm ${muted}`}>
-        No providers match these filters.
-      </span>
-    );
   }
 
   // No providers at all (and no create flow open): one empty state instead
@@ -1100,117 +1065,110 @@ export const ProvidersSection = ({
   const isEmpty = !Object.keys(providers).length && !isFlowOpen;
 
   return (
-    <ManageLayout
-      layout="columns"
+    <BoardPage
       testId="providers-page"
-      heading="Providers"
+      heading="Providers & tools"
       headingAction={
-        <Button
+        <Button2
           title="+ New provider"
-          size="sm"
           onClick={() => guard(() => startCreate(null, null))}
         />
       }
-      listLabel="Providers"
+      detail={detailContent}
+      backLabel="Providers & tools"
+      onBack={() =>
+        guard(() => {
+          closeFlows();
+          setSelectedName(null);
+        })
+      }
       detailLabel="Provider"
       detailTestId="provider-detail"
       // The detail and the create / edit forms scroll inside themselves
       // (with their own footers), so this pane only clips.
       detailFlush
-      empty={
-        isEmpty ? (
-          <EmptyState
-            testId="providers-empty"
-            icon={<FontAwesomeIcon icon="plug" className="h-6 w-6" />}
-            title="No providers yet"
-            description="Providers connect your widgets and bots to services like Slack or GitHub — add your first one to get started."
-          >
-            <Button
-              title="New provider"
-              size="sm"
-              onClick={() => startCreate(null, null)}
-            />
-          </EmptyState>
-        ) : null
-      }
-      toolbar={
+      modals={
         <>
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search providers"
-          />
-          <SegmentedControl
-            ariaLabel="Show"
-            options={SHOW}
-            value={show}
-            onChange={setShow}
-            size="xs"
-            block
+          {/* Mounted only while open: inside Create's Connect Modal, a confirm
+          mounted closed opens beneath it. */}
+          {deleteTarget ? (
+            <ConfirmationModal
+              isOpen
+              setIsOpen={() => setDeleteTarget(null)}
+              title={
+                deleteIsConnector
+                  ? `Remove ${deleteLabel} from Dash?`
+                  : `Delete ${deleteTarget}?`
+              }
+              message={providerDeleteMessage(
+                deleteLabel,
+                knownUsage(deleteTarget),
+              )}
+              confirmLabel={deleteIsConnector ? "Remove" : "Delete"}
+              variant="danger"
+              onConfirm={handleConfirmDelete}
+              onCancel={() => setDeleteTarget(null)}
+            />
+          ) : null}
+          {renameConfirm ? (
+            <ConfirmationModal
+              isOpen
+              setIsOpen={() => {
+                renameConfirm.cancel();
+                setRenameConfirm(null);
+              }}
+              title={`Rename ${renameConfirm.from}?`}
+              message={renameConfirm.message}
+              confirmLabel="Rename"
+              variant="danger"
+              onConfirm={() => {
+                const { save } = renameConfirm;
+                setRenameConfirm(null);
+                save();
+              }}
+              onCancel={() => {
+                renameConfirm.cancel();
+                setRenameConfirm(null);
+              }}
+            />
+          ) : null}
+          {pendingLeave ? (
+            <ConfirmationModal
+              isOpen
+              setIsOpen={() => setPendingLeave(null)}
+              title="Discard unsaved changes?"
+              message="Your changes to this provider haven't been saved."
+              confirmLabel="Discard"
+              variant="danger"
+              onConfirm={discardAndLeave}
+              onCancel={() => setPendingLeave(null)}
+            />
+          ) : null}
+          <ProviderUseDialog
+            isOpen={!!useTarget}
+            model={useModel}
+            onSave={saveProviderUse}
+            onClose={closeChooseWhereToUse}
           />
         </>
       }
-      list={listContent}
-      detail={detailContent}
     >
-      {/* Mounted only while open: inside Create's Connect Modal, a confirm
-          mounted closed opens beneath it. */}
-      {deleteTarget ? (
-        <ConfirmationModal
-          isOpen
-          setIsOpen={() => setDeleteTarget(null)}
-          title={
-            deleteIsConnector
-              ? `Remove ${deleteLabel} from Dash?`
-              : `Delete ${deleteTarget}?`
-          }
-          message={providerDeleteMessage(deleteLabel, knownUsage(deleteTarget))}
-          confirmLabel={deleteIsConnector ? "Remove" : "Delete"}
-          variant="danger"
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setDeleteTarget(null)}
-        />
-      ) : null}
-      {renameConfirm ? (
-        <ConfirmationModal
-          isOpen
-          setIsOpen={() => {
-            renameConfirm.cancel();
-            setRenameConfirm(null);
-          }}
-          title={`Rename ${renameConfirm.from}?`}
-          message={renameConfirm.message}
-          confirmLabel="Rename"
-          variant="danger"
-          onConfirm={() => {
-            const { save } = renameConfirm;
-            setRenameConfirm(null);
-            save();
-          }}
-          onCancel={() => {
-            renameConfirm.cancel();
-            setRenameConfirm(null);
-          }}
-        />
-      ) : null}
-      {pendingLeave ? (
-        <ConfirmationModal
-          isOpen
-          setIsOpen={() => setPendingLeave(null)}
-          title="Discard unsaved changes?"
-          message="Your changes to this provider haven't been saved."
-          confirmLabel="Discard"
-          variant="danger"
-          onConfirm={discardAndLeave}
-          onCancel={() => setPendingLeave(null)}
-        />
-      ) : null}
-      <ProviderUseDialog
-        isOpen={!!useTarget}
-        model={useModel}
-        onSave={saveProviderUse}
-        onClose={closeChooseWhereToUse}
-      />
-    </ManageLayout>
+      {isEmpty ? (
+        <EmptyState
+          testId="providers-empty"
+          icon={<FontAwesomeIcon icon="plug" className="h-6 w-6" />}
+          title="No providers yet"
+          description="Providers connect your widgets and bots to services like Slack or GitHub — add your first one to get started."
+        >
+          <Button
+            title="New provider"
+            size="sm"
+            onClick={() => startCreate(null, null)}
+          />
+        </EmptyState>
+      ) : (
+        listContent
+      )}
+    </BoardPage>
   );
 };
