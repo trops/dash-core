@@ -9,6 +9,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   BASE_RULES,
+  LEAD_JOB_RULE,
   builtinFor,
   layeredPrompt,
   userPartOf,
@@ -59,6 +60,17 @@ describe("builtinFor", () => {
     // Not on a dashboard: no goals.
     const off = lead({ workspaceId: null });
     assert.equal(builtinFor(off), leadInstructions("Kitchen"));
+  });
+  it("a lead on a dashboard: offers its workflow's job as a <job> marker (DASH-316)", () => {
+    const text = builtinFor(lead());
+    assert.ok(text.endsWith(LEAD_JOB_RULE));
+    assert.match(LEAD_JOB_RULE, /<job><\/job>/);
+    assert.match(LEAD_JOB_RULE, /"kind": "start"/);
+    assert.match(LEAD_JOB_RULE, /"kind": "choose"/);
+    assert.match(LEAD_JOB_RULE, /"kind": "once"/);
+    assert.match(LEAD_JOB_RULE, /never say a job has started/);
+    // Not on a dashboard: no workflow.
+    assert.ok(!builtinFor(lead({ workspaceId: null })).includes(LEAD_JOB_RULE));
   });
   it("a Dash team role: its role's text; any other bot: the shared rules", () => {
     assert.equal(builtinFor(planner()), plannerSpec.instructions);

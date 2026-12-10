@@ -27,6 +27,8 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { extractPlan } from "../../utils/teamPlan";
 import { runCostLabel } from "../../utils/runCostLabel";
 import { extractHandoff, withoutHandoff } from "../../utils/handoff";
+import { extractJob, withoutJob } from "../../utils/leadJob";
+import { LeadJobCard } from "../LeadWorkspace/LeadJobCard";
 import {
   backgroundMessages,
   stepFromCall,
@@ -336,12 +338,14 @@ export const AskStep = ({
     }
     if (to) {
       const handoff = extractHandoff(res.output);
+      const job = extractJob(res.output); // the workflow it offers (DASH-316)
       add({
         who: "lead",
         by: to.leadName,
-        text: withoutHandoff(res.output) || "(no answer)",
+        text: withoutJob(withoutHandoff(res.output)) || "(no answer)",
         meta: runCostLabel(res),
         ...(handoff ? { handoff } : {}),
+        ...(job ? { job } : {}),
       });
       return;
     }
@@ -929,6 +933,14 @@ export const AskStep = ({
                   <span className="whitespace-pre-wrap">{m.text}</span>
                 </ChatMessage>
               )}
+              {m.job && lead ? (
+                <LeadJobCard
+                  job={m.job}
+                  workspaceId={lead.dashboardId}
+                  dashboardName={lead.dashboardName}
+                  onSend={send}
+                />
+              ) : null}
               {after(m, i)}
             </React.Fragment>
           ))}
@@ -959,8 +971,9 @@ export const AskStep = ({
               streaming
             >
               <span className="whitespace-pre-wrap">
-                {(lead ? withoutHandoff(soFar) : withoutPlan(soFar)) ||
-                  "Looking…"}
+                {(lead
+                  ? withoutJob(withoutHandoff(soFar))
+                  : withoutPlan(soFar)) || "Looking…"}
               </span>
             </ChatMessage>
           ) : null}

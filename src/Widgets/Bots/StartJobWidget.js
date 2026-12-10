@@ -10,7 +10,7 @@ import { Widget } from "../../Widget";
 import { useTeamBots } from "../../Components/Bots/useTeamBots";
 import { useJobs } from "../../hooks/useJobs";
 import { entryBot, teamCantStart } from "../../Components/Bots/teamRun";
-import { jobNumberText } from "../../Components/Jobs/jobText";
+import { jobNumberText, startedJob } from "../../Components/Jobs/jobText";
 import { WidgetHead, botsApi, useWidgetTokens } from "./dashWidgetParts";
 
 /**
@@ -28,16 +28,8 @@ export function startChoices(team) {
   }));
 }
 
-/** The job this Start set going: the newest one made since `since`. */
-export function startedJob(jobs, since) {
-  if (!since) return null;
-  return (
-    (jobs || []).find((j) => {
-      const at = Date.parse(j.createdAt || j.startedAt || "");
-      return Number.isFinite(at) && at >= since - 1000;
-    }) || null
-  );
-}
+// The job a Start set going (jobText.js; the lead's job card uses it too).
+export { startedJob };
 
 /**
  * StartJobContent — Start a job (DASH-314, the DashWidgets board): what to

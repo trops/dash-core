@@ -41,6 +41,9 @@ const VIEW = { picked: null, query: "", allEvents: false, allListeners: false };
  * @param {Array} orphans    getOrphanedListeners()
  * @param {(entry) => void} onAdd
  * @param {(entry) => void} onRemove
+ * @param {{ name, offers(event), isOn(event), flip(event) }|null} [workflow]
+ *   the dashboard's workflow as a listener: it starts a job on a widget's
+ *   event ("trigger", DASH-316 Wiring board; workflowListeners.js)
  */
 export function ListenersPage({
   emitters = [],
@@ -54,6 +57,7 @@ export function ListenersPage({
   // page switch doesn't lose them (DASH-289 review). Kept here without.
   view = null,
   onViewChange = null,
+  workflow = null,
 }) {
   const t = useDashTokens();
   const events = useMemo(
@@ -92,7 +96,8 @@ export function ListenersPage({
     [event, receivers, wiring, persisted, emitters],
   );
 
-  if (receivers.length === 0 && wiring.length === 0) {
+  const offers = (e) => !!(workflow && e && workflow.offers(e));
+  if (receivers.length === 0 && wiring.length === 0 && !events.some(offers)) {
     const senders = sendersText(emitters);
     return (
       <div
@@ -295,7 +300,41 @@ export function ListenersPage({
                 />
               );
             })}
-            {listeners.length === 0 ? (
+            {offers(event) ? (
+              <ListRow
+                testId="listener-workflow"
+                className={row}
+                chosen={workflow.isOn(event)}
+                leading={
+                  <Checkbox
+                    checked={workflow.isOn(event)}
+                    onChange={() => {
+                      setPicked(event.key);
+                      workflow.flip(event);
+                    }}
+                    ariaLabel={`${workflow.name} starts on ${event.eventName}`}
+                  />
+                }
+                icon={
+                  <span
+                    className={`flex items-center justify-center rounded-md ${t.accentSoft}`}
+                    style={{ width: 22, height: 22 }}
+                  >
+                    <FontAwesomeIcon
+                      icon="play"
+                      className={`h-2.5 w-2.5 ${t.accent}`}
+                    />
+                  </span>
+                }
+                title={workflow.name}
+                onClick={() => {
+                  setPicked(event.key);
+                  workflow.flip(event);
+                }}
+                control={<Caption className="font-mono">trigger</Caption>}
+              />
+            ) : null}
+            {listeners.length === 0 && !offers(event) ? (
               <Caption className="p-3">
                 Nothing on this dashboard handles this event.
               </Caption>

@@ -107,19 +107,11 @@ describe("Dashboard settings — window", () => {
     expect(menuItem("Dependencies")).toHaveAttribute("aria-current", "page");
   });
 
-  it("the menu search finds a page by its words, or says nothing matches", () => {
+  it("has the Wiring board's chrome: no menu search, the page's title alone (DASH-316)", () => {
     renderModal();
-    const search = screen.getByRole("searchbox", {
-      name: "Find a setting, e.g. events",
-    });
-    fireEvent.change(search, { target: { value: "mcp" } });
-    expect(
-      within(menu())
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Permissions"]);
-    fireEvent.change(search, { target: { value: "zzz" } });
-    expect(screen.getByText("No setting matches.")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText("What this is")).toBeNull();
+    expect(screen.queryByText("When you'd change it")).toBeNull();
   });
 });
 

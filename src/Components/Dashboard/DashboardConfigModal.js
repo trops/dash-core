@@ -5,7 +5,6 @@ import {
   ConfirmationModal,
   Modal,
   PageHead,
-  SearchInput,
   SettingsModal,
   Sidebar,
   ThemeContext,
@@ -45,6 +44,16 @@ import {
   DependenciesPage,
   dashboardDependencies,
 } from "./SettingsPages/DependenciesPage";
+import {
+  NO_TRIGGERS,
+  eventTypeOf,
+  saveTriggers,
+  stageTrigger,
+  triggerChanges,
+  triggerFor,
+  triggerOn,
+  useWorkflowEntry,
+} from "./SettingsPages/workflowListeners";
 
 // The Dashboard settings mockup's window: 1240 × 844 at most.
 const WINDOW_WIDTH = "w-[min(1240px,calc(100vw-32px))]";
@@ -169,7 +178,6 @@ function DashboardSettingsWindow({
   const statusTokens = useStatusTokens();
   const { themeVariant } = useContext(ThemeContext) || {};
   const [page, setPage] = useState(() => initialDashboardPage(initialTab));
-  const [query, setQuery] = useState("");
   // "close" | "skip" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
   // The Listeners page's picked event, search and "Show more", kept here so
@@ -184,6 +192,28 @@ function DashboardSettingsWindow({
   const [stagedListeners, setStagedListeners] = useState(NO_LISTENERS);
   // Staged widget settings: widgetId → { [fieldKey]: value }.
   const [stagedPrefs, setStagedPrefs] = useState({});
+  // The workflow as a listener (DASH-316): its first bot's staged triggers.
+  const flow = useWorkflowEntry(workspace);
+  const [stagedTriggers, setStagedTriggers] = useState(NO_TRIGGERS);
+  const workflowListener = flow.entry
+    ? {
+        name: flow.name,
+        offers: (e) => !!triggerFor(e, workspace),
+        isOn: (e) => triggerOn(flow.entry, stagedTriggers, eventTypeOf(e)),
+        flip: (e) => {
+          const sub = triggerFor(e, workspace);
+          if (!sub) return;
+          setStagedTriggers((prev) =>
+            stageTrigger(
+              prev,
+              flow.entry,
+              sub,
+              !triggerOn(flow.entry, prev, sub.eventType),
+            ),
+          );
+        },
+      }
+    : null;
 
   const bindings = useMemo(
     () =>
@@ -313,7 +343,9 @@ function DashboardSettingsWindow({
     () => realProviderChanges(staged, bindings),
     [staged, bindings],
   );
-  const changes = stagedChangeCount(realStaged, stagedListeners, stagedPrefs);
+  const changes =
+    stagedChangeCount(realStaged, stagedListeners, stagedPrefs) +
+    triggerChanges(stagedTriggers);
   const dirty = changes > 0;
 
   function stagePrefField(widgetId, key, value) {
@@ -397,9 +429,12 @@ function DashboardSettingsWindow({
     setStaged({});
     setStagedListeners(NO_LISTENERS);
     setStagedPrefs({});
+    setStagedTriggers(NO_TRIGGERS);
   }
 
   function handleSave() {
+    if (flow.entry && triggerChanges(stagedTriggers))
+      Promise.resolve(saveTriggers(flow.entry, stagedTriggers)).catch(() => {});
     const bindingChanges = [];
     for (const [widgetId, byType] of Object.entries(realStaged)) {
       for (const [providerType, providerName] of Object.entries(byType)) {
@@ -462,8 +497,9 @@ function DashboardSettingsWindow({
   }
 
   const name = (workspace && workspace.name) || "Dashboard";
-  const [title, what, when] = dashboardPageText(page);
-  const items = dashboardPages(query);
+  // The board's page head is its title alone (DASH-316).
+  const [title] = dashboardPageText(page);
+  const items = dashboardPages("");
   const attention = {
     providers: unresolvedCount > 0,
     listeners: staleLeft > 0,
@@ -503,6 +539,7 @@ function DashboardSettingsWindow({
         onViewChange={(patch) =>
           setListenersView((prev) => ({ ...prev, ...patch }))
         }
+        workflow={workflowListener}
       />
     ),
     notifications: (
@@ -558,15 +595,7 @@ function DashboardSettingsWindow({
             closable
           />
           <Sidebar width="w-60">
-            <Sidebar.Header className="pb-0">
-              <SearchInput
-                value={query}
-                onChange={setQuery}
-                placeholder="Find a setting, e.g. events"
-                ariaLabel="Find a setting"
-              />
-            </Sidebar.Header>
-            <Sidebar.Content className="px-3 space-y-0.5">
+            <Sidebar.Content className="p-3 space-y-0.5">
               {items.map((p) => (
                 <Sidebar.Item
                   key={p.key}
@@ -577,11 +606,6 @@ function DashboardSettingsWindow({
                   {p.label}
                 </Sidebar.Item>
               ))}
-              {items.length === 0 ? (
-                <span className={`block px-3 py-2 text-sm ${t.muted}`}>
-                  No setting matches.
-                </span>
-              ) : null}
             </Sidebar.Content>
           </Sidebar>
           {/* The page scrolls here, its gutter kept so nothing shifts when a
@@ -599,8 +623,6 @@ function DashboardSettingsWindow({
                 <PageHead
                   key={page}
                   title={title}
-                  what={what}
-                  when={when}
                   testId="dashboard-settings-head"
                 />
                 <div className={t.text}>{body}</div>
@@ -620,7 +642,12 @@ function DashboardSettingsWindow({
             >
               {changesText(changes)}
             </span>
-            <Button2 title="Discard" disabled={!dirty} onClick={discard} />
+            <Button2
+              title="Discard"
+              size="sm"
+              disabled={!dirty}
+              onClick={discard}
+            />
             <Button title="Save" disabled={!dirty} onClick={handleSave} />
           </SettingsModal.Footer>
         </SettingsModal>

@@ -21,6 +21,7 @@ const ApprovalRegistry = require("../bots/approvals");
 const remoteApprovals = require("../bots/remoteApprovals");
 const engines = require("../bots/engines");
 const BotRunner = require("../bots/BotRunner");
+const { briefPromptFor } = require("../../src/utils/dashboardBrief");
 const BotScheduler = require("../bots/BotScheduler");
 const BudgetController = require("../bots/BudgetController");
 const PauseController = require("../bots/PauseController");
@@ -928,11 +929,10 @@ const botController = {
       engines,
       store: this._store,
       approvals: approvalsForRunner,
-      // Memory tools are the bot's own sandbox — auto-allowed at the gate.
-      // Team tools are a lead's read-only view of its own team.
-      // Results only reach the bot's own dashboard bus (TD-001).
-      // The Dash team's role tools read, or hand work to another role
-      // (itself limited to its role's tools) — CRE-011.
+      briefFor: (ws) => briefPromptFor(this._loadWorkspace(ws)), // DASH-316
+      // Memory: its own sandbox, auto-allowed. Team: a lead's read-only view
+      // of its team. Results: only its dashboard bus (TD-001). Dash team
+      // role tools read, or hand work to another role (CRE-011).
       internalServers: [
         MEMORY_SERVER,
         TEAM_SERVER,
