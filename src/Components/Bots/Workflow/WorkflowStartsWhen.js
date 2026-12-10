@@ -5,7 +5,9 @@ import {
   Caption,
   InputText,
   SelectInput,
+  StatusBadge,
 } from "@trops/dash-react";
+import { checksOn } from "../../../utils/dashboardBrief";
 import { ComponentManager } from "../../../ComponentManager";
 import {
   buildWidgetEventCatalog,
@@ -281,11 +283,11 @@ export function StartsWhen({
  * "When it ends" (the board's card for the end row): how you're told, and
  * where the result shows — the team's Bot activity widget, added here in
  * one click when the dashboard doesn't have it ("Show team activity" from
- * the old team view). Clean up, the brief's done checks, Slack and "only
- * if it failed" aren't here: the engine has none of them yet (DASH-307
- * can't-do list).
+ * the old team view) — and the dashboard brief's done checks with "Change
+ * in the brief" (DASH-316). Clean up, Slack and "only if it failed" aren't
+ * here: the engine has none of them yet (DASH-307 can't-do list).
  */
-export function WhenItEnds({ workspace, onAddActivity }) {
+export function WhenItEnds({ workspace, onAddActivity, onOpenBrief = null }) {
   const has = useMemo(() => {
     const pages = (workspace && workspace.pages) || [];
     const layouts = [
@@ -297,6 +299,7 @@ export function WhenItEnds({ workspace, onAddActivity }) {
     );
   }, [workspace]);
   const [note, setNote] = useState(null);
+  const doneChecks = checksOn(workspace && workspace.brief);
   const add = async () => {
     const r = await onAddActivity();
     if (r) setNote(r.error || "Added to this dashboard.");
@@ -307,6 +310,32 @@ export function WhenItEnds({ workspace, onAddActivity }) {
         kicker="When it ends"
         title="After the last step, pass or fail"
       />
+      {onOpenBrief ? (
+        <Field label="Done when these pass">
+          <Caption>
+            Set in the dashboard brief. Every bot reads them with the brief.
+          </Caption>
+          {doneChecks.length ? (
+            <div className="flex flex-wrap gap-2" data-testid="workflow-done">
+              {doneChecks.map((c) => (
+                <StatusBadge
+                  dot={false}
+                  key={c.id}
+                  state="success"
+                  label={c.label}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div>
+            <Button2
+              title="Change in the brief"
+              size="sm"
+              onClick={onOpenBrief}
+            />
+          </div>
+        </Field>
+      ) : null}
       <Field label="Tell me how it went">
         <SelectInput
           size="sm"

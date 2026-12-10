@@ -347,6 +347,39 @@ describe("BotRunner.run — happy path", () => {
     );
   });
 
+  it("reads its dashboard's brief after its own instructions (DASH-316)", async () => {
+    const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
+    const asked = [];
+    const { runner } = makeRunner(engine, {
+      deps: {
+        briefFor: (ws) => {
+          asked.push(ws);
+          return "This dashboard's brief.\n<dashboard_brief>\n# Code Factory\n</dashboard_brief>";
+        },
+      },
+    });
+    await runner.run("bot_1", { prompt: "go" });
+    assert.deepEqual(asked, ["ws_1"]);
+    assert.match(
+      engine.lastCtx.systemPrompt,
+      /^do it\n\nThis dashboard's brief\.\n<dashboard_brief>\n# Code Factory\n<\/dashboard_brief>\n\nToday is /,
+    );
+  });
+
+  it("runs without a brief when its dashboard has none or can't be read", async () => {
+    for (const briefFor of [
+      () => null,
+      () => {
+        throw new Error("no window");
+      },
+    ]) {
+      const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
+      const { runner } = makeRunner(engine, { deps: { briefFor } });
+      await runner.run("bot_1", { prompt: "go" });
+      assert.match(engine.lastCtx.systemPrompt, /^do it\n\nToday is /);
+    }
+  });
+
   it("passes the run prompt, model, and instructions into the engine ctx", async () => {
     const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
     const { runner } = makeRunner(engine);

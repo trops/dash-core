@@ -55,6 +55,8 @@ export class DashboardModel {
     this.layout = "layout" in obj ? obj["layout"] : this._initializeLayout();
     this.menuId = "menuId" in obj ? obj["menuId"] : 1;
     this.themeKey = "themeKey" in obj ? obj["themeKey"] : null;
+    // The dashboard brief (DASH-316), kept through an edit's save.
+    this.brief = obj.brief || null;
     this.selectedProviders =
       "selectedProviders" in obj ? obj["selectedProviders"] : {};
 
@@ -193,6 +195,7 @@ export class DashboardModel {
     };
     ws.pages = this.pages;
     ws.activePageId = this.activePageId;
+    if (this.brief) ws.brief = this.brief;
     if (this.sidebarEnabled || this.sidebarLayout?.length > 0) {
       ws.sidebarEnabled = this.sidebarEnabled;
       ws.sidebarLayout = this.sidebarLayout;

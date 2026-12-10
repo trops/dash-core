@@ -47,6 +47,7 @@ import {
 } from "../Layout/LayoutManager/layoutTemplates";
 import { OnboardingModal } from "./OnboardingModal";
 import { untitledDashboardName } from "../../utils/untitledDashboardName";
+import { cleanBrief } from "../../utils/dashboardBrief";
 
 import { DashCommandPalette } from "../Navigation/DashCommandPalette";
 import { PageTabBar } from "../Navigation/PageTabBar";
@@ -3544,6 +3545,13 @@ const DashboardStageInner = ({
                           botsDirtyRef.current = d;
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
+                        // The dashboard brief (DASH-316) is the dashboard's.
+                        onSaveBrief={(brief) =>
+                          saveRightAway(
+                            { ...workspaceSelected, brief: cleanBrief(brief) },
+                            "brief",
+                          )
+                        }
                       />
                     ) : stageMode === "goals" ? (
                       <GoalsView

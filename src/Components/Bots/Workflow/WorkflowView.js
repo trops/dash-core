@@ -33,6 +33,7 @@ import {
 } from "./workflowModel";
 import { StartsWhen, WhenItEnds, useOtherFlows } from "./WorkflowStartsWhen";
 import { WorkflowHeader } from "./WorkflowHeader";
+import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
 import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
 
@@ -67,6 +68,8 @@ import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
  *   "checks" opens its checks
  * @param {(dirty: boolean) => void} [onDirtyChange]  unsaved bot settings
  * @param {(section: string) => void} [onOpenSettings]
+ * @param {(brief) => Promise<{error?}>} [onSaveBrief]  saves the dashboard
+ *   brief on the dashboard (DASH-316); without it there's no brief link
  */
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -85,6 +88,7 @@ export const WorkflowView = ({
   focus = null,
   onDirtyChange = null,
   onOpenSettings = null,
+  onSaveBrief = null,
 }) => {
   const t = useDashTokens();
   const workspaceId = workspace ? workspace.id : null;
@@ -137,6 +141,7 @@ export const WorkflowView = ({
   const [checksWin, setChecksWin] = useState(null); // { botId, openAt?, addAt? }
   const [setupOpen, setSetupOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
 
@@ -374,6 +379,7 @@ export const WorkflowView = ({
     <WhenItEnds
       workspace={workspace}
       onAddActivity={() => showOnDashboard("activity")}
+      onOpenBrief={onSaveBrief ? () => setBriefOpen(true) : null}
     />
   );
 
@@ -690,6 +696,15 @@ export const WorkflowView = ({
         workspace={workspace}
         onClose={() => setBudgetOpen(false)}
       />
+      {briefOpen ? (
+        <DashboardBrief
+          workspace={workspace}
+          steps={steps}
+          workflowName={wfName}
+          onSave={onSaveBrief}
+          onClose={() => setBriefOpen(false)}
+        />
+      ) : null}
       {actions.dialogs}
     </div>
   );
