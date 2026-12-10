@@ -313,7 +313,7 @@ export const WorkflowView = ({
 
   // ---- the team's kept actions (useTeamActions.js) ----------------------
   const actions = useTeamActions({ workspace, refresh, setNote });
-  const { addBot, showOnDashboard, openPublish } = actions;
+  const { showOnDashboard, openPublish } = actions;
 
   // ---- what starts a job (WorkflowStartsWhen.js) ------------------------
   const otherFlows = useOtherFlows(allBots, workspaces, workspaceId);
@@ -385,7 +385,6 @@ export const WorkflowView = ({
       onBack={onBack}
       onPick={() => setSel("start")}
       onSetup={() => setSetupOpen(true)}
-      onAddBot={addBot}
     />
   );
 
