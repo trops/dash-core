@@ -114,7 +114,9 @@ const LISTENERS_VIEW = {
  * @param {() => void} [onSkip]  "Skip for now" while a required provider is
  *   missing: closes and hides the dashboard's banner for this session
  * @param {string} [initialTab]  the page to open on ("providers" …)
- * @param {() => void} [onOpenBotsView]  the Bots page's "Open in Bots view"
+ * @param {() => void} [onOpenBotsView]  the Bots page's "Open workflow"
+ * @param {object[]} [workspaces]  every dashboard (the Bots page's bot
+ *   window lists where a bot is used)
  * @param {(target) => void} [onEditInPanel]  while editing: hand one widget
  *   to the edit panel ({ uuid?, component?, itemId?, section? })
  */
@@ -133,6 +135,7 @@ export const DashboardConfigModal = ({
   onSkip = null,
   initialTab = "providers",
   onOpenBotsView = null,
+  workspaces = undefined,
   onEditInPanel = null,
 }) => {
   if (!isOpen) return null;
@@ -151,6 +154,7 @@ export const DashboardConfigModal = ({
       onSkip={onSkip}
       initialTab={initialTab}
       onOpenBotsView={onOpenBotsView}
+      workspaces={workspaces}
       onEditInPanel={onEditInPanel}
     />
   );
@@ -172,6 +176,7 @@ function DashboardSettingsWindow({
   onSkip,
   initialTab,
   onOpenBotsView,
+  workspaces,
   onEditInPanel,
 }) {
   const t = useDashTokens();
@@ -559,7 +564,13 @@ function DashboardSettingsWindow({
       />
     ),
     permissions: <PermissionsTab workspace={workspace} />,
-    bots: <BotsTab workspace={workspace} onOpenBotsView={onOpenBotsView} />,
+    bots: (
+      <BotsTab
+        workspace={workspace}
+        workspaces={workspaces}
+        onOpenBotsView={onOpenBotsView}
+      />
+    ),
     dependencies: <DependenciesPage dependencies={dependencies} />,
   }[page];
 
