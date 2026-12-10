@@ -1,4 +1,30 @@
+import React from "react";
 import { brokenRows } from "../../Dashboard/SendsTo";
+import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
+import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
+import { firstFreeCell } from "./gridShape";
+
+/**
+ * A viewed dashboard's empty cell (DASH-315): "+ Add something here", or
+ * the lead's "Preview on dashboard" ghost in the first empty cell. Null
+ * when the add flows are off here (editing, a popout, a nested grid).
+ */
+export function addInPlaceCell({ addInPlace, ghost, item, cellNumber, scope }) {
+  if (!addInPlace || scope !== "main" || !item || !item.grid) return null;
+  if (
+    ghost &&
+    String(ghost.workspaceId) === String(addInPlace.workspaceId) &&
+    firstFreeCell(item.grid) === cellNumber
+  ) {
+    return <PreviewGhost ghost={ghost} />;
+  }
+  return (
+    <AddInPlaceTile
+      cell={{ gridItemId: item.id, cellNumber, scope: "main" }}
+      ctx={addInPlace}
+    />
+  );
+}
 
 /**
  * A widget's ⋯ while viewing (DASH-314, the WidgetMenu board): Settings and

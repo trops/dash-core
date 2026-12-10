@@ -26,14 +26,11 @@ import { providerSetupNeeds } from "../../Provider/providerSetupNeeds";
 import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
-import { widgetMenuItems } from "./widgetMenuItems";
-import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
-import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
+import { addInPlaceCell, widgetMenuItems } from "./viewCellParts";
 import {
   AddInPlaceContext,
   usePreviewGhost,
 } from "../../Dashboard/AddFlows/addFlowStore";
-import { firstFreeCell } from "./gridShape";
 import { isContainer, isWorkspace } from "../../../utils/layout";
 import {
   GRID_CELL_WIDGET_TYPE,
@@ -41,6 +38,7 @@ import {
 } from "../../../utils/dragTypes";
 
 import { MergeCellsModal } from "./Modal";
+import { GRID_CTRL_STYLE, POPOVER_STYLE } from "./editModeStyle";
 
 /**
  * The body around an occupied cell's widget, in BOTH view and edit mode
@@ -346,9 +344,9 @@ export const LayoutGridContainer = memo(
       hoverBg: currentTheme["hover-bg-neutral-very-dark"] || "",
       hoverText: currentTheme["hover-text-neutral-light"] || "",
     };
-    // Row / column controls: 28px hit areas, 12px labels, muted until hovered.
-    const gridCtrl = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-md text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`;
-    const gridCtrlDelete = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-md text-xs transition-colors ${tokens.muted} ${status.error.hoverBg} ${status.error.hoverText}`;
+    // Row / column controls: the board's small buttons, 28px (DASH-319).
+    const gridCtrl = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`;
+    const gridCtrlDelete = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs transition-colors ${tokens.muted} ${status.error.hoverBg} ${status.error.hoverText}`;
 
     // Phase 1e: a widget being moved without dragging (Move… in the panel).
     // Another cell of the same grid becomes a target: empty takes it, full
@@ -602,16 +600,18 @@ export const LayoutGridContainer = memo(
       return (
         <div
           ref={popoverRef}
-          className={`absolute z-50 border rounded-lg shadow-xl p-1 flex flex-row gap-0.5 ${tokens.surface} ${tokens.hairline}`}
+          className="absolute z-50 border rounded-lg shadow-xl p-1 flex flex-row gap-0.5"
           style={
             isRow
               ? {
+                  ...POPOVER_STYLE,
                   left: "100%",
                   top: "50%",
                   transform: "translateY(-50%)",
                   marginLeft: 4,
                 }
               : {
+                  ...POPOVER_STYLE,
                   top: "100%",
                   left: "50%",
                   transform: "translateX(-50%)",
@@ -914,6 +914,7 @@ export const LayoutGridContainer = memo(
             {hasVisible && (
               <div className="flex flex-col items-center gap-0.5 py-1">
                 <button
+                  style={GRID_CTRL_STYLE}
                   className={gridCtrl}
                   onClick={() => handleAddRow(row - 1)}
                   title={`Add row above row ${row}`}
@@ -930,6 +931,7 @@ export const LayoutGridContainer = memo(
                   return (
                     <div className="relative">
                       <button
+                        style={GRID_CTRL_STYLE}
                         ref={
                           sizingPopover?.type === "row" &&
                           sizingPopover?.index === row
@@ -964,6 +966,7 @@ export const LayoutGridContainer = memo(
                   );
                 })()}
                 <button
+                  style={GRID_CTRL_STYLE}
                   className={gridCtrl}
                   onClick={() => handleAddRow(row)}
                   title={`Add row below row ${row}`}
@@ -972,6 +975,7 @@ export const LayoutGridContainer = memo(
                 </button>
                 {visibleRowCount > 1 && (
                   <button
+                    style={GRID_CTRL_STYLE}
                     className={gridCtrlDelete}
                     onClick={() => handleDeleteRow(row)}
                     title={`Delete row ${row}`}
@@ -1040,6 +1044,7 @@ export const LayoutGridContainer = memo(
             {hasVisible && (
               <div className="flex items-center gap-0.5 px-1">
                 <button
+                  style={GRID_CTRL_STYLE}
                   className={gridCtrl}
                   onClick={() => handleAddColumn(col - 1)}
                   title={`Add column before column ${col}`}
@@ -1056,6 +1061,7 @@ export const LayoutGridContainer = memo(
                   return (
                     <div className="relative">
                       <button
+                        style={GRID_CTRL_STYLE}
                         ref={
                           sizingPopover?.type === "col" &&
                           sizingPopover?.index === col
@@ -1090,6 +1096,7 @@ export const LayoutGridContainer = memo(
                   );
                 })()}
                 <button
+                  style={GRID_CTRL_STYLE}
                   className={gridCtrl}
                   onClick={() => handleAddColumn(col)}
                   title={`Add column after column ${col}`}
@@ -1098,6 +1105,7 @@ export const LayoutGridContainer = memo(
                 </button>
                 {visibleColCount > 1 && (
                   <button
+                    style={GRID_CTRL_STYLE}
                     className={gridCtrlDelete}
                     onClick={() => handleDeleteColumn(col)}
                     title={`Delete column ${col}`}
@@ -1323,21 +1331,15 @@ export const LayoutGridContainer = memo(
     // An empty cell outside edit mode: just its outline. Its number is for
     // editing (QA 2026-10-22: a stray "1.1" on an empty dashboard).
     function renderPreviewEmptyCell(cellNumber) {
-      if (addInPlace && workspaceScope === "main" && item && item.grid) {
-        if (
-          ghost &&
-          String(ghost.workspaceId) === String(addInPlace.workspaceId) &&
-          firstFreeCell(item.grid) === cellNumber
-        ) {
-          return <PreviewGhost ghost={ghost} />;
-        }
-        return (
-          <AddInPlaceTile
-            cell={{ gridItemId: item.id, cellNumber, scope: "main" }}
-            ctx={addInPlace}
-          />
-        );
-      }
+      const scope = workspaceScope;
+      const add = addInPlaceCell({
+        addInPlace,
+        ghost,
+        item,
+        cellNumber,
+        scope,
+      });
+      if (add) return add;
       return (
         <div
           className="w-full h-full border-2 border-dashed border-gray-800 rounded flex items-center justify-center"
@@ -1356,7 +1358,9 @@ export const LayoutGridContainer = memo(
         >
           <button
             type="button"
-            className={`flex flex-col items-center cursor-pointer rounded-lg px-4 py-2 transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
+            // The board's button (DASH-319): 8px corners, a strong hairline.
+            className={`flex flex-col items-center cursor-pointer rounded-lg border px-4 py-2 transition-colors ${tokens.strong} ${tokens.hoverBg}`}
+            style={GRID_CTRL_STYLE}
             onClick={() => {
               const move = moveTarget(cellNumber);
               if (move) return move();
@@ -1401,7 +1405,7 @@ export const LayoutGridContainer = memo(
                 }),
               )
             }
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
           >
             <FontAwesomeIcon
               icon="wand-magic-sparkles"

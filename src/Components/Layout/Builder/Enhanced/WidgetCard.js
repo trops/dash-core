@@ -16,7 +16,7 @@
 import React from "react";
 import { WidgetCardHeader } from "./WidgetCardHeader";
 import { WidgetCardStatusBar } from "./WidgetCardStatusBar";
-import { ThemeContext } from "@trops/dash-react";
+import { EMPTY_CELL_PICKED_STYLE, EMPTY_CELL_STYLE } from "../editModeStyle";
 
 /**
  * WidgetCard - Main component with Header/Body/Footer subcomponents
@@ -133,7 +133,6 @@ export const WidgetCard = ({
   // Edit mode: the selected empty cell (phase 1d) — a solid blue border.
   highlighted = false,
 }) => {
-  const { currentTheme = {} } = React.useContext(ThemeContext) || {};
   // In preview mode, render children without wrapper
   if (preview === true) {
     return (
@@ -144,15 +143,15 @@ export const WidgetCard = ({
   }
 
   // In edit mode, render with wrapper (no padding - Body handles padding).
-  // Empty / not-found cells: a dashed hairline in the theme's neutral
-  // border; the selected empty cell gets the theme's primary border.
-  const border = highlighted
-    ? `border-2 ${currentTheme["border-primary-medium"] || ""}`
-    : `border border-dashed ${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
+  // Empty / not-found cells: the EditMode board's empty spot (DASH-319), a
+  // 1.5px dashed strong hairline with 12px corners; the selected empty cell
+  // is the accent. Aurora variables, so the theme colours them.
   return (
     <WidgetCardContext.Provider value={{ preview }}>
       <div
-        className={`flex flex-col w-full h-full min-h-0 overflow-hidden rounded-lg ${border} ${className}`}
+        className={`flex flex-col w-full h-full min-h-0 overflow-hidden rounded-xl ${className}`}
+        style={highlighted ? EMPTY_CELL_PICKED_STYLE : EMPTY_CELL_STYLE}
+        data-highlighted={highlighted ? "true" : undefined}
       >
         {children}
       </div>

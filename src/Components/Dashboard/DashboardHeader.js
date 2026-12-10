@@ -1,16 +1,15 @@
 import React, { useContext, useEffect, useState } from "react";
 import {
   Button,
-  Button2,
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
   StatusBadge,
   SubHeading,
-  SubHeading3,
   Tag,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
+import { EDIT_BAR_STYLE } from "../Layout/Builder/editModeStyle";
 import deepEqual from "deep-equal";
 
 /**
@@ -173,7 +172,14 @@ export const DashboardHeader = ({
           </div>
         </>
       ) : (
-        <>
+        <div
+          role="toolbar"
+          aria-label="Layout editing"
+          // The EditMode board's bar (DASH-319): an accent-tinted box with
+          // the old editor's tools in it.
+          className="flex flex-row items-center justify-between gap-3 flex-1 min-w-0 rounded-xl border px-3.5 py-2.5"
+          style={EDIT_BAR_STYLE}
+        >
           {/* Edit mode (create-entry phase 1b): say what is being edited;
               name, folder, theme, layout toggles and Dashboard Config live
               in the EditPanel on the right. */}
@@ -204,25 +210,21 @@ export const DashboardHeader = ({
                 )}
               </>
             ) : (
-              <SubHeading3
-                title={dashboardTitle}
-                padding={false}
-                className="font-bold text-base truncate"
-              />
+              <strong className={`text-sm font-semibold truncate ${strong}`}>
+                {dashboardTitle}
+              </strong>
             )}
           </nav>
-          {/* +Row / +Column stay quiet (ghost); Cancel is secondary; Save
-              is the one primary button. */}
+          {/* +Row / +Column and Cancel stay quiet (ghost, as the board's
+              Cancel); Save is the one primary button. */}
           <div className="flex flex-row gap-2 shrink-0 items-center">
-            {onAddRow && <Button3 title="+ Row" onClick={onAddRow} size="sm" />}
-            {onAddColumn && (
-              <Button3 title="+ Column" onClick={onAddColumn} size="sm" />
-            )}
+            {onAddRow && <Button3 title="+ Row" onClick={onAddRow} />}
+            {onAddColumn && <Button3 title="+ Column" onClick={onAddColumn} />}
             {onClickEdit !== null && (
-              <Button2 title="Cancel" onClick={onClickEdit} size="sm" />
+              <Button3 title="Cancel" onClick={onClickEdit} />
             )}
             {onSaveChanges !== null && (
-              <Button onClick={onSaveChanges} size="sm">
+              <Button onClick={onSaveChanges}>
                 <span className="inline-flex items-center gap-1.5">
                   <FontAwesomeIcon icon="check" className="h-3 w-3" />
                   Save
@@ -230,7 +232,7 @@ export const DashboardHeader = ({
               </Button>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

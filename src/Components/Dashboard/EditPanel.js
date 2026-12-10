@@ -15,6 +15,7 @@ import {
 import { ThemeContext } from "../../Context";
 import { ThemeColorDots } from "../Theme/ThemeColorDots";
 import { WidgetSidebar } from "../Navigation/WidgetSidebar";
+import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
 
 /**
  * EditPanel — the right-hand panel of the full-screen dashboard editor
@@ -124,15 +125,16 @@ export const EditPanel = ({
       ),
     }));
 
-  // A raised neutral panel with a hairline edge, like the dock panels
-  // (Create, Assistant): neutral tokens, not the saturated primary fill;
-  // `chrome-glass` gives it the Aurora raised-glass surface.
+  // The EditMode board's rail (DASH-319): the flat, darker shell with a
+  // hairline at its left (no glass); Aurora variables, so a theme colours
+  // it.
   return (
     <aside
       aria-label="Edit dashboard"
-      className={`chrome-glass flex flex-col w-80 flex-shrink-0 h-full min-h-0 border-l ${
-        currentTheme["border-neutral-dark"] || ""
-      } dr-role-hairline ${currentTheme["bg-neutral-very-dark"] || ""} dr-role-surface`}
+      className={`flex flex-col w-80 flex-shrink-0 h-full min-h-0 border-l ${
+        currentTheme["text-neutral-light"] || ""
+      } dr-role-text`}
+      style={RAIL_STYLE}
     >
       <Tabs3
         value={tab}

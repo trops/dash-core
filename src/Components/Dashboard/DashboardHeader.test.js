@@ -199,4 +199,27 @@ describe("DashboardHeader — selection breadcrumb and grid buttons (phase 1c)",
     expect(onAddRow).toHaveBeenCalled();
     expect(onAddColumn).toHaveBeenCalled();
   });
+
+  // DASH-319: the old tools, in the EditMode board's bar (an accent-tinted
+  // box drawn with Aurora variables, so a theme colours it).
+  it("puts the edit tools in the board's edit bar", () => {
+    renderHeader({
+      preview: false,
+      onClickEdit: jest.fn(),
+      onSaveChanges: jest.fn(),
+      onAddRow: jest.fn(),
+      onAddColumn: jest.fn(),
+    });
+    const bar = screen.getByRole("toolbar", { name: "Layout editing" });
+    expect(bar.style.background).toBe("var(--accent-soft)");
+    for (const name of [
+      "Editing",
+      "Kitchen sink",
+      "+ Row",
+      "+ Column",
+      "Cancel",
+      "Save",
+    ])
+      expect(bar).toHaveTextContent(name);
+  });
 });
