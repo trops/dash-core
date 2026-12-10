@@ -19,6 +19,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { ComponentManager } from "../../ComponentManager";
+import { PICK_STYLE } from "../Layout/Builder/editModeStyle";
 import { SIDEBAR_WIDGET_TYPE } from "../../utils/dragTypes";
 import { matchesSource } from "./widgetSource";
 import { getUserConfigurableProviders } from "../../utils/providerUtils";
@@ -123,8 +124,11 @@ const DraggableWidgetItem = ({ widgetKey, widget, onPick = null }) => {
             }
           : undefined
       }
-      className={`flex flex-col gap-1 px-3 py-2 rounded-md text-sm cursor-grab border transition-colors select-none ${t.hairline} ${t.hoverBg}
+      // The EditMode board's list row (DASH-319): a solid card, 10px
+      // corners, a hairline.
+      className={`flex flex-col gap-1 px-3 py-2.5 text-sm cursor-grab border transition-colors select-none ${t.hoverBg}
                 ${isDragging ? "opacity-30" : ""}`}
+      style={PICK_STYLE}
     >
       <div className="flex items-center gap-2 min-w-0">
         <FontAwesomeIcon

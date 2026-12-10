@@ -10,22 +10,15 @@ jest.mock("../../Context", () => ({
   ThemeContext: require("react").createContext({ currentTheme: {} }),
 }));
 jest.mock("../Theme/ThemeColorDots", () => ({ ThemeColorDots: () => null }));
-// The rail has its own tests (AddWidgetRail.test.js).
-jest.mock("./AddWidgetRail", () => ({
-  AddWidgetRail: (props) => (
+jest.mock("../Navigation/WidgetSidebar", () => ({
+  WidgetSidebar: (props) => (
     <div data-testid="widget-library">
-      {props.cellLabel ? (
-        <div data-testid="empty-cell">{`Adds to ${props.cellLabel}`}</div>
-      ) : null}
-      {props.onBuildWithAi ? (
-        <button type="button" onClick={props.onBuildWithAi}>
-          Build with AI
+      {props.embedded ? "embedded" : "standalone"} · {props.username || ""}
+      {props.onPick && (
+        <button type="button" onClick={() => props.onPick("dash.clock.Clock")}>
+          pick clock
         </button>
-      ) : null}
-      <button type="button" onClick={() => props.onAdd("dash.clock.Clock")}>
-        pick clock
-      </button>
-      {props.footer}
+      )}
     </div>
   ),
 }));
@@ -71,14 +64,20 @@ function renderPanel(props = {}) {
 }
 
 describe("EditPanel (phase 1b)", () => {
-  test("opens on Add a widget (the EditMode board's rail, DASH-314)", () => {
+  test("opens on Add, showing the widget library embedded", () => {
     renderPanel();
-    expect(screen.getByTestId("widget-library")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Add" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByTestId("widget-library")).toHaveTextContent(
+      "embedded · trops",
+    );
   });
 
   test("Dashboard tab edits the name and toggles", () => {
     const h = renderPanel();
-    fireEvent.click(screen.getByText("Name, folder and layout"));
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     fireEvent.change(screen.getByDisplayValue("Inbox triage"), {
       target: { value: "Inbox" },
     });
@@ -91,7 +90,7 @@ describe("EditPanel (phase 1b)", () => {
 
   test("Dashboard tab opens Dashboard Config, with the unresolved count", () => {
     const h = renderPanel({ configUnresolvedCount: 2 });
-    fireEvent.click(screen.getByText("Name, folder and layout"));
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     expect(screen.getByText(/2 widgets need a provider/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Open Dashboard settings"));
     expect(h.onOpenConfig).toHaveBeenCalled();
@@ -99,13 +98,13 @@ describe("EditPanel (phase 1b)", () => {
 
   test("Scrollable is hidden when the dashboard has several pages", () => {
     renderPanel({ onScrollableChange: null });
-    fireEvent.click(screen.getByText("Name, folder and layout"));
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     expect(screen.queryByText("Scrollable")).toBeNull();
   });
 
   test("Theme tab lists themes, marks the current one and picks another", () => {
     const h = renderPanel();
-    fireEvent.click(screen.getByText("Theme"));
+    fireEvent.click(screen.getByRole("tab", { name: "Theme" }));
     expect(screen.getByRole("radio", { name: /Bluish Hue/ })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: /Crimson Glow/ }));
     expect(h.onThemeChange).toHaveBeenCalledWith("t2");
@@ -126,14 +125,16 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
         <EditPanel workspace={workspace} selection={null} />
       </ThemeContext.Provider>,
     );
-    expect(screen.queryByText("← Add a widget")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Widget" })).toBeNull();
     rerender(
       <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
         <EditPanel workspace={workspace} selection={widgetSel} />
       </ThemeContext.Provider>,
     );
-    expect(screen.getByText("← Add a widget")).toBeInTheDocument();
-    expect(screen.queryByTestId("widget-library")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Widget" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByText("Important Emails")).toBeInTheDocument();
   });
 
@@ -241,18 +242,23 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
     const other = { ...widgetSel, uuid: "w-2", label: "Calendar" };
     const { rerender } = render(panel(null));
     rerender(panel(widgetSel));
-    expect(screen.getByText("← Add a widget")).toBeInTheDocument();
-    expect(screen.queryByTestId("widget-library")).toBeNull();
-    fireEvent.click(screen.getByText("← Add a widget"));
-    fireEvent.click(screen.getByText("Name, folder and layout"));
+    expect(screen.getByRole("tab", { name: "Widget" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
     rerender(panel(other));
-    expect(screen.getByText("← Add a widget")).toBeInTheDocument();
-    expect(screen.queryByTestId("widget-library")).toBeNull();
-    expect(screen.queryByText("Ask AI")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Widget" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByRole("tab", { name: "Ask AI" })).toBeNull();
     // An old request for Ask AI opens the widget's panel instead.
     rerender(panel({ ...widgetSel, uuid: "w-3", openTab: "ask" }));
-    expect(screen.getByText("← Add a widget")).toBeInTheDocument();
-    expect(screen.queryByTestId("widget-library")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Widget" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });
 
@@ -267,21 +273,19 @@ describe("EditPanel — an empty cell (phase 1d, Phase 3P)", () => {
   test("a selected empty cell opens Add, and clicking a widget places it there", () => {
     const onPlaceWidget = jest.fn();
     renderPanel({ selection: cellSel, onPlaceWidget });
-    expect(screen.getByTestId("widget-library")).toBeInTheDocument();
-    expect(screen.getByTestId("empty-cell")).toHaveTextContent(
-      "Adds to Empty cell 2.1",
+    expect(screen.getByRole("tab", { name: "Add" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
+    expect(screen.getByTestId("empty-cell")).toHaveTextContent("Empty cell");
+    expect(screen.getByTestId("empty-cell")).toHaveTextContent("Cell 2.1");
     fireEvent.click(screen.getByText("pick clock"));
     expect(onPlaceWidget).toHaveBeenCalledWith("dash.clock.Clock");
   });
 
-  test("without a cell selected, Add goes to the first free cell", () => {
-    const onAddWidget = jest.fn();
-    const onPlaceWidget = jest.fn();
-    renderPanel({ onAddWidget, onPlaceWidget });
-    fireEvent.click(screen.getByText("pick clock"));
-    expect(onAddWidget).toHaveBeenCalledWith("dash.clock.Clock");
-    expect(onPlaceWidget).not.toHaveBeenCalled();
+  test("without a cell selected, the library is drag-only", () => {
+    renderPanel();
+    expect(screen.queryByText("pick clock")).toBeNull();
   });
 
   test("Build with AI builds a widget for the selected cell", () => {
@@ -289,7 +293,7 @@ describe("EditPanel — an empty cell (phase 1d, Phase 3P)", () => {
     renderPanel({ selection: cellSel, onBuildWithAi });
     fireEvent.click(screen.getByRole("button", { name: "Build with AI" }));
     expect(onBuildWithAi).toHaveBeenCalled();
-    expect(screen.queryByText("Ask AI")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Ask AI" })).toBeNull();
   });
 });
 
