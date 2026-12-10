@@ -1,6 +1,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { BotsTab } from "./BotsTab";
 import { STATUS_DOT } from "../Bots/teamUtils";
 
@@ -16,6 +17,17 @@ jest.mock("../Bots/PublishBotDialog", () => ({
   PublishBotDialog: ({ preview }) => (
     <div data-testid="publish-dialog">{`publish:${preview.title}`}</div>
   ),
+}));
+// The bot window the Workflow screen opens (DASH-323): a stand-in that
+// shows which bot and tab it was opened on, and its ✕.
+jest.mock("../Bots/BotPageModal", () => ({
+  BotPageModal: ({ request, onClose, workspaces }) =>
+    request ? (
+      <div data-testid="bot-page-modal">
+        {`bot:${request.botId} tab:${request.tab} dashboards:${workspaces.length}`}
+        <button onClick={onClose}>Close bot window</button>
+      </div>
+    ) : null,
 }));
 jest.mock("../../hooks/useRegistryAuthGate", () => ({
   useRegistryAuthGate: () => ({
@@ -118,11 +130,15 @@ describe("BotsTab — summary (TEAM-011)", () => {
     expect(await screen.findByText(/1 needs? attention/)).toBeInTheDocument();
   });
 
-  it("Open in Bots view hands off to the Bots view", async () => {
+  it("Open workflow hands off to the Workflow screen, with no bot (DASH-323)", async () => {
     const { onOpenBotsView } = setup();
     await screen.findByText("Inbox Watch");
-    fireEvent.click(screen.getByText("Open in Bots view"));
-    expect(onOpenBotsView).toHaveBeenCalled();
+    expect(screen.queryByText("Open in Bots view")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open workflow" }));
+    expect(onOpenBotsView).toHaveBeenCalledTimes(1);
+    // Called bare: no bot id or tab rides along to focus a bot.
+    expect(onOpenBotsView.mock.calls[0]).toHaveLength(0);
+    expect(screen.queryByTestId("bot-page-modal")).toBeNull();
   });
 
   it("is read-only — no per-bot editing here", async () => {
@@ -154,17 +170,64 @@ describe("BotsTab — summary (TEAM-011)", () => {
     expect(
       await screen.findByText(/No bots on this dashboard yet/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Open in Bots view")).toBeInTheDocument();
+    expect(screen.getByText("Open workflow")).toBeInTheDocument();
+  });
+});
+
+describe("BotsTab — a row opens the bot's window (DASH-323)", () => {
+  it("a click on a bot's row opens that bot's window, on its settings", async () => {
+    setup();
+    await screen.findByText("Inbox Watch");
+    expect(screen.queryByTestId("bot-page-modal")).toBeNull();
+    fireEvent.click(screen.getByText("Notifier"));
+    expect(screen.getByTestId("bot-page-modal")).toHaveTextContent(
+      "bot:b2 tab:settings dashboards:2",
+    );
+  });
+
+  it("the lead's row opens the lead's window", async () => {
+    setup({ bots: [...allBots, lead] });
+    fireEvent.click(await screen.findByText("Kitchen Sink Lead"));
+    expect(screen.getByTestId("bot-page-modal")).toHaveTextContent(
+      "bot:lead_7 tab:settings",
+    );
+  });
+
+  it("Enter on a focused row opens it too", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Inbox Watch");
+    const rowButton = screen.getByText("Inbox Watch").closest("button");
+    expect(rowButton).not.toBeNull();
+    rowButton.focus();
+    expect(rowButton).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("bot-page-modal")).toHaveTextContent(
+      "bot:b1 tab:settings",
+    );
+  });
+
+  it("closing the window returns to the list, refreshed", async () => {
+    const { api } = setup();
+    await screen.findByText("Inbox Watch");
+    fireEvent.click(screen.getByText("Inbox Watch"));
+    const before = api.list.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(screen.getByText("Close bot window"));
+    });
+    expect(screen.queryByTestId("bot-page-modal")).toBeNull();
+    expect(api.list.mock.calls.length).toBeGreaterThan(before);
+    expect(screen.getByText("Inbox Watch")).toBeInTheDocument();
   });
 });
 
 describe("BotsTab — the team's actions (DASH-322)", () => {
-  it("sit in the page header beside Open in Bots view", async () => {
+  it("sit in the page header beside Open workflow", async () => {
     setup();
     await screen.findByText("Inbox Watch");
-    const header = screen.getByText("Open in Bots view").parentElement;
+    const header = screen.getByText("Open workflow").parentElement;
     expect(header).toHaveTextContent(
-      "Team budget…Export teamPublish team…Open in Bots view",
+      "Team budget…Export teamPublish team…Open workflow",
     );
   });
 
