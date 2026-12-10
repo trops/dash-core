@@ -22,7 +22,11 @@ describe("Dashboard Config — Bots tab", () => {
     expect(modalSrc).toMatch(/import \{ BotsTab \} from "\.\/BotsTab"/);
     // DASH-289: one page per menu item; Bots is the team's page.
     expect(modalSrc).toMatch(
-      /bots: <BotsTab workspace=\{workspace\} onOpenBotsView=\{onOpenBotsView\} \/>/,
+      /bots: \(\s*<BotsTab\s+workspace=\{workspace\}\s+workspaces=\{workspaces\}\s+onOpenBotsView=\{onOpenBotsView\}\s*\/>/,
+    );
+    // Every dashboard, for the bot window's "Used in" (DASH-323).
+    expect(stageSrc).toMatch(
+      /<DashboardConfigModal[\s\S]*?workspaces=\{workspaceConfig\}[\s\S]*?onOpenBotsView=\{\(\) => \{/,
     );
   });
 });
@@ -62,6 +66,16 @@ describe("DashboardStage — Bots view wiring (TEAM-011)", () => {
     expect(stageSrc).toMatch(
       /setPreviewMode\(false\);\s*setStageMode\("dashboard"\);/,
     );
+  });
+
+  it("Dashboard settings' Open workflow opens the Workflow screen with no bot window (DASH-323)", () => {
+    // An earlier focus (the Bot monitor's) is dropped, so the Workflow
+    // screen mounts without reopening that bot's window.
+    expect(stageSrc).toMatch(
+      /onOpenBotsView=\{\(\) => \{[\s\S]*?setIsConfigModalOpen\(false\);[\s\S]*?setBotsFocus\(null\);[\s\S]*?\[workspaceSelected\.id\]: "bots",/,
+    );
+    // The Bot monitor's Open in Bots view still focuses its bot.
+    expect(stageSrc).toMatch(/focusBot\(workspaceSelected\.id, botId, tab\);/);
   });
 
   it("Dashboard Config's Open in Bots view leaves edit mode through its guard", () => {
