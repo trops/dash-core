@@ -20,3 +20,24 @@ export function firstFreeCell(grid) {
   }
   return null;
 }
+
+/**
+ * Whether a page's grid scrolls as a page while viewing (DASH-319). Only
+ * when it's set Scrollable and has a row that can be taller than the
+ * window. Rows that all fit the screen ("grow", the old G / Fit screen)
+ * have no height of their own on a scrolling page: they'd take their
+ * widgets' height (a chat's whole history), push the grid past the window
+ * and let it scroll up under the header. So they fill the space below the
+ * header instead, and each widget scrolls inside itself. Editing keeps the
+ * Scrollable setting as it is (its gutters follow it).
+ */
+export function pageScrolls(grid, scrollable, editing = false) {
+  if (!scrollable) return false;
+  if (editing) return true;
+  if (!grid || !grid.rows) return true;
+  const modes = grid.rowModes || {};
+  for (let r = 1; r <= grid.rows; r++) {
+    if (modes[String(r)] !== "grow") return true;
+  }
+  return false;
+}

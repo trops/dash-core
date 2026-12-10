@@ -3357,7 +3357,10 @@ const DashboardStageInner = ({
                 onSignOut={handleSidebarSignOut}
               />
             )}
-            <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+            {/* Clip, not hidden (DASH-319): a hidden box can still be
+                scrolled by a focus or scrollIntoView inside a widget, which
+                slid the header and team strip off the top. */}
+            <div className="flex flex-col flex-1 min-w-0 overflow-clip">
               {workspaceSelected !== null ? (
                 <>
                   {/* The Workflow screen (the Team view) has its own header. */}
@@ -3568,7 +3571,7 @@ const DashboardStageInner = ({
                             popout ? null : handleScrollableChange
                           }
                         />
-                        <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+                        <div className="flex flex-row flex-1 min-h-0 overflow-clip">
                           {sidebarEnabled && !popout && (
                             <PinnedSidebar
                               pages={workspacePages}

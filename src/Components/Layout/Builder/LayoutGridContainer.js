@@ -26,7 +26,7 @@ import { providerSetupNeeds } from "../../Provider/providerSetupNeeds";
 import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
-import { addInPlaceCell, widgetMenuItems } from "./viewCellParts";
+import { addInPlaceCell, pageScrolls, widgetMenuItems } from "./viewCellParts";
 import {
   AddInPlaceContext,
   usePreviewGhost,
@@ -1820,7 +1820,7 @@ export const LayoutGridContainer = memo(
           {editing ? renderColumnGutter() : null}
 
           {/* Row gutter + main grid side by side */}
-          {scrollable ? (
+          {pageScrolls(item.grid, scrollable, editing) ? (
             <div
               className={editing ? "relative flex-1 min-h-0" : undefined}
               style={hidden}
@@ -1892,7 +1892,7 @@ export const LayoutGridContainer = memo(
                           overflow: "hidden",
                         }
                       : viewGridStyle(
-                          "hidden",
+                          "clip",
                           hasExplicitRowModes()
                             ? getRowTemplate(item.grid)
                             : `repeat(${item.grid.rows}, minmax(0, 1fr))`,

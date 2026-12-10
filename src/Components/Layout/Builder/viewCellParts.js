@@ -4,6 +4,8 @@ import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
 import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
 import { firstFreeCell } from "./gridShape";
 
+export { pageScrolls } from "./gridShape";
+
 /**
  * A viewed dashboard's empty cell (DASH-315): "+ Add something here", or
  * the lead's "Preview on dashboard" ghost in the first empty cell. Null
