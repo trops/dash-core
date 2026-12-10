@@ -20,7 +20,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  */
 export function useTeamActions({ workspace, refresh, setNote }) {
   const workspaceId = workspace ? workspace.id : null;
-  const { ensureAuthed, authGate } = useRegistryAuthGate();
+  const { ensureAuthed, authGate, isAuthGateOpen } = useRegistryAuthGate();
   const [publish, setPublish] = useState(null); // { target, preview, result, error }
   const [publishing, setPublishing] = useState(false);
 
@@ -117,8 +117,11 @@ export function useTeamActions({ workspace, refresh, setNote }) {
           onClose={() => setPublish(null)}
         />
       ) : null}
-      {/* Last, so the sign-in prompt stacks above the publish dialog. */}
-      {authGate}
+      {/* Last, so the sign-in prompt stacks above the publish dialog. Only
+          while open: a closed Modal still counts as a dialog nested in
+          Dashboard settings, which then hides the dashboard behind it
+          (headlessui 1.4 aria-hidden + inert on the app root). */}
+      {isAuthGateOpen ? authGate : null}
     </>
   );
 

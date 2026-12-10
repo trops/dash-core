@@ -29,10 +29,15 @@ jest.mock("../Bots/BotPageModal", () => ({
       </div>
     ) : null,
 }));
+// The registry sign-in: a stand-in that is in the page only while open, as
+// a closed dash-react Modal still counts as a dialog nested in Dashboard
+// settings and hides the dashboard behind it (headlessui 1.4).
+let mockGateOpen = false;
 jest.mock("../../hooks/useRegistryAuthGate", () => ({
   useRegistryAuthGate: () => ({
     ensureAuthed: jest.fn(async () => true),
-    authGate: null,
+    authGate: <div data-testid="registry-auth-gate" />,
+    isAuthGateOpen: mockGateOpen,
   }),
 }));
 
@@ -98,6 +103,24 @@ function setup({
 
 afterEach(() => {
   delete window.mainApi;
+  mockGateOpen = false;
+});
+
+describe("BotsTab — registry sign-in (DASH-238)", () => {
+  // Mounted while closed, the sign-in Modal made Dashboard settings hide
+  // the whole dashboard behind it (aria-hidden + inert on the app root).
+  it("is not in the page while closed", async () => {
+    setup();
+    await screen.findByText("Inbox Watch");
+    expect(screen.queryByTestId("registry-auth-gate")).toBeNull();
+  });
+
+  it("is in the page while it asks to sign in", async () => {
+    mockGateOpen = true;
+    setup();
+    await screen.findByText("Inbox Watch");
+    expect(screen.getByTestId("registry-auth-gate")).toBeInTheDocument();
+  });
 });
 
 describe("BotsTab — summary (TEAM-011)", () => {
