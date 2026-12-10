@@ -59,7 +59,6 @@ import { WidgetSheet } from "./WidgetSheet";
 import { useWidgetMenu } from "./useWidgetMenu";
 import { useAddFlows } from "./AddFlows/useAddFlows";
 import { AddInPlaceContext, openAddWidget } from "./AddFlows/addFlowStore";
-import { gridShapeOf, mainGridOf } from "../Layout/Builder/gridShape";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { moveWidgetToPage } from "../../utils/moveWidgetToPage";
 import {
@@ -2874,33 +2873,6 @@ const DashboardStageInner = ({
 
   // What the Discard prompt will throw away (phase 1e). Computed only while
   // the prompt is open.
-  // The edit bar (DASH-314): the shown page's grid shape and how many
-  // changes wait; the edit rail's Inbox count and View.
-  const editGridShape = useMemo(() => {
-    if (!isEditingDashboard || !workspaceSelected) return null;
-    const page = (workspaceSelected.pages || []).find(
-      (p) => p && p.id === currentActivePageId,
-    );
-    return gridShapeOf(
-      mainGridOf((page && page.layout) || workspaceSelected.layout),
-    );
-  }, [isEditingDashboard, workspaceSelected, currentActivePageId]);
-  const editChangeCount = useMemo(
-    () =>
-      isEditingDashboard && isDirty
-        ? Math.max(
-            1,
-            describeEditChanges({
-              original: originalWorkspaceRef.current,
-              current: workspaceSelected,
-            }).discarded.length + pendingSettings.size(),
-          )
-        : 0,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isEditingDashboard, isDirty, workspaceSelected],
-  );
-  const [needsYouCount, setNeedsYouCount] = useState(0);
-  const [inboxRequest, setInboxRequest] = useState(null);
   const cancelChanges = useMemo(
     () =>
       pendingNavigation
@@ -3351,8 +3323,7 @@ const DashboardStageInner = ({
       <DndProvider backend={HTML5Backend}>
         <EditSelectionContext.Provider value={editSelectionValue}>
           <div className="flex flex-row flex-1 overflow-hidden">
-            {/* Edit mode keeps the sidebar (DASH-314, the EditMode board). */}
-            {!popout && (
+            {!popout && !isEditingDashboard && (
               <DashSidebar
                 collapsed={sidebarCollapsed}
                 onCollapsedChange={setSidebarCollapsed}
@@ -3407,15 +3378,9 @@ const DashboardStageInner = ({
                       }
                       selectionLabel={editSelection?.label || null}
                       selectionKind={editSelection?.kind || null}
-                      gridShape={isEditingDashboard ? editGridShape : null}
-                      onGridChange={(patch) =>
-                        dispatchEditAction("set-grid", null, {
-                          ...patch,
-                          uuid: undefined,
-                          scope: "main",
-                        })
-                      }
-                      changeCount={editChangeCount}
+                      onClearSelection={() => setEditSelection(null)}
+                      onAddRow={() => dispatchEditAction("add-row")}
+                      onAddColumn={() => dispatchEditAction("add-column")}
                       stageMode={stageMode}
                       onStageModeChange={
                         popout || previewMode
@@ -3712,17 +3677,6 @@ const DashboardStageInner = ({
                   onOpenConfig={() => setIsConfigModalOpen(true)}
                   configUnresolvedCount={unresolvedCount}
                   selection={editSelection}
-                  onClearSelection={() => setEditSelection(null)}
-                  onAddWidget={(widgetKey) =>
-                    dispatchEditAction("add", null, {
-                      widgetKey,
-                      uuid: undefined,
-                      scope: "main",
-                    })
-                  }
-                  inboxCount={needsYouCount}
-                  onViewInbox={() => setInboxRequest(Date.now())}
-                  onOpenAllWidgets={() => openAppSettings("widgets")}
                   onWidgetAction={dispatchEditAction}
                   onPlaceWidget={(widgetKey) => {
                     if (editSelection?.kind !== "cell") return;
@@ -3841,10 +3795,6 @@ const DashboardStageInner = ({
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
-                  // The edit rail's Inbox note (DASH-314): its count, and
-                  // View opens the Inbox over the editor.
-                  inboxRequest={inboxRequest}
-                  onNeedsCount={setNeedsYouCount}
                   hideLauncher={!!widgetSheet}
                   leadProps={{
                     onOpenPage: handleOpenPage,

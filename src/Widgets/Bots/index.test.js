@@ -30,7 +30,7 @@ describe("built-in bot widgets (TEAM-012)", () => {
       "utf8",
     );
     // The two Show on dashboard places; the DashWidgets board's are added
-    // from the edit rail (DASH-314).
+    // from the edit panel's Add tab (DASH-319).
     for (const c of BOT_WIDGET_CONFIGS.slice(0, 2))
       expect(ctrl).toContain(`"${c.id}"`);
   });

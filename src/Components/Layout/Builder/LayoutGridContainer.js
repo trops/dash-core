@@ -14,7 +14,6 @@ import {
 } from "@trops/dash-react";
 import { LayoutContainer } from "../../../Components/Layout";
 import { GridCellFrame } from "./GridCellFrame";
-import { EditCardFooter, resizeCells } from "./EditCardFooter";
 import { pickWidgetDisplayName } from "../../../utils/widgetIdentity";
 import { EditSelectionContext } from "../../Dashboard/editSelection";
 import { AppContext } from "../../../Context/App/AppContext";
@@ -27,7 +26,7 @@ import { providerSetupNeeds } from "../../Provider/providerSetupNeeds";
 import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
-import { brokenRows } from "../../Dashboard/SendsTo";
+import { widgetMenuItems } from "./widgetMenuItems";
 import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
 import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
 import {
@@ -389,6 +388,12 @@ export const LayoutGridContainer = memo(
     const useGridLayout =
       hasGrid && (item.type === "grid" || item.grid !== null);
 
+    // Gutter layout constants (match main grid's p-4 and gap-5)
+    const GUTTER_WIDTH = 40; // px — width of the left row gutter
+    const GUTTER_HEIGHT = 36; // px — height of the top column gutter
+    const GRID_PAD = 16; // px — matches p-4 (1rem)
+    const GRID_GAP = 20; // px — matches gap-5 (1.25rem)
+
     // Compute row template tracks respecting rowModes and rowHeights
     function getRowTemplate(grid) {
       const unit = grid.rowUnit || 300;
@@ -419,6 +424,48 @@ export const LayoutGridContainer = memo(
       if (!hasGrid) return false;
       const modes = item.grid.rowModes;
       return modes && Object.keys(modes).length > 0;
+    }
+
+    // Get the current multiplier for a row
+    function getRowMultiplier(row) {
+      if (!hasGrid) return 1;
+      return item.grid.rowHeights?.[String(row)] || 1;
+    }
+
+    // Get the current mode for a row
+    function getRowMode(row) {
+      if (!hasGrid) return "fixed";
+      return item.grid.rowModes?.[String(row)] || "fixed";
+    }
+
+    // Unified cycle: shrink → grow → fixed 1x → fixed 2x → fixed 3x → shrink
+    function handleCycleRowSizing(row) {
+      const mode = getRowMode(row);
+      const mult = getRowMultiplier(row);
+
+      if (onChangeRowSizing) {
+        if (mode === "shrink") {
+          onChangeRowSizing(id, row, "grow");
+        } else if (mode === "grow") {
+          onChangeRowSizing(id, row, "fixed", 1);
+        } else {
+          if (mult >= 3) {
+            onChangeRowSizing(id, row, "shrink");
+          } else {
+            onChangeRowSizing(id, row, "fixed", mult + 1);
+          }
+        }
+      }
+    }
+
+    // Get display label and color for current row sizing
+    function getRowSizingDisplay(row) {
+      // The default (1x) is muted; any other sizing reads strong.
+      const mode = getRowMode(row);
+      if (mode === "shrink") return { label: "S", changed: true };
+      if (mode === "grow") return { label: "G", changed: true };
+      const mult = getRowMultiplier(row);
+      return { label: `${mult}x`, changed: mult > 1 };
     }
 
     // Compute column template tracks respecting colModes
@@ -455,6 +502,146 @@ export const LayoutGridContainer = memo(
       if (!hasGrid) return false;
       const modes = item.grid.colModes;
       return modes && Object.keys(modes).length > 0;
+    }
+
+    function getColMode(col) {
+      if (!hasGrid) return "grow";
+      return item.grid.colModes?.[String(col)] || "grow";
+    }
+
+    function getColSizingDisplay(col) {
+      // The default (grow) is muted; any other sizing reads strong.
+      const mode = getColMode(col);
+      if (mode === "shrink") return { label: "S", changed: true };
+      if (["1/4", "1/3", "1/2", "2/3"].includes(mode))
+        return { label: mode, changed: true };
+      return { label: "G", changed: false };
+    }
+
+    // Sizing popover state
+    const [sizingPopover, setSizingPopover] = useState(null); // { type: "row"|"col", index: number }
+    const popoverRef = useRef(null);
+    const popoverTriggerRef = useRef(null);
+
+    useEffect(() => {
+      if (!sizingPopover) return;
+      function handleClickOutside(e) {
+        if (
+          popoverRef.current &&
+          !popoverRef.current.contains(e.target) &&
+          popoverTriggerRef.current &&
+          !popoverTriggerRef.current.contains(e.target)
+        ) {
+          setSizingPopover(null);
+        }
+      }
+      function handleEscape(e) {
+        if (e.key === "Escape") setSizingPopover(null);
+      }
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+        document.removeEventListener("keydown", handleEscape);
+      };
+    }, [sizingPopover]);
+
+    const ROW_OPTIONS = [
+      { mode: "shrink", label: "S" },
+      { mode: "grow", label: "G" },
+      { mode: "fixed-1", label: "1x" },
+      { mode: "fixed-2", label: "2x" },
+      { mode: "fixed-3", label: "3x" },
+    ];
+
+    const COL_OPTIONS = [
+      { mode: "grow", label: "G" },
+      { mode: "shrink", label: "S" },
+      { mode: "1/4", label: "1/4" },
+      { mode: "1/3", label: "1/3" },
+      { mode: "1/2", label: "1/2" },
+      { mode: "2/3", label: "2/3" },
+    ];
+
+    function getActiveRowOption(row) {
+      const mode = getRowMode(row);
+      const mult = getRowMultiplier(row);
+      if (mode === "shrink") return "shrink";
+      if (mode === "grow") return "grow";
+      return `fixed-${mult}`;
+    }
+
+    function handleRowOptionSelect(row, optionMode) {
+      if (onChangeRowSizing) {
+        if (optionMode === "shrink" || optionMode === "grow") {
+          onChangeRowSizing(id, row, optionMode);
+        } else if (optionMode.startsWith("fixed-")) {
+          const mult = Number(optionMode.split("-")[1]);
+          onChangeRowSizing(id, row, "fixed", mult);
+        }
+      }
+    }
+
+    function handleColOptionSelect(col, optionMode) {
+      if (onChangeColMode) onChangeColMode(id, col, optionMode);
+    }
+
+    function renderSizingPopover(type, index, triggerEl) {
+      if (
+        !sizingPopover ||
+        sizingPopover.type !== type ||
+        sizingPopover.index !== index
+      )
+        return null;
+
+      const options = type === "row" ? ROW_OPTIONS : COL_OPTIONS;
+      const activeMode =
+        type === "row" ? getActiveRowOption(index) : getColMode(index);
+      const isRow = type === "row";
+
+      return (
+        <div
+          ref={popoverRef}
+          className={`absolute z-50 border rounded-lg shadow-xl p-1 flex flex-row gap-0.5 ${tokens.surface} ${tokens.hairline}`}
+          style={
+            isRow
+              ? {
+                  left: "100%",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  marginLeft: 4,
+                }
+              : {
+                  top: "100%",
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  marginTop: 4,
+                }
+          }
+        >
+          {options.map((opt) => {
+            const isActive = opt.mode === activeMode;
+            return (
+              <button
+                key={opt.mode}
+                aria-pressed={isActive}
+                className={`h-7 px-2 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
+                  isActive
+                    ? `${tokens.strong} ${tokens.activeBg}`
+                    : `${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`
+                }`}
+                onClick={() => {
+                  if (type === "row") handleRowOptionSelect(index, opt.mode);
+                  else handleColOptionSelect(index, opt.mode);
+                }}
+                title={opt.label}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      );
     }
 
     // Modal state for grid operations
@@ -553,6 +740,48 @@ export const LayoutGridContainer = memo(
       return resolved;
     }
 
+    function handleToggleCellSelection(cellNumber) {
+      setSelectedCellsForMerge((prev) => {
+        if (prev.includes(cellNumber)) {
+          return []; // Deselecting any cell clears entire selection
+        }
+        const allCells = [...prev, cellNumber];
+        // Build bounding box accounting for cell spans
+        let minRow = Infinity,
+          maxRow = -Infinity;
+        let minCol = Infinity,
+          maxCol = -Infinity;
+        allCells.forEach((cn) => {
+          const [r, c] = cn.split(".").map(Number);
+          const cellDef = item.grid[cn];
+          const spanRow = cellDef?.span?.row || 1;
+          const spanCol = cellDef?.span?.col || 1;
+          minRow = Math.min(minRow, r);
+          maxRow = Math.max(maxRow, r + spanRow - 1);
+          minCol = Math.min(minCol, c);
+          maxCol = Math.max(maxCol, c + spanCol - 1);
+        });
+        // Fill bounding box, resolving hidden cells to span owners
+        const result = [];
+        const added = new Set();
+        for (let r = minRow; r <= maxRow; r++)
+          for (let c = minCol; c <= maxCol; c++) {
+            const key = `${r}.${c}`;
+            if (item.grid[key]?.hide) {
+              const owner = findSpanOwner(item.grid, r, c);
+              if (owner && !added.has(owner)) {
+                result.push(owner);
+                added.add(owner);
+              }
+            } else if (!added.has(key)) {
+              result.push(key);
+              added.add(key);
+            }
+          }
+        return result;
+      });
+    }
+
     function handleOpenMergeModal(cellNumbers) {
       setSelectedCellsForMerge(cellNumbers);
       setMergeModalOpen(true);
@@ -583,6 +812,331 @@ export const LayoutGridContainer = memo(
 
     function handleCloseContextMenu() {
       setContextMenuCell(null);
+    }
+
+    function handleAddRow(afterRow) {
+      if (onAddGridRow) {
+        onAddGridRow(id, afterRow);
+      }
+    }
+
+    function handleDeleteRow(rowNumber) {
+      if (onDeleteGridRow) {
+        onDeleteGridRow(id, rowNumber);
+      }
+    }
+
+    function handleAddColumn(afterCol) {
+      if (onAddGridColumn) {
+        onAddGridColumn(id, afterCol);
+      }
+    }
+
+    function handleDeleteColumn(colNumber) {
+      if (onDeleteGridColumn) {
+        onDeleteGridColumn(id, colNumber);
+      }
+    }
+
+    // Check if a row has any visible (non-hidden) cells starting in it
+    function rowHasVisibleCells(row) {
+      if (!hasGrid) return true;
+      const { cols } = item.grid;
+      for (let col = 1; col <= cols; col++) {
+        const cellDef = item.grid[`${row}.${col}`];
+        if (!cellDef || !cellDef.hide) return true;
+      }
+      return false;
+    }
+
+    // Get the gutter span for this column label. Only spans into
+    // consecutive hidden columns (where no row has a visible cell).
+    // Cell spans are visualized by the cells themselves and should
+    // not affect the gutter label positioning.
+    function getColGutterSpan(col) {
+      if (!hasGrid) return 1;
+      const { cols } = item.grid;
+      let hiddenAfter = 0;
+      for (let c = col + 1; c <= cols; c++) {
+        if (!colHasVisibleCells(c)) hiddenAfter++;
+        else break;
+      }
+      return 1 + hiddenAfter;
+    }
+
+    // Get the gutter span for this row label. Only spans into
+    // consecutive hidden rows (where no column has a visible cell).
+    function getRowGutterSpan(row) {
+      if (!hasGrid) return 1;
+      const { rows } = item.grid;
+      let hiddenAfter = 0;
+      for (let r = row + 1; r <= rows; r++) {
+        if (!rowHasVisibleCells(r)) hiddenAfter++;
+        else break;
+      }
+      return 1 + hiddenAfter;
+    }
+
+    // Check if a column has any visible (non-hidden) cells starting in it
+    function colHasVisibleCells(col) {
+      if (!hasGrid) return true;
+      const { rows } = item.grid;
+      for (let row = 1; row <= rows; row++) {
+        const cellDef = item.grid[`${row}.${col}`];
+        if (!cellDef || !cellDef.hide) return true;
+      }
+      return false;
+    }
+
+    // Render left gutter with row controls (always-visible, CSS Grid aligned)
+    function renderRowGutter() {
+      if (!hasGrid || preview) return null;
+
+      const { rows } = item.grid;
+      const rowItems = [];
+
+      const visibleRowCount = Array.from(
+        { length: rows },
+        (_, i) => i + 1,
+      ).filter(rowHasVisibleCells).length;
+
+      for (let row = 1; row <= rows; row++) {
+        const hasVisible = rowHasVisibleCells(row);
+        const rowSpan = hasVisible ? getRowGutterSpan(row) : 1;
+        rowItems.push(
+          <div
+            key={`row-gutter-${row}`}
+            className="flex w-full items-center justify-center group"
+            style={
+              rowSpan > 1 ? { gridRow: `${row} / span ${rowSpan}` } : undefined
+            }
+          >
+            {hasVisible && (
+              <div className="flex flex-col items-center gap-0.5 py-1">
+                <button
+                  className={gridCtrl}
+                  onClick={() => handleAddRow(row - 1)}
+                  title={`Add row above row ${row}`}
+                >
+                  <FontAwesomeIcon icon="plus" />
+                </button>
+                <span
+                  className={`text-xs select-none font-mono font-medium ${tokens.muted}`}
+                >
+                  R{row}
+                </span>
+                {(() => {
+                  const { label, changed } = getRowSizingDisplay(row);
+                  return (
+                    <div className="relative">
+                      <button
+                        ref={
+                          sizingPopover?.type === "row" &&
+                          sizingPopover?.index === row
+                            ? popoverTriggerRef
+                            : undefined
+                        }
+                        aria-expanded={
+                          sizingPopover?.type === "row" &&
+                          sizingPopover?.index === row
+                        }
+                        className={`${gridCtrl} font-mono font-semibold select-none ${
+                          changed ||
+                          (sizingPopover?.type === "row" &&
+                            sizingPopover?.index === row)
+                            ? tokens.strong
+                            : ""
+                        }`}
+                        onClick={() =>
+                          setSizingPopover(
+                            sizingPopover?.type === "row" &&
+                              sizingPopover?.index === row
+                              ? null
+                              : { type: "row", index: row },
+                          )
+                        }
+                        title="Row sizing (click to change)"
+                      >
+                        {label}
+                      </button>
+                      {renderSizingPopover("row", row)}
+                    </div>
+                  );
+                })()}
+                <button
+                  className={gridCtrl}
+                  onClick={() => handleAddRow(row)}
+                  title={`Add row below row ${row}`}
+                >
+                  <FontAwesomeIcon icon="plus" />
+                </button>
+                {visibleRowCount > 1 && (
+                  <button
+                    className={gridCtrlDelete}
+                    onClick={() => handleDeleteRow(row)}
+                    title={`Delete row ${row}`}
+                  >
+                    <FontAwesomeIcon icon="trash" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>,
+        );
+      }
+
+      return (
+        <div
+          className="flex flex-col flex-shrink-0 pl-1.5"
+          style={{ width: GUTTER_WIDTH }}
+        >
+          {/* Top spacer */}
+          <div style={{ height: GRID_PAD }} />
+          {/* CSS Grid matching main grid's row template */}
+          <div
+            className={`grid ${scrollable ? "" : "flex-1"}`}
+            style={{
+              gridTemplateRows: scrollable
+                ? getRowTemplate(item.grid)
+                : hasExplicitRowModes()
+                  ? getRowTemplate(item.grid)
+                  : `repeat(${rows}, minmax(0, 1fr))`,
+              gap: GRID_GAP,
+            }}
+          >
+            {rowItems}
+          </div>
+          {/* Bottom spacer */}
+          <div style={{ height: GRID_PAD }} />
+        </div>
+      );
+    }
+
+    // Render top gutter with column controls (always-visible, CSS Grid aligned)
+    function renderColumnGutter() {
+      if (!hasGrid || preview) return null;
+
+      const { cols } = item.grid;
+      const colItems = [];
+
+      const visibleColCount = Array.from(
+        { length: cols },
+        (_, i) => i + 1,
+      ).filter(colHasVisibleCells).length;
+
+      for (let col = 1; col <= cols; col++) {
+        const hasVisible = colHasVisibleCells(col);
+        const colSpan = hasVisible ? getColGutterSpan(col) : 1;
+        colItems.push(
+          <div
+            key={`col-gutter-${col}`}
+            className="flex h-full items-center justify-center group"
+            style={
+              colSpan > 1
+                ? { gridColumn: `${col} / span ${colSpan}` }
+                : undefined
+            }
+          >
+            {hasVisible && (
+              <div className="flex items-center gap-0.5 px-1">
+                <button
+                  className={gridCtrl}
+                  onClick={() => handleAddColumn(col - 1)}
+                  title={`Add column before column ${col}`}
+                >
+                  <FontAwesomeIcon icon="plus" />
+                </button>
+                <span
+                  className={`text-xs select-none font-mono font-medium ${tokens.muted}`}
+                >
+                  C{col}
+                </span>
+                {(() => {
+                  const { label, changed } = getColSizingDisplay(col);
+                  return (
+                    <div className="relative">
+                      <button
+                        ref={
+                          sizingPopover?.type === "col" &&
+                          sizingPopover?.index === col
+                            ? popoverTriggerRef
+                            : undefined
+                        }
+                        aria-expanded={
+                          sizingPopover?.type === "col" &&
+                          sizingPopover?.index === col
+                        }
+                        className={`${gridCtrl} font-mono font-semibold select-none ${
+                          changed ||
+                          (sizingPopover?.type === "col" &&
+                            sizingPopover?.index === col)
+                            ? tokens.strong
+                            : ""
+                        }`}
+                        onClick={() =>
+                          setSizingPopover(
+                            sizingPopover?.type === "col" &&
+                              sizingPopover?.index === col
+                              ? null
+                              : { type: "col", index: col },
+                          )
+                        }
+                        title="Column sizing (click to change)"
+                      >
+                        {label}
+                      </button>
+                      {renderSizingPopover("col", col)}
+                    </div>
+                  );
+                })()}
+                <button
+                  className={gridCtrl}
+                  onClick={() => handleAddColumn(col)}
+                  title={`Add column after column ${col}`}
+                >
+                  <FontAwesomeIcon icon="plus" />
+                </button>
+                {visibleColCount > 1 && (
+                  <button
+                    className={gridCtrlDelete}
+                    onClick={() => handleDeleteColumn(col)}
+                    title={`Delete column ${col}`}
+                  >
+                    <FontAwesomeIcon icon="trash" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>,
+        );
+      }
+
+      return (
+        <div
+          className="flex flex-row flex-shrink-0"
+          style={{
+            height: GUTTER_HEIGHT,
+            marginLeft: GUTTER_WIDTH,
+          }}
+        >
+          {/* Left spacer */}
+          <div style={{ width: GRID_PAD }} />
+          {/* CSS Grid matching main grid's column template */}
+          <div
+            className="grid flex-1"
+            style={{
+              gridTemplateColumns: hasExplicitColModes()
+                ? getColTemplate(item.grid)
+                : `repeat(${cols}, 1fr)`,
+              gap: GRID_GAP,
+            }}
+          >
+            {colItems}
+          </div>
+          {/* Right spacer */}
+          <div style={{ width: GRID_PAD }} />
+        </div>
+      );
     }
 
     // Render individual grid cells
@@ -718,45 +1272,20 @@ export const LayoutGridContainer = memo(
           ? () => onWidgetPopout(popoutKey)
           : null;
 
-      // Its ⋯ (DASH-314, the WidgetMenu board): Settings and Events open
-      // its sheet beside the dashboard, Move or resize… opens edit mode on
-      // it, Remove from dashboard asks first (DashboardStage hears
-      // `dash:widget-menu`). The main window only (a popout has Pop out's
-      // host, so no onPopout there).
+      // Its ⋯ (DASH-314, the WidgetMenu board).
       const label = pickWidgetDisplayName(
         cellComponent,
         ComponentManager.config(cellComponent.component, cellComponent),
       );
-      const menuAction = (action) => () =>
-        window.dispatchEvent(
-          new CustomEvent("dash:widget-menu", {
-            detail: {
-              action,
-              workspaceId: workspace?.id ?? null,
-              uuid: cellComponent.uuid,
-              id: cellComponent.id,
-              component: cellComponent.component,
-              gridItemId: item.id,
-              cellNumber,
-              scope: workspaceScope || "main",
-              label,
-            },
-          }),
-        );
-      const broken = onPopout ? brokenRows(cellComponent, workspace).length : 0;
-      const menuItems = onPopout
-        ? [
-            { label: "Settings", onClick: menuAction("settings") },
-            { label: "Events", badge: broken, onClick: menuAction("events") },
-            { label: "Pop out", onClick: onPopout },
-            { label: "Move or resize…", onClick: menuAction("move") },
-            {
-              label: "Remove from dashboard",
-              danger: true,
-              onClick: menuAction("remove"),
-            },
-          ]
-        : null;
+      const menuItems = widgetMenuItems({
+        cellComponent,
+        workspace,
+        gridItemId: item.id,
+        cellNumber,
+        scope: workspaceScope,
+        label,
+        onPopout,
+      });
 
       // Same frame and body types as edit mode (renderEditCell), so the
       // widget stays mounted across view ↔ edit (phase 1c).
@@ -827,13 +1356,12 @@ export const LayoutGridContainer = memo(
         >
           <button
             type="button"
-            aria-label={moving ? "Move here" : "Drop a widget here"}
             className={`flex flex-col items-center cursor-pointer rounded-lg px-4 py-2 transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
             onClick={() => {
               const move = moveTarget(cellNumber);
               if (move) return move();
-              // In the editor (phase 1d): select the cell; the rail's Add
-              // places the next widget picked. Elsewhere: the pop-up.
+              // In the editor (phase 1d): select the cell; the panel's Add
+              // tab places the next widget picked. Elsewhere: the pop-up.
               if (editSelection.available) {
                 return editSelection.select({
                   kind: "cell",
@@ -850,16 +1378,47 @@ export const LayoutGridContainer = memo(
               icon={moving ? "arrow-down" : "plus"}
               className="h-4 w-4"
             />
-            {moving ? <span className="text-xs mt-1">Move here</span> : null}
+            <span className="text-xs mt-1">
+              {moving ? "Move here" : "Add widget"}
+            </span>
           </button>
-          {/* Build with AI is in the edit rail once the cell is picked
-              (DASH-314: the board's empty spot is just its +). */}
+          <button
+            onClick={() =>
+              // A conversation with the dashboard's lead about this cell
+              // (lead-workspace release 6c, frame 38): it brings in the Dash
+              // team, you preview the widget, and it goes in this cell.
+              window.dispatchEvent(
+                new CustomEvent("dash:open-workspace", {
+                  detail: {
+                    cell: {
+                      cellNumber,
+                      gridItemId: item.id,
+                      workspaceId: workspace?.id,
+                      scope: workspaceScope || "main",
+                      span: item.grid?.[cellNumber]?.span || null,
+                    },
+                  },
+                }),
+              )
+            }
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
+          >
+            <FontAwesomeIcon
+              icon="wand-magic-sparkles"
+              className="h-2.5 w-2.5"
+            />
+            Build with AI
+          </button>
         </div>
       );
     }
 
     // Unified edit mode cell renderer — wraps ALL cells in WidgetCard
     function renderEditCell(cellNumber, cellDef, selectableSet) {
+      const isCellSelected = selectedCellsForMerge.includes(cellNumber);
+      const isCellSelectable =
+        selectableSet === null || selectableSet.has(cellNumber);
+
       // Find component if cell is occupied
       let cellComponent = null;
       let renderedWidget = null;
@@ -952,10 +1511,9 @@ export const LayoutGridContainer = memo(
                 }
               : {}
           }
-          // The EditMode board's card head (DASH-314): its name and ⠿; what
-          // the ⋮ had is in its panel and the footer.
-          menu={false}
-          dragHandle={!!cellComponent}
+          isSelected={isCellSelected}
+          isSelectable={isCellSelectable}
+          onToggleSelect={() => handleToggleCellSelection(cellNumber)}
           onSplitHorizontal={() => handleInstantSplit(cellNumber, "horizontal")}
           onSplitVertical={() => handleInstantSplit(cellNumber, "vertical")}
           onProviderChange={
@@ -1040,38 +1598,7 @@ export const LayoutGridContainer = memo(
           }
         />
       );
-      // Its footer (DASH-314): Settings, Wiring (when it sends or listens),
-      // Remove and the resize corner. What's missing is the header's pill.
-      const cardConfig = cellComponent
-        ? ComponentManager.config(cellComponent.component, cellComponent) || {}
-        : {};
-      const wires =
-        (cellComponent?.events || cardConfig.events || []).length +
-        (cellComponent?.eventHandlers || cardConfig.eventHandlers || []).length;
-      const footer = cellComponent ? (
-        <EditCardFooter
-          onSettings={() => selectWidget("widget", "edit")}
-          onWiring={wires ? () => selectWidget("widget", "handlers") : null}
-          onRemove={
-            onClickRemove ? () => onClickRemove(cellComponent.id) : null
-          }
-          gridElementId={`grid-container-${id}`}
-          onResizeTo={(target) => {
-            const cells = resizeCells(
-              item.grid,
-              cellNumber,
-              target,
-              cellDef.span,
-            );
-            if (cells)
-              handleMergeCellsConfirm({
-                cellNumbers: cells,
-                gridContainer: item,
-                keepComponent: cellComponent.id,
-              });
-          }}
-        />
-      ) : null;
+      // No footer: what's missing is the header's pill (Phase 4c).
 
       // An occupied cell uses GridCellFrame — the same element tree as view
       // mode — so its widget stays mounted across view ↔ edit (phase 1c).
@@ -1083,7 +1610,6 @@ export const LayoutGridContainer = memo(
           <GridCellFrame
             editing
             header={header}
-            footer={footer}
             issueTarget={{
               component: cellComponent.component,
               itemId: widgetItemId(cellComponent),
@@ -1132,9 +1658,7 @@ export const LayoutGridContainer = memo(
 
       return (
         <WidgetCard preview={false} highlighted={isSelectedEmptyCell}>
-          {/* The board's empty spot is just its + (DASH-314); a widget
-              that isn't found keeps its name. */}
-          {cellComponent ? header : null}
+          {header}
           <DroppableEmptyCell
             cellNumber={cellNumber}
             gridContainerId={id}
@@ -1236,9 +1760,6 @@ export const LayoutGridContainer = memo(
     const hidden = editing ? undefined : { display: "contents" };
     const viewGridStyle = (overflow, rows) => ({
       gridTemplateRows: rows,
-      // Rows set to fit their widgets stay that tall (an auto row would
-      // otherwise stretch to fill the page; DASH-314's Row height).
-      alignContent: "start",
       gridTemplateColumns: hasExplicitColModes()
         ? getColTemplate(item.grid)
         : `repeat(${item.grid.cols}, 1fr)`,
@@ -1291,6 +1812,9 @@ export const LayoutGridContainer = memo(
             />
           )}
 
+          {/* Top column gutter */}
+          {editing ? renderColumnGutter() : null}
+
           {/* Row gutter + main grid side by side */}
           {scrollable ? (
             <div
@@ -1305,6 +1829,7 @@ export const LayoutGridContainer = memo(
                 }
                 style={hidden}
               >
+                {editing ? renderRowGutter() : null}
                 <div
                   id={`grid-container-${id}`}
                   className={
@@ -1343,6 +1868,7 @@ export const LayoutGridContainer = memo(
                 }
                 style={hidden}
               >
+                {editing ? renderRowGutter() : null}
                 <div
                   id={`grid-container-${id}`}
                   className={
