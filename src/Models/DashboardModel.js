@@ -1136,27 +1136,45 @@ export class DashboardModel {
       }
     }
 
-    // --- Phase 2: Compact fully-hidden columns/rows ---
-    // Detect BEFORE step 4 clears hide flags. A column is compactable
-    // if every cell is hidden, has no component, and is not a span
-    // origin. This catches both orphaned cells (no span covers them)
-    // AND redundant span-covered cells (e.g. col 2-4 hidden by a
-    // span from col 1). Shrink covering spans before shifting.
+    // --- Phase 2: Compact orphaned columns/rows ---
+    // Detect BEFORE step 4 clears hide flags. A column (or row) is
+    // compactable only if every cell is hidden, is not a span origin
+    // AND no span covers it: hidden cells nothing explains, left by
+    // persisted corruption. Cells hidden because a merge covers them
+    // are the merge itself — compacting them folded a fresh merge
+    // straight back into one cell, so + Column then Merge saved a
+    // 1×1 grid (DASH-325).
 
     let compacted = false;
 
-    // 6. Compact fully-hidden columns (right-to-left)
+    // A span from another cell covers (r, c)
+    const coveredBySpan = (r, c) => {
+      for (let sr = 1; sr <= r; sr++) {
+        for (let sc = 1; sc <= c; sc++) {
+          if (sr === r && sc === c) continue;
+          const span = grid[`${sr}.${sc}`]?.span;
+          if (!span) continue;
+          if (sr + (span.row || 1) - 1 >= r && sc + (span.col || 1) - 1 >= c) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    const isOrphan = (r, c) => {
+      const cell = grid[`${r}.${c}`];
+      // Hidden cells may have stale component references from previous
+      // merges — that's OK since the component is already invisible.
+      return !!cell && !!cell.hide && !cell.span && !coveredBySpan(r, c);
+    };
+
+    // 6. Compact orphaned columns (right-to-left)
     for (let c = grid.cols; c >= 1; c--) {
       if (grid.cols <= 1) break;
 
       let canCompact = true;
       for (let r = 1; r <= grid.rows; r++) {
-        const cell = grid[`${r}.${c}`];
-        // Column is compactable if EVERY cell is hidden and
-        // is not the origin of a span. Hidden cells may have
-        // stale component references from previous merges —
-        // that's OK since the component is already invisible.
-        if (!cell || !cell.hide || cell.span) {
+        if (!isOrphan(r, c)) {
           canCompact = false;
           break;
         }
@@ -1164,21 +1182,6 @@ export class DashboardModel {
       if (!canCompact) continue;
 
       compacted = true;
-
-      // Shrink any spans from earlier columns that reach into column c
-      for (let r = 1; r <= grid.rows; r++) {
-        for (let sc = 1; sc < c; sc++) {
-          const cell = grid[`${r}.${sc}`];
-          if (cell && cell.span && cell.span.col > 1) {
-            if (sc + cell.span.col - 1 >= c) {
-              cell.span.col--;
-              if (cell.span.row <= 1 && cell.span.col <= 1) {
-                delete cell.span;
-              }
-            }
-          }
-        }
-      }
 
       // Shift all columns after c left by one
       for (let r = 1; r <= grid.rows; r++) {
@@ -1190,14 +1193,13 @@ export class DashboardModel {
       grid.cols--;
     }
 
-    // 7. Compact fully-hidden rows (bottom-to-top)
+    // 7. Compact orphaned rows (bottom-to-top)
     for (let r = grid.rows; r >= 1; r--) {
       if (grid.rows <= 1) break;
 
       let canCompact = true;
       for (let c = 1; c <= grid.cols; c++) {
-        const cell = grid[`${r}.${c}`];
-        if (!cell || !cell.hide || cell.span) {
+        if (!isOrphan(r, c)) {
           canCompact = false;
           break;
         }
@@ -1205,21 +1207,6 @@ export class DashboardModel {
       if (!canCompact) continue;
 
       compacted = true;
-
-      // Shrink any spans from earlier rows that reach into row r
-      for (let sr = 1; sr < r; sr++) {
-        for (let c = 1; c <= grid.cols; c++) {
-          const cell = grid[`${sr}.${c}`];
-          if (cell && cell.span && cell.span.row > 1) {
-            if (sr + cell.span.row - 1 >= r) {
-              cell.span.row--;
-              if (cell.span.row <= 1 && cell.span.col <= 1) {
-                delete cell.span;
-              }
-            }
-          }
-        }
-      }
 
       // Shift all rows after r up by one
       for (let sr = r; sr < grid.rows; sr++) {
