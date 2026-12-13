@@ -1,8 +1,7 @@
 /**
  * NewProviderPicker — class chooser shown when "+ New Provider" is
  * clicked from the Settings → Providers header without a pre-selected
- * class. Mirrors the existing InstallWidgetPicker pattern (3 option
- * cards: Credentials / MCP / WebSocket).
+ * class: 3 option cards (Credentials / MCP / WebSocket).
  *
  * Static source-presence test asserting:
  *   1. NewProviderPicker.js source exists and exports the component.

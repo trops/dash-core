@@ -21,7 +21,15 @@ import {
 import { ComponentManager } from "../../ComponentManager";
 import { PICK_STYLE } from "../Layout/Builder/editModeStyle";
 import { SIDEBAR_WIDGET_TYPE } from "../../utils/dragTypes";
-import { matchesSource } from "./widgetSource";
+import {
+  NO_WIDGET_FILTERS,
+  filterWidgets,
+  hasActiveWidgetFilters,
+  widgetCountText,
+  widgetGroup,
+  widgetGroups,
+  widgetProviderTypes,
+} from "./widgetFilters";
 import { getUserConfigurableProviders } from "../../utils/providerUtils";
 import { bareComponentName } from "../../utils/scopedComponentId";
 import { useWidgetRegistryVersion } from "../../hooks/useWidgetRegistryVersion";
@@ -574,14 +582,21 @@ export const WidgetSidebar = ({
   // Registry hook (only active when discover tab is shown)
   const registry = useRegistrySearch();
 
-  // Filter state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterAuthor, setFilterAuthor] = useState("all");
-  const [filterProvider, setFilterProvider] = useState("all");
-  const [filterHasEvents, setFilterHasEvents] = useState("all");
-  const [filterHasHandlers, setFilterHasHandlers] = useState("all");
-  // Mine / Installed / Built in (create-entry CRE-010 AC2).
-  const [filterSource, setFilterSource] = useState("all");
+  // Filter state (the shared widget filters, widgetFilters.js): search,
+  // Show (Mine / Installed / Built in, create-entry CRE-010 AC2), Packages,
+  // Providers, Events, Handlers.
+  const [filters, setFilters] = useState(NO_WIDGET_FILTERS);
+  const setFilter = (name) => (value) =>
+    setFilters((prev) => ({ ...prev, [name]: value }));
+  const setSearchQuery = setFilter("query");
+  const {
+    query: searchQuery,
+    source: filterSource,
+    group: filterAuthor,
+    provider: filterProvider,
+    events: filterHasEvents,
+    handlers: filterHasHandlers,
+  } = filters;
 
   // Counter from the shared `dash:widgets-updated` event so the
   // sidebar re-derives whenever widgets install / update / uninstall.
@@ -636,121 +651,37 @@ export const WidgetSidebar = ({
   }, [widgetVersion]);
 
   // Derive unique groups for dropdown (package > author > "Other")
-  const uniqueAuthors = useMemo(
-    () =>
-      [
-        ...new Set(
-          allWidgets.map(
-            ({ widget }) => widget.package || widget.author || "Other",
-          ),
-        ),
-      ].sort(),
+  const uniqueAuthors = useMemo(() => widgetGroups(allWidgets), [allWidgets]);
+
+  // Derive unique provider types for the filter dropdown (null-safe: a
+  // null entry in a widget's `providers` once crashed the whole sidebar).
+  const uniqueProviders = useMemo(
+    () => widgetProviderTypes(allWidgets),
     [allWidgets],
   );
 
-  // Derive unique provider types for the filter dropdown. Route
-  // through getUserConfigurableProviders so a single null entry in
-  // any widget's `providers` array doesn't crash the whole sidebar
-  // (it filters non-objects AND drops the `api` provider class that
-  // isn't user-configurable). Observed prod crash:
-  // `TypeError: Cannot read properties of null (reading 'type')` →
-  // unmounted WidgetSidebar via React error boundary.
-  const uniqueProviders = useMemo(() => {
-    const types = new Set();
-    allWidgets.forEach(({ widget }) =>
-      getUserConfigurableProviders(widget?.providers).forEach((p) =>
-        types.add(p.type),
-      ),
-    );
-    return [...types].sort();
-  }, [allWidgets]);
-
   // Filtered + grouped widgets
   const filteredGrouped = useMemo(() => {
-    const filtered = allWidgets.filter(({ key, widget }) => {
-      // Search: match name, key, or description
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        const matchesSearch =
-          (widget.name || "").toLowerCase().includes(q) ||
-          key.toLowerCase().includes(q) ||
-          (widget.description || "").toLowerCase().includes(q);
-        if (!matchesSearch) return false;
-      }
-      // Source filter (Mine / Installed / Built in)
-      if (!matchesSource({ key, widget }, filterSource, username)) {
-        return false;
-      }
-      // Group filter (package > author > "Other")
-      if (filterAuthor !== "all") {
-        if ((widget.package || widget.author || "Other") !== filterAuthor)
-          return false;
-      }
-      // Provider filter — same null-safety as `uniqueProviders` above.
-      if (filterProvider !== "all") {
-        const configurable = getUserConfigurableProviders(widget?.providers);
-        if (filterProvider === "none") {
-          if (configurable.length > 0) return false;
-        } else {
-          if (!configurable.some((p) => p.type === filterProvider))
-            return false;
-        }
-      }
-      // Events filter
-      if (filterHasEvents !== "all") {
-        const has = widget.events?.length > 0;
-        if (filterHasEvents === "yes" && !has) return false;
-        if (filterHasEvents === "no" && has) return false;
-      }
-      // Handlers filter
-      if (filterHasHandlers !== "all") {
-        const has = widget.eventHandlers?.length > 0;
-        if (filterHasHandlers === "yes" && !has) return false;
-        if (filterHasHandlers === "no" && has) return false;
-      }
-      return true;
-    });
+    const filtered = filterWidgets(allWidgets, filters, username);
 
     // Group by package > author > "Other"
     const groups = {};
     filtered.forEach(({ key, widget }) => {
-      const group = widget.package || widget.author || "Other";
+      const group = widgetGroup(widget);
       if (!groups[group]) groups[group] = [];
       groups[group].push({ key, widget });
     });
     return groups;
-  }, [
-    allWidgets,
-    searchQuery,
-    filterAuthor,
-    filterProvider,
-    filterHasEvents,
-    filterHasHandlers,
-    filterSource,
-    username,
-  ]);
+  }, [allWidgets, filters, username]);
 
   const filteredCount = Object.values(filteredGrouped).reduce(
     (sum, arr) => sum + arr.length,
     0,
   );
   const totalCount = allWidgets.length;
-  const hasActiveFilters =
-    searchQuery ||
-    filterSource !== "all" ||
-    filterAuthor !== "all" ||
-    filterProvider !== "all" ||
-    filterHasEvents !== "all" ||
-    filterHasHandlers !== "all";
+  const hasActiveFilters = hasActiveWidgetFilters(filters);
 
-  const clearFilters = () => {
-    setSearchQuery("");
-    setFilterSource("all");
-    setFilterAuthor("all");
-    setFilterProvider("all");
-    setFilterHasEvents("all");
-    setFilterHasHandlers("all");
-  };
+  const clearFilters = () => setFilters(NO_WIDGET_FILTERS);
 
   const authorNames = Object.keys(filteredGrouped).sort();
 
@@ -823,7 +754,7 @@ export const WidgetSidebar = ({
             <select
               aria-label="Show"
               value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value)}
+              onChange={(e) => setFilter("source")(e.target.value)}
               className={selectClassName}
             >
               <option value="all">All widgets</option>
@@ -835,7 +766,7 @@ export const WidgetSidebar = ({
             <div className="grid grid-cols-2 gap-1.5">
               <select
                 value={filterAuthor}
-                onChange={(e) => setFilterAuthor(e.target.value)}
+                onChange={(e) => setFilter("group")(e.target.value)}
                 className={selectClassName}
               >
                 <option value="all">All Packages</option>
@@ -848,7 +779,7 @@ export const WidgetSidebar = ({
 
               <select
                 value={filterProvider}
-                onChange={(e) => setFilterProvider(e.target.value)}
+                onChange={(e) => setFilter("provider")(e.target.value)}
                 className={selectClassName}
               >
                 <option value="all">All Providers</option>
@@ -864,7 +795,7 @@ export const WidgetSidebar = ({
             <div className="grid grid-cols-2 gap-1.5">
               <select
                 value={filterHasEvents}
-                onChange={(e) => setFilterHasEvents(e.target.value)}
+                onChange={(e) => setFilter("events")(e.target.value)}
                 className={selectClassName}
               >
                 <option value="all">Events: Any</option>
@@ -874,7 +805,7 @@ export const WidgetSidebar = ({
 
               <select
                 value={filterHasHandlers}
-                onChange={(e) => setFilterHasHandlers(e.target.value)}
+                onChange={(e) => setFilter("handlers")(e.target.value)}
                 className={selectClassName}
               >
                 <option value="all">Handlers: Any</option>
@@ -887,9 +818,7 @@ export const WidgetSidebar = ({
           {/* Result count + clear */}
           <div className="flex items-center justify-between px-0.5">
             <span className={`text-xs ${t.muted}`}>
-              {hasActiveFilters
-                ? `${filteredCount} of ${totalCount} widgets`
-                : `${totalCount} widgets`}
+              {widgetCountText(filteredCount, totalCount, hasActiveFilters)}
             </span>
             {hasActiveFilters && (
               <Button3 size="sm" title="Clear" onClick={clearFilters} />

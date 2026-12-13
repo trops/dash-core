@@ -3,20 +3,23 @@ import { cleanIpcError } from "../../utils/errorUtils";
 
 /**
  * useWidgetInstall — install a widget from a ZIP or load a folder of widgets,
- * with the progress modal's state and the result to show (app-navigation PRD
- * NAV-008). Moved from the old Settings › Widgets section.
+ * with the progress modal's state (app-navigation PRD NAV-008). The install
+ * ends in that window: it lists what was installed (or why not), and there's
+ * no result page after it (DASH-345, 46). A cancelled file or folder picker
+ * does nothing.
  *
  * @param {Function} refresh  re-reads the installed widgets afterwards
  */
-const CLOSED = { open: false, complete: false, widgets: [] };
+const CLOSED = { open: false, complete: false, widgets: [], notes: [] };
 
 // A package with no scope of its own goes under @local while signed out
-// (widgetRegistry scopedLocalId): say how to put it under your name.
-const LOCAL_HINT =
-  " To have new widgets go under your own name, sign in to the Dash registry first.";
+// (widgetRegistry scopedLocalId): the window says how to put it under your
+// name, under what was installed.
+export const LOCAL_HINT =
+  "To have new widgets go under your own name, sign in to the Dash registry first.";
 const isLocalScope = (name) => /^@local\//.test(String(name || ""));
-export const installedAsMessage = (name) =>
-  `Installed as ${name}.${isLocalScope(name) ? LOCAL_HINT : ""}`;
+const skippedNote = (n) =>
+  `${n} non-widget folder${n !== 1 ? "s" : ""} skipped.`;
 
 const failAll = (prev, err) => ({
   open: true,
@@ -31,7 +34,6 @@ const failAll = (prev, err) => ({
 
 export function useWidgetInstall(refresh) {
   const [progress, setProgress] = useState(CLOSED);
-  const [result, setResult] = useState(null);
   // A ZIP whose package is installed already: { name, filepath } until the
   // user says whether to replace it (consolidation Phase 1a-2).
   const [replace, setReplace] = useState(null);
@@ -55,6 +57,7 @@ export function useWidgetInstall(refresh) {
         setProgress({
           open: true,
           complete: true,
+          notes: isLocalScope(widgetName) ? [LOCAL_HINT] : [],
           widgets: [
             {
               packageName: widgetName,
@@ -63,17 +66,8 @@ export function useWidgetInstall(refresh) {
             },
           ],
         });
-        setResult({
-          status: "success",
-          message: installedAsMessage(widgetName),
-        });
       } catch (err) {
         setProgress((prev) => failAll(prev, err));
-        setResult({
-          status: "error",
-          message:
-            cleanIpcError(err.message) || "Failed to install widget from ZIP.",
-        });
       }
     },
     [refresh],
@@ -110,11 +104,6 @@ export function useWidgetInstall(refresh) {
             error: cleanIpcError(err.message),
           },
         ],
-      });
-      setResult({
-        status: "error",
-        message:
-          cleanIpcError(err.message) || "Failed to install widget from ZIP.",
       });
     }
   }, [install]);
@@ -158,11 +147,14 @@ export function useWidgetInstall(refresh) {
       if (refresh) await refresh();
 
       const count = Array.isArray(results) ? results.length : 0;
-      const isSingle = count === 1 && results[0]?.mode === "single";
       // Packages that didn't pass the install gate, with the reason.
       const refused = Array.isArray(results?.refused) ? results.refused : [];
       const reasons = results?.refusedReasons || {};
       const skipped = Math.max(0, (results?.skipped || 0) - refused.length);
+      const notes = [
+        ...(results.some((r) => isLocalScope(r && r.name)) ? [LOCAL_HINT] : []),
+        ...(skipped > 0 ? [skippedNote(skipped)] : []),
+      ];
       const refusedRows = refused.map((name) => ({
         packageName: name,
         displayName: name,
@@ -173,6 +165,7 @@ export function useWidgetInstall(refresh) {
         open: true,
         complete: true,
         action: "load",
+        notes,
         widgets:
           count > 0 || refusedRows.length
             ? [
@@ -192,57 +185,18 @@ export function useWidgetInstall(refresh) {
                 },
               ],
       });
-
-      let message;
-      if (isSingle) {
-        message = installedAsMessage(results[0].name);
-      } else if (count > 0) {
-        message = `Loaded ${count} widget${count !== 1 ? "s" : ""} from folder: ${results
-          .map((r) => r.name)
-          .join(", ")}.`;
-        if (results.some((r) => isLocalScope(r.name))) {
-          message += LOCAL_HINT;
-        }
-        if (skipped > 0) {
-          message += ` (${skipped} non-widget folder${
-            skipped !== 1 ? "s" : ""
-          } skipped)`;
-        }
-        if (refused.length) {
-          message += ` ${refused.length} didn't pass ${refused.length !== 1 ? "their" : "its"} checks — see why above.`;
-        }
-      } else if (refused.length) {
-        message = `Nothing was loaded — ${refused.length} package${
-          refused.length !== 1 ? "s" : ""
-        } didn't pass ${refused.length !== 1 ? "their" : "its"} checks. See why above.`;
-      } else {
-        message =
-          "No widgets found in the selected folder. Expected a folder containing widget subdirectories, each with a package.json or widgets/ directory.";
-      }
-      setResult({
-        status: count > 0 ? "success" : "error",
-        message,
-        details: count > 0 ? results : null,
-      });
     } catch (err) {
       setProgress((prev) => failAll(prev, err));
-      setResult({
-        status: "error",
-        message:
-          cleanIpcError(err.message) || "Failed to load widgets from folder.",
-      });
     }
   }, [refresh]);
 
   return {
     progress,
-    result,
     replace,
     confirmReplace,
     cancelReplace,
     installFromZip,
     loadFolder,
     closeProgress: useCallback(() => setProgress(CLOSED), []),
-    clearResult: useCallback(() => setResult(null), []),
   };
 }
