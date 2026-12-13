@@ -863,6 +863,9 @@ describe("WidgetsPage package detail (DASH-300)", () => {
       within(screen.getByTestId("confirmation-modal")).getByText("Delete"),
     );
     await waitFor(() => expect(drafts.delete).toHaveBeenCalledWith("x"));
+    await waitFor(() =>
+      expect(mockUninstall).toHaveBeenCalledWith("ai-built.draft-x.Thing"),
+    );
   });
 
   it("a draft saved before its first build can be resumed, not published", () => {
@@ -1199,6 +1202,38 @@ describe("WidgetsPage page actions", () => {
     const modal = screen.getByTestId("confirmation-modal");
     fireEvent.click(within(modal).getByText("Delete 1 draft"));
     await waitFor(() => expect(drafts.delete).toHaveBeenCalledWith("x"));
+    // A built draft is a registered package too: it leaves the registry,
+    // so the list stops showing it.
+    await waitFor(() =>
+      expect(mockUninstall).toHaveBeenCalledWith("ai-built.draft-x.Thing"),
+    );
+  });
+
+  it("a draft saved before its first build is only deleted, not uninstalled", async () => {
+    mockExtraWidgets = [
+      {
+        name: "draft:draft-q1",
+        displayName: "QaDraft",
+        packageId: "@ai-built/draft-q1",
+        source: "draft",
+        kind: "draft",
+        draftId: "draft-q1",
+        providers: [],
+        componentNames: [],
+      },
+    ];
+    mockWidgetsFilter = (w) => w.source === "draft";
+    const { drafts } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Clean up 1 draft" }));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText(
+        "Delete 1 draft",
+      ),
+    );
+    await waitFor(() => expect(drafts.delete).toHaveBeenCalledWith("draft-q1"));
+    expect(mockUninstall).not.toHaveBeenCalled();
+    mockExtraWidgets = [];
+    mockWidgetsFilter = null;
   });
 
   it("an install request from the Create screen runs that install (CRE-008)", async () => {

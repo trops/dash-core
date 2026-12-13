@@ -289,6 +289,20 @@ export const WidgetsPage = ({
     }
   };
 
+  // A draft's delete: drafts:delete drops its metadata and files; a draft
+  // that was built is also registered as a widget package, so it leaves
+  // the widget registry too, or the list keeps showing it (DASH-345 e2e,
+  // SM-W10 / SM-W19). An orphaned draft folder (no metadata row) goes
+  // through the regular uninstall only.
+  const deleteDraftWidget = async (w) => {
+    if (w.draftId && window.mainApi?.drafts?.delete) {
+      await window.mainApi.drafts.delete(w.draftId);
+      // Saved before its first build: never registered.
+      if (w.source === "draft") return;
+    }
+    await uninstallWidget(w.name);
+  };
+
   // { pkg, widget? } — widget: the widget page Uninstall was asked from.
   const askRemove = (pkg, widget = null) => setRemoveTarget({ pkg, widget });
   const confirmRemove = async () => {
@@ -297,13 +311,7 @@ export const WidgetsPage = ({
     if (!pkg) return;
     try {
       if (pkg.isDraft) {
-        await Promise.allSettled(
-          pkg.widgets.map((w) =>
-            w.draftId && window.mainApi?.drafts?.delete
-              ? window.mainApi.drafts.delete(w.draftId)
-              : uninstallWidget(w.name),
-          ),
-        );
+        await Promise.allSettled(pkg.widgets.map(deleteDraftWidget));
         await refresh();
       } else {
         // Uninstall is package-level: one widget takes its siblings with it.
@@ -319,15 +327,7 @@ export const WidgetsPage = ({
     if (isCleaning || !draftsTarget || !draftsTarget.length) return;
     setIsCleaning(true);
     try {
-      // Drafts with a metadata row go through drafts:delete; orphaned draft
-      // folders (no row) through the regular uninstall.
-      await Promise.allSettled(
-        draftsTarget.map((d) =>
-          d.draftId && window.mainApi?.drafts?.delete
-            ? window.mainApi.drafts.delete(d.draftId)
-            : uninstallWidget(d.name),
-        ),
-      );
+      await Promise.allSettled(draftsTarget.map(deleteDraftWidget));
       await refresh();
     } finally {
       setIsCleaning(false);
