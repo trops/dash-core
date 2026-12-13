@@ -1052,6 +1052,31 @@ describe("WidgetsPage widget detail (DASH-300)", () => {
     ).toBeNull();
   });
 
+  it("the widget's title is the one its list row shows (its registered display name)", () => {
+    const { ComponentManager } = require("../../ComponentManager");
+    const config = { displayName: "Recent messages" };
+    ComponentManager.map = () => ({ "trops.slack.Messages": config });
+    ComponentManager.config = (n) =>
+      n === "trops.slack.Messages" ? config : null;
+    setup();
+    expect(listRows()).toContain("Recent messages");
+    openWidget("Recent messages");
+    expect(
+      within(header()).getByRole("heading", { level: 1 }),
+    ).toHaveTextContent("Recent messages");
+    delete ComponentManager.map;
+    delete ComponentManager.config;
+  });
+
+  it("Used on: each dashboard has Open, off when it can't be opened from here", () => {
+    setup({ onOpenWorkspace: null });
+    openWidget("Channel Messages");
+    const open = within(
+      within(detail()).getByTestId("widget-used-on"),
+    ).getByRole("button", { name: "Open Kitchen Sink" });
+    expect(open).toBeDisabled();
+  });
+
   it("a widget not on a dashboard says so", () => {
     setup();
     openWidget("Slack Channels");

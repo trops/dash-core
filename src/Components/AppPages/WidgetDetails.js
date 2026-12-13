@@ -34,6 +34,15 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config && ComponentManager.config(name)) || null;
 
+/**
+ * A widget's title as Settings › Widgets' list shows it: its registered
+ * display name ("Open tickets"), else widgetTitle.
+ */
+export const shownTitle = (widget) => {
+  const config = getWidgetConfig(widget && widget.name);
+  return (config && config.displayName) || widgetTitle(widget);
+};
+
 /** True when an installed package didn't pass its checks (Phase 1a-2). */
 export const failedChecks = (pkg) =>
   !pkg.isBuiltIn && !pkg.isDraft && !!pkg.checks && pkg.checks.ok === false;
@@ -592,7 +601,7 @@ export const WidgetDetail = ({
             `Widget · from ${packageName(pkg)}`
           )
         }
-        name={widgetTitle(widget)}
+        name={shownTitle(widget)}
       >
         {changeable ? (
           <HeaderActions
@@ -617,7 +626,7 @@ export const WidgetDetail = ({
         <p className={`text-sm pb-4 ${muted}`}>{widget.description}</p>
       ) : null}
 
-      <DetailSection title="Preview" testId="widget-preview-section">
+      <DetailSection title="Preview" testId="widget-preview-section" heading>
         <WidgetPreview
           // A fresh preview per widget: a running one never carries over
           // (and a server widget's Start preview is never skipped).
@@ -636,7 +645,7 @@ export const WidgetDetail = ({
         />
       </DetailSection>
 
-      <DetailSection title="Used on" testId="widget-used-on">
+      <DetailSection title="Used on" testId="widget-used-on" heading>
         {usage.length ? (
           <div className="flex flex-col">
             {usage.map((u, i) => {
@@ -647,15 +656,23 @@ export const WidgetDetail = ({
                   first={!i}
                   name={u.workspaceName}
                   note={u.count > 1 ? `${plural(u.count, "time")}` : null}
+                  // Always there (the screen map); off when this
+                  // dashboard can't be opened from here.
                   action={
-                    ws && onOpenWorkspace ? (
-                      <Button3
-                        title="Open"
-                        size="sm"
-                        ariaLabel={`Open ${u.workspaceName}`}
-                        onClick={() => onOpenWorkspace(ws)}
-                      />
-                    ) : null
+                    <Button3
+                      title="Open"
+                      size="sm"
+                      ariaLabel={`Open ${u.workspaceName}`}
+                      disabled={!ws || !onOpenWorkspace}
+                      tooltip={
+                        ws && onOpenWorkspace
+                          ? undefined
+                          : "This dashboard can't be opened from here"
+                      }
+                      onClick={() =>
+                        ws && onOpenWorkspace && onOpenWorkspace(ws)
+                      }
+                    />
                   }
                 />
               );
@@ -669,6 +686,7 @@ export const WidgetDetail = ({
       <DetailSection
         title="Settings it takes"
         testId="widget-settings"
+        heading
         help="Set per dashboard, in that dashboard's settings."
       >
         <span className="text-sm">

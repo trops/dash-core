@@ -12,6 +12,7 @@ import {
   Sidebar,
   Button,
   Button3,
+  Checkbox,
   Paragraph,
   ConfirmationModal,
   getStylesForItem,
@@ -443,15 +444,13 @@ export const DiscoverWidgetsDetail = ({
           placeholder="Search packages..."
           inputClassName="py-1.5 text-xs"
         />
-        <label className="flex items-center gap-1.5 mt-2 text-xs opacity-50 cursor-pointer select-none">
-          <input
-            type="checkbox"
+        <div className="mt-2">
+          <Checkbox
+            label="Show all packages"
             checked={showAllPackages}
-            onChange={(e) => setShowAllPackages(e.target.checked)}
-            className="rounded"
+            onChange={(on) => setShowAllPackages(!!on)}
           />
-          Show all packages
-        </label>
+        </div>
       </div>
 
       {/* Sign-in nudge — persistent above the list while unauthenticated */}
