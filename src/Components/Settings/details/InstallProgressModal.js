@@ -18,6 +18,8 @@ import {
  *   isComplete   — true when all widgets have a terminal status
  *   onDone       — called when user clicks Done
  *   action       — "install" (default) or "load" (a folder loaded in place)
+ *   notes        — plain lines shown under the list once it's complete
+ *                  (e.g. "2 non-widget folders skipped.")
  */
 export const InstallProgressModal = ({
   isOpen,
@@ -27,6 +29,7 @@ export const InstallProgressModal = ({
   onDone,
   onCancel = null,
   action = "install",
+  notes = [],
 }) => {
   const { currentTheme } = useContext(ThemeContext);
   const panelStyles = getStylesForItem(themeObjects.PANEL, currentTheme, {
@@ -134,6 +137,20 @@ export const InstallProgressModal = ({
             </div>
           ))}
         </div>
+
+        {/* What else to know, once it's done (DASH-345). */}
+        {isComplete && notes && notes.length ? (
+          <div
+            className="px-5 pb-3 flex flex-col gap-1"
+            data-testid="install-notes"
+          >
+            {notes.map((note) => (
+              <p key={note} className="text-xs opacity-70">
+                {note}
+              </p>
+            ))}
+          </div>
+        ) : null}
 
         {/* Footer */}
         <div

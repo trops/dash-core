@@ -11,6 +11,8 @@ import {
   SearchInput,
   Sidebar,
   Button,
+  Button3,
+  Checkbox,
   Paragraph,
   ConfirmationModal,
   getStylesForItem,
@@ -28,10 +30,16 @@ import { useWidgetRegistryVersion } from "../../../hooks/useWidgetRegistryVersio
 /**
  * DiscoverWidgetsDetail — registry browser that lives inside the detail panel.
  *
- * Contains a back button, search input, scrollable package list, and when a
- * package is selected shows RegistryPackageDetail inline.
+ * Contains a search input and scrollable package list, and when a package
+ * is selected shows RegistryPackageDetail inline with "← Browse registry"
+ * back to the list. The list has no back of its own: the page's "← Widgets"
+ * is the one back (DASH-345, 44). `onPackageOpenChange(open)` tells the page
+ * when a package is open, so it can hide its own back meanwhile.
  */
-export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
+export const DiscoverWidgetsDetail = ({
+  initialQuery = null,
+  onPackageOpenChange = null,
+}) => {
   const { currentTheme } = useContext(ThemeContext);
   const appContext = useContext(AppContext);
   const providers = appContext?.providers || {};
@@ -57,6 +65,11 @@ export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
   } = useRegistrySearch();
 
   const [selectedPackageName, setSelectedPackageName] = useState(null);
+  const packageOpen = !!selectedPackageName;
+  useEffect(() => {
+    if (onPackageOpenChange) onPackageOpenChange(packageOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packageOpen]);
 
   // Start on a search (the Scout's registry find in Create, slice 4).
   useEffect(() => {
@@ -280,16 +293,13 @@ export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
   if (selectedWidget) {
     return (
       <div className="flex flex-col flex-1 min-h-0">
-        {/* Back to package list */}
-        <div className="flex-shrink-0 px-4 pt-4">
-          <button
-            type="button"
+        {/* Back to the package list: the one back while a package is open. */}
+        <div className="flex-shrink-0 flex flex-row items-center">
+          <Button3
+            title={"\u2190 Browse registry"}
+            size="sm"
             onClick={() => setSelectedPackageName(null)}
-            className="flex items-center gap-1.5 text-sm opacity-60 hover:opacity-100 transition-opacity"
-          >
-            <FontAwesomeIcon icon="arrow-left" className="h-3 w-3" />
-            <span>Back</span>
-          </button>
+          />
         </div>
 
         <RegistryPackageDetail
@@ -404,7 +414,6 @@ export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
               }
               onClick={() => setSelectedPackageName(pkg.name)}
               badge={`${widgetCount}`}
-              className={isInstalled ? "opacity-50" : ""}
             >
               <span className="flex items-center gap-1.5">
                 {pkg.displayName || pkg.name}
@@ -427,18 +436,6 @@ export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
         panelStyles.textColor || "text-gray-200"
       }`}
     >
-      {/* Back button */}
-      <div className="flex-shrink-0 px-4 pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-sm opacity-60 hover:opacity-100 transition-opacity"
-        >
-          <FontAwesomeIcon icon="arrow-left" className="h-3 w-3" />
-          <span>Back</span>
-        </button>
-      </div>
-
       {/* Search */}
       <div className="flex-shrink-0 px-4 py-3">
         <SearchInput
@@ -447,15 +444,13 @@ export const DiscoverWidgetsDetail = ({ onBack, initialQuery = null }) => {
           placeholder="Search packages..."
           inputClassName="py-1.5 text-xs"
         />
-        <label className="flex items-center gap-1.5 mt-2 text-xs opacity-50 cursor-pointer select-none">
-          <input
-            type="checkbox"
+        <div className="mt-2">
+          <Checkbox
+            label="Show all packages"
             checked={showAllPackages}
-            onChange={(e) => setShowAllPackages(e.target.checked)}
-            className="rounded"
+            onChange={(on) => setShowAllPackages(!!on)}
           />
-          Show all packages
-        </label>
+        </div>
       </div>
 
       {/* Sign-in nudge — persistent above the list while unauthenticated */}

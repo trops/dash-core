@@ -62,7 +62,7 @@ import { WidgetPanel } from "./WidgetPanel";
 import { WidgetSheet } from "./WidgetSheet";
 import { useWidgetMenu } from "./useWidgetMenu";
 import { useAddFlows } from "./AddFlows/useAddFlows";
-import { AddInPlaceContext, openAddWidget } from "./AddFlows/addFlowStore";
+import { AddInPlaceContext } from "./AddFlows/addFlowStore";
 import { WidgetCodeModal } from "./WidgetCodeModal";
 import { moveWidgetToPage } from "../../utils/moveWidgetToPage";
 import {
@@ -3900,16 +3900,6 @@ const DashboardStageInner = ({
                   botsLink={botsLink}
                   // Jobs' This dashboard (DASH-302).
                   currentWorkspaceId={workspaceSelected?.id ?? null}
-                  // Widgets' "Add to <dashboard>" (DASH-317): Settings
-                  // steps aside for the dashboard's Try with your data.
-                  currentWorkspaceName={workspaceSelected?.name || null}
-                  onAddWidget={fromSettings((widgetKey) =>
-                    openAddWidget({
-                      workspaceId: workspaceSelected?.id,
-                      open: "configure",
-                      widgetKey,
-                    }),
-                  )}
                   workspaces={workspaceConfig}
                   menuItems={menuItems}
                   dashApi={dashApi}

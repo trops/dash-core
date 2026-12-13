@@ -30,9 +30,8 @@ const OptionCard = ({ icon, title, description, onClick, currentTheme }) => (
 /**
  * NewProviderPicker — the 3-option chooser shown when the user clicks
  * "+ New Provider" from the Settings → Providers header without a
- * specific class pre-selected. Mirrors InstallWidgetPicker's pattern
- * so the UI feels consistent across "+ New ..." entry points in
- * Settings.
+ * specific class pre-selected: option cards, one per class, so the
+ * UI feels consistent across "+ New ..." entry points in Settings.
  *
  * Calls `onSelect(class)` with the literal class string ("credential",
  * "mcp", or "websocket"). The parent (ProvidersSection) then routes

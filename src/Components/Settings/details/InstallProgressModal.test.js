@@ -75,3 +75,20 @@ test.each([
   );
   expect(screen.getByText(title)).toBeInTheDocument();
 });
+
+// Notes (DASH-345): plain lines under the list, once it's done.
+test("notes show under the list only once the install is complete", () => {
+  const props = {
+    isOpen: true,
+    setIsOpen: () => {},
+    onDone: () => {},
+    widgets: [{ packageName: "a", displayName: "A", status: "installed" }],
+    notes: ["1 non-widget folder skipped."],
+  };
+  const { rerender } = render(<InstallProgressModal {...props} />);
+  expect(screen.queryByText("1 non-widget folder skipped.")).toBeNull();
+  rerender(<InstallProgressModal {...props} isComplete />);
+  expect(screen.getByTestId("install-notes")).toHaveTextContent(
+    "1 non-widget folder skipped.",
+  );
+});

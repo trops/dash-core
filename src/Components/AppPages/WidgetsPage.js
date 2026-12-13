@@ -1,15 +1,15 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import {
-  Button,
   Button2,
   Button3,
   ConfirmationModal,
   DropdownPanel,
-  FontAwesomeIcon,
+  ListRow,
   MenuItem2,
   Modal,
+  SearchInput,
+  SelectInput,
   StatusBadge,
-  useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { AppContext } from "../../Context/App/AppContext";
@@ -21,40 +21,45 @@ import {
   useRegistryAuthGate,
 } from "../../hooks/useRegistryAuthGate";
 import { WidgetPreflightReview } from "../WidgetPreflightReview";
-import { InstallWidgetPicker } from "../Settings/details/InstallWidgetPicker";
 import { DiscoverWidgetsDetail } from "../Settings/details/DiscoverWidgetsDetail";
 import { InstallProgressModal } from "../Settings/details/InstallProgressModal";
 import { PublishWidgetModal } from "../Settings/details/PublishWidgetModal";
 import { UpdateAllWidgetsModal } from "../Settings/sections/UpdateAllWidgetsModal";
 import { useWidgetInstall } from "./useWidgetInstall";
 import { uninstallCopy, widgetOrgs } from "./widgetSummary";
-import {
-  BoardPage,
-  BoardRow,
-  BoardSubheading,
-  OverflowMenu,
-} from "./ManageLayout";
+import { BoardPage } from "./ManageLayout";
 import {
   PackageDetail,
   WidgetDetail,
   failedChecks,
   openBuilder,
 } from "./WidgetDetails";
-import { builtInRows, installedRows, justBuilt } from "./widgetsBoard";
+import { widgetRows } from "./widgetsBoard";
+import {
+  NO_WIDGET_FILTERS,
+  filterWidgets,
+  hasActiveWidgetFilters,
+  widgetCountText,
+  widgetGroups,
+  widgetProviderTypes,
+} from "../Navigation/widgetFilters";
 import { ComponentManager } from "../../ComponentManager";
 import { useWidgetRegistryVersion } from "../../hooks/useWidgetRegistryVersion";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** "Build a widget" (the Library board): with AI, or by hand. */
-const BuildWidgetMenu = ({ onPick }) => {
+/**
+ * A worded menu button (the mockup's Install and Build a widget): its
+ * items say what's behind it. `items`: [{ value, label }].
+ */
+const WordedMenu = ({ title, ariaLabel, items, onPick, testId }) => {
   const [open, setOpen] = useState(false);
-  const items = [
-    { value: "dash-team", label: "Make with AI" },
-    { value: "builder", label: "Build it by hand" },
-  ];
   return (
-    <div className="relative" data-testid="build-widget-menu">
-      <Button2 title="Build a widget" onClick={() => setOpen((v) => !v)} />
+    <div className="relative" data-testid={testId}>
+      <Button2
+        title={title}
+        ariaLabel={ariaLabel}
+        onClick={() => setOpen((v) => !v)}
+      />
       <DropdownPanel
         isOpen={open}
         onClose={() => setOpen(false)}
@@ -78,49 +83,19 @@ const BuildWidgetMenu = ({ onPick }) => {
   );
 };
 
-/** What a ZIP / folder install did. */
-const InstallResult = ({ result, onBack, muted }) => {
-  const statusTokens = useStatusTokens();
-  const failed = result.status === "error";
-  return (
-    <div className="flex flex-col gap-3">
-      <span
-        className={`flex flex-row items-center gap-2 text-sm ${
-          failed ? statusTokens.error.text : ""
-        }`}
-      >
-        <FontAwesomeIcon
-          icon={failed ? "circle-xmark" : "circle-check"}
-          className={
-            failed ? statusTokens.error.icon : statusTokens.success.icon
-          }
-        />
-        {result.message}
-      </span>
-      {result.details && result.details.length ? (
-        <div className={`flex flex-col gap-1 pl-6 text-xs ${muted}`}>
-          {result.details.map((w, i) => (
-            <span key={i}>{w.displayName || w.name || String(w)}</span>
-          ))}
-        </div>
-      ) : null}
-      <div>
-        <Button3 title="Install another" size="sm" onClick={onBack} />
-      </div>
-    </div>
-  );
-};
-
 /**
- * WidgetsPage — Settings › Widgets, as the Library board draws it
- * (DASH-317): "Widgets" with Build a widget and Browse registry; the widget
- * just built (Preview, Add to <dashboard>); the Dash widgets as cards
- * ("Built into Dash"); then every installed widget as a row (its providers,
- * the dashboards it's on, Add to <dashboard>). A row's name opens its
- * package (PackageDetail: update, uninstall, publish, permissions, its
- * widgets) in place, with "← Widgets" back. Update all and Clean up drafts
- * sit by "Installed" when there are any; installing from a file or a
- * folder is in the ⋯ by the heading.
+ * WidgetsPage — Settings › Widgets (DASH-345, the screen map's "Settings
+ * Widgets"): "Widgets" with Install (From a .zip file…, From a folder…),
+ * Build a widget (Make with AI, Build it by hand) and Browse registry; then
+ * one list of every widget in Dash, A–Z, each with its package id under its
+ * name, its providers, where it's used and its Fix / Update / Draft tag,
+ * narrowed by the dashboard Add panel's filters (search, Show, Packages,
+ * Providers, Events, Handlers, "N of M widgets", Clear). A row opens that
+ * widget (WidgetDetail) in place, with "← Widgets" back; its header links
+ * to its package (PackageDetail). Update all and Clean up drafts always
+ * show, off when there's nothing to do. An install ends in its window:
+ * Done closes it onto the list, refreshed. The page is app-wide: nothing
+ * here acts on one dashboard.
  */
 // The last install request (by nonce) the page has run, kept across
 // remounts.
@@ -137,13 +112,8 @@ export const WidgetsPage = ({
   // query? } — select opens one of the user's packages; discover can start
   // on a search.
   installRequest = null,
-  // "Add to <dashboard>" (DASH-317): the dashboard in front, and adding a
-  // widget (its key) to it. Without them the Add buttons don't show.
-  currentWorkspaceId = null,
-  currentWorkspaceName = null,
-  onAddWidget = null,
 }) => {
-  const { muted, hairline, selectedBg } = useConfigTokens();
+  const { muted, hairline } = useConfigTokens();
   const registryVersion = useWidgetRegistryVersion();
   const { widgets, isLoading, error, uninstallWidget, refresh } =
     useInstalledWidgets();
@@ -167,8 +137,13 @@ export const WidgetsPage = ({
 
   // { packageId, widgetName? } — a package, or one of its widgets.
   const [selection, setSelection] = useState(null);
-  // null | "picker" | "discover" | "result"
+  // null | "discover"
   const [mode, setMode] = useState(null);
+  // A registry package is open in Browse registry: its own "← Browse
+  // registry" is the one back (DASH-345, 44).
+  const [registryPkgOpen, setRegistryPkgOpen] = useState(false);
+  // The list's filters (the dashboard Add panel's, widgetFilters.js).
+  const [filters, setFilters] = useState(NO_WIDGET_FILTERS);
   const [removeTarget, setRemoveTarget] = useState(null);
   const [draftsTarget, setDraftsTarget] = useState(null);
   const [isCleaning, setIsCleaning] = useState(false);
@@ -194,16 +169,29 @@ export const WidgetsPage = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [registryVersion, widgets],
   );
-  const builtIns = builtInRows(orgs, componentMap);
-  const installed = installedRows(orgs, { failedChecks });
-  const fresh = justBuilt(orgs, { workspaceId: currentWorkspaceId });
-  // "Add to <dashboard>": with a dashboard in front (a draft isn't ready).
-  const canAdd = (key) =>
-    !!onAddWidget &&
-    !!currentWorkspaceName &&
-    !drafts.some((d) => d.name === key);
-  const addLabel = `Add to ${currentWorkspaceName || "dashboard"}`;
+  // Every widget in Dash, A–Z (50), as the shared filters narrow it.
+  const rows = useMemo(
+    () => widgetRows(orgs, { componentMap, failedChecks }),
+    [orgs, componentMap],
+  );
+  const entries = rows.map((r) => r.entry);
+  const shownKeys = new Set(
+    filterWidgets(entries, filters, identity.username || "").map((e) => e.key),
+  );
+  const shown = rows.filter((r) => shownKeys.has(r.key));
+  const filtering = hasActiveWidgetFilters(filters);
+  const setFilter = (name) => (value) =>
+    setFilters((prev) => ({
+      ...prev,
+      [name]: value && value.target ? value.target.value : value,
+    }));
+  const clearFilters = () => setFilters(NO_WIDGET_FILTERS);
 
+  const toList = () => {
+    setMode(null);
+    setRegistryPkgOpen(false);
+    setSelection(null);
+  };
   const openPackage = (pkg) => {
     setMode(null);
     setSelection({ packageId: pkg.id });
@@ -238,14 +226,21 @@ export const WidgetsPage = ({
       setMode(null);
       openBuilder();
     } else if (option === "discover") {
+      setRegistryPkgOpen(false);
       setMode("discover");
     } else if (option === "zip" || option === "folder") {
-      install.clearResult();
+      // The install ends in its window (Done: the list, refreshed); a
+      // cancelled file or folder picker changes nothing (DASH-345, 46).
       await (option === "zip"
         ? install.installFromZip()
         : install.loadFolder());
-      setMode("result");
     }
+  };
+  // An install's Done: close its window, onto the Widgets list (refreshed
+  // by the install itself).
+  const finishInstall = () => {
+    install.closeProgress();
+    toList();
   };
 
   // An install request: browse the registry, install
@@ -294,6 +289,20 @@ export const WidgetsPage = ({
     }
   };
 
+  // A draft's delete: drafts:delete drops its metadata and files; a draft
+  // that was built is also registered as a widget package, so it leaves
+  // the widget registry too, or the list keeps showing it (DASH-345 e2e,
+  // SM-W10 / SM-W19). An orphaned draft folder (no metadata row) goes
+  // through the regular uninstall only.
+  const deleteDraftWidget = async (w) => {
+    if (w.draftId && window.mainApi?.drafts?.delete) {
+      await window.mainApi.drafts.delete(w.draftId);
+      // Saved before its first build: never registered.
+      if (w.source === "draft") return;
+    }
+    await uninstallWidget(w.name);
+  };
+
   // { pkg, widget? } — widget: the widget page Uninstall was asked from.
   const askRemove = (pkg, widget = null) => setRemoveTarget({ pkg, widget });
   const confirmRemove = async () => {
@@ -302,13 +311,7 @@ export const WidgetsPage = ({
     if (!pkg) return;
     try {
       if (pkg.isDraft) {
-        await Promise.allSettled(
-          pkg.widgets.map((w) =>
-            w.draftId && window.mainApi?.drafts?.delete
-              ? window.mainApi.drafts.delete(w.draftId)
-              : uninstallWidget(w.name),
-          ),
-        );
+        await Promise.allSettled(pkg.widgets.map(deleteDraftWidget));
         await refresh();
       } else {
         // Uninstall is package-level: one widget takes its siblings with it.
@@ -324,15 +327,7 @@ export const WidgetsPage = ({
     if (isCleaning || !draftsTarget || !draftsTarget.length) return;
     setIsCleaning(true);
     try {
-      // Drafts with a metadata row go through drafts:delete; orphaned draft
-      // folders (no row) through the regular uninstall.
-      await Promise.allSettled(
-        draftsTarget.map((d) =>
-          d.draftId && window.mainApi?.drafts?.delete
-            ? window.mainApi.drafts.delete(d.draftId)
-            : uninstallWidget(d.name),
-        ),
-      );
+      await Promise.allSettled(draftsTarget.map(deleteDraftWidget));
       await refresh();
     } finally {
       setIsCleaning(false);
@@ -357,25 +352,15 @@ export const WidgetsPage = ({
       : null;
 
   let detail;
-  if (mode === "picker" || (mode === "result" && !install.result)) {
-    detail = <InstallWidgetPicker onSelect={pick} />;
-  } else if (mode === "discover") {
+  if (mode === "discover") {
     detail = (
       <DiscoverWidgetsDetail
-        onBack={() => setMode(null)}
+        onPackageOpenChange={setRegistryPkgOpen}
         initialQuery={
           installRequest && installRequest.action === "discover"
             ? installRequest.query || null
             : null
         }
-      />
-    );
-  } else if (mode === "result") {
-    detail = (
-      <InstallResult
-        result={install.result}
-        onBack={() => setMode("picker")}
-        muted={muted}
       />
     );
   } else if (selectedPkg && selectedWidget) {
@@ -387,6 +372,7 @@ export const WidgetsPage = ({
         workspaces={workspaces}
         appProviders={appProviders}
         onOpenWorkspace={onOpenWorkspace}
+        onOpenPackage={openPackage}
       />
     );
   } else if (selectedPkg) {
@@ -416,165 +402,165 @@ export const WidgetsPage = ({
     detail = null;
   }
 
+  // A row opens that widget (47).
   const openRow = (row) => {
     const pkg = allPkgs.find((p) => p.id === row.packageId);
-    if (pkg) openPackage(pkg);
+    const widget = pkg && pkg.widgets.find((w) => w.name === row.key);
+    if (widget) openWidgetPage(pkg, widget);
   };
-  const addButton = (key, { primary = false, size = "sm" } = {}) =>
-    canAdd(key) ? (
-      primary ? (
-        <Button title={addLabel} onClick={() => onAddWidget(key)} />
-      ) : (
-        <Button2
-          title={addLabel}
-          size={size}
-          onClick={() => onAddWidget(key)}
-        />
-      )
+  const filterSelect = (name, label, options) => (
+    <SelectInput
+      size="sm"
+      ariaLabel={label}
+      value={filters[name]}
+      onChange={setFilter(name)}
+      options={options}
+    />
+  );
+  const tag = (row) =>
+    row.fix ? (
+      <span data-testid="package-checks-failed">
+        <StatusBadge state="warning" size="xs" dot={false} label="Fix" />
+      </span>
+    ) : row.update ? (
+      <span data-testid="package-update">
+        <StatusBadge state="info" size="xs" dot={false} label="Update" />
+      </span>
+    ) : row.draft ? (
+      <StatusBadge state="neutral" size="xs" dot={false} label="Draft" />
     ) : null;
-  const freshPkg = fresh ? allPkgs.find((p) => p.id === fresh.packageId) : null;
-  const freshWidget =
-    freshPkg && freshPkg.widgets.find((w) => w.name === fresh.key);
 
   const page = (
     <>
-      {fresh ? (
+      <div className="flex flex-col gap-2">
+        <SearchInput
+          value={filters.query}
+          onChange={setFilter("query")}
+          placeholder="Search widgets..."
+          ariaLabel="Search widgets"
+        />
         <div
-          data-testid="just-built"
-          className={`flex flex-row flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3.5 ${hairline} ${selectedBg}`}
+          role="group"
+          aria-label="Filters"
+          className="grid gap-2"
+          style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
         >
-          <span className="flex flex-row items-center gap-2 min-w-0">
-            <StatusBadge
-              state="info"
-              size="xs"
-              dot={false}
-              label="Just built"
-            />
-            <strong className="font-semibold truncate">{fresh.title}</strong>
-          </span>
+          {filterSelect("source", "Show", [
+            { value: "all", label: "All widgets" },
+            { value: "mine", label: "Mine" },
+            { value: "installed", label: "Installed" },
+            { value: "builtin", label: "Built in" },
+          ])}
+          {filterSelect("group", "Packages", [
+            { value: "all", label: "All Packages" },
+            ...widgetGroups(entries).map((x) => ({ value: x, label: x })),
+          ])}
+          {filterSelect("provider", "Providers", [
+            { value: "all", label: "All Providers" },
+            { value: "none", label: "No Providers" },
+            ...widgetProviderTypes(entries).map((x) => ({
+              value: x,
+              label: x,
+            })),
+          ])}
+          {filterSelect("events", "Events", [
+            { value: "all", label: "Events: Any" },
+            { value: "yes", label: "Has Events" },
+            { value: "no", label: "No Events" },
+          ])}
+          {filterSelect("handlers", "Handlers", [
+            { value: "all", label: "Handlers: Any" },
+            { value: "yes", label: "Has Handlers" },
+            { value: "no", label: "No Handlers" },
+          ])}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-row flex-wrap items-center justify-between gap-2">
           <span className="flex flex-row items-center gap-2">
-            {freshWidget ? (
-              <Button2
-                title="Preview"
-                onClick={() => openWidgetPage(freshPkg, freshWidget)}
-              />
+            <span className={`text-xs ${muted}`} data-testid="widget-count">
+              {widgetCountText(shown.length, rows.length, filtering)}
+            </span>
+            <Button3
+              size="sm"
+              title="Clear"
+              disabled={!filtering}
+              tooltip={filtering ? undefined : "No filters to clear"}
+              onClick={clearFilters}
+            />
+          </span>
+          {/* Page-wide actions: always here, off with nothing to do (48). */}
+          <span className="flex flex-row flex-wrap items-center gap-2">
+            {isChecking && !packagesWithUpdates.length ? (
+              <span className={`text-xs ${muted}`}>Checking for updates…</span>
             ) : null}
-            {addButton(fresh.key, { primary: true })}
+            <Button3
+              size="sm"
+              title={
+                packagesWithUpdates.length
+                  ? `${plural(packagesWithUpdates.length, "update")} · Update all`
+                  : "Update all"
+              }
+              disabled={!packagesWithUpdates.length}
+              tooltip={
+                packagesWithUpdates.length
+                  ? undefined
+                  : "Every package is up to date"
+              }
+              onClick={() => setUpdateAllOpen(true)}
+            />
+            <Button3
+              size="sm"
+              title={
+                drafts.length
+                  ? `Clean up ${plural(drafts.length, "draft")}`
+                  : "Clean up drafts"
+              }
+              disabled={!drafts.length}
+              tooltip={drafts.length ? undefined : "No drafts to clean up"}
+              onClick={() => setDraftsTarget(drafts)}
+            />
           </span>
         </div>
-      ) : null}
-      {builtIns.length ? (
-        <>
-          <BoardSubheading>Built into Dash</BoardSubheading>
-          <div
-            role="list"
-            aria-label="Built into Dash"
-            className="grid gap-3"
-            // The board's cards: as many 240px columns as fit.
-            style={{
-              gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-            }}
-          >
-            {builtIns.map((row) => (
-              <div
-                key={row.key}
-                role="listitem"
-                data-testid="builtin-widget-card"
-                className={`flex flex-col items-start gap-2 rounded-xl border p-3.5 ${hairline}`}
-              >
-                {/* The name opens its package (what's in it, kept). */}
-                <button
-                  type="button"
-                  onClick={() => openRow(row)}
-                  aria-label={`${row.title}: open its package`}
-                  className="font-semibold text-left hover:underline"
-                >
-                  {row.title}
-                </button>
-                {addButton(row.key)}
-              </div>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <BoardSubheading
-        action={
-          // Page-wide actions, only when there's something to do.
-          isChecking || packagesWithUpdates.length || drafts.length ? (
-            <span className="flex flex-row flex-wrap items-center gap-2">
-              {isChecking && !packagesWithUpdates.length ? (
-                <span className={`text-xs ${muted}`}>
-                  Checking for updates…
-                </span>
-              ) : null}
-              {packagesWithUpdates.length ? (
-                <Button3
-                  title={`${plural(packagesWithUpdates.length, "update")} · Update all`}
-                  size="sm"
-                  onClick={() => setUpdateAllOpen(true)}
-                />
-              ) : null}
-              {drafts.length ? (
-                <Button3
-                  title={`Clean up ${plural(drafts.length, "draft")}`}
-                  size="sm"
-                  onClick={() => setDraftsTarget(drafts)}
-                />
-              ) : null}
-            </span>
-          ) : null
-        }
-      >
-        Installed
-      </BoardSubheading>
-      <div role="list" aria-label="Installed widgets" className="flex flex-col">
-        {installed.map((row) => (
-          <BoardRow
-            key={`${row.packageId}:${row.key}`}
-            testId="widget-row"
-            name={row.title}
-            openLabel={`${row.title}: open its package`}
-            onOpen={() => openRow(row)}
-            meta={row.meta}
-          >
-            {row.fix ? (
-              <span data-testid="package-checks-failed">
-                <StatusBadge
-                  state="warning"
-                  size="xs"
-                  dot={false}
-                  label="Fix"
-                />
-              </span>
-            ) : row.update ? (
-              <span data-testid="package-update">
-                <StatusBadge
-                  state="info"
-                  size="xs"
-                  dot={false}
-                  label="Update"
-                />
-              </span>
-            ) : row.draft ? (
-              <StatusBadge
-                state="neutral"
-                size="xs"
-                dot={false}
-                label="Draft"
+        <div role="list" aria-label="Widgets" className="flex flex-col">
+          {shown.map((row, i) => (
+            <div
+              key={`${row.packageId}:${row.key}`}
+              role="listitem"
+              data-testid="widget-row"
+              data-name={row.title}
+              className={i ? `border-t ${hairline}` : ""}
+            >
+              <ListRow
+                className="rounded-none"
+                title={row.title}
+                meta={row.subtitle}
+                ariaLabel={`Open ${row.title}`}
+                onClick={() => openRow(row)}
+                control={
+                  <span className="flex flex-row items-center gap-3">
+                    <span className={`text-xs ${muted}`}>{row.meta}</span>
+                    {tag(row)}
+                  </span>
+                }
               />
-            ) : null}
-            {addButton(row.key)}
-          </BoardRow>
-        ))}
-        {!installed.length ? (
-          <span className={`text-sm ${muted}`}>
-            {isLoading
-              ? "Loading widgets…"
-              : error
-                ? `Couldn't load widgets: ${error}`
-                : "No widgets installed yet."}
-          </span>
-        ) : null}
+            </div>
+          ))}
+          {!rows.length ? (
+            <span className={`text-sm ${muted}`}>
+              {isLoading
+                ? "Loading widgets…"
+                : error
+                  ? `Couldn't load widgets: ${error}`
+                  : "No widgets installed yet."}
+            </span>
+          ) : !shown.length ? (
+            <div className="flex flex-col items-center gap-2 p-6">
+              <span className={`text-xs ${muted}`}>No widgets match</span>
+              <Button3 size="sm" title="Clear filters" onClick={clearFilters} />
+            </div>
+          ) : null}
+        </div>
       </div>
     </>
   );
@@ -585,27 +571,36 @@ export const WidgetsPage = ({
       heading="Widgets"
       headingAction={
         <>
-          {/* Kept (left of the board's two): installing a package from a file or a folder. */}
-          <OverflowMenu
-            ariaLabel="More ways to add a widget"
-            quiet
+          {/* 45: a worded Install menu (no ⋯). */}
+          <WordedMenu
+            title="Install"
+            ariaLabel="Install a widget from a file or a folder"
+            testId="install-widget-menu"
             items={[
-              { label: "Install from a file", onClick: () => pick("zip") },
-              { label: "Install from a folder", onClick: () => pick("folder") },
+              { value: "zip", label: "From a .zip file…" },
+              { value: "folder", label: "From a folder…" },
             ]}
+            onPick={pick}
           />
-          <BuildWidgetMenu onPick={pick} />
+          <WordedMenu
+            title="Build a widget"
+            testId="build-widget-menu"
+            items={[
+              { value: "dash-team", label: "Make with AI" },
+              { value: "builder", label: "Build it by hand" },
+            ]}
+            onPick={pick}
+          />
           <Button2 title="Browse registry" onClick={() => pick("discover")} />
         </>
       }
       detail={detail}
       backLabel="Widgets"
-      onBack={() => {
-        setMode(null);
-        setSelection(null);
-      }}
+      // A registry package has its own "← Browse registry": one back (44).
+      hideBack={mode === "discover" && registryPkgOpen}
+      onBack={toList}
       detailLabel={
-        mode ? "Add a widget" : selectedWidget ? "Widget" : "Package"
+        mode ? "Browse registry" : selectedWidget ? "Widget" : "Package"
       }
       detailTestId="widget-detail"
       modals={
@@ -683,12 +678,13 @@ export const WidgetsPage = ({
           <InstallProgressModal
             isOpen={install.progress.open}
             setIsOpen={(open) => {
-              if (!open) install.closeProgress();
+              if (!open) finishInstall();
             }}
             widgets={install.progress.widgets}
             isComplete={install.progress.complete}
             action={install.progress.action}
-            onDone={install.closeProgress}
+            notes={install.progress.notes}
+            onDone={finishInstall}
           />
           {/* A ZIP whose package is installed already (Phase 1a-2). */}
           <ConfirmationModal

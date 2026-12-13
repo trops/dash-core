@@ -34,6 +34,15 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config && ComponentManager.config(name)) || null;
 
+/**
+ * A widget's title as Settings › Widgets' list shows it: its registered
+ * display name ("Open tickets"), else widgetTitle.
+ */
+export const shownTitle = (widget) => {
+  const config = getWidgetConfig(widget && widget.name);
+  return (config && config.displayName) || widgetTitle(widget);
+};
+
 /** True when an installed package didn't pass its checks (Phase 1a-2). */
 export const failedChecks = (pkg) =>
   !pkg.isBuiltIn && !pkg.isDraft && !!pkg.checks && pkg.checks.ok === false;
@@ -132,7 +141,11 @@ const HeaderActions = ({ items }) => {
   ));
 };
 
-/** A detail's header: its mark, kicker and name, then its actions. */
+/**
+ * A detail's header: its mark, kicker and name, then its actions. A
+ * `kicker` that isn't a string (the widget's "Widget · from <package>"
+ * with its package link) is shown as given.
+ */
 const DetailHeader = ({ icon, kicker, name, mono = false, children }) => (
   <div
     className="flex flex-row items-center gap-3 pb-4 min-w-0"
@@ -140,7 +153,7 @@ const DetailHeader = ({ icon, kicker, name, mono = false, children }) => (
   >
     {icon}
     <div className="flex-1 min-w-0 flex flex-col">
-      <SectionLabel text={kicker} />
+      {typeof kicker === "string" ? <SectionLabel text={kicker} /> : kicker}
       <h1
         className={`text-xl font-semibold truncate ${mono ? "font-mono" : ""}`}
         title={name}
@@ -201,8 +214,10 @@ const neededProviders = (pkg) => {
  * PackageDetail — a package: "Package · version · source" and its name;
  * the one thing to do (Update / Resume / Publish) as the main button, the
  * rest (View code, Open in Finder, Uninstall or Delete) in ···; then
- * Didn't pass its checks (only when it failed), About, Widgets in it,
- * Needs providers and Permissions.
+ * Checks (every installed package: passed, or what to fix), About,
+ * Widgets in it, Needs providers and Permissions. A package from the
+ * registry always has its Update button: "Up to date", off, when there's
+ * no newer version (DASH-345, 49).
  */
 export const PackageDetail = ({
   pkg,
@@ -231,6 +246,10 @@ export const PackageDetail = ({
   const unbuilt = pkg.isDraft && first.source === "draft";
   const signedIn = !!(identity && identity.signedIn);
   const published = own && identity ? identity.publishedVersion(pkg.id) : null;
+  // From the registry (not the user's own, not from their folder): it
+  // always shows Update.
+  const fromRegistry =
+    installed && !own && !pkg.loadedInPlace && !pkg.copiedFromFolder;
 
   const source = pkg.isBuiltIn
     ? "built-in"
@@ -266,7 +285,15 @@ export const PackageDetail = ({
           disabled: !!isUpdating,
           onClick: () => onUpdate(pkg),
         }
-      : null,
+      : fromRegistry
+        ? {
+            label: "Up to date",
+            icon: "arrow-up",
+            disabled: true,
+            tooltip: "No newer version in the registry",
+            onClick: () => {},
+          }
+        : null,
     pkg.isDraft
       ? {
           label: "Resume",
@@ -349,6 +376,7 @@ export const PackageDetail = ({
             title={main.label}
             size="sm"
             disabled={main.disabled}
+            tooltip={main.tooltip}
             onClick={main.onClick}
           />
         ) : null}
@@ -366,27 +394,36 @@ export const PackageDetail = ({
         sources={sources}
       />
 
-      {failedChecks(pkg) ? (
+      {/* Every installed package has Checks (49): passed, or what to fix. */}
+      {installed ? (
         <DetailSection
-          title={
-            <span className={statusTokens.warning.text}>
-              Didn&apos;t pass its checks
-            </span>
-          }
-          label="Didn't pass its checks"
+          title="Checks"
           testId="package-checks"
-          help="It still works, but these need fixing:"
+          help={
+            failedChecks(pkg) ? (
+              <span className={statusTokens.warning.text}>
+                Didn&apos;t pass its checks. It still works, but these need
+                fixing:
+              </span>
+            ) : null
+          }
         >
-          <ul className="flex flex-col gap-0.5">
-            {problems.map((p, i) => (
-              <li key={i} className="text-sm whitespace-pre-wrap">
-                {p}
-              </li>
-            ))}
-          </ul>
-          <div>
-            <Button2 title="Fix with AI" size="sm" onClick={fixWithAi} />
-          </div>
+          {failedChecks(pkg) ? (
+            <>
+              <ul className="flex flex-col gap-0.5">
+                {problems.map((p, i) => (
+                  <li key={i} className="text-sm whitespace-pre-wrap">
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <div>
+                <Button2 title="Fix with AI" size="sm" onClick={fixWithAi} />
+              </div>
+            </>
+          ) : (
+            <span className="text-sm">Passed its checks.</span>
+          )}
         </DetailSection>
       ) : null}
 
@@ -519,9 +556,10 @@ export const PackageDetail = ({
 };
 
 /**
- * WidgetDetail — one widget: "Widget · from <package>" and its name, with
- * Change with AI and Edit the code yourself as icon buttons; then its live
- * Preview, Used on (each dashboard with Open) and the Settings it takes.
+ * WidgetDetail — one widget: "Widget · from <package>" (the package a link
+ * that opens it, DASH-345, 47) and its name, with Change with AI and Edit
+ * the code yourself as icon buttons; then its live Preview, Used on (each
+ * dashboard with Open) and the Settings it takes.
  */
 export const WidgetDetail = ({
   pkg,
@@ -529,6 +567,7 @@ export const WidgetDetail = ({
   workspaces = [],
   appProviders = {},
   onOpenWorkspace,
+  onOpenPackage = null,
 }) => {
   const { muted } = useConfigTokens();
   const usage = (pkg.widgetUsage || {})[widget.name] || [];
@@ -543,8 +582,26 @@ export const WidgetDetail = ({
     <div className="flex flex-col" data-testid="widget-page">
       <DetailHeader
         icon={<WidgetIcon widget={widget} large />}
-        kicker={`Widget · from ${packageName(pkg)}`}
-        name={widgetTitle(widget)}
+        kicker={
+          onOpenPackage ? (
+            <span
+              className={`flex flex-row items-center gap-1 text-xs font-semibold ${muted}`}
+            >
+              Widget · from{" "}
+              <button
+                type="button"
+                onClick={() => onOpenPackage(pkg)}
+                aria-label={`Open the ${packageName(pkg)} package`}
+                className="underline hover:underline"
+              >
+                {packageName(pkg)}
+              </button>
+            </span>
+          ) : (
+            `Widget · from ${packageName(pkg)}`
+          )
+        }
+        name={shownTitle(widget)}
       >
         {changeable ? (
           <HeaderActions
@@ -569,7 +626,7 @@ export const WidgetDetail = ({
         <p className={`text-sm pb-4 ${muted}`}>{widget.description}</p>
       ) : null}
 
-      <DetailSection title="Preview" testId="widget-preview-section">
+      <DetailSection title="Preview" testId="widget-preview-section" heading>
         <WidgetPreview
           // A fresh preview per widget: a running one never carries over
           // (and a server widget's Start preview is never skipped).
@@ -588,7 +645,7 @@ export const WidgetDetail = ({
         />
       </DetailSection>
 
-      <DetailSection title="Used on" testId="widget-used-on">
+      <DetailSection title="Used on" testId="widget-used-on" heading>
         {usage.length ? (
           <div className="flex flex-col">
             {usage.map((u, i) => {
@@ -599,15 +656,23 @@ export const WidgetDetail = ({
                   first={!i}
                   name={u.workspaceName}
                   note={u.count > 1 ? `${plural(u.count, "time")}` : null}
+                  // Always there (the screen map); off when this
+                  // dashboard can't be opened from here.
                   action={
-                    ws && onOpenWorkspace ? (
-                      <Button3
-                        title="Open"
-                        size="sm"
-                        ariaLabel={`Open ${u.workspaceName}`}
-                        onClick={() => onOpenWorkspace(ws)}
-                      />
-                    ) : null
+                    <Button3
+                      title="Open"
+                      size="sm"
+                      ariaLabel={`Open ${u.workspaceName}`}
+                      disabled={!ws || !onOpenWorkspace}
+                      tooltip={
+                        ws && onOpenWorkspace
+                          ? undefined
+                          : "This dashboard can't be opened from here"
+                      }
+                      onClick={() =>
+                        ws && onOpenWorkspace && onOpenWorkspace(ws)
+                      }
+                    />
                   }
                 />
               );
@@ -621,6 +686,7 @@ export const WidgetDetail = ({
       <DetailSection
         title="Settings it takes"
         testId="widget-settings"
+        heading
         help="Set per dashboard, in that dashboard's settings."
       >
         <span className="text-sm">

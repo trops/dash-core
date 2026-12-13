@@ -32,6 +32,12 @@ const SOURCE = fs.readFileSync(
   path.join(__dirname, "WidgetSidebar.js"),
   "utf8",
 );
+// The sidebar's filters live in the shared widgetFilters.js (DASH-345):
+// their providers iterations are checked there.
+const FILTER_SOURCE = fs.readFileSync(
+  path.join(__dirname, "widgetFilters.js"),
+  "utf8",
+);
 
 // widgetTitle is pure; stub the module's heavier imports so it loads.
 jest.mock("react-dnd", () => ({ useDrag: () => [{}, null] }), {
@@ -141,7 +147,7 @@ describe("WidgetSidebar — provider iteration safety", () => {
     // The negative cases are also matched and asserted to be zero.
     const directIter =
       /(?:widget\??\.providers|\(\s*widget\??\.providers\s*\|\|\s*\[\]\s*\))\s*\.\s*(?:forEach|map|some|filter|reduce)\s*\(/g;
-    const matches = SOURCE.match(directIter) || [];
+    const matches = (SOURCE + FILTER_SOURCE).match(directIter) || [];
     expect(matches).toEqual([]);
   });
 
@@ -150,10 +156,11 @@ describe("WidgetSidebar — provider iteration safety", () => {
     //   getUserConfigurableProviders(widget.providers).<iter>(...)
     //   getUserConfigurableProviders(widget?.providers).<iter>(...)
     // We expect at LEAST 3 such call sites (DraggableWidgetItem
-    // chip render, uniqueProviders useMemo, filteredGrouped predicate).
+    // chip render here; the Providers choices and the filter predicate in
+    // the shared widgetFilters.js, DASH-345).
     const helperIter =
       /getUserConfigurableProviders\s*\(\s*widget\??\.providers\s*\)/g;
-    const matches = SOURCE.match(helperIter) || [];
+    const matches = (SOURCE + FILTER_SOURCE).match(helperIter) || [];
     expect(matches.length).toBeGreaterThanOrEqual(3);
   });
 });

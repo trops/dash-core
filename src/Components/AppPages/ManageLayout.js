@@ -7,6 +7,7 @@ import {
   FontAwesomeIcon,
   MenuItem2,
   StatusBadge,
+  SubHeading3,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -226,6 +227,8 @@ export const PageHeading = ({ heading, action = null }) => {
  * @param {node}     detail         what's open, or null
  * @param {string}   backLabel      "← <backLabel>" over the open detail
  * @param {() => *}  onBack
+ * @param {boolean}  hideBack       the open detail has its own back (one
+ *                                  back at a time, DASH-345)
  * @param {boolean}  detailFlush    the detail scrolls itself (forms with
  *                                  their own footers)
  * @param {string}   detailLabel    the open detail's accessible name
@@ -238,6 +241,7 @@ export const BoardPage = ({
   detail = null,
   backLabel = null,
   onBack = null,
+  hideBack = false,
   detailFlush = false,
   detailLabel,
   detailTestId,
@@ -251,13 +255,15 @@ export const BoardPage = ({
     >
       {detail ? (
         <>
-          <div className="flex-shrink-0 flex flex-row items-center px-4 pt-3">
-            <Button3
-              title={`\u2190 ${backLabel || heading}`}
-              size="sm"
-              onClick={onBack}
-            />
-          </div>
+          {hideBack ? null : (
+            <div className="flex-shrink-0 flex flex-row items-center px-4 pt-3">
+              <Button3
+                title={`\u2190 ${backLabel || heading}`}
+                size="sm"
+                onClick={onBack}
+              />
+            </div>
+          )}
           <section
             aria-label={detailLabel}
             data-testid={detailTestId}
@@ -339,7 +345,8 @@ export const BoardSubheading = ({ children, action = null }) => (
  * DetailSection — one flat section of a `columns` detail (DASH-297): a thin
  * line above it, its heading (with an optional action on the right), an
  * optional muted line, then its content. No box around it, so nothing in
- * it is a card in a card.
+ * it is a card in a card. `heading` draws the title as dash-react's
+ * SubHeading3 (the screen map's detail sections, DASH-345).
  */
 export const DetailSection = ({
   title,
@@ -347,6 +354,7 @@ export const DetailSection = ({
   action = null,
   testId,
   label,
+  heading = false,
   children,
 }) => {
   const { muted, hairline } = useConfigTokens();
@@ -358,7 +366,11 @@ export const DetailSection = ({
     >
       <div className="flex flex-col gap-0.5">
         <div className="flex flex-row items-center justify-between gap-3 min-w-0">
-          <h3 className="text-sm font-semibold">{title}</h3>
+          {heading ? (
+            <SubHeading3 title={title} padding={false} />
+          ) : (
+            <h3 className="text-sm font-semibold">{title}</h3>
+          )}
           {action}
         </div>
         {help ? <span className={`text-xs ${muted}`}>{help}</span> : null}
