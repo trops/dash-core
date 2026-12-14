@@ -379,6 +379,23 @@ function handOnPrompt({
   return lines.join("\n");
 }
 
+/**
+ * What a bot on a team with the standard handoff is told up front: the
+ * format its checks hold it to. Without it bots learned the handoff only
+ * from a failed check, spending a try or two on every job.
+ */
+const HANDOFF_BLOCK = [
+  "Hand-off: end every answer with one ```json block, a JSON object Dash reads and passes on.",
+  '- "summary": one line saying what you did.',
+  `- "status": one of ${STATUSES.join(", ")}.`,
+  '  - "ok": the work is done; it goes to the next step.',
+  '  - "none": there was nothing to do (say why in "summary"); the job ends.',
+  '  - "ask": you need a person; put what they must answer in "question".',
+  '  - "split": the work became other items; list them in "items".',
+  '  - "failed": you couldn\'t do the work; say why in "reason".',
+  "- Add anything else the next step needs as more keys.",
+].join("\n");
+
 module.exports = {
   BOT_FAILED,
   QUESTION_CUT_MARK,
@@ -391,4 +408,5 @@ module.exports = {
   handoffProblems,
   handoffCheck,
   handOnPrompt,
+  HANDOFF_BLOCK,
 };

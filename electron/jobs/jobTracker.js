@@ -794,9 +794,9 @@ function createJobTracker({
       if (next === "failed" && summary) commit(job);
       return step;
     }
-    // Passed is final: a mark that lands after it (the reviewer's run ends
-    // a moment after its verdict passed the work) never reopens the step.
+    // Done is final; failed/stopped never go back to checking (a late retry).
     if (step.status === "done") return step;
+    if (FINAL.has(step.status) && ACTIVE.has(next)) return step;
     // Nor does a reviewer's run ending after its verdict sent the work to
     // you (its "ask", or a "you" step after it: DASH-206): it still waits.
     if (state === "review" && step.status === "needs-you") return step;
