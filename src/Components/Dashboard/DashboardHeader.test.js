@@ -47,75 +47,40 @@ describe("DashboardHeader — viewing, on the mockup layout (DASH-290)", () => {
     expect(onPopout).toHaveBeenCalled();
   });
 
-  it("the team diagram and jobs views say which, and the name goes back", () => {
+  it("the Jobs view says which, and the name goes back", () => {
     const onStageModeChange = jest.fn();
-    const { rerender } = renderHeader({
-      stageMode: "bots",
+    renderHeader({
+      stageMode: "goals",
       onStageModeChange,
       onPopout: jest.fn(),
       onClickEdit: jest.fn(),
       onOpenSettings: jest.fn(),
     });
-    expect(screen.getByText("Team")).toBeInTheDocument();
+    expect(screen.getByText("Jobs")).toBeInTheDocument();
     // Dashboard-only actions are hidden there.
     expect(screen.queryByLabelText("Pop out")).toBeNull();
     expect(screen.queryByText("Edit layout")).toBeNull();
     expect(screen.queryByLabelText("Dashboard settings")).toBeNull();
     fireEvent.click(screen.getByLabelText("Back to Kitchen sink"));
     expect(onStageModeChange).toHaveBeenCalledWith("dashboard");
-    rerender(
-      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
-        <DashboardHeader
-          workspace={workspace}
-          preview
-          stageMode="goals"
-          onStageModeChange={onStageModeChange}
-        />
-      </ThemeContext.Provider>,
-    );
-    expect(screen.getByText("Jobs")).toBeInTheDocument();
   });
 
-  it("with no team strip: quiet Team and Jobs actions, Jobs with what's going on", () => {
-    const onOpenJobs = jest.fn();
-    const onOpenTeam = jest.fn();
-    const { rerender } = renderHeader({ onOpenJobs, onOpenTeam });
-    // Always offered, even with nothing going on.
-    expect(screen.getByTestId("header-jobs")).toHaveTextContent("Jobs");
-    fireEvent.click(screen.getByTestId("header-team"));
-    expect(onOpenTeam).toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("header-jobs"));
-    expect(onOpenJobs).toHaveBeenCalled();
-    rerender(
-      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
-        <DashboardHeader
-          workspace={workspace}
-          preview
-          onOpenJobs={onOpenJobs}
-          goalsAttention={0}
-          goalsWorking={2}
-        />
-      </ThemeContext.Provider>,
-    );
-    expect(screen.getByTestId("header-jobs")).toHaveTextContent("2 running");
-    rerender(
-      <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
-        <DashboardHeader
-          workspace={workspace}
-          preview
-          onOpenJobs={onOpenJobs}
-          goalsAttention={1}
-          goalsWorking={2}
-        />
-      </ThemeContext.Provider>,
-    );
-    expect(screen.getByTestId("header-jobs")).toHaveTextContent("1 needs you");
-  });
-
-  it("no Team or Jobs actions when the strip has them", () => {
-    renderHeader({ goalsWorking: 3 });
+  // DASH-329: Workflow and Jobs are on the team bar on every dashboard;
+  // the header keeps Edit layout, ⚙ and Pop out only.
+  it("has no Team or Jobs actions: the team bar has Workflow and Jobs", () => {
+    renderHeader({
+      onPopout: jest.fn(),
+      onClickEdit: jest.fn(),
+      onOpenSettings: jest.fn(),
+      onOpenTeam: jest.fn(),
+      onOpenJobs: jest.fn(),
+      goalsWorking: 3,
+    });
     expect(screen.queryByTestId("header-jobs")).toBeNull();
     expect(screen.queryByTestId("header-team")).toBeNull();
+    expect(screen.getByLabelText("Pop out")).toBeInTheDocument();
+    expect(screen.getByText("Edit layout")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dashboard settings")).toBeInTheDocument();
   });
 
   it("edit mode has no cog or view breadcrumb", () => {

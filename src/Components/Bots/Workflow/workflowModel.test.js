@@ -12,6 +12,7 @@ import {
   lineBots,
   lineSteps,
   loopText,
+  outsideBots,
   moveBot,
   ownerAt,
   parseCron,
@@ -375,5 +376,58 @@ describe("the trigger row when only the schedule starts it", () => {
 
   it("a workflow setting with no first bot doesn't empty the line", () => {
     expect(storedFirst({ workflow: { byHand: false } })).toBeUndefined();
+  });
+});
+
+// DASH-318: the line came up short three ways.
+describe("the line's whole chain (DASH-318)", () => {
+  const names = (l) => l.map((b) => b.id);
+  it("starts at the root with the longest chain, not the first root", () => {
+    const bots = [
+      bot("probe"),
+      bot("note", { subscriptions: [after("probe")] }),
+      bot("triage"),
+      bot("plan", { subscriptions: [after("triage")] }),
+      bot("code", { subscriptions: [after("plan")] }),
+    ];
+    expect(names(lineBots(bots))).toEqual(["triage", "plan", "code"]);
+    expect(names(outsideBots(bots, lineBots(bots)))).toEqual(["probe", "note"]);
+  });
+  it("takes the longest branch at a fork", () => {
+    const bots = [
+      bot("triage"),
+      bot("notify", { subscriptions: [after("triage")] }),
+      bot("plan", { subscriptions: [after("triage")] }),
+      bot("code", { subscriptions: [after("plan")] }),
+    ];
+    expect(names(lineBots(bots))).toEqual(["triage", "plan", "code"]);
+  });
+  it("matches a link by its ref when the bot's id changed", () => {
+    const stale = {
+      ...after("triage"),
+      eventType: "bot:local/triage[old_triage_id].completed",
+    };
+    const bots = [bot("triage"), bot("plan", { subscriptions: [stale] })];
+    expect(names(lineBots(bots))).toEqual(["triage", "plan"]);
+    // A change to the line writes the link again with the bot's id.
+    const saves = rewire(
+      bots,
+      lineBots(bots),
+      lineBots(bots).concat(bot("code")),
+    );
+    const plan = saves.find((x) => x.id === "plan");
+    expect(plan.subscriptions.map((x) => x.eventType)).toEqual([ev("triage")]);
+  });
+  it("a ref two bots share matches neither", () => {
+    const stale = {
+      ...after("triage"),
+      eventType: "bot:local/twin[gone].completed",
+    };
+    const bots = [
+      bot("a", { ref: "local/twin" }),
+      bot("b", { ref: "local/twin" }),
+      bot("plan", { subscriptions: [stale] }),
+    ];
+    expect(names(lineBots(bots))).toEqual(["a"]);
   });
 });

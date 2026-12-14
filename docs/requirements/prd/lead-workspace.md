@@ -1,6 +1,6 @@
 # PRD: Lead Workspace — Talk to Each Team Through Its Lead
 
-**Status:** In Progress (release 7: the Planner rail, DASH-291)
+**Status:** In Progress (release 7: the team lead's panel, DASH-291; 7b: the lead in the right sidebar, 2026-12-11)
 **Last Updated:** 2026-12-07
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; dash-electron hosts the notifications panel and picks up each release)
@@ -495,7 +495,9 @@ The conversation card touched the Recents column and the Outputs column. The Nee
 - **Leads never say a build started.** The Dash Lead's and a dashboard lead's instructions say so, with history entries so existing leads upgrade.
 - **A typed yes:** `isPlainYes` also takes "build them", "build it all" and "make them all".
 
-## Release 7 — The Planner rail (DASH-291, epic DASH-286)
+## Release 7 — The team lead's panel (DASH-291, epic DASH-286)
+
+"Planner rail" stays only as the code's name (`PlannerRail`).
 
 **Mockup:** dash-react `Screens/Main and Planner` (MainPlanner.stories.js) and John's Main mockup (rail closed / open / job open).
 
@@ -509,6 +511,18 @@ The Lead window and the right-hand notifications dock become **one rail beside t
 - **Job sheet** — a job opened anywhere in the rail (Running, History, Inbox, a job number, the Lead's "See the job", a checks card's "Open in Jobs") shows over the dashboard beside the rail, no backdrop (the rail stays usable): `JobDetail` from the Jobs page, with "Pop out" to open it there.
 - **Header:** Pause all / Resume all (every bot), Full view, close. **Composer** with suggestions under Inbox, Running and History: what's sent goes to the Lead (its open conversation, or a new one).
 - In the rail the Lead's messages drop the avatar column, and a build says its log is in "the Outputs list".
+
+## Release 7b — The lead in the right sidebar (screen map, approved 2026-12-11)
+
+_(Not built yet: DASH-330 builds the right sidebar. Until then the bottom-right launcher (the lead chip) stays, John 2026-12-14; DASH-329 leaves it as it is.)_
+
+- [ ] AC1: A thin **right sidebar** shows on every screen. It holds the team lead's icon: the shown dashboard's lead, or the Dash Lead where no dashboard shows. Its tooltip is the lead's name. A badge with a count shows while something needs you (`needsYou()`).
+- [ ] AC2: The icon opens and closes the **lead's panel** beside the screen. The floating launcher at the bottom right is gone (it covered widgets). Replaces the Launcher line above.
+- [ ] AC3: The panel's title is the lead's avatar and name ("Code Factory Lead"). The user never sees "Planner rail" or "Planner and activity". "Planner" shows only where the Planner is the bot asking ("Planner · Dash team", the 2026-10-28 Decisions, 8).
+- [ ] AC4: The panel's header has Full view and close. **Pause all / Resume all** leaves it (call 4). Replaces the Header line above.
+- [ ] AC5: The tabs are Lead, Inbox, Running and History in every state. An empty tab shows an empty state ("Nothing running", "No jobs yet"); it never goes away (John, 2026-12-11). A job picked in Running or History opens on the Jobs screen instead of the job sheet (call 2 A).
+
+**New dashboard (C11, John 2026-12-14):** the app nav's New dashboard keeps Create's ways (Describe it, a registry dashboard, a copy). The new dashboard's lead arrives the first time it opens; making it arrive when "Create team leads automatically" is off is DASH-341.
 
 ### Decisions
 1. **Who the Lead talks to:** the newest door's request (Create, New dashboard, ⌘N, Build with AI, Change with AI, a page's New, Add bot's "Let Planner walk me through it", a notification's conversation); otherwise the shown dashboard's lead (the Dash Lead on a page). Switching dashboards follows the new dashboard's lead **unless a conversation is open** — then it stays (it's in Recents either way).

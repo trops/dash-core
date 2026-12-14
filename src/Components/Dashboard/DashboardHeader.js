@@ -4,7 +4,6 @@ import {
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
-  StatusBadge,
   SubHeading,
   Tag,
 } from "@trops/dash-react";
@@ -17,14 +16,13 @@ import deepEqual from "deep-equal";
  * Screens/Main story).
  *
  * Viewing: the title, a settings cog (Dashboard settings, DASH-289) and
- * "Edit layout"; Pop out beside it. The team strip under it carries the
- * team (TeamStrip). The stage's other views — the team (Bots view) and its
- * jobs — open from the strip's ⋯, or from quiet "Team" and "Jobs" actions
- * here when there's no strip (a dashboard with no bots). While one shows,
- * the title is a breadcrumb ("← Code Factory › Team") whose name goes back.
+ * "Edit layout"; Pop out beside it. The team bar under it (TeamStrip) has
+ * the dashboard's other two actions, Workflow and Jobs, on every
+ * dashboard (DASH-329). While Jobs shows, the title is a breadcrumb
+ * ("← Code Factory › Jobs") whose name goes back.
  * Editing: what's being edited, + Row / + Column, Cancel and Save.
  */
-const VIEW_NAMES = { bots: "Team", goals: "Jobs" };
+const VIEW_NAMES = { bots: "Workflow", goals: "Jobs" };
 
 export const DashboardHeader = ({
   workspace,
@@ -47,13 +45,6 @@ export const DashboardHeader = ({
   // "dashboard".
   stageMode = "dashboard",
   onStageModeChange = null,
-  // No team strip (a dashboard with no bots): quiet "Team" and "Jobs"
-  // actions open those views; Jobs shows what waits for you (amber) or is
-  // being worked on.
-  onOpenTeam = null,
-  onOpenJobs = null,
-  goalsAttention = 0,
-  goalsWorking = 0,
 }) => {
   const [workspaceSelected, setWorkspaceSelected] = useState(workspace);
   const { currentTheme } = useContext(ThemeContext);
@@ -71,7 +62,6 @@ export const DashboardHeader = ({
   }, [workspace, workspaceSelected]);
 
   const onDashboard = stageMode === "dashboard";
-  const jobsCount = goalsAttention > 0 ? goalsAttention : goalsWorking;
 
   return (
     <div
@@ -126,33 +116,6 @@ export const DashboardHeader = ({
             ) : null}
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
-            {onDashboard && onOpenTeam !== null ? (
-              <Button3 onClick={onOpenTeam} testId="header-team">
-                <span className="inline-flex items-center gap-1.5">
-                  <FontAwesomeIcon icon="users" className="h-3 w-3" />
-                  Team
-                </span>
-              </Button3>
-            ) : null}
-            {onDashboard && onOpenJobs !== null ? (
-              <Button3 onClick={onOpenJobs} testId="header-jobs">
-                <span className="inline-flex items-center gap-1.5">
-                  <FontAwesomeIcon icon="list-check" className="h-3 w-3" />
-                  Jobs
-                  {jobsCount > 0 ? (
-                    <StatusBadge
-                      dot={false}
-                      size="sm"
-                      state={goalsAttention > 0 ? "warning" : "info"}
-                    >
-                      {goalsAttention > 0
-                        ? `${goalsAttention} need${goalsAttention === 1 ? "s" : ""} you`
-                        : `${goalsWorking} running`}
-                    </StatusBadge>
-                  ) : null}
-                </span>
-              </Button3>
-            ) : null}
             {onDashboard && onPopout !== null ? (
               <ButtonIcon3
                 icon="arrow-up-right-from-square"

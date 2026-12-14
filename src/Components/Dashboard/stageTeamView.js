@@ -1,22 +1,18 @@
 /**
- * stageTeamView.js — where a dashboard's team shows (DASH-290), pure:
- *   - the team strip, on a dashboard with any bot (a lead alone gets a
- *     small one), while it's viewed (not while its layout is edited);
- *   - otherwise, while viewed, quiet Team / Jobs actions in the header.
+ * stageTeamView.js — where a dashboard's team shows (DASH-290), pure: the
+ * team bar, on every dashboard while it's viewed (not while its layout is
+ * edited), a lead-only team or none included (DASH-329: its Workflow and
+ * Jobs are the dashboard's way to them).
  *
- * @param {{ popout: boolean, previewMode: boolean, workspace: object|null,
- *   team: { bots?: object[] }|null }} p
- * @returns {{ strip: boolean, headerActions: boolean }}
+ * @param {{ popout: boolean, previewMode: boolean, workspace: object|null }} p
+ * @returns {{ strip: boolean }}
  */
 export function teamPlacement({
   popout = false,
   previewMode = false,
   workspace = null,
-  team = null,
 } = {}) {
-  const viewing = !!(popout || previewMode) && !!workspace;
-  const hasBots = !!(team && Array.isArray(team.bots) && team.bots.length);
-  return { strip: viewing && hasBots, headerActions: viewing && !hasBots };
+  return { strip: !!(popout || previewMode) && !!workspace };
 }
 
 export default teamPlacement;

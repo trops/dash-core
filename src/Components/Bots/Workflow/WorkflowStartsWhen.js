@@ -15,6 +15,7 @@ import {
   botSubscription,
 } from "../../Settings/details/eventCatalog";
 import { botRefOf } from "../teamDiagram";
+import { diagramWidgets } from "../widgetDiagram";
 import {
   DAY_LETTERS,
   DAY_NAMES,
@@ -286,14 +287,66 @@ export function StartsWhen({
 }
 
 /**
- * "When it ends" (the board's card for the end row): how you're told, and
- * where the result shows — the team's Bot activity widget, added here in
- * one click when the dashboard doesn't have it ("Show team activity" from
- * the old team view) — and the dashboard brief's done checks with "Change
- * in the brief" (DASH-316). Clean up, Slack and "only if it failed" aren't
- * here: the engine has none of them yet (DASH-307 can't-do list).
+ * The dashboard's widgets that can show a bot's result: each listener
+ * (event handler) a widget takes, as `{ value: "<itemId>|<handler>",
+ * label, itemId, handlerName, widget }`.
  */
-export function WhenItEnds({ workspace, onAddActivity, onOpenBrief = null }) {
+export function resultWidgets(workspace) {
+  const out = [];
+  for (const w of diagramWidgets(workspace, (c) =>
+    ComponentManager.config(c),
+  )) {
+    for (const h of w.handlers) {
+      out.push({
+        value: `${w.itemId}|${h}`,
+        label: w.handlers.length > 1 ? `${w.label} › ${h}` : w.label,
+        itemId: w.itemId,
+        handlerName: h,
+        widget: w,
+      });
+    }
+  }
+  return out;
+}
+
+/** The widget/handler `bot`'s result (its "completed") goes to, or null. */
+export function resultChoiceOf(workspace, bot) {
+  if (!bot) return null;
+  return (
+    resultWidgets(workspace).find((o) =>
+      o.widget.listens.some(
+        (l) =>
+          l.botId === String(bot.id) &&
+          l.event === "completed" &&
+          l.handlerName === o.handlerName,
+      ),
+    ) || null
+  );
+}
+
+/** The name of the widget `bot`'s result shows in, or null. */
+export function resultWidgetOf(workspace, bot) {
+  const o = resultChoiceOf(workspace, bot);
+  return o ? o.widget.label : null;
+}
+
+/**
+ * "When it ends" (the board's card for the end row): how you're told, and
+ * where the result shows — **Show the result in** lists this dashboard's
+ * widgets that take a bot's result; picking one wires the last bot's
+ * result to it, the same listener Dashboard settings › Wiring writes (C8:
+ * it replaces the old diagram's drag). The team's Bot activity widget is
+ * added in one click when the dashboard doesn't have it. Then the
+ * dashboard brief's done checks with "Change in the brief" (DASH-316).
+ * Clean up, Slack and "only if it failed" aren't here: the engine has none
+ * of them yet (DASH-307 can't-do list).
+ */
+export function WhenItEnds({
+  workspace,
+  lastBot = null,
+  onAddActivity,
+  onOpenBrief = null,
+}) {
   const has = useMemo(() => {
     const pages = (workspace && workspace.pages) || [];
     const layouts = [
@@ -306,6 +359,29 @@ export function WhenItEnds({ workspace, onAddActivity, onOpenBrief = null }) {
   }, [workspace]);
   const [note, setNote] = useState(null);
   const doneChecks = checksOn(workspace && workspace.brief);
+  const choices = useMemo(() => resultWidgets(workspace), [workspace]);
+  const current = useMemo(
+    () => resultChoiceOf(workspace, lastBot),
+    [workspace, lastBot],
+  );
+  // The same wire as Dashboard settings › Wiring (DashboardStage writes it).
+  const showIn = (value) => {
+    const o = choices.find((x) => x.value === value);
+    if (!o || !lastBot || !workspace) return;
+    window.dispatchEvent(
+      new CustomEvent("dash:wire-bot-to-widget", {
+        detail: {
+          workspaceId: workspace.id,
+          itemId: o.itemId,
+          botId: lastBot.id,
+          ref: botRefOf(lastBot),
+          event: "completed",
+          handlerName: o.handlerName,
+          botName: lastBot.name || "",
+        },
+      }),
+    );
+  };
   const add = async () => {
     const r = await onAddActivity();
     if (r) setNote(r.error || "Added to this dashboard.");
@@ -354,8 +430,17 @@ export function WhenItEnds({ workspace, onAddActivity, onOpenBrief = null }) {
         <SelectInput
           size="sm"
           ariaLabel="Show the result in"
-          value="activity"
-          options={[{ value: "activity", label: "Bot activity widget" }]}
+          value={current ? current.value : ""}
+          placeholder={
+            !lastBot
+              ? "Add a step first"
+              : choices.length
+                ? "Pick a widget"
+                : "No widget here takes a bot's result"
+          }
+          onChange={showIn}
+          disabled={!lastBot || !choices.length}
+          options={choices.map((o) => ({ value: o.value, label: o.label }))}
         />
         {has || note ? (
           <Caption>{note || "It's on this dashboard."}</Caption>

@@ -68,12 +68,14 @@ jest.mock("@trops/dash-react", () => {
     badge,
     attention,
     className,
+    icon,
   }) => (
     <button
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={className}
     >
+      {icon}
       {children}
       {badge ? <span data-testid="nav-badge">{badge}</span> : null}
       {attention ? <span data-testid="nav-attention" /> : null}
@@ -320,6 +322,8 @@ describe("DashSidebar — dashboards", () => {
     expect(onNewDashboard).toHaveBeenCalled();
     const settings = screen.getByText("Settings").closest("button");
     expect(within(settings).getByTestId("nav-attention")).toBeInTheDocument();
+    // DASH-329: Settings always shows its gear, not only collapsed.
+    expect(settings.querySelector('[data-icon="cog"]')).not.toBeNull();
     fireEvent.click(settings);
     expect(onOpenSettings).toHaveBeenCalledWith("general");
   });

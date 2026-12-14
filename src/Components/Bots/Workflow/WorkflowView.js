@@ -28,18 +28,33 @@ import {
   lineSteps,
   lineWith,
   moveBot,
+  outsideBots,
   ownerAt,
   removeBot,
   restoreOf,
   storedFirst,
   triggerLine,
 } from "./workflowModel";
-import { StartsWhen, WhenItEnds, useOtherFlows } from "./WorkflowStartsWhen";
+import {
+  StartsWhen,
+  WhenItEnds,
+  resultWidgetOf,
+  useOtherFlows,
+} from "./WorkflowStartsWhen";
 import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
-import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
+import { useTeamRunControls } from "./useTeamRunControls";
+import {
+  BotStepPanel,
+  DetailHead,
+  EdgeRow,
+  Field,
+  Gap,
+  HowItRuns,
+  StepRow,
+} from "./WorkflowParts";
 
 /**
  * WorkflowView — a dashboard's Team view, drawn as the approved Workflow
@@ -52,18 +67,21 @@ import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
  * job is the first bot's schedule and triggers. Every change is saved on
  * the bots right away.
  *
- * - Header: ← the dashboard, "Workflows /", the workflow's name (its menu),
- *   On / Paused (pauses the team), then the team's kept actions: Setup &
- *   test and + Add bot. (Team budget, Export and Publish team are in
- *   Dashboard settings › Bots, DASH-322.)
+ * - Header (DASH-336): ← the dashboard, the workflow's name and state,
+ *   then Run now, Pause / Resume (the lead too), Stop, Test, Setup N/5 and
+ *   Jobs (WorkflowHeader, useTeamRunControls). One workflow per dashboard:
+ *   no switcher.
  * - The line: the trigger row, each step with a + before it (A bot does
- *   work / Check the work / Stop for my OK), the end row, then "Try it for
- *   real" (the team's self-test on its test item).
- * - A bot row opens that bot's settings window (⋯ there: Move up / down,
- *   Remove step and the team's bot actions); a check or stop row opens the
- *   bot's checks editor on that step.
- * - Right: "What starts a job" (the trigger row), "When it ends" (the end
- *   row), or "Which bot" for a bot step being added.
+ *   work / Check the work / Stop for my OK), a + after the last ("Add the
+ *   first step" when there's none), the end row, then "Try it for real"
+ *   (the team's self-test on its test item; until DASH-337).
+ * - A bot row shows its Step panel (summary, Move up / down, Remove step)
+ *   with Edit bot, its settings window over the workflow; a check or stop
+ *   row opens the bot's checks editor on that step.
+ * - Right: How it runs when nothing is picked (call 1 B: the standard
+ *   handoff and Budget…), "What starts a job" (the trigger row), "When it
+ *   ends" (the end row), the Step panel, or "Which bot" for a bot step
+ *   being added.
  *
  * @param {object} workspace   the dashboard
  * @param {object[]} workspaces every dashboard (the bot window, other workflows)
@@ -77,6 +95,9 @@ import { DetailHead, EdgeRow, Field, Gap, StepRow } from "./WorkflowParts";
  *   brief on the dashboard (DASH-316); without it there's no brief link
  * @param {({ first }) => void} [onSaveWorkflow]  keeps the workflow's first
  *   bot on the dashboard (DASH-321): a line of one bot has no hand-ons
+ * @param {() => void} [onOpenJobs]  this dashboard's Jobs
+ * @param {{ running, needYou }} [jobCounts]  the Jobs button's counts
+ * @param {number} [jobsRunning]  its jobs being worked on (Stop)
  */
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -97,6 +118,9 @@ export const WorkflowView = ({
   onOpenSettings = null,
   onSaveBrief = null,
   onSaveWorkflow = null,
+  onOpenJobs = null,
+  jobCounts = null,
+  jobsRunning = 0,
 }) => {
   const t = useDashTokens();
   const workspaceId = workspace ? workspace.id : null;
@@ -138,11 +162,10 @@ export const WorkflowView = ({
   }, []);
 
   const wfName = teamSettings.workflowName || dashboardName;
-  const paused =
-    members.length > 0 && members.every((b) => pausedIds.has(b.id));
 
   // ---- selection, windows, notes ----------------------------------------
-  const [sel, setSel] = useState("start"); // "start" | "end" | "new"
+  // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step)
+  const [sel, setSel] = useState(null);
   const [pending, setPending] = useState(null); // { at } a bot step being added
   const [removed, setRemoved] = useState(null); // { text, undo: saves }
   const [note, setNote] = useState(null); // { text, details? }
@@ -221,7 +244,7 @@ export const WorkflowView = ({
   const placeBot = async (bot, at) => {
     const saves = insertBot(bots, line, steps, at, bot);
     setPending(null);
-    setSel("start");
+    setSel(`bot:${bot.id}`);
     await saveLine(saves, lineWith(line, steps, at, bot));
   };
   const pickBot = async (botId) => {
@@ -245,6 +268,7 @@ export const WorkflowView = ({
     const undo = restoreOf(bots, r.saves);
     const was = line;
     setBotWin(null);
+    setSel(null);
     await saveLine(r.saves, r.line);
     setRemoved({
       line: was,
@@ -295,21 +319,8 @@ export const WorkflowView = ({
     }
   };
 
-  // ---- pause / resume -----------------------------------------------------
-  const togglePause = async () => {
-    const b = botsApi();
-    if (!b) return;
-    const pause = !paused;
-    for (const bot of members) {
-      if (pausedIds.has(bot.id) === pause) continue;
-      if (pause && b.pauseBot) await b.pauseBot(bot.id);
-      if (!pause && b.resumeBot) await b.resumeBot(bot.id);
-    }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("dash:bots-pause-changed"));
-    }
-    refresh();
-  };
+  // ---- the run controls (useTeamRunControls.js) -------------------------
+  const controls = useTeamRunControls({ workspace, team, jobsRunning });
 
   // ---- the team's kept actions (useTeamActions.js) ----------------------
   const actions = useTeamActions({ workspace, refresh, setNote });
@@ -338,6 +349,12 @@ export const WorkflowView = ({
   const endText = cleansUp
     ? "Clean up the workspace · tell me how it went"
     : "Tell me how it went";
+  // Where the last bot's result shows (When it ends › Show the result in).
+  const shownIn = useMemo(
+    () => resultWidgetOf(workspace, lastBot),
+    [workspace, lastBot],
+  );
+  const resultText = shownIn ? ` · show the result in the ${shownIn}` : "";
 
   // ---- try it for real ------------------------------------------------------
   const testItem = teamSettings.testItem || null;
@@ -361,7 +378,8 @@ export const WorkflowView = ({
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
     ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
-  const outside = bots.filter((b) => !line.some((l) => l.id === b.id));
+  // Team bots off the line: offered for a new bot step (TEAM-018 AC9).
+  const outside = outsideBots(bots, line);
   const pendingRow = (n) => (
     <>
       <Gap plus={false} />
@@ -378,13 +396,12 @@ export const WorkflowView = ({
     <WorkflowHeader
       dashboardName={dashboardName}
       wfName={wfName}
-      trigText={trigText}
-      paused={paused}
-      hasBots={members.length > 0}
-      onTogglePause={togglePause}
+      empty={!steps.length}
+      controls={controls}
+      jobCounts={jobCounts}
       onBack={onBack}
-      onPick={() => setSel("start")}
       onSetup={() => setSetupOpen(true)}
+      onOpenJobs={onOpenJobs}
     />
   );
 
@@ -412,6 +429,7 @@ export const WorkflowView = ({
   const whenItEnds = (
     <WhenItEnds
       workspace={workspace}
+      lastBot={lastBot}
       onAddActivity={() => showOnDashboard("activity")}
       onOpenBrief={onSaveBrief ? () => setBriefOpen(true) : null}
     />
@@ -447,12 +465,37 @@ export const WorkflowView = ({
           danger="text"
           onClick={() => {
             setPending(null);
-            setSel("start");
+            setSel(null);
           }}
         />
       </div>
     </>
   );
+
+  // ---- How it runs (call 1 B) and a bot step's panel (WorkflowParts) ----
+  const howItRuns = (
+    <HowItRuns
+      teamSettings={teamSettings}
+      workspace={workspace}
+      onChanged={loadSettings}
+    />
+  );
+  const selBotId =
+    typeof sel === "string" && sel.startsWith("bot:") ? sel.slice(4) : null;
+  const selBot = selBotId ? line.find((b) => b.id === selBotId) : null;
+  const selIdx = selBot ? line.findIndex((b) => b.id === selBot.id) : -1;
+  const botStep = selBot ? (
+    <BotStepPanel
+      bot={selBot}
+      n={stepNumber(selBot.id)}
+      canUp={selIdx > 0}
+      canDown={selIdx >= 0 && selIdx < line.length - 1}
+      onEdit={() => openBot(selBot.id, "settings")}
+      onUp={() => move(selBot.id, -1)}
+      onDown={() => move(selBot.id, 1)}
+      onRemove={() => removeStep(selBot.id)}
+    />
+  ) : null;
 
   // The bot window's ⋯ for a step's bot: its place in the line, then the
   // team's bot actions (kept from the team view).
@@ -593,9 +636,10 @@ export const WorkflowView = ({
               <StepRow
                 step={s}
                 n={i + 1 + (pending && pending.at <= i ? 1 : 0)}
+                selected={s.k === "bot" && sel === `bot:${s.botId}`}
                 onPick={() =>
                   s.k === "bot"
-                    ? openBot(s.botId, "settings")
+                    ? setSel(`bot:${s.botId}`)
                     : setChecksWin({ botId: s.botId, openAt: s.index })
                 }
               />
@@ -605,13 +649,15 @@ export const WorkflowView = ({
             ? pendingRow(steps.length + 1)
             : null}
           <Gap
-            label="Add a step at the end"
+            label={
+              steps.length ? "Add a step at the end" : "Add the first step"
+            }
             kinds={kindsAt(steps.length)}
             onAdd={(k) => addAt(steps.length, k)}
           />
           <EdgeRow
             icon="stop"
-            title={endText}
+            title={endText + resultText}
             testId="workflow-end"
             selected={sel === "end"}
             onPick={() => setSel("end")}
@@ -643,7 +689,7 @@ export const WorkflowView = ({
                   placeholder={
                     testItem
                       ? `${testItem.id}${testItem.title ? ` · ${testItem.title}` : ""}`
-                      : "Pick a test item in Setup & test"
+                      : "Pick a test item in Setup"
                   }
                   options={
                     testItem
@@ -682,7 +728,9 @@ export const WorkflowView = ({
                   ? whenItEnds
                   : sel === "new" && pending
                     ? whichBot
-                    : startsWhen}
+                    : sel === "start"
+                      ? startsWhen
+                      : botStep || howItRuns}
               </div>
             </Panel2>
           </div>

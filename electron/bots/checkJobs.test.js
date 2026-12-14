@@ -63,6 +63,8 @@ let onRetry;
 let clock;
 // A bot's teardown (DASH-221), when a test sets one.
 let teardown;
+// What each check retry answered, for the job step (stepAnswered).
+let answered;
 
 function bot(id, extra = {}) {
   bots[id] = { id, name: id, workspaceId: "ws1", ...extra };
@@ -113,6 +115,7 @@ beforeEach(() => {
   started = [];
   retryResults = [];
   onRetry = null;
+  answered = [];
   clock = 0;
   teardown = null;
   publisher = new BotEventPublisher({
@@ -139,6 +142,7 @@ beforeEach(() => {
     notify: (botId, info) => notices.push({ botId, ...info }),
     handoffFor: (b) => (b.handoffs ? { handoff: true, tables: [] } : null),
     beforeRelease: (b, info) => (teardown ? teardown(b, info) : null),
+    stepAnswered: (goalId, record) => answered.push({ goalId, record }),
   });
   // The runner starts the writer again (or the reviewer) for a job.
   runner = createFlowRunner({
@@ -606,6 +610,16 @@ describe("held work after review", () => {
     assert.equal(completedEvents().length, 0);
     const last = runs.bot_w[runs.bot_w.length - 1];
     assert.notEqual(last.checks && last.checks.state, "checking");
+  });
+
+  it("a retry's answer goes to the job's step, not the first try's", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    answers.push("Clean now");
+    userRun("bot_w", "A TODO here");
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(answered.length, 1);
+    assert.equal(answered[0].goalId, onlyJob().id);
+    assert.equal(answered[0].record.output, "Clean now");
   });
 
   it("a job that already went out isn't handed on again (after a restart)", async () => {

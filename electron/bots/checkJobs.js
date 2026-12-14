@@ -72,6 +72,9 @@ function createCheckJobs(deps) {
     // { ok } or { ok: false, error }, or null when it has none. Its work
     // goes on only once it's done; a failed one fails the work out.
     beforeRelease = null,
+    // A check's retry answered: (goalId, record) → the job's step shows
+    // that answer and its handoff, not the first try's.
+    stepAnswered = null,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
   } = deps;
@@ -263,6 +266,8 @@ function createCheckJobs(deps) {
       mark(botId, record, job.goal.id, own ? "checking" : "review");
       const { task } = job;
       if (own && done && task && task.stepId === WORK_STEP) {
+        // This try's answer is the step's now (its card, its handoff).
+        if (stepAnswered) stepAnswered(job.goal.id, record);
         // This try's answer replaces the last one, and so do its results.
         const entry = held.get(job.goal.id);
         if (entry) entry.results = (kept && kept.results) || [];

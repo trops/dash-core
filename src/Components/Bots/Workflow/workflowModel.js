@@ -20,7 +20,7 @@
  *
  * Pure: no React, no IPC.
  */
-import { addTrigger, parseBotEventType } from "../teamDiagram";
+import { addTrigger, botRefOf, parseBotEventType } from "../teamDiagram";
 import { actionOf } from "../triggerActionView";
 
 export const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -52,12 +52,30 @@ const LINE_ACTIONS = new Set(["handOn", "run"]);
 /**
  * A subscription that starts this bot when a team bot finishes or sends an
  * event. A failure isn't a hand-on (it's a way back), so it doesn't count.
+ * The bot is matched by its id or, when the id isn't a team bot's (a bot
+ * made again keeps its ref but gets a new id), by its ref (DASH-318).
+ * `refs`: ref → id of the bots that count.
  */
-function chainSource(sub, ids) {
+function chainSource(sub, ids, refs = null) {
   if (!sub || !LINE_ACTIONS.has(actionOf(sub))) return null;
   const p = parseBotEventType(sub.eventType);
-  if (!p || p.event === "failed" || !ids.has(p.botId)) return null;
-  return p.botId;
+  if (!p || p.event === "failed") return null;
+  if (ids.has(p.botId)) return p.botId;
+  const byRef = refs ? refs.get(p.ref) : null;
+  return byRef && ids.has(byRef) ? byRef : null;
+}
+
+/** ref → id for the bots given (a ref two bots share counts for neither). */
+function refMap(bots = []) {
+  const out = new Map();
+  const twice = new Set();
+  for (const b of list(bots).filter(Boolean)) {
+    const r = botRefOf(b);
+    if (out.has(r)) twice.add(r);
+    else out.set(r, b.id);
+  }
+  for (const r of twice) out.delete(r);
+  return out;
 }
 
 /**
@@ -67,10 +85,11 @@ function chainSource(sub, ids) {
 export function teamEdges(bots = []) {
   const all = list(bots).filter(Boolean);
   const ids = new Set(all.map((b) => b.id));
+  const refs = refMap(all);
   const out = [];
   for (const to of all) {
     for (const sub of list(to.subscriptions)) {
-      const from = chainSource(sub, ids);
+      const from = chainSource(sub, ids, refs);
       if (from && from !== to.id) out.push({ from, to: to.id });
     }
   }
@@ -89,11 +108,38 @@ export function storedFirst(workspace) {
 }
 
 /**
- * The bots in the workflow, in order: from the first bot that hands on and
- * is handed nothing, along the hand-ons (the first one each time). Nobody
- * twice. A team with no hand-ons is a line of one, or none: the bot kept
- * as the workflow's first (`first`, storedFirst) — the lead too — else,
- * when nothing was kept, its first bot that isn't the lead.
+ * The longest walk along the hand-ons from `startId`, nobody twice: at a
+ * fork it takes the branch that goes furthest (the first one on a tie).
+ */
+function longestFrom(startId, edges) {
+  const next = new Map();
+  for (const e of edges) {
+    if (!next.has(e.from)) next.set(e.from, []);
+    if (!next.get(e.from).includes(e.to)) next.get(e.from).push(e.to);
+  }
+  const walk = (id, seen) => {
+    seen.add(id);
+    let best = [];
+    for (const to of next.get(id) || []) {
+      if (seen.has(to)) continue;
+      const rest = walk(to, seen);
+      if (rest.length > best.length) best = rest;
+    }
+    seen.delete(id);
+    return [id, ...best];
+  };
+  return walk(startId, new Set());
+}
+
+/**
+ * The bots in the workflow, in order (DASH-318): the longest chain of
+ * hand-ons, from a bot that hands on and is handed nothing (in a loop,
+ * where the last bot hands back to the first: any bot but the lead that
+ * hands on), taking the furthest branch at a fork. Nobody twice. On a tie
+ * the team's order decides. Bots off the chain aren't in it
+ * (`outsideBots`). A team with no hand-ons is a line of one, or none: the
+ * bot kept as the workflow's first (`first`, storedFirst) — the lead too —
+ * else, when nothing was kept, its first bot that isn't the lead.
  */
 export function lineBots(bots = [], first = undefined) {
   const all = list(bots).filter(Boolean);
@@ -101,12 +147,11 @@ export function lineBots(bots = [], first = undefined) {
   const byId = new Map(all.map((b) => [b.id, b]));
   const into = new Set(edges.map((e) => e.to));
   const from = new Set(edges.map((e) => e.from));
-  // Where the line starts: the bot that hands on and is handed nothing; in
-  // a loop (the last bot hands back to the first), the first that hands on.
-  const start =
-    all.find((b) => from.has(b.id) && !into.has(b.id)) ||
-    all.find((b) => b.role !== "lead" && from.has(b.id));
-  if (!start) {
+  const roots = all.filter((b) => from.has(b.id) && !into.has(b.id));
+  const starts = roots.length
+    ? roots
+    : all.filter((b) => b.role !== "lead" && from.has(b.id));
+  if (!starts.length) {
     if (first !== undefined) {
       const kept = first ? byId.get(first) : null;
       if (kept || first === null) return kept ? [kept] : [];
@@ -114,16 +159,18 @@ export function lineBots(bots = [], first = undefined) {
     const solo = all.find((b) => b.role !== "lead");
     return solo ? [solo] : [];
   }
-  const out = [];
-  const seen = new Set();
-  let cur = start;
-  while (cur && !seen.has(cur.id)) {
-    out.push(cur);
-    seen.add(cur.id);
-    const next = edges.find((e) => e.from === cur.id && !seen.has(e.to));
-    cur = next ? byId.get(next.to) : null;
+  let best = [];
+  for (const s of starts) {
+    const ids = longestFrom(s.id, edges);
+    if (ids.length > best.length) best = ids;
   }
-  return out;
+  return best.map((id) => byId.get(id)).filter(Boolean);
+}
+
+/** The team's bots that aren't in the workflow's line. */
+export function outsideBots(bots = [], line = []) {
+  const ids = new Set(list(line).map((b) => b && b.id));
+  return list(bots).filter((b) => b && !ids.has(b.id));
 }
 
 /** What a check does when it fails: back (to its bot), ask, stop. */
@@ -332,20 +379,23 @@ export function rewire(bots = [], prev = [], next = [], checks = {}) {
   const byId = new Map(all.map((b) => [b.id, b]));
   const touched = new Set([...prev, ...next].map((b) => b.id));
   const lineIds = new Set(touched);
+  const refs = refMap(all);
   const out = new Map();
   const cur = (id) => out.get(id) || { ...byId.get(id) };
 
   // Every bot involved hands on only from the bot before it in `next`
-  // (a link it already has is kept as it is).
+  // (a link it already has is kept as it is; one found only by its ref,
+  // with an old id, is made again with the bot's id so it runs).
   const before = new Map(next.map((b, i) => [b.id, i ? next[i - 1].id : null]));
   for (const id of touched) {
     const want = before.get(id) || null;
     const b = cur(id);
     let has = false;
     b.subscriptions = list(b.subscriptions).filter((s) => {
-      const src = chainSource(s, lineIds);
+      const src = chainSource(s, lineIds, refs);
       if (!src) return true;
-      if (src === want && !has) {
+      const exact = (parseBotEventType(s.eventType) || {}).botId === src;
+      if (src === want && !has && exact) {
         has = true;
         return true;
       }
@@ -371,7 +421,7 @@ export function rewire(bots = [], prev = [], next = [], checks = {}) {
     const from = cur(oldFirst);
     const to = cur(newFirst);
     const outside = list(from.subscriptions).filter(
-      (s) => !chainSource(s, lineIds),
+      (s) => !chainSource(s, lineIds, refs),
     );
     const outsideKeys = new Set(outside.map((s) => s.eventType));
     to.schedules = [...list(to.schedules), ...list(from.schedules)];

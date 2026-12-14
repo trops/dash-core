@@ -14,6 +14,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { botFilesDir } = require("../bots/botFilesDir");
 const { Cron } = require("croner");
 const { createElectronHost } = require("../bots/host");
 const BotStore = require("../bots/BotStore");
@@ -812,6 +813,9 @@ const botController = {
         return r;
       },
       getRuns: (id) => this._store.getRuns(id),
+      stepAnswered: (goalId, record) =>
+        this._jobs &&
+        this._jobs.checksMoved(goalId, "checking", null, { answer: record }),
       // Its team uses the standard handoff (DASH-101): its checks start
       // with the built-in Handoff check.
       // Its teardown, after its checks pass (DASH-221).
@@ -7454,9 +7458,7 @@ const botController = {
         maxCostUsd: null,
         instructions: "",
         builtinTools: "none",
-        workingDir: this._botsRoot
-          ? path.join(this._botsRoot, bot.id, "files")
-          : undefined,
+        workingDir: botFilesDir(this._botsRoot, bot.id),
       };
     }
     // The bot's own provider, else Settings › AI's, else Claude Code (CLI).
@@ -7536,9 +7538,7 @@ const botController = {
           ? builtinToolsFor(bot)
           : undefined,
       // Sandbox dir for engines with native file/shell tools (claude-agent).
-      workingDir: this._botsRoot
-        ? path.join(this._botsRoot, bot.id, "files")
-        : undefined,
+      workingDir: botFilesDir(this._botsRoot, bot.id),
     };
   },
 

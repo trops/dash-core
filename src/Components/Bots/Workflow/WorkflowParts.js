@@ -1,6 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ActionMenu,
+  Button2,
+  Button3,
+  ButtonIcon3,
   Caption,
   Card,
   FontAwesomeIcon,
@@ -11,6 +14,8 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { loopText } from "./workflowModel";
+import { HANDOFF_TITLE, usesHandoffsOf } from "../TeamJobSettings";
+import { TeamBudgetDialog } from "../TeamBudgetDialog";
 
 /**
  * The Workflow screen's small parts (DASH-307), composed from dash-react as
@@ -293,5 +298,153 @@ export function ServiceCard({ name, label, children }) {
       )}
       {children}
     </section>
+  );
+}
+
+const namesOf = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) =>
+      typeof x === "string" ? x : x && (x.name || x.label || x.id || null),
+    )
+    .filter(Boolean);
+
+/** A bot step's summary rows: SOUL.md, Skills, Tools, Model. */
+export function botSummary(bot) {
+  const soul = String((bot && bot.instructions) || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean);
+  const skills = [
+    ...namesOf(bot && bot.skills),
+    ...namesOf(bot && bot.alwaysSkills),
+  ];
+  const tools = namesOf(bot && bot.mcpServers);
+  return [
+    ["SOUL.md", soul || "—"],
+    ["Skills", skills.length ? skills.join(", ") : "None"],
+    ["Tools", tools.length ? tools.join(", ") : "None"],
+    ["Model", (bot && bot.model) || "Recommended"],
+  ];
+}
+
+/**
+ * A bot step's panel (the Workflow Bot Step story, DASH-336): "Step N",
+ * its name and **Edit bot** (its window over the workflow), a summary, and
+ * Move up / Move down / Remove step. The story's "Which bot" swap, Tries
+ * and Max turns steppers and Repos list aren't here: nothing behind them
+ * yet.
+ */
+export function BotStepPanel({
+  bot,
+  n,
+  canUp,
+  canDown,
+  onEdit,
+  onUp,
+  onDown,
+  onRemove,
+}) {
+  const t = useDashTokens();
+  return (
+    <>
+      <DetailHead
+        kicker={`Step ${n}`}
+        title={bot.name || "Bot"}
+        action={<Button2 title="Edit bot" size="sm" onClick={onEdit} />}
+      />
+      <Card variant="outline" padding="px-3 py-3">
+        <div
+          className="grid gap-x-3 gap-y-2 text-sm"
+          style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}
+          data-testid="workflow-bot-summary"
+        >
+          {botSummary(bot).map(([k, v]) => (
+            <React.Fragment key={k}>
+              <span className={`text-xs ${t.muted}`}>{k}</span>
+              <span className={`min-w-0 truncate ${t.text}`}>{v}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      </Card>
+      <div
+        className="flex items-center gap-2 pt-3"
+        style={{ borderTop: "1px solid var(--hairline)" }}
+      >
+        <ButtonIcon3
+          icon="arrow-up"
+          variant="outline"
+          size="sm"
+          ariaLabel="Move up"
+          disabled={!canUp}
+          onClick={onUp}
+        />
+        <ButtonIcon3
+          icon="arrow-down"
+          variant="outline"
+          size="sm"
+          ariaLabel="Move down"
+          disabled={!canDown}
+          onClick={onDown}
+        />
+        <div className="flex-1" />
+        <Button3
+          title="Remove step"
+          size="sm"
+          danger="text"
+          onClick={onRemove}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * How it runs (John's call 1 B): the Workflow's right panel with nothing
+ * picked — "Bots pass work in a standard format" (the team's standard
+ * handoff, saved right away) and **Budget…** (the team budget). Queue jobs
+ * (One job at a time) is in What starts a job, not here.
+ */
+export function HowItRuns({ workspace, teamSettings, onChanged }) {
+  const workspaceId = workspace ? workspace.id : null;
+  const [error, setError] = useState(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const setHandoffs = async (next) => {
+    const b =
+      typeof window !== "undefined" && window.mainApi
+        ? window.mainApi.bots
+        : null;
+    if (!b || !b.setUsesHandoffs || workspaceId == null) return;
+    setError(null);
+    try {
+      const r = await b.setUsesHandoffs(workspaceId, next);
+      if (r && r.error) throw new Error(r.error);
+    } catch (err) {
+      setError((err && err.message) || "Couldn't change it. Try again.");
+    }
+    if (onChanged) onChanged();
+  };
+  return (
+    <>
+      <DetailHead kicker="Workflow" title="How it runs" />
+      <TriggerRow
+        first
+        label={HANDOFF_TITLE}
+        on={usesHandoffsOf(teamSettings)}
+        onFlip={setHandoffs}
+      />
+      {error ? <Caption>{error}</Caption> : null}
+      <div>
+        <Button2
+          title="Budget…"
+          size="sm"
+          onClick={() => setBudgetOpen(true)}
+        />
+      </div>
+      <TeamBudgetDialog
+        open={budgetOpen}
+        workspace={workspace}
+        onClose={() => setBudgetOpen(false)}
+      />
+    </>
   );
 }

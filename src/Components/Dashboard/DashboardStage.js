@@ -406,17 +406,15 @@ const DashboardStageInner = ({
   const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
   // Jobs being worked on: a plain count on "Jobs" when none needs you.
   const goalsWorking = goalCount.working + dashboardJobCount.running;
-  // The team strip (DASH-290): on a dashboard with a team, while viewing
-  // it (not while its layout is edited).
-  // A team that is only its lead gets a small strip (its face, attention,
-  // + Add bot); a dashboard with no bots at all gets quiet Team / Jobs
-  // actions in the header instead.
+  // The team bar (DASH-290, DASH-329): on every dashboard while viewing it
+  // (not while its layout is edited), with its Workflow and Jobs.
   const placement = teamPlacement({
     popout,
     previewMode,
     workspace: workspaceSelected,
-    team,
   });
+  // The Jobs button's counts (the team bar's and the Workflow's).
+  const jobButtonCounts = { running: goalsWorking, needYou: goalsAttention };
   const hasTeamStrip = placement.strip;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it
@@ -3413,20 +3411,6 @@ const DashboardStageInner = ({
                                 : leaveBotsGuarded(() => setStageMode(mode))
                           : null
                       }
-                      // No team strip: the Team and Jobs views from the
-                      // header (the strip's ⋯ has them otherwise).
-                      onOpenTeam={
-                        placement.headerActions
-                          ? () => setStageMode("bots")
-                          : null
-                      }
-                      onOpenJobs={
-                        placement.headerActions
-                          ? () => setStageMode("goals")
-                          : null
-                      }
-                      goalsAttention={goalsAttention}
-                      goalsWorking={goalsWorking}
                     />
                   )}
                   <DashboardThemeProvider
@@ -3542,6 +3526,11 @@ const DashboardStageInner = ({
                         }
                         // Its first bot (DASH-321): a line of one has no
                         // hand-ons to keep it.
+                        onOpenJobs={() =>
+                          leaveBotsGuarded(() => setStageMode("goals"))
+                        }
+                        jobCounts={jobButtonCounts}
+                        jobsRunning={dashboardJobCount.running}
                         onSaveWorkflow={(workflow) =>
                           saveRightAway(
                             {
@@ -3575,16 +3564,10 @@ const DashboardStageInner = ({
                             <TeamStrip
                               workspace={workspaceSelected}
                               team={team}
-                              jobsRunning={dashboardJobCount.running}
-                              onOpenTeam={() => setStageMode("bots")}
+                              jobsRunning={jobButtonCounts.running}
+                              jobsNeedYou={jobButtonCounts.needYou}
+                              onOpenWorkflow={() => setStageMode("bots")}
                               onOpenJobs={() => setStageMode("goals")}
-                              onOpenAttention={(target) =>
-                                focusBot(
-                                  workspaceSelected.id,
-                                  target.botId,
-                                  target.tab,
-                                )
-                              }
                             />
                           </div>
                         ) : null}

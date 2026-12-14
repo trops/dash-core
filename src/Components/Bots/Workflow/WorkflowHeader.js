@@ -1,144 +1,181 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import {
+  Button,
   Button2,
   Button3,
-  Caption,
-  DropdownPanel,
+  ButtonIcon3,
+  ConfirmationModal,
   FontAwesomeIcon,
-  MenuItem2,
   StatusBadge,
-  useDashTokens,
+  SubHeading,
 } from "@trops/dash-react";
+import { setupCountText } from "../../../utils/teamChecklist";
+import { JobCounts } from "../TeamStrip";
 
 /**
- * The Workflow screen's header (the board's top row, DASH-307): "← <the
- * dashboard>" back, "Workflows /", the workflow's name with its menu (a
- * dashboard has one workflow: its team), and On / Paused — a click pauses
- * or resumes the whole team. At the right, Setup & test (the old team
- * view's; the board has no place for it). Bots are added with the line's +
- * (John, 2026-12-10: no "+ Add bot" here).
- * Team budget, Export and Publish team live in Dashboard settings › Bots
- * (DASH-322).
+ * The Workflow screen's header (the screen map's Workflow story,
+ * DASH-336): "← <the dashboard>", the workflow's name and its state (No
+ * steps yet / On / Paused, a label), then the team's run controls — Run
+ * now, Pause / Resume, Stop, Test — Setup N/5 (the team's setup sheet,
+ * until DASH-337) and Jobs with its counts. A dashboard has one workflow,
+ * so there's no switcher. With no steps, Run now, Pause, Stop and Test are
+ * off, saying "Add a step first".
+ *
+ * @param {object} controls  useTeamRunControls
+ * @param {{ running, needYou }} [jobCounts]  the dashboard's Jobs counts
  */
+const NO_STEPS = "Add a step first";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+const Label = ({ icon, children }) => (
+  <span className="inline-flex items-center gap-1.5">
+    <FontAwesomeIcon icon={icon} className="h-3 w-3" />
+    {children}
+  </span>
+);
+
 export function WorkflowHeader({
   dashboardName,
   wfName,
-  trigText,
-  paused,
-  hasBots,
-  onTogglePause,
+  empty = false,
+  controls,
+  jobCounts = null,
   onBack,
-  onPick,
   onSetup,
+  onOpenJobs = null,
 }) {
-  const t = useDashTokens();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
-  // A click outside the menu or Escape closes it.
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onDown = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target))
-        setMenuOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-  const status = (
-    <StatusBadge
-      dot={false}
-      state={paused ? "warning" : "success"}
-      label={paused ? "Paused" : "On"}
-    />
-  );
+  const c = controls;
+  const paused = c.paused;
+  const runWhy = empty ? NO_STEPS : c.onlyText || undefined;
+  const stopping = c.jobsRunning || 0;
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 px-6 py-3"
-      style={{ borderBottom: "1px solid var(--hairline)", minHeight: 66 }}
+      ref={c.rootRef}
+      className="flex flex-col shrink-0 px-6 py-3"
+      style={{ borderBottom: "1px solid var(--hairline)", minHeight: 64 }}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <Button3
-          onClick={onBack || undefined}
-          ariaLabel={`Back to ${dashboardName}`}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <FontAwesomeIcon icon="arrow-left" className="h-3 w-3" />
-            {dashboardName}
-          </span>
-        </Button3>
-        <Caption>Workflows /</Caption>
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            aria-label="Workflows"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
-            className={`flex items-center gap-2 rounded-lg px-2 py-1 border border-transparent dr-heading ${t.text}`}
-            style={{ fontSize: 18, fontWeight: 600 }}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button3
+            onClick={onBack || undefined}
+            ariaLabel={`Back to ${dashboardName}`}
           >
-            <span>{wfName}</span>
-            <FontAwesomeIcon
-              icon="chevron-down"
-              className="h-3 w-3 dr-role-muted"
+            <Label icon="arrow-left">{dashboardName}</Label>
+          </Button3>
+          <SubHeading padding={false} title={wfName} />
+          <span data-testid="workflow-status">
+            <StatusBadge
+              dot={false}
+              state={empty ? "neutral" : paused ? "warning" : "success"}
+              label={empty ? "No steps yet" : paused ? "Paused" : "On"}
             />
-          </button>
-          {/* dash-react's menu panel: a solid surface in dark and light. */}
-          <DropdownPanel
-            isOpen={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            position="absolute left-0 top-full mt-1"
-            align="left"
-            width="w-80"
-          >
-            <span className="block px-2.5 pt-1.5 pb-0.5" role="presentation">
-              <Caption>{`${dashboardName}'s workflows`}</Caption>
-            </span>
-            <MenuItem2
-              onClick={() => {
-                setMenuOpen(false);
-                if (onPick) onPick();
-              }}
-            >
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="flex flex-col min-w-0 text-left">
-                  <span className={`text-sm ${t.text}`}>{wfName}</span>
-                  <Caption>
-                    {trigText.replace(/ · or when you ask$/, "")}
-                  </Caption>
-                </span>
-                {status}
-              </span>
-            </MenuItem2>
-          </DropdownPanel>
+          </span>
         </div>
-        <button
-          type="button"
-          className="rounded-full"
-          aria-label={paused ? "Resume the workflow" : "Pause the workflow"}
-          title={
-            paused ? "Paused: resume the workflow" : "On: pause the workflow"
-          }
-          onClick={onTogglePause}
-          disabled={!hasBots}
-          data-testid="workflow-status"
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            onClick={c.runNow}
+            disabled={empty || !c.canRunNow}
+            tooltip={runWhy}
+          >
+            <Label icon="play">Run now</Label>
+          </Button>
+          <ButtonIcon3
+            icon={paused ? "play" : "pause"}
+            variant="outline"
+            disabled={empty}
+            ariaLabel={paused ? "Resume the workflow" : "Pause the workflow"}
+            tooltip={
+              empty
+                ? NO_STEPS
+                : paused
+                  ? "Resume the team, its lead too"
+                  : "Pause the team, its lead too"
+            }
+            onClick={c.togglePause}
+          />
+          <Button2
+            onClick={() => c.setConfirmStop(true)}
+            disabled={empty || !c.busy}
+            tooltip={empty ? NO_STEPS : undefined}
+          >
+            <Label icon="stop">Stop</Label>
+          </Button2>
+          <Button2
+            onClick={c.test}
+            disabled={empty || !!c.onlyText || c.testing}
+            tooltip={runWhy}
+          >
+            <Label icon="flask">Test</Label>
+          </Button2>
+          {/* Kept until DASH-337 splits the setup sheet (was "Setup & test"). */}
+          <Button2 onClick={onSetup}>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                data-testid="team-setup-dot"
+                style={{
+                  color: c.setupOk ? "var(--st-done)" : "var(--st-wait)",
+                }}
+              >
+                ●
+              </span>
+              {setupCountText(c.setup)}
+            </span>
+          </Button2>
+          <Button3 onClick={onOpenJobs || undefined}>
+            <span
+              className="inline-flex items-center gap-1.5"
+              data-testid="workflow-jobs"
+            >
+              <FontAwesomeIcon icon="clock" className="h-3 w-3" />
+              Jobs
+              <JobCounts
+                running={(jobCounts && jobCounts.running) || 0}
+                needYou={(jobCounts && jobCounts.needYou) || 0}
+              />
+            </span>
+          </Button3>
+        </div>
+      </div>
+      {c.note ? (
+        <div
+          role="status"
+          className="mt-2 text-sm dr-role-muted"
+          data-testid="workflow-run-status"
         >
-          {status}
-        </button>
-      </div>
-      {/* The team's actions the old team view had (kept, DASH-307). */}
-      <div className="flex items-center gap-2">
-        {hasBots ? (
-          <Button2 title="Setup & test" size="sm" onClick={onSetup} />
-        ) : null}
-      </div>
+          {c.note}
+          {c.noteFix ? (
+            <>
+              {" "}
+              <Button3
+                size="sm"
+                title={
+                  c.noteFix === "finish" ? "Finish setup ›" : "Open setup ›"
+                }
+                onClick={() => {
+                  c.clearNote();
+                  onSetup();
+                }}
+              />
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <ConfirmationModal
+        isOpen={c.confirmStop}
+        setIsOpen={c.setConfirmStop}
+        title="Stop the team's work?"
+        message={
+          stopping > 0
+            ? `This stops ${plural(stopping, "job", "jobs")} on ${dashboardName} where they are.`
+            : "This stops the bots that are running now."
+        }
+        confirmLabel="Stop"
+        cancelLabel="Keep going"
+        variant="danger"
+        onConfirm={c.stopAll}
+        onCancel={() => c.setConfirmStop(false)}
+      />
     </div>
   );
 }
