@@ -153,6 +153,27 @@ describe("a job through the lead", () => {
     assert.equal(t.get(job.id).status, "done");
   });
 
+  it("a step that failed its checks stays failed when its retry run ends after (stuck job)", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "Triage" });
+    t.startStep(job.id, { botId: "tr", botName: "Triage" });
+    t.endStep(job.id, {
+      botId: "tr",
+      record: done("No ticket to triage."),
+      checking: { goalId: "goal_f" },
+    });
+    // The bot closed its checks' task while it answered again: the step
+    // failed, then its retry run ended and marked the step "checking".
+    t.checksMoved("goal_f", "stopped");
+    t.checksMoved("goal_f", "failed", "It couldn't finish: no ticket.");
+    t.checksMoved("goal_f", "checking");
+    settle();
+    const step = t.get(job.id).steps[0];
+    assert.equal(step.status, "failed");
+    assert.match(step.failed, /couldn't finish/);
+    assert.equal(t.get(job.id).status, "failed");
+  });
+
   it("a step waiting on you stays so when the reviewer's run ends after its verdict (DASH-206)", () => {
     const t = make();
     const job = t.startJob({ leadId: null, title: "Ticket" });

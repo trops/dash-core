@@ -584,6 +584,30 @@ describe("held work after review", () => {
     assert.equal(runs.bot_w[0].checks.state, "stopped");
   });
 
+  it("a bot that closes its own checks' task while it answers again: the job fails once, its run isn't left checking", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS] } });
+    onRetry = () => {
+      // What Triage did: claimed the task that checks it and wrote
+      // "needs you" on it, so Dash closed it and the step failed.
+      const g = onlyJob();
+      const task = g && g.tasks[0];
+      if (!task) return;
+      goals.claimTask(task.id, { botId: "bot_w", botName: "bot_w" });
+      goals.writeDone(task.id, {
+        botId: "bot_w",
+        status: "needs-you",
+        summary: "No ticket to triage",
+      });
+    };
+    userRun("bot_w", "TODO");
+    assert.ok(await until(() => failedEvents().length === 1));
+    await settle();
+    assert.equal(failedEvents().length, 1);
+    assert.equal(completedEvents().length, 0);
+    const last = runs.bot_w[runs.bot_w.length - 1];
+    assert.notEqual(last.checks && last.checks.state, "checking");
+  });
+
   it("a job that already went out isn't handed on again (after a restart)", async () => {
     bot("bot_w", { checks: { steps: [NO_TODOS] } });
     userRun("bot_w", "Fine");

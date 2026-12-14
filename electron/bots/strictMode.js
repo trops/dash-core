@@ -25,6 +25,8 @@
 "use strict";
 
 const { BASICS, commandDecision } = require("../checks/commandRules");
+// Said up front beside what a strict bot can do: the hand-off it must end with.
+const { handoffLine } = require("./handoffLine");
 
 const REFUSED_LINE =
   "Anything else is refused. If your task needs something not listed, carry on without it and say in your answer what you couldn't do. Don't try another way and don't ask.";
@@ -176,6 +178,7 @@ function strictCommandWarnings(bot, team = null) {
 }
 
 module.exports = {
+  handoffLine,
   REFUSED_LINE,
   isStrict,
   capabilitiesBlock,

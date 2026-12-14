@@ -148,11 +148,9 @@ function ToolPicker({ s, form }) {
         const hits = tools.filter(hit);
         if (!hits.length) return null;
         const n = tools.filter((x) => on.includes(x)).length;
-        const open =
-          query !== "" ||
-          (openGroups[name] !== undefined
-            ? openGroups[name]
-            : all.length <= TOOL_SEARCH_MIN);
+        // Open unless closed: the tools are what this panel is for, and a
+        // closed group read as one row, not a list (John, 2026-12-14).
+        const open = query !== "" || openGroups[name] !== false;
         return (
           <div key={name} className={`border-t ${t.hairline}`}>
             <ListRow

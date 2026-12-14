@@ -40,8 +40,7 @@ const {
   refusalAsked,
 } = require("./refusals");
 const { readHandoff } = require("./botHandoff");
-const { isStrict, capabilitiesBlock } = require("./strictMode");
-
+const { isStrict, capabilitiesBlock, handoffLine } = require("./strictMode");
 const { createRequestPermission } = require("./PermissionGate");
 const { deletesOrSends } = require("./riskyTools");
 const { truncateText, truncateAnswer } = require("./botEvents");
@@ -822,6 +821,7 @@ class BotRunner {
           profile.styleLine,
           ...(Array.isArray(toolNotes) ? toolNotes : []),
           canDo,
+          opts.noTools ? null : handoffLine(this._store, bot),
           dateLine(this._now()),
         ]
           .filter(Boolean)

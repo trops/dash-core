@@ -252,6 +252,12 @@ function createCheckJobs(deps) {
         return true;
       }
       const kept = publisher.holdRun(botId);
+      // Its job already ended (the bot closed its checks' task while it
+      // answered again, so the step failed): nothing more is checked.
+      if (settled.has(job.goal.id) || job.goal.closed) {
+        mark(botId, record, job.goal.id, "stopped");
+        return true;
+      }
       const own = job.goal.flow.botId === botId;
       const done = !NOT_DONE.includes(record.status);
       mark(botId, record, job.goal.id, own ? "checking" : "review");

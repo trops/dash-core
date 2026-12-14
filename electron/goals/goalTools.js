@@ -16,6 +16,8 @@
  */
 "use strict";
 
+const { isChecksFlow } = require("../bots/botChecks");
+
 const GOALS_SERVER = "bot-goals";
 
 const GOAL_TOOLS = [
@@ -248,8 +250,21 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
     const task = store.getTask(taskId);
     const goal = task && store.getGoal(task.goalId);
     if (!task || !goal || String(goal.workspaceId) !== String(ws)) return null;
+    if (checksOfMe(goal)) return null;
     return task;
   };
+  // The task that checks this bot's own work isn't a task for it (its
+  // reviewer still claims it and writes the verdict): a bot that claimed
+  // and closed it failed its own step mid-retry.
+  function checksOfMe(goal) {
+    return (
+      !!goal &&
+      isChecksFlow(goal.flow) &&
+      !!ctx.botId &&
+      String(goal.flow.botId) === String(ctx.botId)
+    );
+  }
+  const forBots = (task) => !checksOfMe(task && store.getGoal(task.goalId));
   try {
     switch (toolName) {
       case "create_goal": {
@@ -288,11 +303,13 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
         return ok(`Added ${taskLine(r.task)}`);
       }
       case "list_tasks": {
-        const list = store.listTasks({
-          workspaceId: ws,
-          goalId: a.goalId || undefined,
-          status: a.status || undefined,
-        });
+        const list = store
+          .listTasks({
+            workspaceId: ws,
+            goalId: a.goalId || undefined,
+            status: a.status || undefined,
+          })
+          .filter(forBots);
         if (!list.length) {
           return ok(
             a.status
