@@ -174,6 +174,43 @@ describe("a job through the lead", () => {
     assert.equal(t.get(job.id).status, "failed");
   });
 
+  it("a check's retry answer becomes the step's answer and handoff", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "Triage" });
+    t.startStep(job.id, { botId: "tr", botName: "Triage" });
+    const ask =
+      'Couldn\'t open it.\n\n```json\n{ "summary": "No site", "status": "ask", "question": "Which site?" }\n```';
+    t.endStep(job.id, {
+      botId: "tr",
+      record: done(ask),
+      checking: { goalId: "goal_a" },
+    });
+    assert.equal(t.get(job.id).steps[0].handoff.status, "ask");
+    const triaged =
+      'Triaged it.\n\n```json\n{ "summary": "Triaged DASH-1", "status": "ok" }\n```';
+    t.checksMoved("goal_a", "checking", null, { answer: done(triaged) });
+    const step = t.get(job.id).steps[0];
+    assert.match(step.summary, /Triaged it/);
+    assert.equal(step.handoff.status, "ok");
+    assert.equal(step.handoff.summary, "Triaged DASH-1");
+  });
+
+  it("an answer that lands after the step ended doesn't change it", () => {
+    const t = make();
+    const job = t.startJob({ leadId: null, title: "x" });
+    t.startStep(job.id, { botId: "c", botName: "Coder" });
+    t.endStep(job.id, {
+      botId: "c",
+      record: done("First."),
+      checking: { goalId: "goal_l" },
+    });
+    t.checksMoved("goal_l", "failed", "Out of tries.");
+    t.checksMoved("goal_l", "checking", null, { answer: done("Late.") });
+    const step = t.get(job.id).steps[0];
+    assert.equal(step.status, "failed");
+    assert.match(step.summary, /First/);
+  });
+
   it("a step waiting on you stays so when the reviewer's run ends after its verdict (DASH-206)", () => {
     const t = make();
     const job = t.startJob({ leadId: null, title: "Ticket" });

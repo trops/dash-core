@@ -51,22 +51,23 @@ describe("the team strip and pauses made elsewhere", () => {
   it("shows Paused when the team's bots are paused somewhere else, and back on when resumed", async () => {
     render(<Host />);
     expect(await screen.findByText("Probe team · 3 bots")).toBeInTheDocument();
-    expect(screen.getByLabelText("Pause")).toBeInTheDocument();
-    expect(screen.queryByText("Paused")).toBeNull();
+    expect(screen.getByTestId("team-state")).toHaveTextContent("On");
 
     // Paused in another window: the main process broadcasts a list change.
     pausedBots = ["b1", "b2"];
     await act(async () => {
       listChanged.forEach((cb) => cb({}));
     });
-    await waitFor(() => expect(screen.getByText("Paused")).toBeInTheDocument());
-    expect(screen.getByLabelText("Resume")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("team-state")).toHaveTextContent("Paused"),
+    );
 
     pausedBots = [];
     await act(async () => {
       listChanged.forEach((cb) => cb({}));
     });
-    await waitFor(() => expect(screen.queryByText("Paused")).toBeNull());
-    expect(screen.getByLabelText("Pause")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("team-state")).toHaveTextContent("On"),
+    );
   });
 });

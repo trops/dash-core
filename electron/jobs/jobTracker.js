@@ -51,7 +51,8 @@
 const { cleanItem, cleanWorkspace, mergeItem } = require("./jobContext");
 const { refusalsOf } = require("../bots/refusals");
 const { stepAnswer, finalAnswerOf } = require("./stepAnswer");
-const { ledgerHandoffOf, givenOf } = require("./jobLedger");
+const { summaryOf, setAnswer } = require("./stepRecord");
+const { givenOf } = require("./jobLedger");
 const { noteCheckOn } = require("./stepChecks");
 
 const SETTLE_MS = 2000;
@@ -180,28 +181,6 @@ function problemsOf(record) {
       return o;
     });
   return out.length ? out : null;
-}
-
-/** What a run's record says, short. */
-function summaryOf(record) {
-  if (!record) return "";
-  if (record.status === "failed" || record.status === "error") {
-    return clip(record.error || "It failed.", MAX_SUMMARY);
-  }
-  if (record.status === "skipped") {
-    return clip(
-      record.reason || record.skipped || "It didn't run.",
-      MAX_SUMMARY,
-    );
-  }
-  // Its final answer (DASH-249), with its Markdown, without the handoff (DASH-123).
-  return stepAnswer(finalAnswerOf(record)).summary;
-}
-
-/** The handoff a finished run's answer ends with (DASH-123), or null. */
-function handoffOf(record) {
-  if (!record || record.status !== "completed") return null;
-  return stepAnswer(record.output || "").handoff;
 }
 
 /** A reused step's record (DASH-185), kept small. */
@@ -733,16 +712,9 @@ function createJobTracker({
     if (record && record.reused && typeof record.reused === "object") {
       step.reused = cleanReused(record.reused);
     } else delete step.reused;
-    // Its handoff, apart from its prose (DASH-123): the step's card.
-    const handoff = handoffOf(record);
-    if (handoff) step.handoff = handoff;
-    else delete step.handoff;
-    // Its whole handoff, and whether it could be read, for the job's
-    // ledger (DASH-229): every later bot reads it, and the next one only
-    // starts on a handoff that could be read.
-    const ledger = ledgerHandoffOf(record);
-    if (ledger) step.ledger = ledger;
-    else delete step.ledger;
+    // Its handoff card (DASH-123) and its whole handoff for the job's
+    // ledger (DASH-229): the next bot only starts on one that could be read.
+    setAnswer(step, record);
     // What its setup refused (DASH-115): the failed step's Blocked card.
     const refusal = refusalOf(record);
     if (refusal && step.status === "failed") step.refusal = refusal;
@@ -774,7 +746,12 @@ function createJobTracker({
    * `nothing` (DASH-179): the step passed with nothing to do, and why ("DASH-145
    * is already Done"); kept as step.nothing = { reason }.
    */
-  function checksMoved(goalId, state, summary = null, { nothing } = {}) {
+  function checksMoved(
+    goalId,
+    state,
+    summary = null,
+    { nothing, answer } = {},
+  ) {
     if (!goalId) return null;
     const job = jobOf(goalIndex().get(goalId));
     const step = job && job.steps.find((s) => s.goalId === goalId);
@@ -790,8 +767,11 @@ function createJobTracker({
               ? "failed"
               : "checking";
     if (next === "failed" && summary) step.failed = clip(summary, MAX_SUMMARY);
+    // A check's retry answered (not after the step ended): its answer is
+    // the step's now.
+    if (answer && !FINAL.has(step.status)) setAnswer(step, answer);
     if (step.status === next) {
-      if (next === "failed" && summary) commit(job);
+      if ((next === "failed" && summary) || answer) commit(job);
       return step;
     }
     // Done is final; failed/stopped never go back to checking (a late retry).

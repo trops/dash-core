@@ -31,6 +31,14 @@ jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
 }));
 jest.mock("../TeamSetupSheet", () => ({ TeamSetupSheet: () => null }));
+jest.mock("../TeamBudgetDialog", () => ({
+  TeamBudgetDialog: ({ open }) =>
+    open ? <div data-testid="budget-dialog" /> : null,
+}));
+jest.mock("../useTeamSetup", () => ({
+  useTeamSetup: () => ({ ready: true, untested: null }),
+  useSetupSteps: () => ({ done: 4, total: 5 }),
+}));
 const mockAddBot = jest.fn();
 jest.mock("./useTeamActions", () => ({
   useTeamActions: () => ({
@@ -130,10 +138,16 @@ it("draws the line: trigger, steps in order, end", async () => {
   );
 });
 
-it("a bot row opens its settings window; a check or stop row its checks on that step", () => {
+it("a bot row shows its Step panel; Edit bot opens its window; a check or stop row its checks on that step", () => {
   draw();
   const rows = screen.getAllByTestId("workflow-step");
   fireEvent.click(rows[2]);
+  expect(screen.queryByTestId("bot-window")).toBeNull();
+  expect(screen.getByText("Step 3")).toBeInTheDocument();
+  expect(screen.getByTestId("workflow-bot-summary")).toHaveTextContent(
+    "SOUL.md",
+  );
+  fireEvent.click(screen.getByText("Edit bot"));
   expect(screen.getByTestId("bot-window")).toHaveTextContent("coder:settings");
   fireEvent.click(rows[3]);
   expect(screen.getByTestId("checks-window")).toHaveTextContent("coder:0:null");
@@ -177,7 +191,7 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
   expect(tri.subscriptions.map((x) => x.eventType)).toEqual([ev("reviewer")]);
 });
 
-it("Remove step in the bot window takes it out; Undo puts it back", async () => {
+it("Remove step in the Step panel takes it out; Undo puts it back", async () => {
   draw();
   fireEvent.click(screen.getAllByTestId("workflow-step")[2]);
   fireEvent.click(screen.getByText("Remove step"));
@@ -207,9 +221,7 @@ it("an empty workflow: the first bot added is kept on the dashboard", async () =
     />,
   );
   expect(screen.queryAllByTestId("workflow-step")).toHaveLength(0);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Add a step at the end" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Add the first step" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
   fireEvent.change(screen.getByLabelText("Which bot"), {
     target: { value: "lead" },
@@ -268,6 +280,7 @@ it("By hand, or by asking the lead: flips and saves; off disables Run a first jo
   const { rerender } = render(
     <WorkflowView workspace={ws} team={team} onSaveWorkflow={onSaveWorkflow} />,
   );
+  fireEvent.click(screen.getByTestId("workflow-start"));
   const sw = () =>
     screen.getByRole("switch", { name: /^By hand, or by asking the lead/ });
   expect(sw()).toBeChecked();
@@ -308,8 +321,127 @@ it("the header has no team ⋯: budget, export and publish moved to Dashboard se
   for (const name of ["Team budget…", "Export team", "Publish team…"]) {
     expect(screen.queryByText(name)).toBeNull();
   }
-  // The header's other actions stay.
-  expect(screen.getByRole("button", { name: "Setup & test" })).toBeTruthy();
+  // Setup & test is Setup N/5 now (DASH-336, until DASH-337).
+  expect(screen.getByText("Setup 4/5")).toBeInTheDocument();
   // No "+ Add bot" either: bots are added with the line's + (John).
   expect(screen.queryByRole("button", { name: "+ Add bot" })).toBeNull();
+});
+
+// DASH-336: the Workflow screen of the screen map.
+describe("the Workflow screen (DASH-336)", () => {
+  it("with nothing picked: How it runs, the handoff switch and Budget…", async () => {
+    window.mainApi.bots.setUsesHandoffs = jest.fn(async () => ({}));
+    draw();
+    expect(await screen.findByText("How it runs")).toBeInTheDocument();
+    // Queue jobs is only in What starts a job.
+    expect(screen.queryByRole("switch", { name: "Queue jobs" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("switch", { name: /^Bots pass work in a standard/ }),
+    );
+    await waitFor(() =>
+      expect(window.mainApi.bots.setUsesHandoffs).toHaveBeenCalledWith(1, true),
+    );
+    fireEvent.click(screen.getByText("Budget…"));
+    expect(screen.getByTestId("budget-dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("workflow-start"));
+    expect(screen.getByRole("switch", { name: "Queue jobs" })).toBeTruthy();
+  });
+
+  it("the Step panel moves its bot", async () => {
+    draw();
+    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    expect(screen.getByLabelText("Move up")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Move down"));
+    await waitFor(() =>
+      expect(saves.some((x) => x.id === "triage")).toBe(true),
+    );
+    const tri = saves.filter((x) => x.id === "triage").pop();
+    expect(tri.subscriptions.map((x) => x.eventType)).toEqual([ev("coder")]);
+  });
+
+  it("an empty workflow: + Add the first step, and Run now waits for a step", () => {
+    const lead = bot("lead", { role: "lead", name: "Inbox Lead" });
+    render(
+      <WorkflowView
+        workspace={{ id: 3, name: "Inbox summary", layout: [] }}
+        team={{ ...team, bots: [lead], members: [], lead }}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Add the first step" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("workflow-status")).toHaveTextContent(
+      "No steps yet",
+    );
+    expect(screen.getByText("Run now").closest("button")).toBeDisabled();
+    expect(screen.queryByText("Try it for real")).toBeNull();
+  });
+
+  it("the header: no Workflows switcher; Jobs opens Jobs", () => {
+    const onOpenJobs = jest.fn();
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={team}
+        onOpenJobs={onOpenJobs}
+        jobCounts={{ running: 1, needYou: 0 }}
+      />,
+    );
+    expect(screen.queryByLabelText("Workflows")).toBeNull();
+    fireEvent.click(screen.getByTestId("workflow-jobs"));
+    expect(onOpenJobs).toHaveBeenCalled();
+    expect(screen.getByTestId("workflow-jobs")).toHaveTextContent("1 running");
+  });
+});
+
+// C8: When it ends › Show the result in wires the last bot's result to a
+// widget, the same listener Dashboard settings › Wiring writes.
+it("When it ends › Show the result in wires the last bot's result to a widget", () => {
+  const widget = {
+    id: "w1",
+    component: "Tickets",
+    dashboardId: 1,
+    eventHandlers: ["showTicket"],
+    userPrefs: { title: "Open tickets" },
+  };
+  const wired = [];
+  const on = (e) => wired.push(e.detail);
+  window.addEventListener("dash:wire-bot-to-widget", on);
+  const ws = { id: 1, name: "Code Factory", layout: [widget] };
+  const { rerender } = render(<WorkflowView workspace={ws} team={team} />);
+  fireEvent.click(screen.getByTestId("workflow-end"));
+  fireEvent.change(screen.getByLabelText("Show the result in"), {
+    target: { value: "w1|showTicket" },
+  });
+  window.removeEventListener("dash:wire-bot-to-widget", on);
+  // The line is Triage → Coder: Coder's result.
+  expect(wired).toEqual([
+    {
+      workspaceId: 1,
+      itemId: "w1",
+      botId: "coder",
+      ref: "local/coder",
+      event: "completed",
+      handlerName: "showTicket",
+      botName: "Coder",
+    },
+  ]);
+  // Once wired, the end row says where it shows.
+  rerender(
+    <WorkflowView
+      workspace={{
+        ...ws,
+        layout: [
+          {
+            ...widget,
+            listeners: { showTicket: ["bot:local/coder[coder].completed"] },
+          },
+        ],
+      }}
+      team={team}
+    />,
+  );
+  expect(screen.getByTestId("workflow-end")).toHaveTextContent(
+    /show the result in the /,
+  );
 });

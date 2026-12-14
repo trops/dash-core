@@ -299,11 +299,9 @@ export const DashSidebar = ({
             <div className="flex-1 min-w-0">
               <Sidebar.Item
                 className={NAV_ROW}
-                icon={
-                  collapsed ? (
-                    <FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />
-                  ) : null
-                }
+                // The gear shows open or collapsed (the screen map's
+                // Settings row, DASH-329).
+                icon={<FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />}
                 attention={!!settingsAttention}
                 attentionLabel="Something in Settings needs a look"
                 onClick={() => onOpenSettings && onOpenSettings("general")}

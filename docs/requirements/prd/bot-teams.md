@@ -157,11 +157,11 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 **Acceptance Criteria:**
 
 - [x] AC1: A dashboard's team is the set of bots whose `workspaceId` is that dashboard. Bots with no `workspaceId` stay **unassigned** (global) and keep working as today.
-- [x] AC2: Dashboard Config gains a **Bots** tab listing the team: the lead pinned first, then members with status (idle, running, needs setup, paused), last run, and trigger summary. _(Slice 1: members with status and trigger summary. The pinned lead arrives with TEAM-002; "last run" waits for a run-history API.)_
-- [x] AC3: **+ Add bot** in the Bots tab opens the existing bot form with `workspaceId` preset; the event picker opens on this dashboard's widgets.
+- [x] AC2: Dashboard Config gains a **Bots** tab listing the team: the lead pinned first, then members with status (idle, running, needs setup, paused), last run, and trigger summary. _(Slice 1: members with status and trigger summary. The pinned lead arrives with TEAM-002; "last run" waits for a run-history API.)_ _(2026-12-11: the team is listed in Dashboard settings › **Team**, NAV-016 AC18.)_
+- [x] AC3: **+ Add bot** in the Bots tab opens the existing bot form with `workspaceId` preset; the event picker opens on this dashboard's widgets. _(2026-12-11: no Add bot here. A bot joins a team only at the Workflow's + › A bot does work, TEAM-018 AC5.)_
 - [x] AC4: An unassigned bot can be **moved into** a team (sets `workspaceId`), and a member can be moved out. Moving warns that event subscriptions scoped to another dashboard won't fire from this one.
 - [~] AC5: The Bot Activity panel gains **+ New bot** (scoped to the current dashboard) and can filter/group its feed by team. _(Partial, 2026-10-14: the Bots panel groups bots by team (contacts list, TEAM-015); its "+ New bot" went with the old panel — new bots start from Create or the Bots view)_
-- [x] AC6: Settings › Bots stays the all-bots view, grouped by team (dashboard) with an Unassigned group. _(Now the **Bots** page in the left nav, `AppPages/BotsPage.js`; Settings › Bots was removed when the Manage pages replaced it — app-navigation.)_
+- [x] AC6: Settings › Bots stays the all-bots view, grouped by team (dashboard) with an Unassigned group. _(Now the **Bots** page in the left nav, `AppPages/BotsPage.js`; Settings › Bots was removed when the Manage pages replaced it — app-navigation.)_ _(2026-12-11: Settings › **Bots & teams** is a directory, NAV-016 AC19.)_
 
 **Edge Cases:**
 
@@ -444,8 +444,8 @@ answers from today's runs.
 
 **Acceptance Criteria:**
 
-- [ ] AC1: **Pause team / Resume team** pauses or resumes every member and the lead (enforced at the permission gate, like per-bot pause).
-- [x] AC2: An optional **team budget** caps the combined monthly spend of the team's bots, on top of per-bot and global budgets; reaching it auto-pauses the team. _(Built, 2026-10-14: dashboard (workspace) budget — BudgetController, Team budget… in the Bots view)_
+- [x] AC1: The Workflow's **Pause / Resume** pauses or resumes every bot of the team and its lead, at the permission gate. It's the team's only pause: the dashboard and the lead's panel have none. _(DASH-336: `Workflow/useTeamRunControls.js`; the dashboard's team bar has no pause. Was: "**Pause team / Resume team** pauses or resumes every member and the lead (enforced at the permission gate, like per-bot pause)." The lead's panel's Pause all is call 4, not changed here.)_
+- [x] AC2: An optional **team budget** caps the combined monthly spend of the team's bots, on top of per-bot and global budgets; reaching it auto-pauses the team. _(Built, 2026-10-14: dashboard (workspace) budget — BudgetController, Team budget… in the Bots view)_ _(Set in Dashboard settings › Team › Budget since DASH-322; it was "Team budget…" in the Bots view. DASH-336, call 1 B: also **Budget…** in the Workflow's How it runs.)_
 - [ ] AC3: **Remove team** offers: remove the installed members (and their grants and remembered approvals), or keep them as ordinary bots on the dashboard.
 - [~] AC4: The Activity feed groups runs by team and can show one team's chain of events ("Planner completed → Tracker ran → Reporter awaiting approval"). _(Partial, 2026-10-14: the contacts list groups bots by team and conversations show trigger chains; no per-team chain view)_
 
@@ -466,7 +466,7 @@ answers from today's runs.
 > so that working with bots has room to breathe instead of being squeezed into a modal tab or a side panel.
 
 **Priority:** P1 (next after slice 2a; supersedes the slice 1–2a Bots tab and the side panel's chat)
-**Status:** Implemented (B1–B3 + gaps; two small follow-ups noted below). _(2026-10-22: the selected bot is now its **bot page** — Conversation, Activity, Log, Spending, Settings — app-navigation NAV-016 AC6; the side panel of AC9 is the Bots contacts panel, TEAM-015.)_
+**Status:** Superseded (2026-12-11) by TEAM-018. The Workflow is the team's screen. The Bots view, its team list, its diagram and the Dashboard | Bots switch are gone. _(Was: Implemented (B1–B3 + gaps; two small follow-ups noted below).)_ _(2026-10-22: the selected bot is now its **bot page** — Conversation, Activity, Log, Spending, Settings — app-navigation NAV-016 AC6; the side panel of AC9 is the Bots contacts panel, TEAM-015.)_
 **Design:** clickable mockup — https://claude.ai/artifact/DmugteBVtFYEUBrAuo5KCE (Aurora look from `docs/design/dark-shell.html`)
 
 **Acceptance Criteria:**
@@ -636,7 +636,7 @@ User asks "Any of those urgent?" — the lead answers with the previous context 
 > so that I can understand and build a team's flow without opening each bot's settings.
 
 **Priority:** P1
-**Status:** Implemented — slices 1 and 2 (2026-10-08). Mockup: `docs/design/bot-team-diagram.html`
+**Status:** Superseded (2026-12-11) by TEAM-018. The Workflow is the team's screen; the diagram is gone. Subscriptions and their actions (AC12–AC16) stay in the engine; where a link's action is set is Conflict C3. _(Was: Implemented — slices 1 and 2 (2026-10-08). Mockup: `docs/design/bot-team-diagram.html`)_
 
 **Context:** bots already trigger each other: every run publishes `completed` / `failed` and `tool.<providerType>.<tool>` events (`bot:<ref>[<botId>].<event>`, botEvents.js), and a bot listens through `subscriptions: [{ eventType, label, source }]`. Today those links are only visible inside each bot's Settings. The diagram draws them and makes adding one a drag. Bots only for now — widgets as event sources are a later story (decided 2026-10-08).
 
@@ -1317,6 +1317,30 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 - [x] The Jobs list (and `listJobs`) is ordered by when each job started, newest first; nothing that happens in a job moves it. Checked runs too, and one of an earlier try says "Job #N" (`tries[].refs` in `listJobs`).
 - [x] Shown on the row and the job's header, the diagram's check line ("Checking #44 · try 1 of 3", "#43 needs you", opening that job; an ended job's checks aren't counted), Needs you cards, the notifications panel's Needs you and Activity entries (a click on #N opens the job), and a bot's Activity tab per run. Over MCP: `jobNumber` in get_task_status and list_tasks.
 - [x] A job's row has no bot chain (DASH-169): "Running · Coder · checks", "Needs you · Triage asks you a question", "Done on try 2 · 31 min", "Failed at Coder · command refused", "Stopped at Triage" (`Jobs/jobRowView.js`). The job's page keeps every step.
+
+## TEAM-018: The Workflow, what the team does and running it
+
+**Status:** In Progress (DASH-329, DASH-336; screen map approved 2026-12-11; replaces TEAM-011's Bots view and TEAM-014's diagram as the team's screen)
+
+> As a team owner, I want one screen per dashboard that shows its team's work in order and runs it, so that I set it up and run it in one place.
+
+- [x] AC1: Every dashboard has one workflow: its team's. The dashboard's **Workflow** button opens it; **← <dashboard>** goes back. There's no workflow switcher and no "+ New workflow". _(DASH-336: the Workflows menu is gone from `WorkflowHeader`.)_
+- [ ] AC2: The header has the workflow's name and state (On / Paused, a label), then **Run now · Pause / Resume · Stop · Test** and a **Jobs** link with the dashboard's Jobs count. No other screen has these. (Setup: call 5.)
+  - **Run now** starts a job now. It's off, saying why, when "By hand, or by asking the lead" is off.
+  - **Pause / Resume** pauses or resumes every bot of the team, its lead included (TEAM-008 AC1).
+  - **Stop** asks first, then stops the team's running jobs and bots.
+  - **Test** runs the team's self-test on its test item and opens its job. The line has no "Try it for real" or "Run a first job".
+  - _(DASH-336: built, with "No steps yet" as the state and Run now, Pause, Stop and Test off with "Add a step first" while the line is empty; Jobs shows "N running" and "N need you". Left until DASH-337 (call 5): the **Setup N/5** button (was "Setup & test") and the line's "Try it for real" box.)_
+- [x] AC3: The line, top to bottom: **What starts a job**, the steps, **When it ends**. A **+** sits between steps and after the last step. _(DASH-336: with no steps it reads "Add the first step".)_
+- [ ] AC4: **What starts a job** is the only place a job's start is set: by hand or by asking the lead (a switch; off, only the others start it), a schedule (days and time), a widget event, or another workflow finishing. _(DASH-336: What starts a job has all four. Not yet the only place: bots that aren't in the workflow keep When it runs and their own starts (C3, John 2026-12-14).)_
+- [ ] AC5: **+** offers **A bot does work** (pick one of the team's bots, or **Make a new bot**: the Add bot window, joined to this team), **Check the work** (the checks window for the bot above, adding at that spot) and **Stop for my OK** (a "You approve" check at that spot). The bot lands at that spot. This is the only way to add a bot to a team. _(The + was built in DASH-307/321; DASH-329 takes + Add bot off the dashboard. Dashboard settings › Bots still has its own add.)_
+- [x] AC6: A bot step opens its bot window (NAV-016 AC8). Its ⋯ has Move up / Move down and Remove step, with Undo. A check or stop row opens the checks window on that step. _(DASH-336, as the Workflow Bot Step story: a bot step shows its **Step panel** (its name, a summary, Move up / Move down / Remove step, with Undo) and **Edit bot** opens its bot window over the workflow; the window's ⋯ keeps Move up / down and Remove step. Not built (no behaviour behind them yet): the panel's "Which bot" swap, the Tries and Max turns steppers and the Repos list.)_
+- [x] AC7: **When it ends** says how you hear how it went, and where the result goes, such as a widget on this dashboard ("its result goes to the widget"). _(DASH-336, C8: **Show the result in** lists this dashboard's widgets that take a bot's result; picking one writes the last bot's "completed" to it, the same listener Dashboard settings › Wiring writes (`dash:wire-bot-to-widget`). The end row then says "show the result in the <widget>". It replaces the old diagram's drag.)_
+- [x] AC8: A new dashboard's Workflow is empty but ready: What starts a job, a **+** to add the first bot, and When it ends. The first bot is saved as step 1 on its own.
+- [ ] AC9: The line shows the chain only. Team bots not on it are offered under + › A bot does work and listed in Dashboard settings › Team. _(DASH-336: the line is the longest chain (DASH-318) and the bots off it are offered under + › A bot does work. Dashboard settings › Team is DASH-322's.)_
+- [x] AC10 (call 1 B): With nothing picked, the Workflow's right panel is **How it runs**: Bots pass work in a standard format, and Budget. _(John, 2026-12-14: Queue jobs (One job at a time) shows only in What starts a job, not here. Budget… opens `TeamBudgetDialog`.)_
+
+**DASH-318 (the line came up short), DASH-336:** `workflowModel.lineBots` now starts at the root with the longest chain (not the first root), takes the longest branch at a fork, and matches a link by the bot's id or, when the id changed, by its ref (a ref two bots share counts for neither; a later change to the line writes the link again with the bot's id). Bots off the chain are `outsideBots`. Checked on Dash Test's Code Factory (2026-12-14): none of the three applied there; its line is Triage → Planner → Coder because Reviewer, Plan Reviewer and Tester have no links to the others.
 
 ## Out of Scope
 

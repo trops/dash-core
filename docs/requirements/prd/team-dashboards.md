@@ -1,6 +1,6 @@
 # PRD: Team Dashboards — Bots, Widgets and Dashboards Built to Work Together
 
-**Status:** Implemented (TD-009 in progress)
+**Status:** Implemented (TD-009 superseded 2026-12-11 by the Workflow's When it ends)
 **Last Updated:** 2026-11-10
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Widget Builder guidance and app wiring in dash-electron)
@@ -139,7 +139,7 @@ The Dash team's **Planner** writes the plan, in Create (dash-electron create-ent
 
 ### TD-009: Drag a bot to a widget to show what it sends (P1)
 
-**Status:** In progress (2026-11-10, from the approved mockup: canvas page "Bot → widget", frames 1–11)
+**Status:** Superseded (2026-12-11). The diagram is gone (bot-teams TEAM-018). A bot's result reaches a widget from the Workflow's **When it ends › Show the result in** (DASH-336, C8: it writes the same listener as Dashboard settings › Wiring) and call 3's door. AC4–AC7 stay (the team reads the answer's shape, `readBotAnswer`, the preview, replay). _(Was: In progress (2026-11-10, from the approved mockup: canvas page "Bot → widget", frames 1–11).)_
 
 As a user, I drag a line from a bot to a widget on the Bots diagram and say what the widget should do with what the bot sends, so a widget can show a bot's answer (a shopping list with pictures and links) without connecting the widget to the bot's providers.
 
