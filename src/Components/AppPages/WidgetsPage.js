@@ -219,6 +219,7 @@ export const WidgetsPage = ({
           detail: {
             key: "role:dashlead",
             making: { kind: "widget", from: "widgets" },
+            way: "ai",
           },
         }),
       );

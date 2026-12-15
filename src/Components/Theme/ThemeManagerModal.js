@@ -304,6 +304,7 @@ export const ThemeManagerModal = ({
         detail: {
           key: "role:dashlead",
           making: { kind: "theme", from: "themes" },
+          way: "ai",
         },
       }),
     );

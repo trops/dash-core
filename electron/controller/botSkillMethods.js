@@ -124,6 +124,20 @@ const methods = {
       args,
     );
   },
+  /**
+   * Name a team's workflow (kept in its team settings, read as
+   * `workflowName`); "" or nothing clears it. Create's dashboard copy
+   * brings the original's name (lead-workspace release 8).
+   */
+  setWorkflowName(workspaceId, name) {
+    if (workspaceId === null || workspaceId === undefined) {
+      return { error: "A workflow belongs to a dashboard's team." };
+    }
+    const clean = typeof name === "string" ? name.trim().slice(0, 120) : "";
+    return this._store.setTeamSettings(workspaceId, {
+      workflowName: clean || undefined,
+    });
+  },
 };
 
 /**
@@ -145,6 +159,12 @@ function setupSkillIpc(ctl) {
   require("./skillController").registerSkillHandlers(
     (channel, fn) => ipcMain.handle(channel, fn),
     ctl,
+  );
+  // The team's workflow name: registered here too, so dash-electron needs
+  // no change for it.
+  const { BOTS_SET_WORKFLOW_NAME } = require("../events/botEvents");
+  ipcMain.handle(BOTS_SET_WORKFLOW_NAME, (_e, msg) =>
+    ctl.setWorkflowName(msg && msg.workspaceId, msg && msg.name),
   );
 }
 

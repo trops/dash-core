@@ -563,7 +563,12 @@ describe("WidgetsPage — Install, Build a widget, Browse registry", () => {
     build("Make with AI");
     window.removeEventListener("dash:open-workspace", onEvent);
     expect(details).toEqual([
-      { key: "role:dashlead", making: { kind: "widget", from: "widgets" } },
+      // Straight to Ask AI in the Create window (release 8).
+      {
+        key: "role:dashlead",
+        making: { kind: "widget", from: "widgets" },
+        way: "ai",
+      },
     ]);
   });
 

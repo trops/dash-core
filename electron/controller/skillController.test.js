@@ -187,6 +187,34 @@ describe("skillController", () => {
     assert.match(ctl.importFolder(bad).problems[0], /no SKILL\.md/);
   });
 
+  it("previews a skill folder before Import (Create, release 8): its name, when to use it, its files; nothing copied", () => {
+    const src = path.join(root, "incoming", "pr-notes");
+    fs.mkdirSync(path.join(src, "references"), { recursive: true });
+    fs.writeFileSync(
+      path.join(src, "SKILL.md"),
+      "---\nname: pr-notes\ndescription: Opening a pull request.\n---\n\nSteps.\n",
+    );
+    fs.writeFileSync(path.join(src, "references", "a.md"), "ref");
+    const p = ctl.previewFolder(src);
+    assert.deepEqual(p.skill, {
+      name: "pr-notes",
+      description: "Opening a pull request.",
+    });
+    assert.deepEqual(p.files.sort(), ["SKILL.md", "references/a.md"]);
+    assert.deepEqual(p.problems, []);
+    assert.equal(p.folder, "pr-notes");
+    // Nothing was copied.
+    assert.ok(!lib.list().some((x) => x.name === "pr-notes"));
+    // A taken name, and a folder with no SKILL.md, say why.
+    ctl.importFolder(src);
+    assert.match(ctl.previewFolder(src).problems[0], /already have/);
+    const bad = path.join(root, "incoming", "bad2");
+    fs.mkdirSync(bad);
+    const b = ctl.previewFolder(bad);
+    assert.equal(b.skill, null);
+    assert.match(b.problems[0], /no SKILL\.md/);
+  });
+
   it("registerSkillHandlers wires every channel", () => {
     const channels = [];
     registerSkillHandlers((ch) => channels.push(ch), {
@@ -199,6 +227,7 @@ describe("skillController", () => {
       "skills-get",
       "skills-import",
       "skills-list",
+      "skills-preview-folder",
       "skills-remove",
       "skills-save",
       "skills-set-team",

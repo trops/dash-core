@@ -2436,7 +2436,7 @@ function createPlanBuild(plan, deps, opts = {}) {
           });
         }
         if (step.approved) {
-          step.detail = "Tested";
+          step.detail = step.approved.tested ? "Tested" : "Saved untested";
           return;
         }
         const wait = new Error("waiting for you to test it");
@@ -2816,21 +2816,18 @@ function createPlanBuild(plan, deps, opts = {}) {
     const step = waitingPreview(stepId);
     if (!step) return Promise.resolve({ error: "Nothing is waiting there." });
     const picked = inputs && typeof inputs === "object" ? inputs : {};
-    // A bot's test (TST-003): Save only once a test finished, keeping it.
+    // A bot's test (TST-003): Save keeps a finished test as its sample. A
+    // test is offered, not required (John, 2026-12-15): Save without one.
     if (step.kind === "testbot") {
       const sample = picked.sample;
-      if (
-        !sample ||
-        typeof sample !== "object" ||
-        typeof sample.answer !== "string"
-      ) {
-        return Promise.resolve({
-          error: "Test it first: Save turns on once a test finishes.",
-        });
-      }
+      const tested =
+        !!sample &&
+        typeof sample === "object" &&
+        typeof sample.answer === "string";
       reset(step);
-      samples[step.bot] = JSON.parse(JSON.stringify(sample));
-      step.approved = { tested: true };
+      if (tested) samples[step.bot] = JSON.parse(JSON.stringify(sample));
+      else delete samples[step.bot];
+      step.approved = { tested };
       return run();
     }
     reset(step);

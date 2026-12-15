@@ -21,6 +21,7 @@ const {
   SKILLS_SAVE,
   SKILLS_REMOVE,
   SKILLS_IMPORT,
+  SKILLS_PREVIEW,
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,
@@ -151,6 +152,66 @@ function createSkillController(bots) {
       const detached = doDetach ? detach(name) : 0;
       changed();
       return { removed: true, detached };
+    },
+
+    /**
+     * What a skill folder holds, read only (the Create window's file way):
+     * its SKILL.md's name and when to use it, its files (at most 50, links
+     * left out), and why it can't be imported, if it can't.
+     * @returns {{ skill: { name, description }|null, files: string[],
+     *   problems: string[], folder: string }}
+     */
+    previewFolder(dir) {
+      const folder = path.basename(String(dir || ""));
+      const files = [];
+      const walk = (d, rel) => {
+        let entries = [];
+        try {
+          entries = fs.readdirSync(d, { withFileTypes: true });
+        } catch (_e) {
+          return;
+        }
+        for (const e of entries) {
+          if (files.length >= 50) return;
+          if (e.isSymbolicLink() || e.name.startsWith(".")) continue;
+          const r = rel ? `${rel}/${e.name}` : e.name;
+          if (e.isDirectory()) walk(path.join(d, e.name), r);
+          else if (e.isFile()) files.push(r);
+        }
+      };
+      walk(String(dir || ""), "");
+      let md;
+      try {
+        md = fs.readFileSync(path.join(dir, SKILL_FILE), "utf8");
+      } catch (_e) {
+        return {
+          skill: null,
+          files,
+          folder,
+          problems: [`There's no ${SKILL_FILE} in that folder.`],
+        };
+      }
+      const { skill, problems } = parseSkill(md, { folder });
+      const taken =
+        skill &&
+        lib()
+          .list()
+          .some((s) => s.name === skill.name);
+      return {
+        skill: skill
+          ? { name: skill.name, description: skill.description || "" }
+          : null,
+        files,
+        folder,
+        problems: [
+          ...(problems || []),
+          ...(taken
+            ? [
+                `You already have a skill called "${skill.name}". Delete or rename it first.`,
+              ]
+            : []),
+        ],
+      };
     },
 
     /**
@@ -327,6 +388,7 @@ function registerSkillHandlers(handle, bots) {
     ctl.remove(msg && msg.name, { detach: !!(msg && msg.detach) }),
   );
   handle(SKILLS_IMPORT, (_e, msg) => ctl.importFolder(msg && msg.dir));
+  handle(SKILLS_PREVIEW, (_e, msg) => ctl.previewFolder(msg && msg.dir));
   handle(SKILLS_FIND_SHARED, () => ctl.findShared());
   handle(SKILLS_EXTRACT, (_e, msg) => ctl.extract(msg && msg.skill));
   handle(SKILLS_SUGGESTIONS, () => ctl.suggestions());

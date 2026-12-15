@@ -70,7 +70,13 @@ export function useLeadContacts(ctx) {
   // In the Planner rail the columns fold away unless it's opened to its
   // full view (DASH-291); in the window, below NARROW_AT.
   const windowNarrow = useWindowWidth() < NARROW_AT;
-  const narrow = layout === "rail" ? !expanded || windowNarrow : windowNarrow;
+  // The Create window (release 8) is one size: never folded.
+  const narrow =
+    layout === "rail"
+      ? !expanded || windowNarrow
+      : layout === "create"
+        ? false
+        : windowNarrow;
   const [navOpen, setNavOpen] = useState(false);
   const [outsOpen, setOutsOpen] = useState(false);
   // What the right column holds, for its button: { count, needsYou }.
@@ -223,8 +229,10 @@ export function useLeadContacts(ctx) {
       ? waysFor(makingReq && makingReq.kind)
       : null;
   // A door that brings words for the box (a lead's hand-off) opens on Ask AI.
+  // The Create window opens straight on Ask AI (`request.way`, release 8).
   const [way, setWay] = useState(() =>
-    request && typeof request.draft === "string" && request.draft.trim()
+    (request && request.way === "ai") ||
+    (request && typeof request.draft === "string" && request.draft.trim())
       ? "ai"
       : null,
   );

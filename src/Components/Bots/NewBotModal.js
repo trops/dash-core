@@ -3,7 +3,9 @@ import {
   AlertBanner,
   Button,
   Button2,
+  Button3,
   ChatAvatar,
+  Checkbox,
   ConfirmationModal,
   Modal,
   PageHead,
@@ -33,19 +35,6 @@ const NO_STATUS = {
 
 const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
-
-/** Ask AI's first words for a bot: the name and SOUL.md typed so far. */
-export function plannerDraft(name = "", soul = "") {
-  const n = String(name || "").trim();
-  const s = String(soul || "").trim();
-  if (!n && !s) return "Help me make a new bot.";
-  return [
-    `Help me make a new bot${n ? ` called ${n}` : ""}.`,
-    s ? `Its SOUL.md so far:\n\n${s}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -78,12 +67,19 @@ function botsApi() {
  * @param {() => void} onClose
  * @param {(bot) => void} [onSaved]  the created bot
  * @param {object[]} [workspaces]  dashboards (its team's name, events)
+ * @param {{ title, status?, onBack, cancelRef? }} [withinCreate]  the whole
+ *   form inside the Create window (lead-workspace release 8, mark 74):
+ *   Create's title ("Making a bot", where it goes) with ← Back, no window
+ *   of its own. Create bot hands the bot to `onSaved` (Create's made
+ *   screen) instead of closing. `cancelRef.current()` is its ✕ (asks first
+ *   when something was entered).
  */
 export const NewBotModal = ({
   request,
   onClose,
   onSaved = null,
   workspaces = EMPTY,
+  withinCreate = null,
 }) => {
   const app = useContext(AppContext) || {};
   const statusTokens = useStatusTokens();
@@ -98,7 +94,6 @@ export const NewBotModal = ({
     setMissing(left);
   };
   const [showOnDashboard, setShowOnDashboard] = useState(true);
-  // What to do once closed: "close", or "planner" (talk it through).
   const [asksClose, setAsksClose] = useState(null);
   const formRef = useRef(null);
   const bodyRef = useRef(null);
@@ -127,34 +122,20 @@ export const NewBotModal = ({
       : workspaces.find((w) => w && String(w.id) === String(workspaceId)) ||
         null;
 
-  // "Let Planner walk me through it": the Lead window on Ask AI for a bot,
-  // with what was typed so far in its box.
-  const askPlanner = () =>
-    window.dispatchEvent(
-      new CustomEvent("dash:open-workspace", {
-        detail: {
-          key: "role:dashlead",
-          making: {
-            kind: "bot",
-            target: ws
-              ? { id: String(ws.id), name: ws.name || "" }
-              : { none: true },
-          },
-          draft: plannerDraft(form.name, form.soul),
-        },
-      }),
-    );
-  const close = (then = asksClose) => {
+  // `then`: what closing does — the window's close, or (in Create) ← Back.
+  const close = (then = null) => {
     setAsksClose(null);
-    onClose();
-    if (then === "planner") askPlanner();
+    if (typeof then === "function") then();
+    else onClose();
   };
   // Something entered (a name, a template, a page's setting): ask first.
   const leave = (then) => {
-    if (form.changes > 0) setAsksClose(then);
+    if (form.changes > 0) setAsksClose({ then });
     else close(then);
   };
-  const cancel = () => leave("close");
+  const cancel = () => leave(null);
+  if (withinCreate && withinCreate.cancelRef)
+    withinCreate.cancelRef.current = cancel;
 
   const save = async (definition) => {
     const bots = botsApi();
@@ -169,9 +150,9 @@ export const NewBotModal = ({
       ).catch(() => {});
     }
     // Closed once the form has marked it created (else its unmount would
-    // keep it in Recent).
+    // keep it in Recent). In Create, the made screen follows instead.
     setTimeout(() => {
-      onClose();
+      if (!withinCreate) onClose();
       if (saved && saved.id && onSaved) onSaved(saved);
     }, 0);
     return saved;
@@ -188,8 +169,8 @@ export const NewBotModal = ({
     : [];
   const [, title, what, when] =
     ADD_BOT_STEPS.find(([k]) => k === step) || ADD_BOT_STEPS[0];
-  // A new bot is created once a test of the form as it stands finishes
-  // (bot-test-run): the footer offers it on every step.
+  // Test is offered on every step, never required (bot-test-run TST-001
+  // AC6, John 2026-12-15).
   const testing = form.testPhase === "testing";
   const note = form.error ? (
     <span className={statusTokens.error.text} role="alert">
@@ -201,14 +182,12 @@ export const NewBotModal = ({
     <span data-testid="bot-test-note">
       {form.testActivity ? `Testing… ${form.testActivity}` : "Testing…"}
     </span>
-  ) : form.needsTest && form.testPhase === "failed" ? (
+  ) : form.testPhase === "failed" ? (
     <span className={statusTokens.error.text} data-testid="bot-test-note">
-      {`The test didn't finish${form.testError ? `: ${form.testError}` : "."} Test it again to create it.`}
+      {`The test didn't finish${form.testError ? `: ${form.testError}` : "."}`}
     </span>
-  ) : form.needsTest && form.testPhase === "stopped" ? (
-    <span data-testid="bot-test-note">
-      Test stopped. Test it again to create it.
-    </span>
+  ) : form.testPhase === "stopped" ? (
+    <span data-testid="bot-test-note">Test stopped.</span>
   ) : form.testNote ? (
     <span data-testid="bot-test-note">{form.testNote}</span>
   ) : form.testedNow ? (
@@ -219,17 +198,31 @@ export const NewBotModal = ({
     "Ready to create. The rest uses defaults; change any of it now or later."
   );
 
-  return (
-    <Modal
-      isOpen
-      setIsOpen={(open) => {
-        if (!open) cancel();
-      }}
-      width={WINDOW_WIDTH}
-      height={WINDOW_HEIGHT}
-    >
-      <div className="flex flex-col h-full w-full" data-testid="new-bot-modal">
-        <SettingsModal inline>
+  const body = (
+    <div className="flex flex-col h-full w-full" data-testid="new-bot-modal">
+      <SettingsModal inline>
+        {withinCreate ? (
+          // Create's title bar (the board's blank bot): ← Back to the
+          // ways, "Making a bot", where it goes, ✕.
+          <SettingsModal.Title
+            padding="px-5 py-4"
+            closeIconSize="h-[13px] w-[13px]"
+            avatar={
+              <Button3
+                size="sm"
+                title="← Back"
+                onClick={() => leave(withinCreate.onBack)}
+              />
+            }
+            title={withinCreate.title}
+            status={
+              withinCreate.status ? (
+                <span data-testid="new-bot-status">{withinCreate.status}</span>
+              ) : undefined
+            }
+            onClose={cancel}
+          />
+        ) : (
           <SettingsModal.Title
             padding="px-5 py-4"
             closeIconSize="h-[13px] w-[13px]"
@@ -244,126 +237,139 @@ export const NewBotModal = ({
                 {copy ? "New bot, a copy" : "New bot"}
               </span>
             }
-            actions={
-              <Button2
-                title="Let Planner walk me through it"
-                onClick={() => leave("planner")}
-              />
-            }
             onClose={cancel}
           />
-          <Sidebar width="w-[260px]">
-            <Sidebar.Content className="px-3">
-              <Sidebar.Group label="The bot">
-                <div className="flex flex-col gap-0.5">
-                  {ADD_BOT_STEPS.map(([key, label]) => (
-                    <Sidebar.Item
-                      key={key}
-                      active={key === step}
-                      attention={
-                        key === "soul" && (form.needsJob || form.needsTest)
-                      }
-                      onClick={() => setStep(key)}
-                    >
-                      {label}
-                    </Sidebar.Item>
-                  ))}
-                </div>
-              </Sidebar.Group>
-            </Sidebar.Content>
-          </Sidebar>
-          <SettingsModal.Body padding="px-6 py-5">
-            <div
-              ref={bodyRef}
-              className="flex flex-col gap-3"
-              data-testid={`new-bot-step-${step}`}
-            >
-              {request.note ? (
-                <div data-testid="bot-copy-note">
-                  <AlertBanner
-                    variant="info"
-                    size="compact"
-                    message={
-                      extras.length
-                        ? `${request.note} Also came along, not shown in these steps: ${extras.join(", ")}. You can change these in its settings after you create it.`
-                        : request.note
+        )}
+        <Sidebar width="w-[260px]">
+          <Sidebar.Content className="px-3">
+            <Sidebar.Group label="The bot">
+              <div className="flex flex-col gap-0.5">
+                {ADD_BOT_STEPS.map(([key, label]) => (
+                  <Sidebar.Item
+                    key={key}
+                    active={key === step}
+                    attention={
+                      key === "soul" && (form.needsJob || form.needsTest)
                     }
-                  />
-                </div>
-              ) : null}
-              <PageHead key={step} title={title} what={what} when={when} />
-              {/* One form across the steps: nothing typed is lost moving
-                  between them. */}
-              <BotDetail
-                bot={null}
-                isCreating
-                page={step}
-                formRef={formRef}
-                onStatus={setForm}
-                initial={request.initial || null}
-                defaultWorkspaceId={workspaceId}
-                providers={app.providers || {}}
-                workspaces={workspaces}
-                getWidgetConfig={getWidgetConfig}
-                onSave={save}
-                newBot={{
-                  template,
-                  setTemplate,
-                  missing,
-                  copy,
-                  dashboardName: ws ? ws.name || "its dashboard" : null,
-                  showOnDashboard,
-                  setShowOnDashboard,
-                }}
-                // Closed before it's created: kept in Recent (TST-003).
-                onLeave={(definition) =>
-                  keepBotForm({
-                    definition,
-                    workspaceId: ws ? ws.id : definition.workspaceId,
-                    draftId: request.draftId || null,
-                  })
-                }
-              />
-            </div>
-          </SettingsModal.Body>
-          <SettingsModal.Footer note={note}>
-            {/* The board's footer: Create bot (✕ closes; the menu moves
-                between steps). Test stays: a new bot is created once a
-                test of it finishes (bot-test-run). */}
-            {form.needsTest || testing ? (
-              <Button2
-                title={
-                  testing
-                    ? "Testing…"
-                    : form.testPhase === "idle"
-                      ? "Test"
-                      : "Test again"
-                }
-                disabled={!form.canTest}
-                onClick={() => formRef.current && formRef.current.test()}
-              />
+                    onClick={() => setStep(key)}
+                  >
+                    {label}
+                  </Sidebar.Item>
+                ))}
+              </div>
+            </Sidebar.Group>
+          </Sidebar.Content>
+        </Sidebar>
+        <SettingsModal.Body padding="px-6 py-5">
+          <div
+            ref={bodyRef}
+            className="flex flex-col gap-3"
+            data-testid={`new-bot-step-${step}`}
+          >
+            {request.note ? (
+              <div data-testid="bot-copy-note">
+                <AlertBanner
+                  variant="info"
+                  size="compact"
+                  message={
+                    extras.length
+                      ? `${request.note} Also came along, not shown in these steps: ${extras.join(", ")}. You can change these in its settings after you create it.`
+                      : request.note
+                  }
+                />
+              </div>
             ) : null}
-            <Button
-              title={form.saving ? "Creating…" : "Create bot"}
-              disabled={!form.canSave}
-              onClick={() => formRef.current && formRef.current.save()}
+            <PageHead key={step} title={title} what={what} when={when} />
+            {/* One form across the steps: nothing typed is lost moving
+                  between them. */}
+            <BotDetail
+              bot={null}
+              isCreating
+              page={step}
+              formRef={formRef}
+              onStatus={setForm}
+              initial={request.initial || null}
+              defaultWorkspaceId={workspaceId}
+              providers={app.providers || {}}
+              workspaces={workspaces}
+              getWidgetConfig={getWidgetConfig}
+              onSave={save}
+              newBot={{
+                template,
+                setTemplate,
+                missing,
+                copy,
+              }}
+              // Closed before it's created: kept in Recent (TST-003).
+              onLeave={(definition) =>
+                keepBotForm({
+                  definition,
+                  workspaceId: ws ? ws.id : definition.workspaceId,
+                  draftId: request.draftId || null,
+                })
+              }
             />
-          </SettingsModal.Footer>
-        </SettingsModal>
-        {/* Mounted only while asking: a dialog's layer is placed when it
-            mounts, and one mounted with the window would sit beneath it. */}
-        {asksClose ? (
-          <ConfirmationModal
-            isOpen
-            setIsOpen={() => setAsksClose(null)}
-            title="Close without creating it?"
-            message="What you entered is kept in Recent, so you can pick it up later."
-            confirmLabel="Close"
-            onConfirm={() => close()}
-            onCancel={() => setAsksClose(null)}
+          </div>
+        </SettingsModal.Body>
+        <SettingsModal.Footer note={note}>
+          {/* The board's footer (screen map marks 63, 70): Show results
+                on the dashboard, Test (Test again once it has run), Close
+                and Create bot. Test is offered, not required (John,
+                2026-12-15). Let Planner walk me through it is
+                gone (John, 2026-12-14): Ask AI is a way in Create. */}
+          {ws ? (
+            <Checkbox
+              label={`Show its results on ${ws.name || "its dashboard"}`}
+              checked={showOnDashboard}
+              onChange={(on) => setShowOnDashboard(!!on)}
+            />
+          ) : null}
+          <Button2
+            title={
+              testing
+                ? "Testing…"
+                : form.testPhase === "idle" || !form.testPhase
+                  ? "Test"
+                  : "Test again"
+            }
+            disabled={!form.canTest}
+            onClick={() => formRef.current && formRef.current.test()}
           />
-        ) : null}
-      </div>
+          <Button2 title="Close" onClick={cancel} />
+          <Button
+            title={form.saving ? "Creating…" : "Create bot"}
+            disabled={!form.canSave}
+            onClick={() => formRef.current && formRef.current.save()}
+          />
+        </SettingsModal.Footer>
+      </SettingsModal>
+      {/* Mounted only while asking: a dialog's layer is placed when it
+            mounts, and one mounted with the window would sit beneath it. */}
+      {asksClose ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setAsksClose(null)}
+          title="Close without creating it?"
+          message="What you entered is kept in Recent, so you can pick it up later."
+          confirmLabel="Close"
+          onConfirm={() => close(asksClose.then)}
+          onCancel={() => setAsksClose(null)}
+        />
+      ) : null}
+    </div>
+  );
+  // In Create the form is the window's body; otherwise its own window.
+  if (withinCreate) return body;
+  return (
+    <Modal
+      isOpen
+      setIsOpen={(open) => {
+        if (!open) cancel();
+      }}
+      width={WINDOW_WIDTH}
+      height={WINDOW_HEIGHT}
+    >
+      {body}
     </Modal>
   );
 };

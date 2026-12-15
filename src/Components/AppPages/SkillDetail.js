@@ -124,7 +124,8 @@ const GiveToTeam = ({ teams, onPick }) => {
  *   Used by                 teams and bots, Open / Remove, Give to a team…
  *
  * A built-in skill is read-only. `isNew` is a skill being written: its
- * name is a field and Save says Create.
+ * name is a field and Save says Create (`withinCreate`: the Create window's
+ * blank skill, saved from Create's footer).
  *
  * @param {(draft) => Promise<{ skill }|{ problems }>} onSave
  * @param {(dirty: boolean) => void} onDirtyChange
@@ -143,6 +144,12 @@ export const SkillDetail = ({
   onCancelNew = null,
   onDirtyChange = null,
   controlRef = null,
+  // The Create window's blank skill (release 8, mark 74): Settings › Skills'
+  // Write one, whole, with Create's footer Create (through controlRef) and
+  // ← Back as its Discard — no save bar of its own.
+  withinCreate = false,
+  // (can) — whether Create can save it now (a name it can be saved as).
+  onCanSave = null,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const statusTokens = useStatusTokens();
@@ -207,6 +214,12 @@ export const SkillDetail = ({
     setSaveProblems([]);
   };
   if (controlRef) controlRef.current = { save, discard };
+  const canSaveNew = !!toSkillName(draft.name);
+  const canRef = useRef(onCanSave);
+  canRef.current = onCanSave;
+  useEffect(() => {
+    if (canRef.current) canRef.current(isNew ? canSaveNew : dirty);
+  }, [canSaveNew, dirty, isNew]);
 
   const set = (key) => (v) => setDraft((d) => ({ ...d, [key]: v }));
   const problems = [...(skill.problems || []), ...saveProblems];
@@ -259,7 +272,12 @@ export const SkillDetail = ({
 
   return (
     <div className="flex flex-col flex-1 min-h-0" data-testid="skill-detail">
-      <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2">
+      {/* Inside Create it sits in Create's own scrolling column. */}
+      <div
+        className={
+          withinCreate ? "" : "flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2"
+        }
+      >
         <div
           className="flex flex-row items-center gap-3 pb-4 min-w-0"
           data-testid="skill-header"
@@ -424,7 +442,7 @@ export const SkillDetail = ({
         )}
       </div>
       {/* A built-in has nothing to save: no note, no Save / Discard. */}
-      {readOnly ? null : (
+      {readOnly || withinCreate ? null : (
         <SettingsSaveBar
           note={SAVE_NOTE}
           dirty={dirty}

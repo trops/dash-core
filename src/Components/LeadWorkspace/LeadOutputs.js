@@ -96,8 +96,9 @@ export const LeadOutputs = ({ ws }) => {
         }
       >
         {/* The window's close, in its own row above the column. In the
-            rail's full view its header has the close. */}
-        {layout === "rail" && !narrow ? null : (
+            rail's full view its header has the close; in Create (release
+            8) Create's title bar does. */}
+        {(layout === "rail" && !narrow) || layout === "create" ? null : (
           <div
             className={`flex-shrink-0 flex flex-row items-center justify-end px-3 py-2 border-b ${hairline}`}
           >

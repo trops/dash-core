@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ButtonIcon3,
   ChatAvatar,
   ConfirmationModal,
   FontAwesomeIcon,
@@ -127,6 +128,8 @@ export const DashSidebar = ({
   authProfile = null,
   onOpenWorkspace,
   onNewDashboard,
+  // The + beside Dash (screen map mark 64): the Create window.
+  onCreate = null,
   onOpenSettings,
   onOpenCommandPalette,
   onSignIn,
@@ -205,6 +208,15 @@ export const DashSidebar = ({
                   className="font-bold w-full"
                 />
               </div>
+              {onCreate ? (
+                <ButtonIcon3
+                  icon="plus"
+                  variant="outline"
+                  ariaLabel="Make something"
+                  tooltip="Make something: a dashboard, widget, bot, theme or skill"
+                  onClick={onCreate}
+                />
+              ) : null}
             </CollapsibleContent>
           </div>
           <CollapsibleContent>

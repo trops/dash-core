@@ -20,20 +20,25 @@ const source = fs.readFileSync(
 
 describe("DashboardStage — Create screen", () => {
   // Lead-workspace release 3c (frame 13): a new Dash Lead conversation.
-  test("the nav's + New dashboard starts a Dash Lead conversation on making one (not a modal)", () => {
+  test("the nav's + and New dashboard open the Create window (marks 64, 65)", () => {
+    expect(source).toMatch(/onCreate=\{\(\) => openCreate\(\)\}/);
     expect(source).toMatch(
-      /onNewDashboard=\{\(\) =>[\s\S]{0,300}"dash:open-workspace"[\s\S]{0,200}key: "role:dashlead",\s*making: \{ kind: "dashboard", from: "nav" \}/,
+      /onNewDashboard=\{\(\) =>\s*openCreate\(\{ making: \{ kind: "dashboard", from: "nav" \} \}\)/,
     );
   });
 
-  test("the palette's Create… starts a Dash Lead conversation", () => {
-    expect(source).toMatch(/onCreate=\{openDashLead\}/);
+  test("the palette's Create… opens the Create window on its kinds", () => {
+    expect(source).toMatch(/onCreate=\{openCreateWindow\}/);
+    expect(source).toMatch(/const openCreateWindow = \(\) => openCreate\(\);/);
   });
 
-  test("there's no Create window, nor a door to it (lead-workspace 6c)", () => {
+  test("the Create window (release 8) takes every making and empty cell; conversations stay with the rail", () => {
     expect(source).not.toMatch(/CreateModal/);
-    expect(source).not.toMatch(/dash:open-create/);
-    expect(source).not.toMatch(/createRequest/);
+    expect(source).toMatch(
+      /if \(isCreateRequest\(d\)\) return openCreate\(d\);/,
+    );
+    expect(source).toMatch(/useCreateDoor\(\{ activePageRef \}\)/);
+    expect(source).toMatch(/\{createDoor\.render\(\{/);
   });
 
   test("a door's words reach the conversation's reply box; Start from's no-AI starts come here", () => {

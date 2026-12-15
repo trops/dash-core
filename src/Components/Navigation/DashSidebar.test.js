@@ -128,6 +128,9 @@ jest.mock("@trops/dash-react", () => {
       </button>
     ),
     ConfirmationModal: () => null,
+    ButtonIcon3: ({ ariaLabel, onClick }) => (
+      <button aria-label={ariaLabel} onClick={onClick} />
+    ),
     useStatusTokens: () => {
       const make = (c) => ({
         text: `text-${c}-200`,
@@ -455,5 +458,22 @@ describe("DashSidebar — collapsed: the Dashboards menu (John, 2026-12-15)", ()
     fireEvent.click(screen.getByText("Dashboards"));
     fireEvent.click(screen.getByText(/All dashboards/));
     expect(onOpenSettings).toHaveBeenCalledWith("dashboards");
+  });
+});
+
+// Screen map mark 64: the + beside Dash opens the Create window.
+describe("DashSidebar — the + beside Dash", () => {
+  test("Make something is in the header beside Dash and calls onCreate", () => {
+    const onCreate = jest.fn();
+    renderWithContext({}, { onCreate });
+    const header = screen.getByTestId("nav-header");
+    expect(within(header).getByText("Dash")).toBeInTheDocument();
+    fireEvent.click(within(header).getByLabelText("Make something"));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  test("without onCreate there's no +", () => {
+    renderWithContext({});
+    expect(screen.queryByLabelText("Make something")).toBeNull();
   });
 });

@@ -1698,33 +1698,31 @@ describe("BotDetail — Test", () => {
     expect(onSave.mock.calls[0][0].sample).toEqual(SAMPLE);
   });
 
-  it("Create stays off until a test finishes", async () => {
+  it("Create is on without a test; Test is offered and an edit after it says so (John, 2026-12-15)", async () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     fill();
-    expect(screen.getByText("Create bot")).toBeDisabled();
-    expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
-      "Test it first: Create turns on once a test finishes.",
-    );
+    expect(screen.getByText("Create bot")).not.toBeDisabled();
+    expect(screen.queryByTestId("bot-test-note")).toBeNull();
     fireEvent.click(screen.getByText("Test"));
     await act(async () => {
       resolveTest({ status: "failed", error: "Web search isn't connected" });
     });
     expect(screen.getByText("Didn't finish")).toBeInTheDocument();
-    expect(screen.getByText("Create bot")).toBeDisabled();
+    expect(screen.getByText("Create bot")).not.toBeDisabled();
     fireEvent.click(screen.getAllByText("Test again")[0]);
     await act(async () => {
       resolveTest({ status: "completed", answer: "ok", sample: SAMPLE });
     });
     expect(screen.getByText("Create bot")).not.toBeDisabled();
     expect(screen.queryByTestId("bot-test-note")).toBeNull();
-    // An edit after the test: test it again to create it.
+    // An edit after the test says so; Create stays on.
     fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
       target: { value: "Deal Finder 2" },
     });
-    expect(screen.getByText("Create bot")).toBeDisabled();
+    expect(screen.getByText("Create bot")).not.toBeDisabled();
     expect(screen.getByTestId("bot-test-note")).toHaveTextContent(
-      "Changed since its test: test it again to create it.",
+      "Changed since its test.",
     );
   });
 

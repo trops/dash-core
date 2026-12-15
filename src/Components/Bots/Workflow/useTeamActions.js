@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { PublishBotDialog } from "../PublishBotDialog";
 import { useRegistryAuthGate } from "../../../hooks/useRegistryAuthGate";
+import { openCreate } from "../../../utils/openCreate";
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -12,8 +13,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The team's actions the old team view had, kept on the Workflow screen
- * (DASH-307): + Add bot (the Add bot window; `addBot({ onMade })` hears
- * the bot it makes), Export team, Publish team or
+ * (DASH-307): + Add bot (the Create window, release 8; `addBot({ onMade,
+ * step })` hears the bot it makes), Export team, Publish team or
  * a bot (with its registry sign-in and dialog), and a bot widget placed on
  * the dashboard. What they did goes to `setNote` ({ text, details? }).
  * Render `dialogs` once.
@@ -24,16 +25,29 @@ export function useTeamActions({ workspace, refresh, setNote }) {
   const [publish, setPublish] = useState(null); // { target, preview, result, error }
   const [publishing, setPublishing] = useState(false);
 
-  // `onMade(bot)`: called with the bot once Add bot creates it (a step's
-  // "make a new one" puts it in the line there, DASH-321).
+  // `onMade(bot)`: called with the bot once it's made (a step's "make a
+  // new one" puts it in the line there, DASH-321). It opens the Create
+  // window on Making a bot — for this dashboard (screen map mark 66); the
+  // Workflow then says where the bot is (`step`, its number).
   const addBot = (opts) => {
     const onMade =
       opts && typeof opts.onMade === "function" ? opts.onMade : null;
-    window.dispatchEvent(
-      new CustomEvent("dash:new-bot", {
-        detail: { workspaceId, ...(onMade ? { onMade } : {}) },
-      }),
-    );
+    const step = opts && opts.step ? opts.step : null;
+    openCreate({
+      making: {
+        kind: "bot",
+        from: "step",
+        target: {
+          id: String(workspaceId),
+          name: (workspace && workspace.name) || "",
+        },
+      },
+      onMade: async (bot) => {
+        if (onMade) await onMade(bot);
+        if (bot && step)
+          setNote({ text: `${bot.name || "The new bot"} is step ${step}.` });
+      },
+    });
   };
 
   const exportTeam = async () => {

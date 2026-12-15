@@ -53,14 +53,12 @@ describe("botFacts", () => {
 });
 
 describe("BotTestOutput", () => {
-  it("Save turns on once a test finishes, and keeps that test", async () => {
+  it("Save is on without a test (John, 2026-12-15); a finished test goes with it", async () => {
     const pb = { approve: jest.fn().mockResolvedValue({}), actionError: null };
     render(<BotTestOutput step={STEP} pb={pb} onChange={jest.fn()} />);
     expect(screen.getByText("Test Meeting Reminder")).toBeInTheDocument();
-    expect(screen.getByText("Save the bot")).toBeDisabled();
-    expect(
-      screen.getByText("Test it first: Save turns on once a test finishes."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Save the bot")).not.toBeDisabled();
+    expect(screen.queryByText(/Test it first/)).toBeNull();
     fireEvent.change(
       screen.getByPlaceholderText(
         "What it's asked on its schedule: Today's meetings",
@@ -79,6 +77,15 @@ describe("BotTestOutput", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByText("Save the bot"));
     expect(pb.approve).toHaveBeenCalledWith("testbot:0", { sample: SAMPLE });
+  });
+
+  it("Save without a test approves the step with no sample", async () => {
+    const pb = { approve: jest.fn().mockResolvedValue({}), actionError: null };
+    render(<BotTestOutput step={STEP} pb={pb} onChange={jest.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByText("Save the bot"));
+    });
+    expect(pb.approve).toHaveBeenCalledWith("testbot:0", {});
   });
 
   it("Change something goes to the Planner", () => {

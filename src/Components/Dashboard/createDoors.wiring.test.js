@@ -13,16 +13,19 @@ const stageSrc = read("Dashboard", "DashboardStage.js");
 describe("DashboardStage — one door (Phase 2a)", () => {
   // Lead-workspace release 3c (frame 13): making something starts a new
   // Dash Lead conversation.
-  it("the empty screen's New Dashboard starts a Dash Lead conversation, with no Wizard", () => {
-    expect(stageSrc).toMatch(/text="New Dashboard"\s*onClick=\{openDashLead\}/);
+  // Lead-workspace release 8: making something opens the Create window.
+  it("the empty screen's New Dashboard opens Create on Making a dashboard, with no Wizard", () => {
     expect(stageSrc).toMatch(
-      /function openDashLead\(\) \{[\s\S]{0,120}setWorkspaceRequest\(\{ key: "role:dashlead"/,
+      /text="New Dashboard"\s*onClick=\{openNewDashboard\}/,
+    );
+    expect(stageSrc).toMatch(
+      /const openNewDashboard = \(\) =>\s*openCreate\(\{ making: \{ kind: "dashboard", from: "nav" \} \}\);/,
     );
     expect(stageSrc).not.toMatch(/Wizard/);
   });
 
-  it("the palette's New Dashboard starts a Dash Lead conversation", () => {
-    expect(stageSrc).toMatch(/onCreateNewWorkspace=\{openDashLead\}/);
+  it("the palette's New Dashboard opens Create on Making a dashboard", () => {
+    expect(stageSrc).toMatch(/onCreateNewWorkspace=\{openNewDashboard\}/);
   });
 
   it("⌘N (Mac) / Ctrl+N starts a Dash Lead conversation — not while editing, over a dialog, or in a popout", () => {
@@ -88,13 +91,17 @@ describe("an empty cell's AI doors open its lead's conversation (lead-workspace 
       /new CustomEvent\("dash:open-workspace", \{\s*detail: \{\s*cell: \{\s*cellNumber: editSelection\.cellNumber,/,
     );
   });
-  it("the request carries the page being edited, and no Dash Lead key (its lead is found)", () => {
+  it("the request carries the page being edited, and no Dash Lead key (its lead is found); it opens Create (release 8)", () => {
     expect(stageSrc).toMatch(/activePageRef\.current = currentActivePageId;/);
     expect(stageSrc).toMatch(
       /d\.key \|\| \(d\.cell \? null : "role:dashlead"\)/,
     );
     expect(stageSrc).toMatch(
-      /cell:\s*d\.cell && d\.cell\.gridItemId != null && d\.cell\.cellNumber/,
+      /if \(isCreateRequest\(d\)\) return openCreate\(d\);/,
+    );
+    const door = read("Create", "useCreateDoor.js");
+    expect(door).toMatch(
+      /scope === "main" && activePageRef\s*\? activePageRef\.current/,
     );
   });
 });

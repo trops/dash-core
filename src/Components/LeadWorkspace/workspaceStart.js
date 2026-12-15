@@ -117,14 +117,9 @@ export const MAKE_KINDS = [
     example: "A skill for opening pull requests",
     icon: "wand-magic-sparkles",
   },
-  {
-    kind: "change",
-    title: "A change",
-    hint: "To a dashboard, widget, bot or theme you have",
-    example: "Change one of my dashboards",
-    icon: "pen",
-  },
 ];
+// "A change" left (screen map mark 64, approved 2026-12-14): changing
+// something you have is its own door (Change with AI, the theme editor).
 
 /**
  * Other ways to start a Dash Lead conversation (frame 13; in the middle

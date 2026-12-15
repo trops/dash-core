@@ -259,7 +259,8 @@ export const WorkflowView = ({
   const makeBot = () => {
     if (!pending) return;
     const at = pending.at;
-    actions.addBot({ onMade: (bot) => placeRef.current(bot, at) });
+    const step = Math.min(at, steps.length) + 1;
+    actions.addBot({ onMade: (bot) => placeRef.current(bot, at), step });
   };
   const removeStep = async (botId) => {
     const n = stepNumber(botId);

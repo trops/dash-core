@@ -1,7 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
-import { ChatAvatar, FontAwesomeIcon } from "@trops/dash-react";
+import {
+  Button3,
+  ChatAvatar,
+  ConfirmationModal,
+  FontAwesomeIcon,
+} from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
 import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
@@ -94,15 +99,21 @@ export const LeadConversation = ({ ws }) => {
     wizardStage,
     wp,
   } = ws;
+  // The Create window (release 8): Create has the title, so no header;
+  // ← Back leaves a conversation once asked, saying it's kept.
+  const create = layout === "create";
+  const [leaving, setLeaving] = useState(false);
+  const shownAbout =
+    create && aboutShown && aboutShown.label === "Making" ? null : aboutShown;
   return (
     <section
       aria-label="Conversation"
       // Lifted above the quiet sides: the conversation is the focus.
       className={`dr-chat-stage flex-1 min-w-0 flex flex-col min-h-0 ${
-        narrow ? "" : "mx-3 my-3 rounded-xl border overflow-hidden"
+        narrow || create ? "" : "mx-3 my-3 rounded-xl border overflow-hidden"
       } ${hairline} ${panel.backgroundColor || ""}`}
     >
-      {layout === "rail" && narrow ? (
+      {create ? null : layout === "rail" && narrow ? (
         // The rail (DASH-308, the Main board): straight into the chat —
         // who it's with, no bar of switches. Past chats are in History.
         <header
@@ -209,18 +220,44 @@ export const LeadConversation = ({ ws }) => {
       )}
       {/* What this conversation is about (frame 41): a page's New —
               also when it's reopened. */}
-      {aboutShown ? (
+      {create && open && ws.onBack ? (
         <div
-          className={`flex-shrink-0 flex flex-row px-6 pt-4 pb-3 border-b ${hairline}`}
+          className="flex-shrink-0 flex flex-row flex-wrap items-center gap-3 px-6 pt-4"
+          data-testid="create-conversation-back"
+        >
+          <Button3 size="sm" title="← Back" onClick={() => setLeaving(true)} />
+          {ws.goesOn}
+        </div>
+      ) : null}
+      {shownAbout ? (
+        <div
+          // In Create the line sits over the start, as the board draws it.
+          className={`flex-shrink-0 flex flex-row px-6 pt-4 ${
+            create ? "-mb-2" : `pb-3 border-b ${hairline}`
+          }`}
         >
           <span
             className={`rounded-full border px-3 py-1 text-sm ${hairline}`}
             data-testid="workspace-about"
           >
-            <span className={muted}>{aboutShown.label}:</span>{" "}
-            <span className={`font-semibold ${strong}`}>{aboutShown.text}</span>
+            <span className={muted}>{shownAbout.label}:</span>{" "}
+            <span className={`font-semibold ${strong}`}>{shownAbout.text}</span>
           </span>
         </div>
+      ) : null}
+      {leaving ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setLeaving(false)}
+          title="Leave this?"
+          message="What you've said so far is kept."
+          confirmLabel="Leave"
+          onConfirm={() => {
+            setLeaving(false);
+            if (ws.onBack) ws.onBack();
+          }}
+          onCancel={() => setLeaving(false)}
+        />
       ) : null}
       {/* A lead's team that isn't set up (DASH-119): its tasks can't
               start yet. "Finish setup ›" opens the first bot's Settings. */}
@@ -276,7 +313,9 @@ export const LeadConversation = ({ ws }) => {
         </div>
       ) : isBot && lone ? (
         <BotChat key={lone.id} bot={lone} />
-      ) : !open && ways && way === null ? (
+      ) : !open && ways && way === null && create ? null : !open && // The Create window has its own ways (it goes back to them).
+        ways &&
+        way === null ? (
         // Making a bot or a dashboard: its ways (frames 2 and 10).
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-6 py-6">
           <div className="my-auto">
