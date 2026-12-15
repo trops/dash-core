@@ -55,9 +55,13 @@ jest.mock(
 jest.mock("@trops/dash-react", () => {
   const React = require("react");
   const Sidebar = ({ children }) => <aside>{children}</aside>;
-  Sidebar.Header = ({ children }) => <div>{children}</div>;
+  Sidebar.Header = ({ children }) => (
+    <div data-testid="nav-header">{children}</div>
+  );
   Sidebar.Content = ({ children }) => <div>{children}</div>;
-  Sidebar.Footer = ({ children }) => <div>{children}</div>;
+  Sidebar.Footer = ({ children }) => (
+    <div data-testid="nav-footer">{children}</div>
+  );
   Sidebar.Trigger = () => <button>collapse</button>;
   // Mirrors dash-react: aria-current on the open item, the badge beside
   // the label, the attention dot's label.
@@ -101,6 +105,9 @@ jest.mock("@trops/dash-react", () => {
       />
     ),
     StatusBadge: ({ children }) => <span>{children}</span>,
+    ChatAvatar: ({ children }) => (
+      <span data-testid="account-avatar">{children}</span>
+    ),
     useDashTokens: () => ({ accent: "accent", muted: "muted" }),
     FontAwesomeIcon: ({ icon }) => <span data-icon={icon} />,
     ThemeContext: React.createContext({
@@ -132,6 +139,10 @@ jest.mock("@trops/dash-react", () => {
   };
 });
 
+jest.mock("../AppPages/ManageLayout", () => ({
+  ListGroupLabel: ({ text }) => <span>{text}</span>,
+}));
+
 // react-dom's createPortal renders into document.body. For tests
 // just inline the children so they appear in the testing-library
 // container.
@@ -140,7 +151,7 @@ jest.mock("react-dom", () => {
   return { ...actual, createPortal: (children) => children };
 });
 
-import { DashSidebar } from "./DashSidebar";
+import { DashSidebar, initialsOf } from "./DashSidebar";
 import { AppContext } from "../../Context/App/AppContext";
 
 const baseProps = {
@@ -329,6 +340,51 @@ describe("DashSidebar — dashboards", () => {
   });
 });
 
+describe("DashSidebar — the footer (John, 2026-12-14)", () => {
+  test("the account menu and Collapse sidebar sit under Settings, not by the logo", () => {
+    nav({ workspaces: WS });
+    const header = screen.getByTestId("nav-header");
+    const footer = screen.getByTestId("nav-footer");
+    const account = screen.getByRole("button", { name: /^Account: / });
+    const collapse = screen.getByRole("button", { name: "collapse" });
+    expect(
+      within(header).queryByRole("button", { name: /^Account: / }),
+    ).toBeNull();
+    expect(
+      within(header).queryByRole("button", { name: "collapse" }),
+    ).toBeNull();
+    expect(footer).toContainElement(account);
+    expect(footer).toContainElement(collapse);
+    // Settings first, then the account, then collapse.
+    const settings = within(footer).getByText("Settings").closest("button");
+    const order = (a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(order(settings, account)).toBeTruthy();
+    expect(order(account, collapse)).toBeTruthy();
+  });
+
+  test("the account shows its avatar and name", () => {
+    nav({
+      workspaces: WS,
+      authStatus: "authenticated",
+      authProfile: { displayName: "John Giatropoulos" },
+    });
+    const account = screen.getByRole("button", {
+      name: "Account: John Giatropoulos",
+    });
+    expect(within(account).getByTestId("account-avatar")).toHaveTextContent(
+      "JG",
+    );
+    expect(account).toHaveTextContent("John Giatropoulos");
+  });
+
+  test("initialsOf", () => {
+    expect(initialsOf("John Giatropoulos")).toBe("JG");
+    expect(initialsOf("john")).toBe("JO");
+    expect(initialsOf("")).toBe("?");
+  });
+});
+
 describe("DashSidebar — keyboard search", () => {
   test("typing keeps the matching dashboards; Enter opens the first; Esc clears", () => {
     const onOpenWorkspace = jest.fn();
@@ -369,5 +425,35 @@ describe("DashSidebar — keyboard search", () => {
     expect(screen.getByRole("button", { name: "probe" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement, { key: "ArrowUp" });
     expect(screen.getByRole("button", { name: "Code Factory" })).toHaveFocus();
+  });
+});
+
+describe("DashSidebar — collapsed: the Dashboards menu (John, 2026-12-15)", () => {
+  test("one Dashboards icon, no dot per dashboard; its menu finds, opens and goes to All dashboards", () => {
+    const onOpenWorkspace = jest.fn();
+    const onOpenSettings = jest.fn();
+    nav({
+      collapsed: true,
+      workspaces: WS,
+      menuItems: FOLDERS,
+      onOpenWorkspace,
+      onOpenSettings,
+    });
+    expect(screen.queryByText("Code Factory")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("nav-dashboards-menu")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Dashboards"));
+    const menu = screen.getByTestId("nav-dashboards-menu");
+    expect(within(menu).getByText(/Code Factory/)).toBeInTheDocument();
+    const find = within(menu).getByRole("searchbox", {
+      name: "Find a dashboard",
+    });
+    fireEvent.change(find, { target: { value: "algo" } });
+    expect(within(menu).queryByText(/Code Factory/)).not.toBeInTheDocument();
+    fireEvent.click(within(menu).getByText(/Algolia merchandising/));
+    expect(onOpenWorkspace).toHaveBeenCalledWith(WS[2]);
+    expect(screen.queryByTestId("nav-dashboards-menu")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Dashboards"));
+    fireEvent.click(screen.getByText(/All dashboards/));
+    expect(onOpenSettings).toHaveBeenCalledWith("dashboards");
   });
 });

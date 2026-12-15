@@ -3862,8 +3862,6 @@ const DashboardStageInner = ({
               setIsOpen={setIsAppSettingsOpen}
               initialSection={appSettingsInitialSection}
               openSeq={appSettingsSeq}
-              // The board's "← Back to <dashboard>" (DASH-317).
-              backTo={workspaceSelected?.name || null}
               workspaces={workspaceConfig}
               // The Manage pages (DASH-292): in Settings, in the app theme.
               pageAttention={{

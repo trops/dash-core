@@ -1,7 +1,7 @@
 # PRD: App Navigation — Manage pages in the left nav
 
 **Status:** Implemented (NAV-001–012, NAV-015–017). Open: NAV-008 AC4 / NAV-011 slice B (Add to dashboard), NAV-013, NAV-014.
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-14
 **Owner:** John
 **Related PRDs:** [bot-teams.md](./bot-teams.md) (Bots view, TEAM-011), [command-palette-navigation.md](./command-palette-navigation.md), [widget-installation-model.md](./widget-installation-model.md), [scoped-widget-ids.md](./scoped-widget-ids.md)
 
@@ -218,6 +218,8 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
   - The **team bar** shows on every dashboard, including one whose team is only its lead: the bots' faces, "<dashboard> team · N bots" (the lead counted), the next run, and On / Paused. The team's name, faces and badges are labels, not buttons (C2). _(A lead-only team says "<dashboard> team · just its lead", "No workflow yet" and Off, as the New Dashboard story draws; a dashboard with no lead (auto-leads off) says "0 bots" until DASH-341.)_
   - Not on the dashboard: Run now, Pause, Stop, Test, Setup, + Add bot, the team ⋯. _(They're on the Workflow's header, `Workflow/useTeamRunControls.js`; the command bar's "Run/Test the <team> team" run there when the Workflow is on screen, else on their own.)_
   - The app nav's **Settings** always shows its gear, open or collapsed (`DashSidebar`).
+  - **Settings** (a modal) has "Settings", Search and a close **X** at the top right; the X, Escape or a click outside closes it (through the unsaved-changes ask). _(John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a dashboard Settings wasn't opened from.)_
+  - The app nav's footer (John, 2026-12-14, screen map, DASH-327): **Settings**, then under it the **account menu** (the account's avatar and name) and **Collapse sidebar** at the right. DASH-308 had put the account menu and the collapse button at the top beside "Dash"; they're back at the bottom. Collapsed, the footer shows the Settings gear and the expand button.
 
 **NAV-017: Dashboards and folders in one place** _(implemented 2026-11-14 — mockup "Dashboards and folders (proposed)", option 3 + left nav, frames 3·1–3·6, approved 2026-11-14)_
 
@@ -231,7 +233,7 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
 - [x] AC4: Moving a dashboard: drag it onto a folder (or onto Not in a folder), or use the **Folder** field in its details.
 - [x] AC5: **New folder / Edit folder** in the detail: a name, the app's icon picker (suggested folder icons; the whole Font Awesome set when you search), and the dashboards in it as checkboxes with Select all and Find — many moved in one save. A folder that doesn't save says so and moves nothing; dashboards that don't move are counted.
 - [x] AC6: Left nav, expanded: under Manage, **Folders** — each folder one folded line with its icon and count (empty ones too), then Not in a folder. The arrow opens a folder in place (its dashboards, newest first); which are open is remembered on this computer. The name opens the Dashboards page on that folder.
-- [x] AC7: Left nav, collapsed: the Dashboards icon opens a menu beside the bar — Recents, the folders (open one in place), **Find a dashboard…**, and **All dashboards** (the page). Escape or a click outside closes it.
+- [x] AC7: Left nav, collapsed: the Dashboards icon opens a menu beside the bar — **Find a dashboard…**, every dashboard by folder (what needs you on each; Enter opens the first match), and **All dashboards** (Settings › Dashboards). Escape or a click outside closes it. _(John, 2026-12-15: DASH-292 had replaced this with one dot per dashboard, which can't be read; the menu is back. Recents are no longer tracked, so it has no Recents group.)_
 - [x] AC8: Folder ids saved as text ("1777165825716") match folders saved as numbers, everywhere (the page, the nav, the Folder field) — three of the user's dashboards had shown as unfiled. Nothing on disk is rewritten.
 
 **Implementation notes (NAV-017, 2026-11-14):**

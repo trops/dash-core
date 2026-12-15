@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from "react";
 import {
-  Button3,
+  ButtonIcon,
   ConfirmationModal,
   SearchInput,
   SettingsModal,
@@ -33,8 +33,8 @@ export function dialogOverPage(
 
 /**
  * AppSettingsModal — Settings (a dash-react SettingsModal), as the approved
- * Library board draws it (DASH-317): a top bar with "← Back to <dashboard>",
- * "Settings" and Search, the grouped menu, and the page picked beside it.
+ * Library board draws it (DASH-317): a top bar with "Settings", Search and
+ * a close X, the grouped menu, and the page picked beside it.
  * A page's Save / Discard (and its note) show in a footer only while it
  * has them.
  *
@@ -44,7 +44,6 @@ export function dialogOverPage(
  * @param {(key) => node} renderPage  draws a Manage page (AppPage)
  * @param {object} pageAttention  { bots: 2, issues: 1, … } — counts in
  *   the menu
- * @param {string} backTo  the dashboard Settings goes back to (its name)
  */
 export const AppSettingsModal = ({
   isOpen,
@@ -53,7 +52,6 @@ export const AppSettingsModal = ({
   openSeq = 0,
   renderPage = null,
   pageAttention = {},
-  backTo = null,
   workspaces = [],
   authStatus = "loading",
   authProfile = null,
@@ -130,30 +128,35 @@ export const AppSettingsModal = ({
         else if (!dialogOverPage()) requestLeave("close");
       }}
     >
-      {/* The board's top bar: back to the dashboard, the title in the
-          middle, Search. */}
+      {/* The top bar: "Settings", Search, and a close X at the right
+          (John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a
+          dashboard Settings wasn't opened from). */}
       <SettingsModal.Title padding="px-5 py-3.5">
         <div className="flex flex-row flex-wrap items-center justify-between gap-3 w-full min-w-0">
-          <Button3
-            title={backTo ? `← Back to ${backTo}` : "← Back"}
-            onClick={() => requestLeave("close")}
-          />
           <h2 className="font-semibold" style={{ fontSize: 17 }}>
             Settings
           </h2>
-          <div style={{ width: 280 }}>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Search"
-              ariaLabel="Search settings"
-              // The board's 34px field.
-              style={{ height: 34, paddingTop: 0, paddingBottom: 0 }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && firstMatch) {
-                  requestLeave(firstMatch.key);
-                }
-              }}
+          <div className="flex flex-row items-center gap-2">
+            <div style={{ width: 280 }}>
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder="Search"
+                ariaLabel="Search settings"
+                // The board's 34px field.
+                style={{ height: 34, paddingTop: 0, paddingBottom: 0 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && firstMatch) {
+                    requestLeave(firstMatch.key);
+                  }
+                }}
+              />
+            </div>
+            <ButtonIcon
+              icon="xmark"
+              ariaLabel="Close Settings"
+              size="sm"
+              onClick={() => requestLeave("close")}
             />
           </div>
         </div>

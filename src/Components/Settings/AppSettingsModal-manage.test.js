@@ -5,7 +5,7 @@
  * dashboards list, so Bots, Jobs, Providers, Skills, Widgets, Issues and
  * Themes (and Dashboards, for its folders) are reached from Settings' menu,
  * with their counts, beside the app's own settings — in the Library
- * board's groups (DASH-317), with ← Back and Search on top.
+ * board's groups (DASH-317), with Search and a close X on top.
  */
 import React from "react";
 import {
@@ -97,12 +97,11 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
     }
   });
 
-  it("← Back to the dashboard closes Settings", () => {
+  it("the X at the top right closes Settings; no Back to a dashboard (John, 2026-12-15)", () => {
     const setIsOpen = jest.fn();
-    open({ setIsOpen, backTo: "Code Factory" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "\u2190 Back to Code Factory" }),
-    );
+    open({ setIsOpen });
+    expect(screen.queryByText(/Back to/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });
 
@@ -167,17 +166,17 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
   };
   const dirtyPage = (dirty) => () => <DirtyPage dirty={dirty} />;
 
-  it("← Back with unsaved changes asks first; Cancel keeps Settings open, Discard closes it", () => {
+  it("The X with unsaved changes asks first; Cancel keeps Settings open, Discard closes it", () => {
     const setIsOpen = jest.fn();
     open({ setIsOpen, renderPage: dirtyPage(true) });
-    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
     const ask = screen.getByTestId("confirmation-modal");
     expect(ask).toHaveTextContent("Discard unsaved changes?");
     expect(setIsOpen).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByText("Cancel"));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(setIsOpen).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
     );
@@ -195,10 +194,10 @@ describe("AppSettingsModal — a page's unsaved changes (DASH-297)", () => {
     expect(screen.queryByTestId("page")).toBeNull();
   });
 
-  it("nothing unsaved: ← Back closes at once", () => {
+  it("nothing unsaved: the X closes at once", () => {
     const setIsOpen = jest.fn();
     open({ setIsOpen, renderPage: dirtyPage(false) });
-    fireEvent.click(screen.getByRole("button", { name: /^\u2190 Back/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });

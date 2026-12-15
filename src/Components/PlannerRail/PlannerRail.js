@@ -24,13 +24,13 @@ import { NeedsYouSection } from "../Bots/BotNotifications/NeedsYouSection";
 import { openPlace } from "../Bots/BotNotifications/notificationPlaces";
 import { useJobs } from "../../hooks/useJobs";
 import { OpenJobContext } from "../Jobs/openJobContext";
+import { openJob } from "../Jobs/jobText";
 import { PlannerLead } from "./PlannerLead";
 import { PlannerChats, leadChats } from "./PlannerChats";
 import { useRecentEntries } from "../LeadWorkspace/leadHelpers";
 import { LeadWorkspace } from "../LeadWorkspace/LeadWorkspace";
 import { PlannerJobs } from "./PlannerJobs";
 import { PlannerLauncher } from "./PlannerLauncher";
-import { JobSheet } from "./JobSheet";
 import {
   railWidth,
   useAttentionPulse,
@@ -83,8 +83,7 @@ function useLastReply(id, chats) {
 /**
  * PlannerRail — the Planner beside the dashboard (DASH-291, the mockup's
  * Main screen and dash-react's Screens/Main and Planner): one rail with
- * Lead / Inbox / Running / History, a launcher when it's closed, and a job
- * sheet over the dashboard.
+ * Lead / Inbox / Running / History, and a launcher when it's closed.
  *
  * - Lead: straight into the Lead conversation (PlannerLead; the board has
  *   no bar of switches under the tabs, DASH-308). It opens large over the
@@ -97,8 +96,9 @@ function useLastReply(id, chats) {
  *   board's cards (Open, Stop). History: your past Lead chats (each opens
  *   in a window over the app, DASH-308), then the jobs that ended, with
  *   the board's filter.
- * - Opening a job shows it in the job sheet (JobSheet), over the
- *   dashboard; the rail stays usable.
+ * - Opening a job goes to the Jobs page at that job (and its step), not a
+ *   sheet over the dashboard (John, 2026-12-15: DASH-308's job sheet
+ *   added little).
  *
  * Every door that opened the Lead opens the rail on it (`request`). In the
  * dashboard editor the rail is hidden; a door there opens the Lead in its
@@ -133,7 +133,6 @@ export const PlannerRail = ({
   const [autoOff, setAutoOff] = useState(false);
   // A door opened in the editor: the Lead shows over it until it's closed.
   const [overEditor, setOverEditor] = useState(false);
-  const [sheet, setSheet] = useState(null);
   // A message from the composer under Inbox, Running or History.
   const [send, setSend] = useState(null);
   const pauseAll = usePauseAll();
@@ -190,19 +189,15 @@ export const PlannerRail = ({
     if (!wantsFull) setAutoOff(false);
   }, [wantsFull]);
 
-  // A job opens in the sheet; anything else where it's answered.
+  // A job opens on the Jobs page at that job and step; anything else
+  // where it's answered.
   const openHere = useCallback((place) => {
     if (place && place.jobId) {
-      setSheet({
-        jobId: String(place.jobId),
-        stepId: place.stepId ? String(place.stepId) : null,
-        nonce: Date.now(),
-      });
+      openJob(place.jobId, place.stepId || null);
       return;
     }
     openPlace(place);
   }, []);
-  const closeSheet = useCallback(() => setSheet(null), []);
 
   // A clicked OS notification: the Inbox, and what it's about.
   const [notified, setNotified] = useState(null);
@@ -242,22 +237,19 @@ export const PlannerRail = ({
     // asks again.
     if (wantsFull) setAutoOff(true);
   }, [editing, wantsFull]);
-  // Escape closes the top layer only: the job sheet, then the full view
-  // (not while a dialog is over them; a folded column closes first, in
+  // Escape closes the full view (not while a dialog is over them; a folded column closes first, in
   // the Lead's own handler).
   useEffect(() => {
-    if ((!sheet && !expanded) || typeof window === "undefined")
-      return undefined;
+    if (!expanded || typeof window === "undefined") return undefined;
     const onKey = (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('[role="dialog"]')) return;
       e.preventDefault();
-      if (sheet) setSheet(null);
-      else back();
+      back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, expanded, back]);
+  }, [expanded, back]);
 
   // The Lead's doors out (a page, a dashboard, the theme editor…): back
   // from the full view first, so what they open shows.
@@ -297,7 +289,7 @@ export const PlannerRail = ({
       }),
     [],
   );
-  // A job from the past chat: the window closes, the sheet opens.
+  // A job from the past chat: the window closes, the Jobs page opens.
   const openFromPast = useCallback(
     (place) => {
       setPast(null);
@@ -501,12 +493,6 @@ export const PlannerRail = ({
           />
         </OpenJobContext.Provider>
       ) : null}
-      <JobSheet
-        sheet={sheet}
-        right={railOpen ? width : 0}
-        dashboards={dashboards}
-        onClose={closeSheet}
-      />
       {!open && !editing && !hideLauncher ? (
         <PlannerLauncher
           name={lead.name}
