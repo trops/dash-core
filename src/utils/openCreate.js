@@ -36,3 +36,25 @@ export function planWithDashTeam(
     }),
   );
 }
+
+/**
+ * Open the Create window (lead-workspace release 8, screen map marks 64–76):
+ * DashboardStage hears `dash:open-create`.
+ *
+ * @param {{ making?: { kind, from?, target? }, cell?, draft?, way?,
+ *   onMade?: (bot) => void }} [detail]  what's made (its ways), an empty
+ *   cell (Ask AI for it), words for the box, and who hears the bot it makes
+ */
+export function openCreate(detail = {}) {
+  window.dispatchEvent(
+    new CustomEvent("dash:open-create", { detail: detail || {} }),
+  );
+}
+
+/** Whether a `dash:open-workspace` request is Create's: a making or a cell. */
+export function isCreateRequest(d) {
+  if (!d || typeof d !== "object") return false;
+  if (d.cell && d.cell.gridItemId != null && d.cell.cellNumber) return true;
+  const kind = d.making && typeof d.making === "object" ? d.making.kind : null;
+  return ["dashboard", "bot", "widget", "theme", "skill"].includes(kind);
+}

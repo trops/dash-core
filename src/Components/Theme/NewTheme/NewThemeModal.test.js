@@ -427,3 +427,60 @@ describe("New theme", () => {
     window.removeEventListener("dash:open-workspace", heard);
   });
 });
+
+// The Create window's blank theme (lead-workspace release 8, mark 74).
+describe("New theme inside Create (withinCreate)", () => {
+  test("Name it is step 1 and starts empty; no The registry start and no describe link; no window or header of its own", () => {
+    setup({ props: { withinCreate: true } });
+    expect(screen.queryByTestId("modal")).toBeNull();
+    expect(screen.queryByText("New theme")).toBeNull();
+    const steps = screen.getAllByRole("heading", { level: 3 });
+    expect(steps.map((h) => h.textContent)).toEqual([
+      "1Name it",
+      "2Start from",
+      expect.stringMatching(/^3/),
+      "4Strength",
+    ]);
+    expect(nameBox()).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "The registry" })).toBeNull();
+    expect(screen.queryByText("describe it to the Dash Lead")).toBeNull();
+    // A preset doesn't fill the name.
+    expect(createBtn()).toBeDisabled();
+    // The board's checkbox, off (not today's switch, on).
+    const use = screen.getByRole("checkbox", {
+      name: "Use it for the app now",
+    });
+    expect(use).not.toBeChecked();
+    expect(screen.queryByRole("switch")).toBeNull();
+    // No inline "give it a name" until a name is typed.
+    expect(screen.queryByTestId("name-needed")).toBeNull();
+  });
+
+  test("Create theme hands it on and doesn't close; Cancel is back", () => {
+    const { onClose, onCreated, dashApi } = setup({
+      props: { withinCreate: true },
+    });
+    fireEvent.change(nameBox(), { target: { value: "Autumn" } });
+    fireEvent.click(createBtn());
+    expect(dashApi.saveTheme).toHaveBeenCalled();
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Autumn" }),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test("Settings › Themes' own window is unchanged: Start from first, registry and describe there", () => {
+    setup();
+    const steps = screen.getAllByRole("heading", { level: 3 });
+    expect(steps[0].textContent).toBe("1Start from");
+    expect(steps[3].textContent).toBe("4Name it");
+    expect(
+      screen.getByRole("switch", { name: "Use it for the app now" }),
+    ).toBeChecked();
+    expect(
+      screen.getByText("describe it to the Dash Lead"),
+    ).toBeInTheDocument();
+  });
+});

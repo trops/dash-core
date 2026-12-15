@@ -79,6 +79,10 @@ export function useLeadWorkspace({
   // The rail's full view (DASH-308): an output opened from the chat in the
   // folded rail (a plan, a build log) shows there, beside the chat.
   onExpand = null,
+  // The Create window (layout "create", lead-workspace release 8): a kind
+  // card picked on the first screen, and ← Back out of Ask AI.
+  onPickKind = null,
+  onBack = null,
 }) {
   const props = {
     onClose,
@@ -531,6 +535,8 @@ export function useLeadWorkspace({
   return {
     layout,
     expanded,
+    onPickKind,
+    onBack,
     aboutShown,
     all,
     allMode,

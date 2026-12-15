@@ -122,3 +122,31 @@ describe("botSkillMethods", () => {
     assert.equal({ ...methods }.SKILLS_SERVER, undefined);
   });
 });
+
+describe("setWorkflowName (Create's dashboard copy, release 8)", () => {
+  it("keeps the team's workflow name in its settings; empty clears it; no team, no name", () => {
+    const teams = {};
+    const ctl = {
+      ...methods,
+      _store: {
+        getTeamSettings: (ws) => ({ leadEnabled: true, ...(teams[ws] || {}) }),
+        setTeamSettings: (ws, patch) => {
+          teams[ws] = JSON.parse(
+            JSON.stringify({ ...(teams[ws] || {}), ...patch }),
+          );
+          return teams[ws];
+        },
+      },
+    };
+    assert.equal(
+      ctl.setWorkflowName("7", "  Fix DASH bugs ").workflowName,
+      "Fix DASH bugs",
+    );
+    assert.equal(
+      ctl.setWorkflowName("7", "x".repeat(200)).workflowName.length,
+      120,
+    );
+    assert.equal("workflowName" in ctl.setWorkflowName("7", ""), false);
+    assert.match(ctl.setWorkflowName(null, "A").error, /dashboard/);
+  });
+});

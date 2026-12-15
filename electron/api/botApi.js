@@ -77,6 +77,7 @@ const {
   BOTS_SET_TAKES_MCP_TASKS,
   BOTS_SET_ASKS_TASK_PASSPHRASE,
   BOTS_SET_ONE_JOB_AT_A_TIME,
+  BOTS_SET_WORKFLOW_NAME,
   BOTS_SET_USES_HANDOFFS,
   BOTS_CHECK_PACKAGES_LIST,
   BOTS_CHECK_PACKAGES_SEARCH,
@@ -316,6 +317,9 @@ const botApi = {
   /** { leadEnabled, introDismissed? } for a dashboard. */
   getTeamSettings: (workspaceId) =>
     ipcRenderer.invoke(BOTS_GET_TEAM_SETTINGS, { workspaceId }),
+  /** Name a team's workflow ("" clears it) → its team settings. */
+  setWorkflowName: (workspaceId, name) =>
+    ipcRenderer.invoke(BOTS_SET_WORKFLOW_NAME, { workspaceId, name }),
   /** A team's settings (DASH-57): { declared, values, usedBy }. */
   getTeamValues: (workspaceId) =>
     ipcRenderer.invoke(BOTS_GET_TEAM_VALUES, { workspaceId }),

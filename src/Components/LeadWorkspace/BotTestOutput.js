@@ -2,8 +2,9 @@
  * BotTestOutput — a bot an Ask AI build made, tested before it's saved
  * (bot-test-run TST-003; mockup "Test a bot", frame C1). In the outputs
  * panel, like a widget's preview: what it runs on and uses, Test it with,
- * Test, what came back (TestResult), then Save the bot — only once a test
- * finished, keeping that test as its sample — or Change something, which
+ * Test, what came back (TestResult), then Save the bot — a finished test
+ * is kept as its sample; a test isn't required (John, 2026-12-15) — or
+ * Change something, which
  * goes to the Planner.
  */
 import React, { useState } from "react";
@@ -76,10 +77,14 @@ export const BotTestOutput = ({ step, pb, onChange = null }) => {
   const testing = botTest.phase === "testing";
   const test = () => botTest.start(definition, prompt);
   const save = async () => {
-    if (!botTest.sample || saving) return;
+    if (saving) return;
     setSaving(true);
     try {
-      await pb.approve(step.id, { sample: botTest.sample });
+      // A finished test goes with it as its sample; none is needed.
+      await pb.approve(
+        step.id,
+        botTest.sample ? { sample: botTest.sample } : {},
+      );
     } finally {
       setSaving(false);
     }
@@ -149,11 +154,6 @@ export const BotTestOutput = ({ step, pb, onChange = null }) => {
         <span className="text-sm text-red-500">{pb.actionError}</span>
       ) : null}
       <div className="flex flex-row flex-wrap items-center justify-end gap-2">
-        {!botTest.sample ? (
-          <span className={`text-xs ${muted}`}>
-            Test it first: Save turns on once a test finishes.
-          </span>
-        ) : null}
         {onChange && !changing ? (
           <Button3
             title="Change something"
@@ -177,7 +177,7 @@ export const BotTestOutput = ({ step, pb, onChange = null }) => {
           title={saving ? "Saving…" : "Save the bot"}
           size="sm"
           onClick={save}
-          disabled={!botTest.sample || testing || saving}
+          disabled={testing || saving}
         />
       </div>
     </div>

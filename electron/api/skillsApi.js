@@ -10,6 +10,7 @@ const {
   SKILLS_SAVE,
   SKILLS_REMOVE,
   SKILLS_IMPORT,
+  SKILLS_PREVIEW,
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,
@@ -29,6 +30,11 @@ const skillsApi = {
     ipcRenderer.invoke(SKILLS_REMOVE, { name, detach }),
   /** Copy a skill folder (with a SKILL.md) into your skills. */
   importFolder: (dir) => ipcRenderer.invoke(SKILLS_IMPORT, { dir }),
+  /**
+   * What a skill folder holds, before Import (the Create window, release
+   * 8): { skill: { name, description }, files, problems } — nothing copied.
+   */
+  previewFolder: (dir) => ipcRenderer.invoke(SKILLS_PREVIEW, { dir }),
   /** A team's skills: every bot on the dashboard gets them. */
   setTeamSkills: (workspaceId, names) =>
     ipcRenderer.invoke(SKILLS_SET_TEAM, { workspaceId, names }),

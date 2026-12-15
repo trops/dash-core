@@ -14,7 +14,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { NewBotModal, plannerDraft } from "./NewBotModal";
+import { NewBotModal } from "./NewBotModal";
 import { AppContext } from "../../Context/App/AppContext";
 import {
   BOT_TEMPLATES,
@@ -184,6 +184,19 @@ describe("NewBotModal — Add bot", () => {
     expect(nameBox()).toHaveValue("Reviewer");
   });
 
+  test("a name the user typed stays when a template is picked (John, 2026-12-15)", async () => {
+    const { api } = setup({});
+    type(nameBox(), "Test bot from Create");
+    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    // Only a name typed: nothing to ask, the template fills SOUL.md.
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+    expect(nameBox()).toHaveValue("Test bot from Create");
+    expect(soulBox()).not.toHaveValue("");
+    fireEvent.click(footerButton("Create bot"));
+    await waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(api.save.mock.calls[0][0].name).toBe("Test bot from Create");
+  });
+
   test("over a copy's text, it asks to replace the copied text", () => {
     setup({ initial: { name: "Digest (copy)", instructions: "Sum up." } });
     fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
@@ -192,7 +205,8 @@ describe("NewBotModal — Add bot", () => {
     );
   });
 
-  const closeButton = () => screen.getByRole("button", { name: "Close" });
+  // The title bar's ✕ (the footer has its own Close too).
+  const closeButton = () => screen.getAllByRole("button", { name: "Close" })[0];
 
   test("✕ with something entered asks first", () => {
     const { onClose } = setup({});
@@ -308,88 +322,70 @@ describe("NewBotModal — Add bot", () => {
     ).toMatchObject({ name: "Half done" });
   });
 
-  test("Let Planner walk me through it: Create's Ask AI for a bot on its dashboard", () => {
-    const opened = jest.fn();
-    window.addEventListener("dash:open-workspace", opened);
+  test("the footer: Show results on the dashboard, Test, Close, Create bot; no Let Planner walk me through it (marks 63, 70)", () => {
     const { onClose } = setup({ workspaceId: 7 });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Let Planner walk me through it" }),
-    );
-    window.removeEventListener("dash:open-workspace", opened);
+    const footer = screen.getByRole("button", {
+      name: "Create bot",
+    }).parentElement;
+    expect(
+      within(footer).getByLabelText("Show its results on Support"),
+    ).toBeChecked();
+    expect(
+      within(footer).getByRole("button", { name: "Test" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Let Planner walk me through it" }),
+    ).toBeNull();
+    fireEvent.click(within(footer).getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
-    expect(opened.mock.calls[0][0].detail).toEqual({
-      key: "role:dashlead",
-      making: { kind: "bot", target: { id: "7", name: "Support" } },
-      // Ask AI opens with what was typed so far.
-      draft: "Help me make a new bot.",
-    });
   });
 
-  test("Planner carries the name and SOUL.md typed so far", () => {
-    const opened = jest.fn();
-    window.addEventListener("dash:open-workspace", opened);
-    setup({});
-    type(nameBox(), "Digest");
-    type(soulBox(), "Sum up the week.");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Let Planner walk me through it" }),
-    );
-    // Typed something: asks first, then opens Ask AI with it.
-    fireEvent.click(
-      within(screen.getByTestId("confirmation-modal")).getByText("Close"),
-    );
-    window.removeEventListener("dash:open-workspace", opened);
-    expect(opened.mock.calls[0][0].detail.draft).toBe(
-      "Help me make a new bot called Digest.\n\nIts SOUL.md so far:\n\nSum up the week.",
-    );
-  });
-
-  test("a test is needed: Test from the footer on any step turns Create on; an edit needs it again", async () => {
+  test("no forced test (John, 2026-12-15): Create bot is on with a name and a job; Test is offered and its sample goes with Create", async () => {
     const test = jest
       .fn()
       .mockResolvedValue({ status: "completed", sample: { text: "Hi" } });
     const { api } = setup({}, { test });
     type(nameBox(), "Digest");
     type(soulBox(), "Sum up the week.");
-    expect(footerButton("Create bot")).toBeDisabled();
-    // The dot stays on step 1 while a test is needed.
-    expect(menuItem("Name and SOUL.md")).toHaveAttribute(
-      "data-attention",
-      "true",
-    );
+    // Create bot is on before any test; no dot asks for one.
+    expect(footerButton("Create bot")).not.toBeDisabled();
+    expect(menuItem("Name and SOUL.md")).not.toHaveAttribute("data-attention");
+    expect(footer()).not.toHaveTextContent("Test it first");
     fireEvent.click(menuItem("Commands"));
     expect(screen.getByTestId("new-bot-step-cmds")).toBeInTheDocument();
-    expect(footer()).toHaveTextContent("Test it first");
     await act(async () => {
       fireEvent.click(footerButton("Test"));
     });
     expect(test).toHaveBeenCalledTimes(1);
     expect(test.mock.calls[0][0]).toMatchObject({ name: "Digest" });
-    await waitFor(() => expect(footerButton("Create bot")).not.toBeDisabled());
-    expect(footer()).toHaveTextContent("Tested");
-    expect(
-      within(footer()).queryByRole("button", { name: /^Test/ }),
-    ).toBeNull();
-    expect(menuItem("Name and SOUL.md")).not.toHaveAttribute("data-attention");
-    // An edit after the test: Create needs a new one, offered right there.
+    await waitFor(() => expect(footer()).toHaveTextContent("Tested"));
+    // Test stays in the footer once it has run, as Test again (mark 63).
+    expect(footerButton("Test again")).toBeInTheDocument();
+    // An edit after the test says so, and Create stays on.
     fireEvent.click(menuItem("Name and SOUL.md"));
     type(nameBox(), "Digest 2");
-    expect(footerButton("Create bot")).toBeDisabled();
-    expect(footer()).toHaveTextContent("test it again");
-    await act(async () => {
-      fireEvent.click(footerButton("Test again"));
-    });
-    await waitFor(() => expect(footerButton("Create bot")).not.toBeDisabled());
+    expect(footer()).toHaveTextContent("Changed since its test.");
+    expect(footerButton("Create bot")).not.toBeDisabled();
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
-    // The last test's sample goes with Create.
+    // The last finished test's sample goes with Create.
     expect(api.save.mock.calls[0][0]).toMatchObject({
       name: "Digest 2",
       sample: { text: "Hi" },
     });
   });
 
-  test("a failed test says so in the footer and offers Test again", async () => {
+  test("Create bot without a test saves it, with no sample", async () => {
+    const { api } = setup({}, {});
+    type(nameBox(), "Digest");
+    type(soulBox(), "Sum up the week.");
+    fireEvent.click(footerButton("Create bot"));
+    await waitFor(() => expect(api.save).toHaveBeenCalled());
+    expect(api.save.mock.calls[0][0]).toMatchObject({ name: "Digest" });
+    expect(api.save.mock.calls[0][0].sample).toBeUndefined();
+  });
+
+  test("a failed test says so in the footer and offers Test again; Create stays on", async () => {
     const test = jest
       .fn()
       .mockResolvedValue({ status: "failed", error: "No model" });
@@ -401,7 +397,91 @@ describe("NewBotModal — Add bot", () => {
     });
     expect(footer()).toHaveTextContent("The test didn't finish: No model");
     expect(footerButton("Test again")).not.toBeDisabled();
-    expect(footerButton("Create bot")).toBeDisabled();
+    expect(footerButton("Create bot")).not.toBeDisabled();
+  });
+
+  test("inside Create (mark 74): Create's title with ← Back and where it goes, no window of its own; Create bot hands the bot on without closing", async () => {
+    window.mainApi = {
+      bots: {
+        save: jest.fn().mockResolvedValue({ id: "b9", name: "Digest" }),
+        addBotWidget: jest.fn().mockResolvedValue({}),
+        saveCreateRecent: jest.fn().mockResolvedValue({ id: "r1" }),
+        removeCreateRecent: jest.fn().mockResolvedValue(true),
+        listToolSources: jest.fn().mockResolvedValue([]),
+      },
+      skills: { list: jest.fn().mockResolvedValue([]) },
+    };
+    const onClose = jest.fn();
+    const onSaved = jest.fn();
+    const onBack = jest.fn();
+    const cancelRef = { current: null };
+    render(
+      <AppContext.Provider value={{ providers: {} }}>
+        <NewBotModal
+          request={{ workspaceId: DASHBOARDS[0].id }}
+          onClose={onClose}
+          onSaved={onSaved}
+          workspaces={DASHBOARDS}
+          withinCreate={{
+            title: "Making a bot",
+            status: `Goes on: ${DASHBOARDS[0].name}`,
+            onBack,
+            cancelRef,
+          }}
+        />
+      </AppContext.Provider>,
+    );
+    expect(screen.queryByTestId("modal")).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Making a bot" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("new-bot-status")).toHaveTextContent(
+      `Goes on: ${DASHBOARDS[0].name}`,
+    );
+    // The footer: Show its results, Test, Close, Create bot (mark 63).
+    expect(footerButton("Test")).toBeInTheDocument();
+    expect(footerButton("Close")).toBeInTheDocument();
+    expect(typeof cancelRef.current).toBe("function");
+    // ← Back with nothing entered goes straight back.
+    fireEvent.click(screen.getByText("← Back"));
+    expect(onBack).toHaveBeenCalled();
+    type(nameBox(), "Digest");
+    type(soulBox(), "Sum up the week.");
+    fireEvent.click(footerButton("Create bot"));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(onSaved.mock.calls[0][0]).toMatchObject({ id: "b9" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("inside Create, ← Back with something entered asks first", () => {
+    window.mainApi = {
+      bots: {
+        save: jest.fn(),
+        saveCreateRecent: jest.fn().mockResolvedValue({ id: "r1" }),
+        removeCreateRecent: jest.fn().mockResolvedValue(true),
+        listToolSources: jest.fn().mockResolvedValue([]),
+      },
+      skills: { list: jest.fn().mockResolvedValue([]) },
+    };
+    const onBack = jest.fn();
+    render(
+      <AppContext.Provider value={{ providers: {} }}>
+        <NewBotModal
+          request={{}}
+          onClose={jest.fn()}
+          workspaces={DASHBOARDS}
+          withinCreate={{ title: "Making a bot", onBack }}
+        />
+      </AppContext.Provider>,
+    );
+    type(nameBox(), "Digest");
+    fireEvent.click(screen.getByText("← Back"));
+    expect(onBack).not.toHaveBeenCalled();
+    expect(screen.getByText("Close without creating it?")).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Close"),
+    );
+    expect(onBack).toHaveBeenCalled();
   });
 
   test("nothing to show without a request", () => {
@@ -452,12 +532,5 @@ describe("botTemplates", () => {
       commands: [],
       builtinTools: "all",
     });
-  });
-
-  test("plannerDraft: the name and SOUL.md typed so far", () => {
-    expect(plannerDraft("", "")).toBe("Help me make a new bot.");
-    expect(plannerDraft("Docs", "")).toBe(
-      "Help me make a new bot called Docs.",
-    );
   });
 });

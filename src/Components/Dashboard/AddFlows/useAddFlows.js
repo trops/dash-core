@@ -207,6 +207,7 @@ export function useAddFlows({
                     name: dashboard.name || "",
                   },
                 },
+                way: "ai",
               },
             }),
           );

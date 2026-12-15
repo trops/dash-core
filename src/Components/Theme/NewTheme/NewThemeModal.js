@@ -8,7 +8,6 @@ import {
   SearchInput,
   SectionLabel,
   SegmentedControl,
-  Switch,
   ThemeContext,
   getDashTokens,
   getStylesForItem,
@@ -26,6 +25,7 @@ import {
   getThemePresets,
 } from "../../../utils/themeGenerator";
 import { NewThemePreview } from "./NewThemePreview";
+import { NewThemeName } from "./NewThemeName";
 import {
   BASE_COLORS,
   BASE_COLOR_NAMES,
@@ -240,6 +240,14 @@ const RegistryPick = ({ picked, onPick }) => {
  * @param {{ open: boolean, onClose: () => void,
  *   onCreated?: (made: {key: string, name: string, usedForApp: boolean,
  *     previousAppKey: string|null}) => void }} props
+ *
+ * `withinCreate` (the Create window's blank theme, lead-workspace release
+ * 8, mark 74): only the body, under Create's title bar — **Name it is step
+ * 1** and starts empty (a preset never fills it), no The registry start and
+ * no "Or describe it to the Dash Lead" (Create's registry and Ask AI ways
+ * are those). Cancel is `onClose` (back to the ways); Create theme calls
+ * `onCreated`, and the window doesn't close itself. Settings › Themes' own
+ * window is unchanged.
  */
 export const NewThemeModal = ({
   open,
@@ -248,6 +256,7 @@ export const NewThemeModal = ({
   // Which way in it opens on (a STARTS value): Settings › Themes' "+ New
   // theme ▾" (DASH-304) opens it on the one picked.
   start: initialStart = "preset",
+  withinCreate = false,
 }) => {
   const {
     currentTheme,
@@ -276,7 +285,7 @@ export const NewThemeModal = ({
   const [strength, setStrength] = useState("balanced");
   const [name, setName] = useState("");
   const nameTouched = useRef(false);
-  const [useForApp, setUseForApp] = useState(true);
+  const [useForApp, setUseForApp] = useState(!withinCreate);
   const siteAsk = useRef(0);
   // Made and to be the app theme: switch once the app has it (switching
   // before the saved list arrives builds the theme from nothing).
@@ -306,9 +315,9 @@ export const NewThemeModal = ({
     setSite({ busy: false, found: null, error: null });
     setEditing(null);
     setStrength("balanced");
-    setName(first ? first.name : "");
+    setName(first && !withinCreate ? first.name : "");
     nameTouched.current = false;
-    setUseForApp(true);
+    setUseForApp(!withinCreate);
     siteAsk.current += 1;
     setRemixedFrom(null);
     setVariant(themeVariant || "dark");
@@ -326,7 +335,7 @@ export const NewThemeModal = ({
   }, [open]);
 
   const suggestName = (n) => {
-    if (!nameTouched.current) setName(n || "");
+    if (!nameTouched.current && !withinCreate) setName(n || "");
   };
 
   const fromColor = (hex, how) => {
@@ -433,7 +442,7 @@ export const NewThemeModal = ({
         if (onCreated) {
           onCreated({ key, name: theme.name, usedForApp, previousAppKey });
         }
-        onClose();
+        if (!withinCreate) onClose();
       },
       (e, err) => {
         setSaving(false);
@@ -451,28 +460,48 @@ export const NewThemeModal = ({
         detail: {
           key: "role:dashlead",
           making: { kind: "theme", from: "themes" },
+          way: "ai",
         },
       }),
     );
   };
 
+  // Name it: step 4 here, step 1 inside Create (approved, mark 74).
+  const nameStep = (n, last = false) => (
+    <Step n={n} title="Name it" last={last}>
+      <NewThemeName
+        name={name}
+        onName={(v) => {
+          nameTouched.current = true;
+          setName(v);
+        }}
+        problem={draft && problem && (name || !withinCreate) ? problem : null}
+        errorClass={status.error.icon}
+        useForApp={useForApp}
+        setUseForApp={setUseForApp}
+        checkbox={withinCreate}
+      />
+    </Step>
+  );
+  // Inside Create, no The registry start: Create's registry way is it.
+  const starts = withinCreate
+    ? STARTS.filter((x) => x.value !== "registry")
+    : STARTS;
+
   const presets = [...getThemePresets(), ...getBrandPresets()];
   const shownPresets = allPresets ? presets : presets.slice(0, PRESETS_SHOWN);
   const editRole = COLOR_ROLES.find((r) => r.key === editing);
 
-  return (
-    <Modal
-      isOpen={open}
-      setIsOpen={(v) => {
-        if (!v) onClose();
-      }}
-      width="w-11/12"
-      height="h-5/6"
+  const body = (
+    <div
+      className={
+        withinCreate
+          ? "flex flex-col flex-1 min-h-0 w-full"
+          : `dr-chat-shell flex flex-col h-full w-full rounded-xl overflow-hidden border ${panel.backgroundColor || ""} ${panel.borderColor || ""} ${panel.textColor || ""}`
+      }
+      data-testid="new-theme"
     >
-      <div
-        className={`dr-chat-shell flex flex-col h-full w-full rounded-xl overflow-hidden border ${panel.backgroundColor || ""} ${panel.borderColor || ""} ${panel.textColor || ""}`}
-        data-testid="new-theme"
-      >
+      {withinCreate ? null : (
         <div
           className={`flex flex-row items-center gap-3 px-5 py-4 border-b ${hairline}`}
         >
@@ -485,47 +514,50 @@ export const NewThemeModal = ({
           </div>
           <Button3 title="✕" ariaLabel="Close" size="sm" onClick={onClose} />
         </div>
+      )}
 
-        <div className="flex flex-row flex-1 min-h-0">
-          <div
-            className={`w-1/2 flex flex-col overflow-y-auto border-r ${hairline}`}
-          >
-            <Step n={1} title="Start from">
-              <div
-                className="grid grid-cols-5 gap-2"
-                role="group"
-                aria-label="Start from"
-              >
-                {STARTS.map((s) => {
-                  const on = s.value === start;
-                  return (
-                    <button
-                      key={s.value}
-                      type="button"
-                      aria-label={s.label}
-                      aria-pressed={on ? "true" : "false"}
-                      onClick={() => chooseStart(s.value)}
-                      style={on ? PICKED_STYLE : undefined}
-                      className={`text-left rounded-lg px-2.5 py-2 flex flex-col gap-1 ${pickLook(
-                        on,
-                        hairline,
-                        accentSoft,
-                      )}`}
+      <div className="flex flex-row flex-1 min-h-0">
+        <div
+          className={`w-1/2 flex flex-col overflow-y-auto border-r ${hairline}`}
+        >
+          {withinCreate ? nameStep(1) : null}
+          <Step n={withinCreate ? 2 : 1} title="Start from">
+            <div
+              className={`grid ${withinCreate ? "grid-cols-4" : "grid-cols-5"} gap-2`}
+              role="group"
+              aria-label="Start from"
+            >
+              {starts.map((s) => {
+                const on = s.value === start;
+                return (
+                  <button
+                    key={s.value}
+                    type="button"
+                    aria-label={s.label}
+                    aria-pressed={on ? "true" : "false"}
+                    onClick={() => chooseStart(s.value)}
+                    style={on ? PICKED_STYLE : undefined}
+                    className={`text-left rounded-lg px-2.5 py-2 flex flex-col gap-1 ${pickLook(
+                      on,
+                      hairline,
+                      accentSoft,
+                    )}`}
+                  >
+                    <FontAwesomeIcon
+                      icon={s.icon}
+                      className={`h-3.5 w-3.5 ${on ? accent : muted}`}
+                    />
+                    <span
+                      className={`text-sm font-semibold whitespace-nowrap ${strong}`}
                     >
-                      <FontAwesomeIcon
-                        icon={s.icon}
-                        className={`h-3.5 w-3.5 ${on ? accent : muted}`}
-                      />
-                      <span
-                        className={`text-sm font-semibold whitespace-nowrap ${strong}`}
-                      >
-                        {s.label}
-                      </span>
-                      <span className={`text-xs ${muted}`}>{s.sub}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {s.label}
+                    </span>
+                    <span className={`text-xs ${muted}`}>{s.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {withinCreate ? null : (
               <span className={`text-xs ${muted}`}>
                 Or{" "}
                 <button
@@ -536,190 +568,185 @@ export const NewThemeModal = ({
                   describe it to the Dash Lead
                 </button>
               </span>
-            </Step>
+            )}
+          </Step>
 
-            <Step n={2} title={COLORS_TITLE[start]}>
-              {start === "preset" ? (
-                <div className="grid grid-cols-3 gap-1.5" data-testid="presets">
-                  {shownPresets.map((p) => {
-                    const on = picked === p.name;
+          <Step n={withinCreate ? 3 : 2} title={COLORS_TITLE[start]}>
+            {start === "preset" ? (
+              <div className="grid grid-cols-3 gap-1.5" data-testid="presets">
+                {shownPresets.map((p) => {
+                  const on = picked === p.name;
+                  return (
+                    <button
+                      key={p.name}
+                      type="button"
+                      aria-pressed={on ? "true" : "false"}
+                      onClick={() => {
+                        setPicked(p.name);
+                        setColors(colorsOf(p));
+                        suggestName(p.name);
+                      }}
+                      style={on ? PICKED_STYLE : undefined}
+                      className={`text-left rounded-lg px-2.5 py-2 flex flex-col gap-1.5 ${pickLook(
+                        on,
+                        hairline,
+                        accentSoft,
+                      )}`}
+                    >
+                      <ThemeColorDots theme={p} size="h-3 w-3" />
+                      <span className={`text-xs truncate ${strong}`}>
+                        {p.name}
+                      </span>
+                    </button>
+                  );
+                })}
+                {!allPresets && presets.length > PRESETS_SHOWN ? (
+                  <button
+                    type="button"
+                    onClick={() => setAllPresets(true)}
+                    className={`text-xs font-semibold text-left px-2.5 ${accent}`}
+                  >
+                    {`More presets (${presets.length - PRESETS_SHOWN})`}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {start === "color" ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-row flex-wrap gap-1.5">
+                  {BASE_COLORS.map((hex) => (
+                    <Swatch
+                      key={hex}
+                      hex={hex}
+                      selected={base === hex}
+                      onClick={() => {
+                        setBase(hex);
+                        fromColor(hex, goWith);
+                      }}
+                    />
+                  ))}
+                </div>
+                <HexInput
+                  onUse={(hex) => {
+                    setBase(hex);
+                    fromColor(hex, goWith);
+                  }}
+                />
+                <div className="flex flex-row items-center gap-3">
+                  <span className={`text-xs ${muted}`}>The other colors</span>
+                  <SegmentedControl
+                    ariaLabel="The other colors"
+                    options={GO_WITH}
+                    value={goWith}
+                    onChange={(how) => {
+                      setGoWith(how);
+                      fromColor(base, how);
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {start === "random" ? (
+              <div className="flex flex-row items-center gap-3">
+                <Button3 title="↻ Shuffle again" size="sm" onClick={shuffle} />
+                <span className={`text-xs ${muted}`}>
+                  Greys stay grey; only your main, second and highlight colors
+                  change.
+                </span>
+              </div>
+            ) : null}
+
+            {start === "website" ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-row items-center gap-2">
+                  <div className="flex-1">
+                    <InputText
+                      value={url}
+                      onChange={setUrl}
+                      placeholder="https://www.example.com"
+                      ariaLabel="Website address"
+                    />
+                  </div>
+                  <Button3
+                    title={site.busy ? "Getting colors…" : "Get colors"}
+                    size="sm"
+                    disabled={site.busy || !url.trim()}
+                    onClick={getSiteColors}
+                  />
+                </div>
+                <span className={`text-xs ${muted}`}>
+                  {site.error
+                    ? site.error
+                    : site.found
+                      ? `Found ${site.found} colors on the site — Dash picked the four below. Click one to swap it.`
+                      : "Paste a website's address and Dash finds its colors."}
+                </span>
+              </div>
+            ) : null}
+
+            {start === "registry" ? (
+              <RegistryPick
+                picked={picked}
+                onPick={(pkg, key) => {
+                  const made = fromRegistry(pkg);
+                  if (!made || !made.colors) return;
+                  setPicked(key);
+                  setColors(made.colors);
+                  setRemixedFrom(made.remixedFrom);
+                  if (made.strength) setStrength(made.strength);
+                  suggestName(made.name);
+                }}
+              />
+            ) : null}
+
+            {draft ? (
+              <div className="flex flex-col gap-2" data-testid="four-colors">
+                <div className="grid grid-cols-4 gap-2">
+                  {COLOR_ROLES.map((r) => {
+                    const on = editing === r.key;
                     return (
                       <button
-                        key={p.name}
+                        key={r.key}
                         type="button"
+                        aria-label={`Change ${r.name}`}
                         aria-pressed={on ? "true" : "false"}
-                        onClick={() => {
-                          setPicked(p.name);
-                          setColors(colorsOf(p));
-                          suggestName(p.name);
-                        }}
+                        onClick={() => setEditing(on ? null : r.key)}
                         style={on ? PICKED_STYLE : undefined}
-                        className={`text-left rounded-lg px-2.5 py-2 flex flex-col gap-1.5 ${pickLook(
+                        className={`text-left rounded-lg p-2 flex flex-row items-center gap-2 ${pickLook(
                           on,
                           hairline,
                           accentSoft,
                         )}`}
                       >
-                        <ThemeColorDots theme={p} size="h-3 w-3" />
-                        <span className={`text-xs truncate ${strong}`}>
-                          {p.name}
+                        <span
+                          className="h-7 w-7 rounded-md flex-shrink-0"
+                          style={{ backgroundColor: swatchOf(r.key) }}
+                        />
+                        <span className="flex flex-col min-w-0">
+                          <span className={`text-xs font-semibold ${strong}`}>
+                            {r.name}
+                          </span>
+                          <span className={`text-xs truncate ${muted}`}>
+                            {r.use}
+                          </span>
                         </span>
                       </button>
                     );
                   })}
-                  {!allPresets && presets.length > PRESETS_SHOWN ? (
-                    <button
-                      type="button"
-                      onClick={() => setAllPresets(true)}
-                      className={`text-xs font-semibold text-left px-2.5 ${accent}`}
-                    >
-                      {`More presets (${presets.length - PRESETS_SHOWN})`}
-                    </button>
-                  ) : null}
                 </div>
-              ) : null}
-
-              {start === "color" ? (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-row flex-wrap gap-1.5">
-                    {BASE_COLORS.map((hex) => (
-                      <Swatch
-                        key={hex}
-                        hex={hex}
-                        selected={base === hex}
-                        onClick={() => {
-                          setBase(hex);
-                          fromColor(hex, goWith);
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <HexInput
-                    onUse={(hex) => {
-                      setBase(hex);
-                      fromColor(hex, goWith);
-                    }}
-                  />
-                  <div className="flex flex-row items-center gap-3">
-                    <span className={`text-xs ${muted}`}>The other colors</span>
-                    <SegmentedControl
-                      ariaLabel="The other colors"
-                      options={GO_WITH}
-                      value={goWith}
-                      onChange={(how) => {
-                        setGoWith(how);
-                        fromColor(base, how);
-                      }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {start === "random" ? (
-                <div className="flex flex-row items-center gap-3">
-                  <Button3
-                    title="↻ Shuffle again"
-                    size="sm"
-                    onClick={shuffle}
-                  />
-                  <span className={`text-xs ${muted}`}>
-                    Greys stay grey; only your main, second and highlight colors
-                    change.
-                  </span>
-                </div>
-              ) : null}
-
-              {start === "website" ? (
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-row items-center gap-2">
-                    <div className="flex-1">
-                      <InputText
-                        value={url}
-                        onChange={setUrl}
-                        placeholder="https://www.example.com"
-                        ariaLabel="Website address"
-                      />
-                    </div>
-                    <Button3
-                      title={site.busy ? "Getting colors…" : "Get colors"}
-                      size="sm"
-                      disabled={site.busy || !url.trim()}
-                      onClick={getSiteColors}
-                    />
-                  </div>
-                  <span className={`text-xs ${muted}`}>
-                    {site.error
-                      ? site.error
-                      : site.found
-                        ? `Found ${site.found} colors on the site — Dash picked the four below. Click one to swap it.`
-                        : "Paste a website's address and Dash finds its colors."}
-                  </span>
-                </div>
-              ) : null}
-
-              {start === "registry" ? (
-                <RegistryPick
-                  picked={picked}
-                  onPick={(pkg, key) => {
-                    const made = fromRegistry(pkg);
-                    if (!made || !made.colors) return;
-                    setPicked(key);
-                    setColors(made.colors);
-                    setRemixedFrom(made.remixedFrom);
-                    if (made.strength) setStrength(made.strength);
-                    suggestName(made.name);
-                  }}
-                />
-              ) : null}
-
-              {draft ? (
-                <div className="flex flex-col gap-2" data-testid="four-colors">
-                  <div className="grid grid-cols-4 gap-2">
-                    {COLOR_ROLES.map((r) => {
-                      const on = editing === r.key;
-                      return (
-                        <button
-                          key={r.key}
-                          type="button"
-                          aria-label={`Change ${r.name}`}
-                          aria-pressed={on ? "true" : "false"}
-                          onClick={() => setEditing(on ? null : r.key)}
-                          style={on ? PICKED_STYLE : undefined}
-                          className={`text-left rounded-lg p-2 flex flex-row items-center gap-2 ${pickLook(
-                            on,
-                            hairline,
-                            accentSoft,
-                          )}`}
-                        >
-                          <span
-                            className="h-7 w-7 rounded-md flex-shrink-0"
-                            style={{ backgroundColor: swatchOf(r.key) }}
-                          />
-                          <span className="flex flex-col min-w-0">
-                            <span className={`text-xs font-semibold ${strong}`}>
-                              {r.name}
-                            </span>
-                            <span className={`text-xs truncate ${muted}`}>
-                              {r.use}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {editRole ? (
-                    <div
-                      className={`flex flex-col gap-2 rounded-lg border p-3 ${hairline}`}
-                      data-testid="color-edit"
-                    >
-                      <span className={`text-xs font-semibold ${strong}`}>
-                        {`${editRole.name} — ${editRole.use.toLowerCase()}`}
-                      </span>
-                      <div className="flex flex-row flex-wrap gap-1.5">
-                        {(editing === "neutral"
-                          ? GREY_COLORS
-                          : BASE_COLORS
-                        ).map((hex) => (
+                {editRole ? (
+                  <div
+                    className={`flex flex-col gap-2 rounded-lg border p-3 ${hairline}`}
+                    data-testid="color-edit"
+                  >
+                    <span className={`text-xs font-semibold ${strong}`}>
+                      {`${editRole.name} — ${editRole.use.toLowerCase()}`}
+                    </span>
+                    <div className="flex flex-row flex-wrap gap-1.5">
+                      {(editing === "neutral" ? GREY_COLORS : BASE_COLORS).map(
+                        (hex) => (
                           <Swatch
                             key={hex}
                             hex={hex}
@@ -731,113 +758,103 @@ export const NewThemeModal = ({
                               }))
                             }
                           />
-                        ))}
-                      </div>
-                      <HexInput
-                        onUse={(hex) =>
-                          setColors((c) => ({ ...colorsOf(c), [editing]: hex }))
-                        }
-                      />
+                        ),
+                      )}
                     </div>
-                  ) : (
-                    <span className={`text-xs ${muted}`}>
-                      Click a color to change it.
-                    </span>
-                  )}
-                </div>
-              ) : null}
-            </Step>
-
-            <Step n={3} title="Strength">
-              <div className="flex flex-row items-center gap-3">
-                <SegmentedControl
-                  ariaLabel="Strength"
-                  options={STRENGTH_OPTIONS}
-                  value={strength}
-                  onChange={setStrength}
-                />
-                <span className={`text-xs flex-1 ${muted}`}>
-                  {STRENGTH_HELP[strength]}
-                </span>
+                    <HexInput
+                      onUse={(hex) =>
+                        setColors((c) => ({ ...colorsOf(c), [editing]: hex }))
+                      }
+                    />
+                  </div>
+                ) : (
+                  <span className={`text-xs ${muted}`}>
+                    Click a color to change it.
+                  </span>
+                )}
               </div>
-            </Step>
+            ) : null}
+          </Step>
 
-            <Step n={4} title="Name it" last>
-              <InputText
-                value={name}
-                onChange={(v) => {
-                  nameTouched.current = true;
-                  setName(v);
-                }}
-                placeholder="Theme name"
-                ariaLabel="Theme name"
-              />
-              {draft && problem ? (
-                <span
-                  className={`text-xs ${status.error.icon}`}
-                  data-testid="name-needed"
-                >
-                  {problem}
-                </span>
-              ) : null}
-              <Switch
-                label="Use it for the app now"
-                checked={useForApp}
-                onChange={(on) => setUseForApp(!!on)}
-              />
-            </Step>
-          </div>
-
-          <div className="flex-1 min-w-0 flex flex-col gap-3 px-5 py-4 overflow-y-auto">
-            <div className="flex flex-row items-center justify-between gap-3">
-              <SectionLabel
-                text={`Preview · ${
-                  STRENGTH_OPTIONS.find((o) => o.value === strength).label
-                }`}
-              />
+          <Step n={withinCreate ? 4 : 3} title="Strength" last={withinCreate}>
+            <div className="flex flex-row items-center gap-3">
               <SegmentedControl
-                ariaLabel="Preview variant"
-                options={VARIANTS}
-                value={variant}
-                onChange={setVariant}
+                ariaLabel="Strength"
+                options={STRENGTH_OPTIONS}
+                value={strength}
+                onChange={setStrength}
               />
+              <span className={`text-xs flex-1 ${muted}`}>
+                {STRENGTH_HELP[strength]}
+              </span>
             </div>
-            {draft ? (
-              <NewThemePreview theme={draft} variant={variant} />
-            ) : (
-              <div
-                className={`rounded-xl border p-8 text-center text-sm ${hairline} ${muted}`}
-              >
-                Pick colors and the preview shows here.
-              </div>
-            )}
-            <span className={`text-xs ${muted}`}>
-              Every dashboard and widget built from Dash components takes these
-              colors. Switch Dark / Light to check both.
-            </span>
-          </div>
+          </Step>
+
+          {withinCreate ? null : nameStep(4, true)}
         </div>
 
-        <div
-          className={`flex flex-row items-center gap-2 px-5 py-3 border-t ${hairline}`}
-        >
-          <span
-            className={`text-xs flex-1 ${muted}`}
-            data-testid="new-theme-note"
-          >
-            {saveError ||
-              (draft && problem) ||
-              "Nothing is saved until you create it."}
+        <div className="flex-1 min-w-0 flex flex-col gap-3 px-5 py-4 overflow-y-auto">
+          <div className="flex flex-row items-center justify-between gap-3">
+            <SectionLabel
+              text={`Preview · ${
+                STRENGTH_OPTIONS.find((o) => o.value === strength).label
+              }`}
+            />
+            <SegmentedControl
+              ariaLabel="Preview variant"
+              options={VARIANTS}
+              value={variant}
+              onChange={setVariant}
+            />
+          </div>
+          {draft ? (
+            <NewThemePreview theme={draft} variant={variant} />
+          ) : (
+            <div
+              className={`rounded-xl border p-8 text-center text-sm ${hairline} ${muted}`}
+            >
+              Pick colors and the preview shows here.
+            </div>
+          )}
+          <span className={`text-xs ${muted}`}>
+            Every dashboard and widget built from Dash components takes these
+            colors. Switch Dark / Light to check both.
           </span>
-          <Button3 title="Cancel" onClick={onClose} />
-          <Button
-            title={saving ? "Creating…" : "Create theme"}
-            disabled={!canCreate}
-            tooltip={problem || undefined}
-            onClick={create}
-          />
         </div>
       </div>
+
+      <div
+        className={`flex flex-row items-center gap-2 px-5 py-3 border-t ${hairline}`}
+      >
+        <span
+          className={`text-xs flex-1 ${muted}`}
+          data-testid="new-theme-note"
+        >
+          {saveError ||
+            (draft && problem) ||
+            "Nothing is saved until you create it."}
+        </span>
+        <Button3 title="Cancel" onClick={onClose} />
+        <Button
+          title={saving ? "Creating…" : "Create theme"}
+          disabled={!canCreate}
+          tooltip={problem || undefined}
+          onClick={create}
+        />
+      </div>
+    </div>
+  );
+  if (withinCreate) return open ? body : null;
+  return (
+    <Modal
+      isOpen={open}
+      setIsOpen={(v) => {
+        if (!v) onClose();
+      }}
+      width="w-11/12"
+      height="h-5/6"
+    >
+      {body}
     </Modal>
   );
 };

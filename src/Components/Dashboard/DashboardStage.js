@@ -99,6 +99,8 @@ import { BotPageModal } from "../Bots/BotPageModal";
 import { NewBotModal } from "../Bots/NewBotModal";
 import { dashboardCopy } from "../../utils/dashboardCopy";
 import { PlannerRail } from "../PlannerRail/PlannerRail";
+import { useCreateDoor } from "../Create/useCreateDoor";
+import { isCreateRequest, openCreate } from "../../utils/openCreate";
 import { usePendingApprovalCount } from "../Bots/usePendingApprovalCount";
 import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
 import { useIssueCounts } from "../../hooks/useIssues";
@@ -820,9 +822,12 @@ const DashboardStageInner = ({
   // "lead:<botId>" | "bot:<botId>"; detail.seed: a plan from another chat
   // (Open as a plan, release 3c) to carry on with the Dash Lead.
   const [workspaceRequest, setWorkspaceRequest] = useState(null);
+  // Making something, or an empty cell: the Create window (release 8).
+  const createDoor = useCreateDoor({ activePageRef });
   useEffect(() => {
     const onOpen = (e) => {
       const d = (e && e.detail) || {};
+      if (isCreateRequest(d)) return openCreate(d);
       setBotPageRequest(null);
       // The Planner shows beside the dashboard, not under Settings.
       setIsAppSettingsOpen(false);
@@ -1817,15 +1822,13 @@ const DashboardStageInner = ({
 
   // ─── Making something (create-entry CRE-001 / CRE-008; lead workspace) ──
 
-  // Making something starts a new Dash Lead conversation (lead-workspace
-  // release 3c, frame 13): the Create button, New dashboard, ⌘N; the pages'
-  // own New buttons too, saying what's made (release 6c); an empty cell and
-  // Change with AI open their dashboard's lead (6c-2, 6c-3).
-  function openDashLead() {
-    setBotPageRequest(null);
-    setWorkspaceRequest({ key: "role:dashlead", seq: Date.now() });
-  }
-  // ⌘N (Mac) / Ctrl+N starts one too — like every other door, not while
+  // Making something opens the Create window (lead-workspace release 8):
+  // the palette's Create… on the kinds, New Dashboard on its ways; the
+  // pages' New buttons and an empty cell too (`dash:open-workspace`).
+  const openCreateWindow = () => openCreate();
+  const openNewDashboard = () =>
+    openCreate({ making: { kind: "dashboard", from: "nav" } });
+  // ⌘N (Mac) / Ctrl+N starts a Dash Lead conversation — not while
   // editing a dashboard, nor over another dialog; never in a popout. On a
   // Mac, Ctrl+N stays the text fields' "next line".
   const editingRef = useRef(isEditingDashboard);
@@ -1898,8 +1901,9 @@ const DashboardStageInner = ({
 
   // Create's Copy one of your dashboards: saved as a new dashboard (as the
   // Dashboards page's Duplicate), then opened. Rejects on a failed save.
-  async function handleDuplicateDashboard(ws) {
-    const copy = dashboardCopy(ws);
+  async function handleDuplicateDashboard(ws, prepared = null) {
+    // Create's copy brings its team: the copy it prepared (release 8).
+    const copy = prepared || dashboardCopy(ws);
     await saveNewWorkspace({
       dashApi,
       appId: credentials?.appId,
@@ -3352,17 +3356,11 @@ const DashboardStageInner = ({
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onOpenWorkspace={handleOpenTabGuarded}
+                // Create (marks 64, 65): the + beside Dash, and New
+                // dashboard on Making a dashboard.
+                onCreate={() => openCreate()}
                 onNewDashboard={() =>
-                  // Its ways to make one, in the Planner (as Settings ›
-                  // Dashboards' New Dashboard).
-                  window.dispatchEvent(
-                    new CustomEvent("dash:open-workspace", {
-                      detail: {
-                        key: "role:dashlead",
-                        making: { kind: "dashboard", from: "nav" },
-                      },
-                    }),
-                  )
+                  openCreate({ making: { kind: "dashboard", from: "nav" } })
                 }
                 onOpenSettings={(section) =>
                   openAppSettings(section || "general")
@@ -3645,7 +3643,7 @@ const DashboardStageInner = ({
                         <ButtonIcon
                           icon="plus"
                           text="New Dashboard"
-                          onClick={openDashLead}
+                          onClick={openNewDashboard}
                           size="sm"
                         />
                       </div>
@@ -4100,6 +4098,32 @@ const DashboardStageInner = ({
                 handleOpenTabGuarded(ws);
               }}
             />
+            {createDoor.render({
+              dashboards: workspaceConfig,
+              menuId: menuItems && menuItems.length ? menuItems[0].id : 1,
+              onOpenDashboard: (ws) => (
+                loadWorkspaces(),
+                handleOpenTabGuarded(ws)
+              ),
+              onCreateDashboard: (name) =>
+                handleCreateFromTemplate(
+                  createLayoutFromTemplate(
+                    layoutTemplates[0],
+                    menuItems && menuItems.length ? menuItems[0].id : 1,
+                  ),
+                  themeKey || null,
+                  name,
+                ),
+              onDuplicateDashboard: handleDuplicateDashboard,
+              leadProps: {
+                onOpenPage: handleOpenPage,
+                onOpenDashboard: handleOpenBuiltDashboard,
+                onOpenThemeEditor: handleOpenThemeManager,
+                onPublishTheme: setPublishThemeRequest,
+                onStartWithoutAi: handleStartWithoutAi,
+                onOpenSettings: (section) => openAppSettings(section),
+              },
+            })}
           </>
         )}
       </DndProvider>
@@ -4118,7 +4142,7 @@ const DashboardStageInner = ({
             setIsConfigModalOpen(true);
           }}
           onOpenWorkspace={handleOpenTabGuarded}
-          onCreateNewWorkspace={openDashLead}
+          onCreateNewWorkspace={openNewDashboard}
           onCreateNewFolder={() =>
             handleOpenPage("dashboards", {
               folderLink: { newFolder: true, nonce: Date.now() },
@@ -4141,7 +4165,7 @@ const DashboardStageInner = ({
             appContext.changeDebugMode(!appContext.debugMode)
           }
           onOpenDiscover={() => openAppSettings("widgets")}
-          onCreate={openDashLead}
+          onCreate={openCreateWindow}
         />
       )}
 

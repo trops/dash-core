@@ -6,6 +6,7 @@ const SKILLS_GET = "skills-get";
 const SKILLS_SAVE = "skills-save";
 const SKILLS_REMOVE = "skills-remove";
 const SKILLS_IMPORT = "skills-import";
+const SKILLS_PREVIEW = "skills-preview-folder";
 const SKILLS_SET_TEAM = "skills-set-team";
 const SKILLS_FIND_SHARED = "skills-find-shared";
 const SKILLS_EXTRACT = "skills-extract";
@@ -19,6 +20,7 @@ module.exports = {
   SKILLS_SAVE,
   SKILLS_REMOVE,
   SKILLS_IMPORT,
+  SKILLS_PREVIEW,
   SKILLS_SET_TEAM,
   SKILLS_FIND_SHARED,
   SKILLS_EXTRACT,

@@ -8,6 +8,8 @@
 // What a bot does: copied (deeply — the copy shares nothing with it).
 const COPIED = [
   "instructions",
+  // Its skills (the Create window's copy detail lists them, mark 72).
+  "skills",
   "provider",
   "model",
   "modelSelection",

@@ -257,7 +257,9 @@ it("make a new one: the bot Add bot makes becomes that step", async () => {
   fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
   fireEvent.click(screen.getByRole("button", { name: "make a new one" }));
   expect(mockAddBot).toHaveBeenCalledTimes(1);
-  const { onMade } = mockAddBot.mock.calls[0][0];
+  const { onMade, step } = mockAddBot.mock.calls[0][0];
+  // Its number, for the Workflow's "<bot> is step N." (release 8).
+  expect(typeof step).toBe("number");
   // Made in the Add bot window: not in the team's list yet.
   await onMade(bot("fresh"));
   await waitFor(() => expect(saves.some((x) => x.id === "fresh")).toBe(true));

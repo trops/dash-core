@@ -226,13 +226,10 @@ describe("bot builds — tested before it's saved", () => {
     assert.ok(!d.calls.some((c) => c[0] === "saveBot"));
   });
 
-  it("Save needs a finished test, and keeps it as the sample", async () => {
+  it("Save keeps a finished test as the sample", async () => {
     const d = deps();
     const b = createPlanBuild(unassigned, d, { bot: true });
     await b.run();
-    const refused = await b.approve("testbot:0", {});
-    assert.match(refused.error, /Test it first/);
-    assert.ok(!d.calls.some((c) => c[0] === "saveBot"));
     const state = await b.approve("testbot:0", { sample: SAMPLE });
     assert.equal(state.status, "done");
     const save = d.calls.find((c) => c[0] === "saveBot");
@@ -240,6 +237,21 @@ describe("bot builds — tested before it's saved", () => {
     assert.equal(
       state.steps.find((s) => s.id === "testbot:0").detail,
       "Tested",
+    );
+  });
+
+  it("Save without a test (John, 2026-12-15): saved, with no sample", async () => {
+    const d = deps();
+    const b = createPlanBuild(unassigned, d, { bot: true });
+    await b.run();
+    const state = await b.approve("testbot:0", {});
+    assert.equal(state.status, "done");
+    const save = d.calls.find((c) => c[0] === "saveBot");
+    assert.ok(save);
+    assert.equal(save[3], undefined);
+    assert.equal(
+      state.steps.find((s) => s.id === "testbot:0").detail,
+      "Saved untested",
     );
   });
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Modal } from "@trops/dash-react";
 import { BuildWalk } from "./BuildViews";
 import { ModelInfoContext } from "./ModelInfo";
@@ -29,8 +29,12 @@ export function wantsFullView(ws) {
  * each bot is doing (LeadOutputs), resizable. Its state and actions are
  * useLeadWorkspace's.
  *
- * Two layouts (DASH-291):
+ * Three layouts (DASH-291; "create", release 8):
  * - "modal": a large window over the app.
+ * - "create": inside the Create window (release 8): no leads or Recents
+ *   (LeadNav), no header (Create has its title); the kinds on the start
+ *   (`onPickKind`), ← Back (`onBack`), Outputs once something is made,
+ *   and each bot its build saves (`onBotMade`).
  * - "rail": inside the Planner rail: only the conversation (DASH-308 — no
  *   ☰ or Outputs drawers; an output opened from the chat opens the rail's
  *   full view through `onExpand`); `expanded` (the full view) unfolds the
@@ -78,6 +82,32 @@ export const LeadWorkspace = (props) => {
   useEffect(() => {
     if (onWantsFull) onWantsFull(wantsFull);
   }, [wantsFull, onWantsFull]);
+  // In Create, back to the ways (from Where it goes) is Create's own ways.
+  const backToCreate =
+    layout === "create" && !ws.open && !!ws.ways && ws.way === null;
+  useEffect(() => {
+    if (backToCreate && props.onBack) props.onBack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backToCreate]);
+  // A bot the build saved (Ask AI in Create): told to whoever opened Create
+  // (a Workflow step places it there, DASH-321). Each bot once.
+  const savedBots = (ws.pb && ws.pb.state && ws.pb.state.bots) || null;
+  const toldBots = useRef(new Set());
+  const savedKey = savedBots
+    ? Object.values(savedBots)
+        .map((b) => b && b.id)
+        .filter(Boolean)
+        .join(",")
+    : "";
+  useEffect(() => {
+    if (!props.onBotMade || !savedBots) return;
+    for (const b of Object.values(savedBots)) {
+      if (!b || !b.id || toldBots.current.has(b.id)) continue;
+      toldBots.current.add(b.id);
+      props.onBotMade({ id: b.id, name: b.name });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
   const {
     authGate,
     drawerOpen,
@@ -93,13 +123,17 @@ export const LeadWorkspace = (props) => {
     wp,
   } = ws;
   const rail = layout === "rail";
+  // The Create window (release 8): no leads or Recents column; Outputs only
+  // once something is being made or asked (not on the kinds).
+  const create = layout === "create";
   // The folded rail (DASH-308): only the conversation — no ☰ or Outputs
   // drawers; its outputs open in the rail's full view.
   const folded = rail && !props.expanded;
+  const outputsShown = create ? !!(ws.open || ws.makingShown) : !folded;
   const shell = (
     <div
       className={`dr-chat-shell relative flex flex-row h-full w-full overflow-hidden ${
-        rail ? "" : "rounded-xl border"
+        rail || create ? "" : "rounded-xl border"
       } ${panel.backgroundColor || ""} ${panel.borderColor || ""} ${panel.textColor || ""}`}
       data-testid="lead-workspace"
       data-layout={layout}
@@ -124,9 +158,9 @@ export const LeadWorkspace = (props) => {
           }}
         />
       ) : null}
-      {folded ? null : <LeadNav ws={ws} />}
+      {folded || create ? null : <LeadNav ws={ws} />}
       <LeadConversation ws={ws} />
-      {folded ? null : <LeadOutputs ws={ws} />}
+      {outputsShown ? <LeadOutputs ws={ws} /> : null}
     </div>
   );
   const after = (
@@ -147,7 +181,7 @@ export const LeadWorkspace = (props) => {
   return (
     <ModelInfoContext.Provider value={modelInfo}>
       <LeadLayoutContext.Provider value={layout}>
-        {rail ? (
+        {rail || create ? (
           <>
             {shell}
             {after}

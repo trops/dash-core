@@ -1205,7 +1205,6 @@ describe("release 3a: matches the mockup", () => {
       "A botWorks on its own — on a schedule, an event or a click“A bot that sums up my email each morning”",
       "A themeColors for the app or one dashboard“A Halloween theme”",
       "A skillKnow-how your bots load only when they need it“A skill for opening pull requests”",
-      "A changeTo a dashboard, widget, bot or theme you have“Change one of my dashboards”",
     ]);
     fireEvent.click(within(kinds).getByRole("button", { name: /A theme/ }));
     const box = screen.getByRole("textbox", { name: "Ask Dash Lead" });
@@ -2042,6 +2041,18 @@ describe("release 3b: building in the conversation", () => {
     expect(window.mainApi.bots.resumePlanBuild).not.toHaveBeenCalled();
   });
 
+  test("each bot the build saves is told once to onBotMade (Create: a Workflow step places it)", async () => {
+    const onBotMade = jest.fn();
+    await buildIt(PLAN, { onBotMade });
+    push({ ...RUNNING, bots: { 0: { id: "b_new", name: "Lights-off bot" } } });
+    push({ ...RUNNING, bots: { 0: { id: "b_new", name: "Lights-off bot" } } });
+    await waitFor(() => expect(onBotMade).toHaveBeenCalledTimes(1));
+    expect(onBotMade).toHaveBeenCalledWith({
+      id: "b_new",
+      name: "Lights-off bot",
+    });
+  });
+
   test("a bot to test before it's saved: the test runs in the chat, not on the right (DASH-21 frame 8)", async () => {
     await buildIt();
     push({
@@ -2070,9 +2081,10 @@ describe("release 3b: building in the conversation", () => {
     expect(
       within(test).getByRole("button", { name: "Test" }),
     ).toBeInTheDocument();
+    // No forced test (John, 2026-12-15): Save the bot is on.
     expect(
       within(test).getByRole("button", { name: "Save the bot" }),
-    ).toBeDisabled();
+    ).not.toBeDisabled();
     // Nothing to open on the right for it.
     expect(screen.queryByTestId("workspace-output-test")).toBeNull();
     expect(within(c).queryByTestId("workspace-build-card")).toBeNull();
@@ -4940,5 +4952,105 @@ describe("make it in Create — review fixes", () => {
         name: "Change",
       }),
     ).toBeNull();
+  });
+});
+
+// The Create window (lead-workspace release 8, mark 64): the lead
+// workspace's conversation inside Create — no leads or Recents column, no
+// header, the five kinds and nothing else on the start.
+describe("layout create (the Create window)", () => {
+  test("the start: What should we make?, five equal kind cards, the box; no examples, caption, Or start from, A change, leads or Recents", () => {
+    const onPickKind = jest.fn();
+    render(
+      <LeadWorkspace
+        layout="create"
+        request={{ key: "role:dashlead" }}
+        onClose={jest.fn()}
+        onPickKind={onPickKind}
+        onBack={jest.fn()}
+      />,
+    );
+    const start = screen.getByTestId("workspace-start");
+    expect(start).toHaveTextContent("What should we make?");
+    const kinds = within(start).getByTestId("create-kinds");
+    expect(
+      within(kinds)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "DashboardWidgets and bots together on one screen",
+      "BotWorks on its own: on a schedule, an event or a click",
+      "WidgetOne tile that shows or does one thing",
+      "ThemeColors for the app or one dashboard",
+      "SkillKnow-how your bots load only when they need it",
+    ]);
+    expect(start).not.toHaveTextContent("A change");
+    expect(start).not.toHaveTextContent("“");
+    expect(screen.queryByTestId("workspace-start-from")).toBeNull();
+    expect(screen.queryByTestId("workspace-make-kinds")).toBeNull();
+    expect(screen.queryByTestId("workspace-thread-new")).toBeNull();
+    expect(screen.queryByText("New conversation")).toBeNull();
+    // No Outputs on the kinds.
+    expect(screen.queryByRole("complementary", { name: "Outputs" })).toBeNull();
+    expect(
+      screen.getByRole("textbox", { name: "Ask Dash Lead" }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(kinds).getByRole("button", { name: /^Bot/ }));
+    expect(onPickKind).toHaveBeenCalledWith("bot");
+  });
+
+  test("once asked, ← Back asks Leave this? (what was said is kept), then goes back", () => {
+    const onBack = jest.fn();
+    render(
+      <LeadWorkspace
+        layout="create"
+        request={{ key: "role:dashlead" }}
+        onClose={jest.fn()}
+        onPickKind={jest.fn()}
+        onBack={onBack}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Ask Dash Lead" }), {
+      target: { value: "A bot that sums up my email" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(mockAskProps).not.toBeNull();
+    const bar = screen.getByTestId("create-conversation-back");
+    fireEvent.click(within(bar).getByText("← Back"));
+    expect(onBack).not.toHaveBeenCalled();
+    const ask = screen.getByTestId("confirmation-modal");
+    expect(ask).toHaveTextContent("Leave this?");
+    expect(ask).toHaveTextContent("What you've said so far is kept.");
+    fireEvent.click(within(ask).getByText("Leave"));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  test("making a bot opens on Ask AI with ← Back to Create's ways and Outputs on the right; no ways of its own", () => {
+    const onBack = jest.fn();
+    render(
+      <LeadWorkspace
+        layout="create"
+        request={{
+          key: "role:dashlead",
+          way: "ai",
+          making: { kind: "bot", target: { id: "ws1", name: "Life HQ" } },
+        }}
+        onClose={jest.fn()}
+        onBack={onBack}
+      />,
+    );
+    expect(screen.queryByTestId("make-ways")).toBeNull();
+    const start = screen.getByTestId("workspace-start");
+    expect(start).toHaveTextContent("What should the bot do?");
+    expect(within(start).getByTestId("make-goes-on")).toHaveTextContent(
+      "Life HQ",
+    );
+    expect(
+      screen.getByRole("complementary", { name: "Outputs" }),
+    ).toBeInTheDocument();
+    // Create's title says what's made: no Making: line here.
+    expect(screen.queryByTestId("workspace-about")).toBeNull();
+    fireEvent.click(within(start).getByText("← Back"));
+    expect(onBack).toHaveBeenCalled();
   });
 });

@@ -83,9 +83,8 @@ export const BotDetail = ({
   page = "soul",
   onStatus = null,
   formRef = null,
-  // Add bot (DASH-288): its template and "Show its results" choice, held by
-  // the window across pages — { template, setTemplate, dashboardName,
-  // showOnDashboard, setShowOnDashboard }.
+  // Add bot (DASH-288): its template, held by
+  // the window across pages — { template, setTemplate, missing, copy }
   newBot = null,
 }) => {
   const from = bot || initial;
@@ -622,23 +621,19 @@ export const BotDetail = ({
       setTestedSnapshot(testingSnapshot.current);
   }, [botTest.sample, botTest.phase, botTest.testId]);
   const testedNow = testedSnapshot !== null && testedSnapshot === snapshot;
-  // A new bot is created only once a test of it finishes (no bot that
-  // can't run). Where tests can't run at all, nobody is trapped.
-  const testsRun = !!getMainApi()?.bots?.test;
-  const needsTest = isCreating && !hasBuiltin && testsRun && !testedNow;
+  // Test is offered, never required (bot-test-run TST-001 AC6, changed by
+  // John 2026-12-15: "I should not have been forced to test the bot prior
+  // to saving"). A test that finished still goes with Create as its sample.
+  const needsTest = false;
   const canSave =
     name.trim() &&
     (hasBuiltin || (program ? !!(step && step.use) : instructions.trim())) &&
     !saving &&
-    (isCreating || dirty) &&
-    !needsTest;
-  // What the footer says about testing, if anything.
-  const testNote = hasBuiltin
-    ? null
-    : needsTest
-      ? testedSnapshot
-        ? "Changed since its test: test it again to create it."
-        : "Test it first: Create turns on once a test finishes."
+    (isCreating || dirty);
+  // What the footer says about testing: a new bot changed since its test.
+  const testNote =
+    !hasBuiltin && isCreating && testedSnapshot && !testedNow
+      ? "Changed since its test."
       : null;
 
   const canTest =

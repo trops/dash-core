@@ -288,6 +288,7 @@ export const SkillsPage = ({ form }) => {
                 detail: {
                   key: "role:dashlead",
                   making: { kind: "skill", from: "skills" },
+                  way: "ai",
                 },
               }),
             )

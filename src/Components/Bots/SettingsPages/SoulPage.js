@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertBanner,
   Button2,
-  Checkbox,
   ConfirmationModal,
   Field,
   InputText,
@@ -71,7 +70,12 @@ function TemplatePicker({ form }) {
       skills: library,
       servers: availableServers || [],
     });
-    setName(fill.name);
+    // A name the user typed stays (John, 2026-12-15: picking Docs renamed
+    // his bot); the template's name fills only an empty one, or one that's
+    // still the last template's.
+    const last = templateOf(newBot.template);
+    const typed = String(name || "").trim();
+    if (!typed || (last && typed === last.name.trim())) setName(fill.name);
     setInstructions(fill.soul);
     skillsState.setSkills(fill.skills);
     skillsState.setAlways([]);
@@ -89,7 +93,16 @@ function TemplatePicker({ form }) {
   };
   const pick = (key) => {
     const next = key === newBot.template ? null : key;
-    if (editedSinceTemplate(newBot.template, name, instructions))
+    // Only a SOUL.md the user changed is asked about: the name stays.
+    const last = templateOf(newBot.template);
+    if (
+      editedSinceTemplate(
+        newBot.template,
+        last ? last.name : "",
+        instructions,
+      ) &&
+      String(instructions || "").trim() !== ""
+    )
       setAsking(next);
     else apply(next);
   };
@@ -129,8 +142,8 @@ function TemplatePicker({ form }) {
           }
           message={
             asked
-              ? `${asked.label} replaces the name and SOUL.md with its own.`
-              : "A blank bot clears the name and SOUL.md."
+              ? `${asked.label} replaces the SOUL.md with its own. The name you gave it stays.`
+              : "A blank bot clears the SOUL.md. The name you gave it stays."
           }
           confirmLabel="Replace"
           onConfirm={() => {
@@ -304,13 +317,6 @@ export const SoulPage = ({ form }) => {
           )}
         </>
       )}
-      {newBot && newBot.dashboardName ? (
-        <Checkbox
-          label={`Show its results on ${newBot.dashboardName}`}
-          checked={newBot.showOnDashboard}
-          onChange={(on) => newBot.setShowOnDashboard(!!on)}
-        />
-      ) : null}
       {/* Add bot tests from its footer (DASH-288 review); its answer shows
           here once a test has run. Bot settings has no Test it (the board;
           no "try it" panels on settings pages): its jobs are the proof. */}
