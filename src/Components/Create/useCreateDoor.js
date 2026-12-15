@@ -34,6 +34,11 @@ export function useCreateDoor({ activePageRef = null } = {}) {
       // the Dash team) opens on Ask AI.
       way: d.way === "ai" || typeof d.draft === "string" ? "ai" : null,
       onMade: typeof d.onMade === "function" ? d.onMade : null,
+      // A registry bot to review (Dashboard settings › Team, DASH-334).
+      registryRef:
+        typeof d.registryRef === "string" && d.registryRef
+          ? d.registryRef
+          : null,
       seq: Date.now(),
     });
   const openRef = useRef(open);

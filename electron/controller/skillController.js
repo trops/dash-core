@@ -97,6 +97,9 @@ function createSkillController(bots) {
       if (Array.isArray(team.skills) && team.skills.includes(name)) {
         s.setTeamSettings(ws, {
           skills: team.skills.filter((x) => x !== name),
+          ...(Array.isArray(team.skillsAlways)
+            ? { skillsAlways: team.skillsAlways.filter((x) => x !== name) }
+            : {}),
         });
         n++;
       }
@@ -357,19 +360,34 @@ function createSkillController(bots) {
       return r;
     },
 
-    /** A team's skills (every bot on the dashboard gets them). */
-    setTeamSkills(workspaceId, names) {
+    /**
+     * A team's skills (every bot on the dashboard gets them), and which of
+     * them every run loads up front (DASH-334, Dashboard settings › Team's
+     * Always load: `skillsAlways`, like a bot's own `alwaysSkills`).
+     * `always` left out keeps the ones already set that are still on the
+     * team.
+     */
+    setTeamSkills(workspaceId, names, always) {
       if (workspaceId == null || workspaceId === "") {
         return { error: "Which team?" };
       }
       const list = Array.isArray(names) ? names : [];
       const bad = list.filter((n) => !isSkillName(n));
       if (bad.length) return { error: `Not skill names: ${bad.join(", ")}` };
+      const skills = [...new Set(list)];
+      const before = store().getTeamSettings(workspaceId) || {};
+      const want = Array.isArray(always)
+        ? always
+        : Array.isArray(before.skillsAlways)
+          ? before.skillsAlways
+          : [];
+      const skillsAlways = [...new Set(want)].filter((n) => skills.includes(n));
       const team = store().setTeamSettings(workspaceId, {
-        skills: [...new Set(list)],
+        skills,
+        skillsAlways,
       });
       changed();
-      return { skills: team.skills };
+      return { skills: team.skills, always: team.skillsAlways };
     },
   };
 }
@@ -396,7 +414,11 @@ function registerSkillHandlers(handle, bots) {
     ctl.actOnSuggestion(msg && msg.key, msg && msg.action),
   );
   handle(SKILLS_SET_TEAM, (_e, msg) =>
-    ctl.setTeamSkills(msg && msg.workspaceId, msg && msg.names),
+    ctl.setTeamSkills(
+      msg && msg.workspaceId,
+      msg && msg.names,
+      msg ? msg.always : undefined,
+    ),
   );
   return ctl;
 }

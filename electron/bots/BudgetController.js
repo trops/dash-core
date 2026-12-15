@@ -38,6 +38,7 @@
 
 const { runCost, normalizeUsage } = require("./runCost");
 const {
+  PERIODS,
   readBudget,
   dayKey,
   monthKey,
@@ -192,6 +193,26 @@ class BudgetController {
       usd += (b && b[key] && b[key].usd) || 0;
     }
     return usd;
+  }
+
+  /**
+   * Dollars each scope spent in the period now is in (DASH-334, the team's
+   * "Each bot this period"): the same buckets the caps count. An unknown
+   * period is a month.
+   * @param {string[]} keys  scope keys ("bot:<id>", "workspace:<id>", …)
+   * @param {"day"|"week"|"month"} period
+   * @returns {{ period: string, periodKey: string, usd: object }}
+   *   usd: scopeKey → dollars
+   */
+  spentInPeriod(keys = [], period = "month") {
+    const p = PERIODS.includes(period) ? period : "month";
+    const d = this._load();
+    const now = this._now();
+    const usd = {};
+    for (const key of Array.isArray(keys) ? keys : []) {
+      usd[key] = this._spentIn(d, key, p, now);
+    }
+    return { period: p, periodKey: periodWindow(p, now).key, usd };
   }
 
   /**

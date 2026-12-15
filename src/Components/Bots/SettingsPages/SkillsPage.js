@@ -12,6 +12,7 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { SEARCH, bold } from "./parts";
+import { openCreate } from "../../../utils/openCreate";
 
 const PREVIEW_LINES = 6;
 
@@ -50,8 +51,8 @@ export function skillRows({ library = [], mine = [], team = [], query = "" }) {
   return { attached, rest };
 }
 
-/** What a skill row shows when it's opened. */
-function SkillDetails({ row, full, onFull, hint }) {
+/** What a skill row shows when it's opened (Team skills uses it too). */
+export function SkillDetails({ row, full, onFull, hint }) {
   const t = useDashTokens();
   const s = row.skill;
   const item = (label, value) => (
@@ -279,19 +280,12 @@ export const SkillsPage = ({ form }) => {
         ]}
       />
       <div>
+        {/* DASH-334, mark 80: Create on Making a skill, with its ways. */}
         <Button3
           size="sm"
-          title="+ New skill: describe it and the lead drafts it"
+          title="+ New skill"
           onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("dash:open-workspace", {
-                detail: {
-                  key: "role:dashlead",
-                  making: { kind: "skill", from: "skills" },
-                  way: "ai",
-                },
-              }),
-            )
+            openCreate({ making: { kind: "skill", from: "skills" } })
           }
         />
       </div>

@@ -33,11 +33,17 @@ export const DASHBOARD_PAGES = [
     label: "Permissions",
     words: "mcp tools grants allow revoke consent",
   },
-  { key: "bots", label: "Bots", words: "team lead status" },
   {
     key: "dependencies",
     label: "Dependencies",
     words: "packages installed references unknown",
+  },
+  // DASH-334 (screen map mark 16): the Bots page is Team, the menu's last.
+  {
+    key: "team",
+    label: "Team",
+    words:
+      "bots lead status workflow shared values work folder repos base branch tracker skills budget spending export publish",
   },
 ];
 
@@ -55,8 +61,9 @@ export function dashboardPages(query = "") {
   ).map(({ key, label }) => ({ key, label }));
 }
 
-/** The page to open on: a page key, else Providers. */
+/** The page to open on: a page key, else Providers. "bots" is Team now. */
 export function initialDashboardPage(tab) {
+  if (tab === "bots") return "team";
   return DASHBOARD_PAGES.some((p) => p.key === tab) ? tab : "providers";
 }
 
@@ -88,10 +95,10 @@ export function dashboardPageText(page) {
       "The MCP tools each widget here may use without asking you.",
       "A widget keeps asking before a tool, or shouldn't use one.",
     ],
-    bots: [
-      "Bots",
-      "This dashboard's team: its lead and the bots that work for it.",
-      "To see who works here. Add or change bots in the Bots view.",
+    team: [
+      "Team",
+      "This dashboard's team: its bots, the values they share, its skills and its budget.",
+      "To open a bot, or change what the team shares, knows or spends.",
     ],
     dependencies: [
       "Dependencies",

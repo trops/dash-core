@@ -46,7 +46,8 @@ function doorMaking(request) {
  * way opens here and ends on its made screen with only Done.
  *
  * @param {{ making?: { kind, from?, target? }, cell?, draft?, way?,
- *   onMade?: (bot) => void, seq }} request  the door: what's made (its
+ *   registryRef?, onMade?: (bot) => void, seq }} request  the door: what's
+ *   made (a bot's `registryRef` opens that package's review; DASH-334), (its
  *   ways), an empty cell (Ask AI for that cell, with that dashboard's
  *   lead), words for the box, and who hears the bot it makes (a Workflow
  *   step, DASH-321)
@@ -276,6 +277,20 @@ export const CreateWindow = ({
     }
     setBotReview({ review: r, source: "registry" });
   };
+  // A registry bot ticked in Dashboard settings › Team's Add bots window
+  // (DASH-334, `registryRef`): its review opens here, for that dashboard.
+  const registryRef =
+    request && kind === "bot" && request.registryRef
+      ? request.registryRef
+      : null;
+  const reviewedRef = useRef(null);
+  useEffect(() => {
+    if (!registryRef || reviewedRef.current === registryRef) return;
+    reviewedRef.current = registryRef;
+    setWay("registry");
+    reviewRegistryBot(registryRef);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registryRef]);
   const chooseBotFile = async () => {
     const b = botsApi();
     if (!b || !b.previewTeamImport) return;
