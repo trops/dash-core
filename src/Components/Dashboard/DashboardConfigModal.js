@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Button2,
@@ -25,7 +25,7 @@ import {
 import { WidgetsTab } from "./WidgetsTab";
 import { useBotEmitters } from "../Settings/details/useBotEmitters";
 import { PermissionsTab } from "./PermissionsTab";
-import { BotsTab } from "./BotsTab";
+import { TeamPage } from "./SettingsPages/TeamPage";
 import { numberDuplicateLabels } from "../../utils/numberDuplicateLabels";
 import { changesText } from "../Bots/SettingsPages/pages";
 import {
@@ -71,8 +71,8 @@ const LISTENERS_VIEW = {
  * DashboardConfigModal — Dashboard settings (DASH-289, the Dashboard
  * settings mockup; dash-react's `Screens/Dashboard settings › Listeners`):
  * a SettingsModal window with a menu of pages (a search finds one) —
- * Providers, Listeners, Notifications, Widgets, Permissions, Bots,
- * Dependencies — one page at a time, each with its heading and "What this
+ * Providers, Listeners, Notifications, Widgets, Permissions,
+ * Dependencies, Team — one page at a time, each with its heading and "What this
  * is / When you'd change it", and a footer with its unsaved changes,
  * Discard and Save.
  *
@@ -81,8 +81,9 @@ const LISTENERS_VIEW = {
  * listeners, prefs })`: the host applies them to one workspace in turn
  * (applyDashboardSettings), so no kind overwrites another. Without it,
  * the older per-kind callbacks are called. Save closes the window.
- * Notifications (outside editing) and Permissions write as they change;
- * Bots only shows the team. Closing (✕, Escape, outside click) with
+ * Notifications (outside editing) and Permissions write as they change.
+ * Team (DASH-334, TeamPage) stages its shared values and budget for the
+ * same Save; its team skills apply right away. Closing (✕, Escape, outside click) with
  * unsaved changes asks first.
  *
  * Opens on install when a required provider is still missing (the
@@ -114,8 +115,8 @@ const LISTENERS_VIEW = {
  * @param {() => void} [onSkip]  "Skip for now" while a required provider is
  *   missing: closes and hides the dashboard's banner for this session
  * @param {string} [initialTab]  the page to open on ("providers" …)
- * @param {() => void} [onOpenBotsView]  the Bots page's "Open workflow"
- * @param {object[]} [workspaces]  every dashboard (the Bots page's bot
+ * @param {() => void} [onOpenBotsView]  the Team page's "Open workflow"
+ * @param {object[]} [workspaces]  every dashboard (the Team page's bot
  *   window lists where a bot is used)
  * @param {(target) => void} [onEditInPanel]  while editing: hand one widget
  *   to the edit panel ({ uuid?, component?, itemId?, section? })
@@ -348,9 +349,19 @@ function DashboardSettingsWindow({
     () => realProviderChanges(staged, bindings),
     [staged, bindings],
   );
+  // The Team page (DASH-334): kept mounted once opened, so what it stages
+  // waits across pages; its count joins the footer's.
+  const [teamOpened, setTeamOpened] = useState(false);
+  useEffect(() => {
+    if (page === "team") setTeamOpened(true);
+  }, [page]);
+  const teamSeen = teamOpened || page === "team";
+  const teamSave = useRef(null);
+  const [teamChanges, setTeamChanges] = useState(0);
   const changes =
     stagedChangeCount(realStaged, stagedListeners, stagedPrefs) +
-    triggerChanges(stagedTriggers);
+    triggerChanges(stagedTriggers) +
+    teamChanges;
   const dirty = changes > 0;
 
   function stagePrefField(widgetId, key, value) {
@@ -435,9 +446,23 @@ function DashboardSettingsWindow({
     setStagedListeners(NO_LISTENERS);
     setStagedPrefs({});
     setStagedTriggers(NO_TRIGGERS);
+    if (teamSave.current) teamSave.current.discard();
   }
 
-  function handleSave() {
+  // The Team page's shared values and budget first: one that doesn't save
+  // keeps the window open on Team with its error.
+  async function handleSave() {
+    if (teamChanges > 0 && teamSave.current) {
+      const ok = await teamSave.current.save();
+      if (!ok) {
+        setPage("team");
+        return;
+      }
+    }
+    saveStaged();
+  }
+
+  function saveStaged() {
     if (flow.entry && triggerChanges(stagedTriggers))
       Promise.resolve(saveTriggers(flow.entry, stagedTriggers)).catch(() => {});
     const bindingChanges = [];
@@ -564,14 +589,9 @@ function DashboardSettingsWindow({
       />
     ),
     permissions: <PermissionsTab workspace={workspace} />,
-    bots: (
-      <BotsTab
-        workspace={workspace}
-        workspaces={workspaces}
-        onOpenBotsView={onOpenBotsView}
-      />
-    ),
     dependencies: <DependenciesPage dependencies={dependencies} />,
+    // Team is drawn below, kept mounted once opened.
+    team: null,
   }[page];
 
   return (
@@ -636,7 +656,20 @@ function DashboardSettingsWindow({
                   title={title}
                   testId="dashboard-settings-head"
                 />
-                <div className={t.text}>{body}</div>
+                <div className={t.text}>
+                  {body}
+                  {teamSeen ? (
+                    <div hidden={page !== "team"}>
+                      <TeamPage
+                        workspace={workspace}
+                        workspaces={workspaces}
+                        onOpenBotsView={onOpenBotsView}
+                        saveRef={teamSave}
+                        onChangeCount={setTeamChanges}
+                      />
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </SettingsModal.Body>

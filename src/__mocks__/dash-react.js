@@ -552,7 +552,27 @@ function Card2({
 }
 
 // A plain card, or a button card with onClick (like dash-react Card).
-function Card({ children, selected, onClick, className, ariaLabel, testId }) {
+function Card({
+  children,
+  selected,
+  onClick,
+  className,
+  ariaLabel,
+  testId,
+  title = null,
+  actions = null,
+}) {
+  // dash-react ≥1.0.120 (DASH-279): a title row, with `actions` at its
+  // right, when the card has a `title`.
+  const head =
+    title !== null && title !== undefined && title !== ""
+      ? React.createElement(
+          "div",
+          { "data-testid": "card-title-row" },
+          React.createElement("h3", null, title),
+          actions,
+        )
+      : null;
   return React.createElement(
     onClick ? "button" : "div",
     {
@@ -562,6 +582,7 @@ function Card({ children, selected, onClick, className, ariaLabel, testId }) {
       onClick: onClick || undefined,
       className: className,
     },
+    head,
     children,
   );
 }

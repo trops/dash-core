@@ -215,7 +215,10 @@ function cleanSettings(input, { of = "a team" } = {}) {
 /** A table's columns, checked: { columns } or { error }. */
 function cleanColumns(s, where) {
   const cols = s.columns;
-  if (!Array.isArray(cols) || !cols.length) {
+  // A list of items, each just its key (`columns: []`, a List declared on
+  // Dashboard settings › Team, DASH-334) is a table too.
+  if (Array.isArray(cols) && !cols.length) return { columns: [] };
+  if (!Array.isArray(cols)) {
     return {
       error: `${where} (${s.name}): a table needs its columns, e.g. [{ name: "url", type: "url" }]`,
     };
@@ -272,6 +275,22 @@ function cleanColumns(s, where) {
 }
 
 /** A table's rows, checked: { rows } or { error }. "" cells are left out. */
+// A List (no columns, DASH-334) takes any one line up to MAX_LABEL as a
+// row key ("support@acme.com"); a table with columns keeps KEY_RE.
+function isListTable(s) {
+  return !!s && Array.isArray(s.columns) && s.columns.length === 0;
+}
+function rowKeyOk(s, key) {
+  if (isListTable(s))
+    return (
+      typeof key === "string" &&
+      key.length > 0 &&
+      key.length <= MAX_LABEL &&
+      !/[\r\n]/.test(key)
+    );
+  return KEY_RE.test(key);
+}
+
 function cleanRows(s, raw) {
   let input = raw;
   if (typeof input === "string") {
@@ -294,9 +313,11 @@ function cleanRows(s, raw) {
     const where = `${s.label}, row ${i + 1}`;
     if (!isObj(r)) return { error: `${where}: must be an object` };
     const key = typeof r.key === "string" ? r.key.trim() : "";
-    if (!KEY_RE.test(key)) {
+    if (!rowKeyOk(s, key)) {
       return {
-        error: `${where}: its key must be letters, digits, ".", "_" or "-" (e.g. dash-core)`,
+        error: isListTable(s)
+          ? `${where}: must be one line of text, at most ${MAX_LABEL} characters`
+          : `${where}: its key must be letters, digits, ".", "_" or "-" (e.g. dash-core)`,
       };
     }
     if (keys.has(key))
@@ -512,7 +533,7 @@ function pickFrom(textIn, team) {
   const picks = {};
   for (const t of tables) {
     const v = j[t.pick || t.name];
-    if (typeof v === "string" && KEY_RE.test(v.trim())) {
+    if (typeof v === "string" && rowKeyOk(t, v.trim())) {
       picks[t.name] = v.trim();
     }
   }

@@ -61,8 +61,14 @@ function skillUsage({
     return out[n];
   };
   for (const [ws, team] of Object.entries(teams || {})) {
+    // Always loaded for every bot on this team (DASH-334): `always`.
+    const always = names(team && team.skillsAlways);
     for (const n of names(team && team.skills)) {
-      entry(n).teams.push({ workspaceId: ws, name: dashboardName(ws) || null });
+      entry(n).teams.push({
+        workspaceId: ws,
+        name: dashboardName(ws) || null,
+        ...(always.includes(n) ? { always: true } : {}),
+      });
     }
   }
   const since = now - days * DAY_MS;

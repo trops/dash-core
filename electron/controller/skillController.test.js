@@ -21,6 +21,7 @@ function fakeStore(bots, teams = {}, runs = {}) {
     list: () => Object.values(bots),
     getRuns: (id) => runs[id] || [],
     listTeamSettings: () => teams,
+    getTeamSettings: (ws) => teams[ws] || {},
     update: (id, patch) => {
       bots[id] = { ...bots[id], ...patch };
       return bots[id];
@@ -142,6 +143,31 @@ describe("skillController", () => {
     ]);
     assert.deepEqual(s.teams, [{ workspaceId: "ws1", name: "Code Factory" }]);
     assert.ok(broadcasts.includes("skills-changed"));
+  });
+
+  it("a team skill can be Always load for every bot on the team (DASH-334)", () => {
+    for (const name of ["handoffs", "repo-map"]) {
+      ctl.save({ name, description: "d", body: "b" });
+    }
+    const r = ctl.setTeamSkills("ws1", ["handoffs", "repo-map"], ["repo-map"]);
+    assert.deepEqual(r, {
+      skills: ["handoffs", "repo-map"],
+      always: ["repo-map"],
+    });
+    assert.deepEqual(teams.ws1.skillsAlways, ["repo-map"]);
+    assert.deepEqual(ctl.get("repo-map").teams, [
+      { workspaceId: "ws1", name: "Code Factory", always: true },
+    ]);
+    // Still given to every bot on the team.
+    assert.equal(ctl.get("repo-map").usedBy.length, 2);
+    // Left out, `always` keeps what's set; a skill off the team leaves it.
+    ctl.setTeamSkills("ws1", ["handoffs", "repo-map"]);
+    assert.deepEqual(teams.ws1.skillsAlways, ["repo-map"]);
+    ctl.setTeamSkills("ws1", ["handoffs"]);
+    assert.deepEqual(teams.ws1.skillsAlways, []);
+    // Always load only names the team's own skills.
+    ctl.setTeamSkills("ws1", ["handoffs"], ["handoffs", "repo-map"]);
+    assert.deepEqual(teams.ws1.skillsAlways, ["handoffs"]);
   });
 
   it("saves yours, refuses a built-in name and bad skills", () => {

@@ -44,6 +44,7 @@ import { noteSetupChanged } from "./teamSetupStore";
 import { TrackerSetting } from "./TrackerSetting";
 import { trackerEmpty } from "../../utils/trackerSetting";
 import { MoreDetail } from "./MoreDetail";
+import { ChipTableSetting, ChooseButton } from "./TeamSettingsChips";
 
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 
@@ -97,12 +98,29 @@ export const TeamSettingsForm = ({
   // A flat section (Settings › Bots' Work, DASH-298): a table's rows are
   // plain rows with thin lines between them, not boxes.
   flat = false,
+  // Dashboard settings › Team's Shared values (DASH-334, the board): a
+  // table's rows as chips (each with its remove; one opens its fields),
+  // Choose… as a Button2, and `fieldNote(setting, value)` under a field
+  // (the W1 warning).
+  chips = false,
+  fieldNote = null,
+  // Dashboard settings › Team's own shared values (DASH-334, 77–79):
+  // `fieldTools(setting)` at the right of each field's name (its kind,
+  // Edit, Remove), `editing` (a name) whose field `renderEditor(setting)`
+  // replaces in place, `empty` when there are none and `after` (the add
+  // form) above "Show how bots use it". With `chips`, the form shows with
+  // none too, the toggle off.
+  fieldTools = null,
+  editing = null,
+  renderEditor = null,
+  emptyNote = null,
+  after = null,
 }) => {
   const { muted } = useConfigTokens();
   const status = useStatusTokens();
   // How bots use each one ({name}, DASH-129): behind one toggle.
   const [showHow, setShowHow] = useState(false);
-  if (!settings.length) return null;
+  if (!settings.length && !chips) return null;
   const empty = new Set(emptySettings(settings, values).map((s) => s.name));
   const users = (s) =>
     botName
@@ -110,26 +128,42 @@ export const TeamSettingsForm = ({
       : usedBy && usedBy[s.name] && usedBy[s.name].length
         ? usedBy[s.name]
         : null;
-  const title = (s) => (
-    <span className="flex flex-row gap-2 items-baseline">
-      <span className="text-sm font-medium">{s.label || s.name}</span>
-      {s.required ? (
-        <span
-          className={`text-xs ${status.warning.text}`}
-          data-testid={`team-setting-${s.name}-required`}
-        >
-          Required
-        </span>
-      ) : null}
-    </span>
-  );
+  const title = (s) => {
+    const name = (
+      <span className="flex flex-row gap-2 items-baseline">
+        <span className="text-sm font-medium">{s.label || s.name}</span>
+        {s.required ? (
+          <span
+            className={`text-xs ${status.warning.text}`}
+            data-testid={`team-setting-${s.name}-required`}
+          >
+            Required
+          </span>
+        ) : null}
+      </span>
+    );
+    return fieldTools ? (
+      <span className="flex flex-row items-center justify-between gap-2 w-full">
+        {name}
+        {fieldTools(s)}
+      </span>
+    ) : (
+      name
+    );
+  };
   const emptyText = (what) =>
     botName
       ? `No ${what} yet: ${botName} can't do its job until it has one.`
       : `No ${what} yet: bots that use it can't run until it has one.`;
   return (
     <div className="flex flex-col gap-3" data-testid="team-settings-form">
+      {!settings.length ? emptyNote : null}
       {settings.map((s) => {
+        if (editing === s.name && renderEditor) {
+          return (
+            <React.Fragment key={s.name}>{renderEditor(s)}</React.Fragment>
+          );
+        }
         // What it's for first; how bots use it only when asked.
         const hint = [
           s.description || null,
@@ -138,6 +172,21 @@ export const TeamSettingsForm = ({
         ]
           .filter(Boolean)
           .join(" ");
+        if (s.type === "table" && chips) {
+          return (
+            <ChipTableSetting
+              key={s.name}
+              setting={s}
+              rows={rowsOf(values, s)}
+              hint={hint}
+              empty={empty.has(s.name)}
+              emptyText={emptyText("rows")}
+              title={title(s)}
+              disabled={disabled}
+              onChange={(rows) => onChange && onChange(s.name, rows)}
+            />
+          );
+        }
         if (s.type === "table") {
           return (
             <TableSetting
@@ -198,7 +247,7 @@ export const TeamSettingsForm = ({
         return (
           <div
             key={s.name}
-            className="flex flex-col gap-1 max-w-xl"
+            className={`flex flex-col gap-1 ${chips ? "" : "max-w-xl"}`}
             data-testid={`team-setting-${s.name}`}
           >
             {title(s)}
@@ -213,9 +262,8 @@ export const TeamSettingsForm = ({
                 />
               </div>
               {s.type === "folder" ? (
-                <Button3
-                  title="Choose…"
-                  size="sm"
+                <ChooseButton
+                  board={chips}
                   disabled={disabled}
                   onClick={async () => {
                     const api = window.mainApi && window.mainApi.flows;
@@ -234,13 +282,16 @@ export const TeamSettingsForm = ({
                 {emptyText("value")}
               </span>
             ) : null}
+            {fieldNote ? fieldNote(s, shown(values, s)) : null}
           </div>
         );
       })}
+      {after}
       <MoreDetail
         open={showHow}
         onToggle={setShowHow}
         testId="team-settings-how"
+        disabled={!settings.length}
       />
     </div>
   );
@@ -394,6 +445,23 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
     // Settings shown elsewhere (the Team setup sheet's "Stop and ask me
     // before" rows, DASH-311): left out of the form, kept as they are.
     omit = null,
+    // Dashboard settings › Team's Shared values card (DASH-334, mark 52):
+    // the fields and their errors only, no heading or Save (the window's
+    // Save saves them through the ref); `empty` shows when it declares
+    // none.
+    bare = false,
+    empty = null,
+    // How many fields differ from what's saved, for the window's count.
+    onChangeCount = null,
+    // Under a field (bare): (setting, value) → a note (Team's W1).
+    fieldNote = null,
+    // Bare (Team, DASH-334 77–79): see TeamSettingsForm's props.
+    fieldTools = null,
+    editing = null,
+    renderEditor = null,
+    after = null,
+    // Told the team's settings each time they load ({ declared, usedBy }).
+    onTeam = null,
   },
   ref,
 ) {
@@ -406,25 +474,47 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
   const [saved, setSaved] = useState(false);
 
   const api = window.mainApi && window.mainApi.bots;
-  const load = useCallback(async () => {
-    if (!api || workspaceId === null || workspaceId === undefined) return;
-    let t = null;
-    try {
-      if (api.getTeamValues) t = await api.getTeamValues(workspaceId);
-      else if (api.getTeamSettings) t = await api.getTeamSettings(workspaceId);
-    } catch (_e) {
-      t = null;
-    }
-    const skip = new Set(Array.isArray(omit) ? omit : []);
-    const declared = (
-      (t && Array.isArray(t.declared) && t.declared) ||
-      []
-    ).filter((s) => s && !skip.has(s.name));
-    const values = (t && t.values) || {};
-    setTeam({ declared, values, usedBy: (t && t.usedBy) || null });
-    setDraft(values);
+  // `keep` (a field declared or removed on Team, DASH-334): the edits not
+  // yet saved stay for the fields that are still there.
+  const teamRef = useRef(null);
+  const onTeamRef = useRef(onTeam);
+  onTeamRef.current = onTeam;
+  const load = useCallback(
+    async (keep = false) => {
+      if (!api || workspaceId === null || workspaceId === undefined) return;
+      let t = null;
+      try {
+        if (api.getTeamValues) t = await api.getTeamValues(workspaceId);
+        else if (api.getTeamSettings)
+          t = await api.getTeamSettings(workspaceId);
+      } catch (_e) {
+        t = null;
+      }
+      const skip = new Set(Array.isArray(omit) ? omit : []);
+      const declared = (
+        (t && Array.isArray(t.declared) && t.declared) ||
+        []
+      ).filter((s) => s && !skip.has(s.name));
+      const values = (t && t.values) || {};
+      const before = teamRef.current;
+      const next = { declared, values, usedBy: (t && t.usedBy) || null };
+      teamRef.current = next;
+      setTeam(next);
+      if (onTeamRef.current) onTeamRef.current(next);
+      setDraft((d) => {
+        if (!keep || !before) return values;
+        const out = { ...values };
+        for (const x of declared) {
+          const edited =
+            JSON.stringify(d[x.name]) !== JSON.stringify(before.values[x.name]);
+          if (edited && x.name in d) out[x.name] = d[x.name];
+        }
+        return out;
+      });
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, Array.isArray(omit) ? omit.join("|") : ""]);
+    [workspaceId, Array.isArray(omit) ? omit.join("|") : ""],
+  );
 
   useEffect(() => {
     load();
@@ -436,14 +526,26 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
       (s) =>
         JSON.stringify(draft[s.name]) !== JSON.stringify(team.values[s.name]),
     );
+  const changedCount = team
+    ? team.declared.filter(
+        (s) =>
+          JSON.stringify(draft[s.name]) !== JSON.stringify(team.values[s.name]),
+      ).length
+    : 0;
   const onDirtyRef = useRef(onDirtyChange);
   onDirtyRef.current = onDirtyChange;
   useEffect(() => {
     if (onDirtyRef.current) onDirtyRef.current(changed);
   }, [changed]);
+  const onCountRef = useRef(onChangeCount);
+  onCountRef.current = onChangeCount;
+  useEffect(() => {
+    if (onCountRef.current) onCountRef.current(changedCount);
+  }, [changedCount]);
   useEffect(
     () => () => {
       if (onDirtyRef.current) onDirtyRef.current(false);
+      if (onCountRef.current) onCountRef.current(0);
     },
     [],
   );
@@ -483,8 +585,50 @@ export const TeamSettingsPanel = forwardRef(function TeamSettingsPanel(
     setSaved(false);
     setDraft((team && team.values) || {});
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useImperativeHandle(ref, () => ({ save, discard }), [team, draft, changed]);
+  useImperativeHandle(
+    ref,
+    () => ({ save, discard, reload: () => load(true), team }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [team, draft, changed],
+  );
+
+  if (bare) {
+    if (!team) return null;
+    return (
+      <div className="flex flex-col gap-3" data-testid="team-settings-panel">
+        <TeamSettingsForm
+          settings={team.declared}
+          values={draft}
+          usedBy={team.usedBy}
+          disabled={saving}
+          workspaceId={workspaceId}
+          chips
+          fieldNote={fieldNote}
+          fieldTools={fieldTools}
+          editing={editing}
+          renderEditor={renderEditor}
+          emptyNote={empty}
+          after={after}
+          onChange={(name, v) => {
+            setSaved(false);
+            setDraft((d) => ({ ...d, [name]: v }));
+          }}
+        />
+        {errors.length ? (
+          <div
+            className="flex flex-col gap-0.5"
+            data-testid="team-settings-errors"
+          >
+            {errors.map((e, i) => (
+              <span key={i} className={`text-xs ${status.error.text}`}>
+                {e}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   if (!team || !team.declared.length) return null;
 

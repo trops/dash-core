@@ -18,6 +18,7 @@ const {
   SKILLS_SERVER,
   SKILL_TOOLS,
   attachedSkillNames,
+  alwaysSkillNames,
   handleSkillTool,
   skillsForRun,
 } = require("./skillTools");
@@ -184,6 +185,26 @@ describe("Always load (DASH-274)", () => {
     );
     assert.doesNotMatch(run.note, /Skills loaded for you/);
     assert.match(run.note, /- jira-ticket-work:/);
+  });
+
+  it("a team's Always load skills are in every team bot's prompt, not its lead's (DASH-334)", () => {
+    const team = {
+      ...TEAM,
+      skills: ["jira-ticket-work", "git-pr-workflow"],
+      skillsAlways: ["jira-ticket-work", "not-on-the-team"],
+    };
+    const run = skillsForRun(lib, { skills: [] }, team);
+    assert.match(run.note, /Skills loaded for you/);
+    assert.match(run.note, /<skill name="jira-ticket-work"/);
+    assert.match(run.note, /- git-pr-workflow:/);
+    assert.deepEqual(
+      run.preloaded.map((p) => p.name),
+      ["jira-ticket-work"],
+    );
+    assert.deepEqual(alwaysSkillNames({ skills: [] }, team), [
+      "jira-ticket-work",
+    ]);
+    assert.deepEqual(alwaysSkillNames({ role: "lead" }, team), []);
   });
 
   it("a bot without the setting gets what it got before", () => {

@@ -35,9 +35,10 @@ const skillsApi = {
    * 8): { skill: { name, description }, files, problems } — nothing copied.
    */
   previewFolder: (dir) => ipcRenderer.invoke(SKILLS_PREVIEW, { dir }),
-  /** A team's skills: every bot on the dashboard gets them. */
-  setTeamSkills: (workspaceId, names) =>
-    ipcRenderer.invoke(SKILLS_SET_TEAM, { workspaceId, names }),
+  /** A team's skills: every bot on the dashboard gets them; the ones in
+   *  `always` go in every run's prompt (left out: kept as they are). */
+  setTeamSkills: (workspaceId, names, always) =>
+    ipcRenderer.invoke(SKILLS_SET_TEAM, { workspaceId, names, always }),
   /** Text two or more of your bots share: [{ text, chars, near, bots }]. */
   findShared: () => ipcRenderer.invoke(SKILLS_FIND_SHARED),
   /**

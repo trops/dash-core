@@ -17,7 +17,8 @@ const PAGES = {
   Dependencies: read("SettingsPages/DependenciesPage.js"),
   Widgets: read("WidgetsTab.js"),
   Permissions: read("PermissionsTab.js"),
-  Bots: read("BotsTab.js"),
+  // DASH-334: the Bots page is Team.
+  Team: read("SettingsPages/TeamPage.js"),
 };
 
 describe("Dashboard settings pages — theming", () => {
@@ -36,7 +37,7 @@ describe("Dashboard settings pages — theming", () => {
     "Notifications",
     "Dependencies",
     "Widgets",
-    "Bots",
+    "Team",
   ]) {
     it(`${name}: its list is an outline Card`, () => {
       expect(PAGES[name]).toMatch(/<Card\s[^>]*?variant="outline"/);

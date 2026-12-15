@@ -1,6 +1,6 @@
 /**
  * Static wiring pins for bot teams (bot-teams PRD TEAM-001):
- *  - Dashboard Config has a Bots tab rendering this dashboard's team
+ *  - Dashboard settings has a Team page rendering this dashboard's team
  *  - DashboardStage passes the dashboards list to Dashboard Config, and the
  *    current dashboard (+ list) to the assistant dock via WorkspaceContext,
  *    so the Bot Activity panel can create bots on the dashboard you're on.
@@ -17,12 +17,14 @@ const stageSrc = fs.readFileSync(
   "utf8",
 );
 
-describe("Dashboard Config — Bots tab", () => {
-  it("imports and renders BotsTab for this dashboard", () => {
-    expect(modalSrc).toMatch(/import \{ BotsTab \} from "\.\/BotsTab"/);
-    // DASH-289: one page per menu item; Bots is the team's page.
+describe("Dashboard settings — Team page", () => {
+  it("imports and renders TeamPage for this dashboard", () => {
+    // DASH-334 (screen map mark 16): the Bots page is Team.
     expect(modalSrc).toMatch(
-      /bots: \(\s*<BotsTab\s+workspace=\{workspace\}\s+workspaces=\{workspaces\}\s+onOpenBotsView=\{onOpenBotsView\}\s*\/>/,
+      /import \{ TeamPage \} from "\.\/SettingsPages\/TeamPage"/,
+    );
+    expect(modalSrc).toMatch(
+      /<TeamPage\s+workspace=\{workspace\}\s+workspaces=\{workspaces\}\s+onOpenBotsView=\{onOpenBotsView\}\s+saveRef=\{teamSave\}\s+onChangeCount=\{setTeamChanges\}\s*\/>/,
     );
     // Every dashboard, for the bot window's "Used in" (DASH-323).
     expect(stageSrc).toMatch(

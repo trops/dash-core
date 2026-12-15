@@ -86,12 +86,20 @@ function attachedSkillNames(bot, team) {
 }
 
 /**
- * A bot's Always load skills (DASH-274): its own skills it ticked, never a
- * team's. Their text goes in its prompt; no use_skill step.
+ * A run's Always load skills: the bot's own it ticked (DASH-274), then its
+ * team's (`team.skillsAlways`, Dashboard settings › Team, DASH-334: every
+ * bot on the team but its lead). Their text goes in its prompt; no
+ * use_skill step.
  */
-function alwaysSkillNames(bot) {
+function alwaysSkillNames(bot, team = null) {
   const own = namesIn(bot && bot.skills);
-  return namesIn(bot && bot.alwaysSkills).filter((n) => own.includes(n));
+  const out = namesIn(bot && bot.alwaysSkills).filter((n) => own.includes(n));
+  if (bot && bot.role === "lead") return out;
+  const teamSkills = namesIn(team && team.skills);
+  for (const n of namesIn(team && team.skillsAlways)) {
+    if (teamSkills.includes(n) && !out.includes(n)) out.push(n);
+  }
+  return out;
 }
 
 /** The prompt block with the Always load skills' text, team values filled. */
@@ -148,7 +156,7 @@ function skillsForRun(library, bot, team, { home = null } = {}) {
   }
   const listed = skills.slice(0, MAX_SKILLS);
   // Always load (DASH-274): in the prompt now; the rest load when needed.
-  const always = alwaysSkillNames(bot);
+  const always = alwaysSkillNames(bot, team);
   const preloaded = listed.filter((s) => always.includes(s.name));
   const onDemand = listed.filter((s) => !always.includes(s.name));
   const note = [preloadBlock(preloaded, team, home), skillsIndex(onDemand)]

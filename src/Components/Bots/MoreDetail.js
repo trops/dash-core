@@ -22,6 +22,9 @@ export const MoreDetail = ({
   onToggle = null,
   testId = "more-detail",
   children = null,
+  // Nothing to show yet (Team's Shared values with none, DASH-334): kept
+  // in place, off.
+  disabled = false,
 }) => {
   const { muted } = useConfigTokens();
   const [own, setOwn] = useState(false);
@@ -34,7 +37,12 @@ export const MoreDetail = ({
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
       <div>
-        <Button3 title={open ? hideLabel : label} size="sm" onClick={toggle} />
+        <Button3
+          title={open ? hideLabel : label}
+          size="sm"
+          disabled={disabled}
+          onClick={toggle}
+        />
       </div>
       {open && children ? (
         <span className={`text-xs ${muted}`} data-testid={`${testId}-text`}>

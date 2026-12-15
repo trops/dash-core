@@ -388,3 +388,35 @@ describe("what an import won't carry, said on the review", () => {
     );
   });
 });
+
+describe("TeamImportReview — the team's shared values (DASH-334, 79)", () => {
+  it("asks whoever installs it for the fields the team carries, and installs with them", () => {
+    const withValues = {
+      ...preview,
+      manifest: {
+        ...preview.manifest,
+        settings: [
+          {
+            name: "emailAccount",
+            label: "Email account",
+            type: "text",
+            description: "The inbox the bots read",
+            required: true,
+          },
+        ],
+      },
+    };
+    const { onInstall } = setup({ preview: withValues });
+    const box = within(screen.getByTestId("team-install-settings"));
+    expect(box.getByText("The inbox the bots read")).toBeInTheDocument();
+    fireEvent.change(box.getByLabelText("Email account"), {
+      target: { value: "me@example.com" },
+    });
+    fireEvent.click(screen.getByText("Install team"));
+    expect(onInstall).toHaveBeenCalledWith(
+      expect.anything(),
+      null,
+      expect.objectContaining({ emailAccount: "me@example.com" }),
+    );
+  });
+});

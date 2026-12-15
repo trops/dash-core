@@ -34,9 +34,12 @@ export function useTeamActions({ workspace, refresh, setNote }) {
       opts && typeof opts.onMade === "function" ? opts.onMade : null;
     const step = opts && opts.step ? opts.step : null;
     openCreate({
+      // Dashboard settings › Team's Add bots window (DASH-334): "team",
+      // and a registry bot's review (`registryRef`).
+      ...(opts && opts.registryRef ? { registryRef: opts.registryRef } : {}),
       making: {
         kind: "bot",
-        from: "step",
+        from: (opts && opts.from) || "step",
         target: {
           id: String(workspaceId),
           name: (workspace && workspace.name) || "",

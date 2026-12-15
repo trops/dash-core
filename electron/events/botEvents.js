@@ -24,6 +24,8 @@ const BOTS_RESUME_BUDGET = "bots-resume-budget";
 const BOTS_BUDGET_STATUS = "bots-budget-status";
 // This month's spending by bot, dashboard, provider and overall (US-019).
 const BOTS_SPENDING_SUMMARY = "bots-spending-summary";
+// What each bot of a team spent today, this week or this month (DASH-334).
+const BOTS_SPENDING_FOR_PERIOD = "bots-spending-for-period";
 // The saved audit log, newest first (US-003 AC5, US-014 AC9, US-019 AC6).
 const BOTS_AUDIT_LOG = "bots-audit-log";
 // The bot a notification click asked to open, taken once (US-018 AC5).
@@ -202,6 +204,7 @@ module.exports = {
   BOTS_RESUME_BUDGET,
   BOTS_BUDGET_STATUS,
   BOTS_SPENDING_SUMMARY,
+  BOTS_SPENDING_FOR_PERIOD,
   BOTS_AUDIT_LOG,
   BOTS_TAKE_OPEN_REQUEST,
   BOTS_LIST_RUNNING,

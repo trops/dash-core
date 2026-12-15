@@ -622,9 +622,9 @@ function isEmptyPoll(job) {
 }
 
 const botController = {
-  // The job ledger (DASH-229): reading it, the start gate, what a step was given.
-  ...ledgerMethods,
+  ...ledgerMethods, // the job ledger (DASH-229): reading it, the start gate, what a step was given
   ...skillMethods,
+  ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   scheduleOnlyReason: so.scheduleOnlyReason, // schedule-only (DASH-321)
   _ready: false,
 

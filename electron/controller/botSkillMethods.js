@@ -166,6 +166,11 @@ function setupSkillIpc(ctl) {
   ipcMain.handle(BOTS_SET_WORKFLOW_NAME, (_e, msg) =>
     ctl.setWorkflowName(msg && msg.workspaceId, msg && msg.name),
   );
+  // What each bot of a team spent per period (DASH-334): here too.
+  const { BOTS_SPENDING_FOR_PERIOD } = require("../events/botEvents");
+  ipcMain.handle(BOTS_SPENDING_FOR_PERIOD, (_e, msg) =>
+    ctl.spendingForPeriod(msg && msg.teamId, msg && msg.period),
+  );
 }
 
 const sameName = (a, b) =>

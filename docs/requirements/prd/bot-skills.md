@@ -19,6 +19,7 @@ A **skill** is reusable know-how (a procedure, a format, reference notes) that a
 ### Problem Statement
 
 Everything a bot knows lives in `bot.instructions`, and all of it goes into every run.
+
 - The Dash team Planner's built-in prompt is about 4.7k tokens per run. About 1.4k of those apply only to some requests.
 - A real user's 57 bots carried 87k characters of instructions.
 - The same procedures were copied by hand and then drifted apart: hand-off rules in 5 bots, git/PR steps in 6, a repo map in 4.
@@ -63,10 +64,12 @@ As a user, I want to give a bot or a team skills that the bot loads only when it
 - [x] `use_skill` returns the body with team values filled in. `read_skill_file` returns one file, fenced to the skill's folder. Both are auto-allowed.
 - [x] Both engines work. The SDK `Skill` tool stays off. A skill never adds tools.
 - [x] The job log shows each load with its name, version and hash. A run keeps the version it loaded first.
+- [ ] (2026-12-15, DASH-334, screen map mark 80) A team skill can be **Always load**: `teams[ws].skillsAlways` holds the names (only skills the team has). Every bot on the team but its lead gets their text in every run's prompt, like its own `alwaysSkills` (`skillTools.alwaysSkillNames(bot, team)`); Settings › Skills marks that team's entry `always`. `skills.setTeamSkills(workspaceId, names, always)` sets both; `always` left out keeps the ones set that are still on the team. A skill taken off the team, or deleted, leaves `skillsAlways` too. Set on Dashboard settings › Team › Team skills (app-navigation NAV-016 AC18). _(Replaces the unreleased on/off `skillsOff` of the same day.)_
 
 ### Later phases
 
 The phase tickets hold the details:
+
 - Settings › Skills (DASH-269)
 - Skill in Create (DASH-270)
 - Trim and measure (DASH-271)
@@ -93,11 +96,11 @@ Rules for themes and new bots stay in the prompt. In Dash Test, moving them made
 
 Dash Test runs, before → after:
 
-| Request | Before (tokens) | After (tokens) |
-|---|---|---|
-| Theme | 21,365 | 21,206 |
-| Bot | 10,595 | 10,269 |
-| Dashboard | 34,126 | 33,905 |
+| Request   | Before (tokens) | After (tokens) |
+| --------- | --------------- | -------------- |
+| Theme     | 21,365          | 21,206         |
+| Bot       | 10,595          | 10,269         |
+| Dashboard | 34,126          | 33,905         |
 
 The plans were the same. The full report is in Task Management `dash/skills/TRIM-REPORT.md`.
 

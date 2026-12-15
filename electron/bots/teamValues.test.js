@@ -21,6 +21,7 @@ const {
   namesUsed,
   withTeamValues,
   missingMessage,
+  pickFrom,
 } = require("./teamValues");
 const {
   buildTeamManifest,
@@ -749,5 +750,167 @@ describe("set_team_settings over MCP", () => {
     const r = body(await handlers.list_bots({}));
     assert.deepEqual(r.teams[0].settings.values, { workFolder: "/w/a" });
     assert.deepEqual(r.teams[0].settings.usedBy, { workFolder: ["Coder"] });
+  });
+});
+
+describe("shared values the user defines (DASH-334, screen map 77–79)", () => {
+  // As Dashboard settings › Team declares them: a name from the label,
+  // its kind, what it's for, required; a List is one text column.
+  const declare = [
+    {
+      name: "emailAccount",
+      label: "Email account",
+      type: "text",
+      description: "The inbox the bots read",
+      required: true,
+    },
+    // A List: no columns, each item just its key.
+    { name: "labels", label: "Labels", type: "table", columns: [] },
+  ];
+  const merged = mergeTeamValues(
+    {},
+    {
+      declare,
+      values: {
+        emailAccount: "me@example.com",
+        labels: [{ key: "urgent" }, { key: "billing" }],
+      },
+    },
+  );
+
+  it("declares them and keeps their values (a List as rows)", () => {
+    assert.deepEqual(merged.errors, []);
+    assert.deepEqual(
+      merged.declared.map((s) => [s.name, s.type, !!s.required]),
+      [
+        ["emailAccount", "text", true],
+        ["labels", "table", false],
+      ],
+    );
+    assert.equal(merged.values.emailAccount, "me@example.com");
+    assert.deepEqual(merged.values.labels, [
+      { key: "urgent" },
+      { key: "billing" },
+    ]);
+    assert.deepEqual(merged.declared[1].columns, []);
+  });
+
+  it("a table still needs its columns listed; a row can't carry one it lacks", () => {
+    assert.match(
+      mergeTeamValues(
+        {},
+        { declare: [{ name: "t", type: "table" }] },
+      ).errors.join(" "),
+      /a table needs its columns/,
+    );
+    const bad = mergeTeamValues(
+      { declared: merged.declared, values: {} },
+      { values: { labels: [{ key: "a", value: "x" }] } },
+    );
+    assert.match(bad.errors.join(" "), /isn't one of its columns/);
+  });
+
+  it("an exported team carries the fields, never the values", () => {
+    const { manifest } = buildTeamManifest({
+      name: "Inbox summary",
+      bots: [
+        {
+          id: "b1",
+          name: "Mail summarizer",
+          instructions: "Read {emailAccount}.",
+        },
+      ],
+      providers: [],
+      settings: merged.declared,
+    });
+    assert.deepEqual(
+      manifest.settings.map((s) => [s.name, s.label, s.description || null]),
+      [
+        ["emailAccount", "Email account", "The inbox the bots read"],
+        ["labels", "Labels", null],
+      ],
+    );
+    const text = JSON.stringify(manifest);
+    assert.doesNotMatch(text, /me@example\.com/);
+    assert.doesNotMatch(text, /urgent|billing/);
+  });
+});
+
+describe("a List's items are any one line of text (DASH-334)", () => {
+  const LIST = {
+    name: "inboxes",
+    label: "Inboxes",
+    type: "table",
+    columns: [],
+  };
+  const team = mergeTeamValues(
+    {},
+    {
+      declare: [LIST],
+      values: {
+        inboxes: [{ key: " support@acme.com " }, { key: "Billing team" }],
+      },
+    },
+  );
+
+  it("keeps them, trimmed", () => {
+    assert.deepEqual(team.errors, []);
+    assert.deepEqual(team.values.inboxes, [
+      { key: "support@acme.com" },
+      { key: "Billing team" },
+    ]);
+  });
+
+  it("refuses an empty item, a second line, one too long, and a repeat", () => {
+    const bad = (rows) =>
+      mergeTeamValues(
+        { declared: team.declared, values: {} },
+        { values: { inboxes: rows } },
+      ).errors.join(" ");
+    assert.match(bad([{ key: "  " }]), /one line of text/);
+    assert.match(bad([{ key: "a\nb" }]), /one line of text/);
+    assert.match(bad([{ key: "x".repeat(121) }]), /at most 120/);
+    assert.match(
+      bad([{ key: "Billing team" }, { key: "Billing team" }]),
+      /there twice/,
+    );
+  });
+
+  it("a package table keeps its key rule", () => {
+    const repos = {
+      name: "repos",
+      label: "Repos",
+      type: "table",
+      columns: [{ name: "url", type: "url" }],
+    };
+    const r = mergeTeamValues(
+      {},
+      { declare: [repos], values: { repos: [{ key: "dash core" }] } },
+    );
+    assert.match(r.errors.join(" "), /letters, digits/);
+  });
+
+  it("{inboxes.rows}, {inboxes.key} and a bot's pick work with them", () => {
+    const t = { declared: team.declared, values: team.values };
+    assert.deepEqual(
+      pickFrom('Done.\n```json\n{"inboxes": "support@acme.com"}\n```', t),
+      { inboxes: "support@acme.com" },
+    );
+    assert.deepEqual(pickFrom('{"inboxes": "Billing team"}', t), {
+      inboxes: "Billing team",
+    });
+    const { bot, missing } = withTeamValues(
+      {
+        id: "b",
+        instructions: "All: {inboxes.rows}\nThis one: {inboxes.key}",
+      },
+      t,
+      { picks: { inboxes: "Billing team" } },
+    );
+    assert.deepEqual(missing, []);
+    assert.equal(
+      bot.instructions,
+      "All: - support@acme.com\n- Billing team\nThis one: Billing team",
+    );
   });
 });

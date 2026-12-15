@@ -22,6 +22,7 @@ const {
   BOTS_RESUME_BUDGET,
   BOTS_BUDGET_STATUS,
   BOTS_SPENDING_SUMMARY,
+  BOTS_SPENDING_FOR_PERIOD,
   BOTS_AUDIT_LOG,
   BOTS_TAKE_OPEN_REQUEST,
   BOTS_LIST_RUNNING,
@@ -246,6 +247,10 @@ const botApi = {
   budgetStatus: () => ipcRenderer.invoke(BOTS_BUDGET_STATUS),
   /** This month's spending: { month, overall, bots, dashboards, providers }. */
   spendingSummary: () => ipcRenderer.invoke(BOTS_SPENDING_SUMMARY),
+  /** What a team's bots spent in a period ("day" | "week" | "month"):
+   *  { period, periodKey, team: { usd }, bots: [{ id, name, usd }] }. */
+  spendingForPeriod: (teamId, period) =>
+    ipcRenderer.invoke(BOTS_SPENDING_FOR_PERIOD, { teamId, period }),
   /** The audit log, newest first: { botIds?, kinds?, before?, limit? } →
    *  { entries, more }. */
   auditLog: (filters) => ipcRenderer.invoke(BOTS_AUDIT_LOG, filters || {}),

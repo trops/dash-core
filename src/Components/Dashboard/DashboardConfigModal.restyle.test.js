@@ -7,7 +7,7 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 
 jest.mock("../../ComponentManager", () => ({
@@ -16,6 +16,29 @@ jest.mock("../../ComponentManager", () => ({
     resolve: jest.fn().mockReturnValue(null),
   },
 }));
+
+// The Team page (DASH-334) as a stand-in: what it stages (a count), its
+// save (ok or not) and discard, so the window's footer can be checked here
+// (TeamPage.test.js has the page itself).
+const mockTeam = { save: jest.fn(async () => true), discard: jest.fn() };
+jest.mock("./SettingsPages/TeamPage", () => {
+  const React = require("react");
+  return {
+    TeamPage: ({ saveRef, onChangeCount, workspace }) => {
+      saveRef.current = mockTeam;
+      return React.createElement(
+        "div",
+        { "data-testid": "team-page-standin" },
+        `team:${workspace.id}`,
+        React.createElement(
+          "button",
+          { type: "button", onClick: () => onChangeCount(2) },
+          "Stage two team changes",
+        ),
+      );
+    },
+  };
+});
 
 const fs = require("fs");
 const path = require("path");
@@ -89,8 +112,8 @@ describe("Dashboard settings — window", () => {
       "Notifications",
       "Widgets",
       "Permissions",
-      "Bots",
       "Dependencies",
+      "Team",
     ]);
     expect(menuItem("Providers")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { name: "Providers" })).toBeVisible();
@@ -202,6 +225,62 @@ describe("Dashboard settings — footer", () => {
   });
 });
 
+describe("Dashboard settings — Team page (DASH-334)", () => {
+  beforeEach(() => {
+    mockTeam.save.mockClear();
+    mockTeam.save.mockImplementation(async () => true);
+    mockTeam.discard.mockClear();
+  });
+
+  it('is the menu\'s Team; an old "bots" link opens it', () => {
+    renderModal({ initialTab: "bots" });
+    expect(menuItem("Team")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Team" })).toBeVisible();
+    expect(screen.getByTestId("team-page-standin")).toHaveTextContent(
+      "team:42",
+    );
+  });
+
+  it("its staged changes are counted, kept across pages and saved by Save", async () => {
+    const { setIsOpen } = renderModal({ initialTab: "team" });
+    fireEvent.click(screen.getByText("Stage two team changes"));
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "2 unsaved changes",
+    );
+    // Another page: Team stays mounted (hidden), its changes still count.
+    fireEvent.click(menuItem("Dependencies"));
+    expect(screen.getByTestId("team-page-standin")).not.toBeVisible();
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "2 unsaved changes",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(mockTeam.save).toHaveBeenCalledTimes(1);
+    expect(setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("a Team save that fails keeps the window open on Team", async () => {
+    mockTeam.save.mockImplementation(async () => false);
+    const { setIsOpen } = renderModal({ initialTab: "team" });
+    fireEvent.click(screen.getByText("Stage two team changes"));
+    fireEvent.click(menuItem("Dependencies"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(setIsOpen).not.toHaveBeenCalled();
+    expect(menuItem("Team")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("team-page-standin")).toBeVisible();
+  });
+
+  it("Discard hands Discard to the Team page", () => {
+    renderModal({ initialTab: "team" });
+    fireEvent.click(screen.getByText("Stage two team changes"));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(mockTeam.discard).toHaveBeenCalled();
+  });
+});
+
 describe("Dashboard settings — Providers page", () => {
   it("lists provider types; a missing required provider says Required", () => {
     renderModal();
@@ -242,7 +321,7 @@ describe("Dashboard settings — theme tokens", () => {
     Dependencies: read("SettingsPages/DependenciesPage.js"),
     Widgets: read("WidgetsTab.js"),
     Permissions: read("PermissionsTab.js"),
-    Bots: read("BotsTab.js"),
+    Team: read("SettingsPages/TeamPage.js"),
     WidgetGrantRow: read("../Settings/sections/WidgetGrantRow.js"),
   };
   // Greys / indigo, solid green or red fills, white tints, opacity-modifier
@@ -274,7 +353,7 @@ describe("Dashboard settings — theme tokens", () => {
       "Dependencies",
       "Widgets",
       "Permissions",
-      "Bots",
+      "Team",
     ]) {
       expect([name, /text-xs/.test(files[name])]).toEqual([name, false]);
     }

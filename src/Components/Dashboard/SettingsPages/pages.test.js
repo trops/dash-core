@@ -14,8 +14,8 @@ describe("Dashboard settings pages", () => {
       "Notifications",
       "Widgets",
       "Permissions",
-      "Bots",
       "Dependencies",
+      "Team",
     ]);
   });
 
@@ -23,11 +23,19 @@ describe("Dashboard settings pages", () => {
     expect(dashboardPages("LIST").map((p) => p.key)).toEqual(["listeners"]);
     expect(dashboardPages("events").map((p) => p.key)).toEqual(["listeners"]);
     expect(dashboardPages("mcp").map((p) => p.key)).toEqual(["permissions"]);
+    expect(dashboardPages("budget").map((p) => p.key)).toEqual(["team"]);
+    expect(dashboardPages("bots").map((p) => p.key)).toEqual([
+      "listeners",
+      "team",
+    ]);
     expect(dashboardPages("nothing like it")).toEqual([]);
   });
 
   it("opens on a known page, else Providers", () => {
     expect(initialDashboardPage("listeners")).toBe("listeners");
+    // DASH-334: the Bots page is Team; an old "bots" link opens it.
+    expect(initialDashboardPage("team")).toBe("team");
+    expect(initialDashboardPage("bots")).toBe("team");
     expect(initialDashboardPage("nope")).toBe("providers");
     expect(initialDashboardPage(undefined)).toBe("providers");
   });
