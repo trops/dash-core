@@ -63,7 +63,11 @@ export function WorkflowHeader({
             <Label icon="arrow-left">{dashboardName}</Label>
           </Button3>
           <SubHeading padding={false} title={wfName} />
-          <span data-testid="workflow-status">
+          {/* One line, never squeezed into a wrapped pill. */}
+          <span
+            data-testid="workflow-status"
+            className="shrink-0 whitespace-nowrap"
+          >
             <StatusBadge
               dot={false}
               state={empty ? "neutral" : paused ? "warning" : "success"}

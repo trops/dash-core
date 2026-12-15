@@ -1,6 +1,6 @@
 /**
  * PlannerRail (DASH-291): one rail with Lead / Inbox / Running / History,
- * the launcher when it's closed, and the job sheet.
+ * the launcher when it's closed; a job opens the Jobs page.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -318,8 +318,17 @@ describe("PlannerRail — Lead", () => {
   });
 });
 
-describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
-  it("Inbox lists what needs you; a job's opens in the sheet over the dashboard", async () => {
+// What the rail asked to open: the Jobs page at a job (dash:open-page).
+function pagesOpened() {
+  const seen = [];
+  const on = (e) => seen.push(e.detail);
+  window.addEventListener("dash:open-page", on);
+  return { seen, stop: () => window.removeEventListener("dash:open-page", on) };
+}
+
+describe("PlannerRail — Inbox, Running, History open the Jobs page", () => {
+  it("Inbox lists what needs you; a job's opens the Jobs page at its step, no sheet (John, 2026-12-15)", async () => {
+    const pages = pagesOpened();
     window.localStorage.setItem("dash:plannerRail:open", "1");
     global.__NEEDS__ = [
       {
@@ -340,27 +349,15 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
     fireEvent.click(
       within(inbox).getAllByRole("button", { name: "Open job #12" })[1],
     );
-    const sheet = await screen.findByTestId("job-sheet");
-    // The board's body: its steps (bot, what it said, how long).
-    expect(await within(sheet).findByTestId("job-step-list")).toHaveTextContent(
-      "Coder",
-    );
-    // The board's head and foot (DASH-308).
-    expect(within(sheet).getByTestId("job-sheet-head")).toHaveTextContent(
-      "RunningJob #12 · Code Factory · try 1",
-    );
-    expect(within(sheet).getByRole("heading")).toHaveTextContent(
-      "formatCount(-1200)",
-    );
-    fireEvent.click(within(sheet).getByText("Stop job"));
-    expect(window.mainApi.bots.stopJob).toHaveBeenCalledWith("job_12");
-    // The rail stays usable: it's beside the sheet, not under it.
-    expect(rail()).not.toHaveClass("hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Close job" }));
+    expect(pages.seen).toEqual([
+      { page: "jobs", jobId: "job_12", stepId: "s1" },
+    ]);
     expect(screen.queryByTestId("job-sheet")).toBeNull();
+    pages.stop();
   });
 
-  it("Running shows the live job with Stop; History the ended ones; each opens the sheet", async () => {
+  it("Running shows the live job with Stop; History the ended ones; each opens the Jobs page", async () => {
+    const pages = pagesOpened();
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail />);
     fireEvent.click(tab("Running"));
@@ -381,8 +378,9 @@ describe("PlannerRail — Inbox, Running, History, the job sheet", () => {
       within(history).getByTestId("planner-history-filter"),
     ).toHaveTextContent("AllDone 1Failed 0Stopped 0Tests");
     fireEvent.click(await within(history).findByText("formatBytes"));
-    expect(await screen.findByTestId("job-sheet")).toBeInTheDocument();
-    expect(window.mainApi.bots.getJob).toHaveBeenCalledWith("job_11");
+    expect(pages.seen).toEqual([{ page: "jobs", jobId: "job_11" }]);
+    expect(screen.queryByTestId("job-sheet")).toBeNull();
+    pages.stop();
   });
 
   it("History lists past chats first; one opens in a window, not in the rail", async () => {
@@ -490,17 +488,10 @@ describe("PlannerRail — review fixes", () => {
     );
   });
 
-  it("Escape closes the job sheet first, then the full view", async () => {
+  it("Escape closes the full view", async () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail />);
     fireEvent.click(screen.getByText("wants room"));
-    fireEvent.click(tab("Running"));
-    fireEvent.click(await screen.findByText("formatCount(-1200)"));
-    expect(await screen.findByTestId("job-sheet")).toBeInTheDocument();
-    fireEvent.click(tab("Lead"));
-    expect(rail()).toHaveAttribute("data-expanded", "true");
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByTestId("job-sheet")).toBeNull();
     expect(rail()).toHaveAttribute("data-expanded", "true");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(rail()).toHaveAttribute("data-expanded", "false");
