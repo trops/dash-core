@@ -169,7 +169,7 @@ it("a provider row names its service and says which provider", () => {
     [
       ["Jira", "Connected as databake"],
       // Not in this Dash at all: not connected.
-      ["odd", "Not connected"],
+      ["odd", "Not connected. Triage uses it."],
     ],
   );
 });
@@ -229,7 +229,7 @@ it("a provider row says what the bot does with it, from its tickets and repos", 
     [
       ["GitHub", "Connected as gh · read, push"],
       ["GitHub", "Not connected. Coder uses it to read, push."],
-      ["Slack", "Not connected"],
+      ["Slack", "Not connected. Coder uses it."],
     ],
   );
 });

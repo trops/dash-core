@@ -264,10 +264,10 @@ function setupNeeds({
         kind: "provider",
         label: service || prov,
         ok: !p && !missing,
+        // With nothing that says what it does with it, it uses it (John
+        // 2026-12-16: "Not connected. Triage uses it.").
         text: missing
-          ? why
-            ? `Not connected. ${why}`
-            : "Not connected"
+          ? `Not connected. ${why || `${name} uses it.`}`
           : p
             ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
             : `${service && prov !== service ? `Connected as ${prov}` : "Connected"}${can ? ` · ${can}` : ""}`,
