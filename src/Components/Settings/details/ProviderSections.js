@@ -24,6 +24,8 @@ export const CredentialFields = ({
   onChange,
   masked = new Set(),
   onReveal = null,
+  // One field to a row (Finish setting it up's key, the board).
+  wide = false,
 }) => {
   const { strong } = useConfigTokens();
   // Secrets shown as text (the board's Show / Hide beside the field).
@@ -39,7 +41,7 @@ export const CredentialFields = ({
   };
   return (
     <div
-      className="grid grid-cols-2 gap-x-4 gap-y-3"
+      className={`grid ${wide ? "grid-cols-1" : "grid-cols-2"} gap-x-4 gap-y-3`}
       data-testid="sign-in-fields"
     >
       {fields.map((f) => {
@@ -62,6 +64,8 @@ export const CredentialFields = ({
                   // shown; a shown secret is plain text.
                   field={{
                     ...f,
+                    // The board's fields carry no catalog help under them.
+                    instructions: undefined,
                     secret: !!f.secret && !shown.has(f.key),
                     ...(hidden
                       ? { placeholder: "Saved · type to replace" }
@@ -180,6 +184,7 @@ export const FinishSetupSection = ({
       {missingFields.length ? (
         <div className="flex flex-col gap-3" data-testid="provider-missing">
           <CredentialFields
+            wide
             fields={missingFields}
             values={values}
             masked={masked}

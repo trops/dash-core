@@ -239,9 +239,25 @@ export const ProviderDetail = ({
   const problem = !!status && status.key === "problem";
   // The fields its status says are missing go in Finish setting it up.
   const missingNames = new Set((status && status.missing) || []);
-  const missingFields = needsSetup
+  const named = needsSetup
     ? fields.filter((f) => missingNames.has(f.displayName))
     : [];
+  // "Needs your key" with nothing named missing (a profile's provider whose
+  // key is optional in the catalog): its empty secrets are what it waits
+  // on, so they go in Finish setting it up with Connect (the board's
+  // Algolia, DASH-342).
+  const missingFields =
+    named.length || !needsSetup || status.label !== "Needs your key"
+      ? named
+      : fields.filter(
+          (f) =>
+            f.secret &&
+            !String(
+              (baseline.credentials || {})[f.key] == null
+                ? ""
+                : baseline.credentials[f.key],
+            ).trim(),
+        );
   // A connector the account calls connected, but a bot's call to it was
   // refused: why, and Reconnect (DASH-298 review).
   const connectorRefused = isConnector && !!signInIssue;

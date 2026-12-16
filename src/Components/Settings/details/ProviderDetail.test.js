@@ -630,3 +630,34 @@ describe("ProviderDetail — its initials, as the board draws them (DASH-342)", 
     expect(providerInitials("")).toBe("?");
   });
 });
+
+describe("ProviderDetail — Needs your key with an optional key (DASH-342, the board's Algolia)", () => {
+  it("puts its empty secret in Finish setting it up with Connect", () => {
+    setup({
+      providerName: "Algolia",
+      provider: {
+        type: "algolia",
+        providerClass: "mcp",
+        credentials: { url: "https://mcp.example/mcp", apiKey: "" },
+        mcpConfig: {
+          transport: "streamable_http",
+          url: "{{url}}",
+          headerTemplate: { Authorization: "Bearer {{apiKey}}" },
+        },
+      },
+      catalogCredentialSchema: {
+        url: { type: "text", displayName: "MCP Server URL" },
+        apiKey: { type: "text", displayName: "API Key", secret: true },
+      },
+      status: { key: "needsSetup", label: "Needs your key", missing: [] },
+    });
+    const finish = section("provider-finish-setup");
+    expect(within(finish).getByLabelText("API Key")).toBeInTheDocument();
+    expect(
+      within(finish).getByRole("button", { name: "Connect" }),
+    ).toBeDisabled();
+    expect(
+      within(section("provider-sign-in")).queryByLabelText("API Key"),
+    ).toBeNull();
+  });
+});
