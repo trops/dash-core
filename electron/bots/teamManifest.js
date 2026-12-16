@@ -36,6 +36,7 @@ const { RESULT_NAME_RE } = require("./botSchema");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
 const { cleanSettings, usesSetting } = require("./teamValues");
+const { resultsBotOf } = require("../utils/resultsLink");
 const {
   exportBotSteps,
   importBotSteps,
@@ -335,7 +336,8 @@ function buildTeamManifest({
   for (const layout of layoutsOf(workspace)) {
     for (const item of layout) {
       if (!item || item.component !== BOT_RESULTS_COMPONENT) continue;
-      const botId = item.userPrefs && item.userPrefs.botId;
+      // Its showResult listener, else a setting saved before DASH-332.
+      const botId = resultsBotOf(item);
       if (!botId || !roleOf.has(botId)) continue;
       const w = { widget: String(item.id), role: roleOf.get(botId) };
       if (!resultWidgets.some((x) => x.widget === w.widget)) {

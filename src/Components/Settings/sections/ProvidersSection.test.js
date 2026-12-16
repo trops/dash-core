@@ -69,6 +69,7 @@ jest.mock("../details/NewProviderPicker", () => ({
 
 import { ProvidersSection } from "./ProvidersSection";
 import { SettingsLeaveGuard } from "../settingsLeaveGuard";
+import { configLink } from "../../Dashboard/configLink";
 
 const providers = {
   Slack: {
@@ -258,10 +259,12 @@ describe("ProvidersSection detail (NAV-007)", () => {
       fireEvent.click(
         within(usedBy).getByRole("button", { name: "Open Kitchen Sink" }),
       );
-      expect(onOpenDashboardConfig).toHaveBeenCalledWith(workspaces[0], {
-        tab: "providers",
-        providerType: "slack",
-      });
+      // Dashboard settings opens at Providers, at this service (configLink,
+      // taken by the window when it opens).
+      expect(onOpenDashboardConfig).toHaveBeenCalledWith(workspaces[0]);
+      expect(configLink).toEqual({ tab: "providers", providerType: "slack" });
+      configLink.tab = null;
+      configLink.providerType = null;
       // A bot's Open: its window, even off every dashboard.
       fireEvent.click(
         within(usedBy).getByRole("button", { name: "Open Loose" }),

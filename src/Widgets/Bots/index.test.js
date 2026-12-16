@@ -35,7 +35,8 @@ describe("built-in bot widgets (TEAM-012)", () => {
       expect(ctrl).toContain(`"${c.id}"`);
   });
 
-  it("keeps the bot link as a widget setting", () => {
-    expect(Object.keys(BOT_WIDGET_CONFIGS[0].userConfig)).toEqual(["botId"]);
+  it("Bot results: its bot is its showResult listener; Title is its setting (DASH-332)", () => {
+    expect(BOT_WIDGET_CONFIGS[0].eventHandlers).toEqual(["showResult"]);
+    expect(Object.keys(BOT_WIDGET_CONFIGS[0].userConfig)).toEqual(["title"]);
   });
 });

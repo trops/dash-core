@@ -14,7 +14,7 @@ describe("DashboardStage — Manage pages", () => {
   it("Settings draws the Manage pages, with their counts", () => {
     expect(src).toMatch(/import \{ AppPage \} from "\.\.\/AppPages\/AppPage"/);
     expect(src).toMatch(
-      /<AppSettingsModal[\s\S]*?pageAttention=\{\{\s*bots: pendingApprovals,\s*providers: providersNeedingSetup,\s*issues: issueCounts\.total,\s*jobs: jobCountsNow\.running \+ jobCountsNow\.needsYou,?\s*\}\}[\s\S]*?renderPage=\{\(key\) => \(\s*<AppPage\s+pageKey=\{key\}/,
+      /<AppSettingsModal[\s\S]*?pageAttention=\{\{\s*bots: pendingApprovals,\s*providers: providersNeedingSetup,\s*issues: issueCounts\.total,\s*jobs: jobCountsNow\.running \+ jobCountsNow\.needsYou,?\s*\}\}[\s\S]*?renderPage=\{\(key, \{ viewLink, onPageView \} = \{\}\) => \(\s*<AppPage\s+pageKey=\{key\}/,
     );
     expect(src).toMatch(/usePendingApprovalCount\(\)/);
     expect(src).toMatch(
@@ -143,16 +143,12 @@ describe("DashboardStage — Dashboards page actions (NAV-005 AC3)", () => {
 
   it("Dashboard Config opens the dashboard, enters edit mode, then opens Config", () => {
     expect(src).toMatch(
-      /function handleOpenDashboardConfig\(ws, opts = null\) \{[\s\S]{0,300}setPendingConfigFor\(ws\.id\);[\s\S]{0,80}handleOpenTabGuarded\(ws\);/,
+      /function handleOpenDashboardConfig\(ws\) \{[\s\S]{0,200}setPendingConfigFor\(ws\.id\);[\s\S]{0,80}handleOpenTabGuarded\(ws\);/,
     );
-    // Once that dashboard is showing: its page and service (DASH-342),
-    // edit mode (with the usual snapshot, so Cancel works) and the modal.
+    // Once that dashboard is showing: edit mode (with the usual snapshot,
+    // so Cancel works) and the modal.
     expect(src).toMatch(
-      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,120}if \(configLink\.tab\) setConfigModalTab\(configLink\.tab\);[\s\S]{0,80}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
-    );
-    // The service rides on configLink; the window takes it once.
-    expect(src).toMatch(
-      /Object\.assign\(configLink, \{ tab: null, providerType: null \}, opts\)/,
+      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,200}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
     );
   });
 

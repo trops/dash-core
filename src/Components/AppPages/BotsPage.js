@@ -127,6 +127,10 @@ export const BotsPage = ({
   onNewTeam = null,
   // A team's setup from elsewhere (DASH-118): { workspaceId, setup, nonce }.
   teamLink = null,
+  // Settings' menu items Spending / Activity log (DASH-343): { view, nonce }
+  // opens that view (null: the page); onViewChange says which is showing.
+  viewLink = null,
+  onViewChange = null,
 }) => {
   const { muted, accent } = useConfigTokens();
   const appContext = useContext(AppContext) || {};
@@ -139,8 +143,20 @@ export const BotsPage = ({
 
   // What's open in place of the page: a view ("spending" | "log" |
   // "leads"), or a team's settings ("team:<key>").
-  const [pageView, setPageView] = useState(null);
+  const [pageView, setPageView] = useState((viewLink && viewLink.view) || null);
   const [teamKey, setTeamKey] = useState(null);
+  // A menu item opens its view (Settings already asked about unsaved edits).
+  useEffect(() => {
+    if (!viewLink) return;
+    setTeamKey(null);
+    setPageView(viewLink.view || null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewLink && viewLink.nonce]);
+  // The menu marks the view showing, however it was opened.
+  useEffect(() => {
+    if (onViewChange) onViewChange(pageView);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageView]);
   // The Log's Bot filter — a bot's details open the Log filtered to it.
   const [logBotIds, setLogBotIds] = useState([]);
   // The bot whose window is open, and the tab it opens on.

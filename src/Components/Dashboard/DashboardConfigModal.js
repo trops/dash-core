@@ -59,6 +59,7 @@ import {
   triggerOn,
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
+import { configLink } from "./configLink";
 
 // The screen map's Dashboard settings window (DASH-333): 1160 × 844 at
 // most, 20px from the top (the stories' overlay), not centred.
@@ -133,13 +134,8 @@ const LISTENERS_VIEW = {
  * @param {(target) => void} [onEditInPanel]  while editing: hand one widget
  *   to the edit panel ({ uuid?, component?, itemId?, section? })
  */
-/**
- * Where an outside link opens Dashboard settings (Settings › Providers'
- * Used by › Open, DASH-342): its page and the service its Providers page
- * shows first. DashboardStage sets it before it opens the window; the
- * window takes it once, when it opens.
- */
-export const configLink = { tab: null, providerType: null };
+
+export { configLink };
 
 export const DashboardConfigModal = ({
   isOpen,
@@ -218,14 +214,17 @@ function DashboardSettingsWindow({
   const t = useDashTokens();
   const statusTokens = useStatusTokens();
   const { themeVariant } = useContext(ThemeContext) || {};
-  const [page, setPage] = useState(() => initialDashboardPage(initialTab));
-  // A link's service (configLink), taken once as the window opens.
-  const [linkType] = useState(() => {
-    const type = initialProviderType || configLink.providerType;
+  // A link's page and service (configLink), taken once as the window opens.
+  const [link] = useState(() => {
+    const taken = { ...configLink };
     configLink.tab = null;
     configLink.providerType = null;
-    return type || null;
+    return taken;
   });
+  const [page, setPage] = useState(() =>
+    initialDashboardPage(link.tab || initialTab),
+  );
+  const linkType = initialProviderType || link.providerType || null;
   // "close" | "skip" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
   // The Listeners page's picked event, search and "Show more", kept here so

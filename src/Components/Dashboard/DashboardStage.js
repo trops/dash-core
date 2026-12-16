@@ -87,7 +87,7 @@ import { AppContext } from "../../Context/App/AppContext";
 import { WorkspaceContext } from "../../Context/WorkspaceContext";
 import { useMissingWidgets } from "../../hooks/useMissingWidgets";
 import { MissingWidgetsModal } from "../../Widget/MissingWidgetsModal";
-import { DashboardConfigModal, configLink } from "./DashboardConfigModal";
+import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { WorkflowView } from "../Bots/Workflow/WorkflowView";
 import { TeamStrip } from "../Bots/TeamStrip";
@@ -1797,9 +1797,8 @@ const DashboardStageInner = ({
   // "Dashboard Config": open the dashboard; once it's showing (the effect
   // below), enter edit mode the usual way and open Config.
   const [pendingConfigFor, setPendingConfigFor] = useState(null);
-  function handleOpenDashboardConfig(ws, opts = null) {
+  function handleOpenDashboardConfig(ws) {
     if (!ws) return;
-    Object.assign(configLink, { tab: null, providerType: null }, opts); // DASH-342
     setPendingConfigFor(ws.id);
     handleOpenTabGuarded(ws);
   }
@@ -2953,7 +2952,6 @@ const DashboardStageInner = ({
     if (pendingConfigFor == null || !workspaceSelected) return;
     if (String(workspaceSelected.id) !== String(pendingConfigFor)) return;
     setPendingConfigFor(null);
-    if (configLink.tab) setConfigModalTab(configLink.tab);
     if (previewMode) handleToggleEditMode();
     setIsConfigModalOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3877,9 +3875,11 @@ const DashboardStageInner = ({
                 issues: issueCounts.total,
                 jobs: jobCountsNow.running + jobCountsNow.needsYou,
               }}
-              renderPage={(key) => (
+              renderPage={(key, { viewLink, onPageView } = {}) => (
                 <AppPage
                   pageKey={key}
+                  viewLink={viewLink} // Spending / Activity log (DASH-343)
+                  onPageView={onPageView}
                   folderLink={folderLink}
                   providerLink={providerLink}
                   widgetLink={widgetLink}

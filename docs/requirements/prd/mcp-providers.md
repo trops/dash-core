@@ -524,6 +524,17 @@ Google project or an MCP server in Dash.
     "N picked · showing X of Y", notes picked providers the filters hide
     (with **Show all**), and nothing matching shows **Clear filters**
     (`src/Components/Settings/details/botProviderFilter.js`).
+11. ✅ (2026-12-15, DASH-343, screen map mark 42) Choosing the Anthropic API
+    key in Settings › AI models › **Run AI with** asks first, as before, and
+    the "Run AI with your API key?" dialog also names every bot that uses an
+    LLM connector (a Claude connector provider) and follows Settings › AI
+    (no model source of its own), with its dashboard and the connector:
+    "An API key has no LLM connectors. Mail summarizer (Inbox summary) uses
+    Gmail (Claude), so it won't run until it picks another account in its
+    dashboard's Connections." (AC5 stops such a run before it starts; this
+    says so before the switch.) Leads count; a bot with its own model source
+    stays on it and isn't named. With no such bot the note doesn't show.
+    (`aiSettingsText.connectorBots` / `connectorBotsNote`.)
 
 **How it works:**
 
@@ -734,6 +745,7 @@ interactive OAuth 2.0 via the SDK's native `OAuthClientProvider`.
 | 1.4.1   | 2026-11-09 | Product Team | Phase 7 AC10: the bot form's Providers list gets kind tags, search, an All / MCP / Claude connectors switch and Picked only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 1.4.2   | 2026-11-11 | Product Team | Phase 7 fix: a run with a Claude connector sends its task only once the connector has connected (`waitForConnectors`, up to 15 s). Claude Code loads the account's connectors about a second after it starts; a task sent sooner met a model with none of their tools ("I have no Gmail tool"), seen intermittently — often a bot's second run in a session.                                                                                                                                                                                                                                                                                                                                                                                            |
 | 1.4.3   | 2026-11-13 | Product Team | Phase 7: a Claude connector Dash can't use says why (approved mockup "A connector Dash can't find says why"): the likely cause and its one fix (another connector's name → use it; still connecting → Reconnect and wait longer; another Claude Code → use that one, saved for every run; sign-in turned down → Reconnect on claude.ai), Reconnect (SDK reconnectMcpServer, a fresh check, 45 s), what Dash checked (Claude Code path + version, account + plan, others found, wait), every connector in the account, Copy details. A finished run whose call couldn't sign in records a sign-in Issue. Every fix tried and still failing: Dash stops trying for an hour (runs leave it out and say so), then reconnects once by itself — never a loop. |
+| 1.4.4   | 2026-12-15 | Product Team | Phase 7 AC11: the API key dialog names the bots that use an LLM connector (DASH-343).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ---
 

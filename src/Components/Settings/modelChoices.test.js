@@ -186,7 +186,7 @@ describe("modelChoices", () => {
     const at = new Date(2026, 10, 15, 9, 12).getTime();
     expect(
       listStatusText({ checkedAt: at, error: null, added: [] }, now),
-    ).toMatch(/^Model list up to date · checked today at /);
+    ).toMatch(/^Model list checked today\.$/);
     expect(
       listStatusText({ checkedAt: at - 86400000, error: "x", added: [] }, now),
     ).toMatch(/^Last checked yesterday at .* · couldn't reach the list$/);

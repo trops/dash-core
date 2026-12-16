@@ -38,6 +38,7 @@ import {
   connectorProviderName,
 } from "../details/ClaudeConnectorDetail";
 import { saveMcpProvider } from "../../../utils/saveMcpProvider";
+import { configLink } from "../../Dashboard/configLink";
 import { useOpenIssues } from "../../../hooks/useIssues";
 import { useSettingsDirty } from "../settingsLeaveGuard";
 import {
@@ -990,9 +991,11 @@ export const ProvidersSection = ({
         onOpenDashboard={
           onOpenDashboardConfig
             ? (ws, providerType) =>
-                guard(() =>
-                  onOpenDashboardConfig(ws, { tab: "providers", providerType }),
-                )
+                guard(() => {
+                  // Dashboard settings opens at Providers, at this service.
+                  Object.assign(configLink, { tab: "providers", providerType });
+                  onOpenDashboardConfig(ws);
+                })
             : null
         }
         onDirtyChange={(d) => {
