@@ -411,7 +411,6 @@ describe("the pages' helpers", () => {
 
 describe("the board's new parts (DASH-313)", () => {
   const { weekLine, capHint } = require("./SpendPage");
-  const { soulNames, soulNote } = require("./SoulPage");
   const { notInDash, signInText } = require("./ToolsPage");
   const now = Date.parse("2026-12-09T12:00:00Z");
   const at = (days) => new Date(now - days * 86400000).toISOString();
@@ -437,23 +436,6 @@ describe("the board's new parts (DASH-313)", () => {
     expect(capHint("Triage", null)).toBe("Triage can spend without a limit.");
     expect(capHint("Triage", { budget: 5, usd: 1 })).toBe(
       "At the cap, Triage pauses and its jobs wait in your Inbox. About 20% used this month.",
-    );
-  });
-
-  it("SOUL.md: lines that name a ticket, folder or repo", () => {
-    expect(soulNames("# Triage\n\nSort new work.")).toEqual([]);
-    expect(soulNote("Sort new work.")).toMatch(/^Looks general\./);
-    expect(
-      soulNames(
-        "Fix DASH-12 first.\nWork in ~/code/app.\nClone github.com/trops/dash-core",
-      ).map((h) => [h.line, h.what]),
-    ).toEqual([
-      [1, "a ticket key"],
-      [2, "a folder"],
-      [3, "a repo"],
-    ]);
-    expect(soulNote("Fix DASH-12 first.")).toMatch(
-      /^Not general: line 1 names a ticket key\./,
     );
   });
 

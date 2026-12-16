@@ -157,26 +157,20 @@ describe("BotPage header", () => {
     expect(screen.queryByTestId("chat-stub")).toBeNull();
   });
 
-  it("the board's ⧉ Duplicate then ⋯ sit at the right; the kept host actions and Run now / Pause before them (DASH-338)", () => {
+  it("the board's ⧉ Duplicate then ⋯ sit at the right; the kept host actions before them; no Run now / Pause (DASH-338)", () => {
     setup({
       actions: <button>Host</button>,
       menuItems: [{ label: "Move up", onClick: () => {} }],
     });
-    const controls = screen.getByTestId("bot-run-controls");
-    expect(
-      within(controls).getByRole("button", { name: "Run now" }),
-    ).toBeInTheDocument();
-    expect(
-      within(controls).getByRole("button", { name: "Pause" }),
-    ).toBeInTheDocument();
+    // No Run now / Stop / Pause in the title (John, 2026-12-16).
+    expect(screen.queryByTestId("bot-run-controls")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
     const more = screen.getByRole("button", { name: "More actions" });
     const host = screen.getByRole("button", { name: "Host" });
     const dup = screen.getByRole("button", { name: "Duplicate" });
     expect(
-      host.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      controls.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
+      host.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       dup.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -221,42 +215,6 @@ describe("BotPage header", () => {
   it('an old "conversation" tab request opens Activity', () => {
     setup({ initialTab: "conversation" });
     expect(current()).toHaveTextContent("Activity");
-  });
-
-  it("Run now on a paused bot is a test run that offers Turn on", async () => {
-    const { botsApi } = setup({}, { paused: new Set(["b1"]) });
-    expect(screen.getByTestId("bot-page-status")).toHaveTextContent("Paused");
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(botsApi.run).toHaveBeenCalledWith("b1");
-    expect(await screen.findByTestId("bot-page-run-status")).toHaveTextContent(
-      "It worked. Inbox Watch is still paused — turn it on?",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", false);
-  });
-
-  it("says why a run didn't happen", async () => {
-    const { botsApi } = setup();
-    botsApi.run.mockResolvedValue({ skipped: true, reason: "over budget" });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(await screen.findByTestId("bot-page-run-status")).toHaveTextContent(
-      "It didn't run: over budget.",
-    );
-  });
-
-  it("Pause tells the host so its list updates", async () => {
-    const onChanged = jest.fn();
-    setup({ onChanged });
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
-  });
-
-  it("Pause, and Stop while running", () => {
-    setup({}, { running: [{ id: "b1" }] });
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", true);
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    expect(mockContacts.stop).toHaveBeenCalledWith("b1");
   });
 
   it("a lead can't be run or paused directly", () => {
@@ -704,56 +662,6 @@ test("a member on a dashboard with no lead says how to give it one", () => {
   ).toBeNull();
 });
 
-describe("BotPage — Run now on a team that isn't set up (DASH-119)", () => {
-  const folder = {
-    id: "b3",
-    name: "Workspace Bot",
-    workspaceId: 7,
-    settings: [{ name: "workFolder", label: "Work folder", required: true }],
-    settingValues: {},
-  };
-
-  it("doesn't run: says why, and Finish setup opens the bot that needs it", () => {
-    const onOpenBot = jest.fn();
-    const { botsApi } = setup({ onOpenBot }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(botsApi.run).not.toHaveBeenCalled();
-    expect(screen.getByTestId("bot-page-run-status")).toHaveTextContent(
-      "This team can't take work yet: Workspace Bot needs “Work folder” filled in.",
-    );
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    expect(onOpenBot).toHaveBeenCalledWith("b3", "settings");
-  });
-
-  it("the bot that needs it: Finish setup opens its own settings", () => {
-    setup({ botId: "b3" }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    expect(
-      screen.getByText("job settings for Workspace Bot"),
-    ).toBeInTheDocument();
-  });
-
-  it("with no host to open it, asks the app to open that bot's Settings", () => {
-    const opened = jest.fn();
-    window.addEventListener("dash:open-bot", opened);
-    setup({}, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    window.removeEventListener("dash:open-bot", opened);
-    expect(opened.mock.calls[0][0].detail).toEqual({
-      botId: "b3",
-      tab: "settings",
-    });
-  });
-
-  it("a bot on no dashboard, or a set-up team, runs as before", async () => {
-    const { botsApi } = setup({ botId: "b2" }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    await waitFor(() => expect(botsApi.run).toHaveBeenCalledWith("b2"));
-  });
-});
-
 describe("BotPage — a Dash team role (DASH-297: every bot opens this window)", () => {
   const TEAM = [
     { id: "dt_l", name: "Dash Lead", role: "dashlead", system: "dash-team" },
@@ -818,13 +726,8 @@ describe("BotPage — a Dash team role (DASH-297: every bot opens this window)",
     ).toBeDisabled();
     tab("Activity");
     expect(within(modal).getByText("SOUL.md")).toBeInTheDocument();
-    const controls = screen.getByTestId("bot-run-controls");
-    expect(
-      within(controls).queryByRole("button", { name: "Run now" }),
-    ).toBeNull();
-    expect(
-      within(controls).getByRole("button", { name: "Pause" }),
-    ).toBeInTheDocument();
+    // No run controls in the window (John, 2026-12-16).
+    expect(screen.queryByTestId("bot-run-controls")).toBeNull();
     // A working role is talked to through the Dash Lead.
     expect(
       screen.queryByRole("button", { name: "Open conversation" }),

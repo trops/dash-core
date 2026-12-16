@@ -28,7 +28,7 @@ import { botCopy } from "./botCopy";
 import { LeadActivity } from "./McpTasksPanel";
 import { botStatus } from "./botConversation";
 import { useBotContacts } from "./useBotContacts";
-import { BotRunButtons, useBotRun } from "./BotRunControls";
+import { useBotRun } from "./BotRunControls";
 import {
   UsedInPage,
   inAnyWorkflow,
@@ -474,12 +474,12 @@ export const BotPage = ({
           status={<span data-testid="bot-page-status">{statusLine}</span>}
           actions={
             <>
-              {/* Kept, with no spot on the board: the host's actions,
-                  Run now / Stop / Pause (DASH-182) and Open conversation.
-                  First, so the board's ⧉ Duplicate and ⋯ keep its places
-                  at the right (DASH-338). */}
+              {/* Kept, with no spot on the board: the host's actions and
+                  Open conversation. First, so the board's ⧉ Duplicate and
+                  ⋯ keep its places at the right. No Run now / Stop / Pause
+                  here (John, 2026-12-16): running and pausing are on the
+                  Workflow and the lead (DASH-338). */}
               {actions}
-              <BotRunButtons run={run} icons />
               {/* A lead, or a bot on no dashboard, is talked to in the
                   lead workspace (lead-workspace release 2); of the Dash
                   team, only the Dash Lead. */}
