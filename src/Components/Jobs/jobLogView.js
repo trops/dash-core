@@ -835,6 +835,7 @@ const STEP_SIDE = {
   queued: "waiting to start",
   stopped: "stopped",
   skipped: "didn't run",
+  "sent-back": "sent back",
 };
 
 /**

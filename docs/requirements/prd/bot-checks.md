@@ -76,7 +76,7 @@ Scope changed 2026-11-18: the app has no users yet, so Flows go outright — no 
 The owner's call (2026-12-16, "the step's own target"): a check can send its failures back to another bot of the team, as the Workflow board draws it ("If it fails → Send back → To: <bot>", e.g. Reviewer's "Review approved" sends back to Coder).
 
 - [x] AC1: A check or reviewer step keeps `backTo` (a bot id); none or its own bot: the bot retries as before. A "you" step has none.
-- [x] AC2: When a step with another bot as `backTo` fails, its bot's job ends there: nothing it held goes on, and it isn't tried again by its own bot. Its `failed` event names that bot (`sendBackTo`).
+- [x] AC2: When a step with another bot as `backTo` fails, its bot's job ends there: nothing it held goes on, and it isn't tried again by its own bot. Its `failed` event names that bot (`sendBackTo`). Its step on the job ends "Sent back" (`sent-back`, final but not a failure), so the job is as its later steps are.
 - [x] AC3: That bot runs again in the same job, with the failure as its input (what failed, and what the work was given), as a hand-on runs: held while it's paused, queued while it's busy. Its own checks run again, and its work comes back along the line.
 - [x] AC4: A job sends work back from one bot to another at most 3 times; then the failure stays a failure (its `failed` event as before). Never to a lead, itself, or a bot on another team.
 - [x] AC5: The checks editor's "If it fails" (Send back) has "Send back to": the bot itself, or another bot of its team (not a lead). The Workflow's line says "↺ <that bot>".

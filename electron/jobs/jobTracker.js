@@ -79,7 +79,9 @@ const PICKUP_MS = 60000;
 
 const ACTIVE = new Set(["queued", "running", "checking"]);
 const WAITING = new Set(["queued", "needs-you"]);
-const FINAL = new Set(["done", "failed", "stopped"]);
+// "sent-back" (DASH-337): its check sent the work back to another bot,
+// which goes on in the same job; the step ended, the job didn't fail.
+const FINAL = new Set(["done", "failed", "stopped", "sent-back"]);
 
 const clip = (s, n) => {
   const t = String(s == null ? "" : s)
@@ -780,7 +782,9 @@ function createJobTracker({
             ? "stopped"
             : state === "failed"
               ? "failed"
-              : "checking";
+              : state === "sent-back"
+                ? "sent-back"
+                : "checking";
     if (next === "failed" && summary) step.failed = clip(summary, MAX_SUMMARY);
     // A check's retry answered (not after the step ended): its answer is
     // the step's now.

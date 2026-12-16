@@ -352,6 +352,8 @@ describe("a bot with checks", () => {
     assert.equal(completedEvents().length, 0);
     assert.equal(failedEvents().length, 1);
     assert.equal(failedEvents()[0].sendBackTo, "bot_c");
+    // The step ends "sent back", not failed: the job goes on with bot_c.
+    assert.equal(notices[notices.length - 1].state, "sent-back");
     assert.match(
       failedEvents()[0].content.error,
       /Didn't pass "No TODOs" on try 1/,

@@ -591,6 +591,12 @@ function createCheckJobs(deps) {
         });
       }
       settle(goal.id, { ...info, reason });
+      // Sent back to another bot (DASH-337): the step ends "sent back", and
+      // the job goes on with that bot.
+      if (to) {
+        notify(botId, { goalId: goal.id, state: "sent-back", reason });
+        return;
+      }
       // It failed out (DASH-122): the job's step fails, saying why.
       notify(botId, {
         goalId: goal.id,
