@@ -137,7 +137,6 @@ export const CheckDetail = ({
           ariaLabel="Delete check"
           tooltip={mine ? "Delete check" : locked.trash}
           disabled={!mine}
-          danger={mine}
           onClick={() => (mine ? onDelete(check) : null)}
         />
       </div>
