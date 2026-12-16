@@ -469,6 +469,8 @@ NAV-011 slice A and NAV-012 shipped (2026-10-04; ownership needed no org fix). O
 | 1.22    | 2026-12-15 | John   | AC18: Dashboard settings › Team (DASH-334)                 |
 | 1.23    | 2026-12-15 | John   | AC17: General, Connections and Wiring (DASH-333)           |
 | 1.24    | 2026-12-16 | John   | AC20: App Settings' groups; Capabilities (DASH-343)        |
+| 1.25    | 2026-12-15 | John   | AC16: Test panel, Resume, banner (DASH-337, marks 57–62)   |
+| 1.26    | 2026-12-16 | John   | AC16: Setup · Ready / N to fix; no test job (DASH-337)     |
 
 ---
 
