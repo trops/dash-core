@@ -121,7 +121,7 @@ describe("DashCommandPalette — the board's rows", () => {
       "Test the Code Factory team",
       "Test the Algolia merchandising team",
       "Pause all bots",
-      "Dashboard settings › Listeners",
+      "Dashboard settings › Wiring",
       "Add a bot to Code Factory",
     ]);
     expect(r).not.toContain("Run Probe team now");
@@ -152,7 +152,7 @@ describe("DashCommandPalette — the board's rows", () => {
       "Test the Code Factory team",
       "Test the Algolia merchandising team",
     ]);
-    expect(r).not.toContain("Dashboard settings › Listeners");
+    expect(r).not.toContain("Dashboard settings › Wiring");
     expect(r).toContain("Code Factory");
   });
 
@@ -222,10 +222,10 @@ describe("DashCommandPalette — the board's rows", () => {
     expect(events[0].detail.message).toBe("All bots paused.");
   });
 
-  it("Listeners opens the dashboard's settings there; Add a bot its window", async () => {
+  it("Wiring opens the dashboard's settings there; Add a bot its window", async () => {
     const onOpenDashboardSettings = jest.fn();
     await open({ onOpenDashboardSettings });
-    fireEvent.click(screen.getByText("Dashboard settings › Listeners"));
+    fireEvent.click(screen.getByText("Dashboard settings › Wiring"));
     expect(onOpenDashboardSettings).toHaveBeenCalledWith("listeners");
     const off = listen("dash:new-bot");
     fireEvent.click(screen.getByText("Add a bot to Code Factory"));
