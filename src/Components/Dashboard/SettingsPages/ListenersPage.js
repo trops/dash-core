@@ -164,6 +164,26 @@ export function ListenersPage({
       )
       .forEach((w) => onRemove(w));
   };
+  const listenerRow = (l) => (
+    <ListRow
+      key={l.key}
+      testId={`listener-${l.key}`}
+      leading={
+        <Checkbox
+          checked={!!l.entry}
+          onChange={() => flip(l)}
+          ariaLabel={`${l.label} ${l.handlerName} listens to ${event.eventName}`}
+        />
+      }
+      title={l.label}
+      control={
+        <div className="flex items-center gap-2.5">
+          {l.stale ? <StatusBadge compact state="warning" /> : null}
+          <Caption className="font-mono">{l.handlerName}</Caption>
+        </div>
+      }
+    />
+  );
   const more = (n, onClick, testId) => (
     <div className="px-2 py-1.5">
       <Button3
@@ -255,30 +275,10 @@ export function ListenersPage({
                 </div>
               </AlertBanner>
             ) : null}
-            {shownListeners.map((l) => {
-              const on = !!l.entry;
-              return (
-                <ListRow
-                  key={l.key}
-                  testId={`listener-${l.key}`}
-                  leading={
-                    <Checkbox
-                      checked={on}
-                      onChange={() => flip(l)}
-                      ariaLabel={`${l.label} ${l.handlerName} listens to ${event.eventName}`}
-                    />
-                  }
-                  title={l.label}
-                  onClick={() => flip(l)}
-                  control={
-                    <div className="flex items-center gap-2.5">
-                      {l.stale ? <StatusBadge compact state="warning" /> : null}
-                      <Caption className="font-mono">{l.handlerName}</Caption>
-                    </div>
-                  }
-                />
-              );
-            })}
+            {/* The screen map's Tell these (mark 15): what's wired as
+                saved first, then the workflow, then the rest. Only the
+                checkbox ticks: the row is its label. */}
+            {shownListeners.filter((l) => l.saved).map(listenerRow)}
             {offers(event) ? (
               <ListRow
                 testId="listener-workflow"
@@ -293,12 +293,9 @@ export function ListenersPage({
                   />
                 }
                 title={`${workflow.name} (starts a job)`}
-                onClick={() => {
-                  setPicked(event.key);
-                  workflow.flip(event);
-                }}
               />
             ) : null}
+            {shownListeners.filter((l) => !l.saved).map(listenerRow)}
             {listeners.length === 0 && !offers(event) ? (
               <Caption className="p-3">
                 Nothing on this dashboard handles this event.
