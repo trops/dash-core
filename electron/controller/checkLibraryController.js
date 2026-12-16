@@ -246,6 +246,7 @@ function createCheckLibraryController(bots, opts = {}) {
         });
         if (err) return { error: err };
       }
+      adoptOnce();
       const r = storeOf().save(input);
       if (r.error) return r;
       const saves = rewriteSteps(allBots(), r.check);

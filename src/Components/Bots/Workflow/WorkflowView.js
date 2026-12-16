@@ -641,9 +641,17 @@ export const WorkflowView = ({
           {steps.map((s, i) => (
             <React.Fragment key={`${s.botId}-${s.k}-${s.index ?? "b"}`}>
               {pending && pending.at === i ? pendingRow(i + 1) : null}
-              {checkStep.row(i, i + 1)}
+              {checkStep.row(
+                i,
+                i + 1,
+                <Gap
+                  label={`Add a step before step ${i + 1}`}
+                  kinds={kindsAt(i)}
+                  onAdd={(k) => addAt(i, k)}
+                />,
+              )}
               <Gap
-                label={`Add a step before step ${i + 1}`}
+                label={`Add a step before step ${i + 1 + checkStep.shift(i)}`}
                 kinds={kindsAt(i)}
                 onAdd={(k) => addAt(i, k)}
               />

@@ -291,11 +291,14 @@ export function useCheckStep({
       setSel((cur) =>
         cur === checkSel(s.botId, s.index) ? null : checkSel(s.botId, s.index),
       ),
-    /** The new check's row at gap `i` (numbered `n`), before step i. */
-    row: (i, n) =>
+    /**
+     * The new check's row at gap `i` (numbered `n`), before step i, under
+     * `gap` (the line's + there, as the board draws it).
+     */
+    row: (i, n, gap = null) =>
       pending && pending.at === i ? (
         <>
-          <Gap plus={false} />
+          {gap || <Gap plus={false} />}
           <StepRow
             step={{
               k: "check",

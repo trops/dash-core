@@ -519,9 +519,9 @@ function yourCheckOf(step) {
   };
 }
 
-/** Two checks are one when they run the same thing. */
+/** Two checks are one when they have one name and run the same thing. */
 function sameKey(x) {
-  return JSON.stringify([x.kind, x.check]);
+  return JSON.stringify([String(x.name || "").trim(), x.kind, x.check]);
 }
 
 /**

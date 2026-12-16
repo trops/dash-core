@@ -199,25 +199,28 @@ describe("listLibrary", () => {
 
 describe("adoptBotChecks (first load)", () => {
   const bot = (id, steps) => ({ id, name: id, checks: { steps } });
-  it("makes one check of yours per distinct check and points each step at it", () => {
+  it("makes one check of yours per distinct check (name and what it runs) and points each step at it", () => {
     const cmd = { kind: "command", command: "npm run lint" };
     const r = adoptBotChecks({
       bots: [
         bot("a", [{ id: "step_c1", kind: "check", name: "Lint", check: cmd }]),
         bot("b", [
-          { id: "step_c1", kind: "check", name: "Lint again", check: cmd },
+          { id: "step_c1", kind: "check", name: "Lint", check: cmd },
+          // Same check, another name: the user's own, kept apart.
+          { id: "step_c3", kind: "check", name: "Lint again", check: cmd },
           { id: "step_c2", kind: "you", name: "You approve" },
         ]),
       ],
     });
-    assert.equal(r.yours.length, 1);
+    assert.equal(r.yours.length, 2);
     assert.equal(r.yours[0].name, "Lint");
+    assert.equal(r.yours[1].name, "Lint again");
     assert.equal(r.yours[0].kind, "command");
     assert.equal(r.saves.length, 2);
     const id = r.yours[0].id;
     assert.equal(r.saves[0].checks.steps[0].libraryId, id);
     assert.equal(r.saves[1].checks.steps[0].libraryId, id);
-    assert.equal(r.saves[1].checks.steps[1].libraryId, undefined);
+    assert.equal(r.saves[1].checks.steps[2].libraryId, undefined);
   });
   it("points a helper, package or built-in step at its entry, with its values", () => {
     const r = adoptBotChecks({

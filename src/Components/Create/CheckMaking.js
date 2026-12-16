@@ -203,10 +203,19 @@ const WRITE_KINDS = [
 ];
 
 /** Write it yourself (mark 89): Rules, Script or Tool call, the checks editor. */
+// Rules start ticked as the board draws them: has a value, and a length.
+const START_RULES = [
+  { type: "required", field: "input.answer", on: true },
+  { type: "words", field: "input.answer", min: 0, max: 200, on: false },
+];
+
 const WriteWay = ({ common, save, saving }) => {
   const [name, setName] = useState("");
   const [what, setWhat] = useState("");
-  const [check, setCheck] = useState(() => checkOfKind("rules", []));
+  const [check, setCheck] = useState(() => ({
+    kind: "rules",
+    rules: START_RULES.map((r) => ({ ...r })),
+  }));
   return (
     <WayScreen
       {...common}
