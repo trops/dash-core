@@ -344,3 +344,29 @@ describe("BotResultsContent (TEAM-012)", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the bot it shows comes from its showResult listener (DASH-332)", () => {
+  const { resultsBotOf } = require("../../utils/resultsLink");
+  test("the widget reads the listener, then an old botId", () => {
+    expect(
+      resultsBotOf({
+        listeners: {
+          showResult: ["bot:local/mail-summarizer[bot_mail].completed"],
+        },
+        userPrefs: { botId: "bot_old" },
+      }),
+    ).toBe("bot_mail");
+    expect(resultsBotOf({ userPrefs: { botId: "bot_old" } })).toBe("bot_old");
+  });
+  test("the widget passes that bot to its content", () => {
+    const src = require("fs").readFileSync(
+      require("path").join(__dirname, "BotResultsWidget.js"),
+      "utf8",
+    );
+    expect(src).toMatch(
+      /const botId = resultsBotOf\(\{\s*listeners: props\.listeners,\s*userPrefs: \{ botId: props\.botId \},\s*\}\);/,
+    );
+    // Its picker writes through the main process's linkResultsWidget.
+    expect(src).toMatch(/b\.bindBotWidget\(dashboardId, widgetId, id\)/);
+  });
+});

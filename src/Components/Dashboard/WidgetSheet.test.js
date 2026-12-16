@@ -1,4 +1,12 @@
-import { widgetTarget, withPlaceLayout } from "./WidgetSheet";
+import React from "react";
+import "@testing-library/jest-dom";
+import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  WidgetSheet,
+  widgetSheetStatus,
+  widgetTarget,
+  withPlaceLayout,
+} from "./WidgetSheet";
 import { brokenRows, sendRows } from "./SendsTo";
 
 jest.mock("./WidgetPanel", () => ({ WidgetPanel: () => null }));
@@ -100,5 +108,57 @@ describe("Sends and broken links (the WidgetMenu board's Events tab)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].from).toBe("gone");
     expect(brokenRows(tickets, ws)).toEqual([]);
+  });
+});
+
+describe("the widget window (DASH-332 board)", () => {
+  test("its status line: what kind of widget, and its package", () => {
+    const bot = {
+      component: "dash.bots.BotResults",
+      userPrefs: { title: "Unread email summary" },
+    };
+    expect(widgetSheetStatus(bot, { name: "Bot results" })).toBe(
+      "Bot results · @dash/bots",
+    );
+    // No config name: the component's name, as words.
+    expect(widgetSheetStatus(bot, null)).toBe("Bot Results · @dash/bots");
+    // The copy's own title is never the kind.
+    expect(
+      widgetSheetStatus(bot, {
+        userConfig: { title: { defaultValue: "Results" } },
+        displayName: "Bot results",
+      }),
+    ).toBe("Bot results · @dash/bots");
+    expect(widgetSheetStatus(null, null)).toBeNull();
+  });
+
+  test("its name, status, ✕ and the Settings / Events tabs", () => {
+    const onClose = jest.fn();
+    render(
+      <WidgetSheet
+        dashboard={dashboard}
+        uuid="9-acme.Prs-3"
+        onClose={onClose}
+        onSave={() => {}}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "acme.Prs" })).toBeTruthy();
+    expect(screen.getByTestId("widget-sheet")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Events" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test("a widget that isn't on the dashboard shows nothing", () => {
+    const { container } = render(
+      <WidgetSheet
+        dashboard={dashboard}
+        uuid="nope"
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

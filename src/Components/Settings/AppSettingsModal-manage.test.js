@@ -5,7 +5,8 @@
  * dashboards list, so Bots, Jobs, Providers, Skills, Widgets, Issues and
  * Themes (and Dashboards, for its folders) are reached from Settings' menu,
  * with their counts, beside the app's own settings — in the Library
- * board's groups (DASH-317), with Search and a close X on top.
+ * board's groups (DASH-317), with Search at the top of the menu (DASH-343)
+ * and a close X on top.
  */
 import React from "react";
 import {
@@ -39,7 +40,17 @@ jest.mock("./sections/ProfilesSection", () => ({
 
 import { AppSettingsModal } from "./AppSettingsModal";
 
-const renderPage = (key) => <div data-testid="page">{`page:${key}`}</div>;
+const renderPage = (key, { viewLink, onPageView } = {}) => (
+  <div data-testid="page">
+    {`page:${key}`}
+    {viewLink && viewLink.view ? ` view:${viewLink.view}` : ""}
+    {onPageView ? (
+      <button type="button" onClick={() => onPageView("log")}>
+        page shows log
+      </button>
+    ) : null}
+  </div>
+);
 
 function open(props = {}) {
   return render(
@@ -80,8 +91,14 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
   it("the board's groups, then More (DASH-317)", () => {
     open();
     const groups = {
-      "What bots can use": ["Providers & tools", "AI models", "Skills"],
-      "What you build": ["Bots & teams", "Widgets", "Themes"],
+      Capabilities: ["Providers & tools", "AI models", "Skills"],
+      "What you build": [
+        "Bots & teams",
+        "Spending",
+        "Activity log",
+        "Widgets",
+        "Themes",
+      ],
       "How Dash behaves": [
         "Permissions & approvals",
         "Notifications",
@@ -107,7 +124,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
 
   it("Search narrows the menu; Enter opens the first match", () => {
     open();
-    const search = screen.getByRole("searchbox", { name: "Search" });
+    const search = screen.getByRole("searchbox", { name: "Search settings" });
     fireEvent.change(search, { target: { value: "theme" } });
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     expect(
@@ -117,6 +134,24 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
     ).toEqual(["Themes"]);
     fireEvent.keyDown(search, { key: "Enter" });
     expect(screen.getByTestId("page")).toHaveTextContent("page:themes");
+  });
+
+  it("Spending and Activity log open Bots & teams on that view (DASH-343)", () => {
+    open({ initialSection: "account" });
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Spending" }));
+    expect(screen.getByTestId("page")).toHaveTextContent(
+      "page:bots view:spending",
+    );
+    fireEvent.click(within(nav).getByRole("button", { name: "Bots & teams" }));
+    expect(screen.getByTestId("page").textContent).toMatch(
+      /^page:bots(?! view)/,
+    );
+    // The page moving to a view itself marks that view's item.
+    fireEvent.click(screen.getByText("page shows log"));
+    expect(
+      within(nav).getByRole("button", { name: "Activity log" }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("opens on the page asked for, and moves when asked again while open", () => {

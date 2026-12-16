@@ -159,9 +159,10 @@ const { downloadBotPackage } = require("./botRegistryInstall");
 const {
   blankDashboard,
   placeWidget,
-  setWidgetPrefs,
   setItemPrefs,
   addWidgetListener,
+  linkResultsWidget,
+  migrateAllResultsLinks,
 } = require("../utils/placeWidget");
 
 // Built-in bot widgets (TEAM-012): registered by dash-core's renderer.
@@ -1102,6 +1103,7 @@ const botController = {
     this.followDefaultOnce();
 
     this._ready = true;
+    migrateAllResultsLinks(this, (id) => this._store.get(id)); // DASH-332
     // The fresh model list: checked now, daily and on wake (modelList.js).
     if (!this._modelList) {
       this._modelList = startModelList({
@@ -5238,10 +5240,7 @@ const botController = {
     // setting, so it doesn't travel in the layout — 5b).
     for (const r of plan.resultWidgets || []) {
       const bot = created[r.role];
-      const next =
-        ws && bot
-          ? setWidgetPrefs(ws, r.widget, { botId: bot.id }, BOT_WIDGETS.results)
-          : null;
+      const next = ws && bot ? linkResultsWidget(ws, r.widget, bot) : null;
       if (next) {
         ws = next;
         layoutChanged = true;
@@ -5845,11 +5844,13 @@ const botController = {
     const workspace = this._loadWorkspace(workspaceId);
     if (!workspace)
       return { error: "Save the dashboard first, then try again." };
-    const placed = placeWidget(workspace, {
-      component,
-      userPrefs: kind === "results" ? { botId } : {},
-    });
-    const saved = this._saveWorkspace(placed.workspace);
+    const placed = placeWidget(workspace, { component, userPrefs: {} });
+    const bot = kind === "results" ? this._store.get(botId) : null;
+    const saved = this._saveWorkspace(
+      bot
+        ? linkResultsWidget(placed.workspace, placed.widgetId, bot)
+        : placed.workspace,
+    );
     if (saved.error) return saved;
     return {
       added: true,
@@ -5867,12 +5868,7 @@ const botController = {
     }
     const workspace = this._loadWorkspace(workspaceId);
     if (!workspace) return { error: "That dashboard wasn't found." };
-    const next = setWidgetPrefs(
-      workspace,
-      widgetId,
-      { botId },
-      BOT_WIDGETS.results,
-    );
+    const next = linkResultsWidget(workspace, widgetId, bot);
     if (!next) return { error: "That widget isn't on the dashboard." };
     const saved = this._saveWorkspace(next);
     return saved.error ? saved : { bound: true };

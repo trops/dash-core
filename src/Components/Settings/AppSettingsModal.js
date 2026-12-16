@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { useSettingsClosedSignal } from "../Dashboard/useSettingsClosedSignal";
 import {
-  ButtonIcon,
   ConfirmationModal,
   SearchInput,
   SettingsModal,
@@ -18,6 +17,10 @@ import { SettingsFooterSlot } from "./SettingsSaveBar";
 import { GROUPS, keyOf, searchSettings } from "./settingsMenu";
 
 const ALL = GROUPS.flatMap((g) => g.items);
+// The page a menu item draws (a sub item draws its parent's page) and the
+// view it opens there (null: the page itself).
+const pageOf = (it) => (it && it.of) || (it && it.key);
+const viewOf = (it) => (it && it.view) || null;
 
 /**
  * Whether a dialog is open over the Settings window: one that isn't the
@@ -34,15 +37,19 @@ export function dialogOverPage(
 
 /**
  * AppSettingsModal — Settings (a dash-react SettingsModal), as the approved
- * Library board draws it (DASH-317): a top bar with "Settings", Search and
- * a close X, the grouped menu, and the page picked beside it.
+ * Library board draws it (DASH-317): a top bar with "Settings" and a close
+ * X, the grouped menu with Search at its top (DASH-343), and the page
+ * picked beside it.
  * A page's Save / Discard (and its note) show in a footer only while it
  * has them.
  *
  * @param {string} initialSection  a section or Manage page key
  * @param {number} openSeq  a new value moves an open Settings to
  *   `initialSection` (a page's link to another page)
- * @param {(key) => node} renderPage  draws a Manage page (AppPage)
+ * @param {(key, { viewLink, onPageView }) => node} renderPage  draws a
+ *   Manage page (AppPage); `viewLink` { view, nonce } opens one of its
+ *   views (Bots & teams' Spending / Activity log), `onPageView(view)` says
+ *   which it moved to
  * @param {object} pageAttention  { bots: 2, issues: 1, … } — counts in
  *   the menu
  */
@@ -65,6 +72,16 @@ export const AppSettingsModal = ({
   // Its closing tells a screen that sent you here to check again (DASH-337).
   useSettingsClosedSignal(isOpen);
   const [activeSection, setActiveSection] = useState(keyOf(initialSection));
+  // The view a menu item asked its page to open ({ view, nonce }): Spending
+  // and Activity log open Bots & teams on that view (DASH-343).
+  const [viewLink, setViewLink] = useState(() => ({
+    view: viewOf(ALL.find((s) => s.key === keyOf(initialSection))),
+    nonce: 0,
+  }));
+  const askView = (key) => {
+    const it = ALL.find((s) => s.key === key);
+    setViewLink((v) => ({ view: viewOf(it), nonce: v.nonce + 1 }));
+  };
   const [query, setQuery] = useState("");
   // A page's unsaved changes (DASH-297): closing Settings or another
   // section asks first. `leaveTo`: "close" | a section key, while asking.
@@ -85,7 +102,10 @@ export const AppSettingsModal = ({
     setLeaveTo(null);
     setPageDirty(false);
     if (to === "close") setIsOpen(false);
-    else setActiveSection(to);
+    else {
+      setActiveSection(to);
+      askView(to);
+    }
   };
   const requestLeave = (to) => {
     if (to !== "close" && to === activeSection) return;
@@ -98,6 +118,7 @@ export const AppSettingsModal = ({
   React.useEffect(() => {
     if (isOpen) {
       setActiveSection(keyOf(initialSection));
+      askView(keyOf(initialSection));
       setQuery("");
     }
   }, [isOpen, initialSection, openSeq]);
@@ -114,15 +135,23 @@ export const AppSettingsModal = ({
     ALL.find((s) => s.key === "account");
   // Enter in Search opens the first match.
   const firstMatch = groups.length ? groups[0].items[0] : null;
+  // A page moved to another of its views itself (its own links, ← back):
+  // the menu marks the item for that view, or the page's own.
+  const onPageView = (view) => {
+    const page = pageOf(activeDef);
+    const match =
+      ALL.find((s) => s.of === page && s.view === view) ||
+      ALL.find((s) => s.key === page);
+    if (match && match.key !== activeSection) setActiveSection(match.key);
+  };
 
   return (
     <SettingsModal
       isOpen={isOpen}
-      // The board's window: up to 1184px wide and the screen's height, less
-      // the padding around it (32px above and below); the window fills
-      // what's inside the padding.
-      width="w-full max-w-7xl px-12"
-      height="h-full py-8"
+      // The screen map's Settings window (DASH-343): 1240 × 844 at most,
+      // 20px from the top (the stories' overlay), as Dashboard settings.
+      width="w-[min(1240px,calc(100vw-32px))] self-start mt-5"
+      height="h-[min(844px,calc(100vh-56px))]"
       // Escape or a click outside closes Settings through the unsaved
       // guard — unless a page's own dialog (Grant manually, a confirm) is
       // open over it: that click or Escape is the dialog's (DASH-295).
@@ -131,45 +160,38 @@ export const AppSettingsModal = ({
         else if (!dialogOverPage()) requestLeave("close");
       }}
     >
-      {/* The top bar: "Settings", Search, and a close X at the right
+      {/* The top bar: "Settings" and a close X at the right
           (John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a
           dashboard Settings wasn't opened from). */}
-      <SettingsModal.Title padding="px-5 py-3.5">
-        <div className="flex flex-row flex-wrap items-center justify-between gap-3 w-full min-w-0">
-          <h2 className="font-semibold" style={{ fontSize: 17 }}>
-            Settings
-          </h2>
-          <div className="flex flex-row items-center gap-2">
-            <div style={{ width: 280 }}>
-              <SearchInput
-                value={query}
-                onChange={setQuery}
-                placeholder="Search"
-                ariaLabel="Search settings"
-                // The board's 34px field.
-                style={{ height: 34, paddingTop: 0, paddingBottom: 0 }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && firstMatch) {
-                    requestLeave(firstMatch.key);
-                  }
-                }}
-              />
-            </div>
-            <ButtonIcon
-              icon="xmark"
-              ariaLabel="Close Settings"
-              size="sm"
-              onClick={() => requestLeave("close")}
-            />
-          </div>
-        </div>
-      </SettingsModal.Title>
+      <SettingsModal.Title
+        title="Settings"
+        closeLabel="Close Settings"
+        onClose={() => requestLeave("close")}
+      />
 
       {/* The menu: a Sidebar with the board's groups; the open item gets
           the accent tint. */}
-      <Sidebar width="w-56">
+      <Sidebar width="w-60">
+        {/* Search at the top of the menu, as the board draws it (DASH-343);
+            Enter opens the first match. */}
+        <Sidebar.Header className="pb-0">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search settings"
+            ariaLabel="Search settings"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && firstMatch) {
+                requestLeave(firstMatch.key);
+              }
+            }}
+          />
+        </Sidebar.Header>
         <Sidebar.Content className="px-3">
-          <nav aria-label="Settings sections" className="flex flex-col">
+          <nav
+            aria-label="Settings sections"
+            className="flex flex-col space-y-1"
+          >
             {groups.map((g) => (
               <Sidebar.Group key={g.label} label={g.label}>
                 {g.items.map((it) => {
@@ -178,6 +200,8 @@ export const AppSettingsModal = ({
                     <Sidebar.Item
                       key={it.key}
                       active={activeDef.key === it.key}
+                      // Spending and Activity log sit indented under Bots & teams.
+                      className={it.sub ? "pl-6" : ""}
                       onClick={() => requestLeave(it.key)}
                       badge={
                         n > 0 ? (
@@ -222,7 +246,9 @@ export const AppSettingsModal = ({
             (DASH-297, DASH-305). */}
         <SettingsLeaveGuard.Provider value={guard}>
           <SettingsFooterSlot.Provider value={footerSlot}>
-            {activeDef.page ? renderPage(activeDef.key) : null}
+            {activeDef.page
+              ? renderPage(pageOf(activeDef), { viewLink, onPageView })
+              : null}
             {activeDef.key === "account" && (
               <AccountAppSection
                 workspaces={workspaces}
@@ -236,7 +262,9 @@ export const AppSettingsModal = ({
             {activeDef.key === "notifications" && (
               <NotificationsSection workspaces={workspaces} />
             )}
-            {activeDef.key === "ai-assistant" && <AiAssistantSection />}
+            {activeDef.key === "ai-assistant" && (
+              <AiAssistantSection workspaces={workspaces} />
+            )}
             {activeDef.key === "profiles" && (
               <ProfilesSection onReloadContents={onReloadProfileContents} />
             )}

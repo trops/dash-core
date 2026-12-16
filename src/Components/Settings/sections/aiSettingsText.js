@@ -140,6 +140,65 @@ export function anyOnMostExpensive(ai, models) {
   );
 }
 
+/**
+ * The bots that use an LLM connector and follow Settings › AI (no model
+ * source of their own), so they won't run on an API key (DASH-343, mark
+ * 42; mcp-providers.md Phase 7 AC5). `providers` is the app's providers by
+ * name; `workspaces` names each bot's dashboard.
+ *
+ * @returns {Array<{ bot: string, dashboard: string|null, connectors: string[] }>}
+ */
+export function connectorBots(bots, providers, workspaces = []) {
+  const connectors = new Set(
+    Object.entries(providers || {})
+      .filter(([, p]) => p && p.providerClass === "connector")
+      .map(([name]) => name),
+  );
+  if (!connectors.size) return [];
+  const seen = new Set();
+  const out = [];
+  for (const b of bots || []) {
+    if (!b || seen.has(b.id || b.name)) continue;
+    // A bot with its own model source stays on it.
+    if (b.provider && b.provider !== "default") continue;
+    const used = (Array.isArray(b.mcpServers) ? b.mcpServers : []).filter((n) =>
+      connectors.has(n),
+    );
+    if (!used.length) continue;
+    seen.add(b.id || b.name);
+    const ws =
+      b.workspaceId == null
+        ? null
+        : (workspaces || []).find(
+            (w) => w && String(w.id) === String(b.workspaceId),
+          );
+    out.push({
+      bot: b.name || "A bot",
+      dashboard: ws ? ws.name || null : null,
+      connectors: used,
+    });
+  }
+  return out;
+}
+
+/**
+ * The API key dialog's note on those bots: "An API key has no LLM
+ * connectors. Mail summarizer (Inbox summary) uses Gmail (Claude), so it
+ * won't run until it picks another account in its dashboard's Connections."
+ */
+export function connectorBotsNote(list) {
+  if (!list || !list.length) return "";
+  const who = list
+    .map(
+      ({ bot, dashboard, connectors }) =>
+        `${bot}${dashboard ? ` (${dashboard})` : ""} uses ${connectors.join(" and ")}`,
+    )
+    .join("; ");
+  return list.length === 1
+    ? `An API key has no LLM connectors. ${who}, so it won't run until it picks another account in its dashboard's Connections.`
+    : `An API key has no LLM connectors. ${who}, so they won't run until they pick another account in their dashboard's Connections.`;
+}
+
 /** What starts a bot, in words: its schedule, an event, or being asked. */
 export function runsText(bot) {
   const schedules = Array.isArray(bot && bot.schedules) ? bot.schedules : [];
@@ -184,5 +243,16 @@ export function listStatusText(status, now = Date.now()) {
   if (!status.checkedAt) return "Checking the model list…";
   return status.added && status.added.length
     ? `Model list updated ${whenText(status.checkedAt, now)}`
-    : `Model list up to date · checked ${whenText(status.checkedAt, now)}`;
+    : `Model list checked ${dayText(status.checkedAt, now)}.`;
+}
+
+/** "today", "yesterday" or "Dec 3": the board's "Model list checked today." (DASH-343). */
+export function dayText(ms, now = Date.now()) {
+  const day = (x) => new Date(x).toDateString();
+  if (day(ms) === day(now)) return "today";
+  if (day(ms) === day(now - 86400000)) return "yesterday";
+  return new Date(ms).toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+  });
 }

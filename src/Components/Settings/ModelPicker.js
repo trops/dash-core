@@ -26,6 +26,8 @@ export function ModelPicker({
   // One line: the chosen model's name only, its description in the open
   // list (the Bot settings window's 36px field, DASH-288).
   singleLine = false,
+  // dash-react SelectInput's size ("sm": the AI models board's rows).
+  size = undefined,
 }) {
   return (
     <SelectInput
@@ -37,6 +39,7 @@ export function ModelPicker({
       disabled={disabled}
       padding={padding}
       singleLine={singleLine}
+      size={size}
       options={modelOptions(models, {
         value: value || "",
         first,

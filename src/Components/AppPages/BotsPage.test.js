@@ -485,6 +485,39 @@ describe("BotsPage — Spending, Activity log and Team leads at the page's foot 
     expect(await screen.findByTestId("audit-log-view")).toBeInTheDocument();
   });
 
+  it("Settings' menu opens a view and hears which one shows (DASH-343)", async () => {
+    window.mainApi = {
+      bots: {
+        auditLog: jest.fn().mockResolvedValue({ entries: [], more: false }),
+      },
+    };
+    const onViewChange = jest.fn();
+    const { rerender } = render(
+      <AppContext.Provider value={{ providers: {} }}>
+        <BotsPage
+          workspaces={workspaces}
+          viewLink={{ view: "log", nonce: 1 }}
+          onViewChange={onViewChange}
+        />
+      </AppContext.Provider>,
+    );
+    expect(await screen.findByTestId("audit-log-view")).toBeInTheDocument();
+    expect(onViewChange).toHaveBeenLastCalledWith("log");
+    rerender(
+      <AppContext.Provider value={{ providers: {} }}>
+        <BotsPage
+          workspaces={workspaces}
+          viewLink={{ view: null, nonce: 2 }}
+          onViewChange={onViewChange}
+        />
+      </AppContext.Provider>,
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("audit-log-view")).toBeNull(),
+    );
+    expect(onViewChange).toHaveBeenLastCalledWith(null);
+  });
+
   it("Team leads turns automatic team leads on and off", async () => {
     const { botsApi } = setup();
     fireEvent.click(screen.getByText("Team leads"));
