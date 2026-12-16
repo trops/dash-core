@@ -64,7 +64,6 @@ import {
 // most, 20px from the top (the stories' overlay), not centred.
 const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))] self-start mt-5";
 const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
-const GUTTER = { scrollbarGutter: "stable" };
 const NO_LISTENERS = { adds: [], removes: [] };
 const LISTENERS_VIEW = {
   picked: null,
@@ -696,12 +695,12 @@ function DashboardSettingsWindow({
               ))}
             </Sidebar.Content>
           </Sidebar>
-          {/* The page scrolls here, its gutter kept so nothing shifts when a
-              page gets long; lists inside never scroll on their own. */}
+          {/* The page scrolls here, full width as the screen map draws it
+              (no gutter kept for a scrollbar); lists inside never scroll on
+              their own. */}
           <SettingsModal.Body padding="p-0" scrollable={false}>
             <div
               className={`h-full min-h-0 px-6 py-5 ${scrollbar}`}
-              style={GUTTER}
               data-testid="dashboard-settings-body"
             >
               <div
