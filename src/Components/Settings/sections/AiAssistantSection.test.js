@@ -57,7 +57,13 @@ function resolved(over = {}) {
 
 let botsApi;
 
-function setup({ ai = resolved(), providers = {}, bots, llm = {} } = {}) {
+function setup({
+  ai = resolved(),
+  providers = {},
+  bots,
+  llm = {},
+  workspaces,
+} = {}) {
   let current = ai;
   botsApi = {
     getSettings: jest.fn(async () => ({ aiResolved: current })),
@@ -109,7 +115,7 @@ function setup({ ai = resolved(), providers = {}, bots, llm = {} } = {}) {
     <AppContext.Provider
       value={{ providers, settings: {}, changeSettings, credentials: {} }}
     >
-      <AiAssistantSection />
+      <AiAssistantSection workspaces={workspaces} />
     </AppContext.Provider>,
   );
   return { changeSettings };
@@ -242,6 +248,42 @@ test("choosing the API key asks first and offers cheaper defaults", async () => 
       aiAssistant: expect.objectContaining({ preferredBackend: "anthropic" }),
     }),
   );
+});
+
+test("the API key dialog names the bots that use an LLM connector (42)", async () => {
+  setup({
+    providers: {
+      ...KEY,
+      "Gmail (Claude)": {
+        type: "claude-connector",
+        providerClass: "connector",
+      },
+    },
+    bots: [
+      {
+        id: "b1",
+        name: "Mail summarizer",
+        workspaceId: 3,
+        mcpServers: ["Gmail (Claude)"],
+      },
+      { id: "b2", name: "Recipe Bot", mcpServers: [] },
+    ],
+    workspaces: [{ id: 3, name: "Inbox summary" }],
+  });
+  fireEvent.click(await screen.findByDisplayValue("api"));
+  const dialog = await screen.findByTestId("ai-switch");
+  await waitFor(() =>
+    expect(dialog).toHaveTextContent(
+      "An API key has no LLM connectors. Mail summarizer (Inbox summary) uses Gmail (Claude), so it won't run until it picks another account in its dashboard's Connections.",
+    ),
+  );
+});
+
+test("no bot on an LLM connector: the dialog says nothing of them", async () => {
+  setup({ providers: KEY });
+  fireEvent.click(await screen.findByDisplayValue("api"));
+  const dialog = await screen.findByTestId("ai-switch");
+  expect(dialog).not.toHaveTextContent("LLM connectors");
 });
 
 test("unticking cheaper defaults switches without changing them", async () => {
