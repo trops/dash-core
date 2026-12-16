@@ -146,17 +146,14 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
 
 const list = () => screen.getByRole("list", { name: "Providers" });
 const detail = () => screen.getByTestId("provider-detail");
+// A row (a ListRow, DASH-342): its button (the name) and, beside it, its
+// service, short status and Finish setup.
 const nameButtons = () =>
-  within(list())
-    .getAllByRole("button")
-    .filter((b) => b.querySelector("[data-name]"));
-const names = () =>
-  nameButtons().map((b) => b.querySelector("[data-name]").textContent);
-// A row: its button (the name) and its short status beside it.
-const rowButton = (name) =>
-  nameButtons().find(
-    (b) => b.querySelector("[data-name]").textContent === name,
+  (within(list()).queryAllByTestId("provider-row") || []).map((r) =>
+    r.querySelector("button"),
   );
+const names = () => nameButtons().map((b) => b.textContent);
+const rowButton = (name) => nameButtons().find((b) => b.textContent === name);
 const row = (name) => rowButton(name).parentElement;
 // Back from an open provider to the page's rows.
 const back = () =>
@@ -255,7 +252,7 @@ describe("ProvidersSection detail (NAV-007)", () => {
       ).toBeInTheDocument();
       expect(within(usedBy).queryByText("Digest")).toBeNull();
       expect(
-        within(usedBy).getByText("Not on a dashboard"),
+        within(usedBy).getByText("Not on a dashboard · uses the default"),
       ).toBeInTheDocument();
       // A dashboard's Open: its settings at this service.
       fireEvent.click(
@@ -305,16 +302,17 @@ describe("ProvidersSection detail (NAV-007)", () => {
     );
   });
 
-  it("no Edit connection icon: Edit… on How it connects edits its rows in place (41), and Save applies them", async () => {
+  it("Edit… on How it connects edits its rows in place (41), and Save applies them", async () => {
     const { dashApi } = setup();
     dashApi.mcpGetServerStatus.mockImplementation((name, ok) =>
       ok(null, { status: "disconnected" }),
     );
     dashApi.mcpStopServer.mockImplementation((name, ok) => ok());
     fireEvent.click(rowButton("Slack"));
+    // The full form's Edit connection stays too, until the owner decides.
     expect(
-      within(detail()).queryByRole("button", { name: /Edit connection/ }),
-    ).toBeNull();
+      within(detail()).getByRole("button", { name: "Edit connection" }),
+    ).toBeInTheDocument();
     const conn = within(detail()).getByTestId("provider-connection");
     fireEvent.click(
       within(conn).getByRole("button", { name: "Edit how it connects" }),

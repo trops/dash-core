@@ -309,13 +309,12 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
 });
 
 describe("ProviderDetail — every action is still reachable (DASH-298)", () => {
-  it("no ···: Delete provider is an icon button; Edit connection went to How it connects (41)", () => {
+  it("no ···: Delete provider and Edit connection are icon buttons; How it connects has Edit… (41)", () => {
     const { onEditConnection, onDelete } = setup();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Edit connection" }),
-    ).toBeNull();
-    expect(onEditConnection).not.toHaveBeenCalled();
+    // The full form stays reachable until the owner decides (DASH-342).
+    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
+    expect(onEditConnection).toHaveBeenCalledWith("Filesystem");
     expect(
       within(section("provider-connection")).getByRole("button", {
         name: "Edit how it connects",

@@ -7,6 +7,7 @@ import {
   FontAwesomeIcon,
   MenuItem2,
   StatusBadge,
+  SubHeading,
   SubHeading3,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -198,15 +199,22 @@ export const ManageLayout = ({
  * PageHeading — a Settings page's heading row (the Library board,
  * DASH-317): the page's name at 20px on the left, its actions on the right.
  */
-export const PageHeading = ({ heading, action = null }) => {
+export const PageHeading = ({ heading, action = null, subHeading = false }) => {
   if (!heading && !action) return null;
   return (
     <div className="flex-shrink-0 flex flex-row flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 min-w-0">
-      <h2
-        className={`text-xl font-semibold truncate ${action ? "" : "flex-1"}`}
-      >
-        {heading}
-      </h2>
+      {subHeading ? (
+        // The board's page title: dash-react's SubHeading, taking the row.
+        <div className="flex-1 min-w-0">
+          <SubHeading as="h1" title={heading} padding={false} />
+        </div>
+      ) : (
+        <h2
+          className={`text-xl font-semibold truncate ${action ? "" : "flex-1"}`}
+        >
+          {heading}
+        </h2>
+      )}
       {action ? (
         <div className="flex flex-row items-center gap-2 flex-shrink-0">
           {action}
@@ -246,6 +254,8 @@ export const BoardPage = ({
   detailLabel,
   detailTestId,
   modals = null,
+  // The page title as the board draws it (SubHeading h1), DASH-342.
+  subHeading = false,
 }) => {
   const { strong } = useConfigTokens();
   return (
@@ -278,7 +288,11 @@ export const BoardPage = ({
         </>
       ) : (
         <>
-          <PageHeading heading={heading} action={headingAction} />
+          <PageHeading
+            heading={heading}
+            action={headingAction}
+            subHeading={subHeading}
+          />
           <section
             aria-label={typeof heading === "string" ? heading : undefined}
             className="flex-1 min-h-0 min-w-0 overflow-y-auto flex flex-col gap-3.5 px-7 pb-5"

@@ -26,6 +26,17 @@ export const CredentialFields = ({
   onReveal = null,
 }) => {
   const { strong } = useConfigTokens();
+  // Secrets shown as text (the board's Show / Hide beside the field).
+  const [shown, setShown] = React.useState(() => new Set());
+  const toggle = (key) => {
+    if (!shown.has(key) && onReveal) onReveal(key);
+    setShown((was) => {
+      const next = new Set(was);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   return (
     <div
       className="grid grid-cols-2 gap-x-4 gap-y-3"
@@ -44,17 +55,32 @@ export const CredentialFields = ({
             <span className={`text-xs font-medium ${strong}`}>
               {f.displayName}
             </span>
-            <ProviderSettingField
-              // A saved secret: an empty field until it's typed into or shown.
-              field={
-                hidden ? { ...f, placeholder: "Saved · type to replace" } : f
-              }
-              value={hidden ? "" : values[f.key]}
-              onChange={(v) => onChange(f.key, v)}
-              revealable
-              onReveal={onReveal ? () => onReveal(f.key) : null}
-              showLabel={false}
-            />
+            <div className="flex flex-row items-center gap-2 min-w-0">
+              <div className="flex-1 min-w-0">
+                <ProviderSettingField
+                  // A saved secret: an empty field until it's typed into or
+                  // shown; a shown secret is plain text.
+                  field={{
+                    ...f,
+                    secret: !!f.secret && !shown.has(f.key),
+                    ...(hidden
+                      ? { placeholder: "Saved · type to replace" }
+                      : {}),
+                  }}
+                  value={hidden ? "" : values[f.key]}
+                  onChange={(v) => onChange(f.key, v)}
+                  showLabel={false}
+                />
+              </div>
+              {f.secret ? (
+                <Button3
+                  size="sm"
+                  title={shown.has(f.key) ? "Hide" : "Show"}
+                  ariaLabel={`${shown.has(f.key) ? "Hide" : "Show"} ${f.displayName}`}
+                  onClick={() => toggle(f.key)}
+                />
+              ) : null}
+            </div>
           </div>
         );
       })}
@@ -130,6 +156,7 @@ export const FinishSetupSection = ({
   const problem = status && status.key === "problem";
   return (
     <DetailSection
+      heading
       title={title || (problem ? status.label : "Finish setting it up")}
       testId="provider-finish-setup"
     >
@@ -221,6 +248,7 @@ export const SignInSection = ({
   const { muted } = useConfigTokens();
   return (
     <DetailSection
+      heading
       title="Sign-in"
       testId="provider-sign-in"
       action={
@@ -260,6 +288,7 @@ export const ToolsSection = ({
   children = null,
 }) => (
   <DetailSection
+    heading
     title="Tools it may use"
     testId="provider-tools"
     action={
@@ -289,7 +318,7 @@ export const ToolsSection = ({
 export const UsedBySection = ({ rows = null, defaultAccount = null }) => {
   const { muted, hairline } = useConfigTokens();
   return (
-    <DetailSection title="Used by" testId="provider-used-by">
+    <DetailSection heading title="Used by" testId="provider-used-by">
       {!rows ? (
         <span className={`text-sm ${muted}`}>Checking…</span>
       ) : rows.length ? (
@@ -352,6 +381,7 @@ export const HowItConnectsSection = ({
   if (!rows.length) return null;
   return (
     <DetailSection
+      heading
       title="How it connects"
       testId="provider-connection"
       action={

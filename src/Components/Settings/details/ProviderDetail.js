@@ -7,6 +7,7 @@ import {
   InputText,
   SectionLabel,
   StatusBadge,
+  SubHeading,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { avatarFamily } from "../../AppPages/botSummary";
@@ -95,7 +96,8 @@ export const ProviderIcon = ({ name, large = false }) => (
  *
  * The name is renamed in place (click it). Beside Test connection, its icon
  * buttons: Reconnect on claude.ai (an LLM connector) and Delete provider
- * (its confirm). Edit connection (the plug) went with 41 (DASH-342).
+ * (its confirm). Edit connection (the plug) opens the full MCP / WebSocket
+ * form; 41's Edit… edits the rows in place (DASH-342).
  *
  * @param {(draft) => Promise<boolean>} onSave  saves { name, type,
  *   credentials, allowedTools }; true when it's saved
@@ -290,6 +292,15 @@ export const ProviderDetail = ({
     window.mainApi.shell &&
     window.mainApi.shell.openExternal("https://claude.ai/settings/connectors");
   const headerIcons = [
+    // The full MCP / WebSocket form (DASH-342: the board draws How it
+    // connects' Edit… instead; kept reachable until the owner decides).
+    onEditConnection && (isMcp || isWs)
+      ? {
+          label: "Edit connection",
+          icon: "plug",
+          onClick: () => onEditConnection(providerName),
+        }
+      : null,
     isConnector && claude
       ? {
           label: "Reconnect on claude.ai",
@@ -301,7 +312,6 @@ export const ProviderDetail = ({
       ? {
           label: isConnector ? "Remove from Dash" : "Delete provider",
           icon: "trash",
-          danger: true,
           onClick: () => onDelete(providerName),
         }
       : null,
@@ -313,7 +323,11 @@ export const ProviderDetail = ({
   const wsById = (id) =>
     (workspaces || []).find((w) => String(w.id) === String(id)) || null;
   const usedByRows = usage
-    ? providerUsedByRows(usage, { service, workspaces }).map((r) => {
+    ? providerUsedByRows(usage, {
+        service,
+        workspaces,
+        isDefault: !isConnector && !!baseline.isDefault,
+      }).map((r) => {
         if (r.kind === "Bot") {
           return { ...r, onOpen: () => openBotSettings(r.botId) };
         }
@@ -367,7 +381,14 @@ export const ProviderDetail = ({
                 ) : null}
               </div>
             ) : isConnector ? (
-              <h1 className="text-xl font-semibold truncate">{name}</h1>
+              <button
+                type="button"
+                aria-label={name}
+                disabled
+                className="text-left min-w-0"
+              >
+                <SubHeading as="span" title={name} padding={false} />
+              </button>
             ) : (
               // Rename in place: the name becomes its field, saved with Save.
               <button
@@ -375,9 +396,9 @@ export const ProviderDetail = ({
                 title="Click to rename"
                 aria-label={`Rename ${name}`}
                 onClick={() => setRenaming(true)}
-                className="text-left text-xl font-semibold truncate min-w-0"
+                className="text-left min-w-0"
               >
-                {name}
+                <SubHeading as="span" title={name} padding={false} />
               </button>
             )}
           </div>
@@ -521,7 +542,8 @@ export const ProviderDetail = ({
             summary={toolsText(draft.allowedTools, knownTools)}
             choosing={choosingTools}
             busy={choosingTools && isMcp && actions.testing}
-            onChange={changeTools}
+            // Its tools show once it's set up (the board: no Change… yet).
+            onChange={needsSetup ? null : changeTools}
           >
             {!knownTools || !knownTools.length ? (
               <span className={`text-sm ${muted}`}>

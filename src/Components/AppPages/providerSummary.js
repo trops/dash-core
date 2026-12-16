@@ -246,12 +246,17 @@ export const defaultAccountLabel = (service) =>
  *   uses it): "Its GitHub account · 1 widget, 3 bots" — that dashboard's
  *   bots that use it are counted in its row;
  * - a dashboard where only some widgets picked it: "2 widgets picked it";
- * - any other bot: "Picked on Code Factory", or "Not on a dashboard".
+ * - the default account (`isDefault`): a dashboard whose bots use it and
+ *   whose widgets haven't picked another is its account too: "Its GitHub
+ *   account · 1 bot" (the dashboard hasn't picked one, so it's the
+ *   default);
+ * - any other bot: "Picked on Code Factory", or "Not on a dashboard" (on
+ *   the default: "Not on a dashboard · uses the default").
  * → [{ key, kind: "Dashboard" | "Bot", name, meta, workspaceId?, botId? }]
  */
 export function providerUsedByRows(
   usage,
-  { service = "", workspaces = [] } = {},
+  { service = "", workspaces = [], isDefault = false } = {},
 ) {
   if (!usage) return [];
   const dashboards = usage.dashboards || [];
@@ -292,6 +297,26 @@ export function providerUsedByRows(
       workspaceId: d.workspaceId,
     };
   });
+  // The default account: a dashboard with no widget row whose bots use it.
+  if (isDefault) {
+    const seen = new Set(dashboards.map((d) => String(d.workspaceId)));
+    for (const b of bots) {
+      const id = b.workspaceId != null ? String(b.workspaceId) : null;
+      if (!id || seen.has(id) || !wsName(id)) continue;
+      seen.add(id);
+      accountOf.add(id);
+      const n = bots.filter(
+        (x) => x.workspaceId != null && String(x.workspaceId) === id,
+      ).length;
+      rows.push({
+        key: `d-${id}`,
+        kind: "Dashboard",
+        name: wsName(id),
+        meta: `Its ${service ? `${service} ` : ""}account · ${plural(n, "bot")}`,
+        workspaceId: b.workspaceId,
+      });
+    }
+  }
   for (const b of bots) {
     if (b.workspaceId != null && accountOf.has(String(b.workspaceId))) continue;
     const on = b.workspaceId != null ? wsName(b.workspaceId) : null;
@@ -299,7 +324,11 @@ export function providerUsedByRows(
       key: `b-${b.id}`,
       kind: "Bot",
       name: b.name,
-      meta: on ? `Picked on ${on}` : "Not on a dashboard",
+      meta: on
+        ? `Picked on ${on}`
+        : isDefault
+          ? "Not on a dashboard · uses the default"
+          : "Not on a dashboard",
       workspaceId: b.workspaceId != null ? b.workspaceId : null,
       botId: b.id,
     });

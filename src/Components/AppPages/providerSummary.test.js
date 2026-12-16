@@ -624,6 +624,32 @@ describe("Used by rows (DASH-342, screen map 39–40)", () => {
     ]);
   });
 
+  it("the default account: a dashboard whose bots use it is its account, and a bot off every dashboard uses the default (the board's trops)", () => {
+    const rows = providerUsedByRows(
+      {
+        dashboards: [
+          {
+            workspaceId: 1,
+            workspaceName: "Code Factory",
+            widgets: 1,
+            ofType: 1,
+          },
+        ],
+        bots: [
+          { id: "a", name: "Coder", workspaceId: 1 },
+          { id: "p", name: "Probe helper", workspaceId: 2 },
+          { id: "d", name: "Docs helper" },
+        ],
+      },
+      { service: "GitHub", workspaces, isDefault: true },
+    );
+    expect(rows.map((r) => [r.kind, r.name, r.meta])).toEqual([
+      ["Dashboard", "Code Factory", "Its GitHub account · 1 widget, 1 bot"],
+      ["Dashboard", "Probe", "Its GitHub account · 1 bot"],
+      ["Bot", "Docs helper", "Not on a dashboard · uses the default"],
+    ]);
+  });
+
   it("a dashboard where only some widgets picked it isn't its account", () => {
     const rows = providerUsedByRows(
       {

@@ -2,9 +2,11 @@ import React, { useState, useContext, useRef, useEffect } from "react";
 import {
   Button,
   Button2,
+  Caption,
   ConfirmationModal,
   EmptyState,
   FontAwesomeIcon,
+  ListRow,
   StatusBadge,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
@@ -21,7 +23,7 @@ import {
   providerServiceName,
   providerShort,
 } from "../../AppPages/providerSummary";
-import { BoardPage, BoardRow } from "../../AppPages/ManageLayout";
+import { BoardPage } from "../../AppPages/ManageLayout";
 import { ProviderDetail } from "../details/ProviderDetail";
 import { KIND_LABEL, applyConnection } from "../details/providerDraft";
 import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
@@ -91,7 +93,7 @@ export const ProvidersSection = ({
   const providers = appContext?.providers || {};
   const refreshProviders = appContext?.refreshProviders;
 
-  const { muted } = useConfigTokens();
+  const { muted, hairline } = useConfigTokens();
   // MCP catalog: authCommand / credentialSchema lookups and status.
   const catalog = useMcpCatalog(dashApi);
   const workspaces = workspacesProp || [];
@@ -742,56 +744,61 @@ export const ProvidersSection = ({
       else setIsEditingMcp(true);
     });
 
+  // The board's list (DASH-342): a ListRow per provider in its kind's
+  // order, a thin line between rows; its service (or "LLM connector"), a
+  // short status and, when it needs setup, Finish setup.
+  const rows = groups.flatMap((g) => g.items);
   const listContent = (
     <div role="list" aria-label="Providers" className="flex flex-col">
-      {groups.flatMap((g) =>
-        g.items.map(({ name, provider, cls }) => {
-          const st = status.statusOf(name);
-          const short = providerShort(st);
-          const label =
-            cls === "connector" ? connectorLabel(name, provider) : name;
-          return (
-            <BoardRow
-              key={name}
-              testId="provider-row"
-              name={label}
-              openLabel={`${label}: ${st.label}`}
-              onOpen={() => selectProvider(name)}
-              // Its service, or what it is (an LLM connector, 38).
-              meta={
-                cls === "connector"
-                  ? KIND_LABEL.connector
-                  : providerServiceName(
-                      provider,
-                      catalog.find((e) => e && e.id === provider.type),
-                    ) || null
-              }
-            >
-              {short.text ? (
-                <span
-                  title={st.detail || st.label}
-                  data-testid="provider-row-status"
-                >
-                  <StatusBadge
-                    state={CHIP_STATE[short.tone] || "neutral"}
-                    size="xs"
-                    dot={false}
-                    label={short.text}
+      {rows.map(({ name, provider, cls }, i) => {
+        const st = status.statusOf(name);
+        const short = providerShort(st);
+        const label =
+          cls === "connector" ? connectorLabel(name, provider) : name;
+        const service =
+          cls === "connector"
+            ? KIND_LABEL.connector
+            : providerServiceName(
+                provider,
+                catalog.find((e) => e && e.id === provider.type),
+              ) || null;
+        return (
+          <ListRow
+            key={name}
+            testId="provider-row"
+            className={`rounded-none ${i ? `border-t ${hairline}` : ""}`}
+            title={label}
+            ariaLabel={`${label}: ${st.label}`}
+            onClick={() => selectProvider(name)}
+            control={
+              <span className="flex flex-row items-center gap-3">
+                {service ? <Caption>{service}</Caption> : null}
+                {short.text ? (
+                  <span
+                    title={st.detail || st.label}
+                    data-testid="provider-row-status"
+                  >
+                    <StatusBadge
+                      state={CHIP_STATE[short.tone] || "neutral"}
+                      size="xs"
+                      dot={false}
+                      label={short.text}
+                    />
+                  </span>
+                ) : null}
+                {st.key === "needsSetup" ? (
+                  <Button2
+                    title="Finish setup"
+                    size="sm"
+                    ariaLabel={`Finish setting up ${label}`}
+                    onClick={() => selectProvider(name)}
                   />
-                </span>
-              ) : null}
-              {st.key === "needsSetup" ? (
-                <Button2
-                  title="Finish setup"
-                  size="sm"
-                  ariaLabel={`Finish setting up ${label}`}
-                  onClick={() => selectProvider(name)}
-                />
-              ) : null}
-            </BoardRow>
-          );
-        }),
-      )}
+                ) : null}
+              </span>
+            }
+          />
+        );
+      })}
       {!visibleNames.length ? (
         <span className={`text-sm ${muted}`}>No providers yet.</span>
       ) : null}
@@ -1024,6 +1031,7 @@ export const ProvidersSection = ({
     <BoardPage
       testId="providers-page"
       heading="Providers & tools"
+      subHeading
       headingAction={
         <Button2
           title="+ New provider"
