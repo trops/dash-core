@@ -447,7 +447,9 @@ export function WhenItEnds({
           disabled={!lastBot || !choices.length}
           options={choices.map((o) => ({ value: o.value, label: o.label }))}
         />
-        {has || note ? (
+        {/* Its result already shows in a widget: nothing to add (the
+            board, DASH-337). */}
+        {current && !note ? null : has || note ? (
           <Caption>{note || "It's on this dashboard."}</Caption>
         ) : (
           <div className="flex items-center gap-2">

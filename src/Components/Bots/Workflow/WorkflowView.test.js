@@ -476,6 +476,8 @@ it("a Bot results widget showing the last bot is where its result shows", () => 
   );
   pick(screen.getByTestId("workflow-end"));
   expect(screen.getByLabelText("Show the result in")).toHaveValue("r1|results");
+  // It shows there already: no Bot activity widget to add.
+  expect(screen.queryByText("Add it here")).toBeNull();
 });
 
 // DASH-337 (screen map marks 57, 61, 62, 81; the owner's call, 2026-12-15):
