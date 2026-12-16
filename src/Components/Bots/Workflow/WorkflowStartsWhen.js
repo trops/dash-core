@@ -396,38 +396,12 @@ export function WhenItEnds({
         kicker="When it ends"
         title="After the last step, pass or fail"
       />
-      {onOpenBrief ? (
-        <Field label="Done when these pass">
-          <Caption>
-            Set in the dashboard brief. Every bot reads them with the brief.
-          </Caption>
-          {doneChecks.length ? (
-            <div className="flex flex-wrap gap-2" data-testid="workflow-done">
-              {doneChecks.map((c) => (
-                <StatusBadge
-                  dot={false}
-                  key={c.id}
-                  state="success"
-                  label={c.label}
-                />
-              ))}
-            </div>
-          ) : null}
-          <div>
-            <Button2
-              title="Change in the brief"
-              size="sm"
-              onClick={onOpenBrief}
-            />
-          </div>
-        </Field>
-      ) : null}
       <Field label="Tell me how it went">
         <SelectInput
           size="sm"
           ariaLabel="Tell me how it went"
           value="rail"
-          options={[{ value: "rail", label: "In the Activity rail" }]}
+          options={[{ value: "rail", label: "In the lead's panel" }]}
         />
       </Field>
       <Field label="Show the result in">
@@ -457,6 +431,34 @@ export function WhenItEnds({
           </div>
         )}
       </Field>
+      {/* The board's order: how you're told, where it shows, then the
+          brief's done checks (DASH-337). */}
+      {onOpenBrief ? (
+        <Field label="Done when these pass">
+          <Caption>
+            Set in the dashboard brief. Every bot reads them with the brief.
+          </Caption>
+          {doneChecks.length ? (
+            <div className="flex flex-wrap gap-2" data-testid="workflow-done">
+              {doneChecks.map((c) => (
+                <StatusBadge
+                  dot={false}
+                  key={c.id}
+                  state="success"
+                  label={c.label}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div>
+            <Button2
+              title="Change in the brief"
+              size="sm"
+              onClick={onOpenBrief}
+            />
+          </div>
+        </Field>
+      ) : null}
     </>
   );
 }
