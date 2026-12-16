@@ -309,10 +309,11 @@ describe("ProvidersSection detail (NAV-007)", () => {
     );
     dashApi.mcpStopServer.mockImplementation((name, ok) => ok());
     fireEvent.click(rowButton("Slack"));
-    // The full form's Edit connection stays too, until the owner decides.
+    // No plug: Edit… reaches every field the old form had (41, John
+    // 2026-12-16).
     expect(
-      within(detail()).getByRole("button", { name: "Edit connection" }),
-    ).toBeInTheDocument();
+      within(detail()).queryByRole("button", { name: "Edit connection" }),
+    ).toBeNull();
     const conn = within(detail()).getByTestId("provider-connection");
     fireEvent.click(
       within(conn).getByRole("button", { name: "Edit how it connects" }),
@@ -320,8 +321,14 @@ describe("ProvidersSection detail (NAV-007)", () => {
     fireEvent.change(within(conn).getByLabelText("Runs"), {
       target: { value: "npx -y slack-mcp-server" },
     });
-    fireEvent.change(within(conn).getByLabelText("Env vars"), {
-      target: { value: "T, SLACK_TEAM" },
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "+ Add env var" }),
+    );
+    fireEvent.change(within(conn).getByLabelText("ENV_VAR_NAME 2"), {
+      target: { value: "SLACK_TEAM" },
+    });
+    fireEvent.change(within(conn).getByLabelText("SLACK_TEAM takes"), {
+      target: { value: "xoxbToken" },
     });
     fireEvent.click(
       within(conn).getByRole("button", {
@@ -340,8 +347,8 @@ describe("ProvidersSection detail (NAV-007)", () => {
             transport: "stdio",
             command: "npx",
             args: ["-y", "slack-mcp-server"],
-            // T keeps its credential; a new name maps to its own.
-            envMapping: { T: "xoxbToken", SLACK_TEAM: "SLACK_TEAM" },
+            // T keeps its credential; the new one takes the field picked.
+            envMapping: { T: "xoxbToken", SLACK_TEAM: "xoxbToken" },
           },
         }),
         expect.any(Function),

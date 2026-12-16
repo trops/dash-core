@@ -96,8 +96,9 @@ export const ProviderIcon = ({ name, large = false }) => (
  *
  * The name is renamed in place (click it). Beside Test connection, its icon
  * buttons: Reconnect on claude.ai (an LLM connector) and Delete provider
- * (its confirm). Edit connection (the plug) opens the full MCP / WebSocket
- * form; 41's Edit… edits the rows in place (DASH-342).
+ * (its confirm). How it connects' Edit… edits every connection field in
+ * place (screen map 41, John 2026-12-16); the header's plug (Edit
+ * connection) went with it (DASH-342).
  *
  * @param {(draft) => Promise<boolean>} onSave  saves { name, type,
  *   credentials, allowedTools }; true when it's saved
@@ -308,15 +309,6 @@ export const ProviderDetail = ({
     window.mainApi.shell &&
     window.mainApi.shell.openExternal("https://claude.ai/settings/connectors");
   const headerIcons = [
-    // The full MCP / WebSocket form (DASH-342: the board draws How it
-    // connects' Edit… instead; kept reachable until the owner decides).
-    onEditConnection && (isMcp || isWs)
-      ? {
-          label: "Edit connection",
-          icon: "plug",
-          onClick: () => onEditConnection(providerName),
-        }
-      : null,
     isConnector && claude
       ? {
           label: "Reconnect on claude.ai",
@@ -358,11 +350,13 @@ export const ProviderDetail = ({
         };
       })
     : null;
-  const connRows = connectionRows(provider, {
-    editing: editingConnection,
-    connection: draft.connection,
-  });
-  const canEditConnection = !!draft.connection && connRows.some((r) => r.field);
+  const connRows = connectionRows(provider, { connection: draft.connection });
+  const canEditConnection = !!draft.connection;
+  // Env vars take one of its sign-in fields (Edit…, screen map 41).
+  const credentialOptions = fields.map((f) => ({
+    value: f.key,
+    label: `${f.key} (${f.displayName})`,
+  }));
   return (
     <div
       className="flex flex-col flex-1 min-h-0"
@@ -602,12 +596,11 @@ export const ProviderDetail = ({
         <HowItConnectsSection
           rows={connRows}
           editing={editingConnection}
-          values={draft.connection || {}}
-          onEditChange={(field, v) =>
-            setDraft((d) => ({
-              ...d,
-              connection: { ...(d.connection || {}), [field]: v },
-            }))
+          connection={draft.connection}
+          kind={isWs ? "websocket" : "mcp"}
+          credentialOptions={credentialOptions}
+          onConnectionChange={(next) =>
+            setDraft((d) => ({ ...d, connection: next }))
           }
           onToggleEdit={
             canEditConnection ? () => setEditingConnection((on) => !on) : null

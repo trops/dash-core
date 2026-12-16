@@ -309,12 +309,13 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
 });
 
 describe("ProviderDetail — every action is still reachable (DASH-298)", () => {
-  it("no ···: Delete provider and Edit connection are icon buttons; How it connects has Edit… (41)", () => {
+  it("no ···: Delete provider is an icon button; Edit connection went to How it connects' Edit… (41, John 2026-12-16)", () => {
     const { onEditConnection, onDelete } = setup();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
-    // The full form stays reachable until the owner decides (DASH-342).
-    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
-    expect(onEditConnection).toHaveBeenCalledWith("Filesystem");
+    expect(
+      screen.queryByRole("button", { name: "Edit connection" }),
+    ).toBeNull();
+    expect(onEditConnection).not.toHaveBeenCalled();
     expect(
       within(section("provider-connection")).getByRole("button", {
         name: "Edit how it connects",
@@ -425,15 +426,73 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        connection: {
+        connection: expect.objectContaining({
           transport: "stdio",
           runs: "npx z",
-          envVars: "ROOT",
-          endpoint: "",
-          headers: "",
-        },
+          env: [["ROOT", "root"]],
+        }),
       }),
     );
+  });
+
+  it("Edit… (41): an env var takes a sign-in field from a picker; + Add env var adds one", async () => {
+    const { onSave } = setup();
+    const conn = section("provider-connection");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "Edit how it connects" }),
+    );
+    expect(within(conn).getByLabelText("ROOT takes")).toHaveValue("root");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "+ Add env var" }),
+    );
+    fireEvent.change(within(conn).getByLabelText("ENV_VAR_NAME 2"), {
+      target: { value: "HOME_DIR" },
+    });
+    fireEvent.change(within(conn).getByLabelText("HOME_DIR takes"), {
+      target: { value: "root" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connection: expect.objectContaining({
+          env: [
+            ["ROOT", "root"],
+            ["HOME_DIR", "root"],
+          ],
+        }),
+      }),
+    );
+  });
+
+  it("Edit… (41): a remote server's sign-in: OAuth 2.0 shows scopes, client ID and secret; API key shows header templates", () => {
+    setup({
+      provider: {
+        providerClass: "mcp",
+        type: "algolia",
+        mcpConfig: {
+          transport: "streamable_http",
+          url: "https://x/mcp",
+          headerTemplate: { Authorization: "Bearer {{apiKey}}" },
+        },
+        credentials: { apiKey: "k" },
+      },
+    });
+    const conn = section("provider-connection");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "Edit how it connects" }),
+    );
+    expect(within(conn).getByLabelText("Header 1 value")).toHaveValue(
+      "Bearer {{apiKey}}",
+    );
+    fireEvent.change(within(conn).getByLabelText("Sign-in"), {
+      target: { value: "oauth" },
+    });
+    expect(within(conn).getByLabelText("Scopes")).toBeInTheDocument();
+    expect(within(conn).getByLabelText("Client ID")).toBeInTheDocument();
+    expect(within(conn).getByLabelText("Client secret")).toBeInTheDocument();
+    expect(within(conn).queryByLabelText("Header 1 value")).toBeNull();
   });
 
   it("How it connects: what it runs, its transport and env vars", () => {

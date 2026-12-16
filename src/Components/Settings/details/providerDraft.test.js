@@ -14,6 +14,7 @@ import {
   splitCommandLine,
   transportOf,
 } from "./providerDraft";
+import { buildMcpConfig } from "../../../utils/buildMcpConfig";
 
 const stdio = {
   providerClass: "mcp",
@@ -69,120 +70,204 @@ describe("40: the service's default account", () => {
   });
 });
 
-describe("41: How it connects, edited in place", () => {
-  it("a stdio server: what it runs, its transport and its env vars are fields", () => {
+describe("41: How it connects at Edit… (every field the old Edit connection form had)", () => {
+  it("a stdio server: transport, what it runs, and each env var with the sign-in field it takes", () => {
     expect(connectionDraftOf(stdio)).toEqual({
       transport: "stdio",
       runs: "npx -y @modelcontextprotocol/server-github",
-      envVars: "GITHUB_PERSONAL_ACCESS_TOKEN",
+      env: [["GITHUB_PERSONAL_ACCESS_TOKEN", "token"]],
       endpoint: "",
-      headers: "",
+      auth: "none",
+      headers: [],
+      scopes: "",
+      clientId: "",
+      clientSecret: "",
     });
-    const rows = connectionRows(stdio);
-    expect(rows.map((r) => [r.label, r.field || null])).toEqual([
-      ["Runs", "runs"],
-      ["Transport", "transport"],
-      ["Env vars", "envVars"],
-    ]);
-  });
-
-  it("a hosted server's Runs says what it is: not a field (nothing to store)", () => {
-    expect(
-      connectionRows(hosted).map((r) => [r.label, r.field || null]),
-    ).toEqual([
-      ["Runs", null],
-      ["Transport", "transport"],
-      ["Endpoint", "endpoint"],
-      ["Headers", "headers"],
-    ]);
-  });
-
-  it("Transport switches the rows shown, and saves as the engine's transport", () => {
-    const conn = { ...connectionDraftOf(stdio), transport: "Streamable HTTP" };
-    expect(
-      connectionRows(stdio, { editing: true, connection: conn }).map(
-        (r) => r.label,
-      ),
-    ).toEqual(["Runs", "Transport", "Endpoint", "Headers"]);
-    const { mcpConfig } = applyConnection(stdio, {
-      ...conn,
-      endpoint: "https://x/mcp",
-    });
-    expect(mcpConfig.transport).toBe("streamable_http");
-    expect(mcpConfig.url).toBe("https://x/mcp");
-    // Back to stdio; something unknown keeps what's saved.
-    expect(transportOf("stdio", "streamable_http")).toBe("stdio");
-    expect(transportOf("sse", "stdio")).toBe("stdio");
-    expect(transportOf("http")).toBe("streamable_http");
-  });
-
-  it("while editing, an empty editable row is listed; a draft's values show before Save", () => {
-    const bare = { providerClass: "mcp", mcpConfig: { transport: "stdio" } };
-    expect(connectionRows(bare).map((r) => r.label)).toEqual(["Transport"]);
-    expect(connectionRows(bare, { editing: true }).map((r) => r.label)).toEqual(
-      ["Runs", "Transport", "Env vars"],
-    );
-    expect(
-      connectionRows(bare, { connection: { runs: "uvx x", envVars: "" } }).map(
-        (r) => [r.label, r.value],
-      ),
-    ).toEqual([
-      ["Runs", "uvx x"],
+    expect(connectionRows(stdio).map((r) => [r.label, r.value])).toEqual([
+      ["Runs", "npx -y @modelcontextprotocol/server-github"],
       ["Transport", "stdio"],
+      ["Env vars", "GITHUB_PERSONAL_ACCESS_TOKEN → token"],
     ]);
   });
 
-  it("a changed command line is split into its command and arguments", () => {
+  it("a remote server: endpoint, its sign-in and its header templates", () => {
+    expect(connectionDraftOf(hosted)).toMatchObject({
+      transport: "Streamable HTTP",
+      endpoint: "https://mcp.algolia.com/1/mcp",
+      auth: "apiKey",
+      headers: [["Authorization", "Bearer {{apiKey}}"]],
+    });
+    expect(connectionRows(hosted).map((r) => [r.label, r.value])).toEqual([
+      ["Runs", "Remote hosted server"],
+      ["Transport", "Streamable HTTP"],
+      ["Endpoint", "https://mcp.algolia.com/1/mcp"],
+      ["Sign-in", "API key (headers)"],
+      ["Headers", "Authorization: Bearer {{apiKey}}"],
+    ]);
+  });
+
+  it("nothing changed: nothing to save, and an unchanged command line stays exactly as saved", () => {
+    expect(applyConnection(stdio, connectionDraftOf(stdio))).toEqual({});
+    const quoted = {
+      ...stdio,
+      mcpConfig: { ...stdio.mcpConfig, args: ["a b"] },
+    };
+    const { mcpConfig } = applyConnection(quoted, {
+      ...connectionDraftOf(quoted),
+      env: [["GITHUB_PERSONAL_ACCESS_TOKEN", "pat"]],
+    });
+    expect(mcpConfig.args).toEqual(["a b"]);
+  });
+
+  it("saves what CustomMcpServerForm saved: a stdio server's command, args and env var mapping", () => {
+    const conn = {
+      ...connectionDraftOf(stdio),
+      runs: "npx -y @modelcontextprotocol/server-github --read-only",
+      env: [
+        ["GITHUB_PERSONAL_ACCESS_TOKEN", "token"],
+        ["GITHUB_HOST", "host"],
+        ["", "ignored"],
+      ],
+    };
+    const { mcpConfig } = applyConnection(stdio, conn);
+    expect(mcpConfig).toEqual(
+      buildMcpConfig(
+        "stdio",
+        {
+          command: "npx",
+          args: "-y @modelcontextprotocol/server-github --read-only",
+          envMappingRows: [
+            { envVar: "GITHUB_PERSONAL_ACCESS_TOKEN", credField: "token" },
+            { envVar: "GITHUB_HOST", credField: "host" },
+          ],
+        },
+        stdio.mcpConfig,
+      ),
+    );
+    expect(mcpConfig.envMapping).toEqual({
+      GITHUB_PERSONAL_ACCESS_TOKEN: "token",
+      GITHUB_HOST: "host",
+    });
+    // And reads back the same.
+    expect(connectionDraftOf({ ...stdio, mcpConfig }).env).toEqual([
+      ["GITHUB_PERSONAL_ACCESS_TOKEN", "token"],
+      ["GITHUB_HOST", "host"],
+    ]);
+  });
+
+  it("a changed command line keeps quoted words together", () => {
     const { mcpConfig } = applyConnection(stdio, {
       ...connectionDraftOf(stdio),
       runs: 'node "/my server/index.js" --port 3',
     });
     expect(mcpConfig.command).toBe("node");
     expect(mcpConfig.args).toEqual(["/my server/index.js", "--port", "3"]);
-    expect(mcpConfig.envMapping).toEqual(stdio.mcpConfig.envMapping);
   });
 
-  it("an unchanged row stays exactly as saved", () => {
-    const quoted = {
-      ...stdio,
-      mcpConfig: { ...stdio.mcpConfig, args: ["a b"] },
+  it("saves what CustomMcpServerForm saved: header value templates (API key)", () => {
+    const conn = {
+      ...connectionDraftOf(hosted),
+      headers: [
+        ["Authorization", "Token {{apiKey}}"],
+        ["X-Index", "{{index}}"],
+      ],
     };
-    const { mcpConfig } = applyConnection(quoted, connectionDraftOf(quoted));
-    expect(mcpConfig).toEqual(quoted.mcpConfig);
-  });
-
-  it("env vars and headers kept keep what they map to; a new one maps to its own name", () => {
-    expect(
-      applyConnection(stdio, {
-        runs: connectionDraftOf(stdio).runs,
-        envVars: "GITHUB_PERSONAL_ACCESS_TOKEN, GITHUB_HOST",
-      }).mcpConfig.envMapping,
-    ).toEqual({
-      GITHUB_PERSONAL_ACCESS_TOKEN: "token",
-      GITHUB_HOST: "GITHUB_HOST",
-    });
-    const { mcpConfig } = applyConnection(hosted, {
-      endpoint: "https://mcp.algolia.com/2/mcp",
-      headers: "Authorization, X-Index",
-    });
-    expect(mcpConfig.url).toBe("https://mcp.algolia.com/2/mcp");
+    const { mcpConfig } = applyConnection(hosted, conn);
+    expect(mcpConfig).toEqual(
+      buildMcpConfig(
+        "streamable_http",
+        {
+          url: "https://mcp.algolia.com/1/mcp",
+          headerRows: [
+            { headerName: "Authorization", headerValue: "Token {{apiKey}}" },
+            { headerName: "X-Index", headerValue: "{{index}}" },
+          ],
+          authType: "apiKey",
+        },
+        hosted.mcpConfig,
+      ),
+    );
     expect(mcpConfig.headerTemplate).toEqual({
-      Authorization: "Bearer {{apiKey}}",
-      "X-Index": "{{X-Index}}",
+      Authorization: "Token {{apiKey}}",
+      "X-Index": "{{index}}",
+    });
+    expect(connectionDraftOf({ ...hosted, mcpConfig }).headers).toEqual([
+      ["Authorization", "Token {{apiKey}}"],
+      ["X-Index", "{{index}}"],
+    ]);
+  });
+
+  it("saves what CustomMcpServerForm saved: OAuth 2.0 with scopes, client ID and secret; None clears it", () => {
+    const conn = {
+      ...connectionDraftOf(hosted),
+      endpoint: "https://mcp.linear.app/mcp",
+      auth: "oauth",
+      scopes: "read write",
+      clientId: "cid",
+      clientSecret: "secret",
+    };
+    const { mcpConfig } = applyConnection(hosted, conn);
+    expect(mcpConfig).toEqual({
+      transport: "streamable_http",
+      url: "https://mcp.linear.app/mcp",
+      auth: "oauth",
+      oauth: { scopes: "read write", clientId: "cid", clientSecret: "secret" },
+    });
+    const back = connectionDraftOf({ ...hosted, mcpConfig });
+    expect(back).toMatchObject({
+      auth: "oauth",
+      scopes: "read write",
+      clientId: "cid",
+      clientSecret: "secret",
+    });
+    const none = applyConnection(
+      { ...hosted, mcpConfig },
+      { ...back, auth: "none" },
+    ).mcpConfig;
+    expect(none).toEqual({
+      transport: "streamable_http",
+      url: "https://mcp.linear.app/mcp",
     });
   });
 
-  it("a socket: its address, headers and subprotocols", () => {
+  it("Transport switches the fields, and saves as the engine's transport", () => {
+    const { mcpConfig } = applyConnection(stdio, {
+      ...connectionDraftOf(stdio),
+      transport: "Streamable HTTP",
+      endpoint: "https://x/mcp",
+    });
+    expect(mcpConfig.transport).toBe("streamable_http");
+    expect(mcpConfig.url).toBe("https://x/mcp");
+    expect(transportOf("stdio", "streamable_http")).toBe("stdio");
+    expect(transportOf("sse", "stdio")).toBe("stdio");
+    expect(transportOf("http")).toBe("streamable_http");
+  });
+
+  it("a socket: saves what WebSocketProviderForm saved (url, header templates, subprotocols)", () => {
+    expect(connectionDraftOf(socket)).toEqual({
+      endpoint: "wss://echo",
+      headers: [["X-Key", "{{key}}"]],
+      subprotocols: "",
+    });
     const { wsConfig } = applyConnection(socket, {
-      endpoint: "wss://echo2",
-      headers: "",
+      endpoint: "wss://echo2 ",
+      headers: [
+        ["X-Key", "Bearer {{key}}"],
+        ["", "dropped"],
+      ],
       subprotocols: "graphql-ws, json",
     });
     expect(wsConfig).toEqual({
       url: "wss://echo2",
-      headers: {},
+      headers: { "X-Key": "Bearer {{key}}" },
       subprotocols: ["graphql-ws", "json"],
     });
+    expect(
+      applyConnection(socket, {
+        ...connectionDraftOf(socket),
+        headers: [],
+      }).wsConfig,
+    ).toEqual({ url: "wss://echo", headers: null, subprotocols: null });
   });
 
   it("an API key, or a server built into Dash, has nothing to edit", () => {
