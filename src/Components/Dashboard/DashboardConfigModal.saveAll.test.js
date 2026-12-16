@@ -93,7 +93,7 @@ it("stages a provider, a listener and a widget setting, saves them in one call, 
     target: { value: "Jira Work" },
   });
   // Listeners
-  fireEvent.click(menuItem("Listeners"));
+  fireEvent.click(menuItem("Wiring"));
   fireEvent.click(
     within(await screen.findByTestId("listeners-events")).getByText(
       "ticketSelected",
