@@ -1,9 +1,10 @@
 /**
  * ProvidersSection — Settings › Providers & tools (the Library board,
  * DASH-317; before it app-navigation NAV-007): a row per provider with its
- * status chip and Finish setup, a detail opened in place (status, Used by)
- * with "← Providers & tools" back, and deep links that select a provider or
- * start the create flow. The create / edit forms are
+ * service and status chip and Finish setup, a detail opened in place
+ * (status, Used by, the default switch, How it connects' Edit…) with
+ * "← Providers & tools" back, and deep links that select a provider or
+ * start the create flow (DASH-342: screen map 38–41). The create / edit forms are
  * mocked — their behaviour is unchanged and tested on their own.
  */
 import React from "react";
@@ -60,7 +61,7 @@ jest.mock("../details/WebSocketProviderForm", () => ({
 jest.mock("../details/NewProviderPicker", () => ({
   NewProviderPicker: ({ onSelect }) => (
     <div data-testid="class-chooser">
-      <button onClick={() => onSelect("connector")}>Claude connector</button>
+      <button onClick={() => onSelect("connector")}>LLM connector</button>
       <button onClick={() => onSelect("credential")}>API key</button>
     </div>
   ),
@@ -126,8 +127,7 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
     saveWorkspace: jest.fn((appId, ws, ok) => ok(null, {})),
     mcpStopServer: jest.fn(),
   };
-  const onOpenWorkspace = jest.fn();
-  const onOpenBotInBotsView = jest.fn();
+  const onOpenDashboardConfig = jest.fn();
   const utils = render(
     <AppContext.Provider
       value={{ providers: appProviders, dashApi, refreshProviders: jest.fn() }}
@@ -136,13 +136,12 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
         dashApi={dashApi}
         credentials={{ appId: "app" }}
         workspaces={workspaces}
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotInBotsView={onOpenBotInBotsView}
+        onOpenDashboardConfig={onOpenDashboardConfig}
         {...props}
       />
     </AppContext.Provider>,
   );
-  return { ...utils, dashApi, onOpenWorkspace, onOpenBotInBotsView };
+  return { ...utils, dashApi, onOpenDashboardConfig };
 }
 
 const list = () => screen.getByRole("list", { name: "Providers" });
@@ -164,10 +163,27 @@ const back = () =>
   fireEvent.click(
     screen.getByRole("button", { name: "\u2190 Providers & tools" }),
   );
-// The header's icon buttons (Edit connection, Delete provider).
+// The header's icon buttons (Delete provider, Remove from Dash).
 const fromMenu = (label) =>
   fireEvent.click(within(detail()).getByRole("button", { name: label }));
-const editConnection = () => fromMenu(/Edit connection/);
+// Rename in place (click the name) and Save (DASH-298).
+const renameAndSave = (from, to = `${from} Work`) => {
+  fireEvent.click(
+    within(detail()).getByRole("button", { name: `Rename ${from}` }),
+  );
+  fireEvent.change(within(detail()).getByLabelText("Provider name"), {
+    target: { value: to },
+  });
+  fireEvent.click(within(detail()).getByRole("button", { name: "Save" }));
+};
+// Slack's Used by, once the bots are in: Kitchen Sink is its account.
+const slackUsedBy = async () => {
+  fireEvent.click(rowButton("Slack"));
+  await waitFor(() =>
+    expect(within(detail()).getByText("Loose")).toBeInTheDocument(),
+  );
+  return within(detail()).getByTestId("provider-used-by");
+};
 
 afterEach(() => {
   delete window.mainApi;
@@ -180,6 +196,9 @@ describe("ProvidersSection rows (the Library board, DASH-317)", () => {
       screen.getByRole("heading", { name: "Providers & tools" }),
     ).toBeInTheDocument();
     expect(names()).toEqual(["GitHub", "Slack", "Algolia", "Echo"]);
+    // Each row says its service (38: an LLM connector says that instead).
+    expect(within(row("Slack")).getByText("slack")).toBeInTheDocument();
+    expect(within(row("Echo")).getByText("WebSocket")).toBeInTheDocument();
     await waitFor(() =>
       expect(within(row("Slack")).getByText("Connected")).toBeInTheDocument(),
     );
@@ -223,35 +242,114 @@ describe("ProvidersSection detail (NAV-007)", () => {
     expect(within(finish).getByLabelText("Token")).toBeInTheDocument();
   });
 
-  it("shows the dashboards and bots using it, with Open", async () => {
-    const { onOpenWorkspace, onOpenBotInBotsView } = setup();
-    fireEvent.click(rowButton("Slack"));
-    await waitFor(() =>
-      expect(within(detail()).getByText("Digest")).toBeInTheDocument(),
-    );
-    const usedBy = within(detail()).getByTestId("provider-used-by");
-    // The dashboard row (with its widget count) and the bot's team.
-    expect(within(usedBy).getAllByText("Kitchen Sink")).toHaveLength(2);
-    expect(within(usedBy).getByText("1 widget")).toBeInTheDocument();
-    fireEvent.click(
-      within(usedBy).getByRole("button", { name: "Open Kitchen Sink" }),
-    );
-    expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[0]);
-    fireEvent.click(
-      within(usedBy).getByRole("button", { name: "Open Digest" }),
-    );
-    expect(onOpenBotInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
-    // An unassigned bot has no team view to open.
-    expect(
-      within(usedBy).queryByRole("button", { name: "Open Loose" }),
-    ).toBeNull();
+  it("Used by (39): the dashboard it's the account of, and each bot that picked it, with Open", async () => {
+    const { onOpenDashboardConfig } = setup();
+    const opened = jest.fn();
+    window.addEventListener("dash:open-bot", opened);
+    try {
+      const usedBy = await slackUsedBy();
+      // Kitchen Sink's one Slack widget uses it: its account, and Digest
+      // (on Kitchen Sink) is counted there, not on a row of its own.
+      expect(
+        within(usedBy).getByText("Its slack account · 1 widget, 1 bot"),
+      ).toBeInTheDocument();
+      expect(within(usedBy).queryByText("Digest")).toBeNull();
+      expect(
+        within(usedBy).getByText("Not on a dashboard"),
+      ).toBeInTheDocument();
+      // A dashboard's Open: its settings at this service.
+      fireEvent.click(
+        within(usedBy).getByRole("button", { name: "Open Kitchen Sink" }),
+      );
+      expect(onOpenDashboardConfig).toHaveBeenCalledWith(workspaces[0], {
+        tab: "providers",
+        providerType: "slack",
+      });
+      // A bot's Open: its window, even off every dashboard.
+      fireEvent.click(
+        within(usedBy).getByRole("button", { name: "Open Loose" }),
+      );
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(opened.mock.calls[0][0].detail).toEqual({
+        botId: "b2",
+        tab: "settings",
+      });
+      // NAV-015 is gone (John, 2026-12-11).
+      expect(
+        within(usedBy).queryByRole("button", { name: /Choose where to use/ }),
+      ).toBeNull();
+    } finally {
+      window.removeEventListener("dash:open-bot", opened);
+    }
   });
 
-  it("Edit connection… opens the provider's MCP form", () => {
-    setup();
+  it("the default switch (40) is saved with Save, as its type's default", async () => {
+    const { dashApi } = setup();
+    fireEvent.click(rowButton("GitHub"));
+    const usedBy = within(detail()).getByTestId("provider-used-by");
+    const toggle = within(usedBy).getByLabelText(
+      "Use for every dashboard that hasn't picked a github account",
+    );
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(dashApi.saveProvider).not.toHaveBeenCalled();
+    fireEvent.click(within(detail()).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(dashApi.saveProvider).toHaveBeenCalledWith(
+        "app",
+        "GitHub",
+        expect.objectContaining({ isDefaultForType: true }),
+        expect.any(Function),
+        expect.any(Function),
+      ),
+    );
+  });
+
+  it("no Edit connection icon: Edit… on How it connects edits its rows in place (41), and Save applies them", async () => {
+    const { dashApi } = setup();
+    dashApi.mcpGetServerStatus.mockImplementation((name, ok) =>
+      ok(null, { status: "disconnected" }),
+    );
+    dashApi.mcpStopServer.mockImplementation((name, ok) => ok());
     fireEvent.click(rowButton("Slack"));
-    editConnection();
-    expect(screen.getByTestId("mcp-edit")).toHaveTextContent("Slack");
+    expect(
+      within(detail()).queryByRole("button", { name: /Edit connection/ }),
+    ).toBeNull();
+    const conn = within(detail()).getByTestId("provider-connection");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "Edit how it connects" }),
+    );
+    fireEvent.change(within(conn).getByLabelText("Runs"), {
+      target: { value: "npx -y slack-mcp-server" },
+    });
+    fireEvent.change(within(conn).getByLabelText("Env vars"), {
+      target: { value: "T, SLACK_TEAM" },
+    });
+    fireEvent.click(
+      within(conn).getByRole("button", {
+        name: "Done editing how it connects",
+      }),
+    );
+    expect(conn).toHaveTextContent("npx -y slack-mcp-server");
+    expect(dashApi.saveProvider).not.toHaveBeenCalled();
+    fireEvent.click(within(detail()).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(dashApi.saveProvider).toHaveBeenCalledWith(
+        "app",
+        "Slack",
+        expect.objectContaining({
+          mcpConfig: {
+            transport: "stdio",
+            command: "npx",
+            args: ["-y", "slack-mcp-server"],
+            // T keeps its credential; a new name maps to its own.
+            envMapping: { T: "xoxbToken", SLACK_TEAM: "SLACK_TEAM" },
+          },
+        }),
+        expect.any(Function),
+        expect.any(Function),
+      ),
+    );
   });
 
   it("Delete asks first, then deletes", () => {
@@ -304,9 +402,8 @@ describe("ProvidersSection detail (NAV-007)", () => {
     dashApi.mcpStopServer.mockImplementation((name, ok) => ok());
     await waitFor(() => expect(window.mainApi.bots.list).toHaveBeenCalled());
     fireEvent.click(rowButton("GitHub"));
-    editConnection();
-    fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
-    expect(dashApi.saveProvider).toHaveBeenCalled();
+    renameAndSave("GitHub");
+    await waitFor(() => expect(dashApi.saveProvider).toHaveBeenCalled());
     return dashApi;
   }
 
@@ -329,9 +426,8 @@ describe("ProvidersSection detail (NAV-007)", () => {
     try {
       await waitFor(() => expect(window.mainApi.bots.list).toHaveBeenCalled());
       fireEvent.click(rowButton("GitHub"));
-      editConnection();
-      fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
-      expect(dashApi.saveProvider).toHaveBeenCalled();
+      renameAndSave("GitHub");
+      await waitFor(() => expect(dashApi.saveProvider).toHaveBeenCalled());
       expect(dashApi.deleteProvider).not.toHaveBeenCalled();
       expect(dashApi.mcpStopServer).not.toHaveBeenCalled();
     } finally {
@@ -364,8 +460,8 @@ describe("ProvidersSection detail (NAV-007)", () => {
     expect(dashApi.mcpStopServer.mock.calls[0][0]).toBe("GitHub");
     expect(dashApi.mcpStartServer).toHaveBeenCalledWith(
       "GitHub Work",
-      { transport: "stdio" },
-      {},
+      { transport: "stdio", envMapping: { T: "token" } },
+      { token: "" },
       expect.any(Function),
       expect.any(Function),
     );
@@ -375,10 +471,9 @@ describe("ProvidersSection detail (NAV-007)", () => {
     const { dashApi } = setup({ workspaces: null });
     await waitFor(() => expect(window.mainApi.bots.list).toHaveBeenCalled());
     fireEvent.click(rowButton("GitHub"));
-    editConnection();
-    fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
+    renameAndSave("GitHub");
     expect(
-      within(screen.getByTestId("confirmation-modal")).getByText(
+      await within(screen.getByTestId("confirmation-modal")).findByText(
         /^Widgets and bots find GitHub by name/,
       ),
     ).toBeInTheDocument();
@@ -387,27 +482,20 @@ describe("ProvidersSection detail (NAV-007)", () => {
 
   it("Delete names the dashboards and bots that use it (QA 2026-10-22)", async () => {
     setup();
-    fireEvent.click(rowButton("Slack"));
-    await waitFor(() =>
-      expect(within(detail()).getByText("Digest")).toBeInTheDocument(),
-    );
+    await slackUsedBy();
     fromMenu(/Delete/);
     expect(
       within(screen.getByTestId("confirmation-modal")).getByText(
-        "Slack is used by 1 dashboard (Kitchen Sink) and 2 bots (Digest, Loose). Once it's deleted, they need another provider picked before they work again. This can't be undone.",
+        "Slack is used by Kitchen Sink and Loose. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
       ),
     ).toBeInTheDocument();
   });
 
   it("renaming a provider in use asks first; Cancel keeps it", async () => {
     const { dashApi } = setup();
-    fireEvent.click(rowButton("Slack"));
-    await waitFor(() =>
-      expect(within(detail()).getByText("Digest")).toBeInTheDocument(),
-    );
-    editConnection();
-    fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
-    const modal = screen.getByTestId("confirmation-modal");
+    await slackUsedBy();
+    renameAndSave("Slack");
+    const modal = await screen.findByTestId("confirmation-modal");
     expect(within(modal).getByText("Rename Slack?")).toBeInTheDocument();
     expect(
       within(modal).getByText(/until you pick Slack Work for them/),
@@ -418,10 +506,16 @@ describe("ProvidersSection detail (NAV-007)", () => {
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(dashApi.saveProvider).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
+    // Save again once the first try has settled.
     fireEvent.click(
-      within(screen.getByTestId("confirmation-modal")).getByText("Rename"),
+      await within(detail()).findByRole("button", { name: "Save" }),
     );
+    fireEvent.click(
+      within(await screen.findByTestId("confirmation-modal")).getByText(
+        "Rename",
+      ),
+    );
+    await waitFor(() => expect(dashApi.deleteProvider).toHaveBeenCalled());
     expect(dashApi.deleteProvider).toHaveBeenCalledWith(
       "app",
       "Slack",
@@ -440,14 +534,11 @@ describe("ProvidersSection detail (NAV-007)", () => {
   it("renaming a provider nothing uses saves without asking", async () => {
     const { dashApi } = setup();
     // Usage is known once the bots are in (Slack's Used by lists them).
-    fireEvent.click(rowButton("Slack"));
-    await waitFor(() =>
-      expect(within(detail()).getByText("Digest")).toBeInTheDocument(),
-    );
+    await slackUsedBy();
     back();
     fireEvent.click(rowButton("GitHub"));
-    editConnection();
-    fireEvent.click(screen.getByRole("button", { name: "Save renamed" }));
+    renameAndSave("GitHub");
+    await waitFor(() => expect(dashApi.saveProvider).toHaveBeenCalled());
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(dashApi.saveProvider).toHaveBeenCalledWith(
       "app",
@@ -548,7 +639,7 @@ describe("ProvidersSection empty state (design audit)", () => {
   });
 });
 
-describe("ProvidersSection — Claude connectors", () => {
+describe("ProvidersSection — LLM connectors (38)", () => {
   const CALENDAR = {
     server: "claude.ai Google Calendar",
     name: "Google Calendar",
@@ -556,12 +647,12 @@ describe("ProvidersSection — Claude connectors", () => {
     tools: [{ name: "list_events", readOnly: true }, { name: "create_event" }],
   };
 
-  it("New › Claude connector lists the account's connectors; Add opens its setup, Add provider saves it", async () => {
+  it("New › LLM connector lists the account's connectors; Add opens its setup, Add provider saves it, named for its LLM", async () => {
     const utils = setup({ createRequested: true });
     window.mainApi.bots.listClaudeConnectors = jest
       .fn()
       .mockResolvedValue({ state: "ready", connectors: [CALENDAR] });
-    fireEvent.click(screen.getByText("Claude connector"));
+    fireEvent.click(screen.getByText("LLM connector"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Add Google Calendar" }),
     );
@@ -574,7 +665,7 @@ describe("ProvidersSection — Claude connectors", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
     const [appId, name, data] = utils.dashApi.saveProvider.mock.calls[0];
     expect(appId).toBe("app");
-    expect(name).toBe("Google Calendar");
+    expect(name).toBe("Google Calendar (Claude)");
     expect(data).toEqual({
       providerType: "claude-connector",
       credentials: {},
@@ -593,21 +684,21 @@ describe("ProvidersSection — Claude connectors", () => {
     window.mainApi.bots.listClaudeConnectors = jest
       .fn()
       .mockResolvedValue({ state: "ready", connectors: [CALENDAR] });
-    fireEvent.click(screen.getByText("Claude connector"));
+    fireEvent.click(screen.getByText("LLM connector"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Add Google Calendar" }),
     );
     // No tools ticked: nothing to add.
     fireEvent.click(screen.getByLabelText("list_events"));
     expect(screen.getByRole("button", { name: "Add provider" })).toBeDisabled();
-    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
       await screen.findByRole("button", { name: "Add Google Calendar" }),
     ).toBeInTheDocument();
     expect(utils.dashApi.saveProvider).not.toHaveBeenCalled();
   });
 
-  it("an added one shows under Claude connectors with its account status", async () => {
+  it("an added one is listed named for its LLM, as an LLM connector", async () => {
     setup({
       appProviders: {
         ...providers,
@@ -626,12 +717,21 @@ describe("ProvidersSection — Claude connectors", () => {
     window.mainApi.bots.listClaudeConnectors = jest
       .fn()
       .mockResolvedValue({ state: "ready", connectors: [CALENDAR] });
-    expect(names()).toContain("Google Calendar");
-    fireEvent.click(rowButton("Google Calendar"));
-    // DASH-298: the same flat detail, as a Claude connector.
+    expect(names()).toContain("Google Calendar (Claude)");
     expect(
-      within(detail()).getAllByText("Claude connector").length,
+      within(row("Google Calendar (Claude)")).getAllByText("LLM connector")
+        .length,
     ).toBeGreaterThan(0);
+    fireEvent.click(rowButton("Google Calendar (Claude)"));
+    // DASH-298: the same flat detail, as an LLM connector.
+    expect(
+      within(detail()).getAllByText("LLM connector").length,
+    ).toBeGreaterThan(0);
+    // No default switch for a connector (40), no Edit… (41).
+    expect(within(detail()).queryByRole("switch")).toBeNull();
+    expect(
+      within(detail()).queryByRole("button", { name: "Edit how it connects" }),
+    ).toBeNull();
     expect(
       within(detail()).getByTestId("provider-connection"),
     ).toHaveTextContent("claude.ai Google Calendar");
@@ -654,9 +754,9 @@ describe("ProvidersSection — Claude connectors", () => {
       },
       claudeConnectors: { state: "ready", connectors: [CALENDAR] },
     });
-    fireEvent.click(rowButton("Google Calendar"));
+    fireEvent.click(rowButton("Google Calendar (Claude)"));
     expect(
-      within(detail()).getAllByText("Claude connector").length,
+      within(detail()).getAllByText("LLM connector").length,
     ).toBeGreaterThan(0);
     utils.dashApi.saveProvider.mockImplementation((appId, name, data, ok) =>
       ok(null, { error: true, message: "disk full" }),
@@ -677,7 +777,7 @@ describe("ProvidersSection — Claude connectors", () => {
     // Removing it names the connector, not its provider key.
     fromMenu(/Remove from Dash/);
     expect(
-      await screen.findByText("Remove Google Calendar from Dash?"),
+      await screen.findByText("Remove Google Calendar (Claude) from Dash?"),
     ).toBeInTheDocument();
   });
 });
@@ -698,6 +798,8 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
         credentials: { apiKey: "k2" },
         providerClass: "credential",
         mcpConfig: null,
+        // Its default switch (40), as it was.
+        isDefaultForType: false,
         renamedFrom: null,
       },
       expect.any(Function),

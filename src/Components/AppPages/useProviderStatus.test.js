@@ -177,7 +177,7 @@ describe("useProviderStatus (app-navigation NAV-007)", () => {
       expect(result.current.usageOf("Slack").bots).toHaveLength(1),
     );
     expect(result.current.usageOf("Slack").dashboards).toEqual([
-      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 1 },
+      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 1, ofType: 1 },
     ]);
     expect(result.current.usageOf("GitHub").count).toBe(0);
   });
@@ -219,7 +219,7 @@ describe("useProviderStatus — work out widget bindings once (perf)", () => {
     // Cached from the first lookup above: no further widget lookups.
     expect(mockConfig).not.toHaveBeenCalled();
     expect(result.current.usageOf("Slack").dashboards).toEqual([
-      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 1 },
+      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 1, ofType: 1 },
     ]);
   });
 });

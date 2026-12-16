@@ -13,7 +13,8 @@ import {
 /** A provider's kind, as the list's groups name it. */
 export const KIND_LABEL = {
   mcp: "Tools (MCP)",
-  connector: "Claude connector",
+  // An LLM connector (screen map 38, was "Claude connector").
+  connector: "LLM connector",
   credential: "API key",
   websocket: "Live data",
 };
@@ -31,7 +32,7 @@ const placeholders = (text) =>
  * - MCP: what its config and catalog entry ask for (deriveFormFields).
  * - Live data: the {{placeholders}} in its URL and headers, and any saved.
  * - API key: its saved credential fields.
- * - Claude connector: none (it signs in with the Claude account).
+ * - LLM connector: none (it signs in with the main LLM's account).
  */
 export function signInFields(provider, credentialSchema = {}) {
   if (!provider) return [];
@@ -58,7 +59,11 @@ export function signInFields(provider, credentialSchema = {}) {
   }));
 }
 
-/** What's edited in place: its name, type, credentials and tool limit. */
+/**
+ * What's edited in place: its name, type, credentials, tool limit, whether
+ * it's its service's default account (screen map 40) and How it connects'
+ * editable rows (41; null when it has none).
+ */
 export function draftOf(name, provider) {
   return {
     name: name || "",
@@ -67,6 +72,8 @@ export function draftOf(name, provider) {
     allowedTools: Array.isArray(provider && provider.allowedTools)
       ? [...provider.allowedTools]
       : null,
+    isDefault: !!(provider && provider.isDefaultForType),
+    connection: connectionDraftOf(provider),
   };
 }
 
@@ -86,6 +93,8 @@ export function draftChanges(draft, saved) {
     type: draft.type.trim() !== saved.type,
     credentials: !same(compact(draft.credentials), compact(saved.credentials)),
     allowedTools: !same(draft.allowedTools, saved.allowedTools),
+    isDefault: !!draft.isDefault !== !!saved.isDefault,
+    connection: !same(draft.connection || null, saved.connection || null),
   };
 }
 
@@ -93,19 +102,28 @@ export const isDirty = (draft, saved) =>
   Object.values(draftChanges(draft, saved)).some(Boolean);
 
 /**
- * The read-only "How it connects" rows: [{ label, value, mono }], as they
+ * The "How it connects" rows: [{ label, value, mono, field? }], as they
  * apply — what it runs, its transport, env vars, endpoint, headers and
- * subprotocols.
+ * subprotocols. A row with a `field` is edited in place by Edit… (screen
+ * map 41); `editing` lists those rows even while they're empty, and
+ * `connection` (a draft's) gives their values before they're saved.
  */
-export function connectionRows(provider) {
+export function connectionRows(
+  provider,
+  { editing = false, connection = null } = {},
+) {
   if (!provider) return [];
   const cls = classOfProvider(provider);
   const rows = [];
-  const add = (label, value, mono = true) => {
-    if (value) rows.push({ label, value, mono });
+  const add = (label, value, mono = true, field = null) => {
+    if (value || (editing && field)) {
+      rows.push(field ? { label, value, mono, field } : { label, value, mono });
+    }
   };
+  // Its rows as edited (Edit…, not saved yet), else as saved.
+  const conn = connection || connectionDraftOf(provider) || {};
   if (cls === "connector") {
-    add("Through", "Claude connectors", false);
+    add("Through", "Claude's connectors (the main LLM)", false);
     add("Server", provider.mcpConfig && provider.mcpConfig.server);
     return rows;
   }
@@ -116,29 +134,158 @@ export function connectionRows(provider) {
       add("Transport", "Built into Dash", false);
       return rows;
     }
-    if (mc.transport === "streamable_http") {
+    // Its transport as edited: switching it shows the other kind's rows.
+    const transport = conn.transport
+      ? transportOf(conn.transport, mc.transport)
+      : mc.transport;
+    const shown = conn.transport || transportLabel(mc.transport);
+    if (transport === "streamable_http") {
+      // "Remote hosted server" says what it is; there's nothing to store.
       add("Runs", "Remote hosted server", false);
-      add("Transport", "Streamable HTTP", false);
-      add("Endpoint", mc.url);
-      add("Headers", Object.keys(mc.headerTemplate || {}).join(", "));
+      add("Transport", shown, false, "transport");
+      add("Endpoint", conn.endpoint, true, "endpoint");
+      add("Headers", conn.headers, true, "headers");
     } else {
-      add("Runs", [mc.command, ...(mc.args || [])].filter(Boolean).join(" "));
-      add("Transport", "stdio");
-      add("Env vars", Object.keys(mc.envMapping || {}).join(", "));
+      add("Runs", conn.runs, true, "runs");
+      add("Transport", shown, true, "transport");
+      add("Env vars", conn.envVars, true, "envVars");
     }
     return rows;
   }
   if (cls === "websocket") {
-    const wc = provider.wsConfig || {};
     add("Transport", "WebSocket", false);
-    add("Endpoint", wc.url);
-    add("Headers", Object.keys(wc.headers || {}).join(", "));
-    add("Subprotocols", (wc.subprotocols || []).join(", "));
+    add("Endpoint", conn.endpoint, true, "endpoint");
+    add("Headers", conn.headers, true, "headers");
+    add("Subprotocols", conn.subprotocols, true, "subprotocols");
     return rows;
   }
   add("Type", provider.type);
   add("Stored", "On this Mac, in the keychain", false);
   return rows;
+}
+
+const names = (text) =>
+  String(text || "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+
+/**
+ * How it connects' editable rows as text (screen map 41): what a stdio
+ * server runs and its env var names, a hosted server's or a socket's
+ * address and header names, a socket's subprotocols. Null when nothing
+ * there is editable (an API key, an LLM connector, a server built into
+ * Dash).
+ */
+export function connectionDraftOf(provider) {
+  if (!provider) return null;
+  const cls = classOfProvider(provider);
+  if (cls === "mcp") {
+    const mc = provider.mcpConfig || {};
+    if (isBuiltinMcpConfig(mc)) return null;
+    // Every row of both transports, so switching Transport keeps the
+    // other kind's saved values.
+    return {
+      transport: transportLabel(mc.transport),
+      runs: [mc.command, ...(mc.args || [])].filter(Boolean).join(" "),
+      envVars: Object.keys(mc.envMapping || {}).join(", "),
+      endpoint: mc.url || "",
+      headers: Object.keys(mc.headerTemplate || {}).join(", "),
+    };
+  }
+  if (cls === "websocket") {
+    const wc = provider.wsConfig || {};
+    return {
+      endpoint: wc.url || "",
+      headers: Object.keys(wc.headers || {}).join(", "),
+      subprotocols: (wc.subprotocols || []).join(", "),
+    };
+  }
+  return null;
+}
+
+/** An MCP transport as How it connects shows it. */
+export const transportLabel = (transport) =>
+  transport === "streamable_http" ? "Streamable HTTP" : "stdio";
+
+/**
+ * A typed transport → the engine's: "stdio", or "streamable_http" for
+ * anything naming HTTP ("Streamable HTTP", "http"). Anything else keeps
+ * `fallback` (the saved one).
+ */
+export function transportOf(text, fallback = "stdio") {
+  const t = String(text || "")
+    .trim()
+    .toLowerCase();
+  if (t === "stdio") return "stdio";
+  if (/http/.test(t)) return "streamable_http";
+  return fallback || "stdio";
+}
+
+/** "npx -y 'a b'" → ["npx", "-y", "a b"] (quotes group words). */
+export function splitCommandLine(text) {
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(String(text || "")))) {
+    out.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
+  }
+  return out;
+}
+
+// Names kept keep what they map to; a new one maps to its own
+// {{placeholder}} (a sign-in field of that name) — or, for an env var,
+// the credential of that name.
+const remap = (was, text, fresh) =>
+  Object.fromEntries(
+    names(text).map((n) => [
+      n,
+      was && Object.prototype.hasOwnProperty.call(was, n) ? was[n] : fresh(n),
+    ]),
+  );
+
+/**
+ * A provider's config with How it connects' edited rows applied (screen
+ * map 41): { mcpConfig } or { wsConfig }, or {} when nothing's editable.
+ * Only rows that changed are applied, so a command line Dash can't
+ * re-split exactly (an argument with a space) stays as saved.
+ */
+export function applyConnection(provider, connection) {
+  const before = connectionDraftOf(provider);
+  if (!before || !connection) return {};
+  const changed = (k) =>
+    connection[k] !== undefined && String(connection[k]) !== String(before[k]);
+  const cls = classOfProvider(provider);
+  if (cls === "mcp") {
+    const mc = { ...(provider.mcpConfig || {}) };
+    if (changed("transport")) {
+      mc.transport = transportOf(connection.transport, mc.transport);
+    }
+    if (changed("runs")) {
+      const [command = "", ...args] = splitCommandLine(connection.runs);
+      mc.command = command;
+      mc.args = args;
+    }
+    if (changed("envVars")) {
+      mc.envMapping = remap(mc.envMapping, connection.envVars, (n) => n);
+    }
+    if (changed("endpoint")) mc.url = String(connection.endpoint).trim();
+    if (changed("headers")) {
+      mc.headerTemplate = remap(
+        mc.headerTemplate,
+        connection.headers,
+        (n) => `{{${n}}}`,
+      );
+    }
+    return { mcpConfig: mc };
+  }
+  const wc = { ...(provider.wsConfig || {}) };
+  if (changed("endpoint")) wc.url = String(connection.endpoint).trim();
+  if (changed("headers")) {
+    wc.headers = remap(wc.headers, connection.headers, (n) => `{{${n}}}`);
+  }
+  if (changed("subprotocols")) wc.subprotocols = names(connection.subprotocols);
+  return { wsConfig: wc };
 }
 
 const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;

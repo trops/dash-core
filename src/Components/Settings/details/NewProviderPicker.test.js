@@ -43,9 +43,11 @@ describe("NewProviderPicker — class chooser wiring", () => {
       path.join(detailsDir, "NewProviderPicker.js"),
       "utf8",
     );
-    expect(source).toMatch(/onSelect\(["']credential["']\)/);
-    expect(source).toMatch(/onSelect\(["']mcp["']\)/);
-    expect(source).toMatch(/onSelect\(["']websocket["']\)/);
+    // One row per kind; a row calls onSelect with its class (DASH-342).
+    expect(source).toMatch(/onSelect\(k\.cls\)/);
+    for (const cls of ["credential", "mcp", "websocket", "connector"]) {
+      expect(source).toMatch(new RegExp(`cls: "${cls}"`));
+    }
   });
 
   test("ProvidersSection imports NewProviderPicker and uses isShowingClassChooser", () => {
@@ -106,9 +108,8 @@ describe("Create-provider forms — consistent back-to-chooser button", () => {
   test("McpCatalogDetail accepts onBack prop and renders Back conditionally", () => {
     const source = readDetail("McpCatalogDetail.js");
     expect(source).toMatch(/onBack[\s,=}]/);
-    expect(source).toMatch(/\{onBack\s*&&/);
-    expect(source).toMatch(/\{onBack\s*&&[\s\S]{0,500}chevron-left/);
-    expect(source).toMatch(/\{onBack\s*&&[\s\S]{0,500}Back/);
+    // The board's "‹ Back" (DASH-342), only when there's somewhere to go.
+    expect(source).toMatch(/\{onBack \?[\s\S]{0,200}title="‹ Back"/);
   });
 
   test("WebSocketProviderForm accepts onBack prop and renders Back conditionally", () => {
@@ -189,5 +190,26 @@ describe("Providers list — search and class filter", () => {
     // The chooser ("New Provider" header button) is the canonical add path.
     expect(source).not.toMatch(/Add MCP Server/);
     expect(source).not.toMatch(/Add WebSocket Provider/);
+  });
+});
+
+describe("NewProviderPicker — the board's rows (DASH-342)", () => {
+  const React = require("react");
+  const { render, screen, fireEvent } = require("@testing-library/react");
+  const { NewProviderPicker } = require("./NewProviderPicker");
+
+  test("Add a new provider, then a row per kind; a row picks its kind", () => {
+    const onSelect = jest.fn();
+    render(React.createElement(NewProviderPicker, { onSelect }));
+    expect(screen.getByText("Add a new provider")).toBeTruthy();
+    for (const [title, cls] of [
+      ["Credential", "credential"],
+      ["MCP", "mcp"],
+      ["WebSocket", "websocket"],
+      ["LLM connector", "connector"],
+    ]) {
+      fireEvent.click(screen.getByText(title));
+      expect(onSelect).toHaveBeenLastCalledWith(cls);
+    }
   });
 });

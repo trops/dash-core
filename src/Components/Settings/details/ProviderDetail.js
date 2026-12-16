@@ -9,8 +9,13 @@ import {
   StatusBadge,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
-import { avatarFamily, initialsOf } from "../../AppPages/botSummary";
+import { avatarFamily } from "../../AppPages/botSummary";
 import { signsInWithCommand } from "../../Issues/issueActions";
+import { openBotSettings } from "../../Jobs/NeedsYouCards";
+import {
+  defaultAccountLabel,
+  providerUsedByRows,
+} from "../../AppPages/providerSummary";
 import { SettingsSaveBar } from "../SettingsSaveBar";
 import { ToolSelector } from "./ToolSelector";
 import {
@@ -41,6 +46,22 @@ import { useProviderActions } from "./useProviderActions";
 const SAVE_NOTE =
   "Edit any field in place. Save applies it: a running provider restarts with it.";
 
+/**
+ * A provider's initials as the board draws them (DASH-342): its words'
+ * first letters, two at most, without "(Claude)" — "trops" → "T",
+ * "trops-reviewer" → "TR", "Gmail (Claude)" → "G".
+ */
+export const providerInitials = (name) =>
+  String(name || "")
+    .replace(/\(.*\)/, "")
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "?";
+
 /** A provider's mark: its initials on a filled circle (the mockup's). */
 export const ProviderIcon = ({ name, large = false }) => (
   <ChatAvatar
@@ -49,7 +70,7 @@ export const ProviderIcon = ({ name, large = false }) => (
       large ? "h-10 w-10 rounded-full text-sm" : "h-6 w-6 rounded-full text-xs"
     }
   >
-    {initialsOf(name)}
+    {providerInitials(name)}
   </ChatAvatar>
 );
 
@@ -66,13 +87,15 @@ export const ProviderIcon = ({ name, large = false }) => (
  *   Sign-in               its credentials, secrets masked (Show / Hide);
  *                         Authorize when it has a sign-in command
  *   Tools it may use      the limit in words; Change… picks them
- *   Used by               dashboards and bots, each with Open
+ *   Used by               each dashboard it's the account of and each bot
+ *                         that picked it, with Open (screen map 39); the
+ *                         switch that makes it its service's default (40)
  *   How it connects       command, transport, env vars, endpoint, headers,
- *                         subprotocols — read-only
+ *                         subprotocols; Edit… edits them in place (41)
  *
- * The name is renamed in place (click it). Beside Test connection, two icon
- * buttons: Edit connection (the MCP / WebSocket form, for what it runs or
- * reaches) and Delete provider (its confirm).
+ * The name is renamed in place (click it). Beside Test connection, its icon
+ * buttons: Reconnect on claude.ai (an LLM connector) and Delete provider
+ * (its confirm). Edit connection (the plug) went with 41 (DASH-342).
  *
  * @param {(draft) => Promise<boolean>} onSave  saves { name, type,
  *   credentials, allowedTools }; true when it's saved
@@ -91,8 +114,11 @@ export const ProviderDetail = ({
   onDelete,
   onEditConnection = null,
   onApproveRun = null,
-  onOpenWorkspace = null,
-  onOpenBotInBotsView = null,
+  // Used by's Open on a dashboard: its settings at this service
+  // (workspace, providerType). A bot's Open opens its window.
+  onOpenDashboard = null,
+  // The service's name ("GitHub"), for Used by and the default switch.
+  service = "",
   onDirtyChange = null,
   controlRef = null,
   // A Claude connector: its tools in the account, and why it can't be used.
@@ -136,6 +162,8 @@ export const ProviderDetail = ({
   const secretKeys = new Set(fields.filter((f) => f.secret).map((f) => f.key));
   const [renaming, setRenaming] = useState(false);
   const [choosingTools, setChoosingTools] = useState(false);
+  // How it connects' Edit… (41): its rows are fields until Done.
+  const [editingConnection, setEditingConnection] = useState(false);
   const [saving, setSaving] = useState(false);
   const [approveError, setApproveError] = useState(null);
   const dirty = isDirty(draft, baseline);
@@ -181,6 +209,7 @@ export const ProviderDetail = ({
         setTouched(new Set());
         setRenaming(false);
         setChoosingTools(false);
+        setEditingConnection(false);
       }
       return ok;
     } finally {
@@ -192,6 +221,7 @@ export const ProviderDetail = ({
     setTouched(new Set());
     setRenaming(false);
     setChoosingTools(false);
+    setEditingConnection(false);
   };
   if (controlRef) controlRef.current = { save, discard };
 
@@ -260,13 +290,6 @@ export const ProviderDetail = ({
     window.mainApi.shell &&
     window.mainApi.shell.openExternal("https://claude.ai/settings/connectors");
   const headerIcons = [
-    onEditConnection && (isMcp || isWs)
-      ? {
-          label: "Edit connection",
-          icon: "plug",
-          onClick: () => onEditConnection(providerName),
-        }
-      : null,
     isConnector && claude
       ? {
           label: "Reconnect on claude.ai",
@@ -285,6 +308,31 @@ export const ProviderDetail = ({
   ].filter(Boolean);
   const result = actions.authResult || actions.testResult;
 
+  // Used by (39): a dashboard's Open goes to its settings at this service;
+  // a bot's opens its window.
+  const wsById = (id) =>
+    (workspaces || []).find((w) => String(w.id) === String(id)) || null;
+  const usedByRows = usage
+    ? providerUsedByRows(usage, { service, workspaces }).map((r) => {
+        if (r.kind === "Bot") {
+          return { ...r, onOpen: () => openBotSettings(r.botId) };
+        }
+        const ws = wsById(r.workspaceId);
+        return {
+          ...r,
+          openTip: `${r.name} settings › Providers`,
+          onOpen:
+            ws && onOpenDashboard
+              ? () => onOpenDashboard(ws, provider.type)
+              : null,
+        };
+      })
+    : null;
+  const connRows = connectionRows(provider, {
+    editing: editingConnection,
+    connection: draft.connection,
+  });
+  const canEditConnection = !!draft.connection && connRows.some((r) => r.field);
   return (
     <div
       className="flex flex-col flex-1 min-h-0"
@@ -457,7 +505,7 @@ export const ProviderDetail = ({
           }
           empty={
             isConnector
-              ? "Signs in with your Claude account. Bots can use it when they run on your Claude subscription; widgets and bots on an API key can't yet."
+              ? "Signs in with the main LLM's account (Claude). Bots can use it when they run on that subscription; widgets and bots on an API key can't."
               : missingFields.length
                 ? "Its key goes in Finish setting it up, above."
                 : authCommand ||
@@ -500,13 +548,33 @@ export const ProviderDetail = ({
         ) : null}
 
         <UsedBySection
-          usage={usage}
-          workspaces={workspaces}
-          onOpenWorkspace={onOpenWorkspace}
-          onOpenBotInBotsView={onOpenBotInBotsView}
+          rows={usedByRows}
+          defaultAccount={
+            isConnector
+              ? null
+              : {
+                  label: defaultAccountLabel(service || provider.type || ""),
+                  checked: draft.isDefault,
+                  onChange: (on) =>
+                    setDraft((d) => ({ ...d, isDefault: !!on })),
+                }
+          }
         />
 
-        <HowItConnectsSection rows={connectionRows(provider)} />
+        <HowItConnectsSection
+          rows={connRows}
+          editing={editingConnection}
+          values={draft.connection || {}}
+          onEditChange={(field, v) =>
+            setDraft((d) => ({
+              ...d,
+              connection: { ...(d.connection || {}), [field]: v },
+            }))
+          }
+          onToggleEdit={
+            canEditConnection ? () => setEditingConnection((on) => !on) : null
+          }
+        />
       </div>
       <SettingsSaveBar
         note={SAVE_NOTE}

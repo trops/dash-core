@@ -18,16 +18,12 @@ import {
   groupProviders,
   providerDeleteMessage,
   providerRenameMessage,
+  providerServiceName,
   providerShort,
 } from "../../AppPages/providerSummary";
 import { BoardPage, BoardRow } from "../../AppPages/ManageLayout";
-import {
-  applyProviderUse,
-  planProviderUse,
-  providerUseModel,
-} from "../../AppPages/providerUsePlan";
-import { ProviderUseDialog } from "../../AppPages/ProviderUseDialog";
 import { ProviderDetail } from "../details/ProviderDetail";
+import { KIND_LABEL, applyConnection } from "../details/providerDraft";
 import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
 import { McpCatalogDetail } from "../details/McpCatalogDetail";
 import { CustomMcpServerForm } from "../details/CustomMcpServerForm";
@@ -53,30 +49,30 @@ const CHIP_STATE = { warning: "warning", error: "error", success: "success" };
 /**
  * ProvidersSection — Settings › Providers & tools, as the Library board
  * draws it (DASH-317; before it DASH-298 and app-navigation NAV-007): the
- * heading, then a row per provider (its kind's order: Tools (MCP), Claude
- * connectors, API keys, Live data) with its status as a chip and, when it
- * needs setup, Finish setup. A row opens its detail (ProviderDetail) in
+ * heading, then a row per provider (its kind's order: Tools (MCP), LLM
+ * connectors, API keys, Live data) with its service (or "LLM connector"),
+ * its status as a chip and, when it needs setup, Finish setup. A row opens its detail (ProviderDetail) in
  * place, with "← Providers & tools" back, edited in place and saved by one
  * Save / Discard. Leaving unsaved edits asks first, here and when Settings
  * closes. "+ New provider" is kept (the board has no spot for it).
  *
  * Creating one shows the class chooser (NewProviderPicker), then the MCP
- * catalog, a Claude connector, the WebSocket form, or a new API key in the
- * detail's layout (NewApiKeyProvider). "Edit connection…" opens the MCP /
- * WebSocket form for what a provider runs or reaches.
+ * catalog, an LLM connector, the WebSocket form, or a new API key in the
+ * detail's layout (NewApiKeyProvider). A saved provider's How it connects
+ * is edited in place (Edit…, DASH-342); a socket with no address yet still
+ * opens the WebSocket form from Finish setting it up.
  */
 export const ProvidersSection = ({
   dashApi = null,
   credentials = null,
   createRequested = false,
   onCreateAcknowledged = null,
-  // Used by: dashboards (Open) and bots (Open in Bots view). Null = not
-  // given (Create's Connect dialog), so Delete / Rename can't say who uses one.
+  // Used by: dashboards and bots. Null = not given (Create's Connect
+  // dialog), so Delete / Rename can't say who uses one.
   workspaces: workspacesProp = null,
-  onOpenWorkspace = null,
-  onOpenBotInBotsView = null,
-  // Re-reads dashboards (and open tabs) after Choose where to use… saves.
-  onReloadWorkspaces = null,
+  // Used by's Open on a dashboard: its settings at this service
+  // (workspace, { tab, providerType }). A bot's Open opens its window.
+  onOpenDashboardConfig = null,
   // Deep links (Bots view "Open Settings › Providers", provider prompts): a
   // provider to select, or a create flow to start. AppPage remounts this
   // section for each new link, so these are read once.
@@ -100,7 +96,7 @@ export const ProvidersSection = ({
   const catalog = useMcpCatalog(dashApi);
   const workspaces = workspacesProp || [];
   const status = useProviderStatus({ providers, workspaces, dashApi, catalog });
-  // The Claude account's connectors (Claude connector providers).
+  // The Claude account's connectors (LLM connector providers).
   const claude = status.claudeConnectors;
   // Open issues: a connector a bot's call couldn't sign in to says so.
   const openIssues = useOpenIssues();
@@ -124,15 +120,11 @@ export const ProvidersSection = ({
   const [isEditingMcp, setIsEditingMcp] = useState(false);
   const [isAddingWs, setIsAddingWs] = useState(false);
   const [isEditingWs, setIsEditingWs] = useState(false);
-  // Providers › New › Claude connector: the Claude account's connectors.
+  // Providers › New › LLM connector: the Claude account's connectors.
   const [isAddingConnector, setIsAddingConnector] = useState(false);
   const [connectorError, setConnectorError] = useState(null);
   // The connector being added: nothing is saved until Add provider.
   const [connectorDraft, setConnectorDraft] = useState(null);
-  // NAV-015 "Choose where to use…": the provider whose dialog is open, and
-  // the rows worked out when it opened (kept fixed while the user ticks).
-  const [useTarget, setUseTarget] = useState(null);
-  const [useModel, setUseModel] = useState(null);
 
   // Unsaved edits in the detail (DASH-298): leaving them asks first, and
   // so does closing Settings or another section.
@@ -150,38 +142,6 @@ export const ProvidersSection = ({
     if (detailControl.current) detailControl.current.discard();
     setDirty(false);
     if (leave) leave();
-  };
-
-  const openChooseWhereToUse = (name) => {
-    setUseModel(
-      providerUseModel({
-        providerName: name,
-        providers,
-        workspaces,
-        bots: status.bots,
-        getWidgetRequirements,
-        statusOf: status.statusOf,
-      }),
-    );
-    setUseTarget(name);
-  };
-  const closeChooseWhereToUse = () => {
-    setUseTarget(null);
-    setUseModel(null);
-  };
-  const saveProviderUse = async (picks) => {
-    const plan = planProviderUse(useModel, picks);
-    const result = await applyProviderUse({
-      plan,
-      workspaces,
-      bots: status.bots,
-      dashApi,
-      appId: credentials?.appId,
-      botsApi: window.mainApi && window.mainApi.bots,
-    });
-    // Fresh dashboards for Used by, the status and any open dashboard tabs.
-    if (result.dashboards && onReloadWorkspaces) onReloadWorkspaces();
-    return result;
   };
 
   // Row ID counter for env/header rows in MCP edit mode
@@ -331,6 +291,7 @@ export const ProvidersSection = ({
     mcpConfig,
     allowedTools = null,
     done = () => {},
+    isDefaultForType = undefined,
   ) {
     const renamed = !!originalName && originalName !== providerName;
     dashApi.saveProvider(
@@ -343,6 +304,8 @@ export const ProvidersSection = ({
         mcpConfig,
         allowedTools,
         renamedFrom: renamed ? originalName : null,
+        // The detail's default switch (40); the edit form leaves it as is.
+        ...(typeof isDefaultForType === "boolean" ? { isDefaultForType } : {}),
       },
       (event, result) => {
         // The save reports its own failure as a result, not an error: keep
@@ -444,14 +407,18 @@ export const ProvidersSection = ({
   }
 
   /**
-   * The detail's Save (DASH-298): its draft — name, type, credentials and
-   * tool limit — saved the way its kind saves. → Promise<boolean>.
+   * The detail's Save (DASH-298): its draft — name, type, credentials, tool
+   * limit, its service's default (40) and How it connects' edited rows (41)
+   * — saved the way its kind saves. → Promise<boolean>.
    */
   function saveDraft(from, draft) {
     const prov = providers[from];
     if (!prov || !dashApi || !appId) return Promise.resolve(false);
     const to = draft.name.trim() || from;
     const cls = prov.providerClass || "credential";
+    // How it connects, as edited (only rows that changed apply).
+    const conn = applyConnection(prov, draft.connection);
+    const isDefaultForType = !!draft.isDefault;
     return new Promise((resolve) => {
       if (cls === "connector") {
         handleSaveConnectorTools(from, draft.allowedTools).then(resolve);
@@ -464,9 +431,10 @@ export const ProvidersSection = ({
             to,
             prov.type,
             draft.credentials,
-            prov.mcpConfig,
+            conn.mcpConfig || prov.mcpConfig,
             draft.allowedTools,
             resolve,
+            isDefaultForType,
           );
         } else if (cls === "websocket") {
           saveOther(
@@ -476,7 +444,8 @@ export const ProvidersSection = ({
               providerType: prov.type || "websocket",
               credentials: draft.credentials,
               providerClass: "websocket",
-              wsConfig: prov.wsConfig,
+              wsConfig: conn.wsConfig || prov.wsConfig,
+              isDefaultForType,
             },
             resolve,
           );
@@ -489,6 +458,7 @@ export const ProvidersSection = ({
               credentials: draft.credentials,
               providerClass: "credential",
               mcpConfig: null,
+              isDefaultForType,
             },
             resolve,
           );
@@ -496,34 +466,6 @@ export const ProvidersSection = ({
       };
       confirmRename(from, to, save, () => resolve(false));
     });
-  }
-
-  // Flip the app-wide "default for this type" flag on a provider.
-  // Single-winner invariant is enforced in providerController.saveProvider
-  // itself (siblings of the same type get their flag cleared in the same
-  // save), so this handler just passes the new value through. We forward
-  // the provider's full existing config so saveProvider doesn't lose any
-  // other field (mcpConfig, wsConfig, allowedTools, etc.).
-  function handleToggleDefaultForType(providerName, prov, newDefault) {
-    if (!dashApi || !appId || !prov) return;
-    dashApi.saveProvider(
-      appId,
-      providerName,
-      {
-        providerType: prov.type,
-        credentials: prov.credentials,
-        providerClass: prov.providerClass || "credential",
-        mcpConfig: prov.mcpConfig || null,
-        allowedTools: prov.allowedTools || null,
-        wsConfig: prov.wsConfig || null,
-        isDefaultForType: !!newDefault,
-      },
-      () => {
-        refreshProviders && refreshProviders();
-      },
-      (e, err) =>
-        console.error("Toggle default-for-type failed:", err?.message || err),
-    );
   }
 
   // Handle WebSocket provider creation
@@ -605,7 +547,7 @@ export const ProvidersSection = ({
     );
   }
 
-  // Which of a Claude connector's tools bots may use.
+  // Which of an LLM connector's tools bots may use.
   /**
    * Use another of the account's connectors for this provider ("This is my
    * Gmail"): its server, keeping the tools both have (else its read-only
@@ -815,6 +757,15 @@ export const ProvidersSection = ({
               name={label}
               openLabel={`${label}: ${st.label}`}
               onOpen={() => selectProvider(name)}
+              // Its service, or what it is (an LLM connector, 38).
+              meta={
+                cls === "connector"
+                  ? KIND_LABEL.connector
+                  : providerServiceName(
+                      provider,
+                      catalog.find((e) => e && e.id === provider.type),
+                    ) || null
+              }
             >
               {short.text ? (
                 <span
@@ -855,7 +806,7 @@ export const ProvidersSection = ({
     setIsShowingClassChooser(true);
   };
 
-  // A Claude connector is removed from Dash (it stays in the Claude
+  // An LLM connector is removed from Dash (it stays in the Claude
   // account), and goes by its connector's name.
   const deleteIsConnector =
     !!deleteTarget && providers[deleteTarget]?.providerClass === "connector";
@@ -1027,11 +978,16 @@ export const ProvidersSection = ({
         onSave={(draft) => saveDraft(shownName, draft)}
         onDelete={(name) => setDeleteTarget(name)}
         onEditConnection={editConnection}
-        onToggleDefaultForType={handleToggleDefaultForType}
         onApproveRun={approveRun}
-        onChooseWhereToUse={openChooseWhereToUse}
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotInBotsView={onOpenBotInBotsView}
+        service={providerServiceName(shownProvider, catalogEntry)}
+        onOpenDashboard={
+          onOpenDashboardConfig
+            ? (ws, providerType) =>
+                guard(() =>
+                  onOpenDashboardConfig(ws, { tab: "providers", providerType }),
+                )
+            : null
+        }
         onDirtyChange={(d) => {
           setDirty(d);
           // Edits pin it (DASH-298 review): search or the filter then
@@ -1103,6 +1059,7 @@ export const ProvidersSection = ({
               message={providerDeleteMessage(
                 deleteLabel,
                 knownUsage(deleteTarget),
+                { connector: deleteIsConnector },
               )}
               confirmLabel={deleteIsConnector ? "Remove" : "Delete"}
               variant="danger"
@@ -1120,7 +1077,7 @@ export const ProvidersSection = ({
               title={`Rename ${renameConfirm.from}?`}
               message={renameConfirm.message}
               confirmLabel="Rename"
-              variant="danger"
+              variant="default"
               onConfirm={() => {
                 const { save } = renameConfirm;
                 setRenameConfirm(null);
@@ -1144,12 +1101,6 @@ export const ProvidersSection = ({
               onCancel={() => setPendingLeave(null)}
             />
           ) : null}
-          <ProviderUseDialog
-            isOpen={!!useTarget}
-            model={useModel}
-            onSave={saveProviderUse}
-            onClose={closeChooseWhereToUse}
-          />
         </>
       }
     >

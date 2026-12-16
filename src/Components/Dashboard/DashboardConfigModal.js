@@ -115,6 +115,8 @@ const LISTENERS_VIEW = {
  * @param {() => void} [onSkip]  "Skip for now" while a required provider is
  *   missing: closes and hides the dashboard's banner for this session
  * @param {string} [initialTab]  the page to open on ("providers" …)
+ * @param {string} [initialProviderType]  the service its Providers page
+ *   shows first (Settings › Providers' Used by, DASH-342)
  * @param {() => void} [onOpenBotsView]  the Team page's "Open workflow"
  * @param {object[]} [workspaces]  every dashboard (the Team page's bot
  *   window lists where a bot is used)
@@ -135,6 +137,7 @@ export const DashboardConfigModal = ({
   onSaveAll = null,
   onSkip = null,
   initialTab = "providers",
+  initialProviderType = null,
   onOpenBotsView = null,
   workspaces = undefined,
   onEditInPanel = null,
@@ -154,6 +157,7 @@ export const DashboardConfigModal = ({
       onSaveAll={onSaveAll}
       onSkip={onSkip}
       initialTab={initialTab}
+      initialProviderType={initialProviderType}
       onOpenBotsView={onOpenBotsView}
       workspaces={workspaces}
       onEditInPanel={onEditInPanel}
@@ -176,6 +180,7 @@ function DashboardSettingsWindow({
   onSaveAll,
   onSkip,
   initialTab,
+  initialProviderType,
   onOpenBotsView,
   workspaces,
   onEditInPanel,
@@ -550,6 +555,7 @@ function DashboardSettingsWindow({
   const body = {
     providers: (
       <ProvidersPage
+        initialType={initialProviderType}
         grouped={grouped}
         providersByType={providersByType}
         onBulk={stageBulk}

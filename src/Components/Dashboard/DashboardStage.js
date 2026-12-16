@@ -1086,8 +1086,10 @@ const DashboardStageInner = ({
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   // The page Dashboard settings opens on (the command bar's Listeners).
   const [configModalTab, setConfigModalTab] = useState("providers");
+  const [configProviderType, setConfigProviderType] = useState(null);
   useEffect(() => {
     if (!isConfigModalOpen) setConfigModalTab("providers");
+    if (!isConfigModalOpen) setConfigProviderType(null);
   }, [isConfigModalOpen]);
   const configModalAutoOpenedFor = useRef(new Set());
 
@@ -1791,10 +1793,13 @@ const DashboardStageInner = ({
   }
 
   // "Dashboard Config": open the dashboard; once it's showing (the effect
-  // below), enter edit mode the usual way and open Config.
+  // below), enter edit mode the usual way and open Config — at opts.tab and
+  // opts.providerType (Settings › Providers' Used by, DASH-342).
   const [pendingConfigFor, setPendingConfigFor] = useState(null);
-  function handleOpenDashboardConfig(ws) {
+  const pendingConfigOpts = useRef(null);
+  function handleOpenDashboardConfig(ws, opts = null) {
     if (!ws) return;
+    pendingConfigOpts.current = opts && typeof opts === "object" ? opts : null;
     setPendingConfigFor(ws.id);
     handleOpenTabGuarded(ws);
   }
@@ -2945,6 +2950,9 @@ const DashboardStageInner = ({
     if (pendingConfigFor == null || !workspaceSelected) return;
     if (String(workspaceSelected.id) !== String(pendingConfigFor)) return;
     setPendingConfigFor(null);
+    const opts = pendingConfigOpts.current || {};
+    if (opts.tab) setConfigModalTab(opts.tab);
+    setConfigProviderType(opts.providerType || null);
     if (previewMode) handleToggleEditMode();
     setIsConfigModalOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4077,6 +4085,7 @@ const DashboardStageInner = ({
                 }
               }}
               initialTab={configModalTab}
+              initialProviderType={configProviderType}
             />
 
             {/* Phase 3A first-run onboarding. Gated on

@@ -4,6 +4,7 @@ import {
   Button,
   Button2,
   Button3,
+  InputText,
   Switch,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
@@ -278,109 +279,95 @@ export const ToolsSection = ({
   </DetailSection>
 );
 
-const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
-
-/** Used by: each dashboard and bot with Open, and Choose where to use…. */
-export const UsedBySection = ({
-  usage,
-  workspaces = [],
-  onOpenWorkspace,
-  onOpenBotInBotsView,
-  onChooseWhereToUse = null,
-  defaultForType = null,
-}) => {
+/**
+ * Used by (screen map 39): each dashboard it's the account of, and each
+ * bot that picked it, with Open (a dashboard's opens its settings at this
+ * service; a bot's, its window). Below, the switch that makes it its
+ * service's default account (40). `rows` from providerUsedByRows; null
+ * while it isn't known.
+ */
+export const UsedBySection = ({ rows = null, defaultAccount = null }) => {
   const { muted, hairline } = useConfigTokens();
-  const wsById = (id) =>
-    (workspaces || []).find((w) => String(w.id) === String(id)) || null;
-  const row = (key, kind, name, meta, open) => (
-    <div
-      key={key}
-      className={`flex flex-row items-center gap-3 py-2 border-b text-sm ${hairline}`}
-    >
-      <span className={`w-20 flex-shrink-0 text-xs ${muted}`}>{kind}</span>
-      <span className="flex-1 min-w-0 flex flex-row items-baseline gap-2">
-        <span className="truncate">{name}</span>
-        {meta ? <span className={`text-xs ${muted}`}>{meta}</span> : null}
-      </span>
-      {open}
-    </div>
-  );
   return (
-    <DetailSection
-      title="Used by"
-      testId="provider-used-by"
-      action={
-        onChooseWhereToUse ? (
-          <Button2
-            title="Choose where to use…"
-            size="sm"
-            onClick={onChooseWhereToUse}
-          />
-        ) : null
-      }
-    >
-      {!usage ? (
+    <DetailSection title="Used by" testId="provider-used-by">
+      {!rows ? (
         <span className={`text-sm ${muted}`}>Checking…</span>
-      ) : usage.count ? (
+      ) : rows.length ? (
         <div className="flex flex-col">
-          {usage.dashboards.map((d) => {
-            const ws = wsById(d.workspaceId);
-            return row(
-              `d-${d.workspaceId}`,
-              "Dashboard",
-              d.workspaceName,
-              plural(d.widgets, "widget"),
-              ws && onOpenWorkspace ? (
-                <Button3
-                  title="Open"
-                  size="sm"
-                  ariaLabel={`Open ${d.workspaceName}`}
-                  onClick={() => onOpenWorkspace(ws)}
-                />
-              ) : null,
-            );
-          })}
-          {usage.bots.map((b) => {
-            const ws = b.workspaceId ? wsById(b.workspaceId) : null;
-            return row(
-              `b-${b.id}`,
-              "Bot",
-              b.name,
-              ws ? ws.name : "Unassigned",
-              ws && onOpenBotInBotsView ? (
-                <Button3
-                  title="Open"
-                  size="sm"
-                  ariaLabel={`Open ${b.name}`}
-                  onClick={() => onOpenBotInBotsView(ws, b.id)}
-                />
-              ) : null,
-            );
-          })}
+          {rows.map((r) => (
+            <div
+              key={r.key}
+              data-testid="provider-used-by-row"
+              className={`flex flex-row items-center gap-3 py-2 border-b text-sm ${hairline}`}
+            >
+              <span className={`w-20 flex-shrink-0 text-xs ${muted}`}>
+                {r.kind}
+              </span>
+              <span className="flex-1 min-w-0 flex flex-row items-baseline gap-2">
+                <span className="truncate">{r.name}</span>
+                {r.meta ? (
+                  <span className={`text-xs ${muted}`}>{r.meta}</span>
+                ) : null}
+              </span>
+              <Button3
+                title="Open"
+                size="sm"
+                ariaLabel={`Open ${r.name}`}
+                tooltip={r.openTip || undefined}
+                disabled={!r.onOpen}
+                onClick={r.onOpen || undefined}
+              />
+            </div>
+          ))}
         </div>
       ) : (
         <span className={`text-sm ${muted}`}>
           No dashboards or bots use it yet.
         </span>
       )}
-      {defaultForType ? (
+      {defaultAccount ? (
         <Switch
-          label={`Use for every ${defaultForType.type} widget that hasn't picked a provider`}
-          checked={defaultForType.checked}
-          onChange={defaultForType.onChange}
+          label={defaultAccount.label}
+          checked={!!defaultAccount.checked}
+          onChange={defaultAccount.onChange}
         />
       ) : null}
     </DetailSection>
   );
 };
 
-/** How it connects: read-only technical rows. */
-export const HowItConnectsSection = ({ rows = [] }) => {
+/**
+ * How it connects: its technical rows. Edit… (screen map 41) turns the
+ * editable ones into fields in place, Done ends it; the page's Save
+ * applies them. `values` holds the edited text by row `field`.
+ */
+export const HowItConnectsSection = ({
+  rows = [],
+  editing = false,
+  values = {},
+  onEditChange = null,
+  onToggleEdit = null,
+}) => {
   const { muted } = useConfigTokens();
   if (!rows.length) return null;
   return (
-    <DetailSection title="How it connects" testId="provider-connection">
-      <dl className="grid grid-cols-4 gap-x-3 gap-y-1.5 text-sm">
+    <DetailSection
+      title="How it connects"
+      testId="provider-connection"
+      action={
+        onToggleEdit ? (
+          <Button2
+            title={editing ? "Done" : "Edit…"}
+            ariaLabel={
+              editing ? "Done editing how it connects" : "Edit how it connects"
+            }
+            size="sm"
+            onClick={onToggleEdit}
+          />
+        ) : null
+      }
+    >
+      <dl className="grid grid-cols-4 gap-x-3 gap-y-1.5 text-sm items-center">
         {rows.map((r) => (
           <React.Fragment key={r.label}>
             <dt className={muted}>{r.label}</dt>
@@ -389,7 +376,19 @@ export const HowItConnectsSection = ({ rows = [] }) => {
                 r.mono ? "font-mono text-xs" : ""
               }`}
             >
-              {r.value}
+              {editing && r.field ? (
+                <InputText
+                  ariaLabel={r.label}
+                  value={
+                    values[r.field] !== undefined ? values[r.field] : r.value
+                  }
+                  onChange={(v) => onEditChange && onEditChange(r.field, v)}
+                />
+              ) : r.field && values[r.field] !== undefined ? (
+                values[r.field]
+              ) : (
+                r.value
+              )}
             </dd>
           </React.Fragment>
         ))}

@@ -143,12 +143,15 @@ describe("DashboardStage — Dashboards page actions (NAV-005 AC3)", () => {
 
   it("Dashboard Config opens the dashboard, enters edit mode, then opens Config", () => {
     expect(src).toMatch(
-      /function handleOpenDashboardConfig\(ws\) \{[\s\S]{0,200}setPendingConfigFor\(ws\.id\);[\s\S]{0,80}handleOpenTabGuarded\(ws\);/,
+      /function handleOpenDashboardConfig\(ws, opts = null\) \{[\s\S]{0,300}setPendingConfigFor\(ws\.id\);[\s\S]{0,80}handleOpenTabGuarded\(ws\);/,
     );
-    // Once that dashboard is showing: edit mode (with the usual snapshot,
-    // so Cancel works) and the modal.
+    // Once that dashboard is showing: its page and service (DASH-342),
+    // edit mode (with the usual snapshot, so Cancel works) and the modal.
     expect(src).toMatch(
-      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,200}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
+      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,300}if \(opts\.tab\) setConfigModalTab\(opts\.tab\);[\s\S]{0,120}setConfigProviderType\(opts\.providerType \|\| null\);[\s\S]{0,80}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
+    );
+    expect(src).toMatch(
+      /<DashboardConfigModal[\s\S]*?initialProviderType=\{configProviderType\}/,
     );
   });
 

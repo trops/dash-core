@@ -52,10 +52,7 @@ function setup(props = {}, apiOpts = {}) {
     onSave: jest.fn().mockResolvedValue(true),
     onDelete: jest.fn(),
     onEditConnection: jest.fn(),
-    onToggleDefaultForType: jest.fn(),
-    onChooseWhereToUse: jest.fn(),
-    onOpenWorkspace: jest.fn(),
-    onOpenBotInBotsView: jest.fn(),
+    onOpenDashboard: jest.fn(),
     onApproveRun: jest.fn().mockResolvedValue(null),
     onDirtyChange: jest.fn(),
   };
@@ -99,9 +96,7 @@ describe("ProviderDetail — Test connection", () => {
   it("a provider that isn't running is started for the test, then stopped", async () => {
     const { dashApi } = setup();
     clickTest();
-    expect(
-      await screen.findByText("Connected! Found 2 tools."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Connected. 2 tools.")).toBeInTheDocument();
     expect(dashApi.mcpStartServer).toHaveBeenCalledWith(
       "Filesystem",
       provider.mcpConfig,
@@ -127,9 +122,7 @@ describe("ProviderDetail — Test connection", () => {
   it("falls back to start + stop when the status can't be read", async () => {
     const { dashApi } = setup({}, { statusFails: true });
     clickTest();
-    expect(
-      await screen.findByText("Connected! Found 2 tools."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Connected. 2 tools.")).toBeInTheDocument();
     expect(dashApi.mcpStopServer).toHaveBeenCalled();
   });
 });
@@ -316,11 +309,18 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
 });
 
 describe("ProviderDetail — every action is still reachable (DASH-298)", () => {
-  it("no ···: Edit connection and Delete provider are icon buttons", () => {
+  it("no ···: Delete provider is an icon button; Edit connection went to How it connects (41)", () => {
     const { onEditConnection, onDelete } = setup();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Edit connection" }));
-    expect(onEditConnection).toHaveBeenCalledWith("Filesystem");
+    expect(
+      screen.queryByRole("button", { name: "Edit connection" }),
+    ).toBeNull();
+    expect(onEditConnection).not.toHaveBeenCalled();
+    expect(
+      within(section("provider-connection")).getByRole("button", {
+        name: "Edit how it connects",
+      }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete provider" }));
     expect(onDelete).toHaveBeenCalledWith("Filesystem");
   });
@@ -331,31 +331,110 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
     expect(dashApi.mcpRunAuth).toHaveBeenCalled();
   });
 
-  it("Used by: each dashboard and bot with Open, nothing else", () => {
+  it("Used by (39): the dashboard it's the account of, a bot that picked it, and Open", () => {
     const ws = { id: 1, name: "Kitchen Sink" };
-    const h = setup({
-      workspaces: [ws],
-      usage: {
-        dashboards: [
-          { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 2 },
-        ],
-        bots: [{ id: "b1", name: "Digest", workspaceId: 1 }],
-        count: 2,
-      },
-    });
-    const used = section("provider-used-by");
-    expect(used).toHaveTextContent("2 widgets");
-    fireEvent.click(
-      within(used).getByRole("button", { name: "Open Kitchen Sink" }),
+    const other = { id: 2, name: "Probe" };
+    const opened = jest.fn();
+    window.addEventListener("dash:open-bot", opened);
+    try {
+      const h = setup({
+        service: "Filesystem",
+        workspaces: [ws, other],
+        usage: {
+          dashboards: [
+            {
+              workspaceId: 1,
+              workspaceName: "Kitchen Sink",
+              widgets: 2,
+              ofType: 2,
+            },
+          ],
+          bots: [
+            { id: "b1", name: "Digest", workspaceId: 1 },
+            { id: "b2", name: "Reviewer", workspaceId: 2 },
+          ],
+          count: 3,
+        },
+      });
+      const used = section("provider-used-by");
+      expect(used).toHaveTextContent(
+        "Its Filesystem account · 2 widgets, 1 bot",
+      );
+      expect(used).toHaveTextContent("Picked on Probe");
+      fireEvent.click(
+        within(used).getByRole("button", { name: "Open Kitchen Sink" }),
+      );
+      expect(h.onOpenDashboard).toHaveBeenCalledWith(ws, "filesystem");
+      fireEvent.click(
+        within(used).getByRole("button", { name: "Open Reviewer" }),
+      );
+      expect(opened.mock.calls[0][0].detail).toEqual({
+        botId: "b2",
+        tab: "settings",
+      });
+      // NAV-015 is gone (John, 2026-12-11).
+      expect(
+        within(used).queryByRole("button", { name: "Choose where to use…" }),
+      ).toBeNull();
+    } finally {
+      window.removeEventListener("dash:open-bot", opened);
+    }
+  });
+
+  it("the default switch (40) is edited in place and saved with Save", async () => {
+    const { onSave } = setup({ service: "Filesystem" });
+    const toggle = within(section("provider-used-by")).getByLabelText(
+      "Use for every dashboard that hasn't picked a Filesystem account",
     );
-    expect(h.onOpenWorkspace).toHaveBeenCalledWith(ws);
-    fireEvent.click(within(used).getByRole("button", { name: "Open Digest" }));
-    expect(h.onOpenBotInBotsView).toHaveBeenCalledWith(ws, "b1");
-    // John's cut (DASH-298): no Choose where to use… or default switch here.
-    expect(
-      within(used).queryByRole("button", { name: "Choose where to use…" }),
-    ).toBeNull();
-    expect(within(used).queryByRole("switch")).toBeNull();
+    fireEvent.click(toggle);
+    expect(changes()).toHaveTextContent(/unsaved/i);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ isDefault: true }),
+    );
+  });
+
+  it("Edit… on How it connects (41): its rows become fields, Done ends it, Discard drops the edit", async () => {
+    const { onSave } = setup();
+    const conn = section("provider-connection");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "Edit how it connects" }),
+    );
+    fireEvent.change(within(conn).getByLabelText("Runs"), {
+      target: { value: "npx y" },
+    });
+    // Transport is a field too (stdio / Streamable HTTP).
+    expect(within(conn).getByLabelText("Transport")).toHaveValue("stdio");
+    fireEvent.click(
+      within(conn).getByRole("button", {
+        name: "Done editing how it connects",
+      }),
+    );
+    expect(conn).toHaveTextContent("npx y");
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(conn).toHaveTextContent("npx x");
+    fireEvent.click(
+      within(conn).getByRole("button", { name: "Edit how it connects" }),
+    );
+    fireEvent.change(within(conn).getByLabelText("Runs"), {
+      target: { value: "npx z" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connection: {
+          transport: "stdio",
+          runs: "npx z",
+          envVars: "ROOT",
+          endpoint: "",
+          headers: "",
+        },
+      }),
+    );
   });
 
   it("How it connects: what it runs, its transport and env vars", () => {
@@ -495,7 +574,7 @@ describe("ProviderDetail — review fixes (DASH-298)", () => {
       target: { value: "typed-new" },
     });
     clickTest();
-    await screen.findByText("Connected! Found 2 tools.");
+    await screen.findByText("Connected. 2 tools.");
     expect(dashApi.mcpStartServer.mock.calls[0][2]).toEqual({
       apiToken: "typed-new",
     });
@@ -539,5 +618,16 @@ describe("ProviderDetail — review fixes (DASH-298)", () => {
     expect(
       within(finish).getAllByRole("button", { name: /Reconnect/ }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("ProviderDetail — its initials, as the board draws them (DASH-342)", () => {
+  it("first letters of its words, two at most, without its LLM", () => {
+    const { providerInitials } = require("./ProviderDetail");
+    expect(providerInitials("trops")).toBe("T");
+    expect(providerInitials("trops-reviewer")).toBe("TR");
+    expect(providerInitials("Gmail (Claude)")).toBe("G");
+    expect(providerInitials("Atlassian (Claude)")).toBe("A");
+    expect(providerInitials("")).toBe("?");
   });
 });
