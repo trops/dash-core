@@ -10,8 +10,12 @@ import {
   screen,
   fireEvent,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { WorkflowView } from "./WorkflowView";
+
+// A block on the line is a bordered box; the row inside it is the button.
+const pick = (el) => fireEvent.click(within(el).getAllByRole("button")[0]);
 
 jest.mock("../BotPageModal", () => ({
   BotPageModal: ({ request, pageProps }) =>
@@ -149,7 +153,7 @@ it("draws the line: trigger, steps in order, end", async () => {
 it("a bot row shows its Step panel; Edit bot opens its window; a check or stop row its checks on that step", () => {
   draw();
   const rows = screen.getAllByTestId("workflow-step");
-  fireEvent.click(rows[2]);
+  pick(rows[2]);
   expect(screen.queryByTestId("bot-window")).toBeNull();
   expect(screen.getByText("Step 3")).toBeInTheDocument();
   expect(screen.getByTestId("workflow-bot-summary")).toHaveTextContent(
@@ -157,7 +161,7 @@ it("a bot row shows its Step panel; Edit bot opens its window; a check or stop r
   );
   fireEvent.click(screen.getByText("Edit bot"));
   expect(screen.getByTestId("bot-window")).toHaveTextContent("coder:settings");
-  fireEvent.click(rows[3]);
+  pick(rows[3]);
   expect(screen.getByTestId("checks-window")).toHaveTextContent("coder:0:null");
 });
 
@@ -186,9 +190,11 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
   expect(screen.queryByRole("menuitem", { name: "Check the work" })).toBeNull();
   fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
   expect(screen.getAllByText("New step").length).toBe(2);
-  fireEvent.change(screen.getByLabelText("Which bot"), {
-    target: { value: "reviewer" },
-  });
+  // The new step's panel (mark 31): this team's bots, each with Use here.
+  expect(
+    screen.getByRole("button", { name: "Find a bot: yours or the registry" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Use Reviewer here" }));
   await waitFor(() =>
     expect(saves.some((x) => x.id === "reviewer")).toBe(true),
   );
@@ -201,7 +207,7 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
 
 it("Remove step in the Step panel takes it out; Undo puts it back", async () => {
   draw();
-  fireEvent.click(screen.getAllByTestId("workflow-step")[2]);
+  pick(screen.getAllByTestId("workflow-step")[2]);
   fireEvent.click(screen.getByText("Remove step"));
   expect(
     await screen.findByText(/Removed step 3: Coder\./),
@@ -218,6 +224,7 @@ it("Remove step in the Step panel takes it out; Undo puts it back", async () => 
 // DASH-321 (#12): a lead-only team's workflow starts empty; the first bot
 // added is kept as the dashboard's first bot, and shows.
 it("an empty workflow: the first bot added is kept on the dashboard", async () => {
+  mockAddBot.mockClear();
   const lead = bot("lead", { role: "lead", name: "Probe Lead" });
   const onSaveWorkflow = jest.fn(async () => {});
   const lone = { ...team, bots: [lead], members: [lead] };
@@ -231,27 +238,36 @@ it("an empty workflow: the first bot added is kept on the dashboard", async () =
   expect(screen.queryAllByTestId("workflow-step")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Add the first step" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
-  fireEvent.change(screen.getByLabelText("Which bot"), {
-    target: { value: "lead" },
-  });
+  // The lead isn't a step (fix #33): the team has no other bot yet.
+  expect(
+    screen.getByText("No bots on this team yet besides its lead."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Use Probe Lead here" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "+ Make a new bot" }));
+  const { onMade } = mockAddBot.mock.calls[0][0];
+  const solo = bot("solo", { name: "Solo" });
+  await onMade(solo);
   await waitFor(() =>
-    expect(onSaveWorkflow).toHaveBeenCalledWith({ first: "lead" }),
+    expect(onSaveWorkflow).toHaveBeenCalledWith({ first: "solo" }),
   );
+  const both = { ...team, bots: [lead, solo], members: [lead, solo] };
   rerender(
     <WorkflowView
       workspace={{
         id: 2,
         name: "Probe",
         layout: [],
-        workflow: { first: "lead" },
+        workflow: { first: "solo" },
       }}
-      team={lone}
+      team={both}
       onSaveWorkflow={onSaveWorkflow}
     />,
   );
   const rows = screen.getAllByTestId("workflow-step");
   expect(rows).toHaveLength(1);
-  expect(rows[0]).toHaveTextContent("Probe Lead");
+  expect(rows[0]).toHaveTextContent("Solo");
 });
 
 // DASH-321 (#21): "make a new one" → Add bot → Create bot: the bot it makes
@@ -263,7 +279,7 @@ it("make a new one: the bot Add bot makes becomes that step", async () => {
     screen.getByRole("button", { name: "Add a step at the end" }),
   );
   fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
-  fireEvent.click(screen.getByRole("button", { name: "make a new one" }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Make a new bot" }));
   expect(mockAddBot).toHaveBeenCalledTimes(1);
   const { onMade, step } = mockAddBot.mock.calls[0][0];
   // Its number, for the Workflow's "<bot> is step N." (release 8).
@@ -286,7 +302,7 @@ it("By hand, or by asking the lead: flips and saves", async () => {
   const { rerender } = render(
     <WorkflowView workspace={ws} team={team} onSaveWorkflow={onSaveWorkflow} />,
   );
-  fireEvent.click(screen.getByTestId("workflow-start"));
+  // It opens with the start picked (the boards): What starts a job.
   const sw = () =>
     screen.getByRole("switch", { name: /^By hand, or by asking the lead/ });
   expect(sw()).toBeChecked();
@@ -327,6 +343,8 @@ describe("the Workflow screen (DASH-336)", () => {
   it("with nothing picked: How it runs, the handoff switch and Budget…", async () => {
     window.mainApi.bots.setUsesHandoffs = jest.fn(async () => ({}));
     draw();
+    // It opens on What starts a job; clicking the start again picks nothing.
+    pick(screen.getByTestId("workflow-start"));
     expect(screen.getByText("The whole workflow")).toBeInTheDocument();
     expect(await screen.findByText("How it runs")).toBeInTheDocument();
     // Queue jobs is only in What starts a job.
@@ -339,13 +357,13 @@ describe("the Workflow screen (DASH-336)", () => {
     );
     fireEvent.click(screen.getByText("Budget…"));
     expect(screen.getByTestId("budget-dialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("workflow-start"));
+    pick(screen.getByTestId("workflow-start"));
     expect(screen.getByRole("switch", { name: "Queue jobs" })).toBeTruthy();
   });
 
   it("the Step panel moves its bot", async () => {
     draw();
-    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    pick(screen.getAllByTestId("workflow-step")[0]);
     expect(screen.getByLabelText("Move up")).toBeDisabled();
     fireEvent.click(screen.getByLabelText("Move down"));
     await waitFor(() =>
@@ -405,7 +423,7 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
   window.addEventListener("dash:wire-bot-to-widget", on);
   const ws = { id: 1, name: "Code Factory", layout: [widget] };
   const { rerender } = render(<WorkflowView workspace={ws} team={team} />);
-  fireEvent.click(screen.getByTestId("workflow-end"));
+  pick(screen.getByTestId("workflow-end"));
   fireEvent.change(screen.getByLabelText("Show the result in"), {
     target: { value: "w1|showTicket" },
   });
@@ -461,6 +479,7 @@ describe("the Workflow's How it runs, Setup and Resume (DASH-337)", () => {
     }));
     window.mainApi.bots.setTeamValues = jest.fn(async () => ({}));
     draw();
+    pick(screen.getByTestId("workflow-start"));
     const start = await screen.findByRole("switch", {
       name: "Starting the work",
     });
@@ -484,6 +503,7 @@ describe("the Workflow's How it runs, Setup and Resume (DASH-337)", () => {
 
   it("a team whose package doesn't offer them shows them off, saying so", async () => {
     draw();
+    pick(screen.getByTestId("workflow-start"));
     expect(
       await screen.findByText("This team's package doesn't offer these stops."),
     ).toBeInTheDocument();
@@ -495,17 +515,17 @@ describe("the Workflow's How it runs, Setup and Resume (DASH-337)", () => {
 
   it("clicking the picked block again picks nothing: How it runs", () => {
     draw();
-    expect(screen.getByText("How it runs")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("workflow-start"));
+    // It opens with the start picked (the boards): What starts a job.
     expect(screen.queryByText("How it runs")).toBeNull();
-    fireEvent.click(screen.getByTestId("workflow-start"));
+    expect(screen.getByText("What starts a job")).toBeInTheDocument();
+    pick(screen.getByTestId("workflow-start"));
     expect(screen.getByText("How it runs")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    pick(screen.getAllByTestId("workflow-step")[0]);
     expect(screen.queryByText("How it runs")).toBeNull();
-    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    pick(screen.getAllByTestId("workflow-step")[0]);
     expect(screen.getByText("How it runs")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("workflow-end"));
-    fireEvent.click(screen.getByTestId("workflow-end"));
+    pick(screen.getByTestId("workflow-end"));
+    pick(screen.getByTestId("workflow-end"));
     expect(screen.getByText("How it runs")).toBeInTheDocument();
   });
 

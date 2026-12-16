@@ -12,7 +12,6 @@ import {
   Caption,
   FontAwesomeIcon,
   Panel2,
-  SelectInput,
   Toast,
   useDashTokens,
 } from "@trops/dash-react";
@@ -21,6 +20,7 @@ import { BotChecksModal } from "../BotChecksModal";
 import { useTeamSetup } from "../useTeamSetup";
 import { SetupPanel } from "./SetupPanel";
 import { useDryRun } from "./DryRunModal";
+import { useNewBotStep } from "./NewBotStep";
 import { useSetupCheck } from "./useSetupCheck";
 import {
   bannerText,
@@ -38,7 +38,6 @@ import {
   lineSteps,
   lineWith,
   moveBot,
-  outsideBots,
   ownerAt,
   removeBot,
   restoreOf,
@@ -184,7 +183,8 @@ export const WorkflowView = ({
 
   // ---- selection, windows, notes ----------------------------------------
   // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step)
-  const [sel, setSel] = useState(null);
+  // The boards open the Workflow with its start picked (What starts a job).
+  const [sel, setSel] = useState("start");
   const [pending, setPending] = useState(null); // { at } a bot step being added
   const [removed, setRemoved] = useState(null); // { text, undo: saves }
   const [note, setNote] = useState(null); // { text, details? }
@@ -279,21 +279,6 @@ export const WorkflowView = ({
     setPending(null);
     setSel(`bot:${bot.id}`);
     await saveLine(saves, lineWith(line, steps, at, bot));
-  };
-  const pickBot = async (botId) => {
-    const bot = bots.find((b) => b.id === botId);
-    if (!bot || !pending) return;
-    await placeBot(bot, pending.at);
-  };
-  // "make a new one": Add bot, and the bot it makes is this step. The
-  // latest screen places it (the team may have changed meanwhile).
-  const placeRef = useRef(null);
-  placeRef.current = placeBot;
-  const makeBot = () => {
-    if (!pending) return;
-    const at = pending.at;
-    const step = Math.min(at, steps.length) + 1;
-    actions.addBot({ onMade: (bot) => placeRef.current(bot, at), step });
   };
   const removeStep = async (botId) => {
     const n = stepNumber(botId);
@@ -398,8 +383,6 @@ export const WorkflowView = ({
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
     ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
-  // Team bots off the line: offered for a new bot step (TEAM-018 AC9).
-  const outside = outsideBots(bots, line);
   const pendingRow = (n) => (
     <>
       <Gap plus={false} />
@@ -458,42 +441,22 @@ export const WorkflowView = ({
     />
   );
 
-  const pendingN = pending ? Math.min(pending.at, steps.length) + 1 : 0;
-  const whichBot = (
-    <>
-      <DetailHead kicker={`Step ${pendingN}`} title="New step" />
-      <Field label="Which bot">
-        <SelectInput
-          size="sm"
-          ariaLabel="Which bot"
-          value=""
-          placeholder="Pick a bot"
-          onChange={pickBot}
-          options={outside.map((b) => ({ value: b.id, label: b.name }))}
-        />
-        <div className="flex flex-wrap items-center gap-1">
-          <Caption>Any of your bots, or</Caption>
-          <Button3 title="make a new one" size="sm" onClick={makeBot} />
-          <Caption>for this step.</Caption>
-        </div>
-      </Field>
-      <div
-        className="flex items-center gap-1.5 pt-2.5"
-        style={{ borderTop: "1px solid var(--hairline)" }}
-      >
-        <div className="flex-1" />
-        <Button3
-          title="Remove step"
-          size="sm"
-          danger="text"
-          onClick={() => {
-            setPending(null);
-            setSel(null);
-          }}
-        />
-      </div>
-    </>
-  );
+  // + › A bot does work (marks 31, 66): NewBotStep.js.
+  const newStep = useNewBotStep({
+    workspace,
+    workspaces,
+    bots,
+    line,
+    steps,
+    pending,
+    setPending,
+    onRemove: () => {
+      setPending(null);
+      setSel(null);
+    },
+    placeBot,
+    addBot: actions.addBot,
+  });
 
   // ---- How it runs (call 1 B) and a bot step's panel (WorkflowParts) ----
   const howItRuns = (
@@ -725,7 +688,7 @@ export const WorkflowView = ({
                 {sel === "end"
                   ? whenItEnds
                   : sel === "new" && pending
-                    ? whichBot
+                    ? newStep.panel
                     : sel === "start"
                       ? startsWhen
                       : botStep || howItRuns}
@@ -781,6 +744,7 @@ export const WorkflowView = ({
         />
       ) : null}
       {dryRun.modal}
+      {newStep.finder}
       {briefOpen ? (
         <DashboardBrief
           workspace={workspace}

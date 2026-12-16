@@ -86,7 +86,8 @@ describe("NewBotModal — Add bot", () => {
       "true",
     );
     expect(footerButton("Create bot")).toBeDisabled();
-    expect(footer()).toHaveTextContent("Give it a name and a job");
+    // The New bot board's footer has no note (DASH-337).
+    expect(footer()).not.toHaveTextContent("Give it a name and a job");
     type(nameBox(), "Digest");
     type(soulBox(), "Sum up the week.");
     expect(menuItem("Name and SOUL.md")).not.toHaveAttribute("data-attention");
@@ -122,7 +123,7 @@ describe("NewBotModal — Add bot", () => {
       within(screen.getByTestId("bot-templates"))
         .getAllByRole("button")
         .map((b) => b.querySelector("span").textContent),
-    ).toEqual(["Writes docs", "Reviews PRs", "Watches CI"]);
+    ).toEqual(["Reviews PRs", "Watches CI", "Writes docs"]);
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
     expect(nameBox()).toHaveValue("Reviewer");
     expect(soulBox().value).toMatch(/^# Reviewer/);
@@ -253,7 +254,9 @@ describe("NewBotModal — Add bot", () => {
     // The board's subtitle: "New bot"; its team shows in the checkbox.
     expect(screen.getByTestId("new-bot-status")).toHaveTextContent("New bot");
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
-    expect(screen.getByLabelText("Show its results on Support")).toBeChecked();
+    expect(
+      screen.getByLabelText("Show results on the dashboard"),
+    ).toBeChecked();
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(api.addBotWidget).toHaveBeenCalled());
     expect(api.save.mock.calls[0][0]).toMatchObject({
@@ -269,7 +272,7 @@ describe("NewBotModal — Add bot", () => {
   test("unticked, its results aren't added to the dashboard", async () => {
     const { api, onSaved } = setup({ workspaceId: 7 });
     fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
-    fireEvent.click(screen.getByLabelText("Show its results on Support"));
+    fireEvent.click(screen.getByLabelText("Show results on the dashboard"));
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(api.addBotWidget).not.toHaveBeenCalled();
@@ -328,7 +331,7 @@ describe("NewBotModal — Add bot", () => {
       name: "Create bot",
     }).parentElement;
     expect(
-      within(footer).getByLabelText("Show its results on Support"),
+      within(footer).getByLabelText("Show results on the dashboard"),
     ).toBeChecked();
     expect(
       within(footer).getByRole("button", { name: "Test" }),

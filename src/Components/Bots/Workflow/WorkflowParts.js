@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActionMenu,
+  ListRow,
   Button2,
   Button3,
   ButtonIcon3,
@@ -15,12 +16,12 @@ import {
 } from "@trops/dash-react";
 import { loopText } from "./workflowModel";
 import { usesHandoffsOf } from "../TeamJobSettings";
-
-// How it runs' words (the board, mark 57).
-const HANDOFF_ROW = "Bots pass work in a standard format";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
+
+// How it runs' words (the board, mark 57).
+const HANDOFF_ROW = "Bots pass work in a standard format";
 
 /**
  * The Workflow screen's small parts (DASH-307), composed from dash-react as
@@ -81,26 +82,25 @@ export function Block({
   bar = null,
   dashed = false,
   selected,
-  onClick,
   testId,
   children,
 }) {
+  // The board's block (DASH-337): a bordered box; the row inside it (a
+  // ListRow) is the button, with aria-current when it's picked.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={selected ? "true" : undefined}
+    <div
       data-testid={testId}
-      className="block w-full shrink-0 text-left overflow-hidden"
+      data-selected={selected ? "true" : undefined}
+      className="block w-full shrink-0 overflow-hidden"
       style={{
         border: `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`,
         borderLeft: bar ? `3px solid ${bar}` : undefined,
         borderRadius: 10,
-        boxShadow: selected ? "0 0 0 3px var(--accent-soft)" : undefined,
+        boxShadow: selected ? "0 0 0 4px var(--accent-soft)" : undefined,
       }}
     >
       {children}
-    </button>
+    </div>
   );
 }
 
@@ -143,37 +143,40 @@ export function Gap({ label, kinds = [], onAdd, plus = true }) {
 export function StepRow({ step, n, selected = false, onPick }) {
   const m = KINDS[step.k];
   return (
-    <Block
-      bar={m.bar}
-      selected={selected}
-      onClick={onPick}
-      testId="workflow-step"
-    >
-      <span className="flex items-center gap-3 px-3.5 py-2.5">
-        <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
-          <Tag
-            rounded="rounded-full"
-            padding="p-0"
-            className="w-full h-full justify-center"
-          >
-            {n}
-          </Tag>
-        </span>
-        <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
-        <span className="flex-1 min-w-0 truncate text-xs font-semibold">
-          {step.name}
-        </span>
-        {step.k === "check" ? (
-          <Caption
-            className="font-mono whitespace-nowrap"
-            style={
-              FAIL_INK[step.fail] ? { color: FAIL_INK[step.fail] } : undefined
-            }
-          >
-            {loopText(step)}
-          </Caption>
-        ) : null}
-      </span>
+    <Block bar={m.bar} selected={selected} testId="workflow-step">
+      <ListRow
+        className="rounded-none px-2 py-1"
+        onClick={onPick}
+        ariaLabel={`Step ${n}: ${step.name}`}
+        ariaCurrent={!!selected}
+        icon={
+          <span className="flex items-center gap-3">
+            <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
+              <Tag
+                rounded="rounded-full"
+                padding="p-0"
+                className="w-full h-full justify-center"
+              >
+                {n}
+              </Tag>
+            </span>
+            <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
+          </span>
+        }
+        title={<span className="text-xs font-semibold">{step.name}</span>}
+        control={
+          step.k === "check" ? (
+            <Caption
+              className="font-mono whitespace-nowrap pr-2"
+              style={
+                FAIL_INK[step.fail] ? { color: FAIL_INK[step.fail] } : undefined
+              }
+            >
+              {loopText(step)}
+            </Caption>
+          ) : null
+        }
+      />
     </Block>
   );
 }
@@ -181,11 +184,20 @@ export function StepRow({ step, n, selected = false, onPick }) {
 /** The trigger row and the end row: dashed, selectable. */
 export function EdgeRow({ icon, title, selected, onPick, testId }) {
   return (
-    <Block dashed selected={selected} onClick={onPick} testId={testId}>
-      <span className="flex items-center gap-3 px-3.5 py-2.5">
-        <KindIcon icon={icon} tile="var(--hairline-strong)" ink="var(--text)" />
-        <span className="flex-1 min-w-0 text-sm font-semibold">{title}</span>
-      </span>
+    <Block dashed selected={selected} testId={testId}>
+      <ListRow
+        className="rounded-none px-2 py-1"
+        onClick={onPick}
+        ariaCurrent={!!selected}
+        icon={
+          <KindIcon
+            icon={icon}
+            tile="var(--hairline-strong)"
+            ink="var(--text)"
+          />
+        }
+        title={title}
+      />
     </Block>
   );
 }

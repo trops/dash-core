@@ -1388,6 +1388,7 @@ function ListRow({
   selected = false,
   onClick = null,
   ariaLabel = null,
+  ariaCurrent = false,
   testId,
 }) {
   // dash-react ≥1.0.121: leading control, row control, expand arrow and
@@ -1403,7 +1404,7 @@ function ListRow({
           ? {
               type: "button",
               onClick,
-              "aria-current": selected ? "true" : undefined,
+              "aria-current": selected || ariaCurrent ? "true" : undefined,
               "aria-label": ariaLabel || undefined,
             }
           : null,
@@ -1432,7 +1433,7 @@ function ListRow({
         {
           type: "button",
           onClick,
-          "aria-current": selected ? "true" : undefined,
+          "aria-current": selected || ariaCurrent ? "true" : undefined,
           "aria-label": ariaLabel || undefined,
         },
         iconNode,
