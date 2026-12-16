@@ -187,7 +187,7 @@ export function StartsWhen({
           start one.
         </Caption>
       </div>
-      <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
+      <TriggerRow first label="Queue jobs" on={queue} onFlip={onQueue} />
       <ServiceCard label="Triggers">
         {/* Run now, Test and the lead start jobs (DASH-321): off, the
             engine refuses them and only the schedule and triggers do. */}
@@ -206,8 +206,9 @@ export function StartsWhen({
           onFlip={flipSchedule}
           disabled={!entry}
         >
-          <div className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* The board's spacing: 12 between the rows, 8 between the days. */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {DAY_LETTERS.map((d, i) => (
                 <ButtonIcon3
                   key={i}

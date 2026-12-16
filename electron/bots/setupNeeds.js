@@ -40,6 +40,7 @@ const {
   trackerEmpty,
   sourceLabel,
 } = require("../../src/utils/trackerSetting");
+const { deletesOrSends } = require("./riskyTools");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
@@ -155,6 +156,15 @@ function setupNeeds({
   trackersOf = () => [],
   sources = null,
 } = {}) {
+  // Does the bot work on the team's repos (pushes, a repo check, or reads
+  // a repo table)?
+  const worksOnRepos = (bot) => {
+    const names = settingNamesUsed(bot);
+    return (Array.isArray(repos) ? repos : []).some(
+      (r) =>
+        pushes(bot) || (repoChecksOf(bot) || []).length || names.has(r.table),
+    );
+  };
   const used = new Set(); // problems an item claimed
   const claim = (p) => {
     if (p) used.add(p);
@@ -229,7 +239,21 @@ function setupNeeds({
             ? "read, push"
             : "read"
           : null;
-      const can = moves ? "read, move" : repoVerbs;
+      // Else the provider's tools it may use without asking (its allowed
+      // tools among the provider's): read, and send when one deletes or
+      // sends (riskyTools, the permission gate's own test).
+      const mine = new Set(
+        Array.isArray(bot.allowedTools) ? bot.allowedTools : [],
+      );
+      const toolNames = (
+        src && Array.isArray(src.tools) ? src.tools : []
+      ).filter((t) => mine.has(t));
+      const toolVerbs = toolNames.length
+        ? toolNames.some((t) => deletesOrSends(t))
+          ? "read, send"
+          : "read"
+        : null;
+      const can = moves ? "read, move" : repoVerbs || toolVerbs;
       const why = moves
         ? `${name} reads and moves tickets.`
         : repoVerbs
@@ -246,7 +270,7 @@ function setupNeeds({
             : "Not connected"
           : p
             ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
-            : `${service ? `Connected as ${prov}` : "Connected"}${can ? ` · ${can}` : ""}`,
+            : `${service && prov !== service ? `Connected as ${prov}` : "Connected"}${can ? ` · ${can}` : ""}`,
         provider: prov,
         ...(connect ? { connect } : {}),
         ...(p || missing
@@ -353,7 +377,12 @@ function setupNeeds({
         text: gone
           ? `${workFolder.shown} isn't there`
           : p
-            ? emptyText(s, m)
+            ? emptyText(s, m) +
+              // An empty folder: who works in it (the Setup board), and on
+              // the code when it works on the team's repos.
+              (s.type === "folder" && emptyText(s, m) === "Empty"
+                ? `. ${name} works ${worksOnRepos(bot) ? "on the code " : ""}there.`
+                : "")
             : valueText(s, v, home) ||
               (s.type === TRACKER_TYPE && trackerEmpty(v) ? "" : "Filled in"),
         setting: s.name,

@@ -233,3 +233,58 @@ it("a provider row says what the bot does with it, from its tickets and repos", 
     ],
   );
 });
+
+// An empty Work folder says who works there (the Setup board, DASH-337),
+// and "on the code" only for a bot that works on the team's repos.
+it("an empty folder names the bot that works in it", () => {
+  const empty = {
+    declared: team.declared,
+    values: { ...team.values, workRoot: "" },
+  };
+  const out = setupNeeds({
+    bots: [
+      coder,
+      { id: "m", name: "Mail", instructions: "Save to {workRoot}." },
+    ],
+    team: empty,
+    problems: [
+      { kind: "setting", botId: "c", setting: "workRoot", message: "m" },
+      { kind: "setting", botId: "m", setting: "workRoot", message: "m" },
+    ],
+    repos: [{ slug: "you/app", table: "repo" }],
+    pushes: (b) => b.id === "c",
+  });
+  const wf = (id) =>
+    out.bots
+      .find((b) => b.botId === id)
+      .items.find((i) => i.key === "setting:workRoot");
+  assert.equal(wf("c").text, "Empty. Coder works on the code there.");
+  assert.equal(wf("m").text, "Empty. Mail works there.");
+});
+
+// A provider with no ticket source or repos: what its allowed tools do.
+it("a provider row says read from the bot's allowed tools, send when one sends", () => {
+  const out = setupNeeds({
+    bots: [
+      {
+        id: "t",
+        name: "Triage",
+        mcpServers: ["Slack", "Mail"],
+        allowedTools: ["slack_get_channel_history", "send_email", "read_email"],
+      },
+    ],
+    sources: [
+      {
+        name: "Slack",
+        type: "slack",
+        tools: ["slack_get_channel_history", "slack_post_message"],
+      },
+      { name: "Mail", type: "gmail", tools: ["read_email", "send_email"] },
+    ],
+  });
+  const items = out.bots[0].items.filter((i) => i.kind === "provider");
+  assert.deepEqual(
+    items.map((i) => i.text),
+    ["Connected · read", "Connected as Mail · read, send"],
+  );
+});
