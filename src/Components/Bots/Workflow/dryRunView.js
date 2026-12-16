@@ -127,8 +127,14 @@ export function dryRunRows({
       const blocked = needsSetup(g);
       const included = !blocked && !off.has(id);
       botIn.set(String(s.botId), included);
+      // Its ticket source is the "What should it work on?" pick, not a
+      // value (the Dry run board, mark 86).
       const items = ((g && g.items) || []).filter(
-        (it) => it && it.kind === "setting" && it.type !== "boolean",
+        (it) =>
+          it &&
+          it.kind === "setting" &&
+          it.type !== "boolean" &&
+          !String(it.key || "").startsWith("tracker-value:"),
       );
       const row = {
         id,

@@ -125,6 +125,9 @@ function botsApi() {
 const EMPTY = [];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// A step's key on the line (its bot, kind and place among its bot's).
+const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;
+
 export const WorkflowView = ({
   workspace,
   workspaces = EMPTY,
@@ -184,7 +187,14 @@ export const WorkflowView = ({
   // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step)
   // The boards open the Workflow with its start picked (What starts a job).
   const [sel, setSel] = useState("start");
-  const [pending, setPending] = useState(null); // { at } a bot step being added
+  const [pending, setPending] = useState(null); // { at, before } a bot step being added
+  // Where it is now: before the step it was put before, whatever was added
+  // above it since (else where it was put).
+  const pendingAt = !pending
+    ? null
+    : pending.before && steps.some((x) => stepKey(x) === pending.before)
+      ? steps.findIndex((x) => stepKey(x) === pending.before)
+      : Math.min(pending.at, steps.length);
   const [removed, setRemoved] = useState(null); // { text, undo: saves }
   const [note, setNote] = useState(null); // { text, details? }
   const [botWin, setBotWin] = useState(null); // { botId, tab, seq }
@@ -261,7 +271,8 @@ export const WorkflowView = ({
   const addAt = async (at, kind) => {
     setRemoved(null);
     if (kind === "bot") {
-      setPending({ at });
+      // Kept before the step it was put before (pendingAt).
+      setPending({ at, before: steps[at] ? stepKey(steps[at]) : null });
       setSel("new");
       return;
     }
@@ -384,9 +395,16 @@ export const WorkflowView = ({
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
     ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
+  // The + over the new step adds before it (the board, DASH-337); what it
+  // adds lands above, and the new step stays before the step it was put
+  // before.
   const pendingRow = (n) => (
     <>
-      <Gap plus={false} />
+      <Gap
+        label={`Add a step before step ${n}`}
+        kinds={kindsAt(pendingAt)}
+        onAdd={(k) => addAt(pendingAt, k)}
+      />
       <StepRow
         step={{ k: "bot", name: "New step" }}
         n={n}
@@ -449,7 +467,7 @@ export const WorkflowView = ({
     bots,
     line,
     steps,
-    pending,
+    pending: pending && { ...pending, at: pendingAt },
     setPending,
     onRemove: () => {
       setPending(null);
@@ -637,8 +655,8 @@ export const WorkflowView = ({
             </Toast>
           ) : null}
           {steps.map((s, i) => (
-            <React.Fragment key={`${s.botId}-${s.k}-${s.index ?? "b"}`}>
-              {pending && pending.at === i ? pendingRow(i + 1) : null}
+            <React.Fragment key={stepKey(s)}>
+              {pendingAt === i ? pendingRow(i + 1) : null}
               <Gap
                 label={`Add a step before step ${i + 1}`}
                 kinds={kindsAt(i)}
@@ -646,7 +664,7 @@ export const WorkflowView = ({
               />
               <StepRow
                 step={s}
-                n={i + 1 + (pending && pending.at <= i ? 1 : 0)}
+                n={i + 1 + (pendingAt !== null && pendingAt <= i ? 1 : 0)}
                 selected={s.k === "bot" && sel === `bot:${s.botId}`}
                 onPick={() =>
                   s.k === "bot"
@@ -656,7 +674,7 @@ export const WorkflowView = ({
               />
             </React.Fragment>
           ))}
-          {pending && pending.at >= steps.length
+          {pendingAt !== null && pendingAt >= steps.length
             ? pendingRow(steps.length + 1)
             : null}
           <Gap

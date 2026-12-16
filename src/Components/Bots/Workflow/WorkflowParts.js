@@ -283,7 +283,9 @@ export function ServiceCard({ name, label, children }) {
   return (
     <section
       aria-label={name || label}
-      className="w-full min-w-0 box-border"
+      // The text colour of the board's outline card (DASH-337), not the
+      // panel's: its rows read as the screen's text.
+      className={`w-full min-w-0 box-border ${t.text}`}
       style={{
         border: "1px solid var(--hairline-strong)",
         borderRadius: 10,

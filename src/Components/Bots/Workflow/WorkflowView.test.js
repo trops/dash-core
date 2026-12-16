@@ -165,6 +165,27 @@ it("a bot row shows its Step panel; Edit bot opens its window; a check or stop r
   expect(screen.getByTestId("checks-window")).toHaveTextContent("coder:0:null");
 });
 
+// The board (DASH-337): a new step has a + over it, and what that + adds
+// goes before the new step, which stays where it was put.
+it("a new step has a + over it; a stop added there goes before it", async () => {
+  draw();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Add a step at the end" }),
+  );
+  fireEvent.click(screen.getByRole("menuitem", { name: "A bot does work" }));
+  const n = screen.getAllByTestId("workflow-step").length;
+  const over = screen.getByRole("button", {
+    name: `Add a step before step ${n}`,
+  });
+  fireEvent.click(over);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Stop for my OK" }));
+  await waitFor(() => expect(saves).toHaveLength(1));
+  // The stop is Coder's last step, before the new one.
+  expect(saves[0].id).toBe("coder");
+  expect(saves[0].checks.steps.map((x) => x.name).pop()).toBe("You approve");
+  expect(screen.getAllByText("New step").length).toBeGreaterThan(0);
+});
+
 it("+ adds a stop, opens the checks editor for a check, and asks which bot", async () => {
   draw();
   const plusAt = (label) => {
