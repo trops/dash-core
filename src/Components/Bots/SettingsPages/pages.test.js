@@ -256,6 +256,16 @@ describe("the pages' helpers", () => {
     );
     expect(inAnyWorkflow(usedIn(b, [a, b], ws))).toBe(true);
     expect(inAnyWorkflow(usedIn(off, [a, b, off], ws))).toBe(false);
+    // Checks and stops count, as the Workflow numbers its rows: A, its
+    // check, its stop, then B is step 4.
+    const ac = {
+      ...a,
+      checks: { steps: [{ kind: "command", name: "Lint" }, { kind: "you" }] },
+    };
+    expect(usedIn(b, [ac, b], ws)[0]).toMatchObject({
+      step: 4,
+      place: "step 4 of Kitchen",
+    });
   });
 
   it("botTeamIds: today one team, its workspaceId (DASH-347 makes it a list)", () => {

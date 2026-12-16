@@ -20,7 +20,7 @@ describe("BotDetail — a list of pages", () => {
       <BotDetail bot={BOT} providers={{}} page={["soul", "model", "runs"]} />,
     );
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
-    expect(screen.getByText("SOUL.md")).toBeInTheDocument();
+    expect(screen.getAllByText("SOUL.md").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Model")).toBeInTheDocument();
     expect(screen.getByText("Schedule")).toBeInTheDocument();
     expect(screen.getByText("Results it reports")).toBeInTheDocument();

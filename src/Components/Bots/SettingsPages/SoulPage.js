@@ -243,9 +243,8 @@ export const SoulPage = ({ form }) => {
       data-testid="bot-instructions"
     />
   );
-  // Bot settings: the board's SOUL.md box comes first; its name (kept: the
-  // board has no spot for renaming) and the always-on rules under it.
-  const nameFirst = !!newBot || hasBuiltin || program;
+  // The screen map's Bot Window (DASH-338): Name, then SOUL.md, then the
+  // built-in rules button, for every bot.
   const nameField = (
     <Field
       label="Name"
@@ -269,7 +268,7 @@ export const SoulPage = ({ form }) => {
   );
   return (
     <>
-      {nameFirst ? nameField : null}
+      {nameField}
       {hasBuiltin ? (
         <>
           <BuiltinInstructions
@@ -293,7 +292,7 @@ export const SoulPage = ({ form }) => {
         </AlertBanner>
       ) : (
         <>
-          {newBot ? <Field label="SOUL.md">{soul}</Field> : soul}
+          <Field label="SOUL.md">{soul}</Field>
           {/* The board's note under it: general, or what it names. */}
           {newBot ? null : (
             <div data-testid="soul-note">
@@ -309,7 +308,6 @@ export const SoulPage = ({ form }) => {
           )}
           {/* Add bot: the templates right under what they fill in. */}
           {newBot ? <TemplatePicker form={form} /> : null}
-          {nameFirst ? null : nameField}
           {/* Add bot leaves the always-on rules to Bot settings, so its
               first step fits (DASH-288 review). */}
           {newBot ? null : (
