@@ -169,3 +169,31 @@ it("a provider row names its service and says which provider", () => {
     ],
   );
 });
+
+// One "Repo access" row while every repo can be reached (the Setup board,
+// mark 82); a row per repo that can't.
+it("repo access is one row when all repos answer, a row per one that fails", () => {
+  const repos = [
+    { slug: "trops/a", repo: "a", table: "repos" },
+    { slug: "trops/b", repo: "b", table: "repos" },
+  ];
+  const bot = {
+    id: "c",
+    name: "Coder",
+    instructions: "Work in {repos}.",
+  };
+  const ok = setupNeeds({ bots: [bot], repos });
+  const rows = (o) =>
+    o.bots[0].items
+      .filter((i) => i.kind === "repo")
+      .map((i) => [i.label, i.text]);
+  assert.deepEqual(rows(ok), [["Repo access", "Can read all 2 repos"]]);
+  const bad = setupNeeds({
+    bots: [bot],
+    repos,
+    problems: [{ kind: "repo-read", repo: "trops/b", code: 404, message: "x" }],
+  });
+  assert.deepEqual(rows(bad), [
+    ["Repo access: trops/b", "Can't read it (HTTP 404)"],
+  ]);
+});

@@ -312,6 +312,10 @@ function setupNeeds({
     // The repos it works on: read, and push when it pushes.
     const pusher = !!pushes(bot);
     const checks = repoChecksOf(bot) || [];
+    // The Setup board (mark 82): one "Repo access" row for them all while
+    // every repo can be reached; a row per repo that can't, with its fix.
+    const repoRows = [];
+    const checkRows = [];
     for (const r of Array.isArray(repos) ? repos : []) {
       const uses = pusher || checks.length || names.has(r.table);
       if (!uses) continue;
@@ -324,7 +328,7 @@ function setupNeeds({
       claim(read);
       claim(push);
       const bad = read || push;
-      items.push({
+      repoRows.push({
         key: `repo:${r.slug}`,
         kind: "repo",
         label: `Repo access: ${r.slug}`,
@@ -364,7 +368,7 @@ function setupNeeds({
           ),
         );
         const blocked = !p && !!read;
-        items.push({
+        checkRows.push({
           key: `repo-check:${r.slug}:${cn}`,
           kind: "repo-check",
           label: `"${step}" on ${r.slug}`,
@@ -389,6 +393,52 @@ function setupNeeds({
         });
       }
     }
+
+    const badRepos = repoRows.filter((x) => !x.ok);
+    if (badRepos.length) items.push(...badRepos);
+    else if (repoRows.length) {
+      const verb = pusher ? "read and push to" : "read";
+      items.push({
+        key: "repo-access",
+        kind: "repo",
+        label: "Repo access",
+        ok: true,
+        text:
+          repoRows.length === 1
+            ? `Can ${verb} ${repoRows[0].repo}`
+            : `Can ${verb} all ${repoRows.length} repos`,
+      });
+    }
+    items.push(...checkRows);
+
+    // The commands its checks run (the board's "Commands for Lint passes"),
+    // while none of them is off.
+    const mineOff = (off || []).some(
+      (o) => o && o.botId != null && String(o.botId) === String(bot.id),
+    );
+    const steps =
+      isObj(bot.checks) && Array.isArray(bot.checks.steps)
+        ? bot.checks.steps
+        : [];
+    if (!mineOff)
+      steps
+        .filter(
+          (st) =>
+            st &&
+            st.kind === "check" &&
+            isObj(st.check) &&
+            st.check.kind === "command" &&
+            typeof st.check.command === "string",
+        )
+        .forEach((st, i) =>
+          items.push({
+            key: `command:${st.id || i}`,
+            kind: "commands",
+            label: `Commands for ${st.name || "its check"}`,
+            ok: true,
+            text: `${short(st.check.command, 60)} · package commands on`,
+          }),
+        );
 
     // Commands that came with its package and are off.
     const mine = (off || []).filter(
