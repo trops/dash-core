@@ -565,8 +565,17 @@ async function preflight(
     home,
     deps.exists || ((p) => require("fs").existsSync(p)),
   );
+  // The user's providers ({ name, type }): a provider row names its
+  // service, "Jira", as the Setup board does.
+  let sources = null;
+  try {
+    sources = deps.providerSources ? deps.providerSources() : null;
+  } catch (_e) {
+    sources = null;
+  }
   // What each bot needs, each thing checked (DASH-337, setupNeeds.js).
   const needs = setupNeeds({
+    sources: Array.isArray(sources) ? sources : null,
     bots: list,
     team,
     home,

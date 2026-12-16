@@ -10,7 +10,6 @@ import {
   Button2,
   Button3,
   Caption,
-  FontAwesomeIcon,
   Panel2,
   Toast,
   useDashTokens,
@@ -590,13 +589,7 @@ export const WorkflowView = ({
                   : "A bot needs a setting filled in."}
               </span>
               <Button3 size="sm" onClick={() => setSetupOpen(true)}>
-                <span className="inline-flex items-center gap-1.5">
-                  <FontAwesomeIcon
-                    icon="triangle-exclamation"
-                    className="h-3 w-3"
-                  />
-                  Setup
-                </span>
+                Setup
               </Button3>
             </span>
           </AlertBanner>

@@ -5,7 +5,8 @@ import {
   ConfirmationModal,
   Field,
   InputText,
-  SelectableCard,
+  Card,
+  ListRow,
   TextArea,
   useDashTokens,
 } from "@trops/dash-react";
@@ -89,7 +90,7 @@ function TemplatePicker({ form }) {
     setTimeout(() => {
       const el =
         gridRef.current &&
-        gridRef.current.querySelector('[aria-pressed="true"]');
+        gridRef.current.querySelector('[aria-current="true"]');
       if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
     }, 0);
   };
@@ -118,14 +119,16 @@ function TemplatePicker({ form }) {
         {ORDER.map((k) => BOT_TEMPLATES.find((x) => x.key === k))
           .filter(Boolean)
           .map((tpl) => (
-            <SelectableCard
-              key={tpl.key}
-              label={tpl.label}
-              description={tpl.line}
-              align="start"
-              selected={newBot.template === tpl.key}
-              onSelect={() => pick(tpl.key)}
-            />
+            // The board's card: an outline Card with a ListRow in it.
+            <Card key={tpl.key} variant="outline" padding="p-0">
+              <ListRow
+                testId={`selectable-card-${tpl.label}`}
+                title={tpl.label}
+                meta={tpl.line}
+                selected={newBot.template === tpl.key}
+                onClick={() => pick(tpl.key)}
+              />
+            </Card>
           ))}
       </div>
       {missing.length ? (

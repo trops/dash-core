@@ -48,6 +48,22 @@ const short = (s, n = 80) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
+// A ticket source in words: "Jira · DASH".
+const trackerText = (t, label) =>
+  [label, isObj(t.value) ? t.value.project : null].filter(Boolean).join(" · ");
+
+// A provider type's service, as the Setup board names its rows.
+const SERVICES = {
+  jira: "Jira",
+  atlassian: "Jira",
+  github: "GitHub",
+  slack: "Slack",
+  gmail: "Gmail",
+  linear: "Linear",
+  algolia: "Algolia",
+};
+const serviceOf = (type) => SERVICES[String(type || "").toLowerCase()] || null;
+
 /** A setting's value in a few words, for its ✓ row. */
 function valueText(s, v, home) {
   if (s.type === "table") {
@@ -93,6 +109,9 @@ function emptyText(s, m) {
  * @param {(bot) => { step, check }[]} [p.repoChecksOf]
  * @param {(id) => string} [p.aiLabel]
  * @param {(bot) => object[]} [p.trackersOf]
+ * @param {{ name, type }[]|null} [p.sources]  the user's providers: a
+ *   provider row is labelled by its service ("Jira") and says which
+ *   provider ("Connected as databake"), as the Setup board (mark 82)
  * @returns {{ bots: { botId, name, items: object[] }[], team: object[] }}
  */
 function setupNeeds({
@@ -109,6 +128,7 @@ function setupNeeds({
   repoChecksOf = () => [],
   aiLabel = (id) => String(id || "the AI"),
   trackersOf = () => [],
+  sources = null,
 } = {}) {
   const used = new Set(); // problems an item claimed
   const claim = (p) => {
@@ -141,7 +161,8 @@ function setupNeeds({
       items.push({
         key: "ai",
         kind: "ai-login",
-        label: `AI model: ${label}`,
+        // The board's "AI model: Claude": the model, not the app it runs in.
+        label: `AI model: ${String(label).replace(/\s+Code$/, "")}`,
         ok: !p,
         text: p ? short(p.problem || "Can't sign in", 120) : "Signed in",
         ...(p
@@ -158,14 +179,18 @@ function setupNeeds({
           (x) => x.kind === "provider" && isBot(x) && x.provider === prov,
         ),
       );
+      const src = (sources || []).find((x) => x && x.name === prov) || null;
+      const service = src ? serviceOf(src.type) : null;
       items.push({
         key: `provider:${prov}`,
         kind: "provider",
-        label: prov,
+        label: service || prov,
         ok: !p,
         text: p
           ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
-          : "Connected",
+          : service
+            ? `Connected as ${prov}`
+            : "Connected",
         provider: prov,
         ...(p ? { need: `provider:${prov}`, todo: `fix ${prov}` } : {}),
       });
@@ -185,17 +210,13 @@ function setupNeeds({
         key: `tracker:${t.name}`,
         kind: "tracker",
         // The board's words (mark 82): "Ticket source: Jira · DASH".
-        label: `Ticket source: ${[
-          label,
-          isObj(t.value) ? t.value.project : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}`,
+        label: `Ticket source: ${trackerText(t, label)}`,
         ok: !p,
+        // The Setup board's words (mark 82).
         text: !p
-          ? `${label} is connected, and ${name} has it`
+          ? `${name} can read and move its tickets`
           : notConnected
-            ? `${label} isn't connected`
+            ? `Connect ${label} first`
             : `${name} has no ${label} provider`,
         source: t.source,
         setting: t.name,
@@ -210,6 +231,17 @@ function setupNeeds({
                 : `give it a ${label} provider`,
             }
           : {}),
+      });
+      // Its value, as the board's "Tracker · Jira · DASH" row.
+      items.push({
+        key: `tracker-value:${t.name}`,
+        kind: "setting",
+        label: "Tracker",
+        ok: true,
+        text: trackerText(t, label),
+        setting: t.name,
+        owner: "bot",
+        type: TRACKER_TYPE,
       });
     }
     const trackerNames = new Set(trackers.map((t) => t.name));

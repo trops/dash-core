@@ -217,7 +217,7 @@ export function Field({ label, children }) {
 export function DetailHead({ kicker, title, action = null }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <div className="flex flex-col flex-1 min-w-0">
+      <div className="flex flex-col items-start flex-1 min-w-0">
         <SectionLabel variant="sans" weight="regular" className="pt-1">
           {kicker}
         </SectionLabel>
@@ -243,23 +243,19 @@ export function TriggerRow({
   tight = false,
   children = null,
 }) {
-  const t = useDashTokens();
+  // The board's trigger row (DASH-337): a flush ListRow (its title and
+  // meta) with the Switch as its control; details under it when on.
   return (
     <div
       className="min-w-0"
       style={{ borderTop: first ? undefined : "1px solid var(--hairline)" }}
     >
-      <label
-        className={`flex items-center gap-3 min-w-0 ${disabled ? "" : "cursor-pointer"}`}
-        style={{ padding: tight ? "2px 0" : "10px 0" }}
-      >
-        <span className="flex-1 min-w-0 flex flex-col">
-          <span className={t.text} style={{ fontSize: 13 }}>
-            {label}
-          </span>
-          {meta ? <Caption>{meta}</Caption> : null}
-        </span>
-        <span className="shrink-0 flex">
+      <ListRow
+        flush
+        className={`rounded-none ${tight ? "py-0" : "py-1"}`}
+        title={<span className="text-xs font-normal">{label}</span>}
+        meta={meta}
+        control={
           <Switch
             size="sm"
             checked={on}
@@ -267,10 +263,10 @@ export function TriggerRow({
             onChange={disabled ? () => {} : onFlip}
             ariaLabel={meta ? `${label} ${meta}` : label}
           />
-        </span>
-      </label>
+        }
+      />
       {on && children ? (
-        <div className="flex flex-wrap items-center gap-2 min-w-0 pb-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 pb-3">
           {children}
         </div>
       ) : null}

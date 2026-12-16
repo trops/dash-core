@@ -175,7 +175,10 @@ export function StartsWhen({
   return (
     <>
       <DetailHead kicker="Starts when" title="What starts a job" />
-      <Caption>Turn on any that should start a job.</Caption>
+      <Caption>
+        The only place a job&apos;s start is set. Turn on any that should start
+        one.
+      </Caption>
       <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
       <ServiceCard label="Triggers">
         {/* Run now, Test and the lead start jobs (DASH-321): off, the
@@ -204,8 +207,6 @@ export function StartsWhen({
                   ariaLabel={DAY_NAMES[i]}
                   ariaPressed={!!days[i]}
                   shape="square"
-                  textSize="text-xs"
-                  className={days[i] ? "" : "dr-role-muted"}
                   onClick={() => flipDay(i)}
                 />
               ))}
@@ -221,11 +222,14 @@ export function StartsWhen({
                 padding="px-2.5"
                 inputClassName="font-mono text-xs"
               />
-              {["07:00", "09:00", "17:00"].map((x) => (
-                <Button2
+              {/* The board's times: square chips, the set one pressed. */}
+              {["07:00", "08:00", "09:00", "17:00"].map((x) => (
+                <ButtonIcon3
                   key={x}
-                  title={x}
-                  size="sm"
+                  text={x}
+                  ariaLabel={`At ${x}`}
+                  ariaPressed={time === x}
+                  shape="square"
                   onClick={() => setTimeTo(x)}
                 />
               ))}

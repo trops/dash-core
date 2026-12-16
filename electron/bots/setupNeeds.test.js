@@ -152,3 +152,20 @@ describe("setupNeeds through preflight", () => {
     assert.equal(repo.todo, "connect GitHub");
   });
 });
+
+// The Setup board's provider rows (DASH-337, mark 82): the service's name,
+// and which provider it is.
+it("a provider row names its service and says which provider", () => {
+  const out = setupNeeds({
+    bots: [{ id: "t", name: "Triage", mcpServers: ["databake", "odd"] }],
+    sources: [{ name: "databake", type: "jira" }],
+  });
+  const items = out.bots[0].items.filter((i) => i.kind === "provider");
+  assert.deepEqual(
+    items.map((i) => [i.label, i.text]),
+    [
+      ["Jira", "Connected as databake"],
+      ["odd", "Connected"],
+    ],
+  );
+});

@@ -3298,6 +3298,7 @@ const botController = {
           return failed;
         },
         gitToken: (bot) => this._gitTokenFor(bot),
+        providerSources: () => this.listToolSources(workspaceId),
         // A bot's ticket source (DASH-135): a provider of that tracker is
         // in Dash, and the bot has one.
         trackerStatus: (bot, source) => {
