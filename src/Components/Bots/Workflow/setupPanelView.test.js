@@ -16,11 +16,11 @@ const triage = { id: "t", name: "Triage" };
 const coder = { id: "c", name: "Coder" };
 const lead = { id: "l", name: "Planner", role: "lead" };
 
-const AI = { key: "ai", kind: "ai-login", label: "AI: Claude", ok: true };
+const AI = { key: "ai", kind: "ai-login", label: "AI model: Claude", ok: true };
 const ghBad = {
   key: "tracker:tickets",
   kind: "tracker",
-  label: "Where tickets come from: GitHub Issues",
+  label: "Ticket source: GitHub Issues",
   ok: false,
   text: "GitHub Issues isn't connected",
   source: "github",
@@ -49,8 +49,8 @@ describe("setupGroups", () => {
     expect(g[1]).toMatchObject({ fails: 0 });
     // Passing rows stay listed.
     expect(g[0].items.map((i) => i.label)).toEqual([
-      "AI: Claude",
-      "Where tickets come from: GitHub Issues",
+      "AI model: Claude",
+      "Ticket source: GitHub Issues",
     ]);
   });
 
@@ -140,7 +140,7 @@ describe("problemList, setupFails, bannerText, setupLabel", () => {
         { bot: "Coder", todo: "choose a Work folder" },
         { bot: "Triage", todo: "connect Jira" },
       ]),
-    ).toBe("Coder: connect GitHub, and 2 more to fix.");
+    ).toBe("Coder: connect GitHub, and 2 more. Setup shows each.");
     expect(bannerText([])).toBe("");
   });
 
@@ -177,7 +177,7 @@ describe("fixOf: each fix opens the app's own create/edit place", () => {
         },
         "c",
       ),
-    ).toEqual({ label: "Choose…", to: { dashboardSettings: "team" } });
+    ).toEqual({ label: "Set in Team", to: { dashboardSettings: "team" } });
     expect(
       fixOf({ kind: "setting", ok: false, setting: "x", owner: "bot" }, "c"),
     ).toEqual({ label: "Fill in", to: { botId: "c" } });

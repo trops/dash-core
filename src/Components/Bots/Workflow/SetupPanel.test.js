@@ -2,7 +2,7 @@
  * DASH-337 (the owner's call, 2026-12-15) — the Workflow's Setup panel:
  * each step's bot with what it needs (✓ / ✗), passing rows listed, and
  * fixes that open the app's own create/edit place (nothing is created in
- * the panel): Connect, Sign in, Fill in / Choose…, Go to it; only Review
+ * the panel): Connect, Sign in, Fill in / Set in Team, Go to it; only Review
  * and turn on stays here. No test item, no test job, no Check again.
  */
 import React from "react";
@@ -39,7 +39,7 @@ const needs = {
         {
           key: "ai",
           kind: "ai-login",
-          label: "AI: Claude",
+          label: "AI model: Claude",
           ok: true,
           text: "Signed in",
         },
@@ -57,7 +57,7 @@ const needs = {
         {
           key: "tracker:tickets",
           kind: "tracker",
-          label: "Where tickets come from: Jira",
+          label: "Ticket source: Jira",
           ok: false,
           text: "Jira isn't connected",
           source: "jira",
@@ -152,7 +152,7 @@ describe("the Setup panel", () => {
     const t = within(screen.getByTestId("setup-group-t"));
     expect(t.getByText("Triage")).toBeInTheDocument();
     expect(t.getByText("4 to fix")).toBeInTheDocument();
-    expect(t.getByText("AI: Claude")).toBeInTheDocument();
+    expect(t.getByText("AI model: Claude")).toBeInTheDocument();
     expect(t.getByText("Signed in")).toBeInTheDocument();
     expect(t.getByText("Jira isn't connected")).toBeInTheDocument();
     expect(screen.queryByTestId("setup-group-l")).toBeNull();
@@ -175,9 +175,9 @@ describe("the Setup panel", () => {
     expect(events).toEqual([{ type: "atlassian", providerClass: "mcp" }]);
   });
 
-  it("Choose… on a shared value opens Dashboard settings › Team", () => {
+  it("Set in Team on a shared value opens Dashboard settings › Team", () => {
     const { onOpenDashboardSettings, onClose } = draw();
-    fireEvent.click(screen.getByRole("button", { name: "Choose…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set in Team" }));
     expect(onClose).toHaveBeenCalled();
     expect(onOpenDashboardSettings).toHaveBeenCalledWith("team");
     expect(screen.queryByTestId("setup-setting-fix")).toBeNull();

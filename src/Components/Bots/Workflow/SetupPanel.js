@@ -30,8 +30,8 @@ import { turnOnAll, turnOnSteps } from "../../../utils/offCommands";
  * (the owner's call, 2026-12-15; setupPanelView.fixOf):
  *   Connect             Settings › Providers, adding that service
  *   Sign in             Settings › AI
- *   Choose… / Fill in   Dashboard settings › Team (a shared value), or
- *                       the bot's window (one of its own)
+ *   Set in Team         Dashboard settings › Team (a shared value)
+ *   Fill in             the bot's window (one of its own setting)
  *   Go to it            Settings › Providers, or the bot's window
  *   Review and turn on  the package's commands, after you confirm, here
  * Closing Settings brings you back to the Workflow, and the setup is

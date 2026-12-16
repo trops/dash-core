@@ -130,14 +130,14 @@ export function setupFails({ groups = [], check = null, status = null } = {}) {
   return !checkedOf(check) && !!(status && status.ready === false);
 }
 
-/** The banner's reason: "Coder: connect GitHub, and 2 more to fix." */
+/** The banner's reason: "Coder: connect GitHub, and 2 more. Setup shows each." */
 export function bannerText(problems) {
   const list = Array.isArray(problems) ? problems : [];
   if (!list.length) return "";
   const first = `${list[0].bot}: ${list[0].todo}`;
   return list.length === 1
     ? `${first}.`
-    : `${first}, and ${list.length - 1} more to fix.`;
+    : `${first}, and ${list.length - 1} more. Setup shows each.`;
 }
 
 /** The header button's words. */
@@ -179,13 +179,11 @@ export function fixOf(item, botId) {
         };
       return go({ botId, tab: "tools" });
     case "setting":
-      return {
-        label: item.type === "folder" ? "Choose…" : "Fill in",
-        to:
-          item.setting && item.owner !== "bot"
-            ? { dashboardSettings: "team" }
-            : { botId },
-      };
+      // A shared value is set in Dashboard settings › Team (the board's
+      // "Set in Team", mark 83); a bot's own setting in its window.
+      return item.setting && item.owner !== "bot"
+        ? { label: "Set in Team", to: { dashboardSettings: "team" } }
+        : { label: "Fill in", to: { botId } };
     case "repo":
       if (item.connect)
         return { label: "Connect", to: { createProvider: item.connect } };

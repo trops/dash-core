@@ -141,7 +141,7 @@ function setupNeeds({
       items.push({
         key: "ai",
         kind: "ai-login",
-        label: `AI: ${label}`,
+        label: `AI model: ${label}`,
         ok: !p,
         text: p ? short(p.problem || "Can't sign in", 120) : "Signed in",
         ...(p
@@ -184,7 +184,13 @@ function setupNeeds({
       items.push({
         key: `tracker:${t.name}`,
         kind: "tracker",
-        label: `${t.label}: ${label}`,
+        // The board's words (mark 82): "Ticket source: Jira · DASH".
+        label: `Ticket source: ${[
+          label,
+          isObj(t.value) ? t.value.project : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}`,
         ok: !p,
         text: !p
           ? `${label} is connected, and ${name} has it`
