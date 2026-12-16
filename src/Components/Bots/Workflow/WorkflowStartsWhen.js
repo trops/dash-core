@@ -303,11 +303,24 @@ export function StartsWhen({
  * (event handler) a widget takes, as `{ value: "<itemId>|<handler>",
  * label, itemId, handlerName, widget }`.
  */
-export function resultWidgets(workspace) {
+export function resultWidgets(workspace, bot = null) {
   const out = [];
   for (const w of diagramWidgets(workspace, (c) =>
     ComponentManager.config(c),
   )) {
+    // Dash's Bot results widget set to show this bot: its result shows
+    // there already (its own setting, no listener).
+    if (bot && w.resultsBotId && w.resultsBotId === String(bot.id)) {
+      out.push({
+        value: `${w.itemId}|results`,
+        label: w.label,
+        itemId: w.itemId,
+        handlerName: null,
+        widget: w,
+        shows: true,
+      });
+      continue;
+    }
     for (const h of w.handlers) {
       out.push({
         value: `${w.itemId}|${h}`,
@@ -325,13 +338,15 @@ export function resultWidgets(workspace) {
 export function resultChoiceOf(workspace, bot) {
   if (!bot) return null;
   return (
-    resultWidgets(workspace).find((o) =>
-      o.widget.listens.some(
-        (l) =>
-          l.botId === String(bot.id) &&
-          l.event === "completed" &&
-          l.handlerName === o.handlerName,
-      ),
+    resultWidgets(workspace, bot).find(
+      (o) =>
+        o.shows ||
+        o.widget.listens.some(
+          (l) =>
+            l.botId === String(bot.id) &&
+            l.event === "completed" &&
+            l.handlerName === o.handlerName,
+        ),
     ) || null
   );
 }
@@ -371,7 +386,10 @@ export function WhenItEnds({
   }, [workspace]);
   const [note, setNote] = useState(null);
   const doneChecks = checksOn(workspace && workspace.brief);
-  const choices = useMemo(() => resultWidgets(workspace), [workspace]);
+  const choices = useMemo(
+    () => resultWidgets(workspace, lastBot),
+    [workspace, lastBot],
+  );
   const current = useMemo(
     () => resultChoiceOf(workspace, lastBot),
     [workspace, lastBot],
@@ -379,7 +397,8 @@ export function WhenItEnds({
   // The same wire as Dashboard settings › Wiring (DashboardStage writes it).
   const showIn = (value) => {
     const o = choices.find((x) => x.value === value);
-    if (!o || !lastBot || !workspace) return;
+    // A Bot results widget showing this bot already shows its result.
+    if (!o || o.shows || !lastBot || !workspace) return;
     window.dispatchEvent(
       new CustomEvent("dash:wire-bot-to-widget", {
         detail: {

@@ -455,6 +455,29 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
   );
 });
 
+// DASH-337: Dash's Bot results widget set to show the last bot already
+// shows its result: the end row says so, and Show the result in has it.
+it("a Bot results widget showing the last bot is where its result shows", () => {
+  const ws = {
+    id: 1,
+    name: "Code Factory",
+    layout: [
+      {
+        id: "r1",
+        component: "dash.bots.BotResults",
+        dashboardId: 1,
+        userPrefs: { title: "Open tickets", botId: "coder" },
+      },
+    ],
+  };
+  render(<WorkflowView workspace={ws} team={team} />);
+  expect(screen.getByTestId("workflow-end")).toHaveTextContent(
+    /show the result in the Open tickets widget/,
+  );
+  pick(screen.getByTestId("workflow-end"));
+  expect(screen.getByLabelText("Show the result in")).toHaveValue("r1|results");
+});
+
 // DASH-337 (screen map marks 57, 61, 62, 81; the owner's call, 2026-12-15):
 // How it runs has Stop and ask me before; the picked block clicked again
 // picks nothing; the setup is checked on its own, the header's Setup says

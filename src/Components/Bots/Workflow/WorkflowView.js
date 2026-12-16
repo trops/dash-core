@@ -377,7 +377,9 @@ export const WorkflowView = ({
     () => resultWidgetOf(workspace, lastBot),
     [workspace, lastBot],
   );
-  const resultText = shownIn ? ` · show the result in the ${shownIn}` : "";
+  const resultText = shownIn
+    ? ` · show the result in the ${shownIn} widget`
+    : "";
 
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
