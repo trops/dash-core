@@ -87,7 +87,7 @@ import { AppContext } from "../../Context/App/AppContext";
 import { WorkspaceContext } from "../../Context/WorkspaceContext";
 import { useMissingWidgets } from "../../hooks/useMissingWidgets";
 import { MissingWidgetsModal } from "../../Widget/MissingWidgetsModal";
-import { DashboardConfigModal } from "./DashboardConfigModal";
+import { DashboardConfigModal, configLink } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { WorkflowView } from "../Bots/Workflow/WorkflowView";
 import { TeamStrip } from "../Bots/TeamStrip";
@@ -1086,10 +1086,8 @@ const DashboardStageInner = ({
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   // The page Dashboard settings opens on (DASH-333: General first).
   const [configModalTab, setConfigModalTab] = useState("general");
-  const [configProviderType, setConfigProviderType] = useState(null);
   useEffect(() => {
     if (!isConfigModalOpen) setConfigModalTab("general");
-    if (!isConfigModalOpen) setConfigProviderType(null);
   }, [isConfigModalOpen]);
   function openConfig(tab) {
     setConfigModalTab(tab || "general");
@@ -1797,13 +1795,11 @@ const DashboardStageInner = ({
   }
 
   // "Dashboard Config": open the dashboard; once it's showing (the effect
-  // below), enter edit mode the usual way and open Config — at opts.tab and
-  // opts.providerType (Settings › Providers' Used by, DASH-342).
+  // below), enter edit mode the usual way and open Config.
   const [pendingConfigFor, setPendingConfigFor] = useState(null);
-  const pendingConfigOpts = useRef(null);
   function handleOpenDashboardConfig(ws, opts = null) {
     if (!ws) return;
-    pendingConfigOpts.current = opts && typeof opts === "object" ? opts : null;
+    Object.assign(configLink, { tab: null, providerType: null }, opts); // DASH-342
     setPendingConfigFor(ws.id);
     handleOpenTabGuarded(ws);
   }
@@ -2957,9 +2953,7 @@ const DashboardStageInner = ({
     if (pendingConfigFor == null || !workspaceSelected) return;
     if (String(workspaceSelected.id) !== String(pendingConfigFor)) return;
     setPendingConfigFor(null);
-    const opts = pendingConfigOpts.current || {};
-    if (opts.tab) setConfigModalTab(opts.tab);
-    setConfigProviderType(opts.providerType || null);
+    if (configLink.tab) setConfigModalTab(configLink.tab);
     if (previewMode) handleToggleEditMode();
     setIsConfigModalOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4092,7 +4086,6 @@ const DashboardStageInner = ({
                 }
               }}
               initialTab={configModalTab}
-              initialProviderType={configProviderType}
               menuItems={menuItems}
               themes={themes || {}}
               scrollableEnabled={getRootScrollable()}

@@ -133,6 +133,14 @@ const LISTENERS_VIEW = {
  * @param {(target) => void} [onEditInPanel]  while editing: hand one widget
  *   to the edit panel ({ uuid?, component?, itemId?, section? })
  */
+/**
+ * Where an outside link opens Dashboard settings (Settings › Providers'
+ * Used by › Open, DASH-342): its page and the service its Providers page
+ * shows first. DashboardStage sets it before it opens the window; the
+ * window takes it once, when it opens.
+ */
+export const configLink = { tab: null, providerType: null };
+
 export const DashboardConfigModal = ({
   isOpen,
   setIsOpen,
@@ -211,6 +219,13 @@ function DashboardSettingsWindow({
   const statusTokens = useStatusTokens();
   const { themeVariant } = useContext(ThemeContext) || {};
   const [page, setPage] = useState(() => initialDashboardPage(initialTab));
+  // A link's service (configLink), taken once as the window opens.
+  const [linkType] = useState(() => {
+    const type = initialProviderType || configLink.providerType;
+    configLink.tab = null;
+    configLink.providerType = null;
+    return type || null;
+  });
   // "close" | "skip" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
   // The Listeners page's picked event, search and "Show more", kept here so
@@ -612,7 +627,7 @@ function DashboardSettingsWindow({
     ),
     providers: (
       <ProvidersPage
-        initialType={initialProviderType}
+        initialType={linkType}
         grouped={grouped}
         providersByType={providersByType}
         onBulk={stageBulk}

@@ -148,10 +148,11 @@ describe("DashboardStage — Dashboards page actions (NAV-005 AC3)", () => {
     // Once that dashboard is showing: its page and service (DASH-342),
     // edit mode (with the usual snapshot, so Cancel works) and the modal.
     expect(src).toMatch(
-      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,300}if \(opts\.tab\) setConfigModalTab\(opts\.tab\);[\s\S]{0,120}setConfigProviderType\(opts\.providerType \|\| null\);[\s\S]{0,80}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
+      /pendingConfigFor[\s\S]{0,200}workspaceSelected\.id\) !== String\(pendingConfigFor\)\) return;[\s\S]{0,120}if \(configLink\.tab\) setConfigModalTab\(configLink\.tab\);[\s\S]{0,80}if \(previewMode\) handleToggleEditMode\(\);[\s\S]{0,80}setIsConfigModalOpen\(true\);/,
     );
+    // The service rides on configLink; the window takes it once.
     expect(src).toMatch(
-      /<DashboardConfigModal[\s\S]*?initialProviderType=\{configProviderType\}/,
+      /Object\.assign\(configLink, \{ tab: null, providerType: null \}, opts\)/,
     );
   });
 
