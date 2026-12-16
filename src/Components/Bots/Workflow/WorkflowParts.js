@@ -67,7 +67,7 @@ export function KindIcon({ icon, tile, ink }) {
     <span
       aria-hidden="true"
       className="flex items-center justify-center shrink-0 rounded-lg"
-      style={{ width: 30, height: 30, background: tile, color: ink }}
+      style={{ width: 28, height: 28, background: tile, color: ink }}
     >
       <FontAwesomeIcon icon={icon} className="h-3 w-3" />
     </span>
@@ -91,7 +91,7 @@ export function Block({
     <div
       data-testid={testId}
       data-selected={selected ? "true" : undefined}
-      className="block w-full shrink-0 overflow-hidden"
+      className="block w-full overflow-hidden"
       style={{
         border: `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`,
         borderLeft: bar ? `3px solid ${bar}` : undefined,
@@ -110,7 +110,7 @@ export function Block({
  */
 export function Gap({ label, kinds = [], onAdd, plus = true }) {
   return (
-    <div className="relative shrink-0" style={{ height: 44 }}>
+    <div className="relative" style={{ height: 44 }}>
       <div
         className="absolute"
         style={{
@@ -147,7 +147,6 @@ export function StepRow({ step, n, selected = false, onPick }) {
       <ListRow
         className="rounded-none px-2 py-1"
         onClick={onPick}
-        ariaLabel={`Step ${n}: ${step.name}`}
         ariaCurrent={!!selected}
         icon={
           <span className="flex items-center gap-3">

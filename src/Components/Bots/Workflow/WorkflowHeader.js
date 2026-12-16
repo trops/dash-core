@@ -71,7 +71,7 @@ export function WorkflowHeader({
   return (
     <div
       ref={c.rootRef}
-      className="flex flex-col shrink-0 px-6 py-3"
+      className="flex flex-col justify-center shrink-0 px-6 py-3"
       style={{ borderBottom: "1px solid var(--hairline)", minHeight: 64 }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

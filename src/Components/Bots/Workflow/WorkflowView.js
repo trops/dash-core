@@ -595,9 +595,11 @@ export const WorkflowView = ({
           </AlertBanner>
         </div>
       ) : null}
-      <div className="flex flex-1 min-h-0 overflow-y-auto">
+      {/* As the board: the line and the details each scroll on their own,
+          and the line's blocks fit its height before it scrolls. */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         <section
-          className="flex-1 min-w-0 flex flex-col px-6 py-4"
+          className="flex-1 min-w-0 min-h-0 flex flex-col px-6 py-4 overflow-y-auto"
           aria-label="Steps"
         >
           {note ? (
@@ -671,12 +673,12 @@ export const WorkflowView = ({
           />
         </section>
         <aside
-          className="flex-1 min-w-0"
+          className="flex-1 min-w-0 min-h-0 overflow-y-auto"
           style={{ borderLeft: "1px solid var(--hairline)" }}
           aria-label="Details"
         >
-          <div style={{ position: "sticky", top: 0, padding: "18px 22px" }}>
-            <Panel2 height="" scrollable={false} defaultPadding="px-4 py-3.5">
+          <div style={{ position: "sticky", top: 0, padding: "16px 24px" }}>
+            <Panel2 height="" scrollable={false} defaultPadding="p-4">
               <div className="flex flex-col gap-3">
                 {sel === "end"
                   ? whenItEnds
