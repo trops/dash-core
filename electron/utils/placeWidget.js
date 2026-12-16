@@ -390,7 +390,12 @@ function blankDashboard({ id, name, count, pages = [] }) {
   return ws;
 }
 
+// A Bot results widget's bot is its showResult listener (DASH-332).
+const { linkResultsWidget, migrateAllResultsLinks } = require("./resultsLink");
+
 module.exports = {
+  linkResultsWidget,
+  migrateAllResultsLinks,
   blankDashboard,
   placeWidget,
   setWidgetPrefs,
