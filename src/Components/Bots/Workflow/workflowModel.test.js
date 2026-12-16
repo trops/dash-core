@@ -188,7 +188,7 @@ describe("schedules", () => {
       "Weekdays at 09:00 · or when you ask",
     );
     expect(triggerLine({ entry: bot("x"), teamIds: ids })).toBe(
-      "Only when you ask. Click to add a schedule or trigger.",
+      "Only when you ask. Click to add a schedule.",
     );
     const other = bot("x", { subscriptions: [after("elsewhere")] });
     expect(entryTriggers(other, ids)).toHaveLength(1);

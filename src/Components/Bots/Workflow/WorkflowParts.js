@@ -14,7 +14,10 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { loopText } from "./workflowModel";
-import { HANDOFF_TITLE, usesHandoffsOf } from "../TeamJobSettings";
+import { usesHandoffsOf } from "../TeamJobSettings";
+
+// How it runs' words (the board, mark 57).
+const HANDOFF_ROW = "Bots pass work in a standard format";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
@@ -478,7 +481,7 @@ export function HowItRuns({ workspace, teamSettings, onChanged }) {
       <Card variant="outline" padding="px-4 pt-1 pb-2">
         <TriggerRow
           first
-          label={HANDOFF_TITLE}
+          label={HANDOFF_ROW}
           on={usesHandoffsOf(teamSettings)}
           onFlip={setHandoffs}
         />

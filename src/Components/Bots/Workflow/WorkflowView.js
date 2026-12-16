@@ -377,7 +377,7 @@ export const WorkflowView = ({
   const trigText = entry
     ? triggerLine({ entry, teamIds, names: flowName, byHand })
     : byHand
-      ? "Only when you ask. Click to add a schedule or trigger."
+      ? "Only when you ask. Click to add a schedule."
       : "Nothing starts it. Click to add a schedule or trigger.";
   const lastBot = line[line.length - 1] || null;
   const cleansUp = !!(

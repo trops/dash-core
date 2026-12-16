@@ -362,7 +362,7 @@ export function triggerLine({
       : "Nothing starts it. Click to add a schedule or trigger.";
   return uniq.length
     ? `${uniq.join(" · ")} · or when you ask`
-    : "Only when you ask. Click to add a schedule or trigger.";
+    : "Only when you ask. Click to add a schedule.";
 }
 
 // ---- Changing the line --------------------------------------------------------
