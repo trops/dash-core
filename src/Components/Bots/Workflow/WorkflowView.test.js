@@ -4,7 +4,13 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { WorkflowView } from "./WorkflowView";
 
 jest.mock("../BotPageModal", () => ({
@@ -30,14 +36,13 @@ jest.mock("../BotChecksModal", () => ({
 jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
 }));
-jest.mock("../TeamSetupSheet", () => ({ TeamSetupSheet: () => null }));
 jest.mock("../TeamBudgetDialog", () => ({
   TeamBudgetDialog: ({ open }) =>
     open ? <div data-testid="budget-dialog" /> : null,
 }));
+let mockStatus = { ready: true, untested: null };
 jest.mock("../useTeamSetup", () => ({
-  useTeamSetup: () => ({ ready: true, untested: null }),
-  useSetupSteps: () => ({ done: 4, total: 5 }),
+  useTeamSetup: () => mockStatus,
 }));
 const mockAddBot = jest.fn();
 jest.mock("./useTeamActions", () => ({
@@ -102,6 +107,8 @@ const team = {
 let saves;
 beforeEach(() => {
   saves = [];
+  mockStatus = { ready: true, untested: null };
+  require("../teamSetupStore")._resetSetupStore();
   window.mainApi = {
     bots: {
       save: jest.fn(async (s) => saves.push(s)),
@@ -111,6 +118,7 @@ beforeEach(() => {
       setOneJobAtATime: jest.fn(async () => {}),
       pauseBot: jest.fn(async () => {}),
       resumeBot: jest.fn(async () => {}),
+      checkSetup: jest.fn(async () => ({ ok: true, problems: [], off: [] })),
     },
   };
 });
@@ -271,12 +279,8 @@ it("make a new one: the bot Add bot makes becomes that step", async () => {
 });
 
 // DASH-321: the "By hand, or by asking the lead" switch is real: it saves
-// on the dashboard, and off, Run a first job shows disabled, saying why.
-it("By hand, or by asking the lead: flips and saves; off disables Run a first job", async () => {
-  window.mainApi.bots.getTeamSettings = jest.fn(async () => ({
-    workflowName: "Fix DASH bugs",
-    testItem: { id: "DASH-234" },
-  }));
+// on the dashboard (the Workflow runs no test job any more, DASH-337).
+it("By hand, or by asking the lead: flips and saves", async () => {
   const onSaveWorkflow = jest.fn(async () => {});
   const ws = { id: 1, name: "Code Factory", layout: [] };
   const { rerender } = render(
@@ -286,11 +290,6 @@ it("By hand, or by asking the lead: flips and saves; off disables Run a first jo
   const sw = () =>
     screen.getByRole("switch", { name: /^By hand, or by asking the lead/ });
   expect(sw()).toBeChecked();
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "Run a first job" }),
-    ).toBeEnabled(),
-  );
   fireEvent.click(sw());
   expect(onSaveWorkflow).toHaveBeenCalledWith({ byHand: false });
   rerender(
@@ -301,12 +300,6 @@ it("By hand, or by asking the lead: flips and saves; off disables Run a first jo
     />,
   );
   expect(sw()).not.toBeChecked();
-  expect(
-    screen.getByRole("button", { name: "Run a first job" }),
-  ).toBeDisabled();
-  expect(
-    screen.getByText("This workflow only runs on its schedule."),
-  ).toBeInTheDocument();
   expect(screen.getByTestId("workflow-start")).toHaveTextContent(
     /^Weekdays at 09:00$/,
   );
@@ -323,8 +316,8 @@ it("the header has no team ⋯: budget, export and publish moved to Dashboard se
   for (const name of ["Team budget…", "Export team", "Publish team…"]) {
     expect(screen.queryByText(name)).toBeNull();
   }
-  // Setup & test is Setup N/5 now (DASH-336, until DASH-337).
-  expect(screen.getByText("Setup 4/5")).toBeInTheDocument();
+  // No Setup N/5 (DASH-337): the Team setup sheet is gone.
+  expect(screen.queryByText(/^Setup \d\/\d$/)).toBeNull();
   // No "+ Add bot" either: bots are added with the line's + (John).
   expect(screen.queryByRole("button", { name: "+ Add bot" })).toBeNull();
 });
@@ -334,6 +327,7 @@ describe("the Workflow screen (DASH-336)", () => {
   it("with nothing picked: How it runs, the handoff switch and Budget…", async () => {
     window.mainApi.bots.setUsesHandoffs = jest.fn(async () => ({}));
     draw();
+    expect(screen.getByText("The whole workflow")).toBeInTheDocument();
     expect(await screen.findByText("How it runs")).toBeInTheDocument();
     // Queue jobs is only in What starts a job.
     expect(screen.queryByRole("switch", { name: "Queue jobs" })).toBeNull();
@@ -446,4 +440,349 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
   expect(screen.getByTestId("workflow-end")).toHaveTextContent(
     /show the result in the /,
   );
+});
+
+// DASH-337 (screen map marks 57, 61, 62, 81; the owner's call, 2026-12-15):
+// How it runs has Stop and ask me before; the picked block clicked again
+// picks nothing; the setup is checked on its own, the header's Setup says
+// how it stands, a team that can't take work yet says so with Setup, and
+// Resume waits for it. No test item, no test job.
+describe("the Workflow's How it runs, Setup and Resume (DASH-337)", () => {
+  const declared = [
+    { name: "approvePlans", type: "boolean", default: true },
+    { name: "mergeWhenGreen", type: "boolean", default: false },
+  ];
+
+  it("Stop and ask me before: Starting the work and Merging save at once", async () => {
+    window.mainApi.bots.getTeamSettings = jest.fn(async () => ({
+      workflowName: "Fix DASH bugs",
+      declared,
+      values: { approvePlans: true, mergeWhenGreen: false },
+    }));
+    window.mainApi.bots.setTeamValues = jest.fn(async () => ({}));
+    draw();
+    const start = await screen.findByRole("switch", {
+      name: "Starting the work",
+    });
+    await waitFor(() => expect(start).toBeChecked());
+    const merge = screen.getByRole("switch", { name: "Merging" });
+    // Merging asks first when mergeWhenGreen is off.
+    expect(merge).toBeChecked();
+    fireEvent.click(start);
+    await waitFor(() =>
+      expect(window.mainApi.bots.setTeamValues).toHaveBeenCalledWith(1, {
+        values: { approvePlans: false },
+      }),
+    );
+    fireEvent.click(merge);
+    await waitFor(() =>
+      expect(window.mainApi.bots.setTeamValues).toHaveBeenCalledWith(1, {
+        values: { mergeWhenGreen: true },
+      }),
+    );
+  });
+
+  it("a team whose package doesn't offer them shows them off, saying so", async () => {
+    draw();
+    expect(
+      await screen.findByText("This team's package doesn't offer these stops."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Starting the work" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Merging" })).toBeDisabled();
+  });
+
+  it("clicking the picked block again picks nothing: How it runs", () => {
+    draw();
+    expect(screen.getByText("How it runs")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("workflow-start"));
+    expect(screen.queryByText("How it runs")).toBeNull();
+    fireEvent.click(screen.getByTestId("workflow-start"));
+    expect(screen.getByText("How it runs")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    expect(screen.queryByText("How it runs")).toBeNull();
+    fireEvent.click(screen.getAllByTestId("workflow-step")[0]);
+    expect(screen.getByText("How it runs")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("workflow-end"));
+    fireEvent.click(screen.getByTestId("workflow-end"));
+    expect(screen.getByText("How it runs")).toBeInTheDocument();
+  });
+
+  const coderNeeds = (ok) => ({
+    ok,
+    problems: [],
+    off: [],
+    needs: {
+      bots: [
+        {
+          botId: "coder",
+          name: "Coder",
+          items: [
+            {
+              key: "provider:GitHub",
+              kind: "provider",
+              label: "GitHub",
+              ok,
+              text: ok ? "Connected" : "Isn't working",
+              provider: "GitHub",
+              ...(ok
+                ? {}
+                : { need: "provider:GitHub", todo: "connect GitHub" }),
+            },
+          ],
+        },
+      ],
+      team: [],
+    },
+  });
+
+  it("checks the setup on its own when it opens, and again when the setup changes or Settings close", async () => {
+    jest.useFakeTimers();
+    try {
+      draw();
+      await act(async () => {});
+      expect(window.mainApi.bots.checkSetup).toHaveBeenCalledWith(1);
+      expect(window.mainApi.bots.checkSetup).toHaveBeenCalledTimes(1);
+      // A save (a bot's, the team's) checks again; its own result doesn't.
+      act(() => require("../teamSetupStore").noteSetupChanged(1));
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(window.mainApi.bots.checkSetup).toHaveBeenCalledTimes(2);
+      // A provider added checks again too.
+      act(() => {
+        window.dispatchEvent(new CustomEvent("dash:provider-installed"));
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(window.mainApi.bots.checkSetup).toHaveBeenCalledTimes(3);
+      // Back from Settings (a fix sent you there): checked again.
+      act(() => {
+        window.dispatchEvent(new CustomEvent("dash:settings-closed"));
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(window.mainApi.bots.checkSetup).toHaveBeenCalledTimes(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("the header's Setup says Ready, or how many to fix, and opens the Setup panel", async () => {
+    draw();
+    await waitFor(() =>
+      expect(screen.getByTestId("workflow-setup")).toHaveTextContent(
+        "Setup · Ready",
+      ),
+    );
+    expect(screen.queryByText("Test")).toBeNull();
+    fireEvent.click(screen.getByTestId("workflow-setup"));
+    const panel = screen.getByTestId("workflow-setup-panel");
+    // Each step's bot on the line, in order.
+    expect(panel).toHaveTextContent(/Triage.*Coder/);
+    expect(screen.queryByText("Run a test job")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Close setup"));
+    expect(screen.queryByTestId("workflow-setup-panel")).toBeNull();
+  });
+
+  it("can't take work yet: the banner names the first problem, and its Setup opens the panel", async () => {
+    window.mainApi.bots.checkSetup = jest.fn(async () => coderNeeds(false));
+    draw();
+    const banner = await screen.findByTestId("team-setup-banner");
+    expect(banner).toHaveTextContent("This team can't take work yet");
+    expect(banner).toHaveTextContent("Coder: connect GitHub.");
+    expect(screen.getByTestId("workflow-setup")).toHaveTextContent(
+      "Setup · 1 to fix",
+    );
+    expect(screen.queryByTestId("workflow-setup-panel")).toBeNull();
+    fireEvent.click(banner.querySelector("button"));
+    expect(screen.getByTestId("workflow-setup-panel")).toBeInTheDocument();
+    expect(screen.getByText("Isn't working")).toBeInTheDocument();
+  });
+
+  it("Resume (was Go live) is disabled, Fix setup first, while setup fails", async () => {
+    window.mainApi.bots.checkSetup = jest.fn(async () => coderNeeds(false));
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{
+          ...team,
+          pausedIds: new Set(bots.map((b) => b.id)),
+        }}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText("Resume").closest("button")).toBeDisabled(),
+    );
+    expect(screen.getByText("Fix setup first")).toBeInTheDocument();
+    expect(screen.queryByText("Test must pass first")).toBeNull();
+  });
+
+  it("an untested change never gates: Resume is on while the setup passes", async () => {
+    mockStatus = {
+      ready: true,
+      untested: "a bot changed",
+      bots: [],
+      other: [],
+    };
+    window.mainApi.bots.checkSetup = jest.fn(async () => coderNeeds(true));
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{ ...team, pausedIds: new Set(bots.map((b) => b.id)) }}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("workflow-setup")).toHaveTextContent(
+        "Setup · Ready",
+      ),
+    );
+    expect(screen.getByText("Resume").closest("button")).toBeEnabled();
+    expect(screen.queryByTestId("team-setup-banner")).toBeNull();
+  });
+
+  it("no banner while the setup passes", () => {
+    draw();
+    expect(screen.queryByTestId("team-setup-banner")).toBeNull();
+  });
+});
+
+describe("the Workflow's Dry run (DASH-349)", () => {
+  it("is next to Setup and opens the Dry run window with every step", async () => {
+    draw();
+    const btn = screen.getByTestId("workflow-dry-run").closest("button");
+    expect(btn).not.toBeDisabled();
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    const win = await screen.findByTestId("dry-run");
+    expect(win).toHaveTextContent("Dry run · Fix DASH bugs");
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("dry-run")).toBeNull();
+  });
+
+  it("stays on while the setup fails", async () => {
+    window.mainApi.bots.checkSetup = jest.fn(async () => ({
+      ok: false,
+      problems: [],
+      off: [],
+      needs: {
+        bots: [
+          {
+            botId: "coder",
+            name: "Coder",
+            items: [
+              {
+                key: "provider:GitHub",
+                kind: "provider",
+                label: "GitHub",
+                ok: false,
+                text: "Isn't working",
+                need: "provider:GitHub",
+                todo: "connect GitHub",
+              },
+            ],
+          },
+        ],
+        team: [],
+      },
+    }));
+    draw();
+    await screen.findByTestId("team-setup-banner");
+    expect(
+      screen.getByTestId("workflow-dry-run").closest("button"),
+    ).not.toBeDisabled();
+  });
+
+  it("a bot whose setup fails says Needs setup there and can't be checked", async () => {
+    window.mainApi.bots.checkSetup = jest.fn(async () => ({
+      ok: false,
+      problems: [],
+      off: [],
+      needs: {
+        bots: [
+          {
+            botId: "coder",
+            name: "Coder",
+            items: [
+              {
+                key: "provider:GitHub",
+                kind: "provider",
+                label: "GitHub",
+                ok: false,
+                text: "Isn't working",
+              },
+            ],
+          },
+        ],
+        team: [],
+      },
+    }));
+    draw();
+    await screen.findByTestId("team-setup-banner");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("workflow-dry-run").closest("button"));
+    });
+    const row = await screen.findByTestId("dry-run-step-coder");
+    expect(row).toHaveTextContent("Needs setup");
+    expect(
+      screen.getByRole("checkbox", { name: "Run step 3: Coder" }),
+    ).toBeDisabled();
+  });
+
+  it("Start dry run starts the job with its answers, closes and opens Jobs", async () => {
+    window.mainApi.bots.dryRun = jest.fn(async () => ({
+      jobId: "job_9",
+      botId: "triage",
+    }));
+    const opened = jest.fn();
+    window.addEventListener("dash:open-page", opened);
+    try {
+      draw();
+      await act(async () => {
+        fireEvent.click(
+          screen.getByTestId("workflow-dry-run").closest("button"),
+        );
+      });
+      await screen.findByTestId("dry-run");
+      fireEvent.change(screen.getByLabelText("What should it work on?"), {
+        target: { value: "Fix the login bug" },
+      });
+      fireEvent.click(
+        screen.getByRole("checkbox", {
+          name: "Run step 4: You approve the plan",
+        }),
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Start dry run" }));
+      });
+      expect(window.mainApi.bots.dryRun).toHaveBeenCalledWith(1, {
+        skip: ["coder:step_c1"],
+        input: { kind: "text", text: "Fix the login bug" },
+        values: {},
+      });
+      await waitFor(() => expect(screen.queryByTestId("dry-run")).toBeNull());
+      expect(opened.mock.calls[0][0].detail).toEqual({
+        page: "jobs",
+        jobId: "job_9",
+      });
+    } finally {
+      window.removeEventListener("dash:open-page", opened);
+    }
+  });
+
+  it("is off with no steps", () => {
+    const lead = bot("lead", { role: "lead", name: "Inbox Lead" });
+    render(
+      <WorkflowView
+        workspace={{ id: 3, name: "Inbox summary", layout: [] }}
+        team={{ ...team, bots: [lead], members: [], lead }}
+      />,
+    );
+    expect(screen.getByText("Dry run").closest("button")).toBeDisabled();
+  });
 });

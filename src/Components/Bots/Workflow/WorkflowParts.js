@@ -16,6 +16,8 @@ import {
 import { loopText } from "./workflowModel";
 import { HANDOFF_TITLE, usesHandoffsOf } from "../TeamJobSettings";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
+import { STOP_ROWS } from "../TeamSetupParts";
+import { noteSetupChanged } from "../teamSetupStore";
 
 /**
  * The Workflow screen's small parts (DASH-307), composed from dash-react as
@@ -399,20 +401,47 @@ export function BotStepPanel({
 }
 
 /**
- * How it runs (John's call 1 B): the Workflow's right panel with nothing
- * picked — "Bots pass work in a standard format" (the team's standard
- * handoff, saved right away) and **Budget…** (the team budget). Queue jobs
- * (One job at a time) is in What starts a job, not here.
+ * The "Stop and ask me before" rows a team's package lets you choose
+ * (TeamSetupParts.STOP_ROWS: approvePlans is Starting the work,
+ * mergeWhenGreen is Merging), each { name, label, stopWhen, on, offered }.
+ * A row the package doesn't declare is shown off and not offered.
+ */
+export function stopRows(teamSettings) {
+  const declared =
+    (teamSettings &&
+      Array.isArray(teamSettings.declared) &&
+      teamSettings.declared) ||
+    [];
+  const values = (teamSettings && teamSettings.values) || {};
+  return STOP_ROWS.map((r) => {
+    const s = declared.find((d) => d && d.name === r.name);
+    if (!s || s.type !== "boolean") return { ...r, on: false, offered: false };
+    const v = Object.prototype.hasOwnProperty.call(values, r.name)
+      ? !!values[r.name]
+      : !!s.default;
+    return { ...r, on: v === r.stopWhen, offered: true };
+  });
+}
+
+/**
+ * How it runs (John's call 1 B; screen map mark 57): the Workflow's right
+ * panel with nothing picked — "Bots pass work in a standard format" (the
+ * team's standard handoff, saved right away), **Budget…** (the team
+ * budget), then **Stop and ask me before** Starting the work and Merging
+ * (from the Team setup sheet, DASH-337; saved right away as team values).
+ * Queue jobs (One job at a time) is in What starts a job, not here.
  */
 export function HowItRuns({ workspace, teamSettings, onChanged }) {
   const workspaceId = workspace ? workspace.id : null;
   const [error, setError] = useState(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [flipping, setFlipping] = useState(null);
+  const api = () =>
+    typeof window !== "undefined" && window.mainApi
+      ? window.mainApi.bots
+      : null;
   const setHandoffs = async (next) => {
-    const b =
-      typeof window !== "undefined" && window.mainApi
-        ? window.mainApi.bots
-        : null;
+    const b = api();
     if (!b || !b.setUsesHandoffs || workspaceId == null) return;
     setError(null);
     try {
@@ -423,15 +452,56 @@ export function HowItRuns({ workspace, teamSettings, onChanged }) {
     }
     if (onChanged) onChanged();
   };
+  const flipStop = async (row, on) => {
+    const b = api();
+    if (!b || !b.setTeamValues || workspaceId == null) return;
+    setError(null);
+    setFlipping(row.name);
+    try {
+      const r = await b.setTeamValues(workspaceId, {
+        values: { [row.name]: on ? row.stopWhen : !row.stopWhen },
+      });
+      if (r && r.errors && r.errors.length) throw new Error(r.errors.join(" "));
+      noteSetupChanged(workspaceId);
+    } catch (err) {
+      setError((err && err.message) || "Couldn't change it. Try again.");
+    } finally {
+      setFlipping(null);
+    }
+    if (onChanged) onChanged();
+  };
+  const stops = stopRows(teamSettings);
+  const offered = stops.some((r) => r.offered);
   return (
     <>
-      <DetailHead kicker="Workflow" title="How it runs" />
-      <TriggerRow
-        first
-        label={HANDOFF_TITLE}
-        on={usesHandoffsOf(teamSettings)}
-        onFlip={setHandoffs}
-      />
+      <DetailHead kicker="The whole workflow" title="How it runs" />
+      <Card variant="outline" padding="px-4 pt-1 pb-2">
+        <TriggerRow
+          first
+          label={HANDOFF_TITLE}
+          on={usesHandoffsOf(teamSettings)}
+          onFlip={setHandoffs}
+        />
+      </Card>
+      <Field label="Stop and ask me before">
+        <Card variant="outline" padding="px-4 pt-1 pb-2">
+          {stops.map((r, i) => (
+            <TriggerRow
+              key={r.name}
+              first={i === 0}
+              label={r.label}
+              on={r.on}
+              disabled={!r.offered || flipping === r.name}
+              onFlip={(on) => flipStop(r, on)}
+            />
+          ))}
+        </Card>
+        {offered ? null : (
+          <Caption>
+            This team&apos;s package doesn&apos;t offer these stops.
+          </Caption>
+        )}
+      </Field>
       {error ? <Caption>{error}</Caption> : null}
       <div>
         <Button2

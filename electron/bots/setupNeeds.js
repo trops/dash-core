@@ -1,0 +1,421 @@
+/**
+ * setupNeeds.js — what each bot on a team needs to do its step, each thing
+ * checked (DASH-337: the Workflow's Setup panel). The owner's rule
+ * (2026-12-15): someone who downloads a workflow has none of its
+ * publisher's test data, so "each element of a bot that is required to
+ * actually perform the task needs to be checked", on its own.
+ *
+ * It adds nothing to the checks: it says, bot by bot, what Check setup
+ * (preflight.js) looked at, and which of its problems is whose:
+ *
+ *   ai-login    the AI it runs on is signed in
+ *   provider    each provider it uses starts
+ *   tracker     its ticket source is connected, and it has that provider
+ *   setting     each setting it needs has a value (its own required ones,
+ *               and the ones its text uses); the work folder is there
+ *   repo        it can read (and push to, when it pushes) each repo
+ *   repo-check  each repo check its steps run is on the repo
+ *   commands    the commands that came with its package are on
+ *
+ * Each item: { key, kind, label, ok, text, need?, todo?, …what a fix
+ * needs }. `text` says what was found (ok) or what's wrong; `need` names
+ * the problem, the same for every bot that has it (fixing it once fixes it
+ * for all); `todo` is that fix in a few words ("connect Jira").
+ *
+ * A problem no item claims is kept too, as an item of its own under its
+ * bot, or in `team` when it's no one bot's, so nothing the check found is
+ * lost.
+ *
+ * Pure, no I/O.
+ */
+"use strict";
+
+const {
+  settingsOfBot,
+  settingNamesUsed,
+  botMissingSettings,
+} = require("../../src/utils/botSettings");
+const {
+  TRACKER_TYPE,
+  trackerEmpty,
+  sourceLabel,
+} = require("../../src/utils/trackerSetting");
+
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const short = (s, n = 80) => {
+  const t = String(s == null ? "" : s).trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/** A setting's value in a few words, for its ✓ row. */
+function valueText(s, v, home) {
+  if (s.type === "table") {
+    const keys = (Array.isArray(v) ? v : [])
+      .map((r) => r && r.key)
+      .filter(Boolean);
+    return short(keys.join(", "));
+  }
+  if (s.type === TRACKER_TYPE && isObj(v)) {
+    const src = v.source === "none" ? "None" : sourceLabel(v.source);
+    return short([src, v.project].filter(Boolean).join(" · "));
+  }
+  let t = String(v == null ? "" : v);
+  if (home && s.type === "folder" && (t === home || t.startsWith(`${home}/`)))
+    t = `~${t.slice(home.length)}`;
+  return short(t);
+}
+
+/** What an empty setting lacks, in words. */
+function emptyText(s, m) {
+  if (s.type === "table") return "No rows yet";
+  if (s.type === TRACKER_TYPE && m && m.reason === "no-project")
+    return `${sourceLabel(m.source) || "Set"}, but no project chosen`;
+  if (s.type === TRACKER_TYPE) return "No ticket source chosen";
+  return "Empty";
+}
+
+/**
+ * @param {object} p
+ * @param {object[]} p.bots        the team's bots (no lead), as checked
+ * @param {object|null} p.team     its team settings ({ declared, values })
+ * @param {string|null} [p.home]
+ * @param {object[]} p.problems    preflight's problems
+ * @param {object[]} [p.off]       commands that came with a package, off
+ * @param {object|null} [p.workFolder]  preflight's workFolderState
+ * @param {Map|null} [p.ai]        bot id → the AI provider id it runs on
+ *   (only when the AI logins were checked)
+ * @param {object[]|null} [p.repos]  the repos read from GitHub
+ *   ({ slug, table }), or null when they weren't
+ * @param {boolean} [p.noToken]  no bot on the team has a GitHub provider
+ *   (a repo it can't read needs one connected)
+ * @param {(bot) => boolean} [p.pushes]
+ * @param {(bot) => { step, check }[]} [p.repoChecksOf]
+ * @param {(id) => string} [p.aiLabel]
+ * @param {(bot) => object[]} [p.trackersOf]
+ * @returns {{ bots: { botId, name, items: object[] }[], team: object[] }}
+ */
+function setupNeeds({
+  bots = [],
+  team = null,
+  home = null,
+  problems = [],
+  off = [],
+  workFolder = null,
+  ai = null,
+  repos = null,
+  noToken = false,
+  pushes = () => false,
+  repoChecksOf = () => [],
+  aiLabel = (id) => String(id || "the AI"),
+  trackersOf = () => [],
+} = {}) {
+  const used = new Set(); // problems an item claimed
+  const claim = (p) => {
+    if (p) used.add(p);
+    return p || null;
+  };
+  const list = (problems || []).filter(Boolean);
+  const out = [];
+
+  for (const bot of (bots || []).filter(Boolean)) {
+    const items = [];
+    const name = bot.name || String(bot.id);
+    const isBot = (p) =>
+      (p.botId != null && String(p.botId) === String(bot.id)) ||
+      (p.botId == null && p.bot === bot.name);
+
+    // The AI it runs on.
+    const aiId = ai && ai.get ? ai.get(String(bot.id)) : null;
+    if (aiId) {
+      const label = aiLabel(aiId);
+      const p = claim(
+        list.find(
+          (x) =>
+            x.kind === "ai-login" &&
+            x.provider === aiId &&
+            Array.isArray(x.bots) &&
+            x.bots.includes(bot.name),
+        ),
+      );
+      items.push({
+        key: "ai",
+        kind: "ai-login",
+        label: `AI: ${label}`,
+        ok: !p,
+        text: p ? short(p.problem || "Can't sign in", 120) : "Signed in",
+        ...(p
+          ? { need: `ai:${aiId}`, todo: `sign in to ${label}`, provider: aiId }
+          : {}),
+      });
+    }
+
+    // Each provider it uses.
+    for (const prov of Array.isArray(bot.mcpServers) ? bot.mcpServers : []) {
+      if (typeof prov !== "string" || !prov) continue;
+      const p = claim(
+        list.find(
+          (x) => x.kind === "provider" && isBot(x) && x.provider === prov,
+        ),
+      );
+      items.push({
+        key: `provider:${prov}`,
+        kind: "provider",
+        label: prov,
+        ok: !p,
+        text: p
+          ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
+          : "Connected",
+        provider: prov,
+        ...(p ? { need: `provider:${prov}`, todo: `fix ${prov}` } : {}),
+      });
+    }
+
+    // Its ticket sources.
+    const trackers = trackersOf(bot) || [];
+    for (const t of trackers) {
+      const label = sourceLabel(t.source) || t.source;
+      const p = claim(
+        list.find(
+          (x) => x.kind === "tracker" && isBot(x) && x.setting === t.name,
+        ),
+      );
+      const notConnected = p && p.reason === "not-connected";
+      items.push({
+        key: `tracker:${t.name}`,
+        kind: "tracker",
+        label: `${t.label}: ${label}`,
+        ok: !p,
+        text: !p
+          ? `${label} is connected, and ${name} has it`
+          : notConnected
+            ? `${label} isn't connected`
+            : `${name} has no ${label} provider`,
+        source: t.source,
+        setting: t.name,
+        ...(p
+          ? {
+              reason: p.reason,
+              need: notConnected
+                ? `connect:${t.source}`
+                : `grant:${bot.id}:${t.source}`,
+              todo: notConnected
+                ? `connect ${label}`
+                : `give it a ${label} provider`,
+            }
+          : {}),
+      });
+    }
+    const trackerNames = new Set(trackers.map((t) => t.name));
+
+    // The settings it needs: its own required ones and the ones its text
+    // uses, and the team's its text uses.
+    const names = settingNamesUsed(bot);
+    const own = settingsOfBot(bot);
+    const ownNames = new Set(own.declared.map((s) => s.name));
+    const teamDeclared =
+      (isObj(team) && Array.isArray(team.declared) && team.declared) || [];
+    const teamValues = (isObj(team) && isObj(team.values) && team.values) || {};
+    const needed = [
+      ...own.declared
+        .filter((s) => s.required === true || names.has(s.name))
+        .map((s) => ({ s, owner: "bot", values: own.values })),
+      ...teamDeclared
+        .filter((s) => s && !ownNames.has(s.name) && names.has(s.name))
+        .map((s) => ({ s, owner: "team", values: teamValues })),
+    ];
+    const missing = botMissingSettings(bot, team);
+    for (const { s, owner, values } of needed) {
+      if (s.type === "boolean") continue;
+      if (s.type === TRACKER_TYPE && trackerNames.has(s.name)) continue;
+      const p = claim(
+        list.find(
+          (x) => x.kind === "setting" && isBot(x) && x.setting === s.name,
+        ),
+      );
+      const v = has(values, s.name) ? values[s.name] : s.default;
+      const label = s.label || s.name;
+      const gone =
+        !p &&
+        isObj(workFolder) &&
+        workFolder.name === s.name &&
+        owner === "team" &&
+        workFolder.exists === false;
+      const m = missing.find((x) => x.name === s.name) || null;
+      const bad = !!p || gone;
+      const needKey =
+        owner === "bot" ? `set:${bot.id}:${s.name}` : `set:team:${s.name}`;
+      items.push({
+        key: `setting:${s.name}`,
+        kind: "setting",
+        label,
+        ok: !bad,
+        text: gone
+          ? `${workFolder.shown} isn't there`
+          : p
+            ? emptyText(s, m)
+            : valueText(s, v, home) ||
+              (s.type === TRACKER_TYPE && trackerEmpty(v) ? "" : "Filled in"),
+        setting: s.name,
+        owner,
+        type: s.type || "text",
+        ...(bad
+          ? {
+              need: needKey,
+              todo:
+                gone || s.type === "folder"
+                  ? `choose ${/folder/i.test(label) ? `a ${label}` : label}`
+                  : `fill in ${label}`,
+            }
+          : {}),
+      });
+    }
+
+    // The repos it works on: read, and push when it pushes.
+    const pusher = !!pushes(bot);
+    const checks = repoChecksOf(bot) || [];
+    for (const r of Array.isArray(repos) ? repos : []) {
+      const uses = pusher || checks.length || names.has(r.table);
+      if (!uses) continue;
+      const read = list.find(
+        (x) => x.kind === "repo-read" && x.repo === r.slug,
+      );
+      const push = pusher
+        ? list.find((x) => x.kind === "repo-push" && x.repo === r.slug)
+        : null;
+      claim(read);
+      claim(push);
+      const bad = read || push;
+      items.push({
+        key: `repo:${r.slug}`,
+        kind: "repo",
+        label: `Repo access: ${r.slug}`,
+        ok: !bad,
+        text: read
+          ? read.code
+            ? `Can't read it (HTTP ${read.code})`
+            : "Dash can't reach GitHub"
+          : push
+            ? "Can read it, but can't push to it"
+            : pusher
+              ? "Can read and push to it"
+              : "Can read it",
+        repo: r.slug,
+        ...(bad
+          ? {
+              need: `repo:${r.slug}`,
+              todo:
+                noToken && read
+                  ? "connect GitHub"
+                  : `give GitHub access to ${r.slug}`,
+              ...(noToken && read ? { connect: "github" } : {}),
+            }
+          : {}),
+      });
+      // The repo checks its steps run, on that repo.
+      for (const { step, check } of checks) {
+        const cn = String((check && check.name) || "").trim();
+        if (!cn) continue;
+        const p = claim(
+          list.find(
+            (x) =>
+              x.kind === "repo-check" &&
+              x.repo === r.slug &&
+              x.bot === bot.name &&
+              (x.check == null || x.check === cn),
+          ),
+        );
+        const blocked = !p && !!read;
+        items.push({
+          key: `repo-check:${r.slug}:${cn}`,
+          kind: "repo-check",
+          label: `"${step}" on ${r.slug}`,
+          ok: !p && !blocked,
+          text: blocked
+            ? "Can't be checked until the repo can be read"
+            : p
+              ? `${r.slug} has no .dash/checks/${cn}`
+              : `${r.slug} has .dash/checks/${cn}`,
+          repo: r.slug,
+          ...(p
+            ? {
+                need: `repo-check:${r.slug}:${cn}`,
+                todo: `add .dash/checks/${cn} to ${r.slug}`,
+              }
+            : blocked
+              ? {
+                  need: `repo:${r.slug}`,
+                  todo: `give GitHub access to ${r.slug}`,
+                }
+              : {}),
+        });
+      }
+    }
+
+    // Commands that came with its package and are off.
+    const mine = (off || []).filter(
+      (o) => o && o.botId != null && String(o.botId) === String(bot.id),
+    );
+    if (mine.length)
+      items.push({
+        key: "commands",
+        kind: "commands",
+        label: "Package commands",
+        ok: false,
+        text: `Off: ${short(mine.map((o) => o.command).join(", "), 100)}`,
+        need: "commands",
+        todo: "turn on its package commands",
+      });
+
+    out.push({ botId: bot.id, name, items });
+  }
+
+  // What no item claimed: under its bot, else the team's.
+  const teamItems = [];
+  if (
+    isObj(workFolder) &&
+    workFolder.exists === false &&
+    !out.some((b) =>
+      b.items.some(
+        (i) => i.kind === "setting" && i.setting === workFolder.name,
+      ),
+    )
+  ) {
+    teamItems.push({
+      key: "work-folder",
+      kind: "setting",
+      label: workFolder.label || "Work folder",
+      ok: false,
+      text: `${workFolder.shown} isn't there`,
+      setting: workFolder.name,
+      owner: "team",
+      type: "folder",
+      need: `set:team:${workFolder.name}`,
+      todo: `choose a ${workFolder.label || "Work folder"}`,
+    });
+  }
+  list.forEach((p, i) => {
+    if (used.has(p) || !p.message) return;
+    const who =
+      out.find((b) => p.botId != null && String(b.botId) === String(p.botId)) ||
+      out.find((b) => p.bot && b.name === p.bot) ||
+      null;
+    const item = {
+      key: `other:${i}`,
+      kind: p.kind || "other",
+      label: "Setup",
+      ok: false,
+      text: short(p.message, 200),
+      need: `other:${p.kind}|${p.message}`,
+      todo: "fix its setup",
+      ...(p.repo ? { repo: p.repo } : {}),
+      ...(p.provider ? { provider: p.provider } : {}),
+      ...(p.setting ? { setting: p.setting, owner: p.owner || "team" } : {}),
+    };
+    if (who) who.items.push(item);
+    else teamItems.push(item);
+  });
+  return { bots: out, team: teamItems };
+}
+
+module.exports = { setupNeeds };

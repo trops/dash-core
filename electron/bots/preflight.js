@@ -24,6 +24,20 @@
  * your approval in their place ({ botId, bot, stepId, step, command }).
  * Check setup lists them with one "Review and turn on".
  *
+ * And `repos` (DASH-337), which don't stop a job either: each repo copy
+ * the team keeps (repoCopies.js, DASH-204) and its local state, read by
+ * the built-in git check (factory.js gitState; deps.gitState in tests):
+ * { key, ok, text } such as "dash-core: clean, on master".
+ *
+ * And `needs` (DASH-337, setupNeeds.js): bot by bot, each thing it needs
+ * and whether the check found it fine — the Workflow's Setup panel.
+ *
+ * And `workFolder` (DASH-337): the team's shared work folder (a folder
+ * setting named workRoot or workFolder, or labelled "Work folder"), where
+ * it is and whether it's there: { name, label, path, shown, exists }, or
+ * null when the team has none or it has no value (a setting problem says
+ * that).
+ *
  * Pure apart from what it's given: the providers, the GitHub token and
  * fetch come in as deps, so the app and the tests run the same code.
  */
@@ -45,6 +59,8 @@ const { pickFile, CHECKS_DIR } = require("../checks/kinds/repo");
 const { aiLabel } = require("./aiLogin");
 const { strictCommandWarnings } = require("./strictMode");
 const { offCommands, offCommandsLine } = require("../../src/utils/offCommands");
+const { repoCopyPlan } = require("../jobs/repoCopies");
+const { setupNeeds } = require("./setupNeeds");
 
 const REPO_URL_RE =
   /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
@@ -325,8 +341,11 @@ async function gh(fetch, token, path) {
  *           aiLogin?: (providerId) => Promise<{ ok, problem?, fix? }>,
  *           gitToken?: (bot) => Promise<string|null>,
  *           trackerStatus?: (bot, source) => { connected, granted }|null,
+ *           gitState?: (dir) => Promise<object>,
+ *           exists?: (path) => boolean,
  *           fetch?: Function }} deps
- * @returns {Promise<{ ok: boolean, problems: object[], checked: object }>}
+ * @returns {Promise<{ ok: boolean, problems: object[], off: object[],
+ *   repos: object[], checked: object }>}
  */
 async function preflight(
   { bots = [], team = null, home = null } = {},
@@ -368,7 +387,9 @@ async function preflight(
         add({
           kind: "provider",
           bot: bot.name,
+          botId: bot.id,
           provider: f.serverName,
+          detail: String(f.message || "it didn't start").slice(0, 300),
           message: `${bot.name}'s provider ${f.serverName} isn't working (${String(f.message || "it didn't start").slice(0, 300)}): fix it on the Providers page`,
         });
       }
@@ -377,6 +398,7 @@ async function preflight(
 
   // AI logins (DASH-114): one cheap call per AI provider the bots run on,
   // and the user's default, so an expired login fails here, not mid-job.
+  const aiOf = deps.aiLogin ? new Map() : null;
   if (deps.aiLogin) {
     const users = new Map();
     const use = (id, who) => {
@@ -393,6 +415,7 @@ async function preflight(
         id = null;
       }
       use(id, bot.name);
+      if (id) aiOf.set(String(bot.id), id);
     }
     for (const [id, who] of users) {
       let res;
@@ -411,6 +434,7 @@ async function preflight(
         kind: "ai-login",
         provider: id,
         bots: who,
+        problem: res.problem || "can't sign in",
         message: `${runs} ${res.problem || "can't sign in"}: ${res.fix || "sign in to it again"}`,
       });
     }
@@ -422,6 +446,7 @@ async function preflight(
   const repos = teamRepos(withOwn);
   const doFetch = deps.fetch || (typeof fetch === "function" ? fetch : null);
   const checked = { repos: repos.length, bots: list.length };
+  let noToken = false;
   if (repos.length && doFetch) {
     let token = null;
     if (deps.gitToken) {
@@ -434,6 +459,7 @@ async function preflight(
         if (token) break;
       }
     }
+    noToken = !token;
     const who = token
       ? "The GitHub provider's token"
       : "Dash (no bot on the team has a GitHub provider)";
@@ -452,6 +478,7 @@ async function preflight(
         add({
           kind: "repo-read",
           repo: r.slug,
+          code: res.code || null,
           message: res.code
             ? `${who} can't read ${r.slug} (HTTP ${res.code}): ${token ? "add the repo to the token, or check the Repos table's address" : noGithubFix(list, pushes)}`
             : `Dash can't reach GitHub to check ${r.slug}: ${res.error}`,
@@ -496,6 +523,7 @@ async function preflight(
               kind: "repo-check",
               repo: r.slug,
               bot: bot.name,
+              check: name,
               message: `${who} can't read ${r.slug}'s ${CHECKS_DIR} on ${base} (HTTP ${dir.code}), so ${bot.name}'s "${step}" can't be checked`,
             });
             continue;
@@ -505,6 +533,7 @@ async function preflight(
               kind: "repo-check",
               repo: r.slug,
               bot: bot.name,
+              check: name,
               message: `${r.slug} has no ${CHECKS_DIR}/${name} on ${base}, which ${bot.name}'s "${step}" runs: add it to the repo, or give the step a fallback`,
             });
           }
@@ -523,7 +552,142 @@ async function preflight(
       }
     }),
   );
-  return { ok: problems.length === 0, problems, warnings, off, checked };
+  // The built-in git check reads each copy, unless the caller gives one.
+  const repoState = await repoStates(
+    withOwn,
+    home,
+    deps.gitState === undefined
+      ? (dir) => require("../checks/kinds/factory").gitState(dir)
+      : deps.gitState,
+  );
+  const workFolder = workFolderState(
+    team,
+    home,
+    deps.exists || ((p) => require("fs").existsSync(p)),
+  );
+  // What each bot needs, each thing checked (DASH-337, setupNeeds.js).
+  const needs = setupNeeds({
+    bots: list,
+    team,
+    home,
+    problems,
+    off,
+    workFolder,
+    ai: aiOf,
+    repos: repos.length && doFetch ? repos : null,
+    noToken,
+    pushes,
+    repoChecksOf: (b) =>
+      repoChecksOf(b).filter(
+        (c) => !((team && team.teamChecks) || {})[c.check.name],
+      ),
+    aiLabel,
+    trackersOf,
+  });
+  return {
+    ok: problems.length === 0,
+    problems,
+    warnings,
+    off,
+    repos: repoState,
+    workFolder,
+    needs,
+    checked,
+  };
+}
+
+const WORK_FOLDER_NAMES = ["workRoot", "workFolder"];
+
+/** The team's work folder and whether it's there (DASH-337), or null. */
+function workFolderState(team, home, exists) {
+  const declared =
+    (team && Array.isArray(team.declared) && team.declared) || [];
+  const values = (team && isObj(team.values) && team.values) || {};
+  const s = declared.find(
+    (d) =>
+      d &&
+      d.type === "folder" &&
+      (WORK_FOLDER_NAMES.includes(d.name) ||
+        /^work folder$/i.test(str(d.label))),
+  );
+  if (!s) return null;
+  const raw = Object.prototype.hasOwnProperty.call(values, s.name)
+    ? values[s.name]
+    : s.default;
+  let path = str(raw);
+  if (!path) return null;
+  if (home && (path === "~" || /^~[/\\]/.test(path)))
+    path = `${home}${path.slice(1)}`;
+  let there = false;
+  try {
+    there = !!exists(path);
+  } catch (_e) {
+    there = false;
+  }
+  return {
+    name: s.name,
+    label: s.label || "Work folder",
+    path,
+    shown:
+      home && (path === home || path.startsWith(`${home}/`))
+        ? `~${path.slice(home.length)}`
+        : path,
+    exists: there,
+  };
+}
+
+const filesText = (n) => `${n} uncommitted file${n === 1 ? "" : "s"}`;
+
+/**
+ * The team's repo copies and their state (DASH-337), from `gitStateOf(dir)`
+ * (factory.js gitState): [{ key, ok, text }]. A copy that isn't there yet
+ * is fine (Dash makes it before the first job); one on another branch, or
+ * with uncommitted files, isn't ok, though a job resets it first.
+ */
+async function repoStates(team, home, gitStateOf) {
+  if (typeof gitStateOf !== "function") return [];
+  let plan = null;
+  try {
+    plan = repoCopyPlan(team, { home });
+  } catch (_e) {
+    plan = null;
+  }
+  const out = [];
+  for (const row of (plan && plan.rows) || []) {
+    const key = row.key;
+    if (row.problem) {
+      out.push({ key, ok: false, text: `${key}: ${row.problem}` });
+      continue;
+    }
+    let st = null;
+    try {
+      st = await gitStateOf(row.dir);
+    } catch (e) {
+      st = { error: (e && e.message) || String(e) };
+    }
+    if (!st || st.missing) {
+      out.push({
+        key,
+        ok: true,
+        text: `${key}: no copy yet (Dash makes it before the first job)`,
+      });
+      continue;
+    }
+    if (st.error) {
+      out.push({ key, ok: false, text: `${key}: ${st.error}` });
+      continue;
+    }
+    const n = (st.uncommitted || []).length;
+    const on =
+      st.branch === "HEAD" ? "on no branch" : `on ${st.branch || "no branch"}`;
+    const away = row.baseBranch && st.branch !== row.baseBranch;
+    out.push({
+      key,
+      ok: !n && !away,
+      text: `${key}: ${n ? filesText(n) : "clean"}, ${on}${away ? ` (not ${row.baseBranch})` : ""}`,
+    });
+  }
+  return out;
 }
 
 /**
@@ -567,4 +731,6 @@ module.exports = {
   strictWarnings,
   trackersOf,
   trackerProblems,
+  repoStates,
+  workFolderState,
 };

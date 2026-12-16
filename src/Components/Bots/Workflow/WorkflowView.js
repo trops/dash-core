@@ -6,10 +6,11 @@ import React, {
   useState,
 } from "react";
 import {
-  Button,
+  AlertBanner,
   Button2,
   Button3,
   Caption,
+  FontAwesomeIcon,
   Panel2,
   SelectInput,
   Toast,
@@ -17,8 +18,17 @@ import {
 } from "@trops/dash-react";
 import { BotPageModal } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
-import { TeamSetupSheet } from "../TeamSetupSheet";
-import { openJob } from "../TeamSetupChecklist";
+import { useTeamSetup } from "../useTeamSetup";
+import { SetupPanel } from "./SetupPanel";
+import { useDryRun } from "./DryRunModal";
+import { useSetupCheck } from "./useSetupCheck";
+import {
+  bannerText,
+  checkedOf,
+  problemList,
+  setupFails,
+  setupGroups,
+} from "./setupPanelView";
 import {
   firstToKeep,
   insertBot,
@@ -41,7 +51,7 @@ import {
   resultWidgetOf,
   useOtherFlows,
 } from "./WorkflowStartsWhen";
-import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
+import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
@@ -68,18 +78,25 @@ import {
  * the bots right away.
  *
  * - Header (DASH-336): ← the dashboard, the workflow's name and state,
- *   then Run now, Pause / Resume (the lead too), Stop, Test, Setup N/5 and
- *   Jobs (WorkflowHeader, useTeamRunControls). One workflow per dashboard:
- *   no switcher.
+ *   then Run now, Pause / Resume (the lead too; Resume waits for a passing
+ *   setup), Stop, Setup and Jobs (WorkflowHeader, useTeamRunControls). One
+ *   workflow per dashboard: no switcher.
+ * - Setup (DASH-337; the owner's call, 2026-12-15, replacing Test): what
+ *   each step's bot needs is checked on its own when the Workflow opens and
+ *   whenever the team, its bots or their connections change
+ *   (useSetupCheck). The header's "Setup · Ready" / "Setup · N to fix"
+ *   opens the Setup panel (SetupPanel.js) over the right; while something
+ *   fails, "This team can't take work yet" with Setup shows under the
+ *   header, naming the first problem.
  * - The line: the trigger row, each step with a + before it (A bot does
  *   work / Check the work / Stop for my OK), a + after the last ("Add the
- *   first step" when there's none), the end row, then "Try it for real"
- *   (the team's self-test on its test item; until DASH-337).
+ *   first step" when there's none), then the end row. Clicking the picked
+ *   block again picks nothing (How it runs).
  * - A bot row shows its Step panel (summary, Move up / down, Remove step)
  *   with Edit bot, its settings window over the workflow; a check or stop
  *   row opens the bot's checks editor on that step.
  * - Right: How it runs when nothing is picked (call 1 B: the standard
- *   handoff and Budget…), "What starts a job" (the trigger row), "When it
+ *   handoff, Budget… and Stop and ask me before), "What starts a job" (the trigger row), "When it
  *   ends" (the end row), the Step panel, or "Which bot" for a bot step
  *   being added.
  *
@@ -96,6 +113,8 @@ import {
  * @param {({ first }) => void} [onSaveWorkflow]  keeps the workflow's first
  *   bot on the dashboard (DASH-321): a line of one bot has no hand-ons
  * @param {() => void} [onOpenJobs]  this dashboard's Jobs
+ * @param {(page: string) => void} [onOpenDashboardSettings]  Dashboard
+ *   settings on a page (the Setup panel's fix for a shared value: Team)
  * @param {{ running, needYou }} [jobCounts]  the Jobs button's counts
  * @param {number} [jobsRunning]  its jobs being worked on (Stop)
  */
@@ -119,6 +138,7 @@ export const WorkflowView = ({
   onSaveBrief = null,
   onSaveWorkflow = null,
   onOpenJobs = null,
+  onOpenDashboardSettings = null,
   jobCounts = null,
   jobsRunning = 0,
 }) => {
@@ -126,7 +146,6 @@ export const WorkflowView = ({
   const workspaceId = workspace ? workspace.id : null;
   const bots = (team && team.bots) || EMPTY;
   const members = (team && team.members) || EMPTY;
-  const pausedIds = (team && team.pausedIds) || new Set();
 
   const kept = storedFirst(workspace);
   const line = useMemo(() => lineBots(bots, kept), [bots, kept]);
@@ -173,8 +192,22 @@ export const WorkflowView = ({
   const [checksWin, setChecksWin] = useState(null); // { botId, openAt?, addAt? }
   const [setupOpen, setSetupOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+  // Clicking the picked block again picks nothing: How it runs (mark 57).
+  const toggle = (v) => setSel((cur) => (cur === v ? null : v));
+
+  // ---- the team's setup (DASH-337: the header, banner, Resume, Setup) ---
+  const { check, checking, error: checkError } = useSetupCheck(workspaceId);
+  const setupStatus = useTeamSetup(workspaceId, members);
+  const groups = useMemo(
+    () => setupGroups({ check, line, status: setupStatus }),
+    [check, line, setupStatus],
+  );
+  const problems = problemList(groups);
+  const dryRun = useDryRun(workspace, wfName, steps, groups, loadSettings);
+  const checked = checkedOf(check);
+  const cantWork =
+    members.length > 0 && setupFails({ groups, check, status: setupStatus });
 
   const refresh = () => team && team.refresh && team.refresh();
   const saveAll = async (saves) => {
@@ -321,7 +354,12 @@ export const WorkflowView = ({
   };
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
-  const controls = useTeamRunControls({ workspace, team, jobsRunning });
+  const controls = useTeamRunControls({
+    workspace,
+    team,
+    jobsRunning,
+    onSetup: () => setSetupOpen(true),
+  });
 
   // ---- the team's kept actions (useTeamActions.js) ----------------------
   const actions = useTeamActions({ workspace, refresh, setNote });
@@ -357,25 +395,6 @@ export const WorkflowView = ({
   );
   const resultText = shownIn ? ` · show the result in the ${shownIn}` : "";
 
-  // ---- try it for real ------------------------------------------------------
-  const testItem = teamSettings.testItem || null;
-  const [runNote, setRunNote] = useState(null);
-  const runFirst = async () => {
-    const b = botsApi();
-    if (!b || !b.testTeam) return;
-    setBusy(true);
-    setRunNote(null);
-    try {
-      const r = await b.testTeam(workspaceId);
-      if (r && r.error) setRunNote(r.error);
-      else if (r && r.jobId) openJob(r.jobId);
-    } catch (e) {
-      setRunNote((e && e.message) || "Couldn't start it.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
     ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
@@ -402,7 +421,10 @@ export const WorkflowView = ({
       jobCounts={jobCounts}
       onBack={onBack}
       onSetup={() => setSetupOpen(true)}
+      setup={{ checking, checked, count: problems.length }}
+      setupFails={cantWork}
       onOpenJobs={onOpenJobs}
+      onDryRun={dryRun.open}
     />
   );
 
@@ -585,10 +607,38 @@ export const WorkflowView = ({
 
   return (
     <div
-      className={`flex flex-col flex-1 min-h-0 ${t.text}`}
+      className={`relative flex flex-col flex-1 min-h-0 ${t.text}`}
       data-testid="workflow-view"
     >
       {header}
+      {cantWork ? (
+        // The board's banner (mark 61): the first problem, and Setup.
+        <div className="shrink-0 px-6 pt-3" data-testid="team-setup-banner">
+          <AlertBanner
+            variant="warning"
+            quiet
+            animate={false}
+            title="This team can't take work yet"
+          >
+            <span className="flex items-center gap-2">
+              <span className="flex-1 text-xs">
+                {problems.length
+                  ? bannerText(problems)
+                  : "A bot needs a setting filled in."}
+              </span>
+              <Button3 size="sm" onClick={() => setSetupOpen(true)}>
+                <span className="inline-flex items-center gap-1.5">
+                  <FontAwesomeIcon
+                    icon="triangle-exclamation"
+                    className="h-3 w-3"
+                  />
+                  Setup
+                </span>
+              </Button3>
+            </span>
+          </AlertBanner>
+        </div>
+      ) : null}
       <div className="flex flex-1 min-h-0 overflow-y-auto">
         <section
           className="flex-1 min-w-0 flex flex-col px-6 py-4"
@@ -616,7 +666,7 @@ export const WorkflowView = ({
             title={trigText}
             testId="workflow-start"
             selected={sel === "start"}
-            onPick={() => setSel("start")}
+            onPick={() => toggle("start")}
           />
           {removed ? (
             <Toast className="mt-2.5 shrink-0">
@@ -640,7 +690,7 @@ export const WorkflowView = ({
                 selected={s.k === "bot" && sel === `bot:${s.botId}`}
                 onPick={() =>
                   s.k === "bot"
-                    ? setSel(`bot:${s.botId}`)
+                    ? toggle(`bot:${s.botId}`)
                     : setChecksWin({ botId: s.botId, openAt: s.index })
                 }
               />
@@ -661,61 +711,8 @@ export const WorkflowView = ({
             title={endText + resultText}
             testId="workflow-end"
             selected={sel === "end"}
-            onPick={() => setSel("end")}
+            onPick={() => toggle("end")}
           />
-          {steps.length ? (
-            // A success-tinted box (the board's `.runbox`): this runs for real.
-            <div
-              className="mt-4 shrink-0 flex flex-col gap-2"
-              style={{
-                border:
-                  "1px solid color-mix(in srgb, var(--green) 45%, transparent)",
-                background: "var(--green-soft)",
-                borderRadius: 12,
-                padding: "12px 14px",
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <strong className="font-bold" style={{ fontSize: 12.5 }}>
-                  Try it for real
-                </strong>
-                <Caption className="whitespace-nowrap">then turn it on</Caption>
-              </div>
-              <div className="flex items-center gap-2">
-                <SelectInput
-                  size="sm"
-                  ariaLabel="Item to run"
-                  className="flex-1"
-                  value={testItem ? "item" : ""}
-                  placeholder={
-                    testItem
-                      ? `${testItem.id}${testItem.title ? ` · ${testItem.title}` : ""}`
-                      : "Pick a test item in Setup"
-                  }
-                  options={
-                    testItem
-                      ? [
-                          {
-                            value: "item",
-                            label: `${testItem.id}${testItem.title ? ` · ${testItem.title}` : ""}`,
-                          },
-                        ]
-                      : []
-                  }
-                />
-                <Button
-                  title="Run a first job"
-                  onClick={runFirst}
-                  disabled={!byHand || busy || !testItem}
-                />
-              </div>
-              <Caption>
-                {runNote ||
-                  (byHand ? null : `${SCHEDULE_ONLY}.`) ||
-                  'A real job. It stops at every "Stop for my OK" step, so nothing leaves Dash until you say so.'}
-              </Caption>
-            </div>
-          ) : null}
         </section>
         <aside
           className="flex-1 min-w-0"
@@ -737,6 +734,21 @@ export const WorkflowView = ({
           </div>
         </aside>
       </div>
+      {/* Over the whole screen's right, header and banner too (the board). */}
+      {setupOpen ? (
+        <SetupPanel
+          workspace={workspace}
+          bots={members}
+          groups={groups}
+          checking={checking}
+          checked={checked}
+          error={checkError}
+          onClose={() => setSetupOpen(false)}
+          onOpenBot={(id, page) => openBot(id, page)}
+          onOpenSettings={onOpenSettings}
+          onOpenDashboardSettings={onOpenDashboardSettings}
+        />
+      ) : null}
 
       <BotPageModal
         request={botRequest}
@@ -768,15 +780,7 @@ export const WorkflowView = ({
           onClose={() => setChecksWin(null)}
         />
       ) : null}
-      <TeamSetupSheet
-        open={setupOpen}
-        workspace={workspace}
-        bots={members}
-        botCount={bots.length}
-        pausedIds={pausedIds}
-        onClose={() => setSetupOpen(false)}
-        onOpenWorkflow={() => {}}
-      />
+      {dryRun.modal}
       {briefOpen ? (
         <DashboardBrief
           workspace={workspace}

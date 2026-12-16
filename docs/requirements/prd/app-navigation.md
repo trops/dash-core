@@ -217,6 +217,7 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
   - **⚙** opens Dashboard settings (AC17). **Edit layout** opens the layout editor (layout-builder-hybrid US-011).
   - The **team bar** shows on every dashboard, including one whose team is only its lead: the bots' faces, "<dashboard> team · N bots" (the lead counted), the next run, and On / Paused. The team's name, faces and badges are labels, not buttons (C2). _(A lead-only team says "<dashboard> team · just its lead", "No workflow yet" and Off, as the New Dashboard story draws; a dashboard with no lead (auto-leads off) says "0 bots" until DASH-341.)_
   - Not on the dashboard: Run now, Pause, Stop, Test, Setup, + Add bot, the team ⋯. _(They're on the Workflow's header, `Workflow/useTeamRunControls.js`; the command bar's "Run/Test the <team> team" run there when the Workflow is on screen, else on their own.)_
+  - _(2026-12-15, screen map marks 57–62, 81, DASH-337; the owner's call, 2026-12-15:)_ the Workflow's header has no **Setup N/5** (the Team setup sheet is gone, call 5 A) and no **Test**: someone who downloads a workflow has none of its publisher's test data, so the Workflow has no test item and no test job. Its header's **Setup** is always there and says how the setup stands, **Setup · Ready** or **Setup · N to fix**; it (and the command bar's "Test the <team> team" while the Workflow shows) opens the **Setup panel**: each step's bot, in workflow order, with each thing it needs ✓ or ✗, checked on its own when the Workflow opens and whenever the team, its bots or their connections change, each fix opening the app's own place to create or edit it. A paused team's **Resume** replaces Go live, disabled with "Fix setup first" while the setup fails; and the Workflow shows "This team can't take work yet", naming the first problem, with **Setup** while it does (bot-teams TEAM-018 AC11–AC13). A guided dry run is separate (DASH-349).
   - The app nav's **Settings** always shows its gear, open or collapsed (`DashSidebar`).
   - **Settings** (a modal) has "Settings", Search and a close **X** at the top right; the X, Escape or a click outside closes it (through the unsaved-changes ask). _(John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a dashboard Settings wasn't opened from.)_
   - The app nav's footer (John, 2026-12-14, screen map, DASH-327): **Settings**, then under it the **account menu** (the account's avatar and name) and **Collapse sidebar** at the right. DASH-308 had put the account menu and the collapse button at the top beside "Dash"; they're back at the bottom. Collapsed, the footer shows the Settings gear and the expand button.
@@ -431,31 +432,33 @@ NAV-011 slice A and NAV-012 shipped (2026-10-04; ownership needed no org fix). O
 
 ## Revision History
 
-| Version | Date       | Author | Changes                                                    |
-| ------- | ---------- | ------ | ---------------------------------------------------------- |
-| 1.0     | 2026-10-03 | John   | Initial PRD from the approved navigation mockup            |
-| 1.1     | 2026-10-03 | John   | Slice 1 implemented (Manage nav, page tabs)                |
-| 1.2     | 2026-10-03 | John   | Slice 2: Dashboards page, FilterMenu, Go to                |
-| 1.3     | 2026-10-03 | John   | Slice 3a: Bots page (list + detail)                        |
-| 1.4     | 2026-10-03 | John   | Slice 3b: Widgets page (org → package → widget)            |
-| 1.5     | 2026-10-03 | John   | Slice 3c: Themes page (list + preview)                     |
-| 1.6     | 2026-10-04 | John   | Cleanup: removed the replaced Settings sections            |
-| 1.7     | 2026-10-04 | John   | Providers restyle, status, Used by, nav dot                |
-| 1.8     | 2026-10-04 | John   | Live widget preview (NAV-011 slice A)                      |
-| 1.9     | 2026-10-04 | John   | Authoring actions for the user's own widgets               |
-| 1.10    | 2026-10-08 | John   | NAV-015: choose where a provider is used                   |
-| 1.11    | 2026-10-19 | John   | NAV-016: one bot page (slice 1, Manage › Bots)             |
-| 1.12    | 2026-10-19 | John   | NAV-016 slice 2: the bot page modal (AC5)                  |
-| 1.13    | 2026-10-19 | John   | NAV-016 slice 3: the Bots view's bot page (AC6)            |
-| 1.14    | 2026-10-20 | John   | NAV-012: Change with AI / Edit the code yourself (Phase 3) |
-| 1.15    | 2026-10-21 | John   | NAV-016 AC7: the Dash team's page (Phase 4a)               |
-| 1.16    | 2026-10-21 | John   | NAV-008 AC5 drill-in list, NAV-011 runs by itself (4b)     |
-| 1.17    | 2026-10-22 | John   | Phase 5 reconciliation: status, NAV-001–005 ticked, Create |
-| 1.18    | 2026-11-14 | John   | NAV-017: dashboards and folders in one place, nav folders  |
-| 1.19    | 2026-12-07 | John   | NAV-016 AC8: the bot page on the Bot settings layout (287) |
-| 1.20    | 2026-12-12 | John   | AC14: Settings › Widgets one app-wide list (DASH-345)      |
-| 1.21    | 2026-12-14 | John   | AC16: four actions, the team bar (DASH-329)                |
-| 1.22    | 2026-12-15 | John   | AC18: Dashboard settings › Team (DASH-334)                 |
+| Version | Date       | Author | Changes                                                       |
+| ------- | ---------- | ------ | ------------------------------------------------------------- |
+| 1.0     | 2026-10-03 | John   | Initial PRD from the approved navigation mockup               |
+| 1.1     | 2026-10-03 | John   | Slice 1 implemented (Manage nav, page tabs)                   |
+| 1.2     | 2026-10-03 | John   | Slice 2: Dashboards page, FilterMenu, Go to                   |
+| 1.3     | 2026-10-03 | John   | Slice 3a: Bots page (list + detail)                           |
+| 1.4     | 2026-10-03 | John   | Slice 3b: Widgets page (org → package → widget)               |
+| 1.5     | 2026-10-03 | John   | Slice 3c: Themes page (list + preview)                        |
+| 1.6     | 2026-10-04 | John   | Cleanup: removed the replaced Settings sections               |
+| 1.7     | 2026-10-04 | John   | Providers restyle, status, Used by, nav dot                   |
+| 1.8     | 2026-10-04 | John   | Live widget preview (NAV-011 slice A)                         |
+| 1.9     | 2026-10-04 | John   | Authoring actions for the user's own widgets                  |
+| 1.10    | 2026-10-08 | John   | NAV-015: choose where a provider is used                      |
+| 1.11    | 2026-10-19 | John   | NAV-016: one bot page (slice 1, Manage › Bots)                |
+| 1.12    | 2026-10-19 | John   | NAV-016 slice 2: the bot page modal (AC5)                     |
+| 1.13    | 2026-10-19 | John   | NAV-016 slice 3: the Bots view's bot page (AC6)               |
+| 1.14    | 2026-10-20 | John   | NAV-012: Change with AI / Edit the code yourself (Phase 3)    |
+| 1.15    | 2026-10-21 | John   | NAV-016 AC7: the Dash team's page (Phase 4a)                  |
+| 1.16    | 2026-10-21 | John   | NAV-008 AC5 drill-in list, NAV-011 runs by itself (4b)        |
+| 1.17    | 2026-10-22 | John   | Phase 5 reconciliation: status, NAV-001–005 ticked, Create    |
+| 1.18    | 2026-11-14 | John   | NAV-017: dashboards and folders in one place, nav folders     |
+| 1.19    | 2026-12-07 | John   | NAV-016 AC8: the bot page on the Bot settings layout (287)    |
+| 1.20    | 2026-12-12 | John   | AC14: Settings › Widgets one app-wide list (DASH-345)         |
+| 1.21    | 2026-12-14 | John   | AC16: four actions, the team bar (DASH-329)                   |
+| 1.22    | 2026-12-15 | John   | AC18: Dashboard settings › Team (DASH-334)                    |
+| 1.23    | 2026-12-15 | John   | AC16: Test panel, Resume, banner (DASH-337, marks 57–62)      |
+| 1.24    | 2026-12-15 | John   | AC16: Test → Setup · Ready / N to fix; no test job (DASH-337) |
 
 ---
 

@@ -1,0 +1,154 @@
+/**
+ * setupNeeds.test.js — what each bot needs, each thing checked (DASH-337,
+ * the Workflow's Setup panel): Check setup's `needs`, bot by bot, with the
+ * problems put on the bot they're about.
+ */
+"use strict";
+
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { preflight } = require("./preflight");
+const { setupNeeds } = require("./setupNeeds");
+
+const home = "/h";
+const team = {
+  declared: [
+    { name: "workRoot", label: "Work folder", type: "folder" },
+    {
+      name: "repo",
+      label: "Repos",
+      type: "table",
+      columns: [{ name: "url", label: "Repository", type: "url" }],
+    },
+  ],
+  values: {
+    workRoot: "/h/Code",
+    repo: [{ key: "app", url: "https://github.com/you/app" }],
+  },
+};
+const triage = {
+  id: "t",
+  name: "Triage",
+  instructions: "Read tickets.",
+  mcpServers: ["Jira"],
+  settings: [
+    { name: "tickets", label: "Where tickets come from", type: "tracker" },
+    { name: "slack", label: "Slack account", type: "text", required: true },
+  ],
+  settingValues: { tickets: { source: "jira", project: "DASH" } },
+};
+const coder = {
+  id: "c",
+  name: "Coder",
+  instructions: "Work in {workRoot} on {repo.url}, then git push.",
+  mcpServers: ["GitHub"],
+};
+
+const items = (r, id) => r.needs.bots.find((b) => String(b.botId) === id).items;
+const byKey = (list, key) => list.find((i) => i.key === key);
+
+describe("setupNeeds through preflight", () => {
+  it("lists each thing a bot needs, ✓ or ✗, with the problem on its bot", async () => {
+    const r = await preflight(
+      { bots: [triage, coder], team, home },
+      {
+        providerFailures: async (b) =>
+          b.id === "c" ? [{ serverName: "GitHub", message: "bad token" }] : [],
+        trackerStatus: () => ({ connected: false, granted: false }),
+        aiLogin: async () => ({ ok: true }),
+        aiProviderOf: () => "claude-code",
+        fetch: async () => ({
+          status: 200,
+          ok: true,
+          json: async () => ({ permissions: { push: false } }),
+        }),
+        gitState: null,
+        exists: () => false,
+      },
+    );
+    const t = items(r, "t");
+    assert.equal(byKey(t, "ai").ok, true);
+    assert.equal(byKey(t, "provider:Jira").ok, true);
+    const tr = byKey(t, "tracker:tickets");
+    assert.equal(tr.ok, false);
+    assert.equal(tr.need, "connect:jira");
+    assert.equal(tr.todo, "connect Jira");
+    const slack = byKey(t, "setting:slack");
+    assert.equal(slack.ok, false);
+    assert.equal(slack.owner, "bot");
+    assert.equal(slack.need, "set:t:slack");
+
+    const c = items(r, "c");
+    const gh = byKey(c, "provider:GitHub");
+    assert.equal(gh.ok, false);
+    assert.match(gh.text, /bad token/);
+    // The team's work folder, used by Coder, isn't there.
+    const wf = byKey(c, "setting:workRoot");
+    assert.equal(wf.ok, false);
+    assert.equal(wf.owner, "team");
+    assert.equal(wf.text, "~/Code isn't there");
+    assert.equal(wf.need, "set:team:workRoot");
+    // Coder pushes: it can read the repo, but not push to it.
+    const repo = byKey(c, "repo:you/app");
+    assert.equal(repo.ok, false);
+    assert.equal(repo.text, "Can read it, but can't push to it");
+    // Triage doesn't use the repo.
+    assert.equal(byKey(t, "repo:you/app"), undefined);
+    assert.deepEqual(r.needs.team, []);
+  });
+
+  it("a passing bot keeps its rows, each saying what was found", () => {
+    const n = setupNeeds({
+      bots: [
+        { ...triage, settingValues: { ...triage.settingValues, slack: "U1" } },
+      ],
+      team,
+      home,
+      problems: [],
+      trackersOf: () => [
+        { name: "tickets", label: "Where tickets come from", source: "jira" },
+      ],
+    });
+    const t = n.bots[0].items;
+    assert.ok(t.every((i) => i.ok));
+    assert.equal(byKey(t, "setting:slack").text, "U1");
+    assert.equal(byKey(t, "provider:Jira").text, "Connected");
+  });
+
+  it("package commands that are off, and problems no item claims", () => {
+    const n = setupNeeds({
+      bots: [coder],
+      team: null,
+      problems: [
+        { kind: "provider", bot: "Coder", provider: "Slack", message: "x" },
+        { kind: "repo-read", repo: "a/b", message: "no read" },
+      ],
+      off: [{ botId: "c", command: "npm test" }],
+    });
+    const c = n.bots[0].items;
+    assert.equal(byKey(c, "commands").text, "Off: npm test");
+    assert.equal(byKey(c, "commands").need, "commands");
+    // Slack isn't one of its providers: kept under it all the same.
+    assert.ok(c.some((i) => i.text === "x" && !i.ok));
+    // No one bot's: the team's.
+    assert.equal(n.team.length, 1);
+    assert.equal(n.team[0].text, "no read");
+  });
+
+  it("a repo no bot can read without a GitHub provider: Connect GitHub", () => {
+    const n = setupNeeds({
+      bots: [coder],
+      team,
+      problems: [
+        { kind: "repo-read", repo: "you/app", code: 404, message: "m" },
+      ],
+      repos: [{ slug: "you/app", table: "repo" }],
+      noToken: true,
+      pushes: () => true,
+    });
+    const repo = byKey(n.bots[0].items, "repo:you/app");
+    assert.equal(repo.ok, false);
+    assert.equal(repo.connect, "github");
+    assert.equal(repo.todo, "connect GitHub");
+  });
+});

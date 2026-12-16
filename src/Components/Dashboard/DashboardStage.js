@@ -8,6 +8,7 @@ import React, {
   useCallback,
   Profiler,
 } from "react";
+import { useSettingsClosedSignal } from "./useSettingsClosedSignal";
 import { LayoutContainer } from "../../Components/Layout";
 import { LayoutBuilder } from "../../Components/Layout";
 import {
@@ -1108,6 +1109,7 @@ const DashboardStageInner = ({
 
   // Unified App Settings Modal
   const [isAppSettingsOpen, setIsAppSettingsOpen] = useState(false);
+  useSettingsClosedSignal(isConfigModalOpen || isAppSettingsOpen);
   const [appSettingsInitialSection, setAppSettingsInitialSection] =
     useState("general");
   // Each request to show a section: a new one moves an open Settings there
@@ -3515,6 +3517,12 @@ const DashboardStageInner = ({
                           botsDirtyRef.current = d;
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
+                        // The Setup panel's Go to it for a shared value
+                        // (Dashboard settings › Team, DASH-337).
+                        onOpenDashboardSettings={(tab) => {
+                          setConfigModalTab(tab || "providers");
+                          setIsConfigModalOpen(true);
+                        }}
                         // The dashboard brief (DASH-316) is the dashboard's.
                         onSaveBrief={(brief) =>
                           saveRightAway(
