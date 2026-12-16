@@ -3523,7 +3523,6 @@ const DashboardStageInner = ({
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
                         onOpenDashboardSettings={openConfig}
-                        // The dashboard brief (DASH-316) is the dashboard's.
                         onSaveBrief={(brief) =>
                           saveRightAway(
                             { ...workspaceSelected, brief: cleanBrief(brief) },
