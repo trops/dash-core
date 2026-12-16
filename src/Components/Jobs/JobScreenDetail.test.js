@@ -166,6 +166,18 @@ describe("JobScreenDetail", () => {
     expect(calls.rerun[0][0]).toBe("j_fail");
   });
 
+  it("a failed job without its lead's request still runs again (bots.rerunJob)", async () => {
+    const bare = { ...FAILED, leadId: null, request: "" };
+    window.mainApi.bots.getJob = jest.fn(async () => bare);
+    show(bare);
+    const again = await screen.findByRole("button", {
+      name: "Run again from here",
+    });
+    expect(again).not.toBeDisabled();
+    fireEvent.click(again);
+    await waitFor(() => expect(calls.rerun).toHaveLength(1));
+  });
+
   it("⋯ › Delete job asks first, then deletes it", async () => {
     const onDeleted = jest.fn();
     show(DONE, { onDeleted });
