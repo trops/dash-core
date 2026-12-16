@@ -538,3 +538,150 @@ describe("the widget is updated while its panel is open (DASH-257)", () => {
     expect(screen.queryByTestId("widget-save-bar")).toBeNull();
   });
 });
+
+describe("the widget window (DASH-332 board)", () => {
+  test("its footer is always there: the note, Discard and Save", () => {
+    mockConfig = { userConfig: { title: { type: "text" } } };
+    const onCommit = jest.fn();
+    const onSave = jest.fn();
+    render(
+      <WidgetPanel
+        item={item}
+        workspace={workspace}
+        name="Counter"
+        only="settings"
+        cancelTitle="Discard"
+        onCommit={onCommit}
+        onSave={onSave}
+      />,
+    );
+    const bar = screen.getByTestId("widget-save-bar");
+    expect(bar).toHaveTextContent("No unsaved changes");
+    expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(screen.getByText("settings form"));
+    expect(bar).toHaveTextContent("1 unsaved change");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalled();
+  });
+
+  test("its raw settings button says Show raw settings", () => {
+    render(
+      <WidgetPanel
+        item={item}
+        workspace={workspace}
+        name="Counter"
+        only="settings"
+      />,
+    );
+    expect(screen.queryByText(/Advanced: raw settings/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show raw settings" }));
+    expect(screen.getByText("raw settings editor")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Hide raw settings" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Shows: which bot's result it shows (DASH-332, call 3 A)", () => {
+  const results = {
+    id: 4,
+    uuid: "9-r-4",
+    component: "dash.bots.BotResults",
+    type: "widget",
+    userPrefs: { title: "Unread email summary" },
+    listeners: {
+      showResult: ["bot:local/mail-summarizer[bot_mail].completed"],
+    },
+  };
+  const ws = { id: 9, layout: [results] };
+  beforeEach(() => {
+    window.mainApi = {
+      bots: {
+        list: () =>
+          Promise.resolve([
+            {
+              id: "bot_mail",
+              name: "Mail summarizer",
+              ref: "local/mail-summarizer",
+              workspaceId: 9,
+            },
+            {
+              id: "bot_lead",
+              name: "Inbox lead",
+              role: "lead",
+              workspaceId: 9,
+            },
+            { id: "bot_coder", name: "Coder", workspaceId: 9 },
+            { id: "bot_away", name: "Elsewhere", workspaceId: 1 },
+          ]),
+      },
+    };
+  });
+  afterEach(() => {
+    delete window.mainApi;
+  });
+
+  test("reads the widget's showResult listener; saving waits for Save", async () => {
+    mockConfig = {
+      userConfig: { title: { type: "text" } },
+      eventHandlers: ["showResult"],
+    };
+    const onCommit = jest.fn();
+    render(
+      <WidgetPanel
+        item={results}
+        workspace={ws}
+        name="Unread email summary"
+        only="settings"
+        cancelTitle="Discard"
+        onCommit={onCommit}
+      />,
+    );
+    const shows = screen.getByRole("combobox", { name: "Shows" });
+    await waitFor(() =>
+      expect(shows).toHaveDisplayValue("Mail summarizer's result"),
+    );
+    expect(
+      Array.from(shows.querySelectorAll("option")).map((o) => o.textContent),
+    ).toEqual(["Mail summarizer's result", "Coder's result", "Nothing yet"]);
+    fireEvent.change(shows, { target: { value: "bot_coder" } });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    const next = onCommit.mock.calls[0][0];
+    expect(next.layout[0].listeners).toEqual({
+      showResult: ["bot:local/coder[bot_coder].completed"],
+    });
+    expect(screen.getByTestId("widget-save-bar")).toHaveTextContent(
+      "1 unsaved change",
+    );
+    // Discard puts the listener back.
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    const back = onCommit.mock.calls[onCommit.mock.calls.length - 1][0];
+    expect(back.layout[0].listeners).toEqual(results.listeners);
+  });
+
+  test("Nothing yet unwires it; a widget without the handler has no Shows", async () => {
+    mockConfig = { userConfig: {}, eventHandlers: ["showResult"] };
+    const onCommit = jest.fn();
+    const { unmount } = render(
+      <WidgetPanel
+        item={results}
+        workspace={ws}
+        name="Unread email summary"
+        only="settings"
+        onCommit={onCommit}
+      />,
+    );
+    expect(screen.queryByText(/has no settings/)).toBeNull();
+    const shows = screen.getByRole("combobox", { name: "Shows" });
+    await waitFor(() =>
+      expect(shows).toHaveDisplayValue("Mail summarizer's result"),
+    );
+    fireEvent.change(shows, { target: { value: "" } });
+    expect(onCommit.mock.calls[0][0].layout[0].listeners).toEqual({});
+    unmount();
+    mockConfig = { userConfig: {} };
+    render(<WidgetPanel item={item} workspace={workspace} name="Counter" />);
+    expect(screen.queryByRole("combobox", { name: "Shows" })).toBeNull();
+  });
+});

@@ -1,7 +1,7 @@
 # PRD: Widget Settings Checks and the Widget Side Panel
 
 **Status:** Implemented
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-12-15
 **Owner:** trops
 **Related PRDs:** [Widget Guard and Safe Start](./widget-guard.md), [Lead Workspace](./lead-workspace.md)
 
@@ -87,6 +87,39 @@ the first one.
 - **Open larger ⤢:** a modal with Settings / Connections / Listens for / Advanced, the problems line and the same Save bar.
   The side panel says "Open in the larger view." meanwhile.
 
+### The widget window (DASH-332, the screen map's Widget Settings board)
+
+The widget's ⋯ › **Settings** / **Events** opens its settings as a **window over the dashboard** (dash-react
+`SettingsModal`, 720 × 600), no longer a sheet at the dashboard's right edge (DASH-314):
+
+- **Title bar:** the widget's name, then one line saying what kind of widget it is and its package ("Bot results ·
+  @dash/bots"), and ✕. ✕, Escape or a click outside closes it.
+- **Tabs** **Settings** and **Events**, at the top of the window's body.
+- **Settings** keeps everything it had: its problems, its settings, Connections, Notifications and Schedule when it has
+  them, and the raw settings, whose button reads **Show raw settings** / **Hide raw settings**.
+- **Events** keeps Sends, Listens for, broken links and All listeners on this dashboard.
+- **Footer:** the window's own footer, always there: the unsaved-changes note at the left ("No unsaved changes", "1
+  unsaved change", "Fix 1 setting first"), **Discard** and **Save** at the right. Both wait for a change; Save waits
+  while a changed setting fails.
+
+**Call 3 — decided A (John, 2026-12-16, "A: Shows field"):** a widget that takes a bot's result (its `.dash.js`
+declares a **`showResult`** handler; the built-in Bot results widget does) has a **Shows** picker in Settings, under its
+settings: each bot on the dashboard's team as "**<bot>'s result**" (not the lead), then "**Nothing yet**".
+
+- **One link, two places.** Shows reads and writes the widget's `listeners.showResult =
+  ["bot:<ref>[<botId>].completed"]` — exactly the wiring entry Dashboard settings › **Wiring** lists for that bot's
+  "completed" (DASH-333) — so a change in either shows in the other. There is no second store
+  (`src/utils/resultsLink.js`, `electron/utils/resultsLink.js`).
+- Picking a bot replaces the bot it showed; **Nothing yet** unwires it. Like every widget edit it waits for **Save**;
+  **Discard** puts it back.
+- **Bot results** (`dash.bots.BotResults`) shows the bot its `showResult` listener names. Its settings are **Title**
+  (the board's) and Shows; its old **Bot** text setting (`userPrefs.botId`) is gone. Every other writer of its bot
+  writes the same listener through `linkResultsWidget`: the bot picker inside the widget (`bots.bindBotWidget`), a bot's
+  Show on dashboard (`bots.addBotWidget`), a plan build's results widget and a downloaded team's results widgets.
+- **Dashboards saved before:** on launch the main process turns each Bot results widget's `userPrefs.botId` into its
+  listener once and drops the setting (`migrateResultsLinksOnce`); until then (or for a bot that's gone) the widget
+  reads `botId` as a fallback.
+
 ### Pictures a widget couldn't show (`src/Widget/pictureProblems.js`)
 
 - Capture-phase `error` / `load` on `<img>` inside a widget's box. The box carries `data-widget-uuid` (the copy) and
@@ -134,6 +167,13 @@ the first one.
 - [x] View code is in the side panel, the larger view, the card's ⋮ menu and the Widgets page, with version and build time.
 - [x] Open larger shows the same sections and Save bar.
 - [x] The team's build refuses an address/email setting typed `text`.
+- [x] DASH-332: ⋯ › Settings / Events opens the widget's window: name, kind · package, ✕; Settings / Events tabs; a footer
+      that is always there with the note, Discard and Save. Nothing the sheet had is gone.
+- [x] DASH-332 call 3 A: Settings › Shows ("<bot>'s result" / "Nothing yet") reads and writes the widget's showResult
+      listener, the entry Wiring lists; it waits for Save; Discard puts it back.
+- [x] DASH-332: Bot results' bot is its showResult listener; its picker, Show on dashboard, plan builds and team
+      installs write the same listener; an old `userPrefs.botId` moves to the listener on launch and is read only as a
+      fallback.
 
 ## Implementation Notes
 

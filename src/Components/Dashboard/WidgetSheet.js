@@ -1,14 +1,11 @@
-import React, { useContext, useMemo, useRef, useState } from "react";
-import {
-  ButtonIcon3,
-  Tabs3,
-  ThemeContext,
-  getStylesForItem,
-  themeObjects,
-} from "@trops/dash-react";
+import React, { useMemo, useRef, useState } from "react";
+import { SettingsModal, Tabs3 } from "@trops/dash-react";
 import { LayoutModel } from "../../Models";
 import { ComponentManager } from "../../ComponentManager";
-import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
+import {
+  pickWidgetDisplayName,
+  widgetPackageLabel,
+} from "../../utils/widgetIdentity";
 import { WidgetPanel } from "./WidgetPanel";
 import {
   PendingSettingsContext,
@@ -71,14 +68,35 @@ export function withPlaceLayout(dashboard, where, pageWorkspace) {
 }
 
 /**
- * WidgetSheet — a widget's settings on the dashboard, beside it (DASH-314,
- * the WidgetMenu board): the widget's ⋯ › Settings or Events opens it. Its
- * name and ✕, then two tabs — Settings (what you set on it: its settings,
- * connections, schedule…) and Events (what it sends and to whom, what it
- * listens for, its broken links, and All listeners on this dashboard) —
- * and a footer with its unsaved changes, Discard and Save. Changes wait for
- * Save; Save writes the dashboard (`onSave(nextDashboard)`). The dashboard
- * stays in view and usable beside it.
+ * The window's one line under the widget's name: what kind of widget it is
+ * and its package ("Bot results · @dash/bots", the DASH-332 board). The
+ * kind is its name with no title set on this copy; either part is left out
+ * when there's nothing to show.
+ */
+export function widgetSheetStatus(item, config) {
+  if (!item) return null;
+  const kind = pickWidgetDisplayName(
+    { component: item.component },
+    config ? { ...config, userConfig: undefined } : config,
+  );
+  const parts = [kind, widgetPackageLabel(item.component)].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+// The board's window: 720 × 600, less on a small screen.
+const WINDOW_WIDTH = "w-[min(720px,calc(100vw-32px))]";
+const WINDOW_HEIGHT = "h-[min(600px,calc(100vh-96px))]";
+
+/**
+ * WidgetSheet — a widget's settings, the widget's ⋯ › Settings or Events
+ * (DASH-314; a window over the dashboard since DASH-332, the screen map's
+ * Widget Settings board). Its name, what kind of widget it is and its
+ * package, and ✕; then two tabs — Settings (what you set on it: its
+ * settings, connections, schedule…) and Events (what it sends and to whom,
+ * what it listens for, its broken links, and All listeners on this
+ * dashboard) — and a footer with its unsaved changes, Discard and Save.
+ * Changes wait for Save; Save writes the dashboard (`onSave(nextDashboard)`).
+ * ✕, Escape or a click outside closes it.
  */
 export const WidgetSheet = ({
   dashboard,
@@ -89,7 +107,6 @@ export const WidgetSheet = ({
   onSave,
   onOpenAllListeners = null,
 }) => {
-  const { currentTheme = {} } = useContext(ThemeContext) || {};
   const [tab, setTab] = useState(initialTab);
   // A new ⋯ › Settings / Events on the same widget switches the tab.
   const [seenRequest, setSeenRequest] = useState(tabRequest);
@@ -105,17 +122,8 @@ export const WidgetSheet = ({
   const [savedAt, setSavedAt] = useState(0);
   const pending = useMemo(() => createPendingSettings(), []);
   if (!target) return null;
-  const name = pickWidgetDisplayName(
-    target.item,
-    ComponentManager.config(target.item.component, target.item),
-  );
-  const hairline = `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
-  // An opaque panel (the theme's Panel), so nothing shows through it in
-  // either light or dark.
-  const panel = getStylesForItem(themeObjects.PANEL, currentTheme, {
-    grow: false,
-  });
-  const surface = `${panel.backgroundColor || ""} ${panel.textColor || ""}`;
+  const config = ComponentManager.config(target.item.component, target.item);
+  const name = pickWidgetDisplayName(target.item, config);
 
   const save = () => {
     const draft = draftRef.current;
@@ -131,55 +139,51 @@ export const WidgetSheet = ({
   };
 
   return (
-    <aside
-      aria-label={`${name} settings`}
-      data-testid="widget-sheet"
-      // Over the dashboard's right side, as the board draws it: the
-      // dashboard keeps its size and stays usable to the left.
-      className={`fixed top-0 right-0 bottom-0 z-40 flex flex-col min-h-0 border-l shadow-2xl ${hairline} ${surface}`}
-      style={{ width: "min(520px, 100%)" }}
+    <SettingsModal
+      isOpen
+      setIsOpen={(open) => {
+        if (!open) onClose();
+      }}
+      width={WINDOW_WIDTH}
+      height={WINDOW_HEIGHT}
     >
-      <div className={`flex flex-col gap-2.5 px-5 py-4 border-b ${hairline}`}>
-        <div className="flex flex-row items-center justify-between gap-2">
-          <span className="dr-heading text-lg font-semibold truncate">
-            {name}
-          </span>
-          <ButtonIcon3
-            icon="xmark"
-            ariaLabel="Close"
-            className="h-8 w-9"
-            onClick={onClose}
-          />
+      <SettingsModal.Title
+        padding="px-5 py-4"
+        title={name}
+        status={widgetSheetStatus(target.item, config)}
+        onClose={onClose}
+      />
+      <section
+        aria-label={`${name} settings`}
+        data-testid="widget-sheet"
+        className="flex flex-col flex-1 min-h-0"
+      >
+        <div className="flex-shrink-0 px-5 pt-5">
+          <Tabs3 value={tab} onValueChange={setTab}>
+            <Tabs3.List>
+              <Tabs3.Trigger value="settings">Settings</Tabs3.Trigger>
+              <Tabs3.Trigger value="events">Events</Tabs3.Trigger>
+            </Tabs3.List>
+          </Tabs3>
         </div>
-        <Tabs3
-          value={tab}
-          onValueChange={setTab}
-          backgroundColor="bg-transparent"
-          className="border-0"
-        >
-          <Tabs3.List className="w-full grid grid-cols-2">
-            <Tabs3.Trigger value="settings">Settings</Tabs3.Trigger>
-            <Tabs3.Trigger value="events">Events</Tabs3.Trigger>
-          </Tabs3.List>
-        </Tabs3>
-      </div>
-      <PendingSettingsContext.Provider value={pending}>
-        <WidgetPanel
-          key={uuid}
-          item={target.item}
-          workspace={target.workspace}
-          name={name}
-          only={tab === "events" ? "events" : "settings"}
-          cancelTitle="Discard"
-          onCommit={(ws) => {
-            draftRef.current = ws;
-          }}
-          onSave={save}
-          savedAt={savedAt}
-          onOpenAllListeners={onOpenAllListeners}
-        />
-      </PendingSettingsContext.Provider>
-    </aside>
+        <PendingSettingsContext.Provider value={pending}>
+          <WidgetPanel
+            key={uuid}
+            item={target.item}
+            workspace={target.workspace}
+            name={name}
+            only={tab === "events" ? "events" : "settings"}
+            cancelTitle="Discard"
+            onCommit={(ws) => {
+              draftRef.current = ws;
+            }}
+            onSave={save}
+            savedAt={savedAt}
+            onOpenAllListeners={onOpenAllListeners}
+          />
+        </PendingSettingsContext.Provider>
+      </section>
+    </SettingsModal>
   );
 };
 

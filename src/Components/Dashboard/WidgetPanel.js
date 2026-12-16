@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import deepEqual from "deep-equal";
 import {
-  Button,
   Button2,
   Button3,
   Modal,
@@ -25,8 +24,6 @@ import { WorkspaceModel } from "../../Models";
 import {
   settingType,
   validateSettings,
-  fixFirstText,
-  unsavedText,
 } from "../../utils/userConfigValidation";
 import {
   clearPictureProblems,
@@ -40,6 +37,9 @@ import { ListensFor } from "./ListensFor";
 import { BrokenLinks, SendsTo } from "./SendsTo";
 import { forEachWidget } from "../../utils/providerResolution";
 import { WidgetCodeModal } from "./WidgetCodeModal";
+import { WidgetSaveBar } from "./WidgetSaveBar";
+import { ShowsField } from "./ShowsField";
+import { showsResults } from "../../utils/resultsLink";
 import { versionLine } from "./useWidgetSources";
 import { refreshCopy } from "../../utils/refreshCopyDefaults";
 import { useWidgetIssues, useWidgetMutedIssues } from "../../hooks/useIssues";
@@ -382,6 +382,16 @@ export const WidgetPanel = ({
     Object.keys(userConfig).find((k) => /url|address|host/i.test(k)) ||
     null;
 
+  // Which bot's result it shows (DASH-332, call 3 A): its showResult
+  // listener, the link Dashboard settings › Wiring lists.
+  const showsField = showsResults(local.item, config) ? (
+    <ShowsField
+      item={local.item}
+      workspace={local.workspace}
+      onUpdate={onUpdate}
+    />
+  ) : null;
+
   const settingsSection = (
     <section
       ref={refs.settings}
@@ -399,9 +409,10 @@ export const WidgetPanel = ({
             showAllErrors={revealAll}
           />
         </div>
-      ) : (
+      ) : showsField ? null : (
         empty(`${name} has no settings.`)
       )}
+      {showsField}
     </section>
   );
 
@@ -488,11 +499,22 @@ export const WidgetPanel = ({
       <section
         ref={refs.advanced}
         aria-label="Advanced"
-        className={`flex flex-col gap-2 border-t pt-3 ${hairline}`}
+        className={
+          sheet
+            ? "flex flex-col gap-2"
+            : `flex flex-col gap-2 border-t pt-3 ${hairline}`
+        }
       >
         <div>
           <Button3
-            title={rawOpen ? "Hide raw settings" : "Advanced: raw settings"}
+            // The widget window's words (DASH-332 board): Show raw settings.
+            title={
+              rawOpen
+                ? "Hide raw settings"
+                : sheet
+                  ? "Show raw settings"
+                  : "Advanced: raw settings"
+            }
             size="sm"
             ariaLabel={rawOpen ? "Hide raw settings" : "Show raw settings"}
             onClick={() => setRawOpen((v) => !v)}
@@ -580,40 +602,16 @@ export const WidgetPanel = ({
     </>
   );
 
-  const saveBar =
-    sheet || changes > 0 || blockingKeys.length > 0 ? (
-      <div
-        role="group"
-        aria-label="Unsaved changes"
-        data-testid="widget-save-bar"
-        className={`flex-shrink-0 flex flex-row items-center gap-2 px-4 py-3 border-t ${hairline}`}
-      >
-        <span
-          role="status"
-          className={`flex-1 text-xs ${
-            blockingKeys.length ? status.error.icon : muted
-          }`}
-        >
-          {blockingKeys.length
-            ? fixFirstText(blockingKeys.length)
-            : changes > 0
-              ? unsavedText(changes)
-              : "No unsaved changes"}
-        </span>
-        <Button2
-          title={cancelTitle}
-          size={sheet ? "md" : "sm"}
-          onClick={cancel}
-          disabled={sheet && changes === 0}
-        />
-        <Button
-          title="Save"
-          size={sheet ? "md" : "sm"}
-          onClick={save}
-          disabled={blockingKeys.length > 0 || (sheet && changes === 0)}
-        />
-      </div>
-    ) : null;
+  const saveBar = (
+    <WidgetSaveBar
+      sheet={sheet}
+      changes={changes}
+      blocking={blockingKeys.length}
+      cancelTitle={cancelTitle}
+      onCancel={cancel}
+      onSave={save}
+    />
+  );
 
   const problemsLine = pictures.length ? (
     <div
@@ -673,7 +671,7 @@ export const WidgetPanel = ({
     <div className="flex flex-col flex-1 min-h-0" data-testid="widget-panel">
       {sheet ? (
         <>
-          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-4 px-5 py-4">
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-4 px-5 pt-4 pb-5">
             {only === "events" ? (
               eventSections
             ) : (
