@@ -57,15 +57,17 @@ export const BOT_WIDGET_CONFIGS = [
     description:
       "One bot's latest result: status, when it ran and why, its answer, approvals waiting, and Run now.",
     events: [],
-    eventHandlers: [],
+    // Which bot it shows is its showResult listener (DASH-332): set in its
+    // Settings › Shows, in Dashboard settings › Wiring, by picking a bot in
+    // the widget or by a bot's Show on dashboard (utils/resultsLink.js).
+    eventHandlers: ["showResult"],
     providers: [],
+    // Its name on the dashboard (the screen map's Widget Settings board).
     userConfig: {
-      botId: {
+      title: {
         type: "text",
         defaultValue: "",
-        displayName: "Bot",
-        instructions:
-          "Set by a bot's Show on dashboard, or by picking a bot in the widget.",
+        displayName: "Title",
         required: false,
       },
     },

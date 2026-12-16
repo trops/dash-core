@@ -29,6 +29,7 @@ import {
   pillWidth,
   segmentsPath,
 } from "./teamDiagram";
+import { SHOW_RESULT, resultsBotOf } from "../../utils/resultsLink";
 
 /** The built-in widget that shows one bot's answers and results. */
 export const BOT_RESULTS = "dash.bots.BotResults";
@@ -136,16 +137,20 @@ export function diagramWidgets(workspace, getConfig = () => null) {
         gridItemId: cell.gridItemId ?? null,
         cellNumber: cell.cellNumber ?? null,
         handlers,
-        listens: botListeners(item),
+        // A results widget's showResult is its bot (resultsBotId), drawn
+        // once as "results".
+        listens: botListeners(item).filter(
+          (l) =>
+            item.component !== BOT_RESULTS || l.handlerName !== SHOW_RESULT,
+        ),
         // Every listener name it's wired with — a new one never reuses one.
         listenerNames:
           item.listeners && typeof item.listeners === "object"
             ? Object.keys(item.listeners)
             : [],
+        // Its showResult listener, else a botId saved before (DASH-332).
         resultsBotId:
-          item.component === BOT_RESULTS && prefs.botId
-            ? String(prefs.botId)
-            : null,
+          item.component === BOT_RESULTS ? resultsBotOf(item) : null,
         settings: prefs,
         providers:
           item.selectedProviders && typeof item.selectedProviders === "object"

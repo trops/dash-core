@@ -218,3 +218,28 @@ describe("widgetLayout", () => {
     expect(l.bottom).toBeGreaterThan(l.cards[2].y);
   });
 });
+
+describe("a Bot results widget's bot is its showResult listener (DASH-332)", () => {
+  const ws = {
+    id: 5,
+    layout: [
+      {
+        id: 2,
+        component: "dash.bots.BotResults",
+        dashboardId: 5,
+        userPrefs: {},
+        listeners: {
+          showResult: ["bot:local/mail-summarizer[bot_mail].completed"],
+        },
+      },
+    ],
+  };
+  test("resultsBotId reads it, drawn once as results", () => {
+    const [w] = diagramWidgets(ws);
+    expect(w.resultsBotId).toBe("bot_mail");
+    expect(w.listens).toEqual([]);
+    expect(widgetEdges([w], [{ id: "bot_mail" }])).toEqual([
+      expect.objectContaining({ from: "bot_mail", kind: "results" }),
+    ]);
+  });
+});
