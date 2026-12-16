@@ -193,6 +193,11 @@ export function loopText(step) {
  */
 export function lineSteps(line = []) {
   const out = [];
+  // A check's Send back → To (DASH-337): ↺ that bot, else its own.
+  const nameOf = (id) => {
+    const b = list(line).find((x) => x && String(x.id) === String(id));
+    return b ? b.name || "Bot" : null;
+  };
   for (const bot of line) {
     out.push({ k: "bot", name: bot.name || "Bot", botId: bot.id, bot });
     const checks = bot.checks || null;
@@ -203,7 +208,7 @@ export function lineSteps(line = []) {
         botId: bot.id,
         bot,
         index,
-        back: bot.name || "Bot",
+        back: (s.backTo && nameOf(s.backTo)) || bot.name || "Bot",
         fail: s.kind === "you" ? null : failOf(s, checks),
       });
     });

@@ -431,3 +431,26 @@ describe("the line's whole chain (DASH-318)", () => {
     expect(names(lineBots(bots))).toEqual(["a"]);
   });
 });
+
+// A check's Send back → To (DASH-337): ↺ names that bot.
+describe("lineSteps: a check sent back to another bot", () => {
+  it("says ↺ <that bot>", () => {
+    const coder = { id: "c", name: "Coder" };
+    const rev = {
+      id: "r",
+      name: "Reviewer",
+      checks: {
+        steps: [
+          {
+            id: "step_c1",
+            kind: "check",
+            name: "Review approved",
+            backTo: "c",
+          },
+        ],
+      },
+    };
+    const steps = lineSteps([coder, rev]);
+    expect(steps.find((s) => s.name === "Review approved").back).toBe("Coder");
+  });
+});
