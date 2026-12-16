@@ -123,8 +123,8 @@ export function commandList({
   if (ws && on.openDashboardSettings) {
     doIt.push({
       key: "listeners",
-      label: "Dashboard settings › Listeners",
-      keywords: "events wiring",
+      label: "Dashboard settings › Wiring",
+      keywords: "events listeners wire",
       run: () => on.openDashboardSettings("listeners"),
     });
   }

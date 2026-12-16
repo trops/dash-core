@@ -6,27 +6,35 @@
  * it's tested on its own.
  */
 
-// [key, label, extra search words], in menu order.
+// [key, label, extra search words], in menu order: the screen map's
+// Dashboard settings (DASH-333, marks 13–16): General first, Providers
+// shown as Connections and Listeners as Wiring, Team last. The keys stay
+// "providers" and "listeners" so old links and test ids keep working.
 export const DASHBOARD_PAGES = [
   {
-    key: "providers",
-    label: "Providers",
-    words: "connections accounts services credentials missing unresolved",
-  },
-  {
-    key: "listeners",
-    label: "Listeners",
-    words: "events wiring handlers senders bots unwire",
-  },
-  {
-    key: "notifications",
-    label: "Notifications",
-    words: "alerts notify enable disable",
+    key: "general",
+    label: "General",
+    words: "name rename folder theme colors layout scrollable pinned sidebar",
   },
   {
     key: "widgets",
     label: "Widgets",
     words: "settings fields values bulk all",
+  },
+  {
+    key: "providers",
+    label: "Connections",
+    words: "providers accounts services credentials missing unresolved connect",
+  },
+  {
+    key: "listeners",
+    label: "Wiring",
+    words: "listeners events wire handlers senders bots unwire",
+  },
+  {
+    key: "notifications",
+    label: "Notifications",
+    words: "alerts notify enable disable",
   },
   {
     key: "permissions",
@@ -47,6 +55,13 @@ export const DASHBOARD_PAGES = [
   },
 ];
 
+// The screen map's page names, for links that use them.
+const PAGE_ALIASES = {
+  bots: "team",
+  connections: "providers",
+  wiring: "listeners",
+};
+
 // Pages whose changes are written as they're made, not by the footer's
 // Save (notification switches, MCP grants).
 export const IMMEDIATE_PAGES = ["notifications", "permissions"];
@@ -61,22 +76,31 @@ export function dashboardPages(query = "") {
   ).map(({ key, label }) => ({ key, label }));
 }
 
-/** The page to open on: a page key, else Providers. "bots" is Team now. */
+/**
+ * The page to open on: a page key, else General. "bots" is Team now;
+ * "connections" and "wiring" (the screen map's names) open Providers and
+ * Listeners.
+ */
 export function initialDashboardPage(tab) {
-  if (tab === "bots") return "team";
-  return DASHBOARD_PAGES.some((p) => p.key === tab) ? tab : "providers";
+  const key = PAGE_ALIASES[tab] || tab;
+  return DASHBOARD_PAGES.some((p) => p.key === key) ? key : "general";
 }
 
 /** [title, what this is, when you'd change it] for a page. */
 export function dashboardPageText(page) {
   const T = {
+    general: [
+      "General",
+      "This dashboard's name, its folder, its theme and how its layout behaves.",
+      "To rename it, move it to another folder, or change its look.",
+    ],
     providers: [
-      "Providers",
+      "Connections",
       "The account or service each widget uses, set for every widget of a kind at once or one widget at a time.",
       "A widget needs a provider, or should use another account.",
     ],
     listeners: [
-      "Listeners",
+      "Wiring",
       "What happens when a widget or a bot sends an event: the widgets that listen to it.",
       "One widget should react to another, or to a bot.",
     ],

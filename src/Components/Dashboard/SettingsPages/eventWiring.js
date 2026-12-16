@@ -225,6 +225,7 @@ export function listenersFor(
               String(w.receiverItemId) === String(r.itemId) &&
               w.handlerName === handlerName,
           ) || null,
+        saved: saved.has(key),
         stale: null,
       });
     }
@@ -271,6 +272,7 @@ export function listenersFor(
           ).label || removedSenderName(w.receiverComponent),
       handlerName: w.handlerName,
       entry,
+      saved: saved.has(key),
       stale: receiver ? "handler-not-declared" : "receiver-missing",
     });
   }

@@ -41,6 +41,11 @@ import { ListenersPage } from "./SettingsPages/ListenersPage";
 import { ProvidersPage } from "./SettingsPages/ProvidersPage";
 import { NotificationsPage } from "./SettingsPages/NotificationsPage";
 import {
+  GeneralPage,
+  generalChanges,
+  generalValues,
+} from "./SettingsPages/GeneralPage";
+import {
   DependenciesPage,
   dashboardDependencies,
 } from "./SettingsPages/DependenciesPage";
@@ -55,10 +60,10 @@ import {
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
 
-// The Dashboard settings mockup's window: 1240 × 844 at most.
-const WINDOW_WIDTH = "w-[min(1240px,calc(100vw-32px))]";
+// The screen map's Dashboard settings window (DASH-333): 1160 × 844 at
+// most, 20px from the top (the stories' overlay), not centred.
+const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))] self-start mt-5";
 const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
-const GUTTER = { scrollbarGutter: "stable" };
 const NO_LISTENERS = { adds: [], removes: [] };
 const LISTENERS_VIEW = {
   picked: null,
@@ -69,16 +74,16 @@ const LISTENERS_VIEW = {
 
 /**
  * DashboardConfigModal — Dashboard settings (DASH-289, the Dashboard
- * settings mockup; dash-react's `Screens/Dashboard settings › Listeners`):
- * a SettingsModal window with a menu of pages (a search finds one) —
- * Providers, Listeners, Notifications, Widgets, Permissions,
- * Dependencies, Team — one page at a time, each with its heading and "What this
- * is / When you'd change it", and a footer with its unsaved changes,
- * Discard and Save.
+ * settings mockup; the screen map's Dashboard settings, DASH-333): a
+ * SettingsModal window with a menu of pages — General, Widgets,
+ * Connections (key "providers"), Wiring (key "listeners"), Notifications,
+ * Permissions, Dependencies, Team — one page at a time, each with its
+ * heading, and a footer with its unsaved changes, Discard and Save.
  *
- * Providers, Listeners and Widgets changes are staged here, so they wait
- * across pages and are saved together in one call, `onSaveAll({ bindings,
- * listeners, prefs })`: the host applies them to one workspace in turn
+ * General, Connections, Wiring and Widgets changes are staged here, so
+ * they wait across pages and are saved together in one call,
+ * `onSaveAll({ bindings, listeners, prefs, general })`: the host applies
+ * them to one workspace in turn
  * (applyDashboardSettings), so no kind overwrites another. Without it,
  * the older per-kind callbacks are called. Save closes the window.
  * Notifications (outside editing) and Permissions write as they change.
@@ -114,7 +119,12 @@ const LISTENERS_VIEW = {
  * @param {(changes: Array<{widgetId, key, value}>) => void} [onSaveUserPrefs]
  * @param {() => void} [onSkip]  "Skip for now" while a required provider is
  *   missing: closes and hides the dashboard's banner for this session
- * @param {string} [initialTab]  the page to open on ("providers" …)
+ * @param {string} [initialTab]  the page to open on ("general",
+ *   "providers" …)
+ * @param {Array} [menuItems]  the folders (General's Folder)
+ * @param {object} [themes]  the app's themes by key (General's Theme)
+ * @param {boolean} [scrollableEnabled]  the shown page's Scrollable
+ * @param {string} [activePageId]  the page General's Scrollable sets
  * @param {() => void} [onOpenBotsView]  the Team page's "Open workflow"
  * @param {object[]} [workspaces]  every dashboard (the Team page's bot
  *   window lists where a bot is used)
@@ -138,6 +148,10 @@ export const DashboardConfigModal = ({
   onOpenBotsView = null,
   workspaces = undefined,
   onEditInPanel = null,
+  menuItems = [],
+  themes = {},
+  scrollableEnabled = false,
+  activePageId = null,
 }) => {
   if (!isOpen) return null;
   return (
@@ -157,6 +171,10 @@ export const DashboardConfigModal = ({
       onOpenBotsView={onOpenBotsView}
       workspaces={workspaces}
       onEditInPanel={onEditInPanel}
+      menuItems={menuItems}
+      themes={themes}
+      scrollableEnabled={scrollableEnabled}
+      activePageId={activePageId}
     />
   );
 };
@@ -179,6 +197,10 @@ function DashboardSettingsWindow({
   onOpenBotsView,
   workspaces,
   onEditInPanel,
+  menuItems,
+  themes,
+  scrollableEnabled,
+  activePageId,
 }) {
   const t = useDashTokens();
   const statusTokens = useStatusTokens();
@@ -198,6 +220,20 @@ function DashboardSettingsWindow({
   const [stagedListeners, setStagedListeners] = useState(NO_LISTENERS);
   // Staged widget settings: widgetId → { [fieldKey]: value }.
   const [stagedPrefs, setStagedPrefs] = useState({});
+  // General (DASH-333): staged name, folder, theme and layout switches.
+  const [stagedGeneral, setStagedGeneral] = useState({});
+  const savedGeneral = useMemo(
+    () =>
+      generalValues(workspace, {
+        scrollable: scrollableEnabled,
+        menuItems,
+      }),
+    [workspace, scrollableEnabled, menuItems],
+  );
+  const realGeneral = useMemo(
+    () => generalChanges(savedGeneral, stagedGeneral),
+    [savedGeneral, stagedGeneral],
+  );
   // The workflow as a listener (DASH-316): its first bot's staged triggers.
   const flow = useWorkflowEntry(workspace);
   const [stagedTriggers, setStagedTriggers] = useState(NO_TRIGGERS);
@@ -361,6 +397,7 @@ function DashboardSettingsWindow({
   const changes =
     stagedChangeCount(realStaged, stagedListeners, stagedPrefs) +
     triggerChanges(stagedTriggers) +
+    Object.keys(realGeneral).length +
     teamChanges;
   const dirty = changes > 0;
 
@@ -445,6 +482,7 @@ function DashboardSettingsWindow({
     setStaged({});
     setStagedListeners(NO_LISTENERS);
     setStagedPrefs({});
+    setStagedGeneral({});
     setStagedTriggers(NO_TRIGGERS);
     if (teamSave.current) teamSave.current.discard();
   }
@@ -483,13 +521,22 @@ function DashboardSettingsWindow({
     }
     const hasListeners =
       stagedListeners.adds.length > 0 || stagedListeners.removes.length > 0;
+    const hasGeneral = Object.keys(realGeneral).length > 0;
     if (typeof onSaveAll === "function") {
       // One call: the host applies every kind to the same workspace.
-      if (bindingChanges.length || hasListeners || prefChanges.length) {
+      if (
+        bindingChanges.length ||
+        hasListeners ||
+        prefChanges.length ||
+        hasGeneral
+      ) {
         onSaveAll({
           bindings: bindingChanges,
           listeners: stagedListeners,
           prefs: prefChanges,
+          ...(hasGeneral
+            ? { general: { ...realGeneral, pageId: activePageId } }
+            : {}),
         });
       }
     } else {
@@ -548,6 +595,16 @@ function DashboardSettingsWindow({
   const scrollbar = `overflow-y-auto scrollbar scrollbar-thin scrollbar-track-transparent ${themeVariant === "light" ? "scrollbar-thumb-gray-300" : "scrollbar-thumb-gray-700"}`;
 
   const body = {
+    general: (
+      <GeneralPage
+        values={{ ...savedGeneral, ...stagedGeneral }}
+        menuItems={menuItems}
+        themes={themes}
+        onChange={(patch) =>
+          setStagedGeneral((prev) => ({ ...prev, ...patch }))
+        }
+      />
+    ),
     providers: (
       <ProvidersPage
         grouped={grouped}
@@ -609,7 +666,6 @@ function DashboardSettingsWindow({
       >
         <SettingsModal inline>
           <SettingsModal.Title
-            padding="px-5 py-4"
             closeIconSize="h-[13px] w-[13px]"
             title={`${name} settings`}
             status={
@@ -639,16 +695,16 @@ function DashboardSettingsWindow({
               ))}
             </Sidebar.Content>
           </Sidebar>
-          {/* The page scrolls here, its gutter kept so nothing shifts when a
-              page gets long; lists inside never scroll on their own. */}
+          {/* The page scrolls here, full width as the screen map draws it
+              (no gutter kept for a scrollbar); lists inside never scroll on
+              their own. */}
           <SettingsModal.Body padding="p-0" scrollable={false}>
             <div
               className={`h-full min-h-0 px-6 py-5 ${scrollbar}`}
-              style={GUTTER}
               data-testid="dashboard-settings-body"
             >
               <div
-                className="flex flex-col gap-3"
+                className="flex flex-col gap-4"
                 data-testid={`dashboard-settings-${page}`}
               >
                 <PageHead
@@ -686,12 +742,7 @@ function DashboardSettingsWindow({
             >
               {changesText(changes)}
             </span>
-            <Button2
-              title="Discard"
-              size="sm"
-              disabled={!dirty}
-              onClick={discard}
-            />
+            <Button2 title="Discard" disabled={!dirty} onClick={discard} />
             <Button title="Save" disabled={!dirty} onClick={handleSave} />
           </SettingsModal.Footer>
         </SettingsModal>

@@ -448,7 +448,7 @@ const ResultsField = ({ form }) => {
     <>
       <Field
         label="Results it reports"
-        hint="Lists it reports to its dashboard. Widgets can show them (Configure › Listeners), and other bots can run when one arrives."
+        hint="Lists it reports to its dashboard. Widgets can show them (Dashboard settings › Wiring), and other bots can run when one arrives."
       >
         <Rows
           testId="bot-results"
