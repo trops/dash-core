@@ -59,7 +59,7 @@ never shown (DASH-168).
   Failed), then its checked runs; a picked job opens beside the list: its state and "Job #12 · <dashboard> ·
   try 1", Open <ticket>, ⋯ (Copy log, Delete job), its steps, what it needs from you (a "You approve" check as **Approve plan** — the
   check's name, "You approve the plan" or "Plan approved" → "Approve plan", else "Approve" — and **Send back…**, which opens the note for
-  the bot; a question; a tool approval), Files, What the bots know, its Log, Message the team (through its lead), and
+  the bot; a question; a tool approval), Files, What the bots know, Message the team (through its lead), its Log (below it), and
   Stop job / Run again from here. The right sidebar holds only the lead's icon; a job picked in the lead's
   Inbox, Running or History opens on this screen at that step.
   - [x] AC1 (DASH-339): the team bar's and the Workflow's **Jobs** open the screen; **← <dashboard>** and

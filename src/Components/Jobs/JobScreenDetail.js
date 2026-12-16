@@ -407,20 +407,6 @@ export const JobScreenDetail = ({
 
           <JobLedger job={job} />
 
-          {hasLog ? (
-            <div className="flex flex-col gap-2" data-testid="job-log-section">
-              <Caption>Log</Caption>
-              <JobBuildLog
-                job={job}
-                approvals={approvals}
-                now={now}
-                ahead={ahead}
-                flat
-                needsYouStepId={askStep ? askStep.id : null}
-              />
-            </div>
-          ) : null}
-
           <div className="flex flex-col gap-2">
             <Caption>Message the team (through its lead)</Caption>
             <div className="flex flex-row items-center gap-2">
@@ -442,6 +428,19 @@ export const JobScreenDetail = ({
               />
             </div>
           </div>
+          {hasLog ? (
+            <div className="flex flex-col gap-2" data-testid="job-log-section">
+              <Caption>Log</Caption>
+              <JobBuildLog
+                job={job}
+                approvals={approvals}
+                now={now}
+                ahead={ahead}
+                flat
+                needsYouStepId={askStep ? askStep.id : null}
+              />
+            </div>
+          ) : null}
         </div>
         <div
           className="flex-shrink-0 flex flex-row items-center justify-between gap-2 px-5 py-3"

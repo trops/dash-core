@@ -69,7 +69,7 @@ export const GoalsView = ({
   onBack = null,
   onOpenWorkflow = null,
 }) => {
-  const { muted, strong } = useConfigTokens();
+  const { muted } = useConfigTokens();
   const workspaceId = workspace ? workspace.id : null;
   const dashboardName = String((workspace && workspace.name) || "").replace(
     /^./,
@@ -166,10 +166,7 @@ export const GoalsView = ({
   const none = !loading && !jobsLoading && !goals.length && !jobs.length;
 
   return (
-    <div
-      data-testid="goals-view"
-      className={`flex-1 min-h-0 flex flex-col ${strong}`}
-    >
+    <div data-testid="goals-view" className="flex-1 min-h-0 flex flex-col">
       <div
         className="flex-shrink-0 flex flex-row items-center justify-between gap-3 px-6 py-3"
         style={{ minHeight: 64, borderBottom: HAIRLINE }}
