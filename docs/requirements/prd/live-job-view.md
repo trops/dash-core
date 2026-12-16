@@ -1,7 +1,7 @@
 # PRD: Live Job View — See Bots and Checks Working, Live
 
 **Status:** Implemented
-**Last Updated:** 2026-11-28
+**Last Updated:** 2026-12-15
 **Owner:** Dash (epic DASH-174)
 **Related PRDs:** [bot-checks.md](bot-checks.md), [lead-workspace.md](lead-workspace.md) (the Build log)
 
@@ -52,11 +52,25 @@ never shown (DASH-168).
 
 ### LJV-003 (DASH-166): Jobs panel on a dashboard, one Needs you (P1)
 
-- A **Jobs** button (DASH-175; it was in the dashboard header before) on the app's right rail, under the Bots
-  button, with a badge for jobs needing you, opens the panel on the right,
-  built like the bots notifications panel (`JobsRailPanel`, mounted by
-  dash-electron's AssistantDock). It follows the dashboard shown (another dashboard, its jobs), with a
-  "This dashboard / All" toggle.
+- _(Was: a Jobs button on the app's right rail, DASH-175. Changed by the screen map, John's call 2 A, 2026-12-11; built DASH-339.)_
+  A **Jobs** button on the dashboard (app-navigation NAV-016 AC16), with the count of its jobs running and
+  needing you, opens **this dashboard's Jobs screen** in place of the dashboard (**← <dashboard>** back,
+  **Workflow** beside it). It lists the dashboard's jobs (Search jobs; Show: All / Needs you / Running / Done /
+  Failed), then its checked runs; a picked job opens beside the list: its state and "Job #12 · <dashboard> ·
+  try 1", Open <ticket>, ⋯ (Copy log, Delete job), its steps, what it needs from you (a "You approve" check as **Approve plan** — the
+  check's name, "You approve the plan" or "Plan approved" → "Approve plan", else "Approve" — and **Send back…**, which opens the note for
+  the bot; a question; a tool approval), Files, What the bots know, its Log, Message the team (through its lead), and
+  Stop job / Run again from here. The right sidebar holds only the lead's icon; a job picked in the lead's
+  Inbox, Running or History opens on this screen at that step.
+  - [x] AC1 (DASH-339): the team bar's and the Workflow's **Jobs** open the screen; **← <dashboard>** and
+        Escape go back; **Workflow** opens the dashboard's Workflow.
+  - [x] AC2 (DASH-339): the screen's header, search, Show, list and job pane are there in every state: a
+        dashboard with no jobs shows "No jobs yet · Run the workflow, or Test it first." and "No job picked".
+        With jobs, one is always picked (as the board): the jobs waiting on you are listed first, and the first
+        job listed is picked on open.
+  - [x] AC3 (DASH-339): a failed job's row has **Retry** (run again from where it stopped).
+  - [x] AC4 (DASH-339): **Message the team** sends the text to the job's lead, in its conversation, as
+        "About job #N · <title>: <text>".
 - The panel: NEEDS YOU first (each "#43 · Triage asks you a question", the
   job's title under it; a click opens job #43 on the Jobs page at that
   step), RUNNING as each job's compact Build log ("Bot 6 of 9 · running for
@@ -122,3 +136,4 @@ never shown (DASH-168).
 - 2026-11-28: DASH-150 and DASH-168 built.
 - 2026-11-28: DASH-166 built: the Jobs panel, one Needs you.
 - 2026-11-28: DASH-175: the Jobs panel moved from the dashboard header to the app's right rail (JobsRailPanel). LJV-003 updated (DASH-176).
+- 2026-12-15: DASH-339: LJV-003 is the dashboard's own Jobs screen (the screen map's Jobs story, call 2 A); the lead's Running, History and Inbox open jobs there.

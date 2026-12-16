@@ -896,6 +896,8 @@ const DashboardStageInner = ({
         goalId: d.goalId ? String(d.goalId) : null,
         // A job by its number (DASH-170): the job itself.
         jobId: d.jobId ? String(d.jobId) : null,
+        // At the step that needs you (DASH-339: the lead's panel).
+        stepId: d.stepId ? String(d.stepId) : null,
         seq: ((prev && prev.seq) || 0) + 1,
       }));
     };
@@ -3379,8 +3381,9 @@ const DashboardStageInner = ({
             <div className="flex flex-col flex-1 min-w-0 overflow-clip">
               {workspaceSelected !== null ? (
                 <>
-                  {/* The Workflow screen (the Team view) has its own header. */}
-                  {stageMode === "bots" ? null : (
+                  {/* The Workflow screen (the Team view) and the Jobs
+                      screen (DASH-339) have their own headers. */}
+                  {stageMode === "bots" || stageMode === "goals" ? null : (
                     <DashboardHeader
                       workspace={workspaceSelected}
                       preview={popout ? true : previewMode}
@@ -3543,9 +3546,13 @@ const DashboardStageInner = ({
                         }
                       />
                     ) : stageMode === "goals" ? (
+                      // The dashboard's own Jobs screen (DASH-339, call
+                      // 2 A), with its own header ("← <dashboard>").
                       <GoalsView
                         key={workspaceSelected.id}
                         workspace={workspaceSelected}
+                        onBack={() => setStageMode("dashboard")}
+                        onOpenWorkflow={() => setStageMode("bots")}
                         openGoal={
                           jobFocus &&
                           jobFocus.workspaceId === String(workspaceSelected.id)

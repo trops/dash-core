@@ -144,7 +144,7 @@ test("filters by Needs you", async () => {
   await waitFor(() => expect(rows()).toHaveLength(3));
   fireEvent.click(rows()[0]);
   await screen.findByTestId("goal-detail");
-  fireEvent.click(screen.getByRole("radio", { name: /Needs you 2/ }));
+  fireEvent.click(screen.getByRole("radio", { name: "Needs you" }));
   expect(rows()).toHaveLength(2);
   // The open goal isn't in this filter, so its detail closes.
   expect(screen.queryByTestId("goal-detail")).not.toBeInTheDocument();
@@ -223,12 +223,79 @@ test("Delete job asks first, then removes it", async () => {
   await waitFor(() => expect(rows()).toHaveLength(2));
 });
 
-test("a dashboard with no jobs says how they get here (DASH-31)", async () => {
-  render(<GoalsView workspace={{ id: 99 }} />);
+test("a dashboard with no jobs keeps the same screen, with empty states (DASH-339)", async () => {
+  render(<GoalsView workspace={{ id: 99, name: "inbox summary" }} />);
   expect(await screen.findByText("No jobs yet")).toBeInTheDocument();
   expect(
-    screen.getByText(/When you ask this dashboard's team lead for something/),
+    screen.getByText("Run the workflow, or Test it first."),
   ).toBeInTheDocument();
-  // No flows any more (DASH-13).
-  expect(screen.queryByText(/flow/i)).toBeNull();
+  expect(screen.getByText("No job picked")).toBeInTheDocument();
+  // The header, search and Show never go away.
+  expect(
+    screen.getByRole("button", { name: "Back to Inbox summary" }),
+  ).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Search jobs")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Failed" })).toBeInTheDocument();
+});
+
+test("the header goes back to the dashboard and to its Workflow (DASH-339)", async () => {
+  const onBack = jest.fn();
+  const onOpenWorkflow = jest.fn();
+  render(
+    <GoalsView
+      workspace={{ id: 7, name: "Code Factory" }}
+      onBack={onBack}
+      onOpenWorkflow={onOpenWorkflow}
+    />,
+  );
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  expect(screen.getByRole("heading", { name: "Jobs" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Back to Code Factory" }));
+  expect(onBack).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /Workflow/ }));
+  expect(onOpenWorkflow).toHaveBeenCalled();
+});
+
+test("Search jobs narrows the list", async () => {
+  renderView();
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  fireEvent.change(screen.getByPlaceholderText("Search jobs"), {
+    target: { value: "brief" },
+  });
+  expect(rows()).toHaveLength(1);
+  expect(within(rows()[0]).getByText("Morning brief")).toBeInTheDocument();
+});
+
+test("the job waiting on you is listed first and picked on open (DASH-339)", async () => {
+  mockGoalsApi([]);
+  const job = (id, number, status, title) => ({
+    id,
+    number,
+    status,
+    workspaceId: "7",
+    item: { kind: "text", text: title },
+    steps: [],
+  });
+  const jobs = [
+    job("job_13", 13, "running", "DASH-13"),
+    job("job_12", 12, "needs-you", "DASH-12"),
+    job("job_11", 11, "done", "DASH-11"),
+  ];
+  window.mainApi.bots = {
+    listJobs: jest.fn(async () => jobs),
+    getJob: jest.fn(async (id) => jobs.find((j) => j.id === id)),
+  };
+  render(<GoalsView workspace={{ id: 7, name: "Code Factory" }} />);
+  const list = await screen.findByRole("list", { name: "Jobs" });
+  await waitFor(() =>
+    expect(within(list).getAllByTestId("job-row")).toHaveLength(3),
+  );
+  const shown = within(list).getAllByTestId("job-row");
+  expect(shown[0]).toHaveTextContent("#12");
+  expect(shown[1]).toHaveTextContent("#13");
+  expect(await screen.findByTestId("job-detail-pane")).toBeInTheDocument();
+  expect(screen.queryByText("No job picked")).toBeNull();
+  // Picking the picked row again keeps it open.
+  fireEvent.click(shown[0]);
+  expect(screen.getByTestId("job-detail-pane")).toBeInTheDocument();
 });

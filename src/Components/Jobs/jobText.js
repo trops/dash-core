@@ -455,6 +455,27 @@ export function openJob(jobId, stepId = null) {
   );
 }
 
+/**
+ * Open a job on its dashboard's Jobs screen (DASH-339, call 2 A) at that
+ * step; a job on no dashboard opens on Settings › Jobs.
+ */
+export function openJobOnDashboard(jobId, stepId = null, workspaceId = null) {
+  if (!jobId || typeof window === "undefined") return;
+  if (workspaceId === null || workspaceId === undefined || workspaceId === "") {
+    openJob(jobId, stepId);
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent("dash:open-job", {
+      detail: {
+        workspaceId: String(workspaceId),
+        jobId: String(jobId),
+        ...(stepId ? { stepId: String(stepId) } : {}),
+      },
+    }),
+  );
+}
+
 const ENDED = ["done", "failed", "stopped"];
 
 /**

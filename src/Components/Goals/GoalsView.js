@@ -1,52 +1,87 @@
 import React, { useEffect, useState } from "react";
-import { SegmentedControl } from "@trops/dash-react";
+import {
+  Button2,
+  Button3,
+  Card,
+  EmptyState,
+  FontAwesomeIcon,
+  ListRow,
+  SearchInput,
+  SegmentedControl,
+  StatusBadge,
+  SubHeading,
+} from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useGoal, useGoals } from "../../hooks/useGoals";
 import { GoalRow } from "./GoalRow";
 import { GoalDetail } from "./GoalDetail";
-import { goalBucket, goalCounts, shownGoals } from "./goalText";
+import { shownGoals } from "./goalText";
 import { useJobs } from "../../hooks/useJobs";
-import { JobDetail, JobRow } from "../Jobs/JobsPage";
-import { jobIndex } from "../Jobs/jobText";
+import { JobScreenDetail } from "../Jobs/JobScreenDetail";
+import { useRunAgain } from "../Jobs/JobBoardParts";
+import { jobIndex, searchJobs } from "../Jobs/jobText";
+import {
+  JOB_FILTERS,
+  goalInFilter,
+  goalMatches,
+  jobInFilter,
+  jobRowTitle,
+  jobRowWord,
+  jobState,
+} from "../Jobs/jobScreenView";
 
-// A job's status as the tab's filters see it.
-const jobBucket = (j) =>
-  j.status === "needs-you"
-    ? "needs-you"
-    : j.status === "running"
-      ? "working"
-      : "done";
+const HAIRLINE = "1px solid var(--hairline)";
 
-const FILTERS = [
-  { value: "all", label: "All" },
-  { value: "needs-you", label: "Needs you" },
-  { value: "working", label: "Working" },
-  { value: "done", label: "Done" },
-];
+const Label = ({ icon, children }) => (
+  <span className="inline-flex items-center gap-1.5">
+    <FontAwesomeIcon icon={icon} className="h-3 w-3" />
+    {children}
+  </span>
+);
+
+/** Retry on a failed job's row: it runs again from where it stopped. */
+const RowRetry = ({ job }) => {
+  const again = useRunAgain(job);
+  if (!again.can || job.status !== "failed") return null;
+  return (
+    <Button2
+      size="sm"
+      title={again.busy ? "Retrying…" : "Retry"}
+      disabled={again.busy}
+      onClick={again.run}
+    />
+  );
+};
 
 /**
- * GoalsView — a dashboard's Jobs tab (goals-ledger PRD, DASH-31): its jobs
- * through its team lead, each a chain of bots, and checked runs that aren't
- * part of one (a bot with checks on a schedule). Selecting one opens it
- * beside the list.
+ * GoalsView — a dashboard's own Jobs screen (DASH-339, the screen map's
+ * Jobs story, John's call 2 A; goals-ledger PRD, DASH-31): "← <dashboard>"
+ * and Workflow in its header; the list on the left (Search jobs, Show: All
+ * / Needs you / Running / Done / Failed, its jobs, then checked runs that
+ * aren't part of one); the picked job on the right. The team bar's and the
+ * Workflow's Jobs, and the lead's Running and History, open it.
  */
 export const GoalsView = ({
   workspace,
   now,
   openGoal = null,
   onOpenedGoal = null,
+  onBack = null,
+  onOpenWorkflow = null,
 }) => {
-  const { muted, strong, hairline } = useConfigTokens();
+  const { muted, strong } = useConfigTokens();
   const workspaceId = workspace ? workspace.id : null;
-  // Not jobs that followed a flow (flows are gone, DASH-13).
+  const dashboardName = String((workspace && workspace.name) || "").replace(
+    /^./,
+    (c) => c.toUpperCase(),
+  );
   const { goals: allGoals, loading } = useGoals(workspaceId);
   const { jobs, loading: jobsLoading } = useJobs(workspaceId, { limit: 300 });
   // A checks job that's a stage of one of these shows there instead.
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
   );
-  // Checked runs (DASH-170): newest started first, like jobs, never moved
-  // by a change; one of a job's earlier try names its job.
+  // Checked runs (DASH-170): newest started first, like jobs.
   const index = jobIndex(jobs);
   const goals = shownGoals(allGoals)
     .filter((g) => !inJobs.has(g.id))
@@ -56,46 +91,61 @@ export const GoalsView = ({
         String(b.id).localeCompare(String(a.id)),
     );
   const [jobId, setJobId] = useState(null);
+  const [goTo, setGoTo] = useState(null);
   const [filter, setFilter] = useState("all");
-  // A job opened from elsewhere ({ goalId, seq }: a lead's check card).
+  const [query, setQuery] = useState("");
+  // A job opened from elsewhere ({ goalId | jobId, stepId?, seq }).
   const [selectedId, setSelectedId] = useState(
-    openGoal ? openGoal.goalId : null,
+    openGoal && !openGoal.jobId ? openGoal.goalId : null,
   );
   const openSeq = openGoal ? openGoal.seq : null;
   const openGoalId = openGoal ? openGoal.goalId : null;
   const openJobId = openGoal ? openGoal.jobId : null;
   useEffect(() => {
     if (!openGoal) return;
-    // A job named by its number (DASH-170): that job, not its checks.
+    setQuery("");
+    setFilter("all");
+    // A job named by its number (DASH-170): that job, at its step.
     if (openGoal.jobId) {
-      setFilter("all");
       setSelectedId(null);
       setJobId(openGoal.jobId);
+      setGoTo(
+        openGoal.stepId
+          ? { stepId: openGoal.stepId, nonce: openGoal.seq || Date.now() }
+          : null,
+      );
       if (onOpenedGoal) onOpenedGoal();
       return;
     }
     if (!openGoal.goalId) return;
-    setFilter("all");
     // From a job's step (See checks): its checks replace the job shown.
     setJobId(null);
     setSelectedId(openGoal.goalId);
-    // Opened once: coming back to Jobs later doesn't open it again.
     if (onOpenedGoal) onOpenedGoal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSeq, openGoalId, openJobId]);
   const { goal: opened } = useGoal(selectedId);
-  const counts = goalCounts(goals);
-  for (const j of jobs) {
-    const b = jobBucket(j);
-    counts[b] = (counts[b] || 0) + 1;
-  }
-  counts.all = (counts.all || 0) + jobs.length;
-  const shown =
-    filter === "all" ? goals : goals.filter((g) => goalBucket(g) === filter);
-  const shownJobs =
-    filter === "all" ? jobs : jobs.filter((j) => jobBucket(j) === filter);
-  // Open only while it's in the list shown (a filter can hide it).
-  const selectedJob = jobId ? shownJobs.find((j) => j.id === jobId) : null;
+  // The jobs waiting on you first (the board's Job #12 above #13), the
+  // rest newest first.
+  const shownJobs = searchJobs(jobs, query)
+    .filter((j) => jobInFilter(j, filter))
+    .map((j, i) => [j, i])
+    .sort(
+      ([a, i], [b, k]) =>
+        (b.status === "needs-you") - (a.status === "needs-you") || i - k,
+    )
+    .map(([j]) => j);
+  const shown = goals.filter(
+    (g) => goalInFilter(g, filter) && goalMatches(g, query),
+  );
+  // Open only while it's in the list shown (a filter can hide it). With
+  // nothing picked, the first job shown is (the board always shows one).
+  const pickedJob = jobId
+    ? shownJobs.find((j) => String(j.id) === String(jobId))
+    : null;
+  const selectedJob =
+    pickedJob || (!selectedId && shownJobs.length ? shownJobs[0] : null);
+  const shownJobId = selectedJob ? selectedJob.id : null;
   // A checks job opened from elsewhere (See checks) shows even when it's
   // listed as a stage of its job rather than a row of its own.
   const selected =
@@ -104,117 +154,158 @@ export const GoalsView = ({
     (shown.some((g) => g.id === selectedId) ||
       (filter === "all" && inJobs.has(selectedId)));
   const pick = (kind, id) => {
+    setGoTo(null);
     if (kind === "job") {
-      setJobId((cur) => (cur === id ? null : id));
+      setJobId(id);
       setSelectedId(null);
     } else {
-      setSelectedId((cur) => (cur === id ? null : id));
+      setSelectedId(id);
       setJobId(null);
     }
   };
-
-  if (!loading && !jobsLoading && !goals.length && !jobs.length) {
-    return (
-      <div
-        data-testid="goals-view"
-        className={`flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 p-6 max-w-2xl ${strong}`}
-      >
-        <div
-          className={`flex flex-col gap-1.5 p-4 rounded-lg border border-dashed ${hairline}`}
-        >
-          <span className="text-sm font-semibold">No jobs yet</span>
-          <span className={`text-sm ${muted}`}>
-            When you ask this dashboard's team lead for something — here or as a
-            task over MCP — its job shows here: each bot that works on it, until
-            it's done.
-          </span>
-        </div>
-      </div>
-    );
-  }
+  const none = !loading && !jobsLoading && !goals.length && !jobs.length;
 
   return (
     <div
       data-testid="goals-view"
-      className={`flex-1 min-h-0 flex flex-col gap-3 px-4 pt-3 pb-4 ${strong}`}
+      className={`flex-1 min-h-0 flex flex-col ${strong}`}
     >
-      <div className="flex-shrink-0 flex flex-row flex-wrap items-center gap-3">
-        <span className={`text-sm flex-1 min-w-0 ${muted}`}>
-          Everything this dashboard's bots are working on: each job its team
-          lead started, bot by bot, and checked runs on their own.
-        </span>
-        <SegmentedControl
-          ariaLabel="Show"
-          size="sm"
-          value={filter}
-          onChange={setFilter}
-          options={FILTERS.map((f) => ({
-            ...f,
-            label: counts[f.value] ? `${f.label} ${counts[f.value]}` : f.label,
-          }))}
-        />
-      </div>
-      <div className="flex-1 min-h-0 flex flex-row gap-4">
-        <div
-          role="list"
-          aria-label="Jobs"
-          className={`min-h-0 overflow-y-auto flex flex-col gap-2 ${
-            selected || selectedJob ? "w-96 flex-shrink-0" : "flex-1"
-          }`}
-        >
-          {shownJobs.map((j) => (
-            <JobRow
-              key={j.id}
-              job={j}
-              now={now}
-              active={j.id === jobId}
-              onClick={() => pick("job", j.id)}
-            />
-          ))}
-          {shown.length && shownJobs.length ? (
-            <span
-              className={`text-xs font-semibold uppercase tracking-wider px-1 pt-2 ${muted}`}
-            >
-              Checked runs
-            </span>
-          ) : null}
-          {shown.map((g) => (
-            <GoalRow
-              key={g.id}
-              goal={g}
-              job={index.ofGoal(g.id)}
-              now={now}
-              active={g.id === selectedId}
-              onClick={() => pick("goal", g.id)}
-            />
-          ))}
-          {!shown.length && !shownJobs.length && !loading ? (
-            <span className={`text-sm px-2 py-1 ${muted}`}>No jobs here.</span>
-          ) : null}
+      <div
+        className="flex-shrink-0 flex flex-row items-center justify-between gap-3 px-6 py-3"
+        style={{ minHeight: 64, borderBottom: HAIRLINE }}
+      >
+        <div className="flex flex-row items-center gap-3 min-w-0">
+          <Button3
+            onClick={onBack || undefined}
+            ariaLabel={`Back to ${dashboardName}`}
+          >
+            <Label icon="arrow-left">{dashboardName}</Label>
+          </Button3>
+          <SubHeading padding={false} title="Jobs" />
         </div>
-        {selectedJob ? (
-          <div
-            data-testid="job-detail-pane"
-            className={`flex-1 min-w-0 min-h-0 overflow-y-auto pl-4 border-l ${hairline}`}
-          >
-            <JobDetail key={selectedJob.id} job={selectedJob} />
-          </div>
-        ) : null}
-        {selected ? (
-          <div
-            data-testid="goal-detail-pane"
-            className={`flex-1 min-w-0 min-h-0 overflow-y-auto pl-4 border-l ${hairline}`}
-          >
-            {opened && opened.id === selectedId ? (
-              <GoalDetail
-                goal={opened}
-                now={now}
-                workspace={workspace}
-                onDeleted={() => setSelectedId(null)}
+        <Button3 onClick={onOpenWorkflow || undefined}>
+          <Label icon="bars-staggered">Workflow</Label>
+        </Button3>
+      </div>
+      <div className="flex-1 min-h-0 flex flex-row items-stretch">
+        <section
+          aria-label="Jobs list"
+          className="flex-none min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4"
+          style={{ width: 520 }}
+        >
+          <SearchInput
+            placeholder="Search jobs"
+            ariaLabel="Search jobs"
+            value={query}
+            onChange={setQuery}
+          />
+          <SegmentedControl
+            size="sm"
+            ariaLabel="Show"
+            value={filter}
+            onChange={setFilter}
+            options={JOB_FILTERS}
+          />
+          {none ? (
+            <Card variant="outline" padding="p-2">
+              <EmptyState
+                title="No jobs yet"
+                description="Run the workflow, or Test it first."
               />
-            ) : null}
-          </div>
-        ) : null}
+            </Card>
+          ) : (
+            <>
+              {shownJobs.length ? (
+                <Card variant="outline" padding="p-2">
+                  <div role="list" aria-label="Jobs">
+                    {shownJobs.map((j) => (
+                      <div role="listitem" key={j.id}>
+                        <ListRow
+                          testId="job-row"
+                          title={jobRowTitle(j)}
+                          chosen={String(j.id) === String(shownJobId)}
+                          ariaCurrent={String(j.id) === String(shownJobId)}
+                          onClick={() => pick("job", j.id)}
+                          control={
+                            <StatusBadge dot={false} state={jobState(j)}>
+                              {jobRowWord(j, now)}
+                            </StatusBadge>
+                          }
+                          trailing={<RowRetry job={j} />}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
+              {shown.length ? (
+                <div className="flex flex-col gap-2">
+                  {shownJobs.length ? (
+                    <span
+                      className={`text-xs font-semibold uppercase tracking-wider px-1 pt-2 ${muted}`}
+                    >
+                      Checked runs
+                    </span>
+                  ) : null}
+                  {shown.map((g) => (
+                    <GoalRow
+                      key={g.id}
+                      goal={g}
+                      job={index.ofGoal(g.id)}
+                      now={now}
+                      active={g.id === selectedId}
+                      onClick={() => pick("goal", g.id)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {!shown.length && !shownJobs.length && !loading ? (
+                <Card variant="outline" padding="p-2">
+                  <EmptyState title="No jobs here" />
+                </Card>
+              ) : null}
+            </>
+          )}
+        </section>
+        <section
+          aria-label="Job"
+          className="flex-1 min-w-0 min-h-0 flex flex-col"
+          style={{ borderLeft: HAIRLINE }}
+        >
+          {selectedJob ? (
+            <div
+              data-testid="job-detail-pane"
+              className="flex-1 min-h-0 flex flex-col"
+            >
+              <JobScreenDetail
+                key={selectedJob.id}
+                job={selectedJob}
+                dashboardName={dashboardName}
+                goTo={goTo}
+                onDeleted={() => setJobId(null)}
+              />
+            </div>
+          ) : selected ? (
+            <div
+              data-testid="goal-detail-pane"
+              className="flex-1 min-h-0 overflow-y-auto px-5 py-4"
+            >
+              {opened && opened.id === selectedId ? (
+                <GoalDetail
+                  goal={opened}
+                  now={now}
+                  workspace={workspace}
+                  onDeleted={() => setSelectedId(null)}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <EmptyState
+              title="No job picked"
+              description="Pick a job to see its steps."
+            />
+          )}
+        </section>
       </div>
     </div>
   );
