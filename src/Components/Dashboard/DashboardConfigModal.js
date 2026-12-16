@@ -667,7 +667,6 @@ function DashboardSettingsWindow({
       >
         <SettingsModal inline>
           <SettingsModal.Title
-            padding="px-5 py-4"
             closeIconSize="h-[13px] w-[13px]"
             title={`${name} settings`}
             status={
@@ -706,7 +705,7 @@ function DashboardSettingsWindow({
               data-testid="dashboard-settings-body"
             >
               <div
-                className="flex flex-col gap-3"
+                className="flex flex-col gap-4"
                 data-testid={`dashboard-settings-${page}`}
               >
                 <PageHead
