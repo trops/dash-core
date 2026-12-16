@@ -1,0 +1,124 @@
+import React from "react";
+import {
+  Button2,
+  Button3,
+  Card,
+  ChatAvatar,
+  EmptyState,
+  FontAwesomeIcon,
+  SelectableCard,
+  StatusBadge,
+} from "@trops/dash-react";
+import { initialsOf } from "../../Bots/TeamStrip";
+
+/**
+ * TeamBotsCard — Dashboard settings › Team's Bots card (DASH-334, mark 52):
+ * the team's bots as profile tiles, each opening its bot's window; the
+ * lead's tile turns the lead off (DASH-337, D8c).
+ */
+
+/** A bot's face with its setup dot (56). */
+const TileAvatar = ({ bot, needs }) => {
+  const why = needs ? `Needs something: ${needs}` : "Has what it needs";
+  return (
+    <span className="relative inline-flex">
+      <ChatAvatar className="h-12 w-12 rounded-full text-sm">
+        {initialsOf(bot)}
+      </ChatAvatar>
+      <span
+        role="img"
+        aria-label={why}
+        title={why}
+        data-testid="bot-setup-dot"
+        data-state={needs ? "warning" : "success"}
+        className="absolute"
+        style={{ right: -4, bottom: -4 }}
+      >
+        <StatusBadge compact state={needs ? "warning" : "success"} />
+      </span>
+    </span>
+  );
+};
+
+/** The team's bots as profile tiles; a tile opens the bot's window. */
+export const BotsCard = ({
+  bots,
+  loading,
+  roles,
+  needsOf,
+  statusOf,
+  onOpen,
+  onOpenBotsView,
+  onAddBots,
+  onTurnOffLead = null,
+}) => (
+  <Card
+    variant="outline"
+    title="Bots"
+    padding="px-4 py-3"
+    testId="team-bots"
+    actions={
+      <div className="flex flex-row items-center gap-3">
+        <Button3
+          title="Open workflow"
+          size="sm"
+          disabled={!onOpenBotsView}
+          onClick={() => onOpenBotsView && onOpenBotsView()}
+        />
+        <Button2 title="+ Add to team" size="sm" onClick={onAddBots} />
+      </div>
+    }
+  >
+    {bots.length ? (
+      <div
+        className="grid gap-3"
+        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}
+      >
+        {bots.map((b) => {
+          const needs = needsOf(b.id);
+          // What the Bots page said: a bot that isn't idle says so
+          // (Running, Paused, Needs approval…).
+          const now = statusOf(b.id);
+          const tile = (
+            <SelectableCard
+              key={b.id}
+              icon={<TileAvatar bot={b} needs={needs} />}
+              label={b.name || "Untitled bot"}
+              description={[
+                roles[b.id] || null,
+                now && now !== "Idle" ? now : null,
+                needs ? "Needs something" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              onSelect={() => onOpen(b.id)}
+            />
+          );
+          // The lead's tile turns the lead off (John 2026-12-16, D8c: "Team
+          // page, lead's tile"); the lead isn't a workflow step.
+          if (b.role !== "lead" || !onTurnOffLead) return tile;
+          return (
+            <div
+              key={b.id}
+              className="flex flex-col items-center gap-1"
+              data-testid="team-lead-tile"
+            >
+              {tile}
+              <Button3
+                title="Turn off lead"
+                size="sm"
+                onClick={() => onTurnOffLead(b)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    ) : loading ? null : (
+      <EmptyState
+        icon={<FontAwesomeIcon icon="robot" className="h-8 w-8 opacity-50" />}
+        title="No bots on this dashboard yet"
+        description="+ Add to team adds one of your bots, or makes a new one."
+      />
+    )}
+  </Card>
+);
