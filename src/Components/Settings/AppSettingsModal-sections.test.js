@@ -14,8 +14,11 @@ describe("AppSettingsModal — sections", () => {
     expect(
       SETTINGS_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]),
     ).toEqual([
-      ["What bots can use", ["Providers & tools", "AI models", "Skills"]],
-      ["What you build", ["Bots & teams", "Widgets", "Themes"]],
+      ["Capabilities", ["Providers & tools", "AI models", "Skills"]],
+      [
+        "What you build",
+        ["Bots & teams", "Spending", "Activity log", "Widgets", "Themes"],
+      ],
       [
         "How Dash behaves",
         ["Permissions & approvals", "Notifications", "Account & app"],
@@ -45,7 +48,8 @@ describe("AppSettingsModal — sections", () => {
       searchSettings(SETTINGS_GROUPS, q).flatMap((g) =>
         g.items.map((i) => i.label),
       );
-    expect(labels("")).toHaveLength(13);
+    expect(labels("")).toHaveLength(15);
+    expect(labels("audit")).toEqual(["Activity log"]);
     expect(labels("mcp server")).toEqual(["Account & app"]);
     expect(labels("themes")).toEqual(["Themes"]);
     expect(labels("zzz")).toEqual([]);

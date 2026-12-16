@@ -34,6 +34,8 @@ import {
   JOB_ROWS,
   anyOnMostExpensive,
   cheaperDefaults,
+  connectorBots,
+  connectorBotsNote,
   effectiveJobModel,
   isMostExpensive,
   listStatusText,
@@ -51,9 +53,10 @@ import {
  * limits wait for the page's one Save; what it runs on asks first and the
  * API key is saved with its own button, as before.
  */
-export const AiAssistantSection = () => (
-  <PageDrafts>
-    <AiBody />
+export const AiAssistantSection = ({ workspaces = [] }) => (
+  // The board draws its footer greyed with nothing to save (DASH-343).
+  <PageDrafts alwaysFooter>
+    <AiBody workspaces={workspaces} />
   </PageDrafts>
 );
 
@@ -77,11 +80,21 @@ const badLimit = (text, decimal) => {
   return n !== null && !(n > 0 && (decimal || Number.isInteger(n)));
 };
 
-const AiBody = () => {
+const AiBody = ({ workspaces }) => {
   const appContext = useContext(AppContext) || {};
   const { muted, strong, hairline } = useConfigTokens();
-  const { ai, models, bots, leads, team, save, saveBot, reload, modelList } =
-    useAiSettings();
+  const {
+    ai,
+    models,
+    bots,
+    allBots,
+    leads,
+    team,
+    save,
+    saveBot,
+    reload,
+    modelList,
+  } = useAiSettings();
   const { summary, setBudget } = useSpending();
   const [view, setView] = useState("settings");
   const [cliStatus, setCliStatus] = useState(null);
@@ -183,6 +196,7 @@ const AiBody = () => {
           saveBot={saveBot}
           onChanged={reload}
           onBack={() => setView("settings")}
+          workspaces={workspaces}
         />
       </section>
     );
@@ -249,6 +263,8 @@ const AiBody = () => {
       : [];
 
   const ownModelBots = bots.filter((b) => b.model);
+  // 42: the bots an API key leaves without their LLM connector.
+  const onConnectors = connectorBots(allBots, providers, workspaces);
   const defaultBotModel = effectiveJobModel("bots", ai, models);
   const usedPct =
     overall && overall.budget ? (overall.usd / overall.budget) * 100 : 0;
@@ -324,6 +340,7 @@ const AiBody = () => {
       />
 
       <SettingsSection
+        heading
         title="Run AI with"
         help="Bots, dashboard leads and Create all use this."
         testId="ai-run-with"
@@ -341,6 +358,7 @@ const AiBody = () => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Default models"
         testId="ai-default-models"
         action={
@@ -363,7 +381,7 @@ const AiBody = () => {
           </span>
         }
       >
-        <span className={`text-sm ${muted}`}>
+        <span className={`text-xs ${muted}`}>
           Used by everything that doesn&apos;t pick its own.{" "}
           <span className={`font-semibold ${strong}`}>Latest</span> moves up by
           itself when a newer model of that family comes out. Pick an exact
@@ -391,7 +409,7 @@ const AiBody = () => {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Bot models" testId="ai-bot-models">
+      <SettingsSection heading title="Bot models" testId="ai-bot-models">
         <SettingRow
           label={
             <span data-testid="ai-bot-models-summary">
@@ -412,6 +430,7 @@ const AiBody = () => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Spending limits"
         help="A month's limit, in dollars, for runs on your API key. When one is reached, what it covers stops until next month or until you raise it. Leave it empty for no limit."
         testId="ai-spending-limits"
@@ -445,6 +464,7 @@ const AiBody = () => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Run limits"
         help="Stops a single run that goes on too long, so a bot can't loop. The run ends with a note saying which limit it hit. A step is one tool use."
         testId="ai-run-limits"
@@ -542,6 +562,13 @@ const AiBody = () => {
             <span className={`text-xs ${muted}`}>
               A bot with its own model source (in its settings) stays on it.
             </span>
+            {onConnectors.length ? (
+              <AlertBanner
+                variant="warning"
+                size="compact"
+                message={connectorBotsNote(onConnectors)}
+              />
+            ) : null}
             {anyOnMostExpensive(ai, models) ? (
               <AlertBanner
                 variant="warning"
