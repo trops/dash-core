@@ -216,7 +216,8 @@ export function Field({ label, children }) {
 export function DetailHead({ kicker, title, action = null }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <div className="flex flex-col items-start flex-1 min-w-0">
+      {/* As the board: the heading hugs its words. */}
+      <div className="flex flex-col min-w-0">
         <SectionLabel variant="sans" weight="regular" className="pt-1">
           {kicker}
         </SectionLabel>

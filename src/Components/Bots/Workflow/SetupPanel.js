@@ -11,6 +11,7 @@ import {
   StatusBadge,
 } from "@trops/dash-react";
 import { fixOf, problemList } from "./setupPanelView";
+import { KindIcon } from "./WorkflowParts";
 import { noteSetupChanged } from "../teamSetupStore";
 import { turnOnAll, turnOnSteps } from "../../../utils/offCommands";
 
@@ -160,9 +161,16 @@ export function SetupPanel({
         style={{ borderTop: i ? "1px solid var(--hairline)" : undefined }}
       >
         <ListRow
+          flush
+          className="rounded-none py-1"
           testId={`setup-row-${g.botId}-${it.key}`}
+          // The board's mark: ✓ on green, ✗ on amber.
           leading={
-            <StatusBadge compact state={it.ok ? "success" : "warning"} />
+            <KindIcon
+              icon={it.ok ? "check" : "xmark"}
+              tile={it.ok ? "var(--green-soft)" : "var(--amber-soft)"}
+              ink={it.ok ? "var(--green)" : "var(--amber)"}
+            />
           }
           // Wraps: a long problem keeps its fix in sight.
           title={

@@ -4,8 +4,10 @@ import {
   ButtonIcon3,
   Caption,
   InputText,
+  SectionLabel,
   SelectInput,
   StatusBadge,
+  SubHeading3,
 } from "@trops/dash-react";
 import { checksOn } from "../../../utils/dashboardBrief";
 import { ComponentManager } from "../../../ComponentManager";
@@ -174,11 +176,17 @@ export function StartsWhen({
 
   return (
     <>
-      <DetailHead kicker="Starts when" title="What starts a job" />
-      <Caption>
-        The only place a job&apos;s start is set. Turn on any that should start
-        one.
-      </Caption>
+      {/* The board's head: across the panel, its words under it. */}
+      <div className="flex flex-col">
+        <SectionLabel variant="sans" weight="regular" className="pt-1">
+          Starts when
+        </SectionLabel>
+        <SubHeading3 as="h2" padding={false} title="What starts a job" />
+        <Caption>
+          The only place a job&apos;s start is set. Turn on any that should
+          start one.
+        </Caption>
+      </div>
       <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
       <ServiceCard label="Triggers">
         {/* Run now, Test and the lead start jobs (DASH-321): off, the
