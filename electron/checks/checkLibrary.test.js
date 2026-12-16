@@ -346,3 +346,11 @@ describe("createCheckLibraryStore", () => {
     assert.deepEqual(store.read().came, {});
   });
 });
+
+describe("a package's check is named in words", () => {
+  const { wordsOf } = require("./checkLibrary");
+  it("from its package name", () => {
+    assert.equal(wordsOf("plan-has-sections"), "Plan has sections");
+    assert.equal(wordsOf("changelog-has-an-entry"), "Changelog has an entry");
+  });
+});

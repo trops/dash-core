@@ -1389,11 +1389,14 @@ function ListRow({
   onToggle = null,
   expandLabel = "Show details",
   selected = false,
+  ariaCurrent = false,
   onClick = null,
   ariaLabel = null,
-  ariaCurrent = false,
   testId,
 }) {
+  // Like dash-react: `ariaCurrent` marks a row current without the
+  // selected fill (a picked row drawn `chosen`).
+  selected = selected || ariaCurrent;
   // dash-react ≥1.0.121: leading control, row control, expand arrow and
   // details (DASH-280).
   if (leading || control || onToggle) {

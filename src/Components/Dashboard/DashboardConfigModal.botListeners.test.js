@@ -89,7 +89,7 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
     const event = await screen.findByTestId(
       "event-bot:local/inbox|bot_i|completed",
     );
-    expect(within(event).getByText("Inbox (bot)")).toBeInTheDocument();
+    expect(within(event).getByText("from Inbox (bot)")).toBeInTheDocument();
     expect(screen.queryByText("Elsewhere (bot)")).toBeNull();
     fireEvent.click(within(event).getByText("completed"));
     fireEvent.click(
@@ -181,8 +181,10 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
       await screen.findByTestId("event-trops.gmail.GmailInbox|2|sent"),
     );
     const row = await screen.findByTestId("listener-workflow");
-    expect(within(row).getByText("Fix DASH bugs")).toBeInTheDocument();
-    expect(within(row).getByText("trigger")).toBeInTheDocument();
+    // The Wiring board's words (DASH-333): "<workflow> (starts a job)".
+    expect(
+      within(row).getByText("Fix DASH bugs (starts a job)"),
+    ).toBeInTheDocument();
     fireEvent.click(within(row).getByRole("checkbox"));
     expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Save"));

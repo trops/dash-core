@@ -63,6 +63,22 @@ const SERVICES = {
   algolia: "Algolia",
 };
 const serviceOf = (type) => SERVICES[String(type || "").toLowerCase()] || null;
+// A provider named for its service ("Jira", "GitHub"): the type Settings ›
+// Providers adds for it (TrackerSetting's CONNECT_TYPE, the catalog's ids).
+const CONNECT_TYPES = {
+  jira: "atlassian",
+  atlassian: "atlassian",
+  github: "github",
+  slack: "slack",
+  linear: "linear",
+  gmail: "gmail",
+};
+const connectTypeOf = (name) =>
+  CONNECT_TYPES[
+    String(name || "")
+      .trim()
+      .toLowerCase()
+  ] || null;
 
 /** A setting's value in a few words, for its ✓ row. */
 function valueText(s, v, home) {
@@ -180,19 +196,30 @@ function setupNeeds({
         ),
       );
       const src = (sources || []).find((x) => x && x.name === prov) || null;
+      // Not in this Dash at all (a downloaded team's "Jira"): Connect it.
+      const missing = !!sources && !src;
       const service = src ? serviceOf(src.type) : null;
+      const connect = missing ? connectTypeOf(prov) : null;
       items.push({
         key: `provider:${prov}`,
         kind: "provider",
         label: service || prov,
-        ok: !p,
-        text: p
-          ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
-          : service
-            ? `Connected as ${prov}`
-            : "Connected",
+        ok: !p && !missing,
+        text: missing
+          ? "Not connected"
+          : p
+            ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
+            : service
+              ? `Connected as ${prov}`
+              : "Connected",
         provider: prov,
-        ...(p ? { need: `provider:${prov}`, todo: `fix ${prov}` } : {}),
+        ...(connect ? { connect } : {}),
+        ...(p || missing
+          ? {
+              need: `provider:${prov}`,
+              todo: missing ? `connect ${prov}` : `fix ${prov}`,
+            }
+          : {}),
       });
     }
 
@@ -395,7 +422,20 @@ function setupNeeds({
     }
 
     const badRepos = repoRows.filter((x) => !x.ok);
-    if (badRepos.length) items.push(...badRepos);
+    const oneNeed =
+      badRepos.length > 1 &&
+      badRepos.length === repoRows.length &&
+      badRepos.every((x) => x.need === badRepos[0].need);
+    if (oneNeed)
+      // Every repo waits on the same fix (no GitHub connected): one row.
+      items.push({
+        ...badRepos[0],
+        key: "repo-access",
+        label: "Repo access",
+        text: badRepos[0].connect ? "Connect GitHub first" : badRepos[0].text,
+        repo: null,
+      });
+    else if (badRepos.length) items.push(...badRepos);
     else if (repoRows.length) {
       const verb = pusher ? "read and push to" : "read";
       items.push({

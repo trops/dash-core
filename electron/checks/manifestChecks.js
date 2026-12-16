@@ -1,6 +1,6 @@
 /**
  * manifestChecks.js — a workflow's checks travel with it (bot-teams team
- * manifest; bot-checks CHK-006 AC13–AC14, DASH-350).
+ * manifest; bot-checks CHK-007 AC10, DASH-350).
  *
  * Publishing: each step's library check goes along — a check of yours
  * whole in `checks` (its kind, what it runs, its inputs; never a secret

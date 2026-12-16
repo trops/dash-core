@@ -895,12 +895,29 @@ describe("a check step (DASH-350, marks 86, 87)", () => {
     );
   });
 
-  it("If it fails › Stop the job saves on the step; Keep going is off", async () => {
+  it("If it fails › Stop the job, or Keep going, saves on the step", async () => {
     draw();
     pick(screen.getAllByTestId("workflow-step")[1]);
-    expect(screen.getByRole("radio", { name: "Keep going" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Stop the job" }));
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0].checks.steps[0].onFail).toBe("stop");
+    fireEvent.click(screen.getByRole("radio", { name: "Keep going" }));
+    await waitFor(() => expect(saves).toHaveLength(2));
+    expect(saves[1].checks.steps[0].onFail).toBe("keep");
   });
+});
+
+it("a check step's Send back To names another bot of the team (CHK-006)", async () => {
+  window.mainApi.checkLibrary = {
+    list: jest.fn(async () => []),
+    putOnStep: jest.fn(),
+    onChanged: () => () => {},
+  };
+  draw();
+  pick(screen.getAllByTestId("workflow-step")[1]);
+  fireEvent.change(screen.getByLabelText("Send back to"), {
+    target: { value: "coder" },
+  });
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0].checks.steps[0].backTo).toBe("coder");
 });

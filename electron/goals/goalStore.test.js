@@ -316,3 +316,58 @@ describe("deleting", () => {
     assert.equal(store.listGoals().length, 1);
   });
 });
+
+describe("Keep going (DASH-350, CHK-008)", () => {
+  const { checksFlow } = require("../bots/botChecks");
+  const bot = (onFail) => ({
+    id: "b",
+    name: "Coder",
+    workspaceId: "7",
+    checks: {
+      steps: [
+        {
+          id: "step_c1",
+          kind: "check",
+          name: "Lint passes",
+          onFail,
+          check: { kind: "command", command: "npm run lint" },
+        },
+        {
+          id: "step_c2",
+          kind: "check",
+          name: "Tests pass",
+          check: { kind: "command", command: "npm test" },
+        },
+      ],
+    },
+  });
+  function failFirst(onFail) {
+    const { store } = fresh();
+    const { goal } = store.createGoal({
+      workspaceId: "7",
+      title: "Coder",
+      flow: checksFlow(bot(onFail)),
+      startAfter: { stepId: "step_work", botId: "b", botName: "Coder" },
+    });
+    const task = store.getGoal(goal.id).tasks[0];
+    return store.writeStepRecord(task.id, {
+      stepId: "step_c1",
+      status: "failed",
+      summary: "3 lint errors",
+    });
+  }
+
+  it("a failed check that keeps going is recorded failed, and the job goes on", () => {
+    const r = failFirst("keep");
+    assert.equal(r.record.status, "failed");
+    assert.equal(r.record.kept, true);
+    assert.equal(r.record.summary, "3 lint errors");
+    assert.equal(r.task.stepId, "step_c2");
+  });
+
+  it("without it, the work goes back to the bot", () => {
+    const r = failFirst(undefined);
+    assert.equal(r.record.kept, undefined);
+    assert.notEqual(r.task.stepId, "step_c2");
+  });
+});

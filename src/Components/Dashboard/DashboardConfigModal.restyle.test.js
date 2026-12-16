@@ -101,28 +101,30 @@ describe("Dashboard settings — window", () => {
     );
   });
 
-  it("has the mockup's menu, Providers open first", () => {
+  // The screen map's menu (DASH-333, marks 13–16).
+  it("has the screen map's menu, Connections open when asked", () => {
     renderModal();
     const items = within(menu())
       .getAllByRole("button")
       .map((b) => b.textContent);
     expect(items).toEqual([
-      "Providers",
-      "Listeners",
-      "Notifications",
+      "General",
       "Widgets",
+      "Connections",
+      "Wiring",
+      "Notifications",
       "Permissions",
       "Dependencies",
       "Team",
     ]);
-    expect(menuItem("Providers")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { name: "Providers" })).toBeVisible();
+    expect(menuItem("Connections")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { name: "Connections" })).toBeVisible();
   });
 
   it("marks a page that needs a look (a missing provider)", () => {
     renderModal();
-    expect(menuItem("Providers")).toHaveAttribute("data-attention", "true");
-    expect(menuItem("Listeners")).not.toHaveAttribute("data-attention");
+    expect(menuItem("Connections")).toHaveAttribute("data-attention", "true");
+    expect(menuItem("Wiring")).not.toHaveAttribute("data-attention");
   });
 
   it("opens on the page asked for", () => {
@@ -151,7 +153,7 @@ describe("Dashboard settings — footer", () => {
       "1 unsaved change",
     );
     fireEvent.click(menuItem("Dependencies"));
-    fireEvent.click(menuItem("Providers"));
+    fireEvent.click(menuItem("Connections"));
     expect(screen.getByLabelText("SlackWidget provider")).toHaveValue(
       "Slack Work",
     );
@@ -317,6 +319,7 @@ describe("Dashboard settings — theme tokens", () => {
     window: read("DashboardConfigModal.js"),
     Providers: read("SettingsPages/ProvidersPage.js"),
     Listeners: read("SettingsPages/ListenersPage.js"),
+    General: read("SettingsPages/GeneralPage.js"),
     Notifications: read("SettingsPages/NotificationsPage.js"),
     Dependencies: read("SettingsPages/DependenciesPage.js"),
     Widgets: read("WidgetsTab.js"),
@@ -347,6 +350,7 @@ describe("Dashboard settings — theme tokens", () => {
 
   it("page text is at least 14px (no text-xs)", () => {
     for (const name of [
+      "General",
       "Providers",
       "Listeners",
       "Notifications",

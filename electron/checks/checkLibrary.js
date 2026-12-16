@@ -1,5 +1,5 @@
 /**
- * checkLibrary.js — the workflow checks library (bot-checks PRD CHK-006,
+ * checkLibrary.js — the workflow checks library (bot-checks PRD CHK-007,
  * DASH-350): checks kept in one place, like bots, widgets and themes, so a
  * check exists before any workflow uses it and any workflow step can pick
  * it.
@@ -344,6 +344,14 @@ function costOf(entry) {
 
 // ---- The library's list --------------------------------------------------
 
+/** A package's name as words: "plan-has-sections" → "Plan has sections". */
+function wordsOf(name) {
+  const w = String(name || "")
+    .replace(/[-_.]+/g, " ")
+    .trim();
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+}
+
 /** A dash-check helper's params as a check's inputs. */
 function helperInputs(params) {
   return cleanInputs(
@@ -392,7 +400,7 @@ function packageEntries({
     const ships = p.source === "dash";
     out.push({
       id: `pkg:${id}`,
-      name: p.displayName || p.name,
+      name: p.displayName || wordsOf(p.name),
       what: p.description || "",
       kind: "package",
       inputs: cleanInputs(p.inputs),
@@ -703,6 +711,7 @@ module.exports = {
   runsOf,
   costOf,
   packageEntries,
+  wordsOf,
   usageOf,
   listLibrary,
   adoptBotChecks,

@@ -154,6 +154,32 @@ describe("listenersFor", () => {
     ]);
   });
 
+  it("marks what's wired as saved (Tell these lists those first, DASH-333)", () => {
+    const w = wire(
+      tickets,
+      "ticketSelected",
+      "trops.github.PullRequests",
+      "2",
+      "refresh",
+    );
+    const staged = wire(
+      tickets,
+      "ticketSelected",
+      "trops.github.PullRequests",
+      "2",
+      "onTicketSelected",
+    );
+    const rows = listenersFor(event, {
+      receivers,
+      wiring: [w, staged],
+      persisted: [w],
+    });
+    expect(rows.map((r) => [r.handlerName, r.saved, !!r.entry])).toEqual([
+      ["refresh", true, true],
+      ["onTicketSelected", false, true],
+    ]);
+  });
+
   it("keeps a listener whose handler is gone, marked stale, after unticking", () => {
     const w = wire(
       tickets,

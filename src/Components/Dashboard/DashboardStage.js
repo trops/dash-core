@@ -8,7 +8,6 @@ import React, {
   useCallback,
   Profiler,
 } from "react";
-import { useSettingsClosedSignal } from "./useSettingsClosedSignal";
 import { LayoutContainer } from "../../Components/Layout";
 import { LayoutBuilder } from "../../Components/Layout";
 import {
@@ -137,7 +136,7 @@ import {
   isSavedWorkspace,
   savedWorkspaceName,
 } from "./saveNewWorkspace";
-import { syncLayoutRefs } from "./editStaging";
+import { copyGeneral, generalSaved, syncLayoutRefs } from "./editStaging";
 import { describeEditChanges, withPendingSettings } from "./editChanges";
 import { DiscardList } from "./DiscardList";
 import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
@@ -1085,11 +1084,15 @@ const DashboardStageInner = ({
   // providers (tracked per session via `configModalAutoOpenedFor` so
   // switching tabs doesn't re-fire the modal).
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
-  // The page Dashboard settings opens on (the command bar's Listeners).
-  const [configModalTab, setConfigModalTab] = useState("providers");
+  // The page Dashboard settings opens on (DASH-333: General first).
+  const [configModalTab, setConfigModalTab] = useState("general");
   useEffect(() => {
-    if (!isConfigModalOpen) setConfigModalTab("providers");
+    if (!isConfigModalOpen) setConfigModalTab("general");
   }, [isConfigModalOpen]);
+  function openConfig(tab) {
+    setConfigModalTab(tab || "general");
+    setIsConfigModalOpen(true);
+  }
   const configModalAutoOpenedFor = useRef(new Set());
 
   // A widget's ⋯ menu while viewing (DASH-314): its sheet, Move or
@@ -1109,7 +1112,6 @@ const DashboardStageInner = ({
 
   // Unified App Settings Modal
   const [isAppSettingsOpen, setIsAppSettingsOpen] = useState(false);
-  useSettingsClosedSignal(isConfigModalOpen || isAppSettingsOpen);
   const [appSettingsInitialSection, setAppSettingsInitialSection] =
     useState("general");
   // Each request to show a section: a new one moves an open Settings there
@@ -2117,7 +2119,7 @@ const DashboardStageInner = ({
   // Phase 1e: a change made outside Edit shows at once and is saved straight
   // away. If the save fails, the screen goes back to what's saved and the
   // user is told — it never shows a change that didn't happen.
-  function saveRightAway(reconciled, what) {
+  function saveRightAway(reconciled, what, onSaved = () => {}) {
     const before = workspaceSelected;
     updateTabWorkspace(reconciled);
     const failed = (_e, error) => {
@@ -2125,7 +2127,7 @@ const DashboardStageInner = ({
       notifySaveError(`Couldn't save the ${what} change`, error);
     };
     try {
-      dashApi.saveWorkspace(credentials.appId, reconciled, () => {}, failed);
+      dashApi.saveWorkspace(credentials.appId, reconciled, onSaved, failed);
     } catch (e) {
       failed(null, e);
     }
@@ -2239,10 +2241,13 @@ const DashboardStageInner = ({
     const reconciled = reconcileWorkspaceAfterLayoutChange(updatedWorkspace);
     // Editing: wait for Save (Cancel must be able to undo it).
     if (!previewModeRef.current) {
+      copyGeneral(currentWorkspaceRef.current, reconciled, changes);
       stageWorkspaceEdit(reconciled);
       return;
     }
-    saveRightAway(reconciled, "dashboard settings");
+    const r = { pageRefsMap, sidebarWorkspaceRef };
+    const after = generalSaved(changes, reconciled, r, loadWorkspaces);
+    saveRightAway(reconciled, "dashboard settings", after);
   }
 
   // A widget the Dash team just changed to show what a bot sends: its
@@ -3482,7 +3487,7 @@ const DashboardStageInner = ({
                             <Button2
                               title="Configure"
                               size="sm"
-                              onClick={() => setIsConfigModalOpen(true)}
+                              onClick={() => openConfig("providers")}
                             />
                             <span className="dr-row-actions inline-flex">
                               <ButtonIcon3
@@ -3517,12 +3522,7 @@ const DashboardStageInner = ({
                           botsDirtyRef.current = d;
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
-                        // The Setup panel's Go to it for a shared value
-                        // (Dashboard settings › Team, DASH-337).
-                        onOpenDashboardSettings={(tab) => {
-                          setConfigModalTab(tab || "providers");
-                          setIsConfigModalOpen(true);
-                        }}
+                        onOpenDashboardSettings={openConfig}
                         // The dashboard brief (DASH-316) is the dashboard's.
                         onSaveBrief={(brief) =>
                           saveRightAway(
@@ -4085,6 +4085,10 @@ const DashboardStageInner = ({
                 }
               }}
               initialTab={configModalTab}
+              menuItems={menuItems}
+              themes={themes || {}}
+              scrollableEnabled={getRootScrollable()}
+              activePageId={currentActivePageId}
             />
 
             {/* Phase 3A first-run onboarding. Gated on
@@ -4145,10 +4149,7 @@ const DashboardStageInner = ({
           // Over Settings there's no dashboard shown: every team alike.
           currentWorkspaceId={isAppSettingsOpen ? null : shownId}
           onOpenPage={handleOpenPage}
-          onOpenDashboardSettings={(tab) => {
-            setConfigModalTab(tab || "providers");
-            setIsConfigModalOpen(true);
-          }}
+          onOpenDashboardSettings={openConfig}
           onOpenWorkspace={handleOpenTabGuarded}
           onCreateNewWorkspace={openNewDashboard}
           onCreateNewFolder={() =>

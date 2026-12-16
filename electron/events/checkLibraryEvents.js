@@ -1,6 +1,6 @@
 /**
  * checkLibraryEvents.js — IPC channels for the workflow checks library
- * (bot-checks PRD CHK-006, DASH-350).
+ * (bot-checks PRD CHK-007, DASH-350).
  */
 const CHECK_LIBRARY_LIST = "check-library-list";
 const CHECK_LIBRARY_SAVE = "check-library-save";

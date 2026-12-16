@@ -52,7 +52,7 @@ export function newCheck(extra = {}) {
 
 /**
  * ChecksPage — Settings › What you build › Workflow checks (bot-checks
- * PRD CHK-006, DASH-350, screen map marks 81–83, 88): a 272px list with
+ * PRD CHK-007, DASH-350, screen map marks 81–83, 88): a 272px list with
  * search and three groups (Your checks, From packages, Built in), each
  * with a count, beside one check's flat detail (CheckDetail). + New check
  * opens Create; there's no form here. Edit it yourself edits in place and

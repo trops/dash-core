@@ -36,6 +36,9 @@ const { offCommandOf } = require("../../src/utils/offCommands");
 
 const CHECKS_FLOW_KIND = "bot-checks";
 const ON_FAIL = ["retry", "you", "stop"];
+// A check step's own onFail may also keep going (DASH-350, CHK-008): its
+// failure is recorded and the job goes on. Not a bot's whole onFail.
+const STEP_ON_FAIL = [...ON_FAIL, "keep"];
 // What a passed job hands on: its whole answer, or its first paragraph.
 // ("files" was accepted but did nothing; DASH-101 took it out, and a bot
 // saved with it hands on its answer.)
@@ -89,8 +92,13 @@ function cleanCheckStep(s, i) {
   // What happens when this step fails (DASH-213); none: the bot's onFail.
   if (s.kind !== "you") {
     if (ON_FAIL.includes(s.onFail)) step.onFail = s.onFail;
+    if (s.kind === "check" && s.onFail === "keep") step.onFail = "keep";
     if (s.maxTries !== undefined && s.maxTries !== null && s.maxTries !== "")
       step.maxTries = clampRounds(s.maxTries);
+    // Send back (DASH-337, the board's "If it fails → Send back → To"):
+    // the bot this step sends failed work back to; none: its own bot.
+    const backTo = str(s.backTo, 200);
+    if (backTo) step.backTo = backTo;
   }
   if (s.kind === "check") {
     const check = s.check && typeof s.check === "object" ? s.check : null;
@@ -194,8 +202,9 @@ function checksError(input, selfId = null) {
     if (s.when !== undefined && typeof s.when !== "string") {
       return 'a check\'s when must be text, like "{approvePlans}"';
     }
-    if (s.onFail !== undefined && !ON_FAIL.includes(s.onFail)) {
-      return `the onFail of "${s.name || s.kind}" must be one of ${ON_FAIL.join(", ")}`;
+    const allowed = s.kind === "check" ? STEP_ON_FAIL : ON_FAIL;
+    if (s.onFail !== undefined && !allowed.includes(s.onFail)) {
+      return `the onFail of "${s.name || s.kind}" must be one of ${allowed.join(", ")}`;
     }
     if (
       s.maxTries !== undefined &&
@@ -248,6 +257,15 @@ function stepFail(c) {
     ...(c.onFail ? { onFail: c.onFail } : {}),
     ...(c.maxTries ? { maxTries: c.maxTries } : {}),
   };
+}
+
+/**
+ * Whether a check sends failed work back to another bot (DASH-337): its
+ * `backTo` names a bot that isn't this one. Its job then ends at the
+ * failure, and that bot runs again with it (checkJobs, sendBack.js).
+ */
+function sendsBack(c, bot) {
+  return !!(c && c.backTo && bot && String(c.backTo) !== String(bot.id));
 }
 
 /**
@@ -306,6 +324,8 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
       },
     });
   }
+  // checkId → the bot a failure goes back to (DASH-337).
+  const sendBack = {};
   for (const c of checks.steps) {
     // Its `when` reads no once the team's settings are filled in (DASH-85):
     // this job leaves it out.
@@ -332,7 +352,10 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         check: c.check,
         ...(c.once ? { once: true } : {}),
         ...stepFail(c),
+        // Sent back to another bot: this job ends at the failure.
+        ...(sendsBack(c, bot) ? { onFail: "stop" } : {}),
       });
+      if (sendsBack(c, bot)) sendBack[c.id] = String(c.backTo);
     } else if (c.kind === "reviewer") {
       // A bot never reviews its own work.
       if (c.botId === bot.id) continue;
@@ -344,7 +367,9 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         botId: c.botId,
         judgment: true,
         ...stepFail(c),
+        ...(sendsBack(c, bot) ? { onFail: "stop" } : {}),
       });
+      if (sendsBack(c, bot)) sendBack[c.id] = String(c.backTo);
     } else {
       steps.push({
         id: c.id,
@@ -386,6 +411,7 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
     botId: bot.id,
     onFail: checks.onFail,
     handsOn: checks.handsOn,
+    ...(Object.keys(sendBack).length ? { sendBack } : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 /**
  * checkLibraryController.js — Settings › Workflow checks and Create › Check
- * (bot-checks PRD CHK-006, DASH-350), the main process's side: list the
+ * (bot-checks PRD CHK-007, DASH-350), the main process's side: list the
  * library with where each check is used, make and change your own, delete
  * one (its steps are left with no check), put one on a workflow step, have
  * the Dash Lead write one from words, and uninstall a check package.
@@ -315,12 +315,15 @@ function createCheckLibraryController(bots, opts = {}) {
             ...(old.onFail ? { onFail: old.onFail } : {}),
             ...(old.maxTries ? { maxTries: old.maxTries } : {}),
             ...(old.when ? { when: old.when } : {}),
+            ...(old.backTo ? { backTo: old.backTo } : {}),
           }
         : { id: `step_c${n}` };
       const step = {
         ...body,
         ...keep,
-        ...(["retry", "you", "stop"].includes(onFail) ? { onFail } : {}),
+        ...(["retry", "you", "stop", "keep"].includes(onFail)
+          ? { onFail }
+          : {}),
       };
       if (old) steps[at] = step;
       else steps.splice(at, 0, step);

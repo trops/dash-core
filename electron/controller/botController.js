@@ -1224,6 +1224,7 @@ const botController = {
    */
   handleEvent(event) {
     if (!this._ready || !event || !event.eventType) return;
+    require("../bots/sendBack").sendBack(this, event); // a check's Send back (DASH-337)
     // Each matching subscription's action (DASH-187): hand-ons below, as
     // before; run fresh, pause, turn on and notify by _triggerAction. A
     // subscription's "only when" must hold for either.

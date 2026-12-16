@@ -1,6 +1,6 @@
 /**
  * checkLibraryView.js — what the workflow checks library shows (bot-checks
- * PRD CHK-006, DASH-350; screen map marks 81–89): its groups, a row's
+ * PRD CHK-007, DASH-350; screen map marks 81–89): its groups, a row's
  * words, a check's kicker, where it's used ("Code Factory · Fix DASH bugs,
  * step 2, after Triage"), and what a delete or uninstall asks.
  *

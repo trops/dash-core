@@ -1,6 +1,6 @@
 /**
  * checkLibraryApi.js — preload-side IPC for the workflow checks library
- * (bot-checks PRD CHK-006, DASH-350). Exposed to the renderer as
+ * (bot-checks PRD CHK-007, DASH-350). Exposed to the renderer as
  * mainApi.checkLibrary. Changes arrive on "check-library-changed".
  */
 const { ipcRenderer } = require("electron");

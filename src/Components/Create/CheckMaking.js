@@ -206,12 +206,16 @@ const WRITE_KINDS = [
 // Rules start ticked as the board draws them: has a value, and a length.
 const START_RULES = [
   { type: "required", field: "input.answer", on: true },
+  // Is one of (DASH-350): the board's "equals one of S, M, L".
+  { type: "equals", field: "input.answer", values: ["S", "M", "L"], on: true },
   { type: "words", field: "input.answer", min: 0, max: 200, on: false },
 ];
 
 const WriteWay = ({ common, save, saving }) => {
-  const [name, setName] = useState("");
-  const [what, setWhat] = useState("");
+  const [name, setName] = useState("Ticket has a size");
+  const [what, setWhat] = useState(
+    "The ticket Triage hands on has a size: S, M or L.",
+  );
   const [check, setCheck] = useState(() => ({
     kind: "rules",
     rules: START_RULES.map((r) => ({ ...r })),

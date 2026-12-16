@@ -129,8 +129,8 @@ export function CheckPicker({
 const FAILS = [
   { value: "back", label: "Send back" },
   { value: "ask", label: "Ask me" },
-  // Not in the engine yet (onFail: retry, you, stop): drawn, off.
-  { value: "keep", label: "Keep going", disabled: true },
+  // The failure is recorded and the job goes on (DASH-350, CHK-008).
+  { value: "keep", label: "Keep going" },
   { value: "stop", label: "Stop the job" },
 ];
 
@@ -153,6 +153,10 @@ export function CheckStepPanel({
   reviewBots = [],
   fail = "back",
   backTo = "",
+  // Send back's To (CHK-006): its own bot, or another bot of the team.
+  backOptions = null,
+  backValue = "",
+  onBackTo = null,
   canUp = false,
   canDown = false,
   onNewCheck,
@@ -248,9 +252,9 @@ export function CheckStepPanel({
                 <SelectInput
                   size="sm"
                   ariaLabel="Send back to"
-                  value={backTo}
-                  options={[{ value: backTo, label: backTo }]}
-                  onChange={() => {}}
+                  value={backOptions ? backValue : backTo}
+                  options={backOptions || [{ value: backTo, label: backTo }]}
+                  onChange={(v) => (onBackTo ? onBackTo(v) : null)}
                 />
               </div>
             ) : null}

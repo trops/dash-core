@@ -165,7 +165,8 @@ it("a provider row names its service and says which provider", () => {
     items.map((i) => [i.label, i.text]),
     [
       ["Jira", "Connected as databake"],
-      ["odd", "Connected"],
+      // Not in this Dash at all: not connected.
+      ["odd", "Not connected"],
     ],
   );
 });
@@ -196,4 +197,15 @@ it("repo access is one row when all repos answer, a row per one that fails", () 
   assert.deepEqual(rows(bad), [
     ["Repo access: trops/b", "Can't read it (HTTP 404)"],
   ]);
+});
+
+it("a provider named for a service that isn't in Dash says Connect it", () => {
+  const out = setupNeeds({
+    bots: [{ id: "t", name: "Triage", mcpServers: ["Jira"] }],
+    sources: [],
+  });
+  const it0 = out.bots[0].items.find((i) => i.kind === "provider");
+  assert.equal(it0.ok, false);
+  assert.equal(it0.connect, "atlassian");
+  assert.equal(it0.todo, "connect Jira");
 });

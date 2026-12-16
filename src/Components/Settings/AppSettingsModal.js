@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { useSettingsClosedSignal } from "../Dashboard/useSettingsClosedSignal";
 import {
   ButtonIcon,
   ConfirmationModal,
@@ -61,6 +62,8 @@ export const AppSettingsModal = ({
   // Refresh the sidebar and lists after the active profile changes.
   onReloadProfileContents = null,
 }) => {
+  // Its closing tells a screen that sent you here to check again (DASH-337).
+  useSettingsClosedSignal(isOpen);
   const [activeSection, setActiveSection] = useState(keyOf(initialSection));
   const [query, setQuery] = useState("");
   // A page's unsaved changes (DASH-297): closing Settings or another

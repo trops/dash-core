@@ -461,6 +461,55 @@ describe("a self-test's checks know it (DASH-140)", () => {
   });
 });
 
+// "If it fails → Send back → To: <bot>" (DASH-337): a check names the bot
+// its failures go back to; its job then ends at the failure.
+describe("a check's send back (DASH-337)", () => {
+  const RULE = {
+    kind: "check",
+    name: "Review approved",
+    check: {
+      kind: "rules",
+      rules: [{ type: "required", field: "input.answer", on: true }],
+    },
+  };
+  it("keeps backTo on a check, not on a stop", () => {
+    const c = cleanBotChecks({
+      steps: [
+        { ...RULE, backTo: "bot_coder" },
+        { kind: "you", name: "You approve", backTo: "bot_coder" },
+      ],
+    });
+    assert.equal(c.steps[0].backTo, "bot_coder");
+    assert.equal(c.steps[1].backTo, undefined);
+  });
+  it("a check sending back to another bot stops its job there; to itself it retries", () => {
+    const other = checksFlow({
+      id: "bot_rev",
+      name: "Reviewer",
+      workspaceId: "ws",
+      checks: { steps: [{ ...RULE, id: "step_c1", backTo: "bot_coder" }] },
+    });
+    assert.deepEqual(other.sendBack, { step_c1: "bot_coder" });
+    const step = other.steps.find((s) => s.id === "step_c1");
+    assert.equal(step.onFail, "stop");
+    assert.equal(
+      other.edges.some((e) => e.from === "step_c1" && e.kind === "fail"),
+      false,
+    );
+    const self = checksFlow({
+      id: "bot_rev",
+      name: "Reviewer",
+      workspaceId: "ws",
+      checks: { steps: [{ ...RULE, id: "step_c1", backTo: "bot_rev" }] },
+    });
+    assert.equal(self.sendBack, undefined);
+    assert.equal(
+      self.edges.some((e) => e.from === "step_c1" && e.kind === "fail"),
+      true,
+    );
+  });
+});
+
 describe("a check from the library (DASH-350)", () => {
   it("keeps its libraryId and the step's own values", () => {
     const c = cleanBotChecks({
@@ -488,5 +537,54 @@ describe("a check from the library (DASH-350)", () => {
       ],
     });
     assert.equal(c.steps[0].libraryId, undefined);
+  });
+});
+
+describe("Keep going (DASH-350, CHK-008)", () => {
+  it("a check step may keep going; a bot's whole onFail may not", () => {
+    const c = cleanBotChecks({
+      onFail: "keep",
+      steps: [
+        {
+          kind: "check",
+          onFail: "keep",
+          check: { kind: "command", command: "npm test" },
+        },
+        { kind: "reviewer", botId: "r", onFail: "keep" },
+      ],
+    });
+    assert.equal(c.steps[0].onFail, "keep");
+    assert.equal(c.steps[1].onFail, undefined);
+    assert.equal(c.onFail, "retry");
+    assert.equal(
+      checksError({
+        steps: [
+          {
+            kind: "check",
+            onFail: "keep",
+            check: { kind: "command", command: "npm test" },
+          },
+        ],
+      }),
+      null,
+    );
+    assert.match(checksError({ onFail: "keep", steps: [] }), /onFail/);
+  });
+  it("its flow step keeps going too", () => {
+    const flow = checksFlow({
+      id: "b",
+      name: "B",
+      checks: {
+        steps: [
+          {
+            id: "step_c1",
+            kind: "check",
+            onFail: "keep",
+            check: { kind: "command", command: "npm test" },
+          },
+        ],
+      },
+    });
+    assert.equal(flow.steps.find((s) => s.id === "step_c1").onFail, "keep");
   });
 });

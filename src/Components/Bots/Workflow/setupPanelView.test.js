@@ -209,3 +209,13 @@ describe("fixOf: each fix opens the app's own create/edit place", () => {
     expect(fixOf({ kind: "ai-login", ok: true }, "t")).toBeNull();
   });
 });
+
+// A provider a downloaded team names that isn't in Dash: Connect adds it.
+it("fixOf: a provider that isn't in Dash is Connect", () => {
+  expect(
+    fixOf(
+      { kind: "provider", ok: false, provider: "Jira", connect: "atlassian" },
+      "t",
+    ),
+  ).toEqual({ label: "Connect", to: { createProvider: "atlassian" } });
+});

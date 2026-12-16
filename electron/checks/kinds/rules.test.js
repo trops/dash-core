@@ -200,3 +200,29 @@ describe("runRules", () => {
     assert.equal((await runRules({ rules: [] }, draft)).pass, false);
   });
 });
+
+describe("Matches: is one of (DASH-350)", () => {
+  const { runRule: run, RULE_TYPES: T } = require("./rules");
+  const input = { input: { answer: "x" }, handoff: { size: "M" } };
+  it("passes when the field equals any of the values", async () => {
+    const r = await run(
+      { type: "equals", field: "handoff.size", values: ["S", "M", "L"] },
+      input,
+    );
+    assert.equal(r.pass, true);
+  });
+  it("fails, naming them, when it's none of them", async () => {
+    const r = await run(
+      { type: "equals", field: "handoff.size", values: "S, L" },
+      input,
+    );
+    assert.equal(r.pass, false);
+    assert.match(r.reason, /not one of S, L/);
+  });
+  it("says it as the board does", () => {
+    assert.equal(
+      T.equals.help({ field: "handoff.size", values: ["S", "M", "L"] }),
+      "handoff.size equals one of S, M, L",
+    );
+  });
+});

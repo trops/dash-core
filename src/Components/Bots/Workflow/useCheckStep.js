@@ -9,7 +9,7 @@ const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
 
-const ON_FAIL = { back: "retry", ask: "you", stop: "stop" };
+const ON_FAIL = { back: "retry", ask: "you", stop: "stop", keep: "keep" };
 const isLead = (b) => !!b && (b.role === "lead" || b.system === "dash-team");
 
 /** "check:<botId>:<index>" — a check step's selection. */
@@ -152,6 +152,18 @@ export function useCheckStep({
                 : "back"
           }
           backTo={owner.name || "the bot before it"}
+          backOptions={[
+            owner,
+            ...bots.filter((b) => b.id !== ownerId && !isLead(b)),
+          ].map((b) => ({ value: b.id, label: b.name || b.id }))}
+          backValue={(step && step.backTo) || ownerId}
+          onBackTo={async (id) => {
+            if (isNew || !step) return;
+            const next = ownSteps.slice();
+            const { backTo: _b, ...rest } = step;
+            next[index] = id && id !== ownerId ? { ...rest, backTo: id } : rest;
+            await saveBot(owner, next);
+          }}
           canUp={!isNew && index > 0}
           canDown={!isNew && index < ownSteps.length - 1}
           onNewCheck={() => {
