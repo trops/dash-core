@@ -2046,11 +2046,11 @@ describe("BotRunner.run — strict (DASH-116)", () => {
     assert.ok(!ctx.systemPrompt.includes("memory_get"));
   });
 
-  it("on a team with the standard handoff, a bot is strict unless it says not", async () => {
-    const on = strictRunner({}, { usesHandoffs: true });
+  it("on a team with strictBots, a bot is strict unless it says not", async () => {
+    const on = strictRunner({}, { strictBots: true });
     await on.runner.run("bot_1", { prompt: "go" });
     assert.equal(on.engine.lastCtx.strict, true);
-    const off = strictRunner({ strict: false }, { usesHandoffs: true });
+    const off = strictRunner({ strict: false }, { strictBots: true });
     await off.runner.run("bot_1", { prompt: "go" });
     assert.equal(off.engine.lastCtx.strict, undefined);
   });

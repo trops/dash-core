@@ -3125,15 +3125,14 @@ const botController = {
    * skipped instead).
    */
   /**
-   * Do this team's bots use the standard handoff (DASH-101)? Off unless
-   * turned on: each bot's answer has its handoff checked (Dash's Handoff
-   * check, first), Dash handles none / ask / split, and the next bot gets
-   * the job's context and the handoff instead of the raw event.
+   * Do this team's bots use the standard handoff (DASH-101)? Always, for a
+   * team (John 2026-12-16: one format, no switch): each bot's answer has
+   * its handoff checked (Dash's Handoff check, first), Dash handles none /
+   * ask / split, and the next bot gets the job's context and the handoff
+   * instead of the raw event. A bot on no team has none.
    */
   usesHandoffs(workspaceId) {
-    if (workspaceId === null || workspaceId === undefined) return false;
-    const t = this._store.getTeamSettings(workspaceId);
-    return !!(t && t.usesHandoffs === true);
+    return workspaceId !== null && workspaceId !== undefined;
   },
 
   /** The check packages here: Dash's, installed ones, the built-in kinds. */
@@ -3490,16 +3489,13 @@ const botController = {
     return { jobId: job.id, botId: first.id, item };
   },
 
+  // The standard handoff is always on (John 2026-12-16): off is refused.
   setUsesHandoffs(workspaceId, on) {
     if (workspaceId === null || workspaceId === undefined) {
       return { error: "Which team?" };
     }
-    if (typeof this._markUntested === "function")
-      this._markUntested(
-        workspaceId,
-        `the standard handoff was turned ${on ? "on" : "off"}`,
-      );
-    return this._store.setTeamSettings(workspaceId, { usesHandoffs: !!on });
+    if (!on) return { error: "The standard handoff is always on." };
+    return this._store.getTeamSettings(workspaceId);
   },
 
   oneJobAtATime(workspaceId) {
@@ -6439,11 +6435,11 @@ const botController = {
       const id = rest.join(":") || null;
       const out = { ...entry, scope }; // monthlyUsd, and period (DASH-324)
       if (scope === "bot") out.botId = id;
-      if (scope === "workspace") {
-        out.workspaceId = id;
+      if (scope === "workspace" || scope === "workflow") {
+        out.workspaceId = id && id.split("/")[0]; // a workflow's is "<id>/main"
         let ws = null;
         try {
-          ws = this._loadWorkspace(id);
+          ws = this._loadWorkspace(out.workspaceId);
         } catch (_e) {
           ws = null;
         }

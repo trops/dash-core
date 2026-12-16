@@ -554,17 +554,41 @@ describe("BudgetController — enforcing a cap per period (DASH-324)", () => {
     assert.equal(ctx.bc.isOverBudget("b1"), true);
   });
 
-  it("a dashboard's monthly limit still applies next to a bot's day cap", () => {
+  it("a workflow's monthly limit still applies next to a bot's day cap", () => {
     const ctx = at(local(2026, 12, 10));
     ctx.bc.setBudget("bot", "b1", { amount: 100, period: "day" });
+    // A team's budget is its workflow's (John 2026-12-16).
     ctx.bc.setBudget("workspace", "w1", 2);
-    assert.equal(ctx.bc.getBudgets()["workspace:w1"], 2); // still a number
+    assert.equal(ctx.bc.getBudgets()["workflow:w1/main"], 2); // still a number
+    assert.equal(ctx.bc.getBudgets()["workspace:w1"], undefined);
     spend(ctx, "b1", 2, "w1");
     assert.equal(ctx.bc.isOverBudget("b1", "w1"), true);
     assert.match(
       ctx.bc.overDetail("b1", "w1"),
-      /the dashboard's \$2\.00 a month cap/,
+      /the workflow's \$2\.00 a month cap/,
     );
+  });
+
+  it("moves a saved team budget and its spend onto the team's workflow (John 2026-12-16)", () => {
+    const ctx = at(local(2026, 12, 10));
+    const d = ctx.bc._load();
+    d.budgets["workspace:w1"] = 5;
+    d.spend["2026-12"] = { "workspace:w1": { usd: 4 } };
+    d.days["2026-12-10"] = { "workspace:w1": { usd: 4 } };
+    ctx.bc._save(d);
+    const b = ctx.bc.getBudgets();
+    assert.equal(b["workflow:w1/main"], 5);
+    assert.equal(b["workspace:w1"], undefined);
+    spend(ctx, "b1", 1, "w1");
+    // $4 before plus $1 now: the workflow's $5 is used up.
+    assert.equal(ctx.bc.isOverBudget("b1", "w1"), true);
+    const st = ctx.bc.status("b1", "w1");
+    assert.equal(st.scopes[0].scope, "workflow:w1/main");
+    assert.equal(st.scopes[0].spent, 5);
+    // Another workflow of the same team has its own budget.
+    ctx.bc.setBudget("workflow", "w1/nightly", 50);
+    assert.equal(ctx.bc.getBudgets()["workflow:w1/nightly"], 50);
+    assert.equal(ctx.bc.status("b1", "w1", "nightly").overall, "ok");
   });
 
   it("keeps 40 days of daily spend", () => {

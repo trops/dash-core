@@ -340,8 +340,7 @@ it("the header has no team ⋯: budget, export and publish moved to Dashboard se
 
 // DASH-336: the Workflow screen of the screen map.
 describe("the Workflow screen (DASH-336)", () => {
-  it("with nothing picked: How it runs, the handoff switch and Budget…", async () => {
-    window.mainApi.bots.setUsesHandoffs = jest.fn(async () => ({}));
+  it("with nothing picked: How it runs and Budget…, no handoff row (always on)", async () => {
     draw();
     // It opens on What starts a job; clicking the start again picks nothing.
     pick(screen.getByTestId("workflow-start"));
@@ -349,12 +348,8 @@ describe("the Workflow screen (DASH-336)", () => {
     expect(await screen.findByText("How it runs")).toBeInTheDocument();
     // Queue jobs is only in What starts a job.
     expect(screen.queryByRole("switch", { name: "Queue jobs" })).toBeNull();
-    fireEvent.click(
-      screen.getByRole("switch", { name: /^Bots pass work in a standard/ }),
-    );
-    await waitFor(() =>
-      expect(window.mainApi.bots.setUsesHandoffs).toHaveBeenCalledWith(1, true),
-    );
+    // The standard handoff is always on (John 2026-12-16): no row.
+    expect(screen.queryByText(/standard format/)).toBeNull();
     fireEvent.click(screen.getByText("Budget…"));
     expect(screen.getByTestId("budget-dialog")).toBeInTheDocument();
     pick(screen.getByTestId("workflow-start"));

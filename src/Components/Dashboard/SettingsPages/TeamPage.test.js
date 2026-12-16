@@ -563,7 +563,7 @@ describe("TeamPage — Budget (54)", () => {
       ok = await saveRef.current.save();
     });
     expect(ok).toBe(true);
-    expect(api.setBudget).toHaveBeenCalledWith("workspace", "7", {
+    expect(api.setBudget).toHaveBeenCalledWith("workflow", "7", {
       amount: 20,
       period: "day",
     });
@@ -581,7 +581,7 @@ describe("TeamPage — Budget (54)", () => {
     await act(async () => {
       await saveRef.current.save();
     });
-    expect(api.setBudget).toHaveBeenCalledWith("workspace", "7", null);
+    expect(api.setBudget).toHaveBeenCalledWith("workflow", "7", null);
   });
 
   it("an amount that isn't money says so and doesn't save", async () => {

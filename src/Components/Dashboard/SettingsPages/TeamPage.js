@@ -299,7 +299,7 @@ const BudgetCard = ({ workspaceId, bots, saveRef, onChange }) => {
     }
     try {
       await setBudget(
-        "workspace",
+        "workflow",
         id,
         amount === null ? null : { amount, period },
       );

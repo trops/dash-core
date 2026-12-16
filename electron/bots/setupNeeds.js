@@ -79,6 +79,15 @@ const connectTypeOf = (name) =>
       .trim()
       .toLowerCase()
   ] || null;
+// One need per service to connect, however many bots and rows wait on it
+// (the board's "Setup · 4 to fix": connecting it once fixes every one).
+const connectNeed = (name) =>
+  `connect:${
+    connectTypeOf(name) ||
+    String(name || "")
+      .trim()
+      .toLowerCase()
+  }`;
 
 /** A setting's value in a few words, for its ✓ row. */
 function valueText(s, v, home) {
@@ -216,7 +225,7 @@ function setupNeeds({
         ...(connect ? { connect } : {}),
         ...(p || missing
           ? {
-              need: `provider:${prov}`,
+              need: missing ? connectNeed(prov) : `provider:${prov}`,
               todo: missing ? `connect ${prov}` : `fix ${prov}`,
             }
           : {}),
@@ -251,7 +260,7 @@ function setupNeeds({
           ? {
               reason: p.reason,
               need: notConnected
-                ? `connect:${t.source}`
+                ? connectNeed(t.source)
                 : `grant:${bot.id}:${t.source}`,
               todo: notConnected
                 ? `connect ${label}`
@@ -372,7 +381,8 @@ function setupNeeds({
         repo: r.slug,
         ...(bad
           ? {
-              need: `repo:${r.slug}`,
+              // No GitHub at all: the same fix as connecting it.
+              need: noToken && read ? connectNeed("github") : `repo:${r.slug}`,
               todo:
                 noToken && read
                   ? "connect GitHub"

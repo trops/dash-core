@@ -71,7 +71,7 @@ describe("setupNeeds through preflight", () => {
     assert.equal(byKey(t, "provider:Jira").ok, true);
     const tr = byKey(t, "tracker:tickets");
     assert.equal(tr.ok, false);
-    assert.equal(tr.need, "connect:jira");
+    assert.equal(tr.need, "connect:atlassian");
     assert.equal(tr.todo, "connect Jira");
     const slack = byKey(t, "setting:slack");
     assert.equal(slack.ok, false);
@@ -150,6 +150,8 @@ describe("setupNeeds through preflight", () => {
     assert.equal(repo.ok, false);
     assert.equal(repo.connect, "github");
     assert.equal(repo.todo, "connect GitHub");
+    // The same need as connecting GitHub: counted once in Setup · N to fix.
+    assert.equal(repo.need, "connect:github");
   });
 });
 
