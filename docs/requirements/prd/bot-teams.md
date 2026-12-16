@@ -548,7 +548,7 @@ answers from today's runs.
 
 **Acceptance Criteria:**
 
-- [x] AC1: A built-in **Bot results** widget (`dash.bots.BotResults`) shows one bot's status, when it last ran and what triggered it, its latest answer as plain text (a failed run's readable error), approvals waiting, **Run now** (not for a lead) and **Open in Bots view**; it updates live. The bot is a widget setting (`botId`); unlinked — or linked to a bot no longer on the team — it offers this dashboard's bots.
+- [x] AC1: A built-in **Bot results** widget (`dash.bots.BotResults`) shows one bot's status, when it last ran and what triggered it, its latest answer as plain text (a failed run's readable error), approvals waiting, **Run now** (not for a lead) and **Open in Bots view**; it updates live. The bot is the widget's `showResult` listener on the bot's "completed" (DASH-332; was the `botId` setting, moved on launch), set in its Settings › Shows, Dashboard settings › Wiring or the widget's own picker; unlinked — or linked to a bot no longer on the team — it offers this dashboard's bots.
 - [x] AC2: A built-in **Bot activity** widget (`dash.bots.BotActivity`) lists the latest runs of **this dashboard's** bots only (decided 2026-10-05), newest first, with approvals waiting on top; a row opens its bot in the Bots view.
 - [x] AC3: **Show on dashboard** (a bot's … menu) and **Show team activity** (team list) place the widget in the grid's next empty cell — adding a row when the grid is full — and the open dashboard reloads.
 - [x] AC4: The New bot form (in a dashboard's Bots view) has **Show results on this dashboard**, ticked by default (decided 2026-10-05).

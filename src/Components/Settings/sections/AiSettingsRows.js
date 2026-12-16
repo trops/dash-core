@@ -64,6 +64,9 @@ export function JobRow({
       <div className="w-56">
         <ModelPicker
           ariaLabel={`${row.name} model`}
+          // The board's 32px one-line field (DASH-343).
+          size="sm"
+          singleLine
           models={models}
           value={d.model || ""}
           newIds={newIds}
@@ -84,6 +87,7 @@ export function JobRow({
       <div className="w-32">
         <SelectInput
           ariaLabel={`${row.name} style`}
+          size="sm"
           value={d.style || ""}
           onChange={(v) => onChange("style", v)}
           options={[

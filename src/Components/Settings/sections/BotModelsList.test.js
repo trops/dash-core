@@ -147,7 +147,9 @@ test("tick several and set them all at once; only those change", async () => {
     model: "claude-sonnet-5-5",
   });
   await waitFor(() =>
-    expect(screen.queryByTestId("bot-models-bulk")).toBeNull(),
+    expect(screen.getByTestId("bot-models-bulk")).toHaveTextContent(
+      "No bots selected",
+    ),
   );
 });
 
@@ -185,4 +187,31 @@ test("a bot on another AI provider shows it and isn't given a Claude model", () 
   expect(screen.queryByLabelText("Grok Bot model")).toBeNull();
   expect(screen.queryByLabelText("Grok Bot")).toBeNull();
   expect(row).not.toHaveTextContent("Most expensive");
+});
+
+test("the board's words: ‹ AI models, each bot's dashboard (DASH-343)", () => {
+  render(
+    <BotModelsList
+      ai={{ backend: "api", defaults: defaults(), limits: { perBot: 10 } }}
+      models={MODELS}
+      bots={[
+        { id: "b1", name: "Agenda", workspaceId: 4 },
+        { id: "b2", name: "Loose" },
+      ]}
+      leads={[]}
+      team={[]}
+      spending={{ bots: [] }}
+      saveBot={jest.fn()}
+      onBack={jest.fn()}
+      workspaces={[{ id: 4, name: "Home" }]}
+    />,
+  );
+  expect(screen.getByText("‹ AI models")).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Bot models" }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId("bot-models-row-b1")).toHaveTextContent("Home");
+  expect(screen.getByTestId("bot-models-row-b2")).toHaveTextContent(
+    "Not on a dashboard",
+  );
 });
