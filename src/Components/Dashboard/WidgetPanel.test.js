@@ -685,3 +685,18 @@ describe("Shows: which bot's result it shows (DASH-332, call 3 A)", () => {
     expect(screen.queryByRole("combobox", { name: "Shows" })).toBeNull();
   });
 });
+
+test("the widget window: no Settings label (its tab says it), Connections only when it uses some (DASH-332 board)", () => {
+  mockConfig = { userConfig: { title: { type: "text" } } };
+  render(
+    <WidgetPanel
+      item={item}
+      workspace={workspace}
+      name="Counter"
+      only="settings"
+    />,
+  );
+  expect(screen.queryByText("Counter doesn't use any.")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Connections" })).toBeNull();
+  expect(screen.getByText("settings form")).toBeInTheDocument();
+});

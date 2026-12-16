@@ -398,7 +398,8 @@ export const WidgetPanel = ({
       aria-label="Settings"
       className="flex flex-col gap-2"
     >
-      <SectionLabel>Settings</SectionLabel>
+      {/* The window's tab already says Settings (DASH-332 board). */}
+      {sheet ? null : <SectionLabel>Settings</SectionLabel>}
       {has.settings ? (
         <div onBlur={() => flushRef.current && flushRef.current()}>
           <PanelEditItem
@@ -443,18 +444,23 @@ export const WidgetPanel = ({
 
   const restSections = (
     <>
-      <section
-        ref={refs.connections}
-        aria-label="Connections"
-        className="flex flex-col gap-2"
-      >
-        <SectionLabel>Connections</SectionLabel>
-        {has.connections ? (
-          <PanelEditItemProviders {...props} />
-        ) : (
-          empty(`${name} doesn't use any.`)
-        )}
-      </section>
+      {/* The window draws Connections only for a widget that uses some
+          (DASH-332 board: a Bot results widget's Settings is Title, Shows
+          and raw settings). */}
+      {sheet && !has.connections ? null : (
+        <section
+          ref={refs.connections}
+          aria-label="Connections"
+          className="flex flex-col gap-2"
+        >
+          <SectionLabel>Connections</SectionLabel>
+          {has.connections ? (
+            <PanelEditItemProviders {...props} />
+          ) : (
+            empty(`${name} doesn't use any.`)
+          )}
+        </section>
+      )}
 
       {/* The sheet has its own Events tab for these. */}
       {sheet ? null : (
@@ -671,7 +677,9 @@ export const WidgetPanel = ({
     <div className="flex flex-col flex-1 min-h-0" data-testid="widget-panel">
       {sheet ? (
         <>
-          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-4 px-5 pt-4 pb-5">
+          {/* 28px a side: the board draws the tab's content inside Tabs3
+              (its p-2 and border) in the window's 20px. */}
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-4 px-7 pt-4 pb-5">
             {only === "events" ? (
               eventSections
             ) : (

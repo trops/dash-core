@@ -83,8 +83,9 @@ export function widgetSheetStatus(item, config) {
   return parts.length ? parts.join(" · ") : null;
 }
 
-// The board's window: 720 × 600, less on a small screen.
-const WINDOW_WIDTH = "w-[min(720px,calc(100vw-32px))]";
+// The board's window: 720 × 600, less on a small screen, 48px from the
+// top (the board's overlay), not centred.
+const WINDOW_WIDTH = "w-[min(720px,calc(100vw-32px))] self-start mt-12";
 const WINDOW_HEIGHT = "h-[min(600px,calc(100vh-96px))]";
 
 /**
