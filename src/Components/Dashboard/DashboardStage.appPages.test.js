@@ -14,7 +14,7 @@ describe("DashboardStage — Manage pages", () => {
   it("Settings draws the Manage pages, with their counts", () => {
     expect(src).toMatch(/import \{ AppPage \} from "\.\.\/AppPages\/AppPage"/);
     expect(src).toMatch(
-      /<AppSettingsModal[\s\S]*?pageAttention=\{\{\s*bots: pendingApprovals,\s*providers: providersNeedingSetup,\s*issues: issueCounts\.total,\s*jobs: jobCountsNow\.running \+ jobCountsNow\.needsYou,?\s*\}\}[\s\S]*?renderPage=\{\(key\) => \(\s*<AppPage\s+pageKey=\{key\}/,
+      /<AppSettingsModal[\s\S]*?pageAttention=\{\{\s*bots: pendingApprovals,\s*providers: providersNeedingSetup,\s*issues: issueCounts\.total,\s*jobs: jobCountsNow\.running \+ jobCountsNow\.needsYou,?\s*\}\}[\s\S]*?renderPage=\{\(key, \{ viewLink, onPageView \} = \{\}\) => \(\s*<AppPage\s+pageKey=\{key\}/,
     );
     expect(src).toMatch(/usePendingApprovalCount\(\)/);
     expect(src).toMatch(

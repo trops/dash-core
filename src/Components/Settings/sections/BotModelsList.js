@@ -6,7 +6,7 @@ import {
   Checkbox,
   SegmentedControl,
   StatusBadge,
-  SubHeading3,
+  SubHeading,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { ModelPicker } from "../ModelPicker";
@@ -20,6 +20,17 @@ import {
 } from "./aiSettingsText";
 
 const PROVIDER_NAMES = { openai: "OpenAI", xai: "xAI" };
+
+/** The bot's dashboard by name, or "Not on a dashboard". */
+const dashboardOf = (b, workspaces) => {
+  const ws =
+    b.workspaceId == null
+      ? null
+      : (workspaces || []).find(
+          (w) => w && String(w.id) === String(b.workspaceId),
+        );
+  return ws ? ws.name || "Untitled" : "Not on a dashboard";
+};
 
 /** A bot on an AI provider other than Claude (its own OpenAI or xAI key). */
 const otherProvider = (b) =>
@@ -40,6 +51,8 @@ export const BotModelsList = ({
   saveBot,
   onChanged,
   onBack,
+  // Each bot's dashboard, named under it as the board draws it (DASH-343).
+  workspaces = [],
 }) => {
   const { muted, strong, hairline, selectedBg } = useConfigTokens();
   const [filter, setFilter] = useState("all");
@@ -54,7 +67,7 @@ export const BotModelsList = ({
   // "Bots default · Latest Haiku · now Haiku 5.5": first in every picker.
   const defaultChoice = {
     value: "",
-    label: "Bots default",
+    label: `Bots default (${choiceText(models, defaultModel)})`,
     description: [
       choiceLabel(models, defaultModel),
       choiceNow(models, defaultModel),
@@ -106,9 +119,9 @@ export const BotModelsList = ({
   return (
     <div className="flex flex-col gap-4" data-testid="bot-models">
       <div>
-        <Button3 title="‹ AI" size="sm" onClick={onBack} />
+        <Button3 title="‹ AI models" size="sm" onClick={onBack} />
       </div>
-      <SubHeading3 title="Bot models" padding={false} />
+      <SubHeading as="h1" title="Bot models" padding={false} />
       <span className={`text-sm ${muted}`}>
         Each bot&apos;s model in one place. Tick bots to change several at once.
         Costs are estimates for one run on an API key.
@@ -134,32 +147,37 @@ export const BotModelsList = ({
         <AlertBanner variant="error" size="compact" message={error} />
       ) : null}
 
-      {picked.size ? (
-        <div
-          className={`flex flex-row flex-wrap items-center gap-3 rounded-lg px-3 py-2 ${selectedBg}`}
-          data-testid="bot-models-bulk"
-        >
-          <span className={`text-sm font-medium flex-1 ${strong}`}>
-            {picked.size} {picked.size === 1 ? "bot" : "bots"} selected
-          </span>
-          <span className={`text-sm ${muted}`}>Set them to</span>
-          <div className="w-56">
-            <ModelPicker
-              ariaLabel="Model for the selected bots"
-              models={models}
-              value={bulkModel}
-              onChange={setBulkModel}
-              first={[defaultChoice]}
-            />
-          </div>
-          <Button
-            title={busy ? "Saving…" : `Apply to ${picked.size}`}
-            size="sm"
-            disabled={busy}
-            onClick={() => apply([...picked], bulkModel)}
+      {/* The model picker for the ticked bots, always on as the board
+          draws it (DASH-343); greyed until a bot is ticked. */}
+      <div
+        className={`flex flex-row flex-wrap items-center gap-3 rounded-lg px-3 py-2 ${picked.size ? selectedBg : ""}`}
+        data-testid="bot-models-bulk"
+      >
+        <span className={`text-sm font-medium flex-1 ${strong}`}>
+          {picked.size
+            ? `${picked.size} ${picked.size === 1 ? "bot" : "bots"} selected`
+            : "No bots selected"}
+        </span>
+        <span className={`text-sm ${muted}`}>Set them to</span>
+        <div className="w-56">
+          <ModelPicker
+            ariaLabel="Model for the selected bots"
+            models={models}
+            value={bulkModel}
+            onChange={setBulkModel}
+            first={[defaultChoice]}
+            disabled={!picked.size}
           />
         </div>
-      ) : null}
+        <Button
+          title={
+            busy ? "Saving…" : picked.size ? `Apply to ${picked.size}` : "Apply"
+          }
+          size="sm"
+          disabled={busy || !picked.size}
+          onClick={() => apply([...picked], bulkModel)}
+        />
+      </div>
 
       <div
         className={`flex flex-col rounded-lg border ${hairline}`}
@@ -202,7 +220,9 @@ export const BotModelsList = ({
               className={`flex flex-row items-center gap-3 px-3 py-2 border-t ${hairline} ${picked.has(b.id) ? selectedBg : ""}`}
               data-testid={`bot-models-row-${b.id}`}
             >
-              <span className={`flex-1 min-w-0 truncate text-sm ${strong}`}>
+              <span
+                className={`flex-1 min-w-0 flex flex-col truncate text-sm ${strong}`}
+              >
                 {other ? (
                   <span className="pl-6">{b.name}</span>
                 ) : (
@@ -212,9 +232,15 @@ export const BotModelsList = ({
                     onChange={(on) => setOne(b.id, on)}
                   />
                 )}
+                <span className={`pl-6 text-xs ${muted}`}>
+                  {dashboardOf(b, workspaces)}
+                </span>
               </span>
               <span className={`w-40 text-xs ${muted}`}>{runsText(b)}</span>
               <span className="w-56 flex flex-row items-center gap-2">
+                {isMostExpensive(models, model) ? (
+                  <StatusBadge state="warning" label="Most expensive" />
+                ) : null}
                 {other ? (
                   <span className={`flex-1 min-w-0 text-xs ${muted}`}>
                     {`${PROVIDER_NAMES[b.provider] || b.provider}${b.model ? ` · ${b.model}` : ""} — set in its settings`}
@@ -230,9 +256,6 @@ export const BotModelsList = ({
                     />
                   </span>
                 )}
-                {isMostExpensive(models, model) ? (
-                  <StatusBadge state="warning" label="Most expensive" />
-                ) : null}
               </span>
               <span className={`w-16 text-right text-xs ${muted}`}>
                 {perRunText(models, model, "")}

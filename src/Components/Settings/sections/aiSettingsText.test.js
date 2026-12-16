@@ -1,6 +1,8 @@
 import {
   anyOnMostExpensive,
   cheaperDefaults,
+  connectorBots,
+  connectorBotsNote,
   effectiveJobModel,
   monthText,
   perRunText,
@@ -81,4 +83,67 @@ test("labels", () => {
   expect(runsText({})).toBe("When asked");
   expect(monthText(0.3, 10)).toBe("$0.30 of $10.00");
   expect(monthText(0.3, null)).toBe("$0.30");
+});
+
+describe("bots on an LLM connector (DASH-343, 42)", () => {
+  const providers = {
+    "Gmail (Claude)": { providerClass: "connector", type: "claude-connector" },
+    GitHub: { providerClass: "mcp" },
+  };
+  const workspaces = [{ id: 7, name: "Inbox summary" }];
+
+  test("names each bot that follows Settings › AI and uses a connector", () => {
+    const list = connectorBots(
+      [
+        {
+          id: "a",
+          name: "Mail summarizer",
+          workspaceId: "7",
+          mcpServers: ["Gmail (Claude)", "GitHub"],
+        },
+        { id: "b", name: "Coder", mcpServers: ["GitHub"] },
+        // Its own model source: it stays on it.
+        {
+          id: "c",
+          name: "Own source",
+          provider: "claude-code",
+          mcpServers: ["Gmail (Claude)"],
+        },
+      ],
+      providers,
+      workspaces,
+    );
+    expect(list).toEqual([
+      {
+        bot: "Mail summarizer",
+        dashboard: "Inbox summary",
+        connectors: ["Gmail (Claude)"],
+      },
+    ]);
+    expect(connectorBotsNote(list)).toBe(
+      "An API key has no LLM connectors. Mail summarizer (Inbox summary) uses Gmail (Claude), so it won't run until it picks another account in its dashboard's Connections.",
+    );
+  });
+
+  test("several bots read as they; none says nothing", () => {
+    const list = connectorBots(
+      [
+        { id: "a", name: "One", mcpServers: ["Gmail (Claude)"] },
+        {
+          id: "b",
+          name: "Two",
+          provider: "default",
+          mcpServers: ["Gmail (Claude)"],
+        },
+      ],
+      providers,
+    );
+    expect(connectorBotsNote(list)).toBe(
+      "An API key has no LLM connectors. One uses Gmail (Claude); Two uses Gmail (Claude), so they won't run until they pick another account in their dashboard's Connections.",
+    );
+    expect(
+      connectorBots([{ id: "a", mcpServers: ["GitHub"] }], providers),
+    ).toEqual([]);
+    expect(connectorBotsNote([])).toBe("");
+  });
 });
