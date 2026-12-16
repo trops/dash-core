@@ -60,8 +60,9 @@ import {
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
 
-// The Dashboard settings mockup's window: 1240 × 844 at most.
-const WINDOW_WIDTH = "w-[min(1240px,calc(100vw-32px))]";
+// The screen map's Dashboard settings window (DASH-333): 1160 × 844 at
+// most, 20px from the top (the stories' overlay), not centred.
+const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))] self-start mt-5";
 const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
 const GUTTER = { scrollbarGutter: "stable" };
 const NO_LISTENERS = { adds: [], removes: [] };
@@ -743,12 +744,7 @@ function DashboardSettingsWindow({
             >
               {changesText(changes)}
             </span>
-            <Button2
-              title="Discard"
-              size="sm"
-              disabled={!dirty}
-              onClick={discard}
-            />
+            <Button2 title="Discard" disabled={!dirty} onClick={discard} />
             <Button title="Save" disabled={!dirty} onClick={handleSave} />
           </SettingsModal.Footer>
         </SettingsModal>
