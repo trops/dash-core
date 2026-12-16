@@ -7,7 +7,8 @@
 
 // Pages BotPage shows itself, read-only; the rest are the bot form's
 // (BotDetail), saved by the footer. The board's two groups (Watch, The
-// bot), then More: the kept pages it has no spot for (DASH-313).
+// bot; DASH-338's Bot Window story), then More: When it runs, kept only
+// for a bot that isn't a step in a workflow (conflict C3, open).
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -23,10 +24,10 @@ const ALL_GROUPS = [
       {
         key: "used",
         label: "Used in",
-        words: "dashboard team workflow",
-        // A Dash team role is on no dashboard: Dash hands it work.
-        when: (c) => !c.isTeamRole,
+        // A Dash team role too: "Dash team", with Open greyed (DASH-338).
+        words: "dashboard team teams workflow folder repos",
       },
+      { key: "log", label: "Log", words: "audit tools calls" },
     ],
   },
   {
@@ -60,21 +61,6 @@ const ALL_GROUPS = [
         label: "Model",
         words: "ai engine style turns steps limits minutes cost program",
       },
-    ],
-  },
-  // Kept pages the board has no spot for (DASH-313): under the board's
-  // two groups, so its pages stay where it draws them.
-  {
-    label: "More",
-    items: [
-      { key: "log", label: "Log", words: "audit tools calls" },
-      {
-        key: "runs",
-        label: "When it runs",
-        words:
-          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
-        when: (c) => !c.isTeamRole,
-      },
       {
         key: "steps",
         label: "Setup and teardown",
@@ -89,10 +75,29 @@ const ALL_GROUPS = [
       },
     ],
   },
+  // DASH-338: When it runs leaves the bot window — a workflow step's start
+  // is the Workflow's What starts a job, its result When it ends. Kept for
+  // a bot that's a step in no workflow (a lead's team tasks, a bot run by
+  // the lead or on its own schedule) until John decides conflict C3.
+  {
+    label: "More",
+    items: [
+      {
+        key: "runs",
+        label: "When it runs",
+        words:
+          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
+        when: (c) => !c.isTeamRole && !c.inWorkflow,
+      },
+    ],
+  },
 ];
 
 /** What decides which pages a bot has. */
-export function pageContext(bot, { hasDashboard = false } = {}) {
+export function pageContext(
+  bot,
+  { hasDashboard = false, inWorkflow = false } = {},
+) {
   const isTeamRole = !!bot && bot.system === "dash-team";
   const isLead = !!bot && bot.role === "lead";
   return {
@@ -101,6 +106,8 @@ export function pageContext(bot, { hasDashboard = false } = {}) {
     hasBuiltin: isTeamRole || isLead,
     program: !!(bot && bot.step),
     hasDashboard,
+    // A step in a team's workflow: its start and result are the Workflow's.
+    inWorkflow: !!inWorkflow,
   };
 }
 
@@ -171,53 +178,57 @@ export function tabOfPage(page) {
   return "settings";
 }
 
-/** [title, what this is, when you'd change it] for a page of bot `name`. */
+/**
+ * [title, what this is, when you'd change it] for a page of bot `name`.
+ * "What this is" is the screen map's words (DASH-338's Bot Window board);
+ * the bot window shows only that box, as the board draws it.
+ */
 export function pageText(page, name = "this bot") {
   const n = name || "this bot";
   const T = {
     activity: [
       "Activity",
-      `What ${n} did recently, run by run.`,
+      "What it did recently, run by run.",
       "You want to know why it did something, or skipped it.",
     ],
     log: [
       "Log",
-      `Every tool ${n} called and what you allowed or denied.`,
+      "Everything it ran, in order.",
       "You want to check exactly what it touched.",
     ],
     spend: [
       "Spending",
-      `How much ${n} costs, per run and per day, and an optional cap.`,
+      "What it costs, and an optional cap.",
       "It is costing more than you expect, or you want a monthly limit.",
     ],
     used: [
       "Used in",
-      "The workflows this bot is a step in. Changes to the bot apply in all of them.",
+      "The workflows this bot is a step in.",
       "Before a change, to see what it affects.",
     ],
     soul: [
       "SOUL.md",
-      `Who ${n} is and how it works, in general terms. Repos, tickets and project names come from the dashboard and the task.`,
+      "Who it is and how it works, in general terms.",
       "It keeps doing the wrong kind of thing, or works in a way you don't like.",
     ],
     skills: [
       "Skills",
-      "Packaged know-how it loads only when a task needs it, shared with other bots.",
+      "Know-how it loads only when a task needs it.",
       "You keep repeating the same advice in its SOUL.md.",
     ],
     tools: [
       "Tools and permissions",
-      "Which kinds of services it can use and what it may do with each without asking you.",
+      "What it can use, and what it may do without asking.",
       "It says it can't reach something, asks too often, or should ask before something risky.",
     ],
     cmds: [
       "Commands",
-      "Shell commands it may run without asking you, like npm test or git status.",
+      "Shell commands it may run without asking.",
       "It keeps asking before a safe command, or should never run one.",
     ],
     model: [
       "Model",
-      `Which AI model runs ${n} and how hard it thinks.`,
+      "Which AI model runs it and how hard it thinks.",
       "You want it cheaper and faster, or better on tricky work.",
     ],
     runs: [
@@ -227,12 +238,12 @@ export function pageText(page, name = "this bot") {
     ],
     steps: [
       "Setup and teardown",
-      "Steps that run before and after its work, and always at the end.",
+      "Tool calls run before and after each job.",
       "It needs something ready before it starts, or cleaned up after.",
     ],
     job: [
       "Its own settings",
-      "Values this bot asks for, kept on the bot, like a label or a channel.",
+      "Values only this bot uses.",
       "Its job needs a value it doesn't have yet.",
     ],
   };

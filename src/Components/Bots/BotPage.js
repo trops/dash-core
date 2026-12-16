@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActionMenu,
   Button,
   Button2,
   Button3,
@@ -10,6 +11,7 @@ import {
   SearchInput,
   SettingsModal,
   Sidebar,
+  StatusBadge,
   ThemeContext,
   useDashTokens,
   useStatusTokens,
@@ -24,11 +26,18 @@ import { BotRunHistory } from "./BotRunHistory";
 import { SpendPage } from "./SettingsPages/SpendPage";
 import { botCopy } from "./botCopy";
 import { LeadActivity } from "./McpTasksPanel";
-import { OverflowMenu } from "../AppPages/ManageLayout";
 import { botStatus } from "./botConversation";
 import { useBotContacts } from "./useBotContacts";
 import { BotRunButtons, useBotRun } from "./BotRunControls";
-import { UsedInPage } from "./SettingsPages/UsedInPage";
+import {
+  UsedInPage,
+  inAnyWorkflow,
+  savingNote,
+  teamsLine,
+  useTeamFacts,
+  usedIn,
+  workflowNames,
+} from "./SettingsPages/UsedInPage";
 import {
   WATCH_PAGES,
   changesText,
@@ -44,11 +53,14 @@ import {
  * BotPage — everything about one bot in one window (DASH-287, the Bot
  * settings mockup; dash-react's `Screens/Bot settings`): a SettingsModal
  * surface with the bot in its title bar (status, Run now / Pause / Stop),
- * a menu of pages in groups (Watch: Activity, Log, Spending, Used in; The
- * bot: SOUL.md, Skills, Tools and permissions, Commands, Model; How it
- * runs: When it runs, Results, Setup and teardown, its own settings, a
- * lead's team tasks), one page at a time, and a footer with its unsaved
- * changes, Discard and Save. "Delete bot…" is at the foot of the menu.
+ * a menu of pages in groups (Watch: Activity, Spending, Used in, Log; The
+ * bot: SOUL.md, Skills, Tools and permissions, Commands, Model, Setup and
+ * teardown, Its own settings; More: When it runs, only for a bot that's a
+ * step in no workflow — DASH-338, conflict C3), one page at a time, and a
+ * footer with its unsaved changes, Discard and Save. "Delete bot…" is at
+ * the foot of the menu. A bot on two or more teams says so in its title
+ * ("On 2 teams: …") and, with unsaved changes, in the footer ("Saving
+ * changes <bot> on 2 teams: …"; DASH-338 mark 25).
  *
  * The bot's form (BotDetail) stays mounted while pages switch, so edits on
  * one page wait for Save with edits on another. BotPageModal shows it in a
@@ -168,7 +180,14 @@ export const BotPage = ({
       bot.workspaceId !== null &&
       bot.workspaceId !== undefined &&
       bot.workspaceId !== "";
-  const ctx = pageContext(bot, { hasDashboard });
+  // Every team it's on, with its place there (Used in, DASH-338).
+  const teamFacts = useTeamFacts(bot);
+  const teamRows = usedIn(bot, bots, workspaces, workflowNames(teamFacts));
+  const teamNames = teamRows.map((r) => r.team);
+  const ctx = pageContext(bot, {
+    hasDashboard,
+    inWorkflow: inAnyWorkflow(teamRows),
+  });
   const [page, setPageState] = useState(() =>
     initialPage(initialTab, focus, ctx),
   );
@@ -249,22 +268,40 @@ export const BotPage = ({
         ) || null
       : null;
   const isDashLead = isTeamRole && bot.role === "dashlead";
+  const manyTeams = teamsLine(teamNames);
   const talkLine = isTeamRole
     ? isDashLead
       ? "you talk to it in its conversation"
       : "you talk to it through the Dash Lead"
     : isLead
       ? "you talk to it in its conversation"
-      : !hasDashboard
-        ? "you talk to it directly"
-        : teamLead
-          ? `you talk to it through ${teamLead.name}`
-          : "its dashboard has no lead yet";
+      : manyTeams
+        ? "you talk to it through each team's lead"
+        : !hasDashboard
+          ? "you talk to it directly"
+          : teamLead
+            ? `you talk to it through ${teamLead.name}`
+            : "its dashboard has no lead yet";
+  // The board's title status (DASH-338): its place ("Step 5 of Fix DASH
+  // bugs", a lead's "Lead of <team>"), then how you talk to it. A run
+  // state other than Idle (Running, Paused, Needs approval, Failed, Over
+  // budget) is kept first; the board draws an idle bot.
+  const oneRow = teamRows.length === 1 ? teamRows[0] : null;
+  const place = isTeamRole
+    ? "Dash team"
+    : manyTeams
+      ? manyTeams
+      : isLead
+        ? `Lead of ${ws ? ws.name : "its dashboard"}`
+        : ws && oneRow && oneRow.step
+          ? `Step ${oneRow.step} of ${oneRow.workflow}`
+          : ws
+            ? ws.name
+            : "No dashboard";
   const statusLine = [
-    isLead ? "Lead" : null,
-    status,
-    isTeamRole ? "Dash team" : ws ? ws.name : "No dashboard",
-    talkLine,
+    status === "Idle" ? null : status,
+    place,
+    isLead ? null : talkLine,
     bot.installedFrom
       ? `From ${bot.installedFrom.package} v${bot.installedFrom.version}`
       : null,
@@ -335,7 +372,8 @@ export const BotPage = ({
     if (onDeleted) onDeleted(bot.id);
   }
 
-  const [title, what, when] = pageText(shown, bot.name);
+  // The board's page head: the title and What this is (DASH-338).
+  const [title, what] = pageText(shown, bot.name);
   const watch = {
     activity:
       isLead && hasDashboard ? (
@@ -368,15 +406,23 @@ export const BotPage = ({
     used: (
       <UsedInPage
         bot={bot}
-        bots={bots}
-        workspaces={workspaces}
+        rows={teamRows}
+        facts={teamFacts}
         onOpenInBotsView={onOpenInBotsView}
       />
     ),
   }[shown];
-  // The ⋯ menu: the host's items (the Workflow screen's Move up / down…);
-  // its workflow opens from Used in (DASH-313).
-  const moreItems = (menuItems || []).filter(Boolean);
+  // The board's ⋯ (DASH-338): the host's items — the Workflow screen's
+  // Move up, Remove step, Remove from team, Show on dashboard, Publish bot…
+  // (and its kept Move down / Turn off lead) — as a dash-react ActionMenu.
+  const moreItems = (menuItems || []).filter(Boolean).map((m, i) => ({
+    key: m.key || `${i}:${m.label}`,
+    label: m.label,
+    icon: m.icon,
+    danger: m.danger,
+    disabled: m.disabled,
+    onSelect: m.onSelect || m.onClick,
+  }));
   // ⧉ Duplicate (the board): Add bot with a copy of this bot, on its
   // dashboard. Not a lead or a Dash team role (one per team / built in).
   const canCopy = !isTeamRole && !isLead;
@@ -397,6 +443,13 @@ export const BotPage = ({
   const footNote = form.error ? (
     <span className={statusTokens.error.text} role="alert">
       {form.error}
+    </span>
+  ) : dirty && savingNote(bot.name, teamNames) ? (
+    // 25: the change applies on every team it's on.
+    <span data-testid="bot-page-many-teams">
+      <StatusBadge dot={false} state="warning">
+        {savingNote(bot.name, teamNames)}
+      </StatusBadge>
     </span>
   ) : form.justSaved ? (
     "Saved. Changes apply from its next run."
@@ -421,13 +474,11 @@ export const BotPage = ({
           status={<span data-testid="bot-page-status">{statusLine}</span>}
           actions={
             <>
-              {/* Kept, with no spot on the board: the host's actions and
-                  its ⋯ (the Workflow screen's Move up / down). First, so
-                  the board's buttons keep their places at the right. */}
+              {/* Kept, with no spot on the board: the host's actions,
+                  Run now / Stop / Pause (DASH-182) and Open conversation.
+                  First, so the board's ⧉ Duplicate and ⋯ keep its places
+                  at the right (DASH-338). */}
               {actions}
-              {moreItems.length ? <OverflowMenu items={moreItems} /> : null}
-              {/* Run now, Stop, Pause / Turn on (DASH-182), never
-                  shrinking. */}
               <BotRunButtons run={run} icons />
               {/* A lead, or a bot on no dashboard, is talked to in the
                   lead workspace (lead-workspace release 2); of the Dash
@@ -448,6 +499,13 @@ export const BotPage = ({
                   ariaLabel="Duplicate"
                   tooltip="Duplicate"
                   onClick={duplicate}
+                />
+              ) : null}
+              {moreItems.length ? (
+                <ActionMenu
+                  variant="outline"
+                  label="More actions"
+                  items={moreItems}
                 />
               ) : null}
             </>
@@ -572,7 +630,6 @@ export const BotPage = ({
                 key={shown}
                 title={title}
                 what={what}
-                when={when}
                 testId="bot-page-head"
               />
               {WATCH_PAGES.includes(shown) ? (

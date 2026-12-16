@@ -1533,7 +1533,7 @@ describe("BotDetail — Claude connectors", () => {
     withBackend("subscription");
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
     expect(await screen.findByLabelText("Use Google Calendar")).toBeChecked();
-    expect(screen.getByText(/· Claude connector/)).toBeInTheDocument();
+    expect(screen.getByText(/· LLM connector/)).toBeInTheDocument();
     expect(
       screen.queryByText(
         /only works when this bot runs on your Claude subscription/,

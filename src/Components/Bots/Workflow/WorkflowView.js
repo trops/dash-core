@@ -15,7 +15,7 @@ import {
   Toast,
   useDashTokens,
 } from "@trops/dash-react";
-import { BotPageModal } from "../BotPageModal";
+import { BotPageModal, openTeamOf } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
 import { TeamSetupSheet } from "../TeamSetupSheet";
 import { openJob } from "../TeamSetupChecklist";
@@ -547,6 +547,21 @@ export const WorkflowView = ({
             ]
           : [
               {
+                label: "Remove from team",
+                icon: "circle-minus",
+                onClick: async () => {
+                  const b = botsApi();
+                  if (!b) return;
+                  if (winIdx >= 0) {
+                    const r = removeBot(bots, line, winBot.id);
+                    await saveLine(r.saves, r.line);
+                  }
+                  await b.save({ id: winBot.id, workspaceId: null });
+                  setBotWin(null);
+                  refresh();
+                },
+              },
+              {
                 label: "Show on dashboard",
                 icon: "table-cells",
                 onClick: async () => {
@@ -563,21 +578,6 @@ export const WorkflowView = ({
                 label: "Publish bot…",
                 icon: "upload",
                 onClick: () => openPublish("bot", winBot.id),
-              },
-              {
-                label: "Remove from team",
-                icon: "circle-minus",
-                onClick: async () => {
-                  const b = botsApi();
-                  if (!b) return;
-                  if (winIdx >= 0) {
-                    const r = removeBot(bots, line, winBot.id);
-                    await saveLine(r.saves, r.line);
-                  }
-                  await b.save({ id: winBot.id, workspaceId: null });
-                  setBotWin(null);
-                  refresh();
-                },
               },
             ]),
       ]
@@ -747,8 +747,12 @@ export const WorkflowView = ({
         workspaces={workspaces}
         onOpenSettings={onOpenSettings}
         // Used in › Open: this workflow is behind the window, so closing
-        // it shows it (DASH-313).
-        onOpenInBotsView={() => {}}
+        // it shows it (DASH-313); another team's opens that dashboard's
+        // team (DASH-338).
+        onOpenInBotsView={(ws) => {
+          if (ws && workspace && String(ws.id) !== String(workspace.id))
+            openTeamOf(ws);
+        }}
         pageProps={{
           onChanged: refresh,
           onDirtyChange: onDirtyChange || undefined,

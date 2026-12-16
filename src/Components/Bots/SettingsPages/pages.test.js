@@ -11,7 +11,19 @@ import {
 import { skillRows, skillTokens } from "./SkillsPage";
 import { turnsState } from "./ModelPage";
 import { commandLines } from "./CommandsPage";
-import { usedIn } from "./UsedInPage";
+import {
+  botReads,
+  botTeamIds,
+  ownStart,
+  inAnyWorkflow,
+  savingNote,
+  sharedFolderNote,
+  teamAdds,
+  teamShared,
+  teamsLine,
+  usedIn,
+  workflowNames,
+} from "./UsedInPage";
 
 // The Bot settings window's pages (DASH-287).
 
@@ -20,14 +32,17 @@ const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
 const role = { id: "r", name: "Planner", system: "dash-team" };
 
 describe("pageGroups", () => {
-  it("a bot: Watch and The bot, in the board's order, then More (DASH-313)", () => {
-    expect(pageGroups(pageContext(bot, { hasDashboard: true }))).toEqual([
+  it("a workflow step: the board's two groups, no When it runs (DASH-338)", () => {
+    expect(
+      pageGroups(pageContext(bot, { hasDashboard: true, inWorkflow: true })),
+    ).toEqual([
       {
         label: "Watch",
         items: [
           { key: "activity", label: "Activity" },
           { key: "spend", label: "Spending" },
           { key: "used", label: "Used in" },
+          { key: "log", label: "Log" },
         ],
       },
       {
@@ -38,18 +53,17 @@ describe("pageGroups", () => {
           { key: "tools", label: "Tools and permissions" },
           { key: "cmds", label: "Commands" },
           { key: "model", label: "Model" },
-        ],
-      },
-      {
-        label: "More",
-        items: [
-          { key: "log", label: "Log" },
-          { key: "runs", label: "When it runs" },
           { key: "steps", label: "Setup and teardown" },
           { key: "job", label: "Its own settings" },
         ],
       },
     ]);
+  });
+
+  it("a bot in no workflow keeps When it runs under More (conflict C3, open)", () => {
+    const groups = pageGroups(pageContext(bot, { hasDashboard: true }));
+    expect(groups.map((g) => g.label)).toEqual(["Watch", "The bot", "More"]);
+    expect(groups[2].items).toEqual([{ key: "runs", label: "When it runs" }]);
   });
 
   it("the board's two groups come first; the kept pages are under them (the menu fits)", () => {
@@ -73,10 +87,13 @@ describe("pageGroups", () => {
     expect(keys).not.toContain("cmds");
     expect(keys).not.toContain("runs");
     expect(keys).not.toContain("job");
-    // A lead's team tasks are on When it runs.
+    // A lead's team tasks are on When it runs (a lead is no workflow step).
     expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
       "runs",
     );
+    expect(
+      pageKeys(pageContext(bot, { hasDashboard: true, inWorkflow: true })),
+    ).not.toContain("runs");
     expect(pageKeys(pageContext(lead))).not.toContain("steps");
   });
 
@@ -105,6 +122,10 @@ describe("initialPage / tabOfPage", () => {
     // Folded into When it runs.
     expect(initialPage("results", null, ctx)).toBe("runs");
     expect(initialPage("team", null, ctx)).toBe("runs");
+    // A workflow step has no When it runs (DASH-338): Activity.
+    expect(
+      initialPage("results", null, pageContext(bot, { inWorkflow: true })),
+    ).toBe("activity");
   });
   it("a page the bot doesn't have opens Activity", () => {
     expect(initialPage("settings", "commands", pageContext(role))).toBe(
@@ -120,9 +141,9 @@ describe("initialPage / tabOfPage", () => {
 });
 
 describe("pageText", () => {
-  it("names the bot, and every page has its what and when", () => {
+  it("every page has the board's what and a when", () => {
     expect(pageText("activity", "Triage")[1]).toBe(
-      "What Triage did recently, run by run.",
+      "What it did recently, run by run.",
     );
     for (const k of pageKeys(pageContext(lead, { hasDashboard: true }))) {
       const [title, what, when] = pageText(k, "X");
@@ -188,7 +209,7 @@ describe("the pages' helpers", () => {
     expect(commandLines(" git \n\nnpm test\n")).toEqual(["git", "npm test"]);
   });
 
-  it("usedIn: the workflow it's a step in, by its team's line (DASH-313)", () => {
+  it("usedIn: every team it's on, with its place there (DASH-338)", () => {
     const a = { id: "a", name: "A", workspaceId: 7 };
     const b = {
       id: "b",
@@ -198,17 +219,183 @@ describe("the pages' helpers", () => {
         { eventType: "bot:local/a[a].completed", action: "handOn" },
       ],
     };
+    const off = { id: "c", name: "C", workspaceId: 7 };
+    const ld = { id: "l", name: "Kitchen lead", role: "lead", workspaceId: 7 };
     const ws = [{ id: 7, name: "Kitchen" }];
     expect(usedIn(b, [a, b], ws)).toEqual([
-      { key: "7", name: "Kitchen", dash: "Kitchen", step: 2, ws: ws[0] },
+      {
+        key: "7",
+        team: "Kitchen",
+        workflow: "Kitchen",
+        step: 2,
+        lead: false,
+        place: "step 2 of Kitchen",
+        ws: ws[0],
+      },
     ]);
     // The workflow's own name, from the team's settings.
     expect(usedIn(a, [a, b], ws, { 7: "Fix bugs" })[0]).toMatchObject({
-      name: "Fix bugs",
+      team: "Kitchen",
+      place: "step 1 of Fix bugs",
       step: 1,
     });
+    // On the team, off its line; its lead.
+    expect(usedIn(off, [a, b, off], ws)[0]).toMatchObject({
+      step: null,
+      place: "not in the workflow",
+    });
+    expect(usedIn(ld, [a, b, ld], ws)[0]).toMatchObject({
+      lead: true,
+      step: null,
+      place: "its lead",
+    });
     expect(usedIn({ id: "z", workspaceId: null }, [], ws)).toEqual([]);
-    expect(usedIn({ ...a, role: "lead" }, [a, b], ws)).toEqual([]);
+    // Its dashboard isn't in the list: still its team.
+    expect(usedIn({ id: "y", workspaceId: 9 }, [], ws)[0].team).toBe(
+      "Its dashboard",
+    );
+    expect(inAnyWorkflow(usedIn(b, [a, b], ws))).toBe(true);
+    expect(inAnyWorkflow(usedIn(off, [a, b, off], ws))).toBe(false);
+  });
+
+  it("botTeamIds: today one team, its workspaceId (DASH-347 makes it a list)", () => {
+    expect(botTeamIds({ workspaceId: 7 })).toEqual(["7"]);
+    expect(botTeamIds({ workspaceId: null })).toEqual([]);
+    expect(botTeamIds(null)).toEqual([]);
+  });
+
+  it("what a team adds: its repos and work folder, in the board's words (24)", () => {
+    const shared = teamShared({
+      declared: [
+        { name: "workFolder", type: "folder" },
+        {
+          name: "repos",
+          type: "table",
+          columns: [{ name: "url", type: "url" }],
+        },
+      ],
+      values: {
+        workFolder: "~/Code/dash/",
+        repos: [
+          { key: "core", url: "https://github.com/trops/dash-core" },
+          { key: "el", url: "git@github.com:trops/dash-electron.git" },
+          { key: "x", url: "not a repo" },
+        ],
+      },
+    });
+    expect(shared).toEqual({
+      folder: "~/Code/dash",
+      repos: ["dash-core", "dash-electron"],
+      values: [],
+    });
+    expect(teamAdds({ step: 5 }, shared)).toBe(
+      "Works in dash-core, dash-electron · ~/Code/dash",
+    );
+    expect(teamAdds({ step: null }, shared)).toBe(
+      "Run by the lead · ~/Code/dash",
+    );
+    expect(teamAdds({ lead: true }, shared)).toBe("Talks to you for this team");
+    expect(teamAdds({ step: 1 }, { folder: null, repos: [] })).toBeNull();
+    expect(teamShared(null)).toEqual({ folder: null, repos: [], values: [] });
+  });
+
+  it("each shared value the bot reads, as <label>: <value> (24)", () => {
+    const shared = teamShared({
+      declared: [
+        { name: "index", label: "Index", type: "text" },
+        { name: "tickets", label: "Tickets", type: "tracker" },
+        { name: "unused", label: "Unused", type: "text" },
+        { name: "dryRun", label: "Dry run", type: "boolean" },
+      ],
+      values: {
+        index: "products-prod",
+        tickets: { source: "jira", project: "DASH", assignee: "anyone" },
+        unused: "x",
+        dryRun: true,
+      },
+    });
+    expect(shared.values).toEqual([
+      { name: "index", text: "Index: products-prod" },
+      { name: "tickets", text: "Jira project: DASH" },
+      { name: "unused", text: "Unused: x" },
+    ]);
+    const bot = {
+      instructions: "Check {index} and the tickets in {tickets.project}.",
+    };
+    expect(botReads(bot)).toEqual(new Set(["index", "tickets"]));
+    expect(teamAdds({ step: 2 }, shared, bot)).toBe(
+      "Index: products-prod · Jira project: DASH",
+    );
+    expect(teamAdds({ step: 2 }, shared, { instructions: "" })).toBeNull();
+  });
+
+  it("a bot in no workflow: run by the lead, or on its own schedule / events (24)", () => {
+    const shared = { folder: "~/Code/dash", repos: [], values: [] };
+    expect(ownStart({})).toBeNull();
+    expect(teamAdds({ step: null }, shared, {})).toBe(
+      "Run by the lead · ~/Code/dash",
+    );
+    const timed = { schedules: [{ cron: "0 9 * * 1-5" }] };
+    expect(ownStart(timed)).toBe("schedule");
+    expect(teamAdds({ step: null }, shared, timed)).toBe(
+      "Runs on its own schedule · ~/Code/dash",
+    );
+    const heard = {
+      subscriptions: [{ eventType: "widget:x.saved", action: "run" }],
+    };
+    expect(ownStart(heard)).toBe("events");
+    expect(teamAdds({ step: null }, shared, heard)).toBe(
+      "Runs on its own events · ~/Code/dash",
+    );
+    // A hand-on isn't its own start: the lead (or the line) runs it.
+    expect(
+      ownStart({ subscriptions: [{ eventType: "bot:x", action: "handOn" }] }),
+    ).toBeNull();
+  });
+
+  it("a Dash team role is on the Dash team, its Open greyed", () => {
+    const rows = usedIn({ id: "p", role: "planner", system: "dash-team" });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        team: "Dash team",
+        place: "plans",
+        dashTeam: true,
+        ws: null,
+      }),
+    ]);
+    expect(teamAdds(rows[0], {}, {})).toBe("Built into Dash");
+  });
+
+  it("W2: two of its teams in one work folder is a warning", () => {
+    expect(
+      sharedFolderNote([
+        { team: "Code Factory", folder: "~/Code/dash" },
+        { team: "Probe", folder: "~/Code/dash/" },
+      ]),
+    ).toBe(
+      "Code Factory and Probe both use ~/Code/dash. If both teams run a job at the same time, they can overwrite each other's changes.",
+    );
+    expect(
+      sharedFolderNote([
+        { team: "Code Factory", folder: "~/Code/dash" },
+        { team: "Probe", folder: "~/Code/probe" },
+      ]),
+    ).toBeNull();
+    expect(sharedFolderNote([{ team: "A", folder: null }])).toBeNull();
+  });
+
+  it("25: the title and the footer say when it's on two or more teams", () => {
+    expect(teamsLine(["Code Factory", "Probe"])).toBe(
+      "On 2 teams: Code Factory, Probe",
+    );
+    expect(teamsLine(["Code Factory"])).toBeNull();
+    expect(savingNote("Coder", ["Code Factory", "Probe"])).toBe(
+      "Saving changes Coder on 2 teams: Code Factory, Probe",
+    );
+    expect(savingNote("Coder", ["Code Factory"])).toBeNull();
+    expect(
+      workflowNames({ 7: { workflowName: "Fix bugs" }, 8: { shared: {} } }),
+    ).toEqual({ 7: "Fix bugs" });
   });
 });
 
