@@ -113,7 +113,7 @@ settings: each bot on the dashboard's team as "**<bot>'s result**" (not the lead
 - Picking a bot replaces the bot it showed; **Nothing yet** unwires it. Like every widget edit it waits for **Save**;
   **Discard** puts it back.
 - **Bot results** (`dash.bots.BotResults`) shows the bot its `showResult` listener names. Its settings are **Title**
-  (the board's) and Shows; its old **Bot** text setting (`userPrefs.botId`) is gone. Every other writer of its bot
+  (the board's) and Shows; its old **Bot** text setting (`userPrefs.botId`, the raw bot id) is gone — Shows replaces it (removal approved by John, 2026-12-16: "Yes, remove it"; it wasn't in the inventory baseline, so no approved-removals line). Every other writer of its bot
   writes the same listener through `linkResultsWidget`: the bot picker inside the widget (`bots.bindBotWidget`), a bot's
   Show on dashboard (`bots.addBotWidget`), a plan build's results widget and a downloaded team's results widgets.
 - **Dashboards saved before:** on launch the main process turns each Bot results widget's `userPrefs.botId` into its
