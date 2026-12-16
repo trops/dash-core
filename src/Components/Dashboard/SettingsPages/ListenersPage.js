@@ -6,9 +6,7 @@ import {
   Caption,
   Card,
   Checkbox,
-  FontAwesomeIcon,
   ListRow,
-  PanelHeader,
   SearchInput,
   StatusBadge,
   useDashTokens,
@@ -27,10 +25,10 @@ export const LISTENERS_SHOWN = 10;
 const VIEW = { picked: null, query: "", allEvents: false, allListeners: false };
 
 /**
- * Dashboard settings › Listeners (DASH-289; dash-react's `Screens/Dashboard
- * settings › Listeners`): by event. The events widgets and bots send, each
- * with its sender, on the left; the picked event's listeners on the right,
- * ticked when wired. Ticking stages an add, unticking a remove (onAdd /
+ * Dashboard settings › Wiring (was Listeners; DASH-289, restyled to the
+ * screen map's Wiring by DASH-333): by event. "When this happens" lists
+ * the events widgets and bots send, each "from <sender>"; "Tell these"
+ * lists the picked event's listeners, ticked when wired. Ticking stages an add, unticking a remove (onAdd /
  * onRemove: the window's staged { adds, removes }, saved by its footer). An
  * event whose sender was removed says so, with "Unwire all".
  *
@@ -136,7 +134,6 @@ export function ListenersPage({
         Math.max(LISTENERS_SHOWN, listeners.filter((l) => l.entry).length),
       );
   const hiddenListeners = listeners.length - shownListeners.length;
-  const row = `rounded-none pl-1.5 pr-3.5 py-0.5 border-b ${t.hairline}`;
   const banner = event && event.count > 0 ? removedText(event) : null;
 
   // Acting on the auto-picked event pins it, so the list doesn't jump to
@@ -167,6 +164,26 @@ export function ListenersPage({
       )
       .forEach((w) => onRemove(w));
   };
+  const listenerRow = (l) => (
+    <ListRow
+      key={l.key}
+      testId={`listener-${l.key}`}
+      leading={
+        <Checkbox
+          checked={!!l.entry}
+          onChange={() => flip(l)}
+          ariaLabel={`${l.label} ${l.handlerName} listens to ${event.eventName}`}
+        />
+      }
+      title={l.label}
+      control={
+        <div className="flex items-center gap-2.5">
+          {l.stale ? <StatusBadge compact state="warning" /> : null}
+          <Caption className="font-mono">{l.handlerName}</Caption>
+        </div>
+      }
+    />
+  );
   const more = (n, onClick, testId) => (
     <div className="px-2 py-1.5">
       <Button3
@@ -189,72 +206,68 @@ export function ListenersPage({
           inputClassName={SEARCH}
         />
       ) : null}
-      {/* overflow-clip, not hidden: the listeners column stays pinned
-          while the page scrolls past a long list of events. */}
-      <Card variant="outline" padding="p-0" className="overflow-clip">
-        <div className="grid grid-cols-2 items-start">
-          <div
-            className={`flex flex-col min-w-0 border-r ${t.hairline}`}
-            data-testid="listeners-events"
-          >
-            <PanelHeader title="Events" className="py-3" />
-            {shownEvents.map((e) => (
-              <ListRow
-                key={e.key}
-                testId={`event-${e.key}`}
-                className={row}
-                selected={event && e.key === event.key}
-                onClick={() => {
-                  setView({ picked: e.key, allListeners: false });
-                }}
-                mono
-                title={e.eventName}
-                meta={
-                  <Caption>
-                    {!e.removed
-                      ? e.sender
-                      : e.removed === "event-not-emitted"
-                        ? `${e.sender} (no longer sent)`
-                        : `${e.sender} (removed)`}
-                  </Caption>
-                }
-                control={
-                  <div className="flex items-center gap-2.5">
-                    {needsLook(e) ? (
-                      <StatusBadge compact state="warning" />
-                    ) : null}
-                    <Caption>{e.count || ""}</Caption>
-                    <Caption aria-hidden="true">›</Caption>
-                  </div>
-                }
-              />
-            ))}
-            {matching.length === 0 ? (
-              <Caption className="p-3">No event matches.</Caption>
-            ) : null}
-            {hiddenEvents > 0
-              ? more(
-                  hiddenEvents,
-                  () => setView({ allEvents: true }),
-                  "events-more",
-                )
-              : null}
-          </div>
-          <div
-            className={`sticky top-0 flex flex-col min-w-0 -ml-px border-l ${t.hairline}`}
-            data-testid="listeners-detail"
-          >
-            <PanelHeader
-              title={event ? `Listening to ${event.eventName}` : "Listening"}
-              className="py-3"
+      {/* The screen map's Wiring (DASH-333, mark 15): two outline cards
+          side by side. The "Tell these" card stays pinned while the page
+          scrolls past a long list of events. */}
+      <div className="grid grid-cols-2 items-start gap-4">
+        <Card
+          variant="outline"
+          title="When this happens"
+          padding="p-2"
+          testId="listeners-events"
+        >
+          {shownEvents.map((e) => (
+            <ListRow
+              key={e.key}
+              testId={`event-${e.key}`}
+              chosen={!!event && e.key === event.key}
+              ariaCurrent={!!event && e.key === event.key}
+              onClick={() => {
+                setView({ picked: e.key, allListeners: false });
+              }}
+              title={e.eventName}
+              meta={
+                !e.removed
+                  ? `from ${e.sender}`
+                  : e.removed === "event-not-emitted"
+                    ? `from ${e.sender} (no longer sent)`
+                    : `from ${e.sender} (removed)`
+              }
+              control={
+                <div className="flex items-center gap-2.5">
+                  {needsLook(e) ? (
+                    <StatusBadge compact state="warning" />
+                  ) : null}
+                  <Caption>{e.count || ""}</Caption>
+                </div>
+              }
             />
+          ))}
+          {matching.length === 0 ? (
+            <Caption className="p-3">No event matches.</Caption>
+          ) : null}
+          {hiddenEvents > 0
+            ? more(
+                hiddenEvents,
+                () => setView({ allEvents: true }),
+                "events-more",
+              )
+            : null}
+        </Card>
+        <div className="sticky top-0 min-w-0">
+          <Card
+            variant="outline"
+            title="Tell these"
+            padding="p-2"
+            testId="listeners-detail"
+          >
             {banner ? (
               <AlertBanner
                 variant="error"
                 quiet
                 showIcon={false}
                 animate={false}
-                className="mx-3.5 my-2.5"
+                className="mx-1.5 mb-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span>{banner}</span>
@@ -262,49 +275,13 @@ export function ListenersPage({
                 </div>
               </AlertBanner>
             ) : null}
-            {shownListeners.map((l) => {
-              const on = !!l.entry;
-              return (
-                <ListRow
-                  key={l.key}
-                  testId={`listener-${l.key}`}
-                  className={row}
-                  chosen={on}
-                  leading={
-                    <Checkbox
-                      checked={on}
-                      onChange={() => flip(l)}
-                      ariaLabel={`${l.label} ${l.handlerName} listens to ${event.eventName}`}
-                    />
-                  }
-                  icon={
-                    // A 22px tile on the accent tint (the mockup's `.wi2`).
-                    <span
-                      className={`flex items-center justify-center rounded-md ${t.accentSoft}`}
-                      style={{ width: 22, height: 22 }}
-                    >
-                      <FontAwesomeIcon
-                        icon="table-cells-large"
-                        className={`h-2.5 w-2.5 ${t.accent}`}
-                      />
-                    </span>
-                  }
-                  title={l.label}
-                  onClick={() => flip(l)}
-                  control={
-                    <div className="flex items-center gap-2.5">
-                      {l.stale ? <StatusBadge compact state="warning" /> : null}
-                      <Caption className="font-mono">{l.handlerName}</Caption>
-                    </div>
-                  }
-                />
-              );
-            })}
+            {/* The screen map's Tell these (mark 15): what's wired as
+                saved first, then the workflow, then the rest. Only the
+                checkbox ticks: the row is its label. */}
+            {shownListeners.filter((l) => l.saved).map(listenerRow)}
             {offers(event) ? (
               <ListRow
                 testId="listener-workflow"
-                className={row}
-                chosen={workflow.isOn(event)}
                 leading={
                   <Checkbox
                     checked={workflow.isOn(event)}
@@ -315,25 +292,10 @@ export function ListenersPage({
                     ariaLabel={`${workflow.name} starts on ${event.eventName}`}
                   />
                 }
-                icon={
-                  <span
-                    className={`flex items-center justify-center rounded-md ${t.accentSoft}`}
-                    style={{ width: 22, height: 22 }}
-                  >
-                    <FontAwesomeIcon
-                      icon="play"
-                      className={`h-2.5 w-2.5 ${t.accent}`}
-                    />
-                  </span>
-                }
-                title={workflow.name}
-                onClick={() => {
-                  setPicked(event.key);
-                  workflow.flip(event);
-                }}
-                control={<Caption className="font-mono">trigger</Caption>}
+                title={`${workflow.name} (starts a job)`}
               />
             ) : null}
+            {shownListeners.filter((l) => !l.saved).map(listenerRow)}
             {listeners.length === 0 && !offers(event) ? (
               <Caption className="p-3">
                 Nothing on this dashboard handles this event.
@@ -346,9 +308,9 @@ export function ListenersPage({
                   "listeners-more",
                 )
               : null}
-          </div>
+          </Card>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

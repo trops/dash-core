@@ -77,6 +77,10 @@ function renderListeners(workspace = dashboard(), props = {}) {
 }
 const ev = (key) => screen.getByTestId(`event-${key}`);
 const changes = () => screen.getByTestId("dashboard-settings-changes");
+// The picked event: the "When this happens" row marked current.
+const pickedEvent = () =>
+  screen.getByTestId("listeners-events").querySelector('[aria-current="true"]');
+
 const menuItem = (name) =>
   within(screen.getAllByRole("navigation")[0]).getByRole("button", {
     name: new RegExp(`^${name}`),
@@ -99,7 +103,7 @@ describe("Listeners — by event", () => {
     ]);
     expect(
       within(ev("trops.jira.SprintChart|5|sprintSelected")).getByText(
-        "Sprint chart (removed)",
+        "from Sprint chart (removed)",
       ),
     ).toBeInTheDocument();
     expect(
@@ -110,12 +114,12 @@ describe("Listeners — by event", () => {
   it("opens on the event whose sender is gone, with Unwire all", async () => {
     renderListeners();
     await screen.findByTestId("listeners-detail");
-    expect(screen.getByText("Listening to sprintSelected")).toBeInTheDocument();
+    expect(pickedEvent()).toHaveTextContent("sprintSelected");
     expect(
       screen.getByText("Sprint chart was removed, so nothing sends this."),
     ).toBeInTheDocument();
     // The menu marks Listeners while stale wiring is left.
-    expect(menuItem("Listeners")).toHaveAttribute("data-attention", "true");
+    expect(menuItem("Wiring")).toHaveAttribute("data-attention", "true");
   });
 
   it("Unwire all stages the removal; Save sends it", async () => {
@@ -123,7 +127,7 @@ describe("Listeners — by event", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Unwire all" }));
     expect(changes()).toHaveTextContent("1 unsaved change");
     expect(screen.queryByText(/was removed, so nothing sends this/)).toBeNull();
-    expect(menuItem("Listeners")).not.toHaveAttribute("data-attention");
+    expect(menuItem("Wiring")).not.toHaveAttribute("data-attention");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSaveListeners).toHaveBeenCalledWith({
       adds: [],
@@ -146,7 +150,7 @@ describe("Listeners — by event", () => {
         "ticketSelected",
       ),
     );
-    expect(screen.getByText("Listening to ticketSelected")).toBeInTheDocument();
+    expect(pickedEvent()).toHaveTextContent("ticketSelected");
     const detail = screen.getByTestId("listeners-detail");
     expect(
       within(detail).getByLabelText(
@@ -215,7 +219,7 @@ describe("Listeners — by event", () => {
     fireEvent.click(menuItem("Widgets"));
     fireEvent.click(menuItem("Dependencies"));
     expect(changes()).toHaveTextContent("1 unsaved change");
-    fireEvent.click(menuItem("Listeners"));
+    fireEvent.click(menuItem("Wiring"));
     fireEvent.click(
       within(screen.getByTestId("listeners-events")).getByText("prSelected"),
     );
@@ -287,7 +291,7 @@ describe("Listeners — review fixes", () => {
   it("a removed sender's event offers no new listeners, only what's wired", async () => {
     renderListeners();
     const detail = await screen.findByTestId("listeners-detail");
-    expect(screen.getByText("Listening to sprintSelected")).toBeInTheDocument();
+    expect(pickedEvent()).toHaveTextContent("sprintSelected");
     expect(
       within(detail).getByLabelText(
         "Open tickets onSprintSelected listens to sprintSelected",
@@ -299,7 +303,7 @@ describe("Listeners — review fixes", () => {
   it("Unwire all keeps the picked event instead of jumping", async () => {
     renderListeners();
     fireEvent.click(await screen.findByRole("button", { name: "Unwire all" }));
-    expect(screen.getByText("Listening to sprintSelected")).toBeInTheDocument();
+    expect(pickedEvent()).toHaveTextContent("sprintSelected");
     expect(
       screen.getByLabelText(
         "Open tickets onSprintSelected listens to sprintSelected",
@@ -315,8 +319,8 @@ describe("Listeners — review fixes", () => {
       ),
     );
     fireEvent.click(menuItem("Widgets"));
-    fireEvent.click(menuItem("Listeners"));
-    expect(screen.getByText("Listening to prSelected")).toBeInTheDocument();
+    fireEvent.click(menuItem("Wiring"));
+    expect(pickedEvent()).toHaveTextContent("prSelected");
   });
 });
 

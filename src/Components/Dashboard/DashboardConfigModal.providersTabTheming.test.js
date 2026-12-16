@@ -13,6 +13,7 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
 const PAGES = {
   Providers: read("SettingsPages/ProvidersPage.js"),
   Listeners: read("SettingsPages/ListenersPage.js"),
+  General: read("SettingsPages/GeneralPage.js"),
   Notifications: read("SettingsPages/NotificationsPage.js"),
   Dependencies: read("SettingsPages/DependenciesPage.js"),
   Widgets: read("WidgetsTab.js"),
@@ -44,7 +45,17 @@ describe("Dashboard settings pages — theming", () => {
     });
   }
 
-  for (const name of ["Providers", "Listeners", "Widgets"]) {
+  // Wiring (was Listeners, DASH-333): the screen map draws two outline
+  // cards side by side, "When this happens" and "Tell these", the second
+  // pinned while the page scrolls.
+  it("Listeners (Wiring): two outline cards side by side, the second pinned", () => {
+    expect(PAGES.Listeners).toMatch(/grid grid-cols-2/);
+    expect(PAGES.Listeners).toMatch(/title="When this happens"/);
+    expect(PAGES.Listeners).toMatch(/title="Tell these"/);
+    expect(PAGES.Listeners).toMatch(/sticky top-0/);
+  });
+
+  for (const name of ["Providers", "Widgets"]) {
     it(`${name}: two columns in one box, the detail pinned`, () => {
       expect(PAGES[name]).toMatch(/grid grid-cols-\d/);
       expect(PAGES[name]).toMatch(/sticky top-0/);
