@@ -468,7 +468,6 @@ NAV-011 slice A and NAV-012 shipped (2026-10-04; ownership needed no org fix). O
 | 1.21    | 2026-12-14 | John   | AC16: four actions, the team bar (DASH-329)                |
 | 1.22    | 2026-12-15 | John   | AC18: Dashboard settings › Team (DASH-334)                 |
 | 1.23    | 2026-12-15 | John   | AC17: General, Connections and Wiring (DASH-333)           |
-| 1.24    | 2026-12-16 | John   | AC8: bot window without When it runs; Used in (DASH-338)   |
 
 ---
 
