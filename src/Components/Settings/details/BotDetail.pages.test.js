@@ -264,8 +264,8 @@ describe("BotDetail pages (DASH-287)", () => {
   it("SOUL.md's box is the mockup's size and scrolls inside: it never grows", () => {
     setup();
     const box = screen.getByTestId("bot-instructions");
-    expect(box).toHaveAttribute("rows", "10");
-    expect(box.style.height).toBe("220px");
+    expect(box).toHaveAttribute("rows", "8");
+    expect(box.style.height).toBe("178px");
   });
 
   it("Tools: Reads and Changes things, the Read-only preset", async () => {

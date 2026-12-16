@@ -18,7 +18,8 @@ import {
   templateOf,
 } from "../botTemplates";
 
-export const SOUL_BOX = { height: "220px", resize: "vertical" };
+// The screen map's Bot Window SOUL.md box (8 rows, 178px; DASH-338).
+export const SOUL_BOX = { height: "178px", resize: "vertical" };
 const LEAD_BOX = { height: "128px", resize: "vertical" };
 // Add bot's SOUL.md: the board's 96px box, growing with what's typed.
 const NEW_SOUL_BOX = { minHeight: "96px" };
@@ -236,7 +237,7 @@ export const SoulPage = ({ form }) => {
       }
       // Add bot: four rows that grow (the story and mockup), so the first
       // step fits; Bot settings: the mockup's fixed box (DASH-287 review).
-      rows={hasBuiltin ? 5 : newBot ? 4 : 10}
+      rows={hasBuiltin ? 5 : newBot ? 4 : 8}
       autoGrow={!!newBot}
       inputClassName={newBot ? "text-[14px]" : "font-mono text-sm"}
       style={hasBuiltin ? LEAD_BOX : newBot ? NEW_SOUL_BOX : SOUL_BOX}
