@@ -360,6 +360,20 @@ describe("a bot with checks", () => {
     );
   });
 
+  it("sends back at most 3 times in one chain, then it fails as a failure (DASH-337)", async () => {
+    bot("bot_c");
+    bot("bot_w", {
+      checks: { steps: [{ ...NO_TODOS, backTo: "bot_c" }], onFail: "retry" },
+    });
+    for (let i = 0; i < 4; i++) {
+      userRun("bot_w", "TODO");
+      assert.ok(await until(() => failedEvents().length === i + 1));
+    }
+    const to = failedEvents().map((e) => e.sendBackTo || null);
+    assert.deepEqual(to, ["bot_c", "bot_c", "bot_c", null]);
+    assert.equal(notices[notices.length - 1].state, "stopped");
+  });
+
   it("a step whose send back names its own bot retries as before (DASH-337)", async () => {
     bot("bot_w", {
       checks: {

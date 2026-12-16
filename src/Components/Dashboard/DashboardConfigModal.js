@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useSettingsClosedSignal } from "./useSettingsClosedSignal";
 import {
   Button,
   Button2,
@@ -153,6 +154,8 @@ export const DashboardConfigModal = ({
   scrollableEnabled = false,
   activePageId = null,
 }) => {
+  // Its closing tells a screen that sent you here to check again (DASH-337).
+  useSettingsClosedSignal(isOpen);
   if (!isOpen) return null;
   return (
     <DashboardSettingsWindow

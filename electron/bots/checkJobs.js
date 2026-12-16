@@ -36,6 +36,8 @@ const {
   WORK_STEP,
 } = require("./botChecks");
 
+const { MAX_SENDS } = require("./sendBack");
+
 const MAX_BODY = 4000;
 
 /**
@@ -93,6 +95,8 @@ function createCheckJobs(deps) {
   const settled = new Set();
   // goalIds whose teardown is running (DASH-221).
   const releasing = new Set();
+  // job|from|to → how many times its work was sent back (DASH-337).
+  const sentBack = new Map();
   // goalId → [resolve] for waitFor.
   const waiters = new Map();
   // goalId → "needs-you" | "waiting": what the views were last told, so the
@@ -577,7 +581,16 @@ function createCheckJobs(deps) {
       // A check that sends its failures back to another bot (DASH-337):
       // the held work is dropped, and that bot runs again with the failure
       // as its input (the failed event names it, botController sends it).
-      const to = sendBackOf(goal, job.task);
+      // At most MAX_SENDS times per job, from this bot to that one: then
+      // the failure stays a failure (sendBack.js counts the same).
+      let to = sendBackOf(goal, job.task);
+      if (to) {
+        const c = entry.cause || {};
+        const key = `${c.jobId || (c.chain || []).join(">")}|${botId}|${to}`;
+        const n = sentBack.get(key) || 0;
+        if (n >= MAX_SENDS) to = null;
+        else sentBack.set(key, n + 1);
+      }
       if (bot) {
         publisher.fail(bot, {
           cause: entry.cause,

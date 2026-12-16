@@ -1389,7 +1389,6 @@ function ListRow({
   ariaCurrent = false,
   onClick = null,
   ariaLabel = null,
-  ariaCurrent = false,
   testId,
 }) {
   // Like dash-react: `ariaCurrent` marks a row current without the
