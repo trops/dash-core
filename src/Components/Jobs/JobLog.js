@@ -358,6 +358,9 @@ export const ActivityFeed = ({
   // The rail's Jobs panel (DASH-177): its newest `recent` lines, one line
   // each, no output, no scroll box of its own (the job page has the rest).
   brief = false,
+  // What Copy log copies, when it's more than the lines shown (the Jobs
+  // screen's step log shows what it was told apart, DASH-339).
+  copyLines = null,
 }) => {
   const { muted, hairline } = useLogTones();
   const lines = useMemo(() => given || feedLines(events), [given, events]);
@@ -370,9 +373,16 @@ export const ActivityFeed = ({
     if (el && follow && live) el.scrollTop = el.scrollHeight;
   }, [lines, follow, live, all]);
   if (!lines.length) {
-    return (
+    const empty = (
       <span className={`text-xs ${muted}`} data-testid="job-log-empty">
         {live ? "Starting…" : "No activity was kept for this step."}
+      </span>
+    );
+    if (!(copyLines && copyLines.length)) return empty;
+    return (
+      <span className="flex flex-row flex-wrap items-center gap-3 text-xs">
+        {empty}
+        <CopyLink title="Copy log" text={() => logText(copyLines)} />
       </span>
     );
   }
@@ -432,7 +442,7 @@ export const ActivityFeed = ({
             onClick={() => setAll(!all)}
           />
         ) : null}
-        <CopyLink title="Copy log" text={() => logText(lines)} />
+        <CopyLink title="Copy log" text={() => logText(copyLines || lines)} />
         {cut ? (
           <span className={muted}>
             The log got too long: later output wasn't kept.

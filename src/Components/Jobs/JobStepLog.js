@@ -30,8 +30,34 @@ import { ActivityFeed, CheckList, FeedLine } from "./JobLog";
 import { ReusedChecks, WorkLine } from "./JobBuildLog";
 import { feedLines } from "./jobLogView";
 import { earlierRunsLabel, whyText } from "./jobText";
+import { logDuration, logTime } from "../LeadWorkspace/workspaceBuild";
 
 const CHECK_KINDS = ["check", "check-end"];
+
+const STATE_WORD = {
+  running: "working",
+  checking: "checking",
+  "needs-you": "waiting on you",
+  failed: "failed",
+  stopped: "stopped",
+  skipped: "skipped",
+};
+
+/**
+ * "Started 10:12 · 1 min 20 s · failed · Started by Planner's handoff": the
+ * board's first line of a step's log.
+ */
+export function stepStartLine(step, why = "", now = Date.now()) {
+  if (!step) return why || "";
+  const a = Date.parse(step.startedAt || step.runAt || "");
+  const b = step.endedAt ? Date.parse(step.endedAt) : now;
+  const at = Number.isNaN(a) ? "" : logTime(step.startedAt || step.runAt);
+  const took =
+    !Number.isNaN(a) && !Number.isNaN(b) && b >= a ? logDuration(b - a) : "";
+  return [at ? `Started ${at}` : "", took, STATE_WORD[step.status] || "", why]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** The files a step changed, from its handoff (a list or a line). */
 export function stepFiles(step) {
@@ -92,9 +118,9 @@ export const JobStepLog = ({
   const bot = step.botName || "the bot";
   return (
     <div className="flex flex-col gap-3.5" data-testid="job-step-log">
-      {why ? (
+      {stepStartLine(step, why, now) ? (
         <span className={`text-xs ${muted}`} data-testid="job-step-why">
-          {why}
+          {stepStartLine(step, why, now)}
         </span>
       ) : null}
       {step.reused ? <ReusedChecks reused={step.reused} /> : null}
@@ -139,6 +165,7 @@ export const JobStepLog = ({
             cut={cut}
             live={live && !checking}
             who={step.botName}
+            copyLines={lines}
           />
         ) : null}
       </Part>

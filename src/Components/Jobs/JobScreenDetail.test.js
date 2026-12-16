@@ -399,3 +399,19 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
     expect(stepFiles({ handoff: null })).toBe("");
   });
 });
+
+test("stepStartLine: start, time, state and why", () => {
+  // eslint-disable-next-line global-require
+  const { stepStartLine } = require("./JobStepLog");
+  const line = stepStartLine(
+    {
+      status: "failed",
+      startedAt: "2026-12-08T10:12:00.000Z",
+      endedAt: "2026-12-08T10:13:20.000Z",
+    },
+    "Started by Planner's handoff",
+  );
+  expect(line).toMatch(/^Started \d\d:\d\d · /);
+  expect(line).toContain("failed · Started by Planner's handoff");
+  expect(stepStartLine(null, "why")).toBe("why");
+});
