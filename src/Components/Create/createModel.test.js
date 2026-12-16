@@ -15,14 +15,20 @@ import {
 import { MAKE_KINDS } from "../LeadWorkspace/workspaceStart";
 
 describe("createModel (the Create window, release 8)", () => {
-  test("five kinds in the board's order; A change is gone from MAKE_KINDS (mark 64)", () => {
+  test("six kinds in the board's order, Check last (marks 64, 84); A change is gone from MAKE_KINDS", () => {
     expect(KIND_CARDS.map((k) => k.title)).toEqual([
       "Dashboard",
       "Bot",
       "Widget",
       "Theme",
       "Skill",
+      "Check",
     ]);
+    expect(KIND_CARDS[5]).toMatchObject({
+      kind: "check",
+      hint: "Makes sure a step's work is right before the job goes on",
+      icon: "circle-check",
+    });
     expect(MAKE_KINDS.map((k) => k.kind)).not.toContain("change");
   });
 
@@ -30,6 +36,22 @@ describe("createModel (the Create window, release 8)", () => {
     expect(createTitle(null)).toBe("Create");
     expect(createTitle("bot")).toBe("Making a bot");
     expect(createTitle("skill")).toBe("Making a skill");
+  });
+
+  test("a check's ways: Describe it, then five more (DASH-350, mark 89)", () => {
+    const w = createWays("check");
+    expect(w.title).toBe("How do you want to make the check?");
+    expect(w.ai.title).toBe("Describe it");
+    expect(w.orLabel).toBe("Or make it");
+    expect(w.from.map((x) => x.title)).toEqual([
+      "Run a command",
+      "A bot's verdict",
+      "Write it yourself",
+      "A check from the registry",
+      "Copy one you have",
+    ]);
+    expect(w.from.every((x) => !x.none)).toBe(true);
+    expect(createTitle("check")).toBe("Making a check");
   });
 
   test("every kind has Ask AI and four ways; the ones Dash doesn't have are marked (mark 69)", () => {

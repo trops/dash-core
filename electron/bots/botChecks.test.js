@@ -460,3 +460,33 @@ describe("a self-test's checks know it (DASH-140)", () => {
     });
   });
 });
+
+describe("a check from the library (DASH-350)", () => {
+  it("keeps its libraryId and the step's own values", () => {
+    const c = cleanBotChecks({
+      steps: [
+        {
+          kind: "check",
+          name: "Tests pass",
+          libraryId: "chk_ab12",
+          values: { command: "npm test", "bad key": "x" },
+          check: { kind: "command", command: "npm test" },
+        },
+      ],
+    });
+    assert.equal(c.steps[0].libraryId, "chk_ab12");
+    assert.deepEqual(c.steps[0].values, { command: "npm test" });
+  });
+  it("drops an id that isn't the library's", () => {
+    const c = cleanBotChecks({
+      steps: [
+        {
+          kind: "check",
+          libraryId: "../x",
+          check: { kind: "command", command: "npm test" },
+        },
+      ],
+    });
+    assert.equal(c.steps[0].libraryId, undefined);
+  });
+});

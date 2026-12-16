@@ -4959,7 +4959,7 @@ describe("make it in Create — review fixes", () => {
 // workspace's conversation inside Create — no leads or Recents column, no
 // header, the five kinds and nothing else on the start.
 describe("layout create (the Create window)", () => {
-  test("the start: What should we make?, five equal kind cards, the box; no examples, caption, Or start from, A change, leads or Recents", () => {
+  test("the start: What should we make?, six equal kind cards, the box; no examples, caption, Or start from, A change, leads or Recents", () => {
     const onPickKind = jest.fn();
     render(
       <LeadWorkspace
@@ -4983,6 +4983,8 @@ describe("layout create (the Create window)", () => {
       "WidgetOne tile that shows or does one thing",
       "ThemeColors for the app or one dashboard",
       "SkillKnow-how your bots load only when they need it",
+      // The sixth card (DASH-350, mark 84).
+      "CheckMakes sure a step's work is right before the job goes on",
     ]);
     expect(start).not.toHaveTextContent("A change");
     expect(start).not.toHaveTextContent("“");

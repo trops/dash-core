@@ -21,6 +21,7 @@ import { SetupPanel } from "./SetupPanel";
 import { useDryRun } from "./DryRunModal";
 import { useNewBotStep } from "./NewBotStep";
 import { useSetupCheck } from "./useSetupCheck";
+import { useCheckStep } from "./useCheckStep";
 import {
   bannerText,
   checkedOf,
@@ -267,10 +268,8 @@ export const WorkflowView = ({
     }
     const owner = ownerAt(steps, at);
     if (!owner) return;
-    if (kind === "check") {
-      setChecksWin({ botId: owner.botId, addAt: owner.index });
-      return;
-    }
+    // A check step starts on Pick a check (DASH-350, mark 86).
+    if (kind === "check") return checkStep.add(at, owner);
     await saveAll([insertStop(owner.bot, owner.index)]);
   };
   const placeBot = async (bot, at) => {
@@ -336,6 +335,11 @@ export const WorkflowView = ({
       });
     }
   };
+
+  // ---- a check step (useCheckStep.js, DASH-350: marks 86, 87) -----------
+  const checkStep = useCheckStep({
+    ...{ bots, steps, sel, setSel, refresh, setRemoved, dashboardName, wfName },
+  });
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
   const controls = useTeamRunControls({
@@ -637,6 +641,7 @@ export const WorkflowView = ({
           {steps.map((s, i) => (
             <React.Fragment key={`${s.botId}-${s.k}-${s.index ?? "b"}`}>
               {pending && pending.at === i ? pendingRow(i + 1) : null}
+              {checkStep.row(i, i + 1)}
               <Gap
                 label={`Add a step before step ${i + 1}`}
                 kinds={kindsAt(i)}
@@ -644,12 +649,22 @@ export const WorkflowView = ({
               />
               <StepRow
                 step={s}
-                n={i + 1 + (pending && pending.at <= i ? 1 : 0)}
-                selected={s.k === "bot" && sel === `bot:${s.botId}`}
+                n={
+                  i +
+                  1 +
+                  (pending && pending.at <= i ? 1 : 0) +
+                  checkStep.shift(i)
+                }
+                selected={
+                  (s.k === "bot" && sel === `bot:${s.botId}`) ||
+                  checkStep.selected(s)
+                }
                 onPick={() =>
                   s.k === "bot"
                     ? toggle(`bot:${s.botId}`)
-                    : setChecksWin({ botId: s.botId, openAt: s.index })
+                    : s.k === "check"
+                      ? checkStep.pick(s)
+                      : setChecksWin({ botId: s.botId, openAt: s.index })
                 }
               />
             </React.Fragment>
@@ -657,6 +672,7 @@ export const WorkflowView = ({
           {pending && pending.at >= steps.length
             ? pendingRow(steps.length + 1)
             : null}
+          {checkStep.row(steps.length, steps.length + 1)}
           <Gap
             label={
               steps.length ? "Add a step at the end" : "Add the first step"
@@ -680,13 +696,15 @@ export const WorkflowView = ({
           <div style={{ position: "sticky", top: 0, padding: "16px 24px" }}>
             <Panel2 height="" scrollable={false} defaultPadding="p-4">
               <div className="flex flex-col gap-3">
-                {sel === "end"
-                  ? whenItEnds
-                  : sel === "new" && pending
-                    ? newStep.panel
-                    : sel === "start"
-                      ? startsWhen
-                      : botStep || howItRuns}
+                {checkStep.panel
+                  ? checkStep.panel
+                  : sel === "end"
+                    ? whenItEnds
+                    : sel === "new" && pending
+                      ? newStep.panel
+                      : sel === "start"
+                        ? startsWhen
+                        : botStep || howItRuns}
               </div>
             </Panel2>
           </div>

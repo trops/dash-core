@@ -114,7 +114,6 @@ async function waitForBotIdle(runner, botId) {
   }
 }
 const {
-  buildTeamManifest,
   validateTeamManifest,
   planTeamInstall,
   resolveReviewers,
@@ -4919,7 +4918,7 @@ const botController = {
    */
   async exportTeam(workspaceId, { name, description } = {}) {
     const bots = this._store.list().filter((b) => isOnTeam(b, workspaceId));
-    const { manifest, notIncluded } = buildTeamManifest({
+    const { manifest, notIncluded } = this._teamManifest({
       name,
       description,
       bots,
@@ -4951,7 +4950,7 @@ const botController = {
       .list()
       .filter((b) => b.role !== "lead" && isOnTeam(b, workspaceId));
     if (!bots.length) return { team: null, workspace, notIncluded: [] };
-    const { manifest, notIncluded } = buildTeamManifest({
+    const { manifest, notIncluded } = this._teamManifest({
       name: name || (workspace && workspace.name) || "Team",
       description,
       bots,
@@ -5273,6 +5272,7 @@ const botController = {
         created[role] = this.save({ ...created[role], ...patch });
       }
     }
+    this._installLibraryChecks(plan, created); // its checks (DASH-350)
     // A package whose bots pass work in the standard format (DASH-129):
     // the team's switch starts on.
     if (plan.usesHandoffs === true && dashboardOf != null) {
@@ -5554,7 +5554,7 @@ const botController = {
   _publishable({ kind, workspaceId, botId, name }) {
     if (kind === "team") {
       const bots = this._store.list().filter((b) => isOnTeam(b, workspaceId));
-      const { manifest, notIncluded } = buildTeamManifest({
+      const { manifest, notIncluded } = this._teamManifest({
         name,
         bots,
         providers: this._providerList(),

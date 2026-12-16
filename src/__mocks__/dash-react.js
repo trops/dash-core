@@ -199,7 +199,10 @@ function SegmentedControl({ options = [], value, onChange, ariaLabel }) {
           type: "button",
           role: "radio",
           "aria-checked": o.value === value,
-          onClick: () => o.value !== value && onChange && onChange(o.value),
+          // As dash-react's: an option can be off ({ disabled }).
+          disabled: !!o.disabled,
+          onClick: () =>
+            !o.disabled && o.value !== value && onChange && onChange(o.value),
         },
         o.label,
       ),

@@ -15,7 +15,11 @@ describe("AppSettingsModal — sections", () => {
       SETTINGS_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]),
     ).toEqual([
       ["What bots can use", ["Providers & tools", "AI models", "Skills"]],
-      ["What you build", ["Bots & teams", "Widgets", "Themes"]],
+      [
+        "What you build",
+        // Workflow checks after Themes (DASH-350, mark 81).
+        ["Bots & teams", "Widgets", "Themes", "Workflow checks"],
+      ],
       [
         "How Dash behaves",
         ["Permissions & approvals", "Notifications", "Account & app"],
@@ -45,7 +49,8 @@ describe("AppSettingsModal — sections", () => {
       searchSettings(SETTINGS_GROUPS, q).flatMap((g) =>
         g.items.map((i) => i.label),
       );
-    expect(labels("")).toHaveLength(13);
+    expect(labels("")).toHaveLength(14);
+    expect(labels("checks")).toEqual(["Workflow checks"]);
     expect(labels("mcp server")).toEqual(["Account & app"]);
     expect(labels("themes")).toEqual(["Themes"]);
     expect(labels("zzz")).toEqual([]);

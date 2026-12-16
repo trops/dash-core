@@ -72,6 +72,20 @@ function cleanCheckStep(s, i) {
   // Only makes sense right after its bot runs (DASH-185): a rerun runs
   // the bot for real rather than reuse its earlier work.
   if (s.once === true) step.once = true;
+  // A check from the library (DASH-350): its id there and this step's own
+  // input values. The step still keeps what it runs (below).
+  const libraryId = str(s.libraryId, 120);
+  if (libraryId && /^(chk_|pkg:|builtin:)/.test(libraryId)) {
+    step.libraryId = libraryId;
+    if (s.values && typeof s.values === "object" && !Array.isArray(s.values)) {
+      const values = {};
+      for (const [k, v] of Object.entries(s.values).slice(0, 24)) {
+        if (/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k) && v != null)
+          values[k] = String(v).slice(0, 400);
+      }
+      step.values = values;
+    }
+  }
   // What happens when this step fails (DASH-213); none: the bot's onFail.
   if (s.kind !== "you") {
     if (ON_FAIL.includes(s.onFail)) step.onFail = s.onFail;

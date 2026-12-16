@@ -56,5 +56,7 @@ export function isCreateRequest(d) {
   if (!d || typeof d !== "object") return false;
   if (d.cell && d.cell.gridItemId != null && d.cell.cellNumber) return true;
   const kind = d.making && typeof d.making === "object" ? d.making.kind : null;
-  return ["dashboard", "bot", "widget", "theme", "skill"].includes(kind);
+  return ["dashboard", "bot", "widget", "theme", "skill", "check"].includes(
+    kind,
+  );
 }

@@ -36,6 +36,8 @@ export const CreateScreen = ({
   goesOn = null,
   footer = null,
   testId,
+  // The check's ways say "Describe it instead" (DASH-350).
+  askAiTitle = "Ask AI instead",
   children,
 }) => {
   const { muted, strong, hairline } = useConfigTokens();
@@ -71,7 +73,7 @@ export const CreateScreen = ({
           {onAskAi ? (
             <>
               <span className={`text-sm ${muted}`}>Rather describe it?</span>
-              <Button3 size="sm" title="Ask AI instead" onClick={onAskAi} />
+              <Button3 size="sm" title={askAiTitle} onClick={onAskAi} />
             </>
           ) : null}
           <span className="flex-1" />
@@ -116,7 +118,9 @@ export const CreateWays = ({ ways, goesOn = null, onBack, onPick }) => {
           description={ways.ai.sub}
           onSelect={() => onPick("ai")}
         />
-        <span className={`text-xs ${muted}`}>Or start from</span>
+        <span className={`text-xs ${muted}`}>
+          {ways.orLabel || "Or start from"}
+        </span>
         <div
           className="grid gap-3"
           style={{
@@ -217,7 +221,7 @@ export const DoneScreen = ({ kind, made, onDone }) => {
   const { strong } = useConfigTokens();
   return (
     <CreateScreen
-      title={doneTitle(made.name, made.installed)}
+      title={made.title || doneTitle(made.name, made.installed)}
       testId="create-done"
       footer={<Button size="sm" title="Done" onClick={onDone} />}
     >
