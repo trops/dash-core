@@ -270,8 +270,8 @@ export const BoardPage = ({
           {hideBack ? null : (
             <div
               className={`flex-shrink-0 flex flex-row items-center ${
-                backInset ? "px-7" : "px-4"
-              } pt-3`}
+                backInset ? "px-7 pt-5" : "px-4 pt-3"
+              }`}
             >
               <Button3
                 title={`\u2190 ${backLabel || heading}`}
