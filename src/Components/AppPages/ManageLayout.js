@@ -256,6 +256,8 @@ export const BoardPage = ({
   modals = null,
   // The page title as the board draws it (SubHeading h1), DASH-342.
   subHeading = false,
+  // "← <page>" in line with the detail's own content (px-7), DASH-342.
+  backInset = false,
 }) => {
   const { strong } = useConfigTokens();
   return (
@@ -266,7 +268,11 @@ export const BoardPage = ({
       {detail ? (
         <>
           {hideBack ? null : (
-            <div className="flex-shrink-0 flex flex-row items-center px-4 pt-3">
+            <div
+              className={`flex-shrink-0 flex flex-row items-center ${
+                backInset ? "px-7" : "px-4"
+              } pt-3`}
+            >
               <Button3
                 title={`\u2190 ${backLabel || heading}`}
                 size="sm"

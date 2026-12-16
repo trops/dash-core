@@ -277,7 +277,7 @@ export const SignInSection = ({
       ) : (
         <span className={`text-sm ${muted}`}>{empty}</span>
       )}
-      {fields.length && help ? (
+      {fields.some((f) => f.secret) && help ? (
         <span className={`text-xs ${muted}`}>{help}</span>
       ) : null}
     </DetailSection>

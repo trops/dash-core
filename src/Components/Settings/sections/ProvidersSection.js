@@ -1032,6 +1032,7 @@ export const ProvidersSection = ({
       testId="providers-page"
       heading="Providers & tools"
       subHeading
+      backInset
       headingAction={
         <Button2
           title="+ New provider"
