@@ -243,5 +243,16 @@ export function listStatusText(status, now = Date.now()) {
   if (!status.checkedAt) return "Checking the model list…";
   return status.added && status.added.length
     ? `Model list updated ${whenText(status.checkedAt, now)}`
-    : `Model list up to date · checked ${whenText(status.checkedAt, now)}`;
+    : `Model list checked ${dayText(status.checkedAt, now)}.`;
+}
+
+/** "today", "yesterday" or "Dec 3": the board's "Model list checked today." (DASH-343). */
+export function dayText(ms, now = Date.now()) {
+  const day = (x) => new Date(x).toDateString();
+  if (day(ms) === day(now)) return "today";
+  if (day(ms) === day(now - 86400000)) return "yesterday";
+  return new Date(ms).toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+  });
 }

@@ -460,7 +460,7 @@ describe("models stay current", () => {
     setup({ llm: api });
     await waitFor(() =>
       expect(screen.getByTestId("ai-model-list-status")).toHaveTextContent(
-        /Model list up to date · checked/,
+        /Model list checked /,
       ),
     );
     fireEvent.click(screen.getByText("Check now"));

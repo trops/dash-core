@@ -381,7 +381,7 @@ const AiBody = ({ workspaces }) => {
           </span>
         }
       >
-        <span className={`text-sm ${muted}`}>
+        <span className={`text-xs ${muted}`}>
           Used by everything that doesn&apos;t pick its own.{" "}
           <span className={`font-semibold ${strong}`}>Latest</span> moves up by
           itself when a newer model of that family comes out. Pick an exact
