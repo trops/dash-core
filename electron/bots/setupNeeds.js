@@ -209,18 +209,44 @@ function setupNeeds({
       const missing = !!sources && !src;
       const service = src ? serviceOf(src.type) : null;
       const connect = missing ? connectTypeOf(prov) : null;
+      // What the bot does with it, only from what Dash knows (the Setup
+      // board's "· read, move"): a ticket source on it reads and moves
+      // tickets; GitHub reads the team's repos, and pushes when it pushes.
+      const kind = connectTypeOf(src ? src.type : prov);
+      const moves = (trackersOf(bot) || []).some(
+        (t) => t && kind && connectTypeOf(t.source) === kind,
+      );
+      const usedNames = settingNamesUsed(bot);
+      const repoVerbs =
+        kind === "github" &&
+        (Array.isArray(repos) ? repos : []).some(
+          (r) =>
+            pushes(bot) ||
+            (repoChecksOf(bot) || []).length ||
+            usedNames.has(r.table),
+        )
+          ? pushes(bot)
+            ? "read, push"
+            : "read"
+          : null;
+      const can = moves ? "read, move" : repoVerbs;
+      const why = moves
+        ? `${name} reads and moves tickets.`
+        : repoVerbs
+          ? `${name} uses it to ${repoVerbs}.`
+          : "";
       items.push({
         key: `provider:${prov}`,
         kind: "provider",
         label: service || prov,
         ok: !p && !missing,
         text: missing
-          ? "Not connected"
+          ? why
+            ? `Not connected. ${why}`
+            : "Not connected"
           : p
             ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
-            : service
-              ? `Connected as ${prov}`
-              : "Connected",
+            : `${service ? `Connected as ${prov}` : "Connected"}${can ? ` · ${can}` : ""}`,
         provider: prov,
         ...(connect ? { connect } : {}),
         ...(p || missing

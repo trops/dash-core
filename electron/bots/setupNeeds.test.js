@@ -112,7 +112,8 @@ describe("setupNeeds through preflight", () => {
     const t = n.bots[0].items;
     assert.ok(t.every((i) => i.ok));
     assert.equal(byKey(t, "setting:slack").text, "U1");
-    assert.equal(byKey(t, "provider:Jira").text, "Connected");
+    // What it does with Jira, from its ticket source (the board's "· read, move").
+    assert.equal(byKey(t, "provider:Jira").text, "Connected · read, move");
   });
 
   it("package commands that are off, and problems no item claims", () => {
@@ -210,4 +211,25 @@ it("a provider named for a service that isn't in Dash says Connect it", () => {
   assert.equal(it0.ok, false);
   assert.equal(it0.connect, "atlassian");
   assert.equal(it0.todo, "connect Jira");
+});
+
+// What a bot does with a provider comes only from what Dash knows: a ticket
+// source on it (read, move), the team's repos (read, and push when it
+// pushes). Nothing else is said (DASH-337, mark 82).
+it("a provider row says what the bot does with it, from its tickets and repos", () => {
+  const out = setupNeeds({
+    bots: [{ id: "c", name: "Coder", mcpServers: ["gh", "GitHub", "Slack"] }],
+    sources: [{ name: "gh", type: "github" }],
+    repos: [{ slug: "you/app", table: "repo" }],
+    pushes: () => true,
+  });
+  const items = out.bots[0].items.filter((i) => i.kind === "provider");
+  assert.deepEqual(
+    items.map((i) => [i.label, i.text]),
+    [
+      ["GitHub", "Connected as gh · read, push"],
+      ["GitHub", "Not connected. Coder uses it to read, push."],
+      ["Slack", "Not connected"],
+    ],
+  );
 });
