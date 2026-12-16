@@ -54,7 +54,8 @@ import {
  * API key is saved with its own button, as before.
  */
 export const AiAssistantSection = ({ workspaces = [] }) => (
-  <PageDrafts>
+  // The board draws its footer greyed with nothing to save (DASH-343).
+  <PageDrafts alwaysFooter>
     <AiBody workspaces={workspaces} />
   </PageDrafts>
 );
@@ -339,6 +340,7 @@ const AiBody = ({ workspaces }) => {
       />
 
       <SettingsSection
+        heading
         title="Run AI with"
         help="Bots, dashboard leads and Create all use this."
         testId="ai-run-with"
@@ -356,6 +358,7 @@ const AiBody = ({ workspaces }) => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Default models"
         testId="ai-default-models"
         action={
@@ -406,7 +409,7 @@ const AiBody = ({ workspaces }) => {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Bot models" testId="ai-bot-models">
+      <SettingsSection heading title="Bot models" testId="ai-bot-models">
         <SettingRow
           label={
             <span data-testid="ai-bot-models-summary">
@@ -427,6 +430,7 @@ const AiBody = ({ workspaces }) => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Spending limits"
         help="A month's limit, in dollars, for runs on your API key. When one is reached, what it covers stops until next month or until you raise it. Leave it empty for no limit."
         testId="ai-spending-limits"
@@ -460,6 +464,7 @@ const AiBody = ({ workspaces }) => {
       </SettingsSection>
 
       <SettingsSection
+        heading
         title="Run limits"
         help="Stops a single run that goes on too long, so a bot can't loop. The run ends with a note saying which limit it hit. A step is one tool use."
         testId="ai-run-limits"

@@ -27,6 +27,8 @@ export const SettingsFooterSlot = createContext(null);
  * @param {boolean}  canSave    false keeps Save off even when dirty
  * @param {string}   testId     the bar's data-testid
  * @param {string}   statusTestId  the "Unsaved changes" line's
+ * @param {boolean}  always     in Settings, show the footer with nothing
+ *   to save too (a board that draws it greyed: AI models, DASH-343)
  */
 export const SettingsSaveBar = ({
   note = null,
@@ -38,6 +40,7 @@ export const SettingsSaveBar = ({
   canSave = true,
   testId = "settings-save-bar",
   statusTestId = "settings-changes",
+  always = false,
 }) => {
   const slot = useContext(SettingsFooterSlot);
   const { strong, muted } = useConfigTokens();
@@ -65,7 +68,7 @@ export const SettingsSaveBar = ({
   if (slot) {
     // In Settings: its footer, once it's drawn — only while there's
     // something to save or say (the Library board has no footer, DASH-317).
-    if (!dirty && !saving && !note) return null;
+    if (!always && !dirty && !saving && !note) return null;
     return (
       <>
         {slot.actions ? createPortal(actions, slot.actions) : null}
