@@ -9,9 +9,9 @@
  *
  * Kept from the job view before it (nothing a job showed goes): the line
  * of where it is and how long it took, who started it, its tries, a
- * self-test's summary, Why it failed, its Result link, Take out of the
- * queue, and the Log (the conversation view's build-log rows,
- * JobBuildLog).
+ * self-test's summary, Why it failed, its Result link and Take out of the
+ * queue. The Log is in its steps (John's approved board, 2026-12-16): each
+ * step opens to its bot's log (JobScreenSteps, JobStepLog).
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -38,7 +38,8 @@ import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
 import { StepNeedsYou, useApprovals } from "./NeedsYouCards";
 import { FlatCards, ScreenCards } from "./CardFrame";
-import { JobBuildLog, stepAnchor } from "./JobBuildLog";
+import { stepAnchor } from "./JobBuildLog";
+import { JobScreenSteps } from "./JobScreenSteps";
 import { JobLedger } from "./JobLedger";
 import { copyText } from "./JobLog";
 import { jobLogText } from "./JobPageDetail";
@@ -160,7 +161,6 @@ export const JobScreenDetail = ({
   const steps = jobScreenSteps(job, ahead, now);
   const ticket = job.item && job.item.url ? job.item : null;
   const files = workspaceText(job);
-  const hasLog = (job.steps || []).length || (job.tries || []).length;
   const info = [
     { testId: "job-start-line", text: startLineText(job) },
     { testId: "job-tries", text: triesText(job) },
@@ -284,23 +284,14 @@ export const JobScreenDetail = ({
 
           <div data-testid="job-steps-section">
             {steps.length ? (
-              steps.map((r) => (
-                <ListRow
-                  key={r.key}
-                  testId="job-step-line"
-                  title={r.title}
-                  leading={<StatusBadge compact state={r.state} />}
-                  control={
-                    r.time ? (
-                      <Caption>{r.time}</Caption>
-                    ) : (
-                      <StatusBadge dot={false} state={r.state}>
-                        {r.word}
-                      </StatusBadge>
-                    )
-                  }
-                />
-              ))
+              <JobScreenSteps
+                job={job}
+                steps={steps}
+                approvals={approvals}
+                now={now}
+                needsYouStepId={askStep ? askStep.id : null}
+                goTo={goTo}
+              />
             ) : job.status === "queued" ? (
               <Caption block>
                 <span data-testid="job-queue">
@@ -428,19 +419,6 @@ export const JobScreenDetail = ({
               />
             </div>
           </div>
-          {hasLog ? (
-            <div className="flex flex-col gap-2" data-testid="job-log-section">
-              <Caption>Log</Caption>
-              <JobBuildLog
-                job={job}
-                approvals={approvals}
-                now={now}
-                ahead={ahead}
-                flat
-                needsYouStepId={askStep ? askStep.id : null}
-              />
-            </div>
-          ) : null}
         </div>
         <div
           className="flex-shrink-0 flex flex-row items-center justify-between gap-2 px-5 py-3"

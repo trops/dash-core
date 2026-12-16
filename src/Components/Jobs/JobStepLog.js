@@ -1,0 +1,263 @@
+/**
+ * JobStepLog — one bot's step on a dashboard's Jobs screen, opened from
+ * its row (DASH-339, John's approved step-accordion board, 2026-12-16: "the
+ * logs in an accordion view for each bot"; nothing the old Log showed is
+ * lost). In the board's order: when it started and why (with the lines
+ * that only show when they apply: reused, ran for real, a self-test's
+ * skips, a refusal), what it was told (and What this bot was given), its
+ * activity (Copy log), what it said, its checks (each with pass or fail,
+ * who judged it, why, its output, earlier tries and what happened then),
+ * its handoff (every field; Show handoff JSON), the files it changed, what
+ * it needs from you, and See checks / its earlier runs.
+ *
+ * Built from the job's Build log parts (JobBuildLog, JobLog's feed and
+ * CheckList, StepMessage's HandoffCard, JobLedger's StepGiven), as they
+ * look in the conversation view.
+ */
+import React, { useEffect, useState } from "react";
+import { Button3, Caption, Code, SectionLabel } from "@trops/dash-react";
+import { useLogTones } from "../LeadWorkspace/BuildLogRows";
+import { openRunConversation } from "../Bots/runConversation";
+import { useGoal } from "../../hooks/useGoals";
+import { useStepLog } from "../../hooks/useJobs";
+import { HandoffCard, HandoffJson, StepProse } from "./StepMessage";
+import { StepSkips } from "./SelfTestSummary";
+import { StepGiven } from "./JobLedger";
+import { testCard, withoutPlaceholderPrs } from "./selfTestView";
+import { handoffCard, stepParts } from "./stepView";
+import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
+import { ActivityFeed, CheckList, FeedLine } from "./JobLog";
+import { ReusedChecks, WorkLine } from "./JobBuildLog";
+import { feedLines } from "./jobLogView";
+import { earlierRunsLabel, whyText } from "./jobText";
+
+const CHECK_KINDS = ["check", "check-end"];
+
+/** The files a step changed, from its handoff (a list or a line). */
+export function stepFiles(step) {
+  const h = step && step.handoff;
+  if (!h || typeof h !== "object") return "";
+  const v = h.files_changed || h.filesChanged || h.changed_files || h.files;
+  if (Array.isArray(v)) return v.filter(Boolean).join(" · ");
+  return typeof v === "string" ? v.trim() : "";
+}
+
+const Part = ({ label, testId, children }) => (
+  <div className="flex flex-col gap-1.5" data-testid={testId}>
+    <SectionLabel>{label}</SectionLabel>
+    {children}
+  </div>
+);
+
+/**
+ * @param {object}  job
+ * @param {object}  step
+ * @param {Array}   approvals
+ * @param {number}  now
+ * @param {boolean} needsYouApart  its needs-you cards show in the job's
+ *                                 Needs you card, not here
+ */
+export const JobStepLog = ({
+  job,
+  step,
+  approvals = [],
+  now,
+  needsYouApart = false,
+}) => {
+  const { muted } = useLogTones();
+  const live = ["running", "checking"].includes(step.status);
+  const { events, cut } = useStepLog(job.id, step.id, {});
+  const { goal, refresh: refreshGoal } = useGoal(step.goalId || null);
+  useEffect(() => {
+    if (step.goalId) refreshGoal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step.status, step.summary]);
+  const [showJson, setShowJson] = useState(false);
+  const [workOpen, setWorkOpen] = useState(false);
+  const lines = feedLines(events);
+  const told = lines.filter((l) => l.kind === "told");
+  const checking = step.status === "checking";
+  const work = lines.filter(
+    (l) => l.kind !== "told" && !(checking && CHECK_KINDS.includes(l.kind)),
+  );
+  const parts = stepParts(step);
+  const { handoff, cut: handoffCut } = parts;
+  // A self-test opens no PR: a made-up PR link isn't shown as one.
+  const prose = job.test ? withoutPlaceholderPrs(parts.prose) : parts.prose;
+  const card = testCard(handoffCard(handoff, job), job);
+  const why = whyText(step.why, job);
+  const files = stepFiles(step);
+  const inLead =
+    step.botId === job.leadId || (step.why && step.why.kind === "asked");
+  const bot = step.botName || "the bot";
+  return (
+    <div className="flex flex-col gap-3.5" data-testid="job-step-log">
+      {why ? (
+        <span className={`text-xs ${muted}`} data-testid="job-step-why">
+          {why}
+        </span>
+      ) : null}
+      {step.reused ? <ReusedChecks reused={step.reused} /> : null}
+      {step.rerunWhy ? (
+        <span className={`text-xs ${muted}`} data-testid="job-step-rerun-why">
+          {`Ran for real: ${step.rerunWhy}`}
+        </span>
+      ) : null}
+      {job.test ? <StepSkips job={job} step={step} /> : null}
+      {step.status === "failed" && step.refusal ? (
+        <BlockedCard
+          refusal={step.refusal}
+          botId={step.botId}
+          botName={step.botName}
+        />
+      ) : null}
+
+      <Part label="What it was told" testId="job-step-told">
+        {told.length ? (
+          <ol className="flex flex-col gap-1">
+            {told.map((l, i) => (
+              <FeedLine key={l.n || i} line={l} live={live} />
+            ))}
+          </ol>
+        ) : (
+          <Caption block>{live ? "Starting…" : "It wasn't kept."}</Caption>
+        )}
+        <StepGiven step={step} />
+      </Part>
+
+      <Part label="Its activity" testId="job-step-activity">
+        {checking ? (
+          <WorkLine
+            step={step}
+            open={workOpen}
+            onToggle={() => setWorkOpen(!workOpen)}
+          />
+        ) : null}
+        {!checking || workOpen ? (
+          <ActivityFeed
+            lines={work}
+            cut={cut}
+            live={live && !checking}
+            who={step.botName}
+          />
+        ) : null}
+      </Part>
+
+      {prose ? (
+        <Part label={`What ${bot} said`} testId="job-step-said">
+          <StepProse text={prose} />
+        </Part>
+      ) : null}
+
+      <div className="flex flex-col gap-1.5" data-testid="job-step-checks">
+        {goal ? (
+          <CheckList goal={goal} lines={lines} now={now} live={live} />
+        ) : (
+          <>
+            <SectionLabel>Checks</SectionLabel>
+            <Caption block>
+              {step.status === "running"
+                ? "Its checks, if it has any, run after it answers."
+                : "It has no checks."}
+            </Caption>
+          </>
+        )}
+        {step.checksSaid ? (
+          <span
+            className={`text-xs ${muted}`}
+            data-testid="job-step-checks-said"
+          >
+            {`Its checks: ${step.checksSaid}`}
+          </span>
+        ) : null}
+      </div>
+
+      <Part label="Its handoff (what it passed on)" testId="job-step-handoff">
+        {card ? (
+          <HandoffCard card={card} />
+        ) : (
+          <Caption block>It hasn't passed anything on.</Caption>
+        )}
+        {handoffCut ? (
+          <span className={`text-xs ${muted}`} data-testid="handoff-cut">
+            Its handoff was cut off when this step was saved. Its activity has
+            the whole answer.
+          </span>
+        ) : null}
+        {handoff && showJson ? (
+          <HandoffJson handoff={handoff} job={job} />
+        ) : null}
+        {handoff ? (
+          <span>
+            <Button3
+              title={showJson ? "Hide handoff JSON" : "Show handoff JSON"}
+              size="sm"
+              onClick={() => setShowJson(!showJson)}
+            />
+          </span>
+        ) : null}
+      </Part>
+
+      <Part label="Files it changed" testId="job-step-files">
+        {files ? (
+          <Code>{files}</Code>
+        ) : (
+          <Caption block>No files changed.</Caption>
+        )}
+      </Part>
+
+      {needsYouApart ? null : (
+        <StepNeedsYou
+          step={step}
+          goal={goal}
+          approvals={approvals}
+          refreshGoal={refreshGoal}
+        />
+      )}
+
+      <span className="flex flex-row flex-wrap gap-2">
+        {step.goalId ? (
+          <Button3
+            title="See checks"
+            size="sm"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dash:open-job", {
+                  detail: { workspaceId: job.workspaceId, goalId: step.goalId },
+                }),
+              )
+            }
+          />
+        ) : null}
+        {inLead ? (
+          <Button3
+            title="Open conversation"
+            size="sm"
+            onClick={() =>
+              openRunConversation({
+                key: `lead:${job.leadId}`,
+                ...(step.conversationId || job.conversationId
+                  ? { recentId: step.conversationId || job.conversationId }
+                  : {}),
+              })
+            }
+          />
+        ) : (
+          <Button3
+            title={earlierRunsLabel(step.botName)}
+            size="sm"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("dash:open-bot", {
+                  detail: { botId: step.botId, tab: "activity" },
+                }),
+              )
+            }
+          />
+        )}
+      </span>
+    </div>
+  );
+};
+
+export default JobStepLog;

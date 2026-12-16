@@ -59,7 +59,7 @@ never shown (DASH-168).
   Failed), then its checked runs; a picked job opens beside the list: its state and "Job #12 · <dashboard> ·
   try 1", Open <ticket>, ⋯ (Copy log, Delete job), its steps, what it needs from you (a "You approve" check as **Approve plan** — the
   check's name, "You approve the plan" or "Plan approved" → "Approve plan", else "Approve" — and **Send back…**, which opens the note for
-  the bot; a question; a tool approval), Files, What the bots know, Message the team (through its lead), its Log (below it), and
+  the bot; a question; a tool approval), Files, What the bots know, Message the team (through its lead), and
   Stop job / Run again from here. The right sidebar holds only the lead's icon; a job picked in the lead's
   Inbox, Running or History opens on this screen at that step.
   - [x] AC1 (DASH-339): the team bar's and the Workflow's **Jobs** open the screen; **← <dashboard>** and
@@ -68,6 +68,14 @@ never shown (DASH-168).
         dashboard with no jobs shows "No jobs yet · Run the workflow, or Test it first." and "No job picked".
         With jobs, one is always picked (as the board): the jobs waiting on you are listed first, and the first
         job listed is picked on open.
+  - [x] AC5 (DASH-339, John's approved board 2026-12-16): each step is a row that opens to its bot's log, in
+        this order: when it started and why (and, when they apply, reused, ran for real, a self-test's skips, a
+        refusal), **What it was told** (see what it was told, What this bot was given), **Its activity** (Copy
+        log), **What <bot> said**, its **Checks** (each with pass or fail, who judged it, why, its output, earlier
+        tries and what happened then), **Its handoff** (every field, Show handoff JSON), **Files it changed**,
+        what it needs from you, and See checks / <bot>'s earlier runs. A step waiting on you, failed or working
+        opens on its own. There is no Log under the job: earlier tries, repo copies and what fired after its bots
+        show with the steps.
   - [x] AC3 (DASH-339): a failed job's row has **Retry** (run again from where it stopped).
   - [x] AC4 (DASH-339): **Message the team** sends the text to the job's lead, in its conversation, as
         "About job #N · <title>: <text>".

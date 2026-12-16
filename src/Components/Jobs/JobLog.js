@@ -207,7 +207,7 @@ const DiffBox = ({ diff }) => {
 };
 
 /** One line of the feed, with what opens under it. */
-const FeedLine = ({ line: l, newest, live, brief = false }) => {
+export const FeedLine = ({ line: l, newest, live, brief = false }) => {
   const { muted, strong, tone } = useLogTones();
   const status = useStatusTokens();
   const [open, setOpen] = useState(false);

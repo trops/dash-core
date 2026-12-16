@@ -340,3 +340,62 @@ describe("the approve card on the Jobs screen (DASH-339)", () => {
     expect(onSendBack).toHaveBeenCalledWith("Add a test for 0");
   });
 });
+
+describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
+  it("a working step opens on its own; a done one opens from its row; told, activity, checks, handoff and files", async () => {
+    const withHandoff = {
+      ...RUNNING,
+      steps: [
+        {
+          ...RUNNING.steps[0],
+          handoff: {
+            status: "ok",
+            summary: "Bug, size S",
+            files_changed: ["src/utils/format.js"],
+          },
+        },
+        RUNNING.steps[1],
+      ],
+    };
+    window.mainApi.bots.getJob = jest.fn(async () => withHandoff);
+    show(withHandoff);
+    // Coder is working: its log is open, and there's no bottom Log.
+    await waitFor(() =>
+      expect(screen.getAllByTestId("job-step-log")).toHaveLength(1),
+    );
+    expect(screen.queryByTestId("job-log-section")).toBeNull();
+    expect(
+      screen.getByText("Its checks, if it has any, run after it answers."),
+    ).toBeInTheDocument();
+    // Triage is done: its row opens it.
+    fireEvent.click(screen.getByRole("button", { name: "Triage's log" }));
+    await waitFor(() =>
+      expect(screen.getAllByTestId("job-step-log")).toHaveLength(2),
+    );
+    const triage = screen.getAllByTestId("job-step-log")[0];
+    expect(within(triage).getByText("What it was told")).toBeInTheDocument();
+    expect(within(triage).getByText("Its activity")).toBeInTheDocument();
+    expect(
+      within(triage).getByText("Its handoff (what it passed on)"),
+    ).toBeInTheDocument();
+    expect(within(triage).getByTestId("job-step-files")).toHaveTextContent(
+      "src/utils/format.js",
+    );
+    expect(
+      within(triage).getByRole("button", { name: "Show handoff JSON" }),
+    ).toBeInTheDocument();
+    expect(
+      within(triage).getByRole("button", { name: /earlier runs/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("stepFiles reads the handoff's files", () => {
+    // eslint-disable-next-line global-require
+    const { stepFiles } = require("./JobStepLog");
+    expect(stepFiles({ handoff: { files: ["a.js", "b.js"] } })).toBe(
+      "a.js · b.js",
+    );
+    expect(stepFiles({ handoff: { files_changed: "a.js" } })).toBe("a.js");
+    expect(stepFiles({ handoff: null })).toBe("");
+  });
+});
