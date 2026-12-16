@@ -170,6 +170,9 @@ export function fixOf(item, botId) {
     case "ai-login":
       return { label: "Sign in", to: { settings: "ai-assistant" } };
     case "provider":
+      // Not in this Dash yet: add it (the board's Connect, mark 83).
+      if (item.connect)
+        return { label: "Connect", to: { createProvider: item.connect } };
       return go({ page: "providers", providerName: item.provider || null });
     case "tracker":
       if (item.reason === "not-connected" && CONNECT_TYPE[item.source])
