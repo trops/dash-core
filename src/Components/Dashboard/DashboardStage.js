@@ -3882,9 +3882,11 @@ const DashboardStageInner = ({
                 issues: issueCounts.total,
                 jobs: jobCountsNow.running + jobCountsNow.needsYou,
               }}
-              renderPage={(key) => (
+              renderPage={(key, { viewLink, onPageView } = {}) => (
                 <AppPage
                   pageKey={key}
+                  viewLink={viewLink} // Spending / Activity log (DASH-343)
+                  onPageView={onPageView}
                   folderLink={folderLink}
                   providerLink={providerLink}
                   widgetLink={widgetLink}

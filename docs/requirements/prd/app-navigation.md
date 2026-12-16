@@ -218,7 +218,7 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
   - The **team bar** shows on every dashboard, including one whose team is only its lead: the bots' faces, "<dashboard> team · N bots" (the lead counted), the next run, and On / Paused. The team's name, faces and badges are labels, not buttons (C2). _(A lead-only team says "<dashboard> team · just its lead", "No workflow yet" and Off, as the New Dashboard story draws; a dashboard with no lead (auto-leads off) says "0 bots" until DASH-341.)_
   - Not on the dashboard: Run now, Pause, Stop, Test, Setup, + Add bot, the team ⋯. _(They're on the Workflow's header, `Workflow/useTeamRunControls.js`; the command bar's "Run/Test the <team> team" run there when the Workflow is on screen, else on their own.)_
   - The app nav's **Settings** always shows its gear, open or collapsed (`DashSidebar`).
-  - **Settings** (a modal) has "Settings", Search and a close **X** at the top right; the X, Escape or a click outside closes it (through the unsaved-changes ask). _(John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a dashboard Settings wasn't opened from.)_
+  - **Settings** (a modal) has "Settings" and a close **X** at the top right (Search moved to the top of the menu, DASH-343: AC20); the X, Escape or a click outside closes it (through the unsaved-changes ask). _(John, 2026-12-15: DASH-317's "← Back to <dashboard>" named a dashboard Settings wasn't opened from.)_
   - The app nav's footer (John, 2026-12-14, screen map, DASH-327): **Settings**, then under it the **account menu** (the account's avatar and name) and **Collapse sidebar** at the right. DASH-308 had put the account menu and the collapse button at the top beside "Dash"; they're back at the bottom. Collapsed, the footer shows the Settings gear and the expand button.
 
 - [ ] AC17 (screen map, 2026-12-11; DASH-333, marks 13–16, 2026-12-15): **Dashboard settings is one window for everything about this dashboard and its team.** Its pages, in order: **General**, **Widgets**, **Connections** (was Providers), **Wiring** (was Listeners), **Notifications**, **Permissions**, **Dependencies**, **Team** (was Bots, AC18). Search, page dots and the footer "N unsaved changes · Discard · Save" stay.
@@ -238,6 +238,11 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
   - **W1:** under Work folder, when another dashboard's team has the same folder: "<team> also works in <folder>. If both teams run a job at the same time, they can overwrite each other's changes." A warning, never a block.
   - Shared values as the board draws them: a table setting (Repos) is chips, each with a remove, then Add; a chip opens its row's fields (its key and columns), so the saved rows are the same as before. Choose… is a Button2. The Tracker stays the tracker picker (`TrackerSetting.js`: source, provider, project, status, assignee, label, query and a preview), which one text field can't hold.
   - Day, Week and Month spending comes from `bots-spending-for-period`, registered by dash-core itself (`botSkillMethods.setupSkillIpc`), so the host app needs no change.
+
+- [ ] AC20 (screen map, 2026-12-11; DASH-343 builds its labels, 2026-12-15): **App Settings holds only what isn't about one dashboard:** Providers & tools, AI models, Skills, Bots & teams, Widgets, Themes, Permissions & approvals, Notifications, and Account & app (with MCP). Nothing here changes one dashboard or its team: a row about one opens that dashboard's own place. The menu's groups (`Settings/settingsMenu.js`, labels as on the Library board, DASH-317): **Capabilities** (Providers & tools, AI models, Skills; was "What bots can use": widgets use providers too, just not LLM connectors — screen map mark 43), **What you build** (Bots & teams, then **Spending** and **Activity log** indented under it, then Widgets, Themes), **How Dash behaves**, **More**. More keeps Dashboards, Jobs, Issues and Profiles (Conflict C6, open with John).
+  - [x] AC-A2 (DASH-343): Settings' first menu group reads Capabilities.
+  - [x] (DASH-343) **Search settings** sits at the top of the menu (`Sidebar.Header`, the menu `w-60`), as the board draws it; it narrows the menu by name and words and Enter opens the first match, as before. The title bar is "Settings" and the X.
+  - [x] (DASH-343) **Spending** and **Activity log** open Bots & teams on that view (the page's own views, unchanged; `viewLink` { view, nonce } through `renderPage` → `AppPage` → `BotsPage`). When the page moves to a view itself (its foot links, ← Bots & teams) the menu marks that item. The page's foot links (Spending, Activity log, Team leads) stay.
 
 **NAV-017: Dashboards and folders in one place** _(implemented 2026-11-14 — mockup "Dashboards and folders (proposed)", option 3 + left nav, frames 3·1–3·6, approved 2026-11-14)_
 
@@ -462,6 +467,7 @@ NAV-011 slice A and NAV-012 shipped (2026-10-04; ownership needed no org fix). O
 | 1.21    | 2026-12-14 | John   | AC16: four actions, the team bar (DASH-329)                |
 | 1.22    | 2026-12-15 | John   | AC18: Dashboard settings › Team (DASH-334)                 |
 | 1.23    | 2026-12-15 | John   | AC17: General, Connections and Wiring (DASH-333)           |
+| 1.24    | 2026-12-16 | John   | AC20: App Settings' groups; Capabilities (DASH-343)        |
 
 ---
 

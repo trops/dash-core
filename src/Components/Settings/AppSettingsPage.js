@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Switch } from "@trops/dash-react";
+import { SubHeading, Switch } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { DetailSection } from "../AppPages/ManageLayout";
 import { SettingsSaveBar } from "./SettingsSaveBar";
@@ -56,9 +56,10 @@ export const AppSettingsPage = ({
     <section
       aria-label={title}
       data-testid={testId}
-      className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-7 pt-5 pb-2 ${strong}`}
+      className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-6 pt-5 pb-2 ${strong}`}
     >
-      <h1 className="text-xl font-semibold mb-4">{title}</h1>
+      {/* The screen map's page heading (DASH-343): dash-react's SubHeading. */}
+      <SubHeading as="h1" title={title} padding={false} className="mb-4" />
       {children}
     </section>
   );
@@ -132,7 +133,7 @@ const DraftParts = createContext(null);
  * another page asks first). AppSettingsPage `drafts` wraps its page in
  * it; a page on ManageLayout's columns wraps itself.
  */
-export const PageDrafts = ({ children }) => {
+export const PageDrafts = ({ children, alwaysFooter = false }) => {
   // { [id]: { dirty, invalid } } — the parts' state; their save / discard
   // are in refs (new functions every render).
   const [marks, setMarks] = useState({});
@@ -200,7 +201,7 @@ export const PageDrafts = ({ children }) => {
   return (
     <DraftParts.Provider value={ctx}>
       {children}
-      {showBar ? (
+      {showBar || alwaysFooter ? (
         <SettingsSaveBar
           note={
             error ? (
@@ -214,6 +215,7 @@ export const PageDrafts = ({ children }) => {
           canSave={!invalid}
           onSave={save}
           onDiscard={discard}
+          always={alwaysFooter}
         />
       ) : null}
     </DraftParts.Provider>
