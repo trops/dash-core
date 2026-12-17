@@ -204,7 +204,12 @@ export const JobScreenDetail = ({
   };
 
   return (
-    <Panel padding={false} spacing="p-0" className="dr-modal-surface h-full">
+    <Panel
+      padding={false}
+      spacing="p-0"
+      // min-h-0: a long job scrolls inside, the screen never grows.
+      className="dr-modal-surface h-full min-h-0 overflow-hidden"
+    >
       <div className="flex flex-col h-full min-h-0" data-testid="job-detail">
         <PanelHeader
           title={

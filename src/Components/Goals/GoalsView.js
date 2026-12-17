@@ -271,13 +271,13 @@ export const GoalsView = ({
         </section>
         <section
           aria-label="Job"
-          className="flex-1 min-w-0 min-h-0 flex flex-col"
+          className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
           style={{ borderLeft: HAIRLINE }}
         >
           {selectedJob ? (
             <div
               data-testid="job-detail-pane"
-              className="flex-1 min-h-0 flex flex-col"
+              className="flex-1 min-h-0 flex flex-col overflow-hidden"
             >
               <JobScreenDetail
                 key={selectedJob.id}
