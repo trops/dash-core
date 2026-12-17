@@ -10,6 +10,16 @@ import { BotPage } from "./BotPage";
 import { DashTeamPage } from "./DashTeamPage";
 
 const EMPTY = [];
+
+/** "Open this dashboard's team" for the app (DashboardStage answers it). */
+export function openTeamOf(ws) {
+  if (!ws || ws.id === undefined || ws.id === null) return;
+  window.dispatchEvent(
+    new CustomEvent("dash:open-bots-view", {
+      detail: { workspaceId: ws.id, botId: null },
+    }),
+  );
+}
 const BOT_WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))]";
 const BOT_WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
 
@@ -124,14 +134,13 @@ export const BotPageModal = ({
             initialTab={shown.tab || "activity"}
             focus={shown.focus || null}
             workspaces={workspaces}
-            onOpenInBotsView={
-              onOpenInBotsView
-                ? (ws, botId) => {
-                    close();
-                    onOpenInBotsView(ws, botId);
-                  }
-                : null
-            }
+            // Used in › Open (DASH-338): always offered. With no host
+            // handler, the app opens that dashboard's team.
+            onOpenInBotsView={(ws, botId) => {
+              close();
+              if (onOpenInBotsView) onOpenInBotsView(ws, botId);
+              else openTeamOf(ws);
+            }}
             onOpenSettings={
               onOpenSettings
                 ? (section) => {

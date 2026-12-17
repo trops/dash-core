@@ -133,7 +133,10 @@ export function useSendsDraft(bot, bots = []) {
   };
 }
 
-/** A lead's team tasks via MCP, staged: { takes, asks, wait }. */
+/**
+ * A team's tasks via MCP, staged: { takes, asks, wait } (Dashboard
+ * settings › Team, DASH-338; was the lead's When it runs).
+ */
 export function useTeamTasksDraft(workspaceId, enabled) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -195,6 +198,8 @@ export function useTeamTasksDraft(workspaceId, enabled) {
     value: draft || { takes: false, asks: false, wait: WAIT_DEFAULT },
     set: (k, v) => setDraft((d) => ({ ...(d || {}), [k]: v })),
     passphraseSet,
+    // Back to what's saved (the window's Discard).
+    discard: () => setDraft(saved),
     pending: changed.length
       ? Object.fromEntries(changed.map((k) => [k, draft[k]]))
       : {},
@@ -210,17 +215,16 @@ export function useTeamTasksDraft(workspaceId, enabled) {
 export function useStagedExtras(bot, bots, enabled) {
   const on = !!enabled && !!bot && !!bot.id;
   const sends = useSendsDraft(on ? bot : null, bots);
-  const isLead = on && bot.role === "lead" && bot.workspaceId != null;
-  const tasks = useTeamTasksDraft(on ? bot.workspaceId : null, isLead);
-  const count = sends.count + tasks.count;
+  // A lead's team tasks moved to Dashboard settings › Team (John,
+  // 2026-12-17, DASH-338): not staged in the bot window any more.
+  const count = sends.count;
   return {
     sends,
-    tasks: isLead ? tasks : null,
+    tasks: null,
     count,
     dirty: count > 0,
     save: async () => {
       await sends.save();
-      await tasks.save();
     },
   };
 }

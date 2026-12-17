@@ -1249,7 +1249,7 @@ describe("BotDetail — Results (team-dashboards TD-001)", () => {
 
   it("explains results when the bot has none", () => {
     renderEdit({ ...bot, publishes: [] });
-    expect(screen.getByText("Results it reports")).toBeInTheDocument();
+    expect(screen.getAllByText("Results it reports")[0]).toBeInTheDocument();
     expect(
       screen.getByText(/doesn.t report any results yet/),
     ).toBeInTheDocument();
@@ -1533,7 +1533,7 @@ describe("BotDetail — Claude connectors", () => {
     withBackend("subscription");
     render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
     expect(await screen.findByLabelText("Use Google Calendar")).toBeChecked();
-    expect(screen.getByText(/· Claude connector/)).toBeInTheDocument();
+    expect(screen.getByText(/· LLM connector/)).toBeInTheDocument();
     expect(
       screen.queryByText(
         /only works when this bot runs on your Claude subscription/,

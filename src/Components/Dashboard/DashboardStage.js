@@ -963,8 +963,7 @@ const DashboardStageInner = ({
           : null,
       });
     } else if (d.page === "bots" && d.teamId != null) {
-      // A team's setup (DASH-118): from a lead's conversation too.
-      setWorkspaceRequest(null);
+      setWorkspaceRequest(null); // a team's setup (DASH-118), from a lead's chat too
       handleOpenPage("bots", {
         botsLink: {
           workspaceId: d.teamId,
@@ -972,7 +971,8 @@ const DashboardStageInner = ({
           nonce: Date.now(),
         },
       });
-    } else if (d.page) handleOpenPage(d.page);
+    } else if (d.page === "dashboard-settings") openConfig(d.tab);
+    else if (d.page) handleOpenPage(d.page);
   };
   useEffect(() => {
     const onPage = (e) => openPageRef.current((e && e.detail) || {});
