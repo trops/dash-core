@@ -50,6 +50,7 @@ import {
   whoOf,
 } from "./checksView";
 
+import { isOnTeam } from "./teamUtils";
 // What a check gets: the bot's answer (electron/bots/botChecks.js workOutput).
 const FIELD_ROWS = [{ path: "input.answer", kind: "text" }];
 
@@ -130,7 +131,7 @@ export const BotChecksModal = ({
       m.id !== bot.id &&
       (m.workspaceId === undefined ||
         bot.workspaceId === undefined ||
-        String(m.workspaceId) === String(bot.workspaceId)),
+        isOnTeam(m, bot.workspaceId)),
   );
   const nameOf = (id) => (members.find((m) => m.id === id) || {}).name || null;
   const step = !adding && selected != null ? draft.steps[selected] : null;

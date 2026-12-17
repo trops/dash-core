@@ -16,6 +16,7 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { initialsOf } from "../../Bots/TeamStrip";
+import { isOnTeam } from "../../Bots/teamUtils";
 import { registryPageUrl } from "../../Create/createModel";
 
 /**
@@ -231,11 +232,7 @@ export const AddBotsWindow = ({
   const yours = useMemo(
     () =>
       list(mine)
-        .filter(
-          (b) =>
-            isMine(b) &&
-            !(teamId != null && String(b.workspaceId) === String(teamId)),
-        )
+        .filter((b) => isMine(b) && !(teamId != null && isOnTeam(b, teamId)))
         .map((b) => choiceOf(b, workspaces, teamId)),
     [mine, workspaces, teamId],
   );

@@ -6,6 +6,7 @@
  */
 import { deriveFormFields, formatFieldName } from "../../utils/mcpUtils";
 import { isSignInIssue, withoutProvidersPageTip } from "../Issues/issueText";
+import { botTeamIds, isOnTeam } from "../Bots/teamUtils";
 
 export function classOf(provider) {
   return (provider && provider.providerClass) || "credential";
@@ -278,11 +279,7 @@ export function providerUsedByRows(
       };
     }
     accountOf.add(String(d.workspaceId));
-    const following = bots.filter(
-      (b) =>
-        b.workspaceId != null &&
-        String(b.workspaceId) === String(d.workspaceId),
-    ).length;
+    const following = bots.filter((b) => isOnTeam(b, d.workspaceId)).length;
     const who = [
       plural(d.widgets, "widget"),
       following ? plural(following, "bot") : null,
@@ -300,25 +297,23 @@ export function providerUsedByRows(
   // The default account: a dashboard with no widget row whose bots use it.
   if (isDefault) {
     const seen = new Set(dashboards.map((d) => String(d.workspaceId)));
-    for (const b of bots) {
-      const id = b.workspaceId != null ? String(b.workspaceId) : null;
+    // Each team a bot is on (DASH-347).
+    for (const id of bots.flatMap((b) => botTeamIds(b))) {
       if (!id || seen.has(id) || !wsName(id)) continue;
       seen.add(id);
       accountOf.add(id);
-      const n = bots.filter(
-        (x) => x.workspaceId != null && String(x.workspaceId) === id,
-      ).length;
+      const n = bots.filter((x) => isOnTeam(x, id)).length;
       rows.push({
         key: `d-${id}`,
         kind: "Dashboard",
         name: wsName(id),
         meta: `Its ${service ? `${service} ` : ""}account · ${plural(n, "bot")}`,
-        workspaceId: b.workspaceId,
+        workspaceId: id,
       });
     }
   }
   for (const b of bots) {
-    if (b.workspaceId != null && accountOf.has(String(b.workspaceId))) continue;
+    if (botTeamIds(b).some((id) => accountOf.has(id))) continue;
     const on = b.workspaceId != null ? wsName(b.workspaceId) : null;
     rows.push({
       key: `b-${b.id}`,

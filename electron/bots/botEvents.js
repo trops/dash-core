@@ -171,6 +171,10 @@ function causeFromEvent(event) {
   }
   // The job it's part of (DASH-28): a hand-on joins it.
   if (event && event.jobId) cause.jobId = event.jobId;
+  // The team it came from (DASH-347): a bot on several teams runs for it.
+  if (event && event.workspaceId != null && event.workspaceId !== "") {
+    cause.workspaceId = String(event.workspaceId);
+  }
   return cause;
 }
 
@@ -207,8 +211,14 @@ function buildBotEventMessage(bot, event, payload, cause = rootCause()) {
     depth,
     originBotId: bot.id,
   };
-  if (bot.workspaceId != null && bot.workspaceId !== "") {
-    msg.workspaceId = String(bot.workspaceId);
+  // The team the run was for (DASH-347: a bot on several teams), else its
+  // first team.
+  const ws =
+    cause.workspaceId != null && cause.workspaceId !== ""
+      ? cause.workspaceId
+      : bot.workspaceId;
+  if (ws != null && ws !== "") {
+    msg.workspaceId = String(ws);
   }
   // The goal the run is working on, so the next bot's run carries it too.
   const goal = cause.goal;

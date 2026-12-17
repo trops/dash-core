@@ -4,6 +4,12 @@ import {
   groupBotsByTeam,
   triggerSummary,
   offTeamSubscriptions,
+  botTeamIds,
+  isOnTeam,
+  asTeamMember,
+  botsOnTeam,
+  teamsWith,
+  teamsWithout,
 } from "./teamUtils";
 
 const workspaces = [
@@ -82,5 +88,52 @@ describe("teamUtils", () => {
     ]);
     // Unassigned bots hear every dashboard — nothing is off-team.
     expect(offTeamSubscriptions(subs, null)).toEqual([]);
+  });
+});
+
+describe("a bot on several teams (DASH-347)", () => {
+  const shared = {
+    id: "a",
+    name: "Coder",
+    teams: ["7", "3"],
+    workspaceId: "7",
+  };
+  const old = { id: "b", name: "Old", workspaceId: 9 };
+
+  it("botTeamIds reads the list, or an older save's workspaceId", () => {
+    expect(botTeamIds(shared)).toEqual(["7", "3"]);
+    expect(botTeamIds(old)).toEqual(["9"]);
+    expect(botTeamIds({ workspaceId: null })).toEqual([]);
+  });
+
+  it("isOnTeam is true on each of its teams", () => {
+    expect(isOnTeam(shared, 3)).toBe(true);
+    expect(isOnTeam(shared, "7")).toBe(true);
+    expect(isOnTeam(shared, 9)).toBe(false);
+    expect(isOnTeam({ teams: [] }, null)).toBe(true);
+  });
+
+  it("botsOnTeam lists it on each team, as it is there", () => {
+    const team = botsOnTeam([shared, old], 3);
+    expect(team.map((b) => [b.id, b.workspaceId])).toEqual([["a", "3"]]);
+    expect(asTeamMember(shared, 9)).toBe(shared);
+  });
+
+  it("groupBotsByTeam shows it under every team it's on", () => {
+    const groups = groupBotsByTeam([shared, old], workspaces);
+    const named = (id) =>
+      (groups.find((g) => g.workspaceId === id) || { bots: [] }).bots.map(
+        (b) => b.id,
+      );
+    expect(named("7")).toEqual(["a"]);
+    expect(named("3")).toEqual(["a"]);
+    expect(named("9")).toEqual(["b"]);
+  });
+
+  it("teamsWith / teamsWithout are the saves that add and remove it", () => {
+    expect(teamsWith(shared, 9)).toEqual(["7", "3", "9"]);
+    expect(teamsWith(shared, 3)).toEqual(["7", "3"]);
+    expect(teamsWithout(shared, "7")).toEqual(["3"]);
+    expect(teamsWithout(old, 9)).toEqual([]);
   });
 });

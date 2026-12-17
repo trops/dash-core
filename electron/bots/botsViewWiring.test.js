@@ -225,7 +225,8 @@ describe("botController — budgets stop runs (US-019)", () => {
   it("an over-budget bot doesn't start (it would still spend on the model)", () => {
     assert.match(
       ctrl,
-      /return this\._budgets\.overReason\(botId, bot\.workspaceId\);/,
+      // The team it's starting for (DASH-347: a bot on several teams).
+      /const team = teamRuns\.runningTeam\(this, botId, bot\);[^\n]*\n\s*return this\._budgets\.overReason\(botId, team\);/,
     );
   });
   it("budgetStatus covers user bots; keeping one running refreshes lists", () => {

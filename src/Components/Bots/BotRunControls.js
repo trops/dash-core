@@ -6,6 +6,7 @@ import { useTeamSetup } from "./useTeamSetup";
 import { cantStartText } from "../../utils/teamSetupStatus";
 import { runResultText } from "./teamRun";
 
+import { isOnTeam } from "./teamUtils";
 /**
  * A bot's primary controls (DASH-182): Run now, Turn on / Pause, and Stop
  * while it runs. They show at every width of every view of a bot (the
@@ -40,7 +41,7 @@ export function useBotRun(bot, c, onChanged = null) {
     () =>
       teamWs === null || teamWs === undefined || teamWs === ""
         ? EMPTY
-        : bots.filter((b) => b && String(b.workspaceId) === String(teamWs)),
+        : bots.filter((b) => b && isOnTeam(b, teamWs)),
     [bots, teamWs],
   );
   const teamSetup = useTeamSetup(teamWs, teamBots);

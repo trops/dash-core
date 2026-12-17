@@ -7,12 +7,7 @@
  */
 "use strict";
 
-const sameId = (a, b) =>
-  a !== null &&
-  a !== undefined &&
-  b !== null &&
-  b !== undefined &&
-  String(a) === String(b);
+const { isOnTeam } = require("./teams");
 
 /**
  * Dashboards with a lead or at least one member bot.
@@ -21,7 +16,8 @@ const sameId = (a, b) =>
 function summarizeTeams({ workspaces, bots, lastRunAt }) {
   const out = [];
   for (const ws of workspaces || []) {
-    const team = (bots || []).filter((b) => sameId(b.workspaceId, ws.id));
+    // A bot on several teams (DASH-347) counts on each.
+    const team = (bots || []).filter((b) => isOnTeam(b, ws.id));
     if (!team.length) continue;
     const lead = team.find((b) => b.role === "lead") || null;
     const members = team.filter((b) => b.role !== "lead");
@@ -69,7 +65,7 @@ function summarizeLeads({ workspaces, bots, availability, isRunning }) {
   const out = [];
   for (const ws of workspaces || []) {
     const lead = (bots || []).find(
-      (b) => b.role === "lead" && sameId(b.workspaceId, ws.id),
+      (b) => b.role === "lead" && isOnTeam(b, ws.id),
     );
     if (!lead) continue;
     const name = ws.name || "Untitled";
