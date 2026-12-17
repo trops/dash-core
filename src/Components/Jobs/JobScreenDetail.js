@@ -208,7 +208,7 @@ export const JobScreenDetail = ({
       padding={false}
       spacing="p-0"
       // min-h-0: a long job scrolls inside, the screen never grows.
-      className="dr-modal-surface h-full min-h-0 overflow-hidden"
+      className="dr-modal-surface relative h-full min-h-0 overflow-hidden"
     >
       <div className="flex flex-col h-full min-h-0" data-testid="job-detail">
         <PanelHeader
@@ -260,7 +260,10 @@ export const JobScreenDetail = ({
             </>
           }
         />
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-5 py-4">
+        <div // relative: what sits absolutely inside (screen-reader text, a
+          // control's hidden input) stays in this scroll box, not the page.
+          className="relative flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-5 py-4"
+        >
           <div className="flex flex-col gap-1">
             <SubHeading2 padding={false} title={jobTitleText(job)} />
             <div

@@ -171,7 +171,10 @@ export const GoalsView = ({
   const none = !loading && !jobsLoading && !goals.length && !jobs.length;
 
   return (
-    <div data-testid="goals-view" className="flex-1 min-h-0 flex flex-col">
+    <div
+      data-testid="goals-view"
+      className="relative flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
       <div
         className="flex-shrink-0 flex flex-row items-center justify-between gap-3 px-6 py-3"
         style={{ minHeight: 64, borderBottom: HAIRLINE }}
