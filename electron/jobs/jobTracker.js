@@ -48,7 +48,12 @@
  */
 "use strict";
 
-const { cleanItem, cleanWorkspace, mergeItem } = require("./jobContext");
+const {
+  cleanItem,
+  cleanJobDryRun,
+  cleanWorkspace,
+  mergeItem,
+} = require("./jobContext");
 const { refusalsOf } = require("../bots/refusals");
 const { stepAnswer, finalAnswerOf } = require("./stepAnswer");
 const { summaryOf, setAnswer } = require("./stepRecord");
@@ -74,7 +79,9 @@ const PICKUP_MS = 60000;
 
 const ACTIVE = new Set(["queued", "running", "checking"]);
 const WAITING = new Set(["queued", "needs-you"]);
-const FINAL = new Set(["done", "failed", "stopped"]);
+// "sent-back" (DASH-337): its check sent the work back to another bot,
+// which goes on in the same job; the step ended, the job didn't fail.
+const FINAL = new Set(["done", "failed", "stopped", "sent-back"]);
 
 const clip = (s, n) => {
   const t = String(s == null ? "" : s)
@@ -440,6 +447,9 @@ function createJobTracker({
     item = null,
     // A team's self-test (DASH-109): outward actions off.
     test = false,
+    // A workflow's dry run (DASH-349): its skipped steps and run-only
+    // values ({ skip, values }); a test job too.
+    dryRun = null,
   } = {}) {
     const at = iso();
     const named = cleanItem(item);
@@ -463,7 +473,8 @@ function createJobTracker({
       endedAt: null,
       ...(queued ? { queued: true, queuedAt: at } : {}),
       ...(named ? { item: named } : {}),
-      ...(test ? { test: true, skippedInTest: [] } : {}),
+      ...(test || dryRun ? { test: true, skippedInTest: [] } : {}),
+      ...(dryRun ? { dryRun: cleanJobDryRun(dryRun) } : {}),
     };
     return commit(job);
   }
@@ -540,6 +551,12 @@ function createJobTracker({
   function isTest(jobId) {
     const job = jobOf(jobId);
     return !!(job && job.test);
+  }
+
+  /** A dry run's { skip, values } (DASH-349), or null. */
+  function dryRunOf(jobId) {
+    const job = jobOf(jobId);
+    return (job && job.dryRun) || null;
   }
 
   function addStep(job, step) {
@@ -765,7 +782,9 @@ function createJobTracker({
             ? "stopped"
             : state === "failed"
               ? "failed"
-              : "checking";
+              : state === "sent-back"
+                ? "sent-back"
+                : "checking";
     if (next === "failed" && summary) step.failed = clip(summary, MAX_SUMMARY);
     // A check's retry answered (not after the step ended): its answer is
     // the step's now.
@@ -1209,6 +1228,7 @@ function createJobTracker({
     noteRepoCopy,
     hasAction,
     isTest,
+    dryRunOf,
     setPicks,
     picksOf,
     setItem,

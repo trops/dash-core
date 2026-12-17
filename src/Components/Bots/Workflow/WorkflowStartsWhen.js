@@ -4,8 +4,10 @@ import {
   ButtonIcon3,
   Caption,
   InputText,
+  SectionLabel,
   SelectInput,
   StatusBadge,
+  SubHeading3,
 } from "@trops/dash-react";
 import { checksOn } from "../../../utils/dashboardBrief";
 import { ComponentManager } from "../../../ComponentManager";
@@ -174,9 +176,18 @@ export function StartsWhen({
 
   return (
     <>
-      <DetailHead kicker="Starts when" title="What starts a job" />
-      <Caption>Turn on any that should start a job.</Caption>
-      <TriggerRow first tight label="Queue jobs" on={queue} onFlip={onQueue} />
+      {/* The board's head: across the panel, its words under it. */}
+      <div className="flex flex-col">
+        <SectionLabel variant="sans" weight="regular" className="pt-1">
+          Starts when
+        </SectionLabel>
+        <SubHeading3 as="h2" padding={false} title="What starts a job" />
+        <Caption>
+          The only place a job&apos;s start is set. Turn on any that should
+          start one.
+        </Caption>
+      </div>
+      <TriggerRow first label="Queue jobs" on={queue} onFlip={onQueue} />
       <ServiceCard label="Triggers">
         {/* Run now, Test and the lead start jobs (DASH-321): off, the
             engine refuses them and only the schedule and triggers do. */}
@@ -195,8 +206,9 @@ export function StartsWhen({
           onFlip={flipSchedule}
           disabled={!entry}
         >
-          <div className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* The board's spacing: 12 between the rows, 8 between the days. */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {DAY_LETTERS.map((d, i) => (
                 <ButtonIcon3
                   key={i}
@@ -204,8 +216,6 @@ export function StartsWhen({
                   ariaLabel={DAY_NAMES[i]}
                   ariaPressed={!!days[i]}
                   shape="square"
-                  textSize="text-xs"
-                  className={days[i] ? "" : "dr-role-muted"}
                   onClick={() => flipDay(i)}
                 />
               ))}
@@ -221,11 +231,14 @@ export function StartsWhen({
                 padding="px-2.5"
                 inputClassName="font-mono text-xs"
               />
-              {["07:00", "09:00", "17:00"].map((x) => (
-                <Button2
+              {/* The board's times: square chips, the set one pressed. */}
+              {["07:00", "08:00", "09:00", "17:00"].map((x) => (
+                <ButtonIcon3
                   key={x}
-                  title={x}
-                  size="sm"
+                  text={x}
+                  ariaLabel={`At ${x}`}
+                  ariaPressed={time === x}
+                  shape="square"
                   onClick={() => setTimeTo(x)}
                 />
               ))}
@@ -291,11 +304,24 @@ export function StartsWhen({
  * (event handler) a widget takes, as `{ value: "<itemId>|<handler>",
  * label, itemId, handlerName, widget }`.
  */
-export function resultWidgets(workspace) {
+export function resultWidgets(workspace, bot = null) {
   const out = [];
   for (const w of diagramWidgets(workspace, (c) =>
     ComponentManager.config(c),
   )) {
+    // Dash's Bot results widget set to show this bot: its result shows
+    // there already (its own setting, no listener).
+    if (bot && w.resultsBotId && w.resultsBotId === String(bot.id)) {
+      out.push({
+        value: `${w.itemId}|results`,
+        label: w.label,
+        itemId: w.itemId,
+        handlerName: null,
+        widget: w,
+        shows: true,
+      });
+      continue;
+    }
     for (const h of w.handlers) {
       out.push({
         value: `${w.itemId}|${h}`,
@@ -313,13 +339,15 @@ export function resultWidgets(workspace) {
 export function resultChoiceOf(workspace, bot) {
   if (!bot) return null;
   return (
-    resultWidgets(workspace).find((o) =>
-      o.widget.listens.some(
-        (l) =>
-          l.botId === String(bot.id) &&
-          l.event === "completed" &&
-          l.handlerName === o.handlerName,
-      ),
+    resultWidgets(workspace, bot).find(
+      (o) =>
+        o.shows ||
+        o.widget.listens.some(
+          (l) =>
+            l.botId === String(bot.id) &&
+            l.event === "completed" &&
+            l.handlerName === o.handlerName,
+        ),
     ) || null
   );
 }
@@ -359,7 +387,10 @@ export function WhenItEnds({
   }, [workspace]);
   const [note, setNote] = useState(null);
   const doneChecks = checksOn(workspace && workspace.brief);
-  const choices = useMemo(() => resultWidgets(workspace), [workspace]);
+  const choices = useMemo(
+    () => resultWidgets(workspace, lastBot),
+    [workspace, lastBot],
+  );
   const current = useMemo(
     () => resultChoiceOf(workspace, lastBot),
     [workspace, lastBot],
@@ -367,7 +398,8 @@ export function WhenItEnds({
   // The same wire as Dashboard settings › Wiring (DashboardStage writes it).
   const showIn = (value) => {
     const o = choices.find((x) => x.value === value);
-    if (!o || !lastBot || !workspace) return;
+    // A Bot results widget showing this bot already shows its result.
+    if (!o || o.shows || !lastBot || !workspace) return;
     window.dispatchEvent(
       new CustomEvent("dash:wire-bot-to-widget", {
         detail: {
@@ -392,6 +424,45 @@ export function WhenItEnds({
         kicker="When it ends"
         title="After the last step, pass or fail"
       />
+      <Field label="Tell me how it went">
+        <SelectInput
+          size="sm"
+          ariaLabel="Tell me how it went"
+          value="rail"
+          options={[{ value: "rail", label: "In the lead's panel" }]}
+        />
+      </Field>
+      <Field label="Show the result in">
+        <SelectInput
+          size="sm"
+          ariaLabel="Show the result in"
+          value={current ? current.value : ""}
+          placeholder={
+            !lastBot
+              ? "Add a step first"
+              : choices.length
+                ? "Pick a widget"
+                : "No widget here takes a bot's result"
+          }
+          onChange={showIn}
+          disabled={!lastBot || !choices.length}
+          options={choices.map((o) => ({ value: o.value, label: o.label }))}
+        />
+        {/* Its result already shows in a widget: nothing to add (the
+            board, DASH-337). */}
+        {current && !note ? null : has || note ? (
+          <Caption>{note || "It's on this dashboard."}</Caption>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Caption>
+              The Bot activity widget isn&apos;t on this dashboard yet.
+            </Caption>
+            <Button2 title="Add it here" size="sm" onClick={add} />
+          </div>
+        )}
+      </Field>
+      {/* The board's order: how you're told, where it shows, then the
+          brief's done checks (DASH-337). */}
       {onOpenBrief ? (
         <Field label="Done when these pass">
           <Caption>
@@ -418,41 +489,6 @@ export function WhenItEnds({
           </div>
         </Field>
       ) : null}
-      <Field label="Tell me how it went">
-        <SelectInput
-          size="sm"
-          ariaLabel="Tell me how it went"
-          value="rail"
-          options={[{ value: "rail", label: "In the Activity rail" }]}
-        />
-      </Field>
-      <Field label="Show the result in">
-        <SelectInput
-          size="sm"
-          ariaLabel="Show the result in"
-          value={current ? current.value : ""}
-          placeholder={
-            !lastBot
-              ? "Add a step first"
-              : choices.length
-                ? "Pick a widget"
-                : "No widget here takes a bot's result"
-          }
-          onChange={showIn}
-          disabled={!lastBot || !choices.length}
-          options={choices.map((o) => ({ value: o.value, label: o.label }))}
-        />
-        {has || note ? (
-          <Caption>{note || "It's on this dashboard."}</Caption>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Caption>
-              The Bot activity widget isn&apos;t on this dashboard yet.
-            </Caption>
-            <Button2 title="Add it here" size="sm" onClick={add} />
-          </div>
-        )}
-      </Field>
     </>
   );
 }

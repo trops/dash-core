@@ -10,8 +10,9 @@
  * A refusal ends the run failed with its exact reason (refusals.js). A
  * self-test's outward commands are still skipped, and the bot carries on.
  *
- * `bot.strict`: true or false; left out, on for a bot whose team uses the
- * standard handoff (usesHandoffs).
+ * `bot.strict`: true or false; left out, on for a bot whose team has
+ * strictBots (teams that had turned the standard handoff on, before it
+ * became always on).
  *
  *   isStrict(bot, team)          whether the bot runs strict
  *   capabilitiesBlock(p)         the "What you can do" block added to a
@@ -31,12 +32,12 @@ const { handoffLine } = require("./handoffLine");
 const REFUSED_LINE =
   "Anything else is refused. If your task needs something not listed, carry on without it and say in your answer what you couldn't do. Don't try another way and don't ask.";
 
-/** Does this bot run strict? Its own setting, else its team's handoff. */
+/** Does this bot run strict? Its own setting, else its team's strictBots. */
 function isStrict(bot, team = null) {
   if (!bot || typeof bot !== "object") return false;
   if (bot.strict === true) return true;
   if (bot.strict === false) return false;
-  return !!(team && team.usesHandoffs === true);
+  return !!(team && team.strictBots === true);
 }
 
 const strings = (v) =>

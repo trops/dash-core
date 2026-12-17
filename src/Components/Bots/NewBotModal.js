@@ -167,8 +167,7 @@ export const NewBotModal = ({
   const extras = copy
     ? copyExtras(request.initial, copyTeam ? copyTeam.name : "")
     : [];
-  const [, title, what, when] =
-    ADD_BOT_STEPS.find(([k]) => k === step) || ADD_BOT_STEPS[0];
+  const [, title] = ADD_BOT_STEPS.find(([k]) => k === step) || ADD_BOT_STEPS[0];
   // Test is offered on every step, never required (bot-test-run TST-001
   // AC6, John 2026-12-15).
   const testing = form.testPhase === "testing";
@@ -176,8 +175,6 @@ export const NewBotModal = ({
     <span className={statusTokens.error.text} role="alert">
       {form.error}
     </span>
-  ) : form.needsJob ? (
-    "Give it a name and a job to create it. Everything else can wait."
   ) : testing ? (
     <span data-testid="bot-test-note">
       {form.testActivity ? `Testing… ${form.testActivity}` : "Testing…"}
@@ -194,9 +191,7 @@ export const NewBotModal = ({
     <span data-testid="bot-test-note">
       Tested: it ran. Ready to create; its answer is on Name and SOUL.md.
     </span>
-  ) : (
-    "Ready to create. The rest uses defaults; change any of it now or later."
-  );
+  ) : null;
 
   const body = (
     <div className="flex flex-col h-full w-full" data-testid="new-bot-modal">
@@ -242,7 +237,7 @@ export const NewBotModal = ({
         )}
         <Sidebar width="w-[260px]">
           <Sidebar.Content className="px-3">
-            <Sidebar.Group label="The bot">
+            <Sidebar.Group label="New bot">
               <div className="flex flex-col gap-0.5">
                 {ADD_BOT_STEPS.map(([key, label]) => (
                   <Sidebar.Item
@@ -279,7 +274,8 @@ export const NewBotModal = ({
                 />
               </div>
             ) : null}
-            <PageHead key={step} title={title} what={what} when={when} />
+            {/* The New bot board (DASH-337): each step's title only. */}
+            <PageHead key={step} title={title} />
             {/* One form across the steps: nothing typed is lost moving
                   between them. */}
             <BotDetail
@@ -319,7 +315,7 @@ export const NewBotModal = ({
                 gone (John, 2026-12-14): Ask AI is a way in Create. */}
           {ws ? (
             <Checkbox
-              label={`Show its results on ${ws.name || "its dashboard"}`}
+              label="Show results on the dashboard"
               checked={showOnDashboard}
               onChange={(on) => setShowOnDashboard(!!on)}
             />

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBotRun } from "../BotRunControls";
-import { useSetupSteps } from "../useTeamSetup";
-import { openJob } from "../TeamSetupChecklist";
+import { openJob } from "../../Jobs/jobText";
 import { entryBot, runTeam, testTeam } from "../teamRun";
 import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
 
 /**
  * useTeamRunControls — a team's run controls (DASH-329/336): Run now,
- * Pause / Resume, Stop and Test, and Setup's count. They were the team
+ * Pause / Resume, Stop and Test. They were the team
  * strip's; the Workflow screen's header has them now. The command bar's
  * "Run <team> team now" / "Test the <team> team" (`dash:team-command`) are
  * the same actions: a screen with these controls on it takes them, else
@@ -18,7 +17,10 @@ import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
  *   Pause    every bot of the team, its lead included (TEAM-008 AC1)
  *   Stop     asks first (`confirmStop`), then stops the dashboard's
  *            running jobs and its bots running outside one
- *   Test     the team's self-test (teamRun.testTeam); its job opens
+ *   Test     the team's self-test (teamRun.testTeam); its job opens. On
+ *            the Workflow (`onSetup`, DASH-337) the command bar's Test
+ *            opens its Setup panel instead: the Workflow runs no test
+ *            job (the owner's call, 2026-12-15)
  *
  * What the last action did is `note` (with `noteFix`: "finish" / "open",
  * the way to the team's setup). `rootRef` goes on the element that holds
@@ -27,6 +29,7 @@ import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
  * @param {object} workspace  the dashboard
  * @param {object} team       useTeamBots(workspace.id)
  * @param {number} [jobsRunning]  its jobs being worked on
+ * @param {() => void} [onSetup]  the screen's Setup panel (the Workflow)
  */
 
 const EMPTY = [];
@@ -39,7 +42,12 @@ function botsApi() {
     : null;
 }
 
-export function useTeamRunControls({ workspace, team, jobsRunning = 0 }) {
+export function useTeamRunControls({
+  workspace,
+  team,
+  jobsRunning = 0,
+  onSetup = null,
+}) {
   const members = (team && team.members) || EMPTY;
   const all = (team && team.bots) || EMPTY;
   const lead = (team && team.lead) || null;
@@ -71,7 +79,6 @@ export function useTeamRunControls({ workspace, team, jobsRunning = 0 }) {
   );
   const entry = useMemo(() => entryBot(members), [members]);
   const run = useBotRun(entry, c);
-  const setup = useSetupSteps(workspaceId, members, pausedIds);
   const [note, setNote] = useState(null);
   const [noteFix, setNoteFix] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -85,7 +92,6 @@ export function useTeamRunControls({ workspace, team, jobsRunning = 0 }) {
   const runningIds = new Set(running.map((r) => (r && r.id) || r));
   const runningBots = members.filter((b) => runningIds.has(b.id));
   const busy = jobsRunning > 0 || runningBots.length > 0;
-  const setupOk = setup.done >= setup.total;
   // Only its schedule starts it (DASH-321): Run now and Test show disabled.
   const onlyText = byHandOn(workspace) ? null : SCHEDULE_ONLY;
 
@@ -160,12 +166,16 @@ export function useTeamRunControls({ workspace, team, jobsRunning = 0 }) {
   const commands = useRef(null);
   commands.current = (action) => {
     if (!hasMembers) return false;
-    if (onlyText && (action === "run" || action === "test")) {
+    if (onlyText && (action === "run" || (action === "test" && !onSetup))) {
       say(onlyText);
       return true;
     }
     if (action === "run" && canRunNow) {
       runNow();
+      return true;
+    }
+    if (action === "test" && onSetup) {
+      onSetup();
       return true;
     }
     if (action === "test" && !testing) {
@@ -199,8 +209,6 @@ export function useTeamRunControls({ workspace, team, jobsRunning = 0 }) {
     onlyText,
     canRunNow,
     testing,
-    setup,
-    setupOk,
     note: note || onlyText,
     noteFix: note ? noteFix : false,
     clearNote: () => say(null),

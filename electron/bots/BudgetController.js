@@ -50,9 +50,17 @@ const WARN_AT = 0.8;
 const DAYS_KEPT = 40;
 const NEW_DAY_CHECK_MS = 5 * 60 * 1000;
 
+// A team's workflow (John 2026-12-16: the budget is the workflow's, so a
+// team with several workflows gets one each). Today every team has one,
+// "main"; `id` is "<workspaceId>" or "<workspaceId>/<workflow>".
+const MAIN_WORKFLOW = "main";
+const workflowId = (id) =>
+  String(id).includes("/") ? String(id) : `${id}/${MAIN_WORKFLOW}`;
+
 function scopeKey(scope, id) {
   if (scope === "global") return "global";
   if (scope === "workspace") return `workspace:${id}`;
+  if (scope === "workflow") return `workflow:${workflowId(id)}`;
   if (scope === "bot") return `bot:${id}`;
   throw new Error(`BudgetController: unknown scope "${scope}"`);
 }
@@ -69,6 +77,34 @@ const money = (n) => "$" + (Number(n) || 0).toFixed(2);
 
 // Most-restrictive wins.
 const RANK = { ok: 0, warn: 1, exceeded: 2 };
+
+const workflowOf = (workspaceId, workflow) =>
+  `${workspaceId}/${workflow || MAIN_WORKFLOW}`;
+
+/**
+ * A team's budget is its workflow's (John 2026-12-16): a saved
+ * "workspace:<id>" limit moves to "workflow:<id>/main", and the team's
+ * spend so far is its workflow's (each team has had one workflow), so a
+ * workflow bucket starts from it. Idempotent; saved with the next write.
+ */
+function migrateToWorkflows(d) {
+  for (const key of Object.keys(d.budgets)) {
+    const m = /^workspace:(.+)$/.exec(key);
+    if (!m) continue;
+    const to = scopeKey("workflow", m[1]);
+    if (!(to in d.budgets)) d.budgets[to] = d.budgets[key];
+    delete d.budgets[key];
+  }
+  for (const buckets of [...Object.values(d.spend), ...Object.values(d.days)]) {
+    if (!buckets || typeof buckets !== "object") continue;
+    for (const key of Object.keys(buckets)) {
+      const m = /^workspace:(.+)$/.exec(key);
+      if (!m) continue;
+      const to = scopeKey("workflow", m[1]);
+      if (!buckets[to]) buckets[to] = { ...buckets[key] };
+    }
+  }
+}
 
 class BudgetController {
   constructor({
@@ -120,6 +156,7 @@ class BudgetController {
     if (!d.spend) d.spend = {};
     if (!d.days) d.days = {};
     if (!d.overrides) d.overrides = {};
+    migrateToWorkflows(d);
     return d;
   }
 
@@ -128,14 +165,15 @@ class BudgetController {
   }
 
   /**
-   * Set a scope's limit. @param scope "bot"|"workspace"|"global"
+   * Set a scope's limit. @param scope "bot"|"workflow"|"global" ("workspace"
+   *   is read as its team's workflow: a team's budget moved there)
    * @param cap  { amount, period } | a number (dollars a month) | null (none)
    *
    * A bot's cap is saved as { amount, period }; a dashboard's or the overall
    * monthly limit stays a number, as it always was.
    */
   setBudget(scope, id, cap) {
-    const key = scopeKey(scope, id);
+    const key = scopeKey(scope === "workspace" ? "workflow" : scope, id);
     const c = readBudget(cap);
     const d = this._load();
     if (!c) delete d.budgets[key];
@@ -220,7 +258,14 @@ class BudgetController {
    * the current month.
    * @returns {{ cost: number, estimated: boolean, status: object }}
    */
-  recordUsage({ botId, workspaceId, providerId, model, usage } = {}) {
+  recordUsage({
+    botId,
+    workspaceId,
+    workflow = null,
+    providerId,
+    model,
+    usage,
+  } = {}) {
     // One rule with the run record (runCost): API runs in dollars (cache
     // included), Claude Code runs included in the plan ($0 against budgets),
     // unknown prices as tokens only.
@@ -246,7 +291,11 @@ class BudgetController {
     // No bot (a test of a bot never saved, bot-test-run): the dashboard,
     // global and provider totals only.
     const keys = [scopeKey("global")];
-    if (workspaceId) keys.unshift(scopeKey("workspace", workspaceId));
+    if (workspaceId)
+      keys.unshift(
+        scopeKey("workspace", workspaceId),
+        scopeKey("workflow", workflowOf(workspaceId, workflow)),
+      );
     if (botId) keys.unshift(scopeKey("bot", botId));
     // Spending by AI provider too (the Spending view; no limits on it).
     if (providerId) keys.push(`provider:${providerId}`);
@@ -306,11 +355,12 @@ class BudgetController {
    * { scope, spent, budget (dollars), period, periodKey, pct, state }.
    * @returns {{ scopes: object[], overall: "ok"|"warn"|"exceeded" }}
    */
-  status(botId, workspaceId) {
+  status(botId, workspaceId, workflow = null) {
     const d = this._load();
     const now = this._now();
     const applicable = botId ? [scopeKey("bot", botId)] : [];
-    if (workspaceId) applicable.push(scopeKey("workspace", workspaceId));
+    if (workspaceId)
+      applicable.push(scopeKey("workflow", workflowOf(workspaceId, workflow)));
     applicable.push(scopeKey("global"));
 
     const scopes = [];
@@ -366,8 +416,8 @@ class BudgetController {
     const blocking = this._blocking(d, this.status(botId, workspaceId), botId);
     if (!blocking.length) return "";
     const s = blocking.reduce((a, b) => (b.pct > a.pct ? b : a));
-    const whose = s.scope.startsWith("workspace:")
-      ? "the dashboard's"
+    const whose = s.scope.startsWith("workflow:")
+      ? "the workflow's"
       : s.scope === "global"
         ? "the overall"
         : "its";
@@ -495,3 +545,5 @@ class BudgetController {
 
 module.exports = BudgetController;
 module.exports.WARN_AT = WARN_AT;
+module.exports.MAIN_WORKFLOW = MAIN_WORKFLOW;
+module.exports.scopeKey = scopeKey;

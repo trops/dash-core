@@ -193,7 +193,7 @@ describe("TeamBudgetDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Set limit" }));
     await waitFor(() =>
-      expect(api.setBudget).toHaveBeenCalledWith("workspace", "7", 20),
+      expect(api.setBudget).toHaveBeenCalledWith("workflow", "7", 20),
     );
   });
 });

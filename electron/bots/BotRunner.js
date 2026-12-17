@@ -64,7 +64,7 @@ const { missingTool, needsMessage } = require("./runEnv");
 const { signInProblem } = require("./gitSignIn");
 const { withTeamValues, missingMessage, pickFrom } = require("./teamValues");
 const { skillOfCall } = require("../skills/skillUsage");
-const { withBotSettings } = require("../../src/utils/botSettings");
+const { settingsForRun } = require("./dryRun");
 const os = require("os");
 
 const QUIT = Symbol("quit");
@@ -351,8 +351,8 @@ class BotRunner {
         team = null;
       }
     }
-    // Its own settings on top of its team's.
-    team = withBotSettings(team, bot);
+    // Its own settings on top of its team's, then a dry run's (DASH-349).
+    team = settingsForRun(team, bot, opts && opts.runValues);
     const picks = {
       ...((opts && opts.teamPicks) || {}),
       ...pickFrom(

@@ -168,7 +168,7 @@ export const BotDetail = ({
     let live = true;
     Promise.resolve(get(strictTeam))
       .then((t) => {
-        if (live) setTeamStrict(!!(t && t.usesHandoffs === true));
+        if (live) setTeamStrict(!!(t && t.strictBots === true));
       })
       .catch(() => {});
     return () => {

@@ -121,7 +121,20 @@ describe("BotChecksModal", () => {
   it("no Hands on here: it moved to the bot's Settings tab", () => {
     open();
     expect(screen.queryByTestId("hands-on")).toBeNull();
-    expect(screen.queryByText("Sender")).toBeNull();
+    // (Sender is offered only as a check's "Send back to", DASH-337.)
+    expect(
+      screen.queryByText("Sender", { selector: ":not(option)" }),
+    ).toBeNull();
+  });
+
+  it("a check's Send back to: its own bot, or another on the team (DASH-337)", async () => {
+    const { onSave } = open();
+    const pick = screen.getByLabelText("Send back to");
+    expect(pick).toHaveValue("");
+    fireEvent.change(pick, { target: { value: "s" } });
+    fireEvent.click(screen.getByText("Save checks"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].checks.steps[0].backTo).toBe("s");
   });
 
   it("Save checks sends the edited checks", async () => {

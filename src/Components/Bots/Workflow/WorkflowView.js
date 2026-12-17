@@ -6,19 +6,28 @@ import React, {
   useState,
 } from "react";
 import {
-  Button,
+  AlertBanner,
   Button2,
   Button3,
   Caption,
   Panel2,
-  SelectInput,
   Toast,
   useDashTokens,
 } from "@trops/dash-react";
 import { BotPageModal, openTeamOf } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
-import { TeamSetupSheet } from "../TeamSetupSheet";
-import { openJob } from "../TeamSetupChecklist";
+import { useTeamSetup } from "../useTeamSetup";
+import { SetupPanel } from "./SetupPanel";
+import { useDryRun } from "./DryRunModal";
+import { useNewBotStep } from "./NewBotStep";
+import { useSetupCheck } from "./useSetupCheck";
+import {
+  bannerText,
+  checkedOf,
+  problemList,
+  setupFails,
+  setupGroups,
+} from "./setupPanelView";
 import {
   firstToKeep,
   insertBot,
@@ -28,7 +37,6 @@ import {
   lineSteps,
   lineWith,
   moveBot,
-  outsideBots,
   ownerAt,
   removeBot,
   restoreOf,
@@ -41,7 +49,7 @@ import {
   resultWidgetOf,
   useOtherFlows,
 } from "./WorkflowStartsWhen";
-import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
+import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
@@ -68,18 +76,25 @@ import {
  * the bots right away.
  *
  * - Header (DASH-336): ← the dashboard, the workflow's name and state,
- *   then Run now, Pause / Resume (the lead too), Stop, Test, Setup N/5 and
- *   Jobs (WorkflowHeader, useTeamRunControls). One workflow per dashboard:
- *   no switcher.
+ *   then Run now, Pause / Resume (the lead too; Resume waits for a passing
+ *   setup), Stop, Setup and Jobs (WorkflowHeader, useTeamRunControls). One
+ *   workflow per dashboard: no switcher.
+ * - Setup (DASH-337; the owner's call, 2026-12-15, replacing Test): what
+ *   each step's bot needs is checked on its own when the Workflow opens and
+ *   whenever the team, its bots or their connections change
+ *   (useSetupCheck). The header's "Setup · Ready" / "Setup · N to fix"
+ *   opens the Setup panel (SetupPanel.js) over the right; while something
+ *   fails, "This team can't take work yet" with Setup shows under the
+ *   header, naming the first problem.
  * - The line: the trigger row, each step with a + before it (A bot does
  *   work / Check the work / Stop for my OK), a + after the last ("Add the
- *   first step" when there's none), the end row, then "Try it for real"
- *   (the team's self-test on its test item; until DASH-337).
+ *   first step" when there's none), then the end row. Clicking the picked
+ *   block again picks nothing (How it runs).
  * - A bot row shows its Step panel (summary, Move up / down, Remove step)
  *   with Edit bot, its settings window over the workflow; a check or stop
  *   row opens the bot's checks editor on that step.
  * - Right: How it runs when nothing is picked (call 1 B: the standard
- *   handoff and Budget…), "What starts a job" (the trigger row), "When it
+ *   handoff, Budget… and Stop and ask me before), "What starts a job" (the trigger row), "When it
  *   ends" (the end row), the Step panel, or "Which bot" for a bot step
  *   being added.
  *
@@ -96,6 +111,8 @@ import {
  * @param {({ first }) => void} [onSaveWorkflow]  keeps the workflow's first
  *   bot on the dashboard (DASH-321): a line of one bot has no hand-ons
  * @param {() => void} [onOpenJobs]  this dashboard's Jobs
+ * @param {(page: string) => void} [onOpenDashboardSettings]  Dashboard
+ *   settings on a page (the Setup panel's fix for a shared value: Team)
  * @param {{ running, needYou }} [jobCounts]  the Jobs button's counts
  * @param {number} [jobsRunning]  its jobs being worked on (Stop)
  */
@@ -108,6 +125,9 @@ function botsApi() {
 const EMPTY = [];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// A step's key on the line (its bot, kind and place among its bot's).
+const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;
+
 export const WorkflowView = ({
   workspace,
   workspaces = EMPTY,
@@ -119,6 +139,7 @@ export const WorkflowView = ({
   onSaveBrief = null,
   onSaveWorkflow = null,
   onOpenJobs = null,
+  onOpenDashboardSettings = null,
   jobCounts = null,
   jobsRunning = 0,
 }) => {
@@ -126,7 +147,6 @@ export const WorkflowView = ({
   const workspaceId = workspace ? workspace.id : null;
   const bots = (team && team.bots) || EMPTY;
   const members = (team && team.members) || EMPTY;
-  const pausedIds = (team && team.pausedIds) || new Set();
 
   const kept = storedFirst(workspace);
   const line = useMemo(() => lineBots(bots, kept), [bots, kept]);
@@ -165,16 +185,38 @@ export const WorkflowView = ({
 
   // ---- selection, windows, notes ----------------------------------------
   // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step)
-  const [sel, setSel] = useState(null);
-  const [pending, setPending] = useState(null); // { at } a bot step being added
+  // The boards open the Workflow with its start picked (What starts a job).
+  const [sel, setSel] = useState("start");
+  const [pending, setPending] = useState(null); // { at, before } a bot step being added
+  // Where it is now: before the step it was put before, whatever was added
+  // above it since (else where it was put).
+  const pendingAt = !pending
+    ? null
+    : pending.before && steps.some((x) => stepKey(x) === pending.before)
+      ? steps.findIndex((x) => stepKey(x) === pending.before)
+      : Math.min(pending.at, steps.length);
   const [removed, setRemoved] = useState(null); // { text, undo: saves }
   const [note, setNote] = useState(null); // { text, details? }
   const [botWin, setBotWin] = useState(null); // { botId, tab, seq }
   const [checksWin, setChecksWin] = useState(null); // { botId, openAt?, addAt? }
   const [setupOpen, setSetupOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+  // Clicking the picked block again picks nothing: How it runs (mark 57).
+  const toggle = (v) => setSel((cur) => (cur === v ? null : v));
+
+  // ---- the team's setup (DASH-337: the header, banner, Resume, Setup) ---
+  const { check, checking, error: checkError } = useSetupCheck(workspaceId);
+  const setupStatus = useTeamSetup(workspaceId, members);
+  const groups = useMemo(
+    () => setupGroups({ check, line, status: setupStatus }),
+    [check, line, setupStatus],
+  );
+  const problems = problemList(groups);
+  const dryRun = useDryRun(workspace, wfName, steps, groups, loadSettings);
+  const checked = checkedOf(check);
+  const cantWork =
+    members.length > 0 && setupFails({ groups, check, status: setupStatus });
 
   const refresh = () => team && team.refresh && team.refresh();
   const saveAll = async (saves) => {
@@ -229,7 +271,8 @@ export const WorkflowView = ({
   const addAt = async (at, kind) => {
     setRemoved(null);
     if (kind === "bot") {
-      setPending({ at });
+      // Kept before the step it was put before (pendingAt).
+      setPending({ at, before: steps[at] ? stepKey(steps[at]) : null });
       setSel("new");
       return;
     }
@@ -246,21 +289,6 @@ export const WorkflowView = ({
     setPending(null);
     setSel(`bot:${bot.id}`);
     await saveLine(saves, lineWith(line, steps, at, bot));
-  };
-  const pickBot = async (botId) => {
-    const bot = bots.find((b) => b.id === botId);
-    if (!bot || !pending) return;
-    await placeBot(bot, pending.at);
-  };
-  // "make a new one": Add bot, and the bot it makes is this step. The
-  // latest screen places it (the team may have changed meanwhile).
-  const placeRef = useRef(null);
-  placeRef.current = placeBot;
-  const makeBot = () => {
-    if (!pending) return;
-    const at = pending.at;
-    const step = Math.min(at, steps.length) + 1;
-    actions.addBot({ onMade: (bot) => placeRef.current(bot, at), step });
   };
   const removeStep = async (botId) => {
     const n = stepNumber(botId);
@@ -321,7 +349,12 @@ export const WorkflowView = ({
   };
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
-  const controls = useTeamRunControls({ workspace, team, jobsRunning });
+  const controls = useTeamRunControls({
+    workspace,
+    team,
+    jobsRunning,
+    onSetup: () => setSetupOpen(true),
+  });
 
   // ---- the team's kept actions (useTeamActions.js) ----------------------
   const actions = useTeamActions({ workspace, refresh, setNote });
@@ -339,7 +372,7 @@ export const WorkflowView = ({
   const trigText = entry
     ? triggerLine({ entry, teamIds, names: flowName, byHand })
     : byHand
-      ? "Only when you ask. Click to add a schedule or trigger."
+      ? "Only when you ask. Click to add a schedule."
       : "Nothing starts it. Click to add a schedule or trigger.";
   const lastBot = line[line.length - 1] || null;
   const cleansUp = !!(
@@ -355,35 +388,23 @@ export const WorkflowView = ({
     () => resultWidgetOf(workspace, lastBot),
     [workspace, lastBot],
   );
-  const resultText = shownIn ? ` · show the result in the ${shownIn}` : "";
-
-  // ---- try it for real ------------------------------------------------------
-  const testItem = teamSettings.testItem || null;
-  const [runNote, setRunNote] = useState(null);
-  const runFirst = async () => {
-    const b = botsApi();
-    if (!b || !b.testTeam) return;
-    setBusy(true);
-    setRunNote(null);
-    try {
-      const r = await b.testTeam(workspaceId);
-      if (r && r.error) setRunNote(r.error);
-      else if (r && r.jobId) openJob(r.jobId);
-    } catch (e) {
-      setRunNote((e && e.message) || "Couldn't start it.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const resultText = shownIn
+    ? ` · show the result in the ${shownIn} widget`
+    : "";
 
   // ---- bits of the screen ------------------------------------------------
   const kindsAt = (at) =>
     ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
-  // Team bots off the line: offered for a new bot step (TEAM-018 AC9).
-  const outside = outsideBots(bots, line);
+  // The + over the new step adds before it (the board, DASH-337); what it
+  // adds lands above, and the new step stays before the step it was put
+  // before.
   const pendingRow = (n) => (
     <>
-      <Gap plus={false} />
+      <Gap
+        label={`Add a step before step ${n}`}
+        kinds={kindsAt(pendingAt)}
+        onAdd={(k) => addAt(pendingAt, k)}
+      />
       <StepRow
         step={{ k: "bot", name: "New step" }}
         n={n}
@@ -402,7 +423,10 @@ export const WorkflowView = ({
       jobCounts={jobCounts}
       onBack={onBack}
       onSetup={() => setSetupOpen(true)}
+      setup={{ checking, checked, count: problems.length }}
+      setupFails={cantWork}
       onOpenJobs={onOpenJobs}
+      onDryRun={dryRun.open}
     />
   );
 
@@ -436,42 +460,22 @@ export const WorkflowView = ({
     />
   );
 
-  const pendingN = pending ? Math.min(pending.at, steps.length) + 1 : 0;
-  const whichBot = (
-    <>
-      <DetailHead kicker={`Step ${pendingN}`} title="New step" />
-      <Field label="Which bot">
-        <SelectInput
-          size="sm"
-          ariaLabel="Which bot"
-          value=""
-          placeholder="Pick a bot"
-          onChange={pickBot}
-          options={outside.map((b) => ({ value: b.id, label: b.name }))}
-        />
-        <div className="flex flex-wrap items-center gap-1">
-          <Caption>Any of your bots, or</Caption>
-          <Button3 title="make a new one" size="sm" onClick={makeBot} />
-          <Caption>for this step.</Caption>
-        </div>
-      </Field>
-      <div
-        className="flex items-center gap-1.5 pt-2.5"
-        style={{ borderTop: "1px solid var(--hairline)" }}
-      >
-        <div className="flex-1" />
-        <Button3
-          title="Remove step"
-          size="sm"
-          danger="text"
-          onClick={() => {
-            setPending(null);
-            setSel(null);
-          }}
-        />
-      </div>
-    </>
-  );
+  // + › A bot does work (marks 31, 66): NewBotStep.js.
+  const newStep = useNewBotStep({
+    workspace,
+    workspaces,
+    bots,
+    line,
+    steps,
+    pending: pending && { ...pending, at: pendingAt },
+    setPending,
+    onRemove: () => {
+      setPending(null);
+      setSel(null);
+    },
+    placeBot,
+    addBot: actions.addBot,
+  });
 
   // ---- How it runs (call 1 B) and a bot step's panel (WorkflowParts) ----
   const howItRuns = (
@@ -585,13 +589,37 @@ export const WorkflowView = ({
 
   return (
     <div
-      className={`flex flex-col flex-1 min-h-0 ${t.text}`}
+      className={`relative flex flex-col flex-1 min-h-0 ${t.text}`}
       data-testid="workflow-view"
     >
       {header}
-      <div className="flex flex-1 min-h-0 overflow-y-auto">
+      {cantWork ? (
+        // The board's banner (mark 61): the first problem, and Setup.
+        <div className="shrink-0 px-6 pt-3" data-testid="team-setup-banner">
+          <AlertBanner
+            variant="warning"
+            quiet
+            animate={false}
+            title="This team can't take work yet"
+          >
+            <span className="flex items-center gap-2">
+              <span className="flex-1 text-xs">
+                {problems.length
+                  ? bannerText(problems)
+                  : "A bot needs a setting filled in."}
+              </span>
+              <Button3 size="sm" onClick={() => setSetupOpen(true)}>
+                Setup
+              </Button3>
+            </span>
+          </AlertBanner>
+        </div>
+      ) : null}
+      {/* As the board: the line and the details each scroll on their own,
+          and the line's blocks fit its height before it scrolls. */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
         <section
-          className="flex-1 min-w-0 flex flex-col px-6 py-4"
+          className="flex-1 min-w-0 min-h-0 flex flex-col px-6 py-4 overflow-y-auto"
           aria-label="Steps"
         >
           {note ? (
@@ -616,7 +644,7 @@ export const WorkflowView = ({
             title={trigText}
             testId="workflow-start"
             selected={sel === "start"}
-            onPick={() => setSel("start")}
+            onPick={() => toggle("start")}
           />
           {removed ? (
             <Toast className="mt-2.5 shrink-0">
@@ -627,8 +655,8 @@ export const WorkflowView = ({
             </Toast>
           ) : null}
           {steps.map((s, i) => (
-            <React.Fragment key={`${s.botId}-${s.k}-${s.index ?? "b"}`}>
-              {pending && pending.at === i ? pendingRow(i + 1) : null}
+            <React.Fragment key={stepKey(s)}>
+              {pendingAt === i ? pendingRow(i + 1) : null}
               <Gap
                 label={`Add a step before step ${i + 1}`}
                 kinds={kindsAt(i)}
@@ -636,17 +664,17 @@ export const WorkflowView = ({
               />
               <StepRow
                 step={s}
-                n={i + 1 + (pending && pending.at <= i ? 1 : 0)}
+                n={i + 1 + (pendingAt !== null && pendingAt <= i ? 1 : 0)}
                 selected={s.k === "bot" && sel === `bot:${s.botId}`}
                 onPick={() =>
                   s.k === "bot"
-                    ? setSel(`bot:${s.botId}`)
+                    ? toggle(`bot:${s.botId}`)
                     : setChecksWin({ botId: s.botId, openAt: s.index })
                 }
               />
             </React.Fragment>
           ))}
-          {pending && pending.at >= steps.length
+          {pendingAt !== null && pendingAt >= steps.length
             ? pendingRow(steps.length + 1)
             : null}
           <Gap
@@ -661,74 +689,21 @@ export const WorkflowView = ({
             title={endText + resultText}
             testId="workflow-end"
             selected={sel === "end"}
-            onPick={() => setSel("end")}
+            onPick={() => toggle("end")}
           />
-          {steps.length ? (
-            // A success-tinted box (the board's `.runbox`): this runs for real.
-            <div
-              className="mt-4 shrink-0 flex flex-col gap-2"
-              style={{
-                border:
-                  "1px solid color-mix(in srgb, var(--green) 45%, transparent)",
-                background: "var(--green-soft)",
-                borderRadius: 12,
-                padding: "12px 14px",
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <strong className="font-bold" style={{ fontSize: 12.5 }}>
-                  Try it for real
-                </strong>
-                <Caption className="whitespace-nowrap">then turn it on</Caption>
-              </div>
-              <div className="flex items-center gap-2">
-                <SelectInput
-                  size="sm"
-                  ariaLabel="Item to run"
-                  className="flex-1"
-                  value={testItem ? "item" : ""}
-                  placeholder={
-                    testItem
-                      ? `${testItem.id}${testItem.title ? ` · ${testItem.title}` : ""}`
-                      : "Pick a test item in Setup"
-                  }
-                  options={
-                    testItem
-                      ? [
-                          {
-                            value: "item",
-                            label: `${testItem.id}${testItem.title ? ` · ${testItem.title}` : ""}`,
-                          },
-                        ]
-                      : []
-                  }
-                />
-                <Button
-                  title="Run a first job"
-                  onClick={runFirst}
-                  disabled={!byHand || busy || !testItem}
-                />
-              </div>
-              <Caption>
-                {runNote ||
-                  (byHand ? null : `${SCHEDULE_ONLY}.`) ||
-                  'A real job. It stops at every "Stop for my OK" step, so nothing leaves Dash until you say so.'}
-              </Caption>
-            </div>
-          ) : null}
         </section>
         <aside
-          className="flex-1 min-w-0"
+          className="flex-1 min-w-0 min-h-0 overflow-y-auto"
           style={{ borderLeft: "1px solid var(--hairline)" }}
           aria-label="Details"
         >
-          <div style={{ position: "sticky", top: 0, padding: "18px 22px" }}>
-            <Panel2 height="" scrollable={false} defaultPadding="px-4 py-3.5">
+          <div style={{ position: "sticky", top: 0, padding: "16px 24px" }}>
+            <Panel2 height="" scrollable={false} defaultPadding="p-4">
               <div className="flex flex-col gap-3">
                 {sel === "end"
                   ? whenItEnds
                   : sel === "new" && pending
-                    ? whichBot
+                    ? newStep.panel
                     : sel === "start"
                       ? startsWhen
                       : botStep || howItRuns}
@@ -737,6 +712,21 @@ export const WorkflowView = ({
           </div>
         </aside>
       </div>
+      {/* Over the whole screen's right, header and banner too (the board). */}
+      {setupOpen ? (
+        <SetupPanel
+          workspace={workspace}
+          bots={members}
+          groups={groups}
+          checking={checking}
+          checked={checked}
+          error={checkError}
+          onClose={() => setSetupOpen(false)}
+          onOpenBot={(id, page) => openBot(id, page)}
+          onOpenSettings={onOpenSettings}
+          onOpenDashboardSettings={onOpenDashboardSettings}
+        />
+      ) : null}
 
       <BotPageModal
         request={botRequest}
@@ -772,15 +762,8 @@ export const WorkflowView = ({
           onClose={() => setChecksWin(null)}
         />
       ) : null}
-      <TeamSetupSheet
-        open={setupOpen}
-        workspace={workspace}
-        bots={members}
-        botCount={bots.length}
-        pausedIds={pausedIds}
-        onClose={() => setSetupOpen(false)}
-        onOpenWorkflow={() => {}}
-      />
+      {dryRun.modal}
+      {newStep.finder}
       {briefOpen ? (
         <DashboardBrief
           workspace={workspace}

@@ -77,6 +77,10 @@ function cleanCheckStep(s, i) {
     if (ON_FAIL.includes(s.onFail)) step.onFail = s.onFail;
     if (s.maxTries !== undefined && s.maxTries !== null && s.maxTries !== "")
       step.maxTries = clampRounds(s.maxTries);
+    // Send back (DASH-337, the board's "If it fails → Send back → To"):
+    // the bot this step sends failed work back to; none: its own bot.
+    const backTo = str(s.backTo, 200);
+    if (backTo) step.backTo = backTo;
   }
   if (s.kind === "check") {
     const check = s.check && typeof s.check === "object" ? s.check : null;
@@ -237,6 +241,15 @@ function stepFail(c) {
 }
 
 /**
+ * Whether a check sends failed work back to another bot (DASH-337): its
+ * `backTo` names a bot that isn't this one. Its job then ends at the
+ * failure, and that bot runs again with it (checkJobs, sendBack.js).
+ */
+function sendsBack(c, bot) {
+  return !!(c && c.backTo && bot && String(c.backTo) !== String(bot.id));
+}
+
+/**
  * The flow a bot's job follows: its work, then each check in order. A
  * check that fails sends the work back to the bot ("retry"), or to you;
  * a you step sends it back to the bot. Null when the bot has no checks.
@@ -292,6 +305,8 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
       },
     });
   }
+  // checkId → the bot a failure goes back to (DASH-337).
+  const sendBack = {};
   for (const c of checks.steps) {
     // Its `when` reads no once the team's settings are filled in (DASH-85):
     // this job leaves it out.
@@ -318,7 +333,10 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         check: c.check,
         ...(c.once ? { once: true } : {}),
         ...stepFail(c),
+        // Sent back to another bot: this job ends at the failure.
+        ...(sendsBack(c, bot) ? { onFail: "stop" } : {}),
       });
+      if (sendsBack(c, bot)) sendBack[c.id] = String(c.backTo);
     } else if (c.kind === "reviewer") {
       // A bot never reviews its own work.
       if (c.botId === bot.id) continue;
@@ -330,7 +348,9 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
         botId: c.botId,
         judgment: true,
         ...stepFail(c),
+        ...(sendsBack(c, bot) ? { onFail: "stop" } : {}),
       });
+      if (sendsBack(c, bot)) sendBack[c.id] = String(c.backTo);
     } else {
       steps.push({
         id: c.id,
@@ -372,6 +392,7 @@ function checksFlow(bot, { handoff = false, tables = [] } = {}) {
     botId: bot.id,
     onFail: checks.onFail,
     handsOn: checks.handsOn,
+    ...(Object.keys(sendBack).length ? { sendBack } : {}),
   };
 }
 

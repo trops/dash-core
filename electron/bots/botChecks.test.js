@@ -460,3 +460,52 @@ describe("a self-test's checks know it (DASH-140)", () => {
     });
   });
 });
+
+// "If it fails → Send back → To: <bot>" (DASH-337): a check names the bot
+// its failures go back to; its job then ends at the failure.
+describe("a check's send back (DASH-337)", () => {
+  const RULE = {
+    kind: "check",
+    name: "Review approved",
+    check: {
+      kind: "rules",
+      rules: [{ type: "required", field: "input.answer", on: true }],
+    },
+  };
+  it("keeps backTo on a check, not on a stop", () => {
+    const c = cleanBotChecks({
+      steps: [
+        { ...RULE, backTo: "bot_coder" },
+        { kind: "you", name: "You approve", backTo: "bot_coder" },
+      ],
+    });
+    assert.equal(c.steps[0].backTo, "bot_coder");
+    assert.equal(c.steps[1].backTo, undefined);
+  });
+  it("a check sending back to another bot stops its job there; to itself it retries", () => {
+    const other = checksFlow({
+      id: "bot_rev",
+      name: "Reviewer",
+      workspaceId: "ws",
+      checks: { steps: [{ ...RULE, id: "step_c1", backTo: "bot_coder" }] },
+    });
+    assert.deepEqual(other.sendBack, { step_c1: "bot_coder" });
+    const step = other.steps.find((s) => s.id === "step_c1");
+    assert.equal(step.onFail, "stop");
+    assert.equal(
+      other.edges.some((e) => e.from === "step_c1" && e.kind === "fail"),
+      false,
+    );
+    const self = checksFlow({
+      id: "bot_rev",
+      name: "Reviewer",
+      workspaceId: "ws",
+      checks: { steps: [{ ...RULE, id: "step_c1", backTo: "bot_rev" }] },
+    });
+    assert.equal(self.sendBack, undefined);
+    assert.equal(
+      self.edges.some((e) => e.from === "step_c1" && e.kind === "fail"),
+      true,
+    );
+  });
+});
