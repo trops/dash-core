@@ -38,6 +38,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { resolveDashboard } = require("../bots/teamDirectory");
+const { isOnTeam, teamIdsOf, onFirstOf } = require("../bots/teams");
+const { namedTeamsOf } = require("../bots/teams");
 const { botEventType, botRef } = require("../bots/botEvents");
 const {
   actionOf,
@@ -729,6 +731,7 @@ function botView(bot, { workspaces, grant, paused }) {
       id: bot.workspaceId != null ? String(bot.workspaceId) : null,
       name: (ws && ws.name) || null,
     },
+    teams: namedTeamsOf(bot, workspaces), // every team it's on (DASH-347)
     role: isLead(bot) ? "lead" : "member",
     paused: !!paused,
     model: bot.model || null,
@@ -2084,10 +2087,9 @@ function makeBotToolHandlers({
   const visibleBots = (teams) =>
     bots
       .list()
-      .filter(
-        (b) =>
-          b && !isDashTeam(b) && teams.some((w) => sameId(w.id, b.workspaceId)),
-      );
+      .filter((b) => b && !isDashTeam(b))
+      .map((b) => onFirstOf(b, teams)) // once, on the first (DASH-347)
+      .filter(Boolean);
 
   /** A team by name or id: { team } on an allowed one, else { reply }. */
   const findTeam = (workspaces, query) => {
@@ -2194,7 +2196,7 @@ function makeBotToolHandlers({
     }
     if (kind === "update") {
       const still = bots.list().find((b) => b && b.id === request.botId);
-      if (!still || isDashTeam(still) || !takes(still.workspaceId)) {
+      if (!still || isDashTeam(still) || !teamIdsOf(still).some(takes)) {
         return json({
           status: "failed",
           message:
@@ -2233,7 +2235,7 @@ function makeBotToolHandlers({
       const src = sub && sub.source;
       if (!src || src.kind !== "bot") return false;
       const from = bots.list().find((b) => b && b.id === src.instanceId);
-      return !from || !sameId(from.workspaceId, teamNow);
+      return !from || !isOnTeam(from, teamNow);
     });
     if (across.length) {
       return json({

@@ -25,6 +25,7 @@ import {
   taskTimesText,
 } from "./mcpTaskText";
 
+import { isOnTeam } from "./teamUtils";
 /**
  * Tasks via MCP on a team lead's page (bot-teams TEAM-016, round 2).
  *
@@ -430,9 +431,7 @@ export const LeadActivity = ({
   // The newest started task shows what a bot on this team waits for.
   const approval = useMemo(() => {
     const team = new Set(
-      bots
-        .filter((b) => b && String(b.workspaceId) === String(workspaceId))
-        .map((b) => b.id),
+      bots.filter((b) => b && isOnTeam(b, workspaceId)).map((b) => b.id),
     );
     const name = (id) => (bots.find((b) => b.id === id) || {}).name || "";
     return approvalForTasks(tasks, approvals, team, (a) => {

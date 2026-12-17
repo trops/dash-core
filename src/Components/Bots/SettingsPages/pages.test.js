@@ -253,6 +253,13 @@ describe("the pages' helpers", () => {
     expect(usedIn({ id: "y", workspaceId: 9 }, [], ws)[0].team).toBe(
       "Its dashboard",
     );
+    // On two teams (DASH-347, bot.teams): a row for each, in join order.
+    const two = [ws[0], { id: 8, name: "Probe" }];
+    expect(
+      usedIn({ id: "m", workspaceId: 7, teams: ["7", "8"] }, [], two).map(
+        (r) => r.team,
+      ),
+    ).toEqual(["Kitchen", "Probe"]);
     expect(inAnyWorkflow(usedIn(b, [a, b], ws))).toBe(true);
     expect(inAnyWorkflow(usedIn(off, [a, b, off], ws))).toBe(false);
     // Checks and stops count, as the Workflow numbers its rows: A, its

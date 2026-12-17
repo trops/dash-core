@@ -14,13 +14,22 @@ const { isDashTeam } = require("./dashTeam");
  */
 function userRunOptions(
   bot,
-  { prompt, continueConversation = false, planId = null } = {},
+  {
+    prompt,
+    continueConversation = false,
+    planId = null,
+    workspaceId = null,
+  } = {},
 ) {
   return {
     prompt,
     trigger: continueConversation ? "reply" : "manual",
     continueSession: !!continueConversation,
     ...(planId ? { planId: String(planId) } : {}),
+    // The team it runs for (DASH-347: a bot on several teams).
+    ...(workspaceId != null && workspaceId !== ""
+      ? { workspaceId: String(workspaceId) }
+      : {}),
     // A Dash team role the user talks to answers only: building and placing
     // widgets happen in a plan build the user approved (_planAskRole),
     // never from a chat.

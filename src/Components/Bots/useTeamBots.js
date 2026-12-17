@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sameWorkspace } from "./teamUtils";
+import { botsOnTeam } from "./teamUtils";
 import { botStatus } from "./botConversation";
 import { botsBadge } from "./botsBadge";
 import {
@@ -86,9 +86,9 @@ export function useTeamBots(workspaceId) {
         bots_.getPauseState ? bots_.getPauseState() : NOT_PAUSED,
         bots_.listApprovals ? bots_.listApprovals() : EMPTY,
       ]);
-      const team = (list || []).filter((b) =>
-        sameWorkspace(b.workspaceId, workspaceId),
-      );
+      // Members (DASH-347: a bot can be on several teams), each as it is
+      // on this one.
+      const team = botsOnTeam(list || [], workspaceId);
       setBots(team);
       setRunning((run || []).map((r) => (r && r.id) || r));
       setPaused(pause || NOT_PAUSED);

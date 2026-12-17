@@ -249,8 +249,7 @@ function inWorkflow(lead, bots = []) {
     (b) =>
       b &&
       b.id !== lead.id &&
-      b.workspaceId != null &&
-      String(b.workspaceId) === String(lead.workspaceId) &&
+      isOnTeam(b, lead.workspaceId) &&
       (b.subscriptions || []).some(
         (s) => s && String(s.eventType || "").includes(mark),
       ),

@@ -18,6 +18,7 @@ import { lineBots, lineSteps } from "../Bots/Workflow/workflowModel";
 import { teamCantStart } from "../Bots/teamRun";
 import { botNamed, flowFrom, startBots } from "../../utils/leadJob";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /**
  * LeadJobCard — the job a dashboard lead offers in its conversation
  * (DASH-316, the approved LeadJob board), from its answer's <job> marker
@@ -376,7 +377,7 @@ export function useWorkflow(workspaceId, fallbackName) {
       .then(([all, s]) => {
         if (!alive) return;
         const bots = (Array.isArray(all) ? all : []).filter(
-          (x) => x && String(x.workspaceId) === String(workspaceId),
+          (x) => x && isOnTeam(x, workspaceId),
         );
         setState({ bots, name: (s && s.workflowName) || null });
       })

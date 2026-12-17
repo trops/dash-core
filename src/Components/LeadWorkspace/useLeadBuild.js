@@ -21,6 +21,7 @@ import {
 import { normalizeType } from "../Create/planChecklist";
 import { listenersFor } from "./WidgetWizard/widgetSpec";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /**
  * The Lead conversation's threads and its build (split from LeadWorkspace,
  * DASH-291): opening, deleting and starting conversations, asking, building
@@ -603,7 +604,7 @@ export function useLeadBuild(ctx) {
               b &&
               b.role !== "lead" &&
               b.workspaceId != null &&
-              String(b.workspaceId) === String(d.id),
+              isOnTeam(b, d.id),
           ).length,
         })),
     [dashboards, all.bots],

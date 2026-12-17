@@ -8,7 +8,7 @@
 "use strict";
 
 const { isLead } = require("../bots/teamLeads");
-const { isOnTeam } = require("../bots/teams");
+const { isOnTeam, teamOf } = require("../bots/teams");
 const { normalizeMcpResult } = require("../bots/mcpResult");
 const { ensureBotServers } = require("../bots/toolSources");
 const { READ_NAME } = require("../checks/kinds/toolCall");
@@ -168,8 +168,7 @@ function flowBotHooks(ctl) {
       if (!bot || !ctl._gitTokenFor) return null;
       return ctl._gitTokenFor(bot);
     },
-    listBots: (workspaceId) =>
-      ctl._store.list().filter((b) => isOnTeam(b, workspaceId)),
+    listBots: (workspaceId) => teamOf(ctl._store.list(), workspaceId),
 
     /** A check's tool call: the provider started if needed, never a write. */
     // A provider it can't reach answers plainly, marked unreachable: a

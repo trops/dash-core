@@ -12,6 +12,7 @@ import {
   TRACKER_TYPE,
   trackerEmpty,
 } from "../../../utils/trackerSetting";
+import { botTeamIds, isOnTeam } from "../teamUtils";
 
 /**
  * Used in (DASH-338, screen map mark 24; dash-react `Screens/Screen map ›
@@ -22,25 +23,16 @@ import {
  * on every team. Two of its teams in one work folder get a warning, never
  * a block (W2).
  *
- * Today a bot is on one team (`bot.workspaceId`); DASH-347 lets it be on
- * several. `botTeamIds` is the one place here that reads membership, so
- * the rows, the title's "On N teams: …" and the footer's "Saving changes
- * … on N teams" (25) follow it when that lands.
+ * A bot can be on several teams (DASH-347, `bot.teams`); membership is
+ * read through teamUtils' `botTeamIds`, so the rows, the title's "On N
+ * teams: …" and the footer's "Saving changes … on N teams" (25) follow it.
  */
 
 const EMPTY = [];
-const has = (v) => v !== null && v !== undefined && v !== "";
 
-/** The ids of the teams (dashboards) a bot is on. */
-export function botTeamIds(bot) {
-  if (!bot) return [];
-  return has(bot.workspaceId) ? [String(bot.workspaceId)] : [];
-}
-
-/** Is `bot` on team `wsId`? */
-export function isOnTeam(bot, wsId) {
-  return botTeamIds(bot).includes(String(wsId));
-}
+// The ids of the teams (dashboards) a bot is on, and "is it on this one"
+// (DASH-347's, one place for the app).
+export { botTeamIds, isOnTeam };
 
 /**
  * One row per team the bot is on, in its membership order.
@@ -72,7 +64,7 @@ export function usedIn(bot, bots = [], workspaces = [], names = {}) {
   const isLead = !!bot && bot.role === "lead";
   return botTeamIds(bot).map((id) => {
     const ws = (workspaces || []).find((w) => w && String(w.id) === id) || {
-      id: bot.workspaceId,
+      id,
       name: "Its dashboard",
     };
     const workflow = (names && names[id]) || ws.name;

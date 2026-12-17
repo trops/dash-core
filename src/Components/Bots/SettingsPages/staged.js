@@ -6,6 +6,7 @@ import {
   stopSendingSave,
 } from "../checksView";
 
+import { isOnTeam } from "../teamUtils";
 /**
  * The Bot settings window's staged extras (DASH-287): edits on "When it
  * runs" that aren't fields of the bot itself — where it sends its work
@@ -37,10 +38,7 @@ export function useSendsDraft(bot, bots = []) {
       (bots || [])
         .filter(
           (b) =>
-            b &&
-            bot &&
-            b.workspaceId != null &&
-            String(b.workspaceId) === String(bot.workspaceId),
+            b && bot && b.workspaceId != null && isOnTeam(b, bot.workspaceId),
         )
         .map((b) => (savedBots[b.id] ? { ...b, ...savedBots[b.id] } : b)),
     [bots, bot, savedBots],

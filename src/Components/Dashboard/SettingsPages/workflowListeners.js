@@ -6,6 +6,7 @@ import {
 import { widgetSubscription } from "../../Settings/details/eventCatalog";
 import { lineBots } from "../../Bots/Workflow/workflowModel";
 
+import { isOnTeam } from "../../Bots/teamUtils";
 /**
  * workflowListeners.js — the dashboard's workflow as a listener in
  * Dashboard settings › Listeners (DASH-316, the approved Wiring board's
@@ -118,7 +119,7 @@ export function useWorkflowEntry(workspace) {
       .then(([all, settings]) => {
         if (!alive) return;
         const team = (Array.isArray(all) ? all : []).filter(
-          (x) => x && String(x.workspaceId) === String(workspaceId),
+          (x) => x && isOnTeam(x, workspaceId),
         );
         const line = lineBots(team);
         const entry = line[0] && line[0].role !== "lead" ? line[0] : null;
