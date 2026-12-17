@@ -7,6 +7,7 @@ import { BotsPage } from "./BotsPage";
 import { WidgetsPage } from "./WidgetsPage";
 import { ThemesPage } from "./ThemesPage";
 import { SkillsPage } from "./SkillsPage";
+import { ChecksPage } from "./ChecksPage";
 import { ProvidersSection } from "../Settings/sections/ProvidersSection";
 import { IssuesPage } from "../Issues/IssuesPage";
 import { JobsPage } from "../Jobs/JobsPage";
@@ -33,6 +34,7 @@ const OWN_HEADING = new Set([
   "jobs",
   "issues",
   "themes",
+  "checks",
 ]);
 
 const CREATE_LABEL = {
@@ -232,6 +234,11 @@ export const AppPage = ({
         onOpenWorkspace={onOpenWorkspace}
         issueLink={issueLink}
       />
+    );
+  } else if (section === "checks") {
+    // Settings › Workflow checks (DASH-350); + New check opens Create.
+    body = (
+      <ChecksPage workspaces={workspaces} onOpenBotsView={onOpenBotsView} />
     );
   } else if (section === "themes") {
     body = (

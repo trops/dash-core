@@ -60,6 +60,61 @@ function teamOf(ctl, bot) {
 }
 
 const methods = {
+  // ---- The checks library (DASH-350): checkLibraryController.js -------
+
+  /** A team's manifest, its steps' library checks with it. */
+  _teamManifest(opts) {
+    const { buildTeamManifest } = require("../bots/teamManifest");
+    return buildTeamManifest({ ...opts, library: this._libraryEntries() });
+  },
+
+  /** The library's entries once its IPC is set up; [] before (tests). */
+  _libraryEntries() {
+    const lib = this._checkLibraryController;
+    if (!lib) return [];
+    try {
+      return lib.list();
+    } catch (_e) {
+      return [];
+    }
+  },
+
+  /**
+   * An installed team's library checks into the library, "came with" it,
+   * its missing registry check packages installed, and its bots' steps
+   * pointed at the new ids (AC14).
+   */
+  _installLibraryChecks(plan, created) {
+    const lib = this._checkLibraryController;
+    const has =
+      (plan.checks && plan.checks.length) ||
+      (plan.checkPackages && plan.checkPackages.length);
+    if (!has || !lib) return;
+    if (!this._checkLibrary) lib.list(); // its store opens with its first list
+    const {
+      installManifestChecks,
+      relinkSteps,
+    } = require("../checks/manifestChecks");
+    const r = installManifestChecks({
+      checks: plan.checks || [],
+      checkPackages: plan.checkPackages || [],
+      workflow: plan.name,
+      store: this._checkLibrary,
+      hasPackage: (ref) => !!this.getCheckPackage(ref),
+    });
+    for (const p of r.missing) {
+      Promise.resolve(
+        this.installCheckPackage(p.package, { version: p.version }),
+      ).catch(() => {});
+    }
+    for (const role of Object.keys(created || {})) {
+      const checks = relinkSteps(created[role].checks, r.ids);
+      if (checks !== created[role].checks) {
+        created[role] = this.save({ id: created[role].id, checks });
+      }
+    }
+  },
+
   ...require("./botDryRunMethods"), // the Workflow's Dry run (DASH-349)
   _skillLibrary() {
     if (!this._skills) {
@@ -172,6 +227,11 @@ function setupSkillIpc(ctl) {
   const { BOTS_SPENDING_FOR_PERIOD } = require("../events/botEvents");
   ipcMain.handle(BOTS_SPENDING_FOR_PERIOD, (_e, msg) =>
     ctl.spendingForPeriod(msg && msg.teamId, msg && msg.period),
+  );
+  // The workflow checks library (DASH-350): here too.
+  require("./checkLibraryController").registerCheckLibraryHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
   );
   // The Workflow's Dry run (DASH-349): here too.
   const { BOTS_DRY_RUN } = require("../events/botEvents");

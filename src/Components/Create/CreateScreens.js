@@ -37,6 +37,10 @@ export const CreateScreen = ({
   goesOn = null,
   footer = null,
   testId,
+  // The check's ways say "Describe it instead" (DASH-350).
+  askAiTitle = "Ask AI instead",
+  // Kept below the scroll, above the footer (the check review's composer).
+  edge = null,
   children,
 }) => {
   const { muted, strong, hairline } = useConfigTokens();
@@ -56,11 +60,18 @@ export const CreateScreen = ({
               <Button3 size="sm" title="← Back" onClick={onBack} />
             </div>
           ) : null}
-          <span className={`text-2xl font-semibold ${strong}`}>{title}</span>
+          {title ? (
+            <span className={`text-2xl font-semibold ${strong}`}>{title}</span>
+          ) : null}
           {goesOn}
           {children}
         </div>
       </div>
+      {edge ? (
+        <div className="flex-shrink-0 px-6" style={GUTTER}>
+          <div style={COLUMN}>{edge}</div>
+        </div>
+      ) : null}
       <div
         className={`flex-shrink-0 px-6 py-3 border-t ${hairline}`}
         style={GUTTER}
@@ -72,7 +83,7 @@ export const CreateScreen = ({
           {onAskAi ? (
             <>
               <span className={`text-sm ${muted}`}>Rather describe it?</span>
-              <Button3 size="sm" title="Ask AI instead" onClick={onAskAi} />
+              <Button3 size="sm" title={askAiTitle} onClick={onAskAi} />
             </>
           ) : null}
           <span className="flex-1" />
@@ -117,7 +128,9 @@ export const CreateWays = ({ ways, goesOn = null, onBack, onPick }) => {
           description={ways.ai.sub}
           onSelect={() => onPick("ai")}
         />
-        <span className={`text-xs ${muted}`}>Or start from</span>
+        <span className={`text-xs ${muted}`}>
+          {ways.orLabel || "Or start from"}
+        </span>
         <div
           className="grid gap-3"
           style={{
@@ -216,7 +229,7 @@ export const DoneScreen = ({ kind, made, onDone }) => {
   const { strong } = useConfigTokens();
   return (
     <CreateScreen
-      title={doneTitle(made.name, made.installed)}
+      title={made.title || doneTitle(made.name, made.installed)}
       testId="create-done"
       footer={<Button size="sm" title="Done" onClick={onDone} />}
     >

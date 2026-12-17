@@ -98,6 +98,8 @@ const RULE_PARAMS = {
   equals: [
     ["field", "Field"],
     ["value", "Equals"],
+    // Is one of (DASH-350): any of these passes.
+    ["values", "Or one of (comma between)"],
   ],
   sumEquals: [
     ["fields", "These add up (comma between)"],
@@ -137,8 +139,14 @@ function ruleHelp(r) {
       return "Every link answers, no 404s";
     case "everyIncluded":
       return `Each of ${r.list || "a list"} appears in ${r.in || "it"}`;
-    case "equals":
-      return `${r.field || "A field"} equals ${JSON.stringify(r.value)}`;
+    case "equals": {
+      const any = (Array.isArray(r.values) ? r.values : [])
+        .map((x) => String(x).trim())
+        .filter(Boolean);
+      return any.length
+        ? `${r.field || "A field"} equals one of ${any.join(", ")}`
+        : `${r.field || "A field"} equals ${JSON.stringify(r.value)}`;
+    }
     case "sumEquals":
       return `${(r.fields || []).join(" + ") || "The parts"} = ${r.total || "the total"}, to the cent`;
     case "noDuplicates":
@@ -463,6 +471,7 @@ export const CheckKindEditor = ({
                     checked={r.on !== false}
                     onChange={(on) => setRule(i, { on })}
                     label=""
+                    ariaLabel={RULE_LABEL[r.type] || r.type}
                   />
                   <button
                     type="button"
@@ -498,8 +507,8 @@ export const CheckKindEditor = ({
                           key={key}
                           label={label}
                           value={
-                            key === "fields"
-                              ? (r.fields || []).join(", ")
+                            key === "fields" || key === "values"
+                              ? (r[key] || []).join(", ")
                               : r[key] == null
                                 ? ""
                                 : String(r[key])
@@ -508,7 +517,7 @@ export const CheckKindEditor = ({
                           onChange={(v) =>
                             setRule(i, {
                               [key]:
-                                key === "fields"
+                                key === "fields" || key === "values"
                                   ? String(v)
                                       .split(",")
                                       .map((x) => x.trim())

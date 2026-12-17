@@ -44,7 +44,9 @@ const RULE_TYPES = {
   equals: {
     label: "Matches",
     help: (r) =>
-      `${r.field || "A field"} equals ${r.ref ? r.ref : JSON.stringify(r.value)}`,
+      oneOf(r).length
+        ? `${r.field || "A field"} equals one of ${oneOf(r).join(", ")}`
+        : `${r.field || "A field"} equals ${r.ref ? r.ref : JSON.stringify(r.value)}`,
   },
   sumEquals: {
     label: "Totals add up",
@@ -57,6 +59,16 @@ const RULE_TYPES = {
       `No ${r.key || "item"} appears twice in ${r.field || "the list"}`,
   },
 };
+
+/**
+ * "Is one of" (DASH-350, CHK-008): a Matches rule with `values` passes
+ * when the field equals any of them (["S", "M", "L"], or "S, M, L").
+ */
+function oneOf(r) {
+  const v = r && r.values;
+  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
+  return list.map((x) => String(x).trim()).filter(Boolean);
+}
 
 const words = (s) =>
   String(s || "")
@@ -207,6 +219,17 @@ async function runRule(rule, input, { fetchStatus } = {}) {
       };
     }
     case "equals": {
+      const any = oneOf(r);
+      if (any.length) {
+        const got = v == null ? "" : String(v);
+        const ok = any.includes(got);
+        return {
+          pass: ok,
+          reason: ok
+            ? `${r.field} = ${JSON.stringify(v)}`
+            : `${r.field} is ${JSON.stringify(v)}, not one of ${any.join(", ")}`,
+        };
+      }
       const want = r.ref ? valueAt(input, r.ref) : r.value;
       const ok = JSON.stringify(v) === JSON.stringify(want);
       return {
@@ -285,4 +308,4 @@ async function runRules(check, input, deps = {}) {
   };
 }
 
-module.exports = { RULE_TYPES, runRule, runRules, linksIn };
+module.exports = { RULE_TYPES, runRule, runRules, linksIn, oneOf };

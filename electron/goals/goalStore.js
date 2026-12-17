@@ -687,14 +687,24 @@ function createGoalStore({
     // A failure no retry can fix (DASH-140): it stops at this step, for
     // the user, whatever rounds are left.
     const stop = done.status === "failed" && done.stop === true;
+    // Keep going (DASH-350, CHK-008): a check step's failure is recorded
+    // as failed, and the job goes on as if it passed.
+    const kept =
+      done.status === "failed" &&
+      !stop &&
+      !!step &&
+      step.kind === "check" &&
+      step.onFail === "keep";
     const next = nothing
       ? { stepId: null, status: "done" }
-      : stop
-        ? {
-            ...afterStep(goal.flow, { ...task, round: Infinity }, "failed"),
-            stopped: true,
-          }
-        : afterStep(goal.flow, task, done.status);
+      : kept
+        ? afterStep(goal.flow, task, "passed")
+        : stop
+          ? {
+              ...afterStep(goal.flow, { ...task, round: Infinity }, "failed"),
+              stopped: true,
+            }
+          : afterStep(goal.flow, task, done.status);
     if (next.error) return { error: next.error };
     const output = cleanOutput(done.output);
     // A bot's answer Dash records for it (a job's work, bot-checks PRD):
@@ -738,6 +748,7 @@ function createGoalStore({
         ? { setup: true }
         : {}),
       ...(next.stopped ? { stopped: true } : {}),
+      ...(kept ? { kept: true } : {}),
       at: now(),
     };
     applyMove(task, next, record);

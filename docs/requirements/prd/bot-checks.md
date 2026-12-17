@@ -81,6 +81,37 @@ The owner's call (2026-12-16, "the step's own target"): a check can send its fai
 - [x] AC4: A job sends work back from one bot to another at most 3 times; then the failure stays a failure (its `failed` event as before). Never to a lead, itself, or a bot on another team.
 - [x] AC5: The checks editor's "If it fails" (Send back) has "Send back to": the bot itself, or another bot of its team (not a lead). The Workflow's line says "↺ <that bot>".
 
+### CHK-007 (DASH-350): The checks library (P1)
+
+> As a user, I want my checks kept in one place, like bots, widgets and themes, so I can make a check before any workflow uses it and pick it on any workflow.
+
+John (2026-12-16): "This should also be in settings "Workflow Checks" so the user may create checks and they are stored in this settings even though they are not on a existing workflow yet. They should be accessible like bots, or widgets, or themes". Boards approved 2026-12-16 ("Approve, build it"): dash-react screen map marks 90–98 (PR #128).
+
+- **The names the user sees:** **Workflow checks** (the Settings page), **Your checks**, **From packages**, **Built in** (its groups), **Check** (the Create kind; the window's title is "Making a check"), **+ New check**, **Pick a check**, the ways **Describe it**, **Run a command**, **A bot's verdict**, **Write it yourself**, **A check from the registry**, **Copy one you have**, **Here's what it will run**, **Save check**, **came with <workflow>**. A check's kinds keep the engine's labels: **Rules**, **Script**, **Tool call**, **Command** (written once, run without AI) and **A bot's verdict** (a bot judges each time).
+- A check in the library is `{ id, name, what, kind, check (the kind's settings, as a check step's `check`), inputs: [{ key, label, default }], source: "yours" | "package" | "builtin", pkg?: { id, version }, came?: { workflow, from: "registry" } }`. A workflow step points at a library check by id (`step.libraryId`) and keeps its own input values (`step.values`). A check package's checks and the built-ins are listed, never copied.
+- [ ] AC1 (90): Settings' **What you build** group lists **Workflow checks** after Themes.
+- [ ] AC2 (91): The page is the list + flat detail layout (NAV-016 AC13's): a 272px list with search and three groups, **Your checks**, **From packages** and **Built in**, each with a count. Each row has its name, its kind (or its package's id, or "came with <workflow>") and where it's used ("In N" / "Not used"). Groups are labels, not rows, and can't be picked.
+- [ ] AC3 (91): A check's detail has a header (check icon, "Your check" / "From a package · <id>" / "Built in · ships with Dash", the name, **Edit ▾**, a trash icon) and flat sections: **What it checks**, **How it runs** (its kind, what a run costs, "runs without AI" or "AI judges every time it runs", what it runs: the rules, the command or the code), **Inputs** (each input's key, what it is and its default; "It takes no inputs." when none), **Used in** (each workflow step, with Open; "Not in a workflow yet. Pick it on any workflow's check step." when none), and for a package's check **Its package** (id, version, where from, Update, Uninstall package… and the checks in it).
+- [ ] AC4 (91): **Edit ▾** has **Change with AI…** (opens Create at Making a check with "For: changing <name>") and **Edit it yourself** (the name, What it checks and what it runs, edited in place; one Save / Discard in the Settings footer; leaving with unsaved changes asks first). A package's or a built-in check shows Edit and the trash disabled, each saying why; nothing on the page appears or vanishes with the check picked.
+- [ ] AC5 (91): Delete asks first and names the workflow steps that use it ("Those steps will have no check until you pick another."). Uninstall package… does the same for every check in the package. Ships-with-Dash packages can't be uninstalled; their Update reads "Updates with Dash", disabled.
+- [ ] AC6 (91, empty state): With no checks of yours, Your checks says "None yet. + New check makes one from your words." and the detail says what a check is, with **+ New check**. From packages and Built in stay listed.
+- [ ] AC7 (92): **+ New check** opens the Create window at Making a check, on its ways screen (lead-workspace CRW-012). There's no form on the page.
+- [ ] AC8: A check saved in the library exists without any workflow, and survives its last workflow step being removed.
+- [ ] AC9: Today's per-bot checks keep working: the first time the library loads, each bot's existing checks are listed under Your checks (one entry per distinct check, Used in naming each step); a step that is already a package's or a built-in check points at that entry.
+- [ ] AC10 (97, registry): Publishing a workflow (team) carries each step's check: a check of the user's own goes in the manifest whole (its kind, settings, inputs, never input values that are secrets); a package's check goes as a dependency on its package and version; a built-in goes by name. Installing it puts its own checks under **Your checks** and installs a missing check package under **From packages**, each marked "came with <workflow>". The check's detail says where it came from and what changing it does ("It's yours now: change it here, and <workflow> uses your change from its next job." / "Its package, <id>, was installed with it."). A check with the same name as one of yours is installed beside it, never over it.
+
+**Engine (DASH-350):** `electron/checks/checkLibrary.js` (the store at `<userData>/check-library.json`, the list with where each check is used, `stepFor` — a library check with a step's values as the step it runs —, the first-load adoption, `rewriteSteps`), `electron/controller/checkLibraryController.js` (IPC `check-library-*`, `mainApi.checkLibrary`: list, save, remove, draft, putOnStep, uninstallPackage; registered from botController like Settings › Skills, so dash-electron needs no change) and `electron/checks/manifestChecks.js` (the team manifest's `checks` and `checkPackages`). A step keeps the check it runs resolved with its values, so the runner is unchanged; a saved change to a library check is written into every step that uses it.
+
+### CHK-008 (DASH-350): Keep going, and Matches is one of (P1)
+
+The approved Workflow check step board (screen map marks 95, 96) draws **If it fails: Send back · Ask me · Keep going · Stop the job**, and the Write it yourself board (mark 98) a **Matches** rule "handoff.size equals one of S, M, L".
+
+- [ ] AC1: **Keep going** is a check step's own `onFail: "keep"` (not a bot's whole onFail). When that check fails, its record is kept as **failed** with its reason (`kept: true`), and the job goes on to the next step as if it had passed. The job shows the failed check on its step (its pill and reason); the Workflow's line says "→ keep going" on the step.
+- [ ] AC2: **Matches** takes `values` (a list, or "S, M, L"): it passes when the field equals any of them, and fails saying "<field> is "X", not one of S, M, L". The rules editor shows it as "Or one of (comma between)", and the rule reads "<field> equals one of S, M, L".
+- [ ] AC3: Write it yourself starts with the board's rules: Has a value (on), Matches is one of S, M, L (on) and Length (off).
+
+**Engine:** `flowModel.cleanStep` and `botChecks.cleanCheckStep` keep a check step's `onFail: "keep"`; `goalStore.writeStepRecord` moves a kept failure on; `checks/kinds/rules.js` `equals` reads `values`.
+
 ## Out of Scope
 
 - Different checks per outgoing line (checks are per bot for now).
@@ -110,16 +141,18 @@ The owner's call (2026-12-16, "the step's own target"): a check can send its fai
 
 ## Revision History
 
-| Date       | Change                                                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-16 | DASH-337 (CHK-006): a check sends its failures back to another bot of the team (`backTo`), the owner's call.            |
-| 2026-11-30 | DASH-206: a reviewer can say "ask" (the user decides, with its reason); the approve card shows the reviewer's verdict. |
+| Date       | Change                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-16 | DASH-337 (CHK-006): a check sends its failures back to another bot of the team (`backTo`), the owner's call.                                                  |
+| 2026-11-30 | DASH-206: a reviewer can say "ask" (the user decides, with its reason); the approve card shows the reviewer's verdict.                                        |
 | 2026-11-27 | DASH-127: the checks window is one fixed size, with reorder, cost per check and Who decides boxes; "Sends its work to" on the Settings tab, now an accordion. |
-| 2026-11-27 | DASH-124: what you need to act on is a card everywhere (job, team page, conversation); approval is a "You approve" check. |
-| 2026-11-27 | DASH-124 follow-up: the approve card shows the handoff as labelled rows; the answer and JSON behind links. |
-| 2026-11-27 | DASH-133: Dash runs `@trops/dash-check` checks (repo .check.js/.check.json, the recipe step, built-ins on its helpers). |
-| 2026-11-17 | Created for DASH-9 (PR 1, the gate).                                                                                    |
-| 2026-11-18 | CHK-004 done (DASH-13, PR 4b): Flows removed; Activity shows what a bot's checks did; the failed check's pill is red.   |
-| 2026-11-18 | CHK-005 done (DASH-12, PR 4a): a bot's checks inside its box, with what they're doing now.                              |
-| 2026-11-18 | CHK-003 done (DASH-11, PR 3): a bot's job as a timeline in Jobs, and its checks in the lead conversation.               |
-| 2026-11-17 | CHK-002 done (DASH-10, PR 2): checks card on the Bots diagram and the checks window.                                    |
+| 2026-11-27 | DASH-124: what you need to act on is a card everywhere (job, team page, conversation); approval is a "You approve" check.                                     |
+| 2026-11-27 | DASH-124 follow-up: the approve card shows the handoff as labelled rows; the answer and JSON behind links.                                                    |
+| 2026-11-27 | DASH-133: Dash runs `@trops/dash-check` checks (repo .check.js/.check.json, the recipe step, built-ins on its helpers).                                       |
+| 2026-11-17 | Created for DASH-9 (PR 1, the gate).                                                                                                                          |
+| 2026-12-16 | CHK-008 (DASH-350): Keep going on a check step; Matches is one of.                                                                                            |
+| 2026-12-16 | CHK-007 (DASH-350): the checks library — Settings › Workflow checks, Create › Check, Pick a check on a step, checks travel with a workflow.                   |
+| 2026-11-18 | CHK-004 done (DASH-13, PR 4b): Flows removed; Activity shows what a bot's checks did; the failed check's pill is red.                                         |
+| 2026-11-18 | CHK-005 done (DASH-12, PR 4a): a bot's checks inside its box, with what they're doing now.                                                                    |
+| 2026-11-18 | CHK-003 done (DASH-11, PR 3): a bot's job as a timeline in Jobs, and its checks in the lead conversation.                                                     |
+| 2026-11-17 | CHK-002 done (DASH-10, PR 2): checks card on the Bots diagram and the checks window.                                                                          |

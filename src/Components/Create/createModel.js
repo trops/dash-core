@@ -21,13 +21,24 @@ import {
 
 import { isOnTeam } from "../Bots/teamUtils";
 /** Kinds Create makes; anything else (a change) isn't Create's. */
-export const CREATE_KINDS = ["dashboard", "bot", "widget", "theme", "skill"];
+export const CREATE_KINDS = [
+  "dashboard",
+  "bot",
+  "widget",
+  "theme",
+  "skill",
+  // The sixth card (DASH-350, mark 93).
+  "check",
+];
 
 // The board's hints (mark 64): today's MAKE_KINDS lines, a colon for the
 // bot's dash.
 const HINTS = {
   bot: "Works on its own: on a schedule, an event or a click",
+  check: "Makes sure a step's work is right before the job goes on",
 };
+// A kind that isn't one of the lead's MAKE_KINDS (DASH-350: Check).
+const MORE_KINDS = { check: { title: "Check", icon: "circle-check" } };
 
 /**
  * Step 1's five equal cards, in the board's order: { kind, title, hint,
@@ -35,7 +46,8 @@ const HINTS = {
  * "Dashboard").
  */
 export const KIND_CARDS = CREATE_KINDS.map((kind) => {
-  const k = MAKE_KINDS.find((m) => m.kind === kind) || { kind };
+  const k = MAKE_KINDS.find((m) => m.kind === kind) ||
+    MORE_KINDS[kind] || { kind };
   const bare = String(k.title || kind).replace(/^an? /i, "");
   return {
     kind,
@@ -99,6 +111,7 @@ const WAY_ICONS = {
  * sub, icon, none }] } — Ask AI first, then registry, copy, blank, file.
  */
 export function createWays(kind) {
+  if (kind === "check") return CHECK_WAYS;
   const base = waysFor(kind);
   if (base) {
     return {
@@ -118,12 +131,60 @@ export function createWays(kind) {
   };
 }
 
+/**
+ * Making a check's ways (DASH-350, mark 98; John, 2026-12-16: never only
+ * AI-made checks): Describe it first, then the others ("Or make it").
+ */
+export const CHECK_WAYS = {
+  title: "How do you want to make the check?",
+  orLabel: "Or make it",
+  ai: {
+    title: "Describe it",
+    sub: "Say it in your own words. AI writes it once as rules, a script, a tool call or a command, and you read it before it's saved. It runs without AI.",
+    icon: "wand-magic-sparkles",
+  },
+  from: [
+    {
+      way: "command",
+      title: "Run a command",
+      sub: "One you already have, like npm test. Its output is kept as proof",
+      icon: "terminal",
+    },
+    {
+      way: "bot",
+      title: "A bot's verdict",
+      sub: "A bot reads the work each time and says pass or fail. Costs AI on every job",
+      icon: "robot",
+    },
+    {
+      way: "write",
+      title: "Write it yourself",
+      sub: "Rules, a script or a read-only tool call, in the checks editor",
+      icon: "pen-to-square",
+    },
+    {
+      way: "registry",
+      title: "A check from the registry",
+      sub: "Install a check package, then use its checks on any step",
+      icon: "cloud-arrow-down",
+    },
+    {
+      way: "copy",
+      title: "Copy one you have",
+      sub: "Start from one of your checks. The copy is its own check",
+      icon: "copy",
+    },
+  ].map((w) => ({ ...w, none: false })),
+};
+
 /** The made screen's line (mark 69), by kind. */
 const DONE_TEXT = {
   dashboard: "Its lead is ready. Done opens it.",
   widget: "It's on the Widgets page, ready to add to any dashboard.",
   theme: "It's with your themes; pick it in Settings or a dashboard's General.",
   skill: "It's in Settings › Skills; give it to a team from there.",
+  check:
+    "It's in Settings › Workflow checks. Pick it on any workflow's check step.",
 };
 
 /** "Added 1 paused bot. Turn it on when you're ready." */

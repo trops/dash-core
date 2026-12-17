@@ -35,6 +35,12 @@
 const { RESULT_NAME_RE } = require("./botSchema");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
+// A workflow's library checks travel with it (DASH-350).
+const {
+  libraryPart,
+  withoutSecrets,
+  readManifestChecks,
+} = require("../checks/manifestChecks");
 const { cleanSettings, usesSetting } = require("./teamValues");
 const { resultsBotOf } = require("../utils/resultsLink");
 const {
@@ -162,6 +168,9 @@ function buildTeamManifest({
   // Its bots pass work in the standard format (DASH-101): on when it's
   // installed (DASH-129).
   usesHandoffs = false,
+  // The checks library (DASH-350): its entries, so each step's check
+  // travels with the team.
+  library = [],
 }) {
   const members = (Array.isArray(bots) ? bots : []).filter(
     (b) => b && b.role !== "lead",
@@ -214,7 +223,7 @@ function buildTeamManifest({
         );
       }
     }
-    const checks = exportChecks(bot, roleOf, notIncluded);
+    const checks = exportChecks(bot, roleOf, notIncluded, library);
     return {
       role: roleOf.get(bot.id),
       embedded: {
@@ -360,6 +369,7 @@ function buildTeamManifest({
       resultWidgets,
       ...(declared.length ? { settings: declared } : {}),
       ...(usesHandoffs === true ? { usesHandoffs: true } : {}),
+      ...libraryPart(members, library),
     },
     notIncluded,
   };
@@ -369,9 +379,10 @@ function buildTeamManifest({
  * A bot's checks as they travel: a reviewer by its role (one outside the
  * team stays behind), a script from a file on this computer stays behind.
  */
-function exportChecks(bot, roleOf, notIncluded) {
-  const checks = cleanBotChecks(bot && bot.checks);
-  if (!checks) return null;
+function exportChecks(bot, roleOf, notIncluded, library = []) {
+  const cleaned = cleanBotChecks(bot && bot.checks);
+  if (!cleaned) return null;
+  const checks = { ...cleaned, steps: withoutSecrets(cleaned.steps, library) };
   const steps = [];
   for (const s of checks.steps) {
     if (s.kind === "reviewer") {
@@ -528,6 +539,9 @@ function validateTeamManifest(input) {
   // Its settings (DASH-57): what its bots use as {name}.
   const settingsRead = cleanSettings(input.settings);
   for (const e of settingsRead.errors) errors.push(e);
+  // Its steps' library checks and their packages (DASH-350).
+  const checksRead = readManifestChecks(input);
+  for (const e of checksRead.errors) errors.push(e);
   const settingNames = settingsRead.settings.map((d) => d.name);
   // Every role first: a reviewer check names another member's.
   const allRoles = new Set(
@@ -839,6 +853,10 @@ function validateTeamManifest(input) {
         : {}),
       // Its bots pass work in the standard format (DASH-129).
       ...(input.usesHandoffs === true ? { usesHandoffs: true } : {}),
+      ...(checksRead.checks.length ? { checks: checksRead.checks } : {}),
+      ...(checksRead.checkPackages.length
+        ? { checkPackages: checksRead.checkPackages }
+        : {}),
     },
   };
 }
@@ -953,6 +971,9 @@ function planTeamInstall(
     settings: (manifest.settings || []).map((d) => ({ ...d })),
     // The standard handoff, turned on at install (DASH-129).
     usesHandoffs: manifest.usesHandoffs === true,
+    // Its steps' library checks (DASH-350): into the library at install.
+    checks: (manifest.checks || []).map((c) => ({ ...c })),
+    checkPackages: (manifest.checkPackages || []).map((p) => ({ ...p })),
     // Each bot's own (DASH-136), for the form's section per bot.
     botSettings: botSettingsOf(
       manifest.members.filter((m) => picked.has(m.role)),

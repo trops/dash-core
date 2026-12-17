@@ -12,6 +12,7 @@ import {
   lineBots,
   lineSteps,
   loopText,
+  failOf,
   outsideBots,
   moveBot,
   ownerAt,
@@ -141,6 +142,9 @@ describe("the line", () => {
     ]);
     expect(loopText(steps[1])).toBe("↺ Triage");
     expect(loopText({ ...steps[5], fail: "ask" })).toBe("⏸ ask me");
+    // Keep going (DASH-350): the job goes on.
+    expect(loopText({ ...steps[5], fail: "keep" })).toBe("→ keep going");
+    expect(failOf({ onFail: "keep" }, null)).toBe("keep");
     expect(loopText({ ...steps[5], fail: "stop" })).toBe("✕ stop");
   });
 

@@ -70,6 +70,15 @@ export const APP_PAGES = [
     description: "The app theme and the themes your dashboards use.",
     settingsSections: ["themes"],
   },
+  {
+    // The checks library (DASH-350): Settings › Workflow checks.
+    key: "checks",
+    label: "Workflow checks",
+    icon: "circle-check",
+    description:
+      "Checks that make sure a step's work is right before the job goes on.",
+    settingsSections: [],
+  },
 ];
 
 export const getAppPage = (key) => APP_PAGES.find((p) => p.key === key) || null;

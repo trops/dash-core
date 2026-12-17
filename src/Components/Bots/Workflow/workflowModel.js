@@ -176,6 +176,7 @@ export function outsideBots(bots = [], line = []) {
 /** What a check does when it fails: back (to its bot), ask, stop. */
 export function failOf(step, checks) {
   const f = (step && step.onFail) || (checks && checks.onFail) || "retry";
+  if (f === "keep") return "keep";
   return f === "you" ? "ask" : f === "stop" ? "stop" : "back";
 }
 
@@ -183,6 +184,8 @@ export function failOf(step, checks) {
 export function loopText(step) {
   if (step.fail === "ask") return "⏸ ask me";
   if (step.fail === "stop") return "✕ stop";
+  // Keep going (DASH-350): the job goes on.
+  if (step.fail === "keep") return "→ keep going";
   return `↺ ${step.back}`;
 }
 
@@ -601,3 +604,9 @@ export function restoreOf(bots = [], saves = []) {
     })
     .filter(Boolean);
 }
+
+/** "1 step" / "2 steps". */
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** A step's key on the line (its bot, kind and place among its bot's). */
+export const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;

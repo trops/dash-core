@@ -19,6 +19,8 @@ import {
   WhereScreen,
 } from "./CreateScreens";
 import { CopyWay } from "./CreateCopy";
+import { CheckMaking } from "./CheckMaking";
+import { forText as checkForText } from "../Checks/checkLibraryView";
 import { FileWay, WidgetFileWay } from "./CreateFile";
 import { CREATE_KINDS, createTitle, createWays, kindWhat } from "./createModel";
 
@@ -81,11 +83,14 @@ export const CreateWindow = ({
       : null;
   const [kind, setKind] = useState(door ? door.kind : cell ? "widget" : null);
   const [way, setWay] = useState(() =>
-    cell ||
-    (request && request.way === "ai") ||
-    (request && typeof request.draft === "string" && request.draft.trim())
-      ? "ai"
-      : null,
+    // A check's door can open on a way (Change with AI…: Describe it).
+    door && door.kind === "check" && door.way
+      ? door.way
+      : cell ||
+          (request && request.way === "ai") ||
+          (request && typeof request.draft === "string" && request.draft.trim())
+        ? "ai"
+        : null,
   );
   const [target, setTarget] = useState(
     door && door.kind === "bot" && door.target ? door.target : null,
@@ -398,6 +403,37 @@ export const CreateWindow = ({
         kind={kind}
         made={{ ...made, name: made.name }}
         onDone={finish}
+      />
+    );
+  } else if (kind === "check") {
+    // Making a check (DASH-350): its ways, each ending in Save check.
+    const checkDoor = door && door.kind === "check" ? door : {};
+    const step = checkDoor.step || null;
+    body = (
+      <CheckMaking
+        way={way === "ai" ? "describe" : way}
+        onWay={setWay}
+        onBack={toKinds}
+        making={checkDoor}
+        forText={checkForText(checkDoor)}
+        onSaved={(check) => {
+          if (request && typeof request.onCheckMade === "function")
+            request.onCheckMade(check);
+          madeIt({
+            name: check.name,
+            title: `${check.name} is saved`,
+            text: step
+              ? `It's on step ${step.n} of ${step.workflow || "the workflow"}, and in Settings › Workflow checks for any other workflow.`
+              : "It's in Settings › Workflow checks. Pick it on any workflow's check step.",
+          });
+        }}
+        onInstalled={(p) =>
+          madeIt({
+            name: p.ref,
+            installed: true,
+            text: "Its checks are under From packages in Settings › Workflow checks. Pick one on any workflow's check step.",
+          })
+        }
       />
     );
   } else if (!kind || way === "ai") {

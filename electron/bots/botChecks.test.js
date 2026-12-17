@@ -509,3 +509,82 @@ describe("a check's send back (DASH-337)", () => {
     );
   });
 });
+
+describe("a check from the library (DASH-350)", () => {
+  it("keeps its libraryId and the step's own values", () => {
+    const c = cleanBotChecks({
+      steps: [
+        {
+          kind: "check",
+          name: "Tests pass",
+          libraryId: "chk_ab12",
+          values: { command: "npm test", "bad key": "x" },
+          check: { kind: "command", command: "npm test" },
+        },
+      ],
+    });
+    assert.equal(c.steps[0].libraryId, "chk_ab12");
+    assert.deepEqual(c.steps[0].values, { command: "npm test" });
+  });
+  it("drops an id that isn't the library's", () => {
+    const c = cleanBotChecks({
+      steps: [
+        {
+          kind: "check",
+          libraryId: "../x",
+          check: { kind: "command", command: "npm test" },
+        },
+      ],
+    });
+    assert.equal(c.steps[0].libraryId, undefined);
+  });
+});
+
+describe("Keep going (DASH-350, CHK-008)", () => {
+  it("a check step may keep going; a bot's whole onFail may not", () => {
+    const c = cleanBotChecks({
+      onFail: "keep",
+      steps: [
+        {
+          kind: "check",
+          onFail: "keep",
+          check: { kind: "command", command: "npm test" },
+        },
+        { kind: "reviewer", botId: "r", onFail: "keep" },
+      ],
+    });
+    assert.equal(c.steps[0].onFail, "keep");
+    assert.equal(c.steps[1].onFail, undefined);
+    assert.equal(c.onFail, "retry");
+    assert.equal(
+      checksError({
+        steps: [
+          {
+            kind: "check",
+            onFail: "keep",
+            check: { kind: "command", command: "npm test" },
+          },
+        ],
+      }),
+      null,
+    );
+    assert.match(checksError({ onFail: "keep", steps: [] }), /onFail/);
+  });
+  it("its flow step keeps going too", () => {
+    const flow = checksFlow({
+      id: "b",
+      name: "B",
+      checks: {
+        steps: [
+          {
+            id: "step_c1",
+            kind: "check",
+            onFail: "keep",
+            check: { kind: "command", command: "npm test" },
+          },
+        ],
+      },
+    });
+    assert.equal(flow.steps.find((s) => s.id === "step_c1").onFail, "keep");
+  });
+});

@@ -200,12 +200,17 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
     "You approve the plan",
     "You approve",
   ]);
-  // A check after Triage: Triage's checks editor, adding at its place.
+  // A check after Triage (DASH-350, mark 95): a new check step that
+  // starts on Pick a check, with + New check in its header.
   plusAt("Add a step before step 2");
   fireEvent.click(screen.getByRole("menuitem", { name: "Check the work" }));
-  expect(screen.getByTestId("checks-window")).toHaveTextContent(
-    "triage:null:0",
-  );
+  expect(screen.queryByTestId("checks-window")).toBeNull();
+  expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
+  expect(screen.getByTestId("check-picker")).toBeInTheDocument();
+  // The new row and the panel header's + New check.
+  expect(screen.getAllByRole("button", { name: "New check" })).toHaveLength(2);
+  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remove step" }));
   // Before the first bot only a bot can go.
   plusAt("Add a step before step 1");
   expect(screen.queryByRole("menuitem", { name: "Check the work" })).toBeNull();
@@ -846,4 +851,114 @@ describe("the Workflow's Dry run (DASH-349)", () => {
     );
     expect(screen.getByText("Dry run").closest("button")).toBeDisabled();
   });
+});
+
+describe("a check step (DASH-350, marks 95, 96)", () => {
+  const lib = [
+    {
+      id: "chk_size",
+      name: "Ticket has a size and a label",
+      what: "It has a size.",
+      kind: "rules",
+      source: "yours",
+      inputs: [{ key: "labels", label: "The labels", default: "bug" }],
+      cost: "Free · instant rule",
+      used: [],
+    },
+    {
+      id: "builtin:pr-ci",
+      name: "The PR's CI passed",
+      what: "CI passed.",
+      kind: "builtin",
+      source: "builtin",
+      inputs: [],
+      cost: "Free · waits for CI",
+      used: [],
+    },
+  ];
+  let put;
+  let opened;
+  const onOpen = (e) => opened.push(e.detail);
+  beforeEach(() => {
+    opened = [];
+    put = jest.fn(async (o) => ({ ok: true, index: o.index, step: {} }));
+    window.mainApi.checkLibrary = {
+      list: jest.fn(async () => lib),
+      putOnStep: put,
+      onChanged: () => () => {},
+    };
+    window.addEventListener("dash:open-create", onOpen);
+  });
+  afterEach(() => window.removeEventListener("dash:open-create", onOpen));
+
+  it("a check row shows its panel: Pick a check lists the library by source", async () => {
+    draw();
+    pick(screen.getAllByTestId("workflow-step")[1]);
+    expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
+    expect(screen.queryByTestId("checks-window")).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("check-picker-group")
+          .map((g) => g.textContent.slice(0, 13)),
+      ).toEqual(["Your checks1T", "From packages", "Built in1The "]),
+    );
+    expect(screen.getByText("None yet.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          botId: "triage",
+          index: 0,
+          insert: false,
+          libraryId: "builtin:pr-ci",
+        }),
+      ),
+    );
+  });
+
+  it("+ New check opens Create on the check's ways, for this step", async () => {
+    draw();
+    await screen.findByText("Fix DASH bugs");
+    pick(screen.getAllByTestId("workflow-step")[1]);
+    fireEvent.click(screen.getByRole("button", { name: "New check" }));
+    expect(opened[0].making).toMatchObject({
+      kind: "check",
+      from: "step",
+      step: { label: "Code Factory — Fix DASH bugs, step 2", n: 2 },
+    });
+    // The check it makes lands on this step.
+    opened[0].onCheckMade({ id: "chk_new" });
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({ libraryId: "chk_new", botId: "triage" }),
+      ),
+    );
+  });
+
+  it("If it fails › Stop the job, or Keep going, saves on the step", async () => {
+    draw();
+    pick(screen.getAllByTestId("workflow-step")[1]);
+    fireEvent.click(screen.getByRole("radio", { name: "Stop the job" }));
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0].checks.steps[0].onFail).toBe("stop");
+    fireEvent.click(screen.getByRole("radio", { name: "Keep going" }));
+    await waitFor(() => expect(saves).toHaveLength(2));
+    expect(saves[1].checks.steps[0].onFail).toBe("keep");
+  });
+});
+
+it("a check step's Send back To names another bot of the team (CHK-006)", async () => {
+  window.mainApi.checkLibrary = {
+    list: jest.fn(async () => []),
+    putOnStep: jest.fn(),
+    onChanged: () => () => {},
+  };
+  draw();
+  pick(screen.getAllByTestId("workflow-step")[1]);
+  fireEvent.change(screen.getByLabelText("Send back to"), {
+    target: { value: "coder" },
+  });
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0].checks.steps[0].backTo).toBe("coder");
 });

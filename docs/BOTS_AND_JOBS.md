@@ -139,6 +139,12 @@ Writing your own: `get_setup_guide({ topic: "checks" })`, the `dash-check-author
 
 ---
 
+### Workflow checks (the library)
+
+**Settings › What you build › Workflow checks** keeps every check in one place, like bots, widgets and themes: **Your checks** (made in Create › Check, copied, or that came with a workflow from the registry), **From packages** (`@trops/dash-check`'s factory checks and Dash's starter packages, which ship with Dash, and the check packages you installed) and **Built in**. A check of yours can exist before any workflow uses it. **+ New check** opens Create at Making a check: Describe it (the Dash Lead writes it once, and you read **Here's what it will run** before it's saved), Run a command, A bot's verdict, Write it yourself (Rules, Script or Tool call), A check from the registry, or Copy one you have. A check's detail says what it checks, how it runs and what a run costs, its inputs, and the workflow steps that use it; **Edit ▾** changes it with AI or in place, and a saved change reaches every step from its next job. Deleting one asks first and names the steps that lose it. A package's or a built-in check can't be changed or deleted.
+
+On a Workflow, **+ › Check the work** adds a check step that starts on **Pick a check** (the library, grouped and searchable); **+ New check** in the step's header makes one in Create and puts it on that step. Each step fills in the check's inputs for itself. Its **If it fails** is Send back (to its bot, or another bot of the team), Ask me, **Keep going** (the failure is recorded and the job goes on) or Stop the job. A workflow published to the registry carries its checks; installing it puts them under Your checks or From packages, marked "came with <workflow>". The first time the library opens, each bot's existing checks are listed under Your checks.
+
 ## Jobs
 
 A **job** is one chain of work: the first bot's run, every bot it hands on to, their checks and retries, until none is still going.

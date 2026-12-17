@@ -34,6 +34,8 @@ export function useCreateDoor({ activePageRef = null } = {}) {
       // the Dash team) opens on Ask AI.
       way: d.way === "ai" || typeof d.draft === "string" ? "ai" : null,
       onMade: typeof d.onMade === "function" ? d.onMade : null,
+      // A Workflow check step's + New check (DASH-350): the check it makes.
+      onCheckMade: typeof d.onCheckMade === "function" ? d.onCheckMade : null,
       // A registry bot to review (Dashboard settings › Team, DASH-334).
       registryRef:
         typeof d.registryRef === "string" && d.registryRef

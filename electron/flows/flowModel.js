@@ -173,6 +173,9 @@ function cleanStep(s, i) {
   // What happens when a check or bot step fails (DASH-213).
   if (kind === "check" || kind === "bot") {
     if (["retry", "you", "stop"].includes(s.onFail)) step.onFail = s.onFail;
+    // Keep going (DASH-350, CHK-008): a check's failure is recorded and the
+    // job goes on.
+    if (kind === "check" && s.onFail === "keep") step.onFail = "keep";
     if (s.maxTries) step.maxTries = clampRounds(s.maxTries);
   }
   if (kind === "check") {

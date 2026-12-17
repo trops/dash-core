@@ -17,7 +17,15 @@ describe("AppSettingsModal — sections", () => {
       ["Capabilities", ["Providers & tools", "AI models", "Skills"]],
       [
         "What you build",
-        ["Bots & teams", "Spending", "Activity log", "Widgets", "Themes"],
+        // Workflow checks after Themes (DASH-350, mark 90).
+        [
+          "Bots & teams",
+          "Spending",
+          "Activity log",
+          "Widgets",
+          "Themes",
+          "Workflow checks",
+        ],
       ],
       [
         "How Dash behaves",
@@ -48,8 +56,9 @@ describe("AppSettingsModal — sections", () => {
       searchSettings(SETTINGS_GROUPS, q).flatMap((g) =>
         g.items.map((i) => i.label),
       );
-    expect(labels("")).toHaveLength(15);
+    expect(labels("")).toHaveLength(16);
     expect(labels("audit")).toEqual(["Activity log"]);
+    expect(labels("checks")).toEqual(["Workflow checks"]);
     expect(labels("mcp server")).toEqual(["Account & app"]);
     expect(labels("themes")).toEqual(["Themes"]);
     expect(labels("zzz")).toEqual([]);

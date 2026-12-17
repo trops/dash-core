@@ -11,6 +11,8 @@ describe("appPages (app-navigation NAV-001; in Settings, DASH-292)", () => {
       "jobs",
       "issues",
       "themes",
+      // DASH-350: Settings › Workflow checks.
+      "checks",
     ]);
     for (const p of APP_PAGES) {
       expect(p.label).toBeTruthy();
