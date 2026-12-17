@@ -24,6 +24,8 @@ export const STEP_STATUS = {
   failed: "Failed",
   stopped: "Stopped",
   skipped: "Didn't run",
+  // Its check sent the work back to another bot (DASH-337).
+  "sent-back": "Sent back",
 };
 
 /**

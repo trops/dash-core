@@ -46,7 +46,11 @@ const SOURCE_OPTIONS = [
 ];
 
 // The provider type the Providers page creates for "Connect <tracker>".
-const CONNECT_TYPE = { jira: "atlassian", github: "github", linear: "linear" };
+export const CONNECT_TYPE = {
+  jira: "atlassian",
+  github: "github",
+  linear: "linear",
+};
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 

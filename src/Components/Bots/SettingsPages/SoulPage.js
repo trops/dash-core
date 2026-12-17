@@ -5,7 +5,8 @@ import {
   ConfirmationModal,
   Field,
   InputText,
-  SelectableCard,
+  Card,
+  ListRow,
   TextArea,
   useDashTokens,
 } from "@trops/dash-react";
@@ -21,7 +22,9 @@ import {
 export const SOUL_BOX = { height: "220px", resize: "vertical" };
 const LEAD_BOX = { height: "128px", resize: "vertical" };
 // Add bot's SOUL.md: the board's 96px box, growing with what's typed.
-const NEW_SOUL_BOX = { minHeight: "96px" };
+const NEW_SOUL_BOX = { minHeight: "160px" };
+// The New bot board's card order (DASH-337).
+const ORDER = ["review", "ci", "docs"];
 
 /**
  * Add bot's templates (DASH-288): three cards; none picked is a blank bot.
@@ -87,7 +90,7 @@ function TemplatePicker({ form }) {
     setTimeout(() => {
       const el =
         gridRef.current &&
-        gridRef.current.querySelector('[aria-pressed="true"]');
+        gridRef.current.querySelector('[aria-current="true"]');
       if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
     }, 0);
   };
@@ -109,22 +112,24 @@ function TemplatePicker({ form }) {
   const asked = asking === undefined ? null : templateOf(asking);
   const missing = newBot.missing || [];
   return (
-    <Field
-      label="Or start from a template"
-      hint="Fills in the SOUL.md, skills and tools. You can change any of it."
-      testId="bot-templates"
-    >
-      <div className="grid grid-cols-3 gap-2.5" ref={gridRef}>
-        {BOT_TEMPLATES.map((tpl) => (
-          <SelectableCard
-            key={tpl.key}
-            label={tpl.label}
-            description={tpl.line}
-            align="start"
-            selected={newBot.template === tpl.key}
-            onSelect={() => pick(tpl.key)}
-          />
-        ))}
+    // The New bot board (DASH-337, the screen map's NewBot): "Start from",
+    // three cards between Name and SOUL.md.
+    <Field label="Start from" testId="bot-templates">
+      <div className="grid grid-cols-3 gap-3" ref={gridRef}>
+        {ORDER.map((k) => BOT_TEMPLATES.find((x) => x.key === k))
+          .filter(Boolean)
+          .map((tpl) => (
+            // The board's card: an outline Card with a ListRow in it.
+            <Card key={tpl.key} variant="outline" padding="p-0">
+              <ListRow
+                testId={`selectable-card-${tpl.label}`}
+                title={tpl.label}
+                meta={tpl.line}
+                selected={newBot.template === tpl.key}
+                onClick={() => pick(tpl.key)}
+              />
+            </Card>
+          ))}
       </div>
       {missing.length ? (
         <span className={`text-sm ${t.muted}`} data-testid="template-missing">
@@ -231,14 +236,14 @@ export const SoulPage = ({ form }) => {
         hasBuiltin
           ? "Add duties, preferences or tone. Built-in instructions always apply."
           : newBot
-            ? "Who it is and how it works, in general terms. Leave out repos and tickets: each dashboard's brief and the task supply those."
+            ? "Who is this bot and how does it work?"
             : "Who this bot is and how it works."
       }
       // Add bot: four rows that grow (the story and mockup), so the first
       // step fits; Bot settings: the mockup's fixed box (DASH-287 review).
-      rows={hasBuiltin ? 5 : newBot ? 4 : 10}
+      rows={hasBuiltin ? 5 : newBot ? 8 : 10}
       autoGrow={!!newBot}
-      inputClassName={newBot ? "text-[14px]" : "font-mono text-sm"}
+      inputClassName="font-mono text-sm"
       style={hasBuiltin ? LEAD_BOX : newBot ? NEW_SOUL_BOX : SOUL_BOX}
       data-testid="bot-instructions"
     />
@@ -247,15 +252,7 @@ export const SoulPage = ({ form }) => {
   // board has no spot for renaming) and the always-on rules under it.
   const nameFirst = !!newBot || hasBuiltin || program;
   const nameField = (
-    <Field
-      label="Name"
-      hint={
-        newBot
-          ? "The cursor starts here. Everything else already has a sensible team default."
-          : null
-      }
-      hintBelow
-    >
+    <Field label="Name" hint={null} hintBelow>
       <InputText
         autoFocus={!!newBot}
         value={name}
@@ -293,6 +290,8 @@ export const SoulPage = ({ form }) => {
         </AlertBanner>
       ) : (
         <>
+          {/* Add bot: the templates first, then what they fill in. */}
+          {newBot ? <TemplatePicker form={form} /> : null}
           {newBot ? <Field label="SOUL.md">{soul}</Field> : soul}
           {/* The board's note under it: general, or what it names. */}
           {newBot ? null : (
@@ -307,8 +306,6 @@ export const SoulPage = ({ form }) => {
               </AlertBanner>
             </div>
           )}
-          {/* Add bot: the templates right under what they fill in. */}
-          {newBot ? <TemplatePicker form={form} /> : null}
           {nameFirst ? null : nameField}
           {/* Add bot leaves the always-on rules to Bot settings, so its
               first step fits (DASH-288 review). */}

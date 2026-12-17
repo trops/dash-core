@@ -1227,6 +1227,7 @@ const botController = {
    */
   handleEvent(event) {
     if (!this._ready || !event || !event.eventType) return;
+    require("../bots/sendBack").sendBack(this, event); // a check's Send back (DASH-337)
     // Each matching subscription's action (DASH-187): hand-ons below, as
     // before; run fresh, pause, turn on and notify by _triggerAction. A
     // subscription's "only when" must hold for either.
@@ -1243,6 +1244,7 @@ const botController = {
       if (!bots.includes(bot)) bots.push(bot);
     }
     for (const bot of bots) {
+      if (this._dryRunPass && this._dryRunPass(bot, event)) continue; // a dry run skips it (DASH-349)
       const loop = checkChain(
         event,
         bot.id,
@@ -1659,9 +1661,9 @@ const botController = {
       const tables = this._tableKeys(bot.workspaceId);
       const handoff = readHandoff(c.output, { tables });
       if (!handoff.found) return null;
-      const from = event.originBotId
-        ? this._store.get(event.originBotId)
-        : null;
+      // A dry run's skipped bot passed on the one's before it (DASH-349).
+      const fromId = event.passedFrom || event.originBotId;
+      const from = fromId ? this._store.get(fromId) : null;
       const ctx =
         event.jobId && this._jobs && this._jobs.contextOf
           ? this._jobs.contextOf(event.jobId)
@@ -3078,18 +3080,14 @@ const botController = {
    * (ctx.output) picks, else its input (ctx.prompt), else its job.
    */
   resolvedBot(id, ctx = null) {
-    const bot = this._store.get(id);
-    if (!bot) return null;
-    const ownSettings = Array.isArray(bot.settings) && bot.settings.length;
-    if (bot.workspaceId == null && !ownSettings) return bot;
-    // Its team's settings, and its own on top (DASH-136).
-    const team = withBotSettings(
-      bot.workspaceId == null
-        ? null
-        : this._store.getTeamSettings(bot.workspaceId),
-      bot,
-    );
+    const stored = this._store.get(id);
+    if (!stored) return null;
+    const own = Array.isArray(stored.settings) && stored.settings.length;
+    if (stored.workspaceId == null && !own) return stored;
     const c = ctx || {};
+    // Its team's settings, its own on top (DASH-136), and in a dry run its
+    // skipped checks left out and run-only values on top (DASH-349).
+    const { bot, team } = this._botForJob(stored, c.jobId);
     const picks = {
       ...(c.jobId && this._jobs && this._jobs.picksOf
         ? this._jobs.picksOf(c.jobId)
@@ -3129,15 +3127,14 @@ const botController = {
    * skipped instead).
    */
   /**
-   * Do this team's bots use the standard handoff (DASH-101)? Off unless
-   * turned on: each bot's answer has its handoff checked (Dash's Handoff
-   * check, first), Dash handles none / ask / split, and the next bot gets
-   * the job's context and the handoff instead of the raw event.
+   * Do this team's bots use the standard handoff (DASH-101)? Always, for a
+   * team (John 2026-12-16: one format, no switch): each bot's answer has
+   * its handoff checked (Dash's Handoff check, first), Dash handles none /
+   * ask / split, and the next bot gets the job's context and the handoff
+   * instead of the raw event. A bot on no team has none.
    */
   usesHandoffs(workspaceId) {
-    if (workspaceId === null || workspaceId === undefined) return false;
-    const t = this._store.getTeamSettings(workspaceId);
-    return !!(t && t.usesHandoffs === true);
+    return workspaceId !== null && workspaceId !== undefined;
   },
 
   /** The check packages here: Dash's, installed ones, the built-in kinds. */
@@ -3303,6 +3300,7 @@ const botController = {
           return failed;
         },
         gitToken: (bot) => this._gitTokenFor(bot),
+        providerSources: () => this.listToolSources(workspaceId),
         // A bot's ticket source (DASH-135): a provider of that tracker is
         // in Dash, and the bot has one.
         trackerStatus: (bot, source) => {
@@ -3493,16 +3491,13 @@ const botController = {
     return { jobId: job.id, botId: first.id, item };
   },
 
+  // The standard handoff is always on (John 2026-12-16): off is refused.
   setUsesHandoffs(workspaceId, on) {
     if (workspaceId === null || workspaceId === undefined) {
       return { error: "Which team?" };
     }
-    if (typeof this._markUntested === "function")
-      this._markUntested(
-        workspaceId,
-        `the standard handoff was turned ${on ? "on" : "off"}`,
-      );
-    return this._store.setTeamSettings(workspaceId, { usesHandoffs: !!on });
+    if (!on) return { error: "The standard handoff is always on." };
+    return this._store.getTeamSettings(workspaceId);
   },
 
   oneJobAtATime(workspaceId) {
@@ -6436,11 +6431,11 @@ const botController = {
       const id = rest.join(":") || null;
       const out = { ...entry, scope }; // monthlyUsd, and period (DASH-324)
       if (scope === "bot") out.botId = id;
-      if (scope === "workspace") {
-        out.workspaceId = id;
+      if (scope === "workspace" || scope === "workflow") {
+        out.workspaceId = id && id.split("/")[0]; // a workflow's is "<id>/main"
         let ws = null;
         try {
-          ws = this._loadWorkspace(id);
+          ws = this._loadWorkspace(out.workspaceId);
         } catch (_e) {
           ws = null;
         }
@@ -6899,6 +6894,7 @@ const botController = {
       via: opts.via || null,
       // A team's self-test (DASH-109): its outward commands are blocked.
       ...(selfTest ? { selfTest: true } : {}),
+      ...(this._dryRunOpts ? this._dryRunOpts(jobId) : {}), // its run-only values (DASH-349)
       // A job's run on a team with the standard handoff: what its setup
       // refuses fails the run (DASH-115). Other runs are told no.
       ...(jobId &&

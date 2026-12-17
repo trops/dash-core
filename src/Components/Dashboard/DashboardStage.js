@@ -3518,7 +3518,7 @@ const DashboardStageInner = ({
                           botsDirtyRef.current = d;
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
-                        // The dashboard brief (DASH-316) is the dashboard's.
+                        onOpenDashboardSettings={openConfig}
                         onSaveBrief={(brief) =>
                           saveRightAway(
                             { ...workspaceSelected, brief: cleanBrief(brief) },

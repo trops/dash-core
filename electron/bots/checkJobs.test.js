@@ -337,6 +337,55 @@ describe("a bot with checks", () => {
     );
   });
 
+  it("a step that sends back to another bot ends the job, and its failed event names that bot (DASH-337)", async () => {
+    bot("bot_c");
+    bot("bot_w", {
+      checks: {
+        steps: [{ ...NO_TODOS, backTo: "bot_c" }],
+        onFail: "retry",
+      },
+    });
+    userRun("bot_w", "TODO");
+    assert.ok(await until(() => onlyJob().tasks[0].status === "closed"));
+    // Not tried again by its own bot: the work goes back to bot_c.
+    assert.equal(started.length, 0);
+    assert.equal(completedEvents().length, 0);
+    assert.equal(failedEvents().length, 1);
+    assert.equal(failedEvents()[0].sendBackTo, "bot_c");
+    // The step ends "sent back", not failed: the job goes on with bot_c.
+    assert.equal(notices[notices.length - 1].state, "sent-back");
+    assert.match(
+      failedEvents()[0].content.error,
+      /Didn't pass "No TODOs" on try 1/,
+    );
+  });
+
+  it("sends back at most 3 times in one chain, then it fails as a failure (DASH-337)", async () => {
+    bot("bot_c");
+    bot("bot_w", {
+      checks: { steps: [{ ...NO_TODOS, backTo: "bot_c" }], onFail: "retry" },
+    });
+    for (let i = 0; i < 4; i++) {
+      userRun("bot_w", "TODO");
+      assert.ok(await until(() => failedEvents().length === i + 1));
+    }
+    const to = failedEvents().map((e) => e.sendBackTo || null);
+    assert.deepEqual(to, ["bot_c", "bot_c", "bot_c", null]);
+    assert.equal(notices[notices.length - 1].state, "stopped");
+  });
+
+  it("a step whose send back names its own bot retries as before (DASH-337)", async () => {
+    bot("bot_w", {
+      checks: {
+        steps: [{ ...NO_TODOS, backTo: "bot_w" }],
+        onFail: "retry",
+        maxTries: 2,
+      },
+    });
+    userRun("bot_w", "TODO");
+    assert.ok(await until(() => started.length === 1));
+  });
+
   it('a step set to "you" waits for you on a bot that stops (DASH-213)', async () => {
     bot("bot_w", {
       checks: { steps: [{ ...NO_TODOS, onFail: "you" }], onFail: "stop" },

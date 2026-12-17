@@ -469,11 +469,20 @@ class BotStore {
 
   // ---- Team settings (bot-teams TEAM-002) --------------------------------
 
-  /** Per-dashboard team settings; defaults { leadEnabled: true }. */
+  /**
+   * Per-dashboard team settings; defaults { leadEnabled: true }. The
+   * standard handoff is always on (John 2026-12-16: one format for every
+   * team), so a saved off reads as on. A team's bots ran strict by default
+   * only where it had been turned on: that stays as strictBots.
+   */
   getTeamSettings(workspaceId) {
     const { teams } = this._load();
-    const key = String(workspaceId);
-    return { leadEnabled: true, ...((teams && teams[key]) || {}) };
+    const saved = (teams && teams[String(workspaceId)]) || {};
+    const strictBots =
+      typeof saved.strictBots === "boolean"
+        ? saved.strictBots
+        : saved.usesHandoffs === true;
+    return { leadEnabled: true, ...saved, strictBots, usesHandoffs: true };
   }
 
   /** Every dashboard's team settings: { [workspaceId]: settings }. */

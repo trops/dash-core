@@ -7,14 +7,9 @@ import {
   ConfirmationModal,
   Caption,
   Card,
-  ChatAvatar,
-  EmptyState,
-  FontAwesomeIcon,
   InputText,
   ListRow,
   SegmentedControl,
-  SelectableCard,
-  StatusBadge,
   Toast,
   useStatusTokens,
 } from "@trops/dash-react";
@@ -25,7 +20,6 @@ import { BotPageModal } from "../../Bots/BotPageModal";
 import { TeamSettingsPanel } from "../../Bots/TeamSettingsForm";
 import { STOP_ROWS } from "../../Bots/TeamSetupParts";
 import { TeamSkills } from "../../Bots/TeamSkills";
-import { initialsOf } from "../../Bots/TeamStrip";
 import { useSpending } from "../../Bots/useSpending";
 import { money } from "../../Bots/spendingText";
 import { useTeamActions } from "../../Bots/Workflow/useTeamActions";
@@ -36,6 +30,7 @@ import {
 } from "../../Bots/Workflow/workflowModel";
 import { useConfigTokens } from "../ConfigListRow";
 import { AddBotsWindow } from "./AddBotsWindow";
+import { BotsCard } from "./TeamBotsCard";
 import { SharedValueForm, kindLabel } from "./SharedValueForm";
 import { noteSetupChanged } from "../../Bots/teamSetupStore";
 
@@ -115,94 +110,6 @@ export function setupReason(row) {
 function teamOrder(lead, members) {
   return [...(lead ? [lead] : []), ...(members || [])];
 }
-
-/** A bot's face with its setup dot (56). */
-const TileAvatar = ({ bot, needs }) => {
-  const why = needs ? `Needs something: ${needs}` : "Has what it needs";
-  return (
-    <span className="relative inline-flex">
-      <ChatAvatar className="h-12 w-12 rounded-full text-sm">
-        {initialsOf(bot)}
-      </ChatAvatar>
-      <span
-        role="img"
-        aria-label={why}
-        title={why}
-        data-testid="bot-setup-dot"
-        data-state={needs ? "warning" : "success"}
-        className="absolute"
-        style={{ right: -4, bottom: -4 }}
-      >
-        <StatusBadge compact state={needs ? "warning" : "success"} />
-      </span>
-    </span>
-  );
-};
-
-/** The team's bots as profile tiles; a tile opens the bot's window. */
-const BotsCard = ({
-  bots,
-  loading,
-  roles,
-  needsOf,
-  statusOf,
-  onOpen,
-  onOpenBotsView,
-  onAddBots,
-}) => (
-  <Card
-    variant="outline"
-    title="Bots"
-    padding="px-4 py-3"
-    testId="team-bots"
-    actions={
-      <div className="flex flex-row items-center gap-3">
-        <Button3
-          title="Open workflow"
-          size="sm"
-          disabled={!onOpenBotsView}
-          onClick={() => onOpenBotsView && onOpenBotsView()}
-        />
-        <Button2 title="+ Add to team" size="sm" onClick={onAddBots} />
-      </div>
-    }
-  >
-    {bots.length ? (
-      <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}
-      >
-        {bots.map((b) => {
-          const needs = needsOf(b.id);
-          // What the Bots page said: a bot that isn't idle says so
-          // (Running, Paused, Needs approval…).
-          const now = statusOf(b.id);
-          return (
-            <SelectableCard
-              key={b.id}
-              icon={<TileAvatar bot={b} needs={needs} />}
-              label={b.name || "Untitled bot"}
-              description={[
-                roles[b.id] || null,
-                now && now !== "Idle" ? now : null,
-                needs ? "Needs something" : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              onSelect={() => onOpen(b.id)}
-            />
-          );
-        })}
-      </div>
-    ) : loading ? null : (
-      <EmptyState
-        icon={<FontAwesomeIcon icon="robot" className="h-8 w-8 opacity-50" />}
-        title="No bots on this dashboard yet"
-        description="+ Add to team adds one of your bots, or makes a new one."
-      />
-    )}
-  </Card>
-);
 
 /** Typed dollars → a positive amount, null (no limit) or NaN (not money). */
 function readAmount(text) {
@@ -299,7 +206,7 @@ const BudgetCard = ({ workspaceId, bots, saveRef, onChange }) => {
     }
     try {
       await setBudget(
-        "workspace",
+        "workflow",
         id,
         amount === null ? null : { amount, period },
       );
@@ -668,6 +575,16 @@ export const TeamPage = ({
         onOpen={(id) => openBot(id)}
         onOpenBotsView={onOpenBotsView}
         onAddBots={() => setAdding(true)}
+        onTurnOffLead={async () => {
+          const api = botsApi();
+          if (!api || !api.setLeadEnabled || workspaceId == null) return;
+          await api.setLeadEnabled(
+            workspaceId,
+            false,
+            (workspace && workspace.name) || "",
+          );
+          refresh();
+        }}
       />
       <Card
         variant="outline"

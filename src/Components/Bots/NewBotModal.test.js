@@ -74,6 +74,12 @@ const footerButton = (name) => within(footer()).getByRole("button", { name });
 const menuItem = (name) =>
   screen.getAllByRole("button").find((b) => b.textContent === name);
 
+// A template: an outline card with a row button in it (the New bot board).
+const tplCard = (label) =>
+  within(screen.getByTestId(`selectable-card-${label}`)).getAllByRole(
+    "button",
+  )[0];
+
 describe("NewBotModal — Add bot", () => {
   test("opens on Name and SOUL.md, with a dot on it until it has a job", () => {
     setup({});
@@ -86,7 +92,8 @@ describe("NewBotModal — Add bot", () => {
       "true",
     );
     expect(footerButton("Create bot")).toBeDisabled();
-    expect(footer()).toHaveTextContent("Give it a name and a job");
+    // The New bot board's footer has no note (DASH-337).
+    expect(footer()).not.toHaveTextContent("Give it a name and a job");
     type(nameBox(), "Digest");
     type(soulBox(), "Sum up the week.");
     expect(menuItem("Name and SOUL.md")).not.toHaveAttribute("data-attention");
@@ -121,21 +128,18 @@ describe("NewBotModal — Add bot", () => {
     expect(
       within(screen.getByTestId("bot-templates"))
         .getAllByRole("button")
-        .map((b) => b.querySelector("span").textContent),
-    ).toEqual(["Writes docs", "Reviews PRs", "Watches CI"]);
-    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
+        .map((b) => b.textContent.replace(/(Comments|Opens|After).*$/, "")),
+    ).toEqual(["Reviews PRs", "Watches CI", "Writes docs"]);
+    fireEvent.click(tplCard("Reviews PRs"));
     expect(nameBox()).toHaveValue("Reviewer");
     expect(soulBox().value).toMatch(/^# Reviewer/);
-    expect(screen.getByTestId("selectable-card-Reviews PRs")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(tplCard("Reviews PRs")).toHaveAttribute("aria-current", "true");
     // Nothing was written over it: switching doesn't ask.
-    fireEvent.click(screen.getByTestId("selectable-card-Watches CI"));
+    fireEvent.click(tplCard("Watches CI"));
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(nameBox()).toHaveValue("CI watcher");
     // The chosen one again: back to a blank bot.
-    fireEvent.click(screen.getByTestId("selectable-card-Watches CI"));
+    fireEvent.click(tplCard("Watches CI"));
     expect(nameBox()).toHaveValue("");
     expect(soulBox()).toHaveValue("");
   });
@@ -150,7 +154,7 @@ describe("NewBotModal — Add bot", () => {
     );
     await waitFor(() => expect(api.listToolSources).toHaveBeenCalled());
     await act(async () => {});
-    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    fireEvent.click(tplCard("Writes docs"));
     expect(screen.getByTestId("template-missing")).toHaveTextContent(
       "Not in your Dash, so left out: the git-pr-workflow skill.",
     );
@@ -167,9 +171,9 @@ describe("NewBotModal — Add bot", () => {
 
   test("over what the user wrote, a template asks before replacing it", () => {
     setup({});
-    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    fireEvent.click(tplCard("Writes docs"));
     type(soulBox(), "# Docs\n\nMy own rules.");
-    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
+    fireEvent.click(tplCard("Reviews PRs"));
     const ask = screen.getByTestId("confirmation-modal");
     expect(ask).toHaveTextContent("Replace what you wrote?");
     // Keep: nothing changes.
@@ -177,7 +181,7 @@ describe("NewBotModal — Add bot", () => {
     expect(soulBox()).toHaveValue("# Docs\n\nMy own rules.");
     expect(nameBox()).toHaveValue("Docs");
     // Replace.
-    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
+    fireEvent.click(tplCard("Reviews PRs"));
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Replace"),
     );
@@ -187,7 +191,7 @@ describe("NewBotModal — Add bot", () => {
   test("a name the user typed stays when a template is picked (John, 2026-12-15)", async () => {
     const { api } = setup({});
     type(nameBox(), "Test bot from Create");
-    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    fireEvent.click(tplCard("Writes docs"));
     // Only a name typed: nothing to ask, the template fills SOUL.md.
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
     expect(nameBox()).toHaveValue("Test bot from Create");
@@ -199,7 +203,7 @@ describe("NewBotModal — Add bot", () => {
 
   test("over a copy's text, it asks to replace the copied text", () => {
     setup({ initial: { name: "Digest (copy)", instructions: "Sum up." } });
-    fireEvent.click(screen.getByTestId("selectable-card-Writes docs"));
+    fireEvent.click(tplCard("Writes docs"));
     expect(screen.getByTestId("confirmation-modal")).toHaveTextContent(
       "Replace the copied text?",
     );
@@ -252,8 +256,10 @@ describe("NewBotModal — Add bot", () => {
     const { api } = setup({ workspaceId: 7 });
     // The board's subtitle: "New bot"; its team shows in the checkbox.
     expect(screen.getByTestId("new-bot-status")).toHaveTextContent("New bot");
-    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
-    expect(screen.getByLabelText("Show its results on Support")).toBeChecked();
+    fireEvent.click(tplCard("Reviews PRs"));
+    expect(
+      screen.getByLabelText("Show results on the dashboard"),
+    ).toBeChecked();
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(api.addBotWidget).toHaveBeenCalled());
     expect(api.save.mock.calls[0][0]).toMatchObject({
@@ -268,8 +274,8 @@ describe("NewBotModal — Add bot", () => {
 
   test("unticked, its results aren't added to the dashboard", async () => {
     const { api, onSaved } = setup({ workspaceId: 7 });
-    fireEvent.click(screen.getByTestId("selectable-card-Reviews PRs"));
-    fireEvent.click(screen.getByLabelText("Show its results on Support"));
+    fireEvent.click(tplCard("Reviews PRs"));
+    fireEvent.click(screen.getByLabelText("Show results on the dashboard"));
     fireEvent.click(footerButton("Create bot"));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(api.addBotWidget).not.toHaveBeenCalled();
@@ -328,7 +334,7 @@ describe("NewBotModal — Add bot", () => {
       name: "Create bot",
     }).parentElement;
     expect(
-      within(footer).getByLabelText("Show its results on Support"),
+      within(footer).getByLabelText("Show results on the dashboard"),
     ).toBeChecked();
     expect(
       within(footer).getByRole("button", { name: "Test" }),

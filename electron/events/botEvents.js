@@ -87,6 +87,8 @@ const BOTS_SET_ASKS_TASK_PASSPHRASE = "bots-set-asks-task-passphrase";
 const BOTS_SET_ONE_JOB_AT_A_TIME = "bots-set-one-job-at-a-time";
 // A team's workflow name (Create's dashboard copy, release 8).
 const BOTS_SET_WORKFLOW_NAME = "bots-set-workflow-name";
+// The Workflow's Dry run (DASH-349).
+const BOTS_DRY_RUN = "bots-dry-run";
 // A team uses the standard handoff between its bots (DASH-101).
 const BOTS_SET_USES_HANDOFFS = "bots-set-uses-handoffs";
 // Check packages (DASH-106).
@@ -247,6 +249,7 @@ module.exports = {
   BOTS_SET_ASKS_TASK_PASSPHRASE,
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
+  BOTS_DRY_RUN,
   BOTS_SET_USES_HANDOFFS,
   BOTS_CHECK_PACKAGES_LIST,
   BOTS_CHECK_PACKAGES_SEARCH,

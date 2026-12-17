@@ -1407,7 +1407,7 @@ function ListRow({
           ? {
               type: "button",
               onClick,
-              "aria-current": selected ? "true" : undefined,
+              "aria-current": selected || ariaCurrent ? "true" : undefined,
               "aria-label": ariaLabel || undefined,
             }
           : null,
@@ -1436,7 +1436,7 @@ function ListRow({
         {
           type: "button",
           onClick,
-          "aria-current": selected ? "true" : undefined,
+          "aria-current": selected || ariaCurrent ? "true" : undefined,
           "aria-label": ariaLabel || undefined,
         },
         iconNode,

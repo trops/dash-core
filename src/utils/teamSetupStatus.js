@@ -141,7 +141,7 @@ export function teamSetupStatus({ bots = [], team = null, check = null } = {}) {
 const quoted = (s) => `“${s}”`;
 
 /** "Workspace Bot needs “Work folder”" / "…needs “A” and “B”". */
-function botNeeds(row) {
+export function botNeeds(row) {
   const labels = (row.missing || []).map((m) => quoted(m.label || m.name));
   if (labels.length) {
     const said =

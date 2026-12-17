@@ -13,11 +13,12 @@ import {
 afterEach(() => _resetSetupStore());
 
 describe("teamSetupStore", () => {
-  it("keeps a team's last check (ok, problems, off, at), by id as a string", () => {
+  it("keeps a team's last check (ok, problems, off, repos, at), by id as a string", () => {
     rememberSetupCheck(7, {
       ok: false,
       problems: [{ kind: "repo-read", message: "x" }],
       off: [{ botId: "c", bot: "Coder", command: "npm test" }],
+      repos: [{ key: "dash-core", ok: true, text: "dash-core: clean" }],
       at: "2026-11-27T10:00:00Z",
       text: "…",
     });
@@ -25,6 +26,10 @@ describe("teamSetupStore", () => {
       ok: false,
       problems: [{ kind: "repo-read", message: "x" }],
       off: [{ botId: "c", bot: "Coder", command: "npm test" }],
+      repos: [{ key: "dash-core", ok: true, text: "dash-core: clean" }],
+      workFolder: null,
+      needs: null,
+      checked: null,
       at: "2026-11-27T10:00:00Z",
     });
     expect(lastSetupCheck(8)).toBeNull();
@@ -39,12 +44,13 @@ describe("teamSetupStore", () => {
 
   it("tells listeners which team changed, until they unsubscribe", () => {
     const seen = [];
-    const off = onSetupChanged((id) => seen.push(id));
+    const off = onSetupChanged((id, what) => seen.push(`${id}:${what}`));
     rememberSetupCheck(7, { ok: true, problems: [] });
     noteSetupChanged(9);
     off();
     noteSetupChanged(9);
-    expect(seen).toEqual(["7", "9"]);
+    // A kept check says "check"; anything else "change" (DASH-337).
+    expect(seen).toEqual(["7:check", "9:change"]);
   });
 
   it("one listener's error doesn't stop the others", () => {
