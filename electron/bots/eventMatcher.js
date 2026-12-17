@@ -15,6 +15,7 @@
 "use strict";
 
 const { isHandOn } = require("./triggerActions");
+const { teamIdsOf, asTeamMember } = require("./teams");
 
 /**
  * Copied dashboards reuse widget ids, so one eventType can come from several
@@ -62,19 +63,19 @@ function matchSubscriptions(bots, event, opts = {}) {
     // Team scoping: a bot on a dashboard's team only hears events stamped
     // with that dashboard. An unassigned bot (no workspaceId) listens
     // everywhere. Ids compare as strings (older saves may hold numeric ids).
-    if (
-      eventWorkspace &&
-      bot.workspaceId &&
-      String(bot.workspaceId) !== String(eventWorkspace)
-    ) {
-      continue;
+    // A bot on several teams (DASH-347) hears each of them, and runs for
+    // the one the event came from.
+    const teams = teamIdsOf(bot);
+    if (eventWorkspace && teams.length) {
+      if (!teams.includes(String(eventWorkspace))) continue;
     }
+    const member = eventWorkspace ? asTeamMember(bot, eventWorkspace) : bot;
     const subs = Array.isArray(bot.subscriptions) ? bot.subscriptions : [];
     for (const s of subs) {
       if (!s || !sameEventType(s.eventType, event.eventType)) continue;
       if (!sameDashboard(s, event)) continue;
       if (bot.id === excludeBotId && isHandOn(s)) continue;
-      out.push({ bot, sub: s });
+      out.push({ bot: member, sub: s });
     }
   }
   return out;
@@ -93,8 +94,8 @@ function matchSubscribedBots(bots, event, opts = {}) {
   const out = [];
   for (const { bot, sub } of matchSubscriptions(bots, event, opts)) {
     if (!isHandOn(sub) || bot.id === (opts.excludeBotId || null)) continue;
-    if (seen.has(bot)) continue;
-    seen.add(bot);
+    if (seen.has(bot.id)) continue;
+    seen.add(bot.id);
     out.push(bot);
   }
   return out;

@@ -6,6 +6,7 @@
  * open. A search or a status filter opens only the teams that match. Pure.
  */
 import { approvalText } from "../Bots/DashTeamApprovals";
+import { botTeamIds, botsOnTeam, isOnTeam } from "../Bots/teamUtils";
 
 export const DASH_KEY = "team:dash";
 export const EMPTY_KEY = "team:empty";
@@ -130,7 +131,8 @@ export function botsTree({
   for (const w of workspaces || []) {
     const id = idOf(w && w.id);
     if (!id) continue;
-    const here = own.filter((b) => idOf(b.workspaceId) === id);
+    // A bot on several teams (DASH-347) is on each team's row.
+    const here = botsOnTeam(own, id);
     const lead = here.find((b) => b.role === "lead") || null;
     const members = here.filter((b) => b.role !== "lead");
     if (!members.length) {
@@ -184,7 +186,7 @@ export function botsTree({
 
   // On no dashboard: talked to directly. A lead whose dashboard is gone
   // shows here too, so it can be removed.
-  const lone = own.filter((b) => !known.has(idOf(b.workspaceId)));
+  const lone = own.filter((b) => !botTeamIds(b).some((t) => known.has(t)));
   if (lone.length) {
     push({
       key: LONE_KEY,
@@ -251,9 +253,7 @@ export function treeNeeds({
       const ws = bot ? idOf(bot.workspaceId) : null;
       const hasTeam =
         !!ws &&
-        (bots || []).some(
-          (b) => b && b.role !== "lead" && idOf(b.workspaceId) === ws,
-        );
+        (bots || []).some((b) => b && b.role !== "lead" && isOnTeam(b, ws));
       return {
         id: a.id,
         botId: a.request.botId,

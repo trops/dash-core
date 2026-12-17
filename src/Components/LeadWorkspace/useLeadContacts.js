@@ -36,6 +36,7 @@ import { useRegistryAuthGate } from "../../hooks/useRegistryAuthGate";
 import { seedConversation } from "./workspacePlan";
 import { buildKind } from "./workspaceBuild";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /**
  * Who the Lead conversation is with and what it's about (split from
  * LeadWorkspace, DASH-291): the leads and bots, the lead picked, a door's
@@ -160,9 +161,7 @@ export function useLeadContacts(ctx) {
     () =>
       leadTeamWs === null || leadTeamWs === undefined
         ? EMPTY
-        : (all.bots || []).filter(
-            (b) => b && String(b.workspaceId) === String(leadTeamWs),
-          ),
+        : (all.bots || []).filter((b) => b && isOnTeam(b, leadTeamWs)),
     [all.bots, leadTeamWs],
   );
   const leadTeamSetup = useTeamSetup(leadTeamWs, leadTeamBots);

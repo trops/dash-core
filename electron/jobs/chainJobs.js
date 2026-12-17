@@ -14,6 +14,7 @@
 
 const { botEventType } = require("../bots/botEvents");
 const { isHandOn } = require("../bots/triggerActions");
+const { isOnTeam } = require("../bots/teams");
 
 /**
  * Does a run of this bot start a chain? Another bot on its team is started
@@ -31,8 +32,7 @@ function startsChain(store, bot) {
     (o) =>
       o &&
       o.id !== bot.id &&
-      o.workspaceId != null &&
-      String(o.workspaceId) === ws &&
+      isOnTeam(o, ws) &&
       // Only a hand-on joins the job (DASH-187): run fresh, pause and
       // notify don't make a chain.
       (o.subscriptions || []).some(
@@ -70,11 +70,7 @@ function chainAfter(store, fromBot, max = 20) {
   if (!fromBot || !fromBot.id || fromBot.workspaceId == null) return [];
   if (!store || typeof store.list !== "function") return [];
   const ws = String(fromBot.workspaceId);
-  const team = store
-    .list()
-    .filter(
-      (o) => o && o.id && o.workspaceId != null && String(o.workspaceId) === ws,
-    );
+  const team = store.list().filter((o) => o && o.id && isOnTeam(o, ws));
   const out = [];
   const seen = new Set([fromBot.id]);
   let at = fromBot;
@@ -118,11 +114,9 @@ function leadInLine(store, bot, opts = {}) {
     store && typeof store.get === "function"
       ? store.get(src.originBotId)
       : null;
-  return (
-    !!from &&
-    from.workspaceId != null &&
-    String(from.workspaceId) === String(bot.workspaceId)
-  );
+  // A bot on several teams (DASH-347) is on the lead's team if it's one
+  // of its teams.
+  return !!from && isOnTeam(from, bot.workspaceId);
 }
 
 /**

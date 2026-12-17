@@ -13,6 +13,7 @@
 "use strict";
 
 const { isSkillName } = require("./skillFormat");
+const { teamIdsOf } = require("../bots/teams");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const isFixRun = (r) =>
@@ -77,10 +78,16 @@ function skillUsage({
     const own = names(bot.skills);
     const ws = bot.workspaceId;
     // A lead gets none of its team's skills (skillTools.attachedSkillNames).
-    const team =
-      ws != null && ws !== "" && teams && bot.role !== "lead"
-        ? names((teams[ws] || {}).skills)
-        : [];
+    // A bot on several teams (DASH-347) gets each team's skills there.
+    const teamSkills = [];
+    if (teams && bot.role !== "lead") {
+      for (const t of teamIdsOf(bot)) {
+        for (const n of names((teams[t] || {}).skills)) {
+          teamSkills.push({ n, ws: t });
+        }
+      }
+    }
+    const team = [...new Set(teamSkills.map((x) => x.n))];
     const seen = new Set();
     for (const n of own) {
       seen.add(n);
@@ -91,12 +98,13 @@ function skillUsage({
         via: "bot",
       });
     }
-    for (const n of team) {
+    for (const { n, ws: from } of teamSkills) {
       if (seen.has(n)) continue;
+      seen.add(n);
       entry(n).bots.push({
         id: bot.id,
         name: bot.name || "",
-        workspaceId: ws ?? null,
+        workspaceId: from,
         via: "team",
       });
     }

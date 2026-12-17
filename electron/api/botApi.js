@@ -163,6 +163,10 @@ const botApi = {
       continueConversation,
       // A Dash team run inside a Create plan: that plan's memory (4e-1).
       planId: (opts && opts.planId) || null,
+      // The team it runs for, when it's on several (DASH-347); else its
+      // first team.
+      workspaceId:
+        opts && opts.workspaceId != null ? String(opts.workspaceId) : null,
     }),
   /** The bot's latest runs (oldest first), answers decrypted. */
   getRuns: (botId, limit) =>

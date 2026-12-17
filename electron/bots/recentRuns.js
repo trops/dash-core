@@ -37,10 +37,13 @@ function recentRuns({ bots, getRuns, limit = 10 }) {
         t,
         botId: bot.id,
         botName: bot.name || bot.id,
+        // The team the run was for (DASH-347), else the bot's first team.
         workspaceId:
-          bot.workspaceId === null || bot.workspaceId === undefined
-            ? null
-            : String(bot.workspaceId),
+          run.workspaceId != null
+            ? String(run.workspaceId)
+            : bot.workspaceId === null || bot.workspaceId === undefined
+              ? null
+              : String(bot.workspaceId),
         run,
       });
     }

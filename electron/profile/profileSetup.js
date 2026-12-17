@@ -35,7 +35,14 @@ const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 // A bot's fields that belong to this computer: its conversation, and the
 // approvals given here (tools that skip the prompt, the approval policy) —
 // approvals are given on each computer, never carried.
-const BOT_LOCAL_FIELDS = ["session", "allowedTools", "approvalPolicy", "ref"];
+// teamSessions (DASH-347): its session on each of its other teams.
+const BOT_LOCAL_FIELDS = [
+  "session",
+  "teamSessions",
+  "allowedTools",
+  "approvalPolicy",
+  "ref",
+];
 
 // Fields that change by themselves (opening, saving, running) and don't
 // make two copies different.

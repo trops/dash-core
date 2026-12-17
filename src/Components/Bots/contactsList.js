@@ -6,7 +6,7 @@
  *
  * Pure: no React, no IPC.
  */
-import { groupBotsByTeam } from "./teamUtils";
+import { groupBotsByTeam, isOnTeam } from "./teamUtils";
 import { INTERRUPTED_TEXT, toPlainText, waitingText } from "./botConversation";
 
 export const SORTS = ["recent", "az"];
@@ -152,7 +152,7 @@ export function pinnedLeadOf(bots, workspaceId) {
         b.role === "lead" &&
         b.workspaceId !== null &&
         b.workspaceId !== undefined &&
-        String(b.workspaceId) === String(workspaceId),
+        isOnTeam(b, workspaceId),
     ) || null
   );
 }

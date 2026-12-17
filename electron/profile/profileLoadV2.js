@@ -24,6 +24,7 @@ const {
   samePackage,
 } = require("../registry/packageRef");
 const { isNewerVersion } = require("../utils/isNewerVersion");
+const { isOnTeam, teamIdsOf } = require("../bots/teams");
 
 const DEFAULT_PROFILE_ID = "default";
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+)?$/;
@@ -1078,7 +1079,7 @@ async function applyLoadV2(win, appId, manifest, choices = {}, deps = {}) {
       if (role && row.localId) byRole[role] = row.localId;
     } else {
       for (const b of d.allBots() || []) {
-        if (String(b.workspaceId) !== String(wsId)) continue;
+        if (!isOnTeam(b, wsId)) continue;
         if (!refMatches("bot-team", b, row.package)) continue;
         const role = b.installedFrom && b.installedFrom.role;
         if (role) byRole[role] = b.id;
@@ -1129,7 +1130,7 @@ async function applyLoadV2(win, appId, manifest, choices = {}, deps = {}) {
       const wsId = entry.dashboard ? dashId[entry.dashboard] : null;
       // Members by name (a member renamed here keeps its own choices).
       for (const b of bots) {
-        if (String(b.workspaceId) !== String(wsId)) continue;
+        if (!isOnTeam(b, wsId)) continue;
         if (!refMatches("bot-team", b, row.package)) continue;
         const o =
           overlay.members && own(overlay.members, b.name)
@@ -1148,7 +1149,7 @@ async function applyLoadV2(win, appId, manifest, choices = {}, deps = {}) {
   const botIds = new Set();
   for (const b of after) {
     if (!b || b.system === "dash-team") continue;
-    if (b.workspaceId != null && dashIds.has(String(b.workspaceId))) {
+    if (teamIdsOf(b).some((t) => dashIds.has(t))) {
       botIds.add(String(b.id));
     }
   }

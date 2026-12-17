@@ -22,6 +22,7 @@ import { useTeamSetups } from "../Bots/useTeamSetup";
 import { TeamSetupBadge } from "../Bots/TeamSetupBanner";
 import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
 
+import { isOnTeam } from "../Bots/teamUtils";
 const isDashTeamBot = (bot) => !!bot && bot.system === "dash-team";
 // The views the page's foot opens in place (bot-factory US-019 AC5:
 // spending by bot, dashboard and provider; US-003 AC5 / US-014 AC9: the
@@ -217,7 +218,7 @@ export const BotsPage = ({
       .filter((w) => w && w.id !== undefined && w.id !== null)
       .map((w) => ({
         workspaceId: w.id,
-        bots: all.bots.filter((b) => String(b.workspaceId) === String(w.id)),
+        bots: all.bots.filter((b) => isOnTeam(b, w.id)),
       })),
   );
   const setupOf = (id) => setups.get(String(id)) || null;
