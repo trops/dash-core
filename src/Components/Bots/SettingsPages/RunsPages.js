@@ -258,7 +258,6 @@ export const RunsPage = ({ form }) => {
             WHILE_PAUSED_OPTIONS,
           )
         : null}
-      {form.isTeamRole ? null : <ResultsField form={form} />}
       {sendsShown(form) ? <SendsField form={form} /> : null}
     </>
   );
@@ -431,7 +430,13 @@ export function TeamTasksField({ tasks }) {
   );
 }
 
-/** The lists it reports to its dashboard. */
+/**
+ * Results it reports (John, 2026-12-17, DASH-338: its own page under The
+ * bot, every bot): the lists it reports to its dashboard (`bot.publishes`),
+ * which Wiring and widgets' Shows read.
+ */
+export const ResultsPage = ({ form }) => <ResultsField form={form} />;
+
 const ResultsField = ({ form }) => {
   const t = useDashTokens();
   const {

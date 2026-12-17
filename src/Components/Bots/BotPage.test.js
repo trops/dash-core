@@ -348,6 +348,7 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
+      "Results it reports",
       "Setup and teardown",
       "Its own settings",
     ]);
@@ -412,9 +413,8 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["Commands"]);
   });
 
-  it("a lead's menu: When it runs (its team tasks; held, DASH-338), no setup steps or own settings", () => {
+  it("a lead's menu: Results it reports, no When it runs, setup steps or own settings (DASH-338)", () => {
     setup({ botId: "lead7" });
-    expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
         .getAllByRole("button")
@@ -425,12 +425,10 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
+      "Results it reports",
     ]);
-    expect(
-      within(screen.getByRole("group", { name: "More" }))
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["When it runs"]);
+    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
   });
 
   it("a bot on its team but in no workflow has no When it runs either (John 2026-12-17)", () => {
@@ -482,9 +480,9 @@ describe("BotPage pages (DASH-287)", () => {
     expect(onOpenInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
   });
 
-  it("an old Team tasks or Results request opens a lead's When it runs", () => {
+  it("an old Team tasks request opens Activity (DASH-338)", () => {
     setup({ botId: "lead7", initialTab: "team" });
-    expect(current()).toHaveTextContent("When it runs");
+    expect(current()).toHaveTextContent("Activity");
   });
 
   it("waiting approvals show above every tab", () => {

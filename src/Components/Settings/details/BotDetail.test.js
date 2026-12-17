@@ -1249,7 +1249,7 @@ describe("BotDetail — Results (team-dashboards TD-001)", () => {
 
   it("explains results when the bot has none", () => {
     renderEdit({ ...bot, publishes: [] });
-    expect(screen.getByText("Results it reports")).toBeInTheDocument();
+    expect(screen.getAllByText("Results it reports")[0]).toBeInTheDocument();
     expect(
       screen.getByText(/doesn.t report any results yet/),
     ).toBeInTheDocument();

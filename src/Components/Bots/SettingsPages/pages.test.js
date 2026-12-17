@@ -50,6 +50,7 @@ describe("pageGroups", () => {
           { key: "tools", label: "Tools and permissions" },
           { key: "cmds", label: "Commands" },
           { key: "model", label: "Model" },
+          { key: "results", label: "Results it reports" },
           { key: "steps", label: "Setup and teardown" },
           { key: "job", label: "Its own settings" },
         ],
@@ -57,17 +58,18 @@ describe("pageGroups", () => {
     ]);
   });
 
-  it("no When it runs for a bot in no workflow or a role (John 2026-12-17); a lead keeps it (held)", () => {
-    expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
-      "runs",
-    );
-    for (const b of [bot, role]) {
-      const groups = pageGroups(pageContext(b, { hasDashboard: true }));
-      expect(groups.map((g) => g.label)).toEqual(["Watch", "The bot"]);
-      expect(pageKeys(pageContext(b, { hasDashboard: true }))).not.toContain(
-        "runs",
-      );
+  it("no When it runs for any bot, a lead's too; Results it reports is its own page (John 2026-12-17)", () => {
+    for (const b of [bot, lead, role]) {
+      const keys = pageKeys(pageContext(b, { hasDashboard: true }));
+      expect(keys).not.toContain("runs");
+      expect(
+        pageGroups(pageContext(b, { hasDashboard: true })).map((g) => g.label),
+      ).toEqual(["Watch", "The bot"]);
     }
+    expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
+      "results",
+    );
+    expect(pageKeys(pageContext(role))).not.toContain("results");
   });
 
   it("the board's two groups come first; the kept pages are under them (the menu fits)", () => {
@@ -77,7 +79,7 @@ describe("pageGroups", () => {
         "Watch",
         "The bot",
       ]);
-      expect(groups.length).toBe(b === lead ? 3 : 2);
+      expect(groups.length).toBe(2);
       // 12 pages at most: they fit the window without a scroll.
       expect(groups.flatMap((g) => g.items).length).toBeLessThanOrEqual(12);
     }
@@ -100,11 +102,7 @@ describe("pageGroups", () => {
       pageGroups(ctx, q).flatMap((g) => g.items.map((p) => p.key));
     expect(only("shell")).toEqual(["cmds"]);
     expect(only("SCHEDULE")).toEqual([]);
-    expect(
-      pageGroups(pageContext(lead), "SCHEDULE").flatMap((g) =>
-        g.items.map((p) => p.key),
-      ),
-    ).toEqual(["runs"]);
+    expect(only("publishes")).toEqual(["results"]);
     expect(only("model")).toEqual(["model"]);
     expect(only("zzz")).toEqual([]);
   });
@@ -121,9 +119,9 @@ describe("initialPage / tabOfPage", () => {
     expect(initialPage("settings", "commands", ctx)).toBe("cmds");
     expect(initialPage("settings", "providers", ctx)).toBe("tools");
     expect(initialPage("nonsense", null, ctx)).toBe("activity");
-    // No When it runs but a lead's (DASH-338): an old Results / Team
-    // request opens Activity.
-    expect(initialPage("results", null, ctx)).toBe("activity");
+    // No When it runs (DASH-338): an old Results request opens Results it
+    // reports, an old Team request Activity.
+    expect(initialPage("results", null, ctx)).toBe("results");
     expect(initialPage("team", null, ctx)).toBe("activity");
   });
   it("a page the bot doesn't have opens Activity", () => {

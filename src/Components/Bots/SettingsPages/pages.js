@@ -9,7 +9,7 @@
 // (BotDetail), saved by the footer. The board's two groups (Watch, The
 // bot; DASH-338's Bot Window story). No When it runs page for any bot
 // (John, 2026-12-17): a bot runs as a workflow step, as a check's verdict,
-// or when you or the lead ask.
+// or when you or the lead ask; Results it reports is its own page.
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -62,6 +62,15 @@ const ALL_GROUPS = [
         label: "Model",
         words: "ai engine style turns steps limits minutes cost program",
       },
+      // Its own page (John, 2026-12-17, DASH-338): the lists it reports,
+      // which Wiring and widgets read. Not a Dash team role (it reports
+      // nothing to a dashboard).
+      {
+        key: "results",
+        label: "Results it reports",
+        words: "results publishes reports lists outputs wiring widgets",
+        when: (c) => !c.isTeamRole,
+      },
       {
         key: "steps",
         label: "Setup and teardown",
@@ -73,22 +82,6 @@ const ALL_GROUPS = [
         label: "Its own settings",
         words: "settings values job",
         when: (c) => !c.isTeamRole && !c.hasBuiltin,
-      },
-    ],
-  },
-  // No When it runs for any bot (John, 2026-12-17): a bot runs as a
-  // workflow step, as a check's verdict, or when you or the lead ask. A
-  // lead keeps it, held for Results it reports, which have no other place
-  // yet (asked, DASH-338); its team tasks are on Dashboard settings › Team.
-  {
-    label: "More",
-    items: [
-      {
-        key: "runs",
-        label: "When it runs",
-        words:
-          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
-        when: (c) => c.isLead,
       },
     ],
   },
@@ -137,10 +130,11 @@ export function pageKeys(ctx = {}) {
 
 // The old tab names (hosts, notifications, "Finish setup ›") → pages.
 const TAB_PAGES = {
-  // Pages folded into When it runs (DASH-287 review); a bot without it
-  // (every bot but a lead, DASH-338) opens Activity.
-  results: "runs",
-  team: "runs",
+  // When it runs is gone (DASH-338): its Results have their own page; a
+  // lead's team tasks are on Dashboard settings › Team, so Team opens
+  // Activity.
+  results: "results",
+  team: "activity",
   activity: "activity",
   conversation: "activity",
   log: "log",
@@ -228,10 +222,10 @@ export function pageText(page, name = "this bot") {
       "Which AI model runs it and how hard it thinks.",
       "You want it cheaper and faster, or better on tricky work.",
     ],
-    runs: [
-      "When it runs",
-      `The dashboard ${n} works for, its schedule, the events that start it, what it reports and where its work goes next.`,
-      "It should run at another time or on something else, or hand its work to another bot.",
+    results: [
+      "Results it reports",
+      "Lists it reports to its dashboard. Widgets show them, and Wiring connects them.",
+      "A widget should show something this bot finds.",
     ],
     steps: [
       "Setup and teardown",

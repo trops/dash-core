@@ -16,6 +16,7 @@ export const FORM_PAGES = [
   "tools",
   "cmds",
   "model",
+  "results",
   "runs",
   "steps",
   "job",

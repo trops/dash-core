@@ -17,13 +17,13 @@ const BOT = {
 describe("BotDetail — a list of pages", () => {
   test("instructions shows the bot's job, not its access", () => {
     render(
-      <BotDetail bot={BOT} providers={{}} page={["soul", "model", "runs"]} />,
+      <BotDetail bot={BOT} providers={{}} page={["soul", "model", "results", "runs"]} />,
     );
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getAllByText("SOUL.md").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Model")).toBeInTheDocument();
     expect(screen.getByText("Schedule")).toBeInTheDocument();
-    expect(screen.getByText("Results it reports")).toBeInTheDocument();
+    expect(screen.getAllByText("Results it reports")[0]).toBeInTheDocument();
     expect(screen.queryByText("Services")).toBeNull();
     expect(screen.queryByLabelText("Approval policy")).toBeNull();
   });
