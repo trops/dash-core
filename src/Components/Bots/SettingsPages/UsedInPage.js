@@ -7,7 +7,6 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { lineBots, lineSteps } from "../Workflow/workflowModel";
-import { isHandOnSub } from "../triggerActionView";
 import {
   TRACKER_INFO,
   TRACKER_TYPE,
@@ -206,27 +205,11 @@ export function botReads(bot) {
 }
 
 /**
- * How a bot that's in no workflow starts: "schedule" (its own schedule),
- * "events" (events it listens for, other than a hand-on), or null (the
- * lead, or you, run it).
- */
-export function ownStart(bot) {
-  if (!bot) return null;
-  if ((bot.schedules || []).some((x) => x && x.cron)) return "schedule";
-  if ((bot.subscriptions || []).some((x) => x && !isHandOnSub(x)))
-    return "events";
-  return null;
-}
-const OWN_START = {
-  schedule: "Runs on its own schedule",
-  events: "Runs on its own events",
-};
-
-/**
  * What a team adds, in the board's words: "Works in dash-core,
  * dash-electron · ~/Code/dash", each value the bot reads ("Jira project:
  * DASH", "Index: products-prod"), "Run by the lead · ~/Code/dash" (not in
- * the workflow; "Runs on its own schedule" when it has one), "Talks to you
+ * the workflow: it runs only when the lead or you ask, or as a check's
+ * verdict; John, 2026-12-17), "Talks to you
  * for this team" (its lead) or "Built into Dash" (a Dash team role). Null
  * when the team adds nothing to show.
  */
@@ -235,13 +218,12 @@ export function teamAdds(row, shared = {}, bot = null) {
   if (row.lead) return "Talks to you for this team";
   const { folder = null, repos = [], values = [] } = shared || {};
   const reads = botReads(bot);
-  const own = row.step ? null : OWN_START[ownStart(bot)];
   const parts = [
     row.step
       ? repos.length
         ? `Works in ${repos.join(", ")}`
         : null
-      : own || "Run by the lead",
+      : "Run by the lead",
     ...values.filter((v) => reads.has(v.name)).map((v) => v.text),
     folder,
   ].filter(Boolean);

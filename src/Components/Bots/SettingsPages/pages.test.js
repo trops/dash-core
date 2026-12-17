@@ -14,7 +14,6 @@ import { commandLines } from "./CommandsPage";
 import {
   botReads,
   botTeamIds,
-  ownStart,
   inAnyWorkflow,
   savingNote,
   sharedFolderNote,
@@ -32,10 +31,8 @@ const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
 const role = { id: "r", name: "Planner", system: "dash-team" };
 
 describe("pageGroups", () => {
-  it("a workflow step: the board's two groups, no When it runs (DASH-338)", () => {
-    expect(
-      pageGroups(pageContext(bot, { hasDashboard: true, inWorkflow: true })),
-    ).toEqual([
+  it("the board's two groups, no When it runs for any bot (DASH-338, John 2026-12-17)", () => {
+    expect(pageGroups(pageContext(bot, { hasDashboard: true }))).toEqual([
       {
         label: "Watch",
         items: [
@@ -60,10 +57,17 @@ describe("pageGroups", () => {
     ]);
   });
 
-  it("a bot in no workflow keeps When it runs under More (conflict C3, open)", () => {
-    const groups = pageGroups(pageContext(bot, { hasDashboard: true }));
-    expect(groups.map((g) => g.label)).toEqual(["Watch", "The bot", "More"]);
-    expect(groups[2].items).toEqual([{ key: "runs", label: "When it runs" }]);
+  it("no When it runs for a bot in no workflow or a role (John 2026-12-17); a lead keeps it (held)", () => {
+    expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
+      "runs",
+    );
+    for (const b of [bot, role]) {
+      const groups = pageGroups(pageContext(b, { hasDashboard: true }));
+      expect(groups.map((g) => g.label)).toEqual(["Watch", "The bot"]);
+      expect(pageKeys(pageContext(b, { hasDashboard: true }))).not.toContain(
+        "runs",
+      );
+    }
   });
 
   it("the board's two groups come first; the kept pages are under them (the menu fits)", () => {
@@ -73,7 +77,7 @@ describe("pageGroups", () => {
         "Watch",
         "The bot",
       ]);
-      expect(groups.length).toBeLessThanOrEqual(3);
+      expect(groups.length).toBe(b === lead ? 3 : 2);
       // 12 pages at most: they fit the window without a scroll.
       expect(groups.flatMap((g) => g.items).length).toBeLessThanOrEqual(12);
     }
@@ -87,13 +91,6 @@ describe("pageGroups", () => {
     expect(keys).not.toContain("cmds");
     expect(keys).not.toContain("runs");
     expect(keys).not.toContain("job");
-    // A lead's team tasks are on When it runs (a lead is no workflow step).
-    expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
-      "runs",
-    );
-    expect(
-      pageKeys(pageContext(bot, { hasDashboard: true, inWorkflow: true })),
-    ).not.toContain("runs");
     expect(pageKeys(pageContext(lead))).not.toContain("steps");
   });
 
@@ -102,7 +99,12 @@ describe("pageGroups", () => {
     const only = (q) =>
       pageGroups(ctx, q).flatMap((g) => g.items.map((p) => p.key));
     expect(only("shell")).toEqual(["cmds"]);
-    expect(only("SCHEDULE")).toEqual(["runs"]);
+    expect(only("SCHEDULE")).toEqual([]);
+    expect(
+      pageGroups(pageContext(lead), "SCHEDULE").flatMap((g) =>
+        g.items.map((p) => p.key),
+      ),
+    ).toEqual(["runs"]);
     expect(only("model")).toEqual(["model"]);
     expect(only("zzz")).toEqual([]);
   });
@@ -119,13 +121,10 @@ describe("initialPage / tabOfPage", () => {
     expect(initialPage("settings", "commands", ctx)).toBe("cmds");
     expect(initialPage("settings", "providers", ctx)).toBe("tools");
     expect(initialPage("nonsense", null, ctx)).toBe("activity");
-    // Folded into When it runs.
-    expect(initialPage("results", null, ctx)).toBe("runs");
-    expect(initialPage("team", null, ctx)).toBe("runs");
-    // A workflow step has no When it runs (DASH-338): Activity.
-    expect(
-      initialPage("results", null, pageContext(bot, { inWorkflow: true })),
-    ).toBe("activity");
+    // No When it runs but a lead's (DASH-338): an old Results / Team
+    // request opens Activity.
+    expect(initialPage("results", null, ctx)).toBe("activity");
+    expect(initialPage("team", null, ctx)).toBe("activity");
   });
   it("a page the bot doesn't have opens Activity", () => {
     expect(initialPage("settings", "commands", pageContext(role))).toBe(
@@ -339,28 +338,16 @@ describe("the pages' helpers", () => {
     expect(teamAdds({ step: 2 }, shared, { instructions: "" })).toBeNull();
   });
 
-  it("a bot in no workflow: run by the lead, or on its own schedule / events (24)", () => {
+  it("a bot in no workflow is run by the lead, whatever triggers it keeps (John 2026-12-17)", () => {
     const shared = { folder: "~/Code/dash", repos: [], values: [] };
-    expect(ownStart({})).toBeNull();
-    expect(teamAdds({ step: null }, shared, {})).toBe(
-      "Run by the lead · ~/Code/dash",
-    );
-    const timed = { schedules: [{ cron: "0 9 * * 1-5" }] };
-    expect(ownStart(timed)).toBe("schedule");
-    expect(teamAdds({ step: null }, shared, timed)).toBe(
-      "Runs on its own schedule · ~/Code/dash",
-    );
-    const heard = {
-      subscriptions: [{ eventType: "widget:x.saved", action: "run" }],
-    };
-    expect(ownStart(heard)).toBe("events");
-    expect(teamAdds({ step: null }, shared, heard)).toBe(
-      "Runs on its own events · ~/Code/dash",
-    );
-    // A hand-on isn't its own start: the lead (or the line) runs it.
-    expect(
-      ownStart({ subscriptions: [{ eventType: "bot:x", action: "handOn" }] }),
-    ).toBeNull();
+    for (const b of [
+      {},
+      { schedules: [{ cron: "0 9 * * 1-5" }] },
+      { subscriptions: [{ eventType: "widget:x.saved", action: "run" }] },
+    ])
+      expect(teamAdds({ step: null }, shared, b)).toBe(
+        "Run by the lead · ~/Code/dash",
+      );
   });
 
   it("a Dash team role is on the Dash team, its Open greyed", () => {

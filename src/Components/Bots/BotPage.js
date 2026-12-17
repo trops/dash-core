@@ -31,7 +31,6 @@ import { useBotContacts } from "./useBotContacts";
 import { useBotRun } from "./BotRunControls";
 import {
   UsedInPage,
-  inAnyWorkflow,
   savingNote,
   teamsLine,
   useTeamFacts,
@@ -55,8 +54,8 @@ import {
  * surface with the bot in its title bar (status, Run now / Pause / Stop),
  * a menu of pages in groups (Watch: Activity, Spending, Used in, Log; The
  * bot: SOUL.md, Skills, Tools and permissions, Commands, Model, Setup and
- * teardown, Its own settings; More: When it runs, only for a bot that's a
- * step in no workflow — DASH-338, conflict C3), one page at a time, and a
+ * teardown, Its own settings; no When it runs for any bot — John,
+ * 2026-12-17, DASH-338), one page at a time, and a
  * footer with its unsaved changes, Discard and Save. "Delete bot…" is at
  * the foot of the menu. A bot on two or more teams says so in its title
  * ("On 2 teams: …") and, with unsaved changes, in the footer ("Saving
@@ -184,10 +183,7 @@ export const BotPage = ({
   const teamFacts = useTeamFacts(bot);
   const teamRows = usedIn(bot, bots, workspaces, workflowNames(teamFacts));
   const teamNames = teamRows.map((r) => r.team);
-  const ctx = pageContext(bot, {
-    hasDashboard,
-    inWorkflow: inAnyWorkflow(teamRows),
-  });
+  const ctx = pageContext(bot, { hasDashboard });
   const [page, setPageState] = useState(() =>
     initialPage(initialTab, focus, ctx),
   );

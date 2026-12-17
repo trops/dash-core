@@ -351,8 +351,7 @@ describe("BotPage pages (DASH-287)", () => {
       "Setup and teardown",
       "Its own settings",
     ]);
-    // A workflow step has no When it runs (DASH-338): its start is the
-    // Workflow's What starts a job.
+    // No When it runs (DASH-338; John 2026-12-17: for every bot).
     expect(screen.queryByRole("group", { name: "More" })).toBeNull();
     expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
     tab("Activity");
@@ -413,7 +412,7 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["Commands"]);
   });
 
-  it("a lead's menu: When it runs (with its team tasks), no setup steps or own settings", () => {
+  it("a lead's menu: When it runs (its team tasks; held, DASH-338), no setup steps or own settings", () => {
     setup({ botId: "lead7" });
     expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
     expect(
@@ -434,7 +433,7 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["When it runs"]);
   });
 
-  it("a bot on its team but in no workflow keeps When it runs (conflict C3)", () => {
+  it("a bot on its team but in no workflow has no When it runs either (John 2026-12-17)", () => {
     setup(
       { botId: "off" },
       {
@@ -453,8 +452,8 @@ describe("BotPage pages (DASH-287)", () => {
         ],
       },
     );
-    tab("When it runs");
-    expect(current()).toHaveTextContent("When it runs");
+    expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
   });
 
   it("Used in: its team, its place and what the team adds, with Open (DASH-338)", async () => {
@@ -483,7 +482,7 @@ describe("BotPage pages (DASH-287)", () => {
     expect(onOpenInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
   });
 
-  it("an old Team tasks or Results request opens When it runs", () => {
+  it("an old Team tasks or Results request opens a lead's When it runs", () => {
     setup({ botId: "lead7", initialTab: "team" });
     expect(current()).toHaveTextContent("When it runs");
   });

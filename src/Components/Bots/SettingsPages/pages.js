@@ -7,8 +7,9 @@
 
 // Pages BotPage shows itself, read-only; the rest are the bot form's
 // (BotDetail), saved by the footer. The board's two groups (Watch, The
-// bot; DASH-338's Bot Window story), then More: When it runs, kept only
-// for a bot that isn't a step in a workflow (conflict C3, open).
+// bot; DASH-338's Bot Window story). No When it runs page for any bot
+// (John, 2026-12-17): a bot runs as a workflow step, as a check's verdict,
+// or when you or the lead ask.
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -75,10 +76,10 @@ const ALL_GROUPS = [
       },
     ],
   },
-  // DASH-338: When it runs leaves the bot window — a workflow step's start
-  // is the Workflow's What starts a job, its result When it ends. Kept for
-  // a bot that's a step in no workflow (a lead's team tasks, a bot run by
-  // the lead or on its own schedule) until John decides conflict C3.
+  // No When it runs for any bot (John, 2026-12-17): a bot runs as a
+  // workflow step, as a check's verdict, or when you or the lead ask. A
+  // lead keeps it, held for its team's MCP task settings (Takes tasks via
+  // MCP), which have no other place yet (asked, DASH-338).
   {
     label: "More",
     items: [
@@ -87,17 +88,14 @@ const ALL_GROUPS = [
         label: "When it runs",
         words:
           "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
-        when: (c) => !c.isTeamRole && !c.inWorkflow,
+        when: (c) => c.isLead,
       },
     ],
   },
 ];
 
 /** What decides which pages a bot has. */
-export function pageContext(
-  bot,
-  { hasDashboard = false, inWorkflow = false } = {},
-) {
+export function pageContext(bot, { hasDashboard = false } = {}) {
   const isTeamRole = !!bot && bot.system === "dash-team";
   const isLead = !!bot && bot.role === "lead";
   return {
@@ -106,8 +104,6 @@ export function pageContext(
     hasBuiltin: isTeamRole || isLead,
     program: !!(bot && bot.step),
     hasDashboard,
-    // A step in a team's workflow: its start and result are the Workflow's.
-    inWorkflow: !!inWorkflow,
   };
 }
 
@@ -141,7 +137,8 @@ export function pageKeys(ctx = {}) {
 
 // The old tab names (hosts, notifications, "Finish setup ›") → pages.
 const TAB_PAGES = {
-  // Pages folded into When it runs (DASH-287 review).
+  // Pages folded into When it runs (DASH-287 review); a bot without it
+  // (every bot but a lead, DASH-338) opens Activity.
   results: "runs",
   team: "runs",
   activity: "activity",
