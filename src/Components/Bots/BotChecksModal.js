@@ -461,6 +461,22 @@ export const BotChecksModal = ({
               )
             }
           />
+          {/* The board's "Send back → To" (DASH-337): the bot this check's
+              failures go back to; its own bot by default. */}
+          {(step.onFail || draft.onFail) === "retry" ? (
+            <SelectInput
+              label="Send back to"
+              ariaLabel="Send back to"
+              value={step.backTo || ""}
+              options={[
+                { value: "", label: bot.name || "This bot" },
+                ...others
+                  .filter((m) => m.role !== "lead")
+                  .map((m) => ({ value: m.id, label: m.name || m.id })),
+              ]}
+              onChange={(v) => patchStep({ backTo: v || undefined })}
+            />
+          ) : null}
           {step.onFail === "retry" ? (
             <SelectInput
               label="Tries, at most"

@@ -78,6 +78,8 @@ function flowSnapshot(flow) {
             botId: flow.botId || null,
             onFail: flow.onFail || null,
             handsOn: flow.handsOn || null,
+            // checkId → the bot its failures go back to (DASH-337).
+            ...(flow.sendBack ? { sendBack: { ...flow.sendBack } } : {}),
           }
         : {}),
     }),

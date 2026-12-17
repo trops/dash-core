@@ -25,6 +25,10 @@ export function budgetLimitText(budget) {
   if (!l) return "its budget";
   // A cap may be a day's or a week's (DASH-324).
   const every = { day: "daily", week: "weekly" }[l.period] || "monthly";
+  // A team's budget is its workflow's (John 2026-12-16).
+  if (String(l.scope).startsWith("workflow:")) {
+    return `the workflow's ${money(l.budget)} ${every} budget`;
+  }
   if (String(l.scope).startsWith("workspace:")) {
     return `the dashboard's ${money(l.budget)} ${every} budget`;
   }

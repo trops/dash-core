@@ -203,6 +203,29 @@ async function gitOnBranch(check, input, deps) {
   };
 }
 
+/**
+ * A folder's local git state, read the way git-on-branch and git-committed
+ * read it (dash-check's ctx.git): its branch and uncommitted files. For the
+ * team's setup check (DASH-337: "dash-core: clean, on master").
+ * @param {string} dir
+ * @returns {Promise<{ dir, missing?: true, branch?: string,
+ *   uncommitted?: string[], error?: string }>}  missing: no folder there;
+ *   error: not a git repo, or unreadable
+ */
+async function gitState(dir, deps = {}) {
+  if (!dir || !fs.existsSync(dir)) return { dir, missing: true };
+  const g = await gitDir({ workspace: { dir } }, deps);
+  if (g.error) return { dir, error: g.error };
+  const ctx = contextFor({}, { cwd: g.dir, env: gitEnv(deps) });
+  try {
+    const branch = await ctx.git.branch();
+    const uncommitted = await ctx.git.uncommitted();
+    return { dir: g.dir, branch, uncommitted };
+  } catch (e) {
+    return { dir: g.dir, error: (e && e.message) || String(e) };
+  }
+}
+
 async function baseBranch(check, dir, exec) {
   const given = str(check.base);
   if (given) return given.replace(/^origin\//, "");
@@ -565,6 +588,7 @@ module.exports = {
   FACTORY_KINDS,
   runFactoryCheck,
   factoryCheckError,
+  gitState,
   prOf,
   DEFAULT_CI_SEC,
 };

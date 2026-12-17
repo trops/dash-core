@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { useSettingsClosedSignal } from "../Dashboard/useSettingsClosedSignal";
 import {
   ConfirmationModal,
   SearchInput,
@@ -68,6 +69,8 @@ export const AppSettingsModal = ({
   // Refresh the sidebar and lists after the active profile changes.
   onReloadProfileContents = null,
 }) => {
+  // Its closing tells a screen that sent you here to check again (DASH-337).
+  useSettingsClosedSignal(isOpen);
   const [activeSection, setActiveSection] = useState(keyOf(initialSection));
   // The view a menu item asked its page to open ({ view, nonce }): Spending
   // and Activity log open Bots & teams on that view (DASH-343).

@@ -1836,7 +1836,7 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
 
   it("shows its team's default, and saves the switch once turned", async () => {
     window.mainApi = {
-      bots: { getTeamSettings: jest.fn(async () => ({ usesHandoffs: true })) },
+      bots: { getTeamSettings: jest.fn(async () => ({ strictBots: true })) },
     };
     const onSave = jest.fn().mockResolvedValue({});
     render(

@@ -36,6 +36,8 @@ const {
   WORK_STEP,
 } = require("./botChecks");
 
+const { MAX_SENDS } = require("./sendBack");
+
 const MAX_BODY = 4000;
 
 /**
@@ -93,6 +95,8 @@ function createCheckJobs(deps) {
   const settled = new Set();
   // goalIds whose teardown is running (DASH-221).
   const releasing = new Set();
+  // job|from|to → how many times its work was sent back (DASH-337).
+  const sentBack = new Map();
   // goalId → [resolve] for waitFor.
   const waiters = new Map();
   // goalId → "needs-you" | "waiting": what the views were last told, so the
@@ -394,6 +398,19 @@ function createCheckJobs(deps) {
       : "It was closed before it was handed on";
   }
 
+  /**
+   * The bot a failed job's check sends its work back to (DASH-337), or
+   * null: the step it last failed at, when its flow says so.
+   */
+  function sendBackOf(goal, task) {
+    const map = (goal && goal.flow && goal.flow.sendBack) || null;
+    if (!map) return null;
+    const last = [...((task && task.history) || [])]
+      .reverse()
+      .find((r) => r && r.status === "failed" && r.stepId);
+    return (last && map[last.stepId]) || null;
+  }
+
   /** What happens when the step a job waits at fails (DASH-213). */
   function stepOnFail(goal, task) {
     const step = ((goal.flow && goal.flow.steps) || []).find(
@@ -561,6 +578,19 @@ function createCheckJobs(deps) {
       // of the run that started it (whatever listens for failures runs).
       const entry = held.get(goal.id) || { cause: rootCause(), trigger: null };
       const reason = failReason(goal, job.task);
+      // A check that sends its failures back to another bot (DASH-337):
+      // the held work is dropped, and that bot runs again with the failure
+      // as its input (the failed event names it, botController sends it).
+      // At most MAX_SENDS times per job, from this bot to that one: then
+      // the failure stays a failure (sendBack.js counts the same).
+      let to = sendBackOf(goal, job.task);
+      if (to) {
+        const c = entry.cause || {};
+        const key = `${c.jobId || (c.chain || []).join(">")}|${botId}|${to}`;
+        const n = sentBack.get(key) || 0;
+        if (n >= MAX_SENDS) to = null;
+        else sentBack.set(key, n + 1);
+      }
       if (bot) {
         publisher.fail(bot, {
           cause: entry.cause,
@@ -570,9 +600,16 @@ function createCheckJobs(deps) {
           // job's body (it's the input, after a restart too).
           input: entry.input || (goal && goal.body) || "",
           picks: entry.picks || null,
+          ...(to ? { sendBackTo: to } : {}),
         });
       }
       settle(goal.id, { ...info, reason });
+      // Sent back to another bot (DASH-337): the step ends "sent back", and
+      // the job goes on with that bot.
+      if (to) {
+        notify(botId, { goalId: goal.id, state: "sent-back", reason });
+        return;
+      }
       // It failed out (DASH-122): the job's step fails, saying why.
       notify(botId, {
         goalId: goal.id,

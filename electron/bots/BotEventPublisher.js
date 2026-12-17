@@ -111,6 +111,8 @@ class BotEventPublisher {
       error = "",
       input = "",
       picks = null,
+      // Its check sends failures back to this bot (DASH-337).
+      sendBackTo = null,
     } = {},
   ) {
     if (!bot) return;
@@ -119,6 +121,7 @@ class BotEventPublisher {
       "failed",
       failedPayload(bot, { trigger, error, input, picks }),
       cause,
+      sendBackTo ? { sendBackTo: String(sendBackTo) } : null,
     );
   }
 
@@ -222,9 +225,12 @@ class BotEventPublisher {
     }
   }
 
-  _sendAs(bot, event, payload, cause) {
+  _sendAs(bot, event, payload, cause, extra = null) {
     try {
-      this._publish(buildBotEventMessage(bot, event, payload, cause));
+      const msg = buildBotEventMessage(bot, event, payload, cause);
+      // What the bus reads beside the event (DASH-337: who it goes back to).
+      if (extra) Object.assign(msg, extra);
+      this._publish(msg);
     } catch (_e) {
       // Best-effort: the bus must never break a bot run.
     }

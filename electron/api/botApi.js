@@ -79,6 +79,7 @@ const {
   BOTS_SET_ASKS_TASK_PASSPHRASE,
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
+  BOTS_DRY_RUN,
   BOTS_SET_USES_HANDOFFS,
   BOTS_CHECK_PACKAGES_LIST,
   BOTS_CHECK_PACKAGES_SEARCH,
@@ -483,6 +484,12 @@ const botApi = {
   /** Self-tests (DASH-109): the team's test item, and Test team. */
   testTeam: (workspaceId) =>
     ipcRenderer.invoke(BOTS_TEST_TEAM, { workspaceId }),
+  /**
+   * The Workflow's Dry run (DASH-349): { skip, input: { kind, text },
+   * values } → { jobId, botId } or { error }.
+   */
+  dryRun: (workspaceId, opts = {}) =>
+    ipcRenderer.invoke(BOTS_DRY_RUN, { workspaceId, opts }),
   setTestItem: (workspaceId, item) =>
     ipcRenderer.invoke(BOTS_SET_TEST_ITEM, { workspaceId, item }),
   /** The Add check screen and Set up checks (DASH-110). */

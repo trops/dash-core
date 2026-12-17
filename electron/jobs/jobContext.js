@@ -228,8 +228,21 @@ function itemTitleFrom(found, itemId) {
 /** The names a bot's text can use: item.* and workspace.*. */
 const CONTEXT_NAMES = ["item", "workspace"];
 
+/**
+ * A dry run's job field (DASH-349): { skip, values }, copied so the caller's
+ * objects aren't kept.
+ */
+function cleanJobDryRun(dryRun) {
+  const d = dryRun && typeof dryRun === "object" ? dryRun : {};
+  return {
+    skip: Array.isArray(d.skip) ? [...d.skip] : [],
+    values: d.values && typeof d.values === "object" ? { ...d.values } : {},
+  };
+}
+
 module.exports = {
   cleanItem,
+  cleanJobDryRun,
   cleanWorkspace,
   lastJson,
   contextFrom,
