@@ -140,7 +140,7 @@ export function providerStatus(
     }[connectorStatus];
     if (label)
       return { key: "needsSetup", label, missing: [], connector: true };
-    return { key: "ready", label: "Claude connector", missing: [] };
+    return { key: "ready", label: "LLM connector", missing: [] };
   }
   const missing = missingFields(provider, credentialSchema, credentialOptions);
   // From a loaded profile (dash-profiles): a program waits for the user's
@@ -197,14 +197,18 @@ export function providerUsage(
 ) {
   const dashboards = [];
   for (const ws of workspaces || []) {
-    const widgets = (bindingsFor ? bindingsFor(ws) : []).filter(
-      (b) => b && b.resolvedProviderName === name,
-    ).length;
+    const all = (bindingsFor ? bindingsFor(ws) : []).filter(Boolean);
+    const mine = all.filter((b) => b.resolvedProviderName === name);
+    const widgets = mine.length;
     if (widgets) {
+      // Its widgets of the same service: when every one uses this
+      // provider, it's the dashboard's account (Used by, screen map 39).
+      const types = new Set(mine.map((b) => b.providerType));
       dashboards.push({
         workspaceId: ws.id,
         workspaceName: ws.name || String(ws.id),
         widgets,
+        ofType: all.filter((b) => types.has(b.providerType)).length,
       });
     }
   }
@@ -212,6 +216,124 @@ export function providerUsage(
     (b) => b && b.role !== "lead" && (b.mcpServers || []).includes(name),
   );
   return { dashboards, bots: usedBy, count: dashboards.length + usedBy.length };
+}
+
+const a = (word) => (/^[aeiou]/i.test(String(word || "")) ? "an" : "a");
+
+/**
+ * A provider's service as the user knows it: its catalog entry's name
+ * ("GitHub"), else its type ("algolia"). An LLM connector's is its
+ * connector's ("Gmail").
+ */
+export function providerServiceName(provider, catalogEntry = null) {
+  if (!provider) return "";
+  if (provider.providerClass === "connector") {
+    const server = provider.mcpConfig && provider.mcpConfig.server;
+    return server ? String(server).replace(/^claude\.ai\s+/i, "") : "";
+  }
+  if (catalogEntry && catalogEntry.name) return catalogEntry.name;
+  if (provider.providerClass === "websocket") return "WebSocket";
+  return provider.type || "";
+}
+
+/** "Use for every dashboard that hasn't picked a GitHub account" (40). */
+export const defaultAccountLabel = (service) =>
+  `Use for every dashboard that hasn't picked ${a(service)} ${service} account`;
+
+/**
+ * Used by's rows (screen map 39, following Dashboard settings' Connections):
+ * - a dashboard it's the account of (every widget of its service there
+ *   uses it): "Its GitHub account · 1 widget, 3 bots" — that dashboard's
+ *   bots that use it are counted in its row;
+ * - a dashboard where only some widgets picked it: "2 widgets picked it";
+ * - the default account (`isDefault`): a dashboard whose bots use it and
+ *   whose widgets haven't picked another is its account too: "Its GitHub
+ *   account · 1 bot" (the dashboard hasn't picked one, so it's the
+ *   default);
+ * - any other bot: "Picked on Code Factory", or "Not on a dashboard" (on
+ *   the default: "Not on a dashboard · uses the default").
+ * → [{ key, kind: "Dashboard" | "Bot", name, meta, workspaceId?, botId? }]
+ */
+export function providerUsedByRows(
+  usage,
+  { service = "", workspaces = [], isDefault = false } = {},
+) {
+  if (!usage) return [];
+  const dashboards = usage.dashboards || [];
+  const bots = (usage.bots || []).filter(Boolean);
+  const wsName = (id) => {
+    const ws = (workspaces || []).find((w) => String(w.id) === String(id));
+    return ws ? ws.name || String(ws.id) : null;
+  };
+  const accountOf = new Set();
+  const rows = dashboards.map((d) => {
+    const its = d.ofType === undefined || d.widgets >= d.ofType;
+    if (!its) {
+      return {
+        key: `d-${d.workspaceId}`,
+        kind: "Dashboard",
+        name: d.workspaceName,
+        meta: `${plural(d.widgets, "widget")} picked it`,
+        workspaceId: d.workspaceId,
+      };
+    }
+    accountOf.add(String(d.workspaceId));
+    const following = bots.filter(
+      (b) =>
+        b.workspaceId != null &&
+        String(b.workspaceId) === String(d.workspaceId),
+    ).length;
+    const who = [
+      plural(d.widgets, "widget"),
+      following ? plural(following, "bot") : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return {
+      key: `d-${d.workspaceId}`,
+      kind: "Dashboard",
+      name: d.workspaceName,
+      meta: `Its ${service ? `${service} ` : ""}account · ${who}`,
+      workspaceId: d.workspaceId,
+    };
+  });
+  // The default account: a dashboard with no widget row whose bots use it.
+  if (isDefault) {
+    const seen = new Set(dashboards.map((d) => String(d.workspaceId)));
+    for (const b of bots) {
+      const id = b.workspaceId != null ? String(b.workspaceId) : null;
+      if (!id || seen.has(id) || !wsName(id)) continue;
+      seen.add(id);
+      accountOf.add(id);
+      const n = bots.filter(
+        (x) => x.workspaceId != null && String(x.workspaceId) === id,
+      ).length;
+      rows.push({
+        key: `d-${id}`,
+        kind: "Dashboard",
+        name: wsName(id),
+        meta: `Its ${service ? `${service} ` : ""}account · ${plural(n, "bot")}`,
+        workspaceId: b.workspaceId,
+      });
+    }
+  }
+  for (const b of bots) {
+    if (b.workspaceId != null && accountOf.has(String(b.workspaceId))) continue;
+    const on = b.workspaceId != null ? wsName(b.workspaceId) : null;
+    rows.push({
+      key: `b-${b.id}`,
+      kind: "Bot",
+      name: b.name,
+      meta: on
+        ? `Picked on ${on}`
+        : isDefault
+          ? "Not on a dashboard · uses the default"
+          : "Not on a dashboard",
+      workspaceId: b.workspaceId != null ? b.workspaceId : null,
+      botId: b.id,
+    });
+  }
+  return rows;
 }
 
 const MAX_NAMES = 3;
@@ -255,54 +377,53 @@ export function providerUsedByText(usage) {
   return parts.join(" and ");
 }
 
-// Who's affected, worded for one bot, one dashboard, or several.
-function affected(usage) {
-  const dashboards = (usage && usage.dashboards) || [];
-  const bots = (usage && usage.bots) || [];
-  if (bots.length === 1 && !dashboards.length) {
-    return { subject: "that bot", s: "s", them: "it" };
-  }
-  if (dashboards.length === 1 && !bots.length) {
-    return { subject: "that dashboard's widgets", s: "", them: "them" };
-  }
-  return { subject: "they", s: "", them: "them" };
-}
-
 /**
- * The Delete confirm (QA 2026-10-22: it never said what uses it). Null
- * usage = not known yet (bots still loading, or no dashboards given).
+ * What uses it, named as Used by lists it: "Code Factory and Probe",
+ * "Code Factory, Probe and 1 more" — or "" when nothing does.
  */
-export function providerDeleteMessage(name, usage) {
-  if (!usage) {
-    return `Widgets and bots that use ${name} will need another provider picked before they work again. This can't be undone.`;
-  }
-  const usedBy = providerUsedByText(usage);
-  if (!usedBy) return `Nothing uses ${name}. This can't be undone.`;
-  const { subject, s } = affected(usage);
-  const it = s ? "it" : "they";
-  return `${name} is used by ${usedBy}. Once it's deleted, ${subject} need${s} another provider picked before ${it} work${s} again. This can't be undone.`;
+export function providerUsedByNames(usage) {
+  const names = providerUsedByRows(usage).map((r) => r.name);
+  return names.length > 2
+    ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
+    : names.join(" and ");
 }
 
 /**
- * The Rename confirm: widgets and bots find a provider by its name, so a
- * rename leaves them without it. Null when nothing uses it (no confirm);
- * null usage = not known yet, so it still asks.
+ * The Delete (or an LLM connector's Remove from Dash) confirm, in the
+ * board's words (DASH-342). Null usage = not known yet (bots still
+ * loading, or no dashboards given).
+ */
+export function providerDeleteMessage(name, usage, { connector = false } = {}) {
+  const end = connector
+    ? " It stays in your Claude account."
+    : " This can't be undone.";
+  if (!usage) {
+    return `Widgets and bots that use ${name} will need another provider picked before they work again.${end}`;
+  }
+  const usedBy = providerUsedByNames(usage);
+  if (!usedBy) return `Nothing uses ${name}.${end}`;
+  return `${name} is used by ${usedBy}. Once it's ${
+    connector ? "removed" : "deleted"
+  }, they need another provider picked before they work again.${end}`;
+}
+
+/**
+ * The Rename confirm, in the board's words (DASH-342): widgets and bots
+ * find a provider by name, so a rename leaves them without it. Null when
+ * nothing uses it (no confirm); null usage = not known yet, so it asks.
  */
 export function providerRenameMessage(from, to, usage) {
   if (!usage) {
     return `Widgets and bots find ${from} by name, so any that use it won't find it after it's renamed to ${to} until you pick ${to} for them.`;
   }
-  const usedBy = providerUsedByText(usage);
+  const usedBy = providerUsedByNames(usage);
   if (!usedBy) return null;
-  const { subject, s, them } = affected(usage);
-  const Subject = subject[0].toUpperCase() + subject.slice(1);
-  const it = s ? "it" : "they";
-  return `${from} is used by ${usedBy}. ${Subject} find${s} providers by name, so after the rename to ${to} ${it} won't work until you pick ${to} for ${them}.`;
+  return `${from} is used by ${usedBy}. They find providers by name, so after the rename to ${to} they won't work until you pick ${to} for them.`;
 }
 
 const GROUPS = [
   { cls: "mcp", label: "Tools (MCP)" },
-  { cls: "connector", label: "Claude connectors" },
+  { cls: "connector", label: "LLM connectors" },
   { cls: "credential", label: "API keys" },
   { cls: "websocket", label: "Live data" },
 ];

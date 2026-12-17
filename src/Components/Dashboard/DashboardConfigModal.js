@@ -60,6 +60,7 @@ import {
   triggerOn,
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
+import { configLink } from "./configLink";
 
 // The screen map's Dashboard settings window (DASH-333): 1160 × 844 at
 // most, 20px from the top (the stories' overlay), not centred.
@@ -126,12 +127,17 @@ const LISTENERS_VIEW = {
  * @param {object} [themes]  the app's themes by key (General's Theme)
  * @param {boolean} [scrollableEnabled]  the shown page's Scrollable
  * @param {string} [activePageId]  the page General's Scrollable sets
+ * @param {string} [initialProviderType]  the service its Providers page
+ *   shows first (Settings › Providers' Used by, DASH-342)
  * @param {() => void} [onOpenBotsView]  the Team page's "Open workflow"
  * @param {object[]} [workspaces]  every dashboard (the Team page's bot
  *   window lists where a bot is used)
  * @param {(target) => void} [onEditInPanel]  while editing: hand one widget
  *   to the edit panel ({ uuid?, component?, itemId?, section? })
  */
+
+export { configLink };
+
 export const DashboardConfigModal = ({
   isOpen,
   setIsOpen,
@@ -146,6 +152,7 @@ export const DashboardConfigModal = ({
   onSaveAll = null,
   onSkip = null,
   initialTab = "providers",
+  initialProviderType = null,
   onOpenBotsView = null,
   workspaces = undefined,
   onEditInPanel = null,
@@ -171,6 +178,7 @@ export const DashboardConfigModal = ({
       onSaveAll={onSaveAll}
       onSkip={onSkip}
       initialTab={initialTab}
+      initialProviderType={initialProviderType}
       onOpenBotsView={onOpenBotsView}
       workspaces={workspaces}
       onEditInPanel={onEditInPanel}
@@ -197,6 +205,7 @@ function DashboardSettingsWindow({
   onSaveAll,
   onSkip,
   initialTab,
+  initialProviderType,
   onOpenBotsView,
   workspaces,
   onEditInPanel,
@@ -208,7 +217,17 @@ function DashboardSettingsWindow({
   const t = useDashTokens();
   const statusTokens = useStatusTokens();
   const { themeVariant } = useContext(ThemeContext) || {};
-  const [page, setPage] = useState(() => initialDashboardPage(initialTab));
+  // A link's page and service (configLink), taken once as the window opens.
+  const [link] = useState(() => {
+    const taken = { ...configLink };
+    configLink.tab = null;
+    configLink.providerType = null;
+    return taken;
+  });
+  const [page, setPage] = useState(() =>
+    initialDashboardPage(link.tab || initialTab),
+  );
+  const linkType = initialProviderType || link.providerType || null;
   // "close" | "skip" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
   // The Listeners page's picked event, search and "Show more", kept here so
@@ -610,6 +629,7 @@ function DashboardSettingsWindow({
     ),
     providers: (
       <ProvidersPage
+        initialType={linkType}
         grouped={grouped}
         providersByType={providersByType}
         onBulk={stageBulk}

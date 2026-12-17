@@ -110,3 +110,31 @@ describe("McpCatalogDetail pre-filled custom server (bot-capabilities CAP-005)",
     expect(screen.getAllByDisplayValue("PHOTOS_KEY").length).toBeGreaterThan(0);
   });
 });
+
+describe("McpCatalogDetail — the board's list and words (DASH-342)", () => {
+  it("Add MCP server: a search, a row per server, then Your own server", async () => {
+    const { fireEvent } = require("@testing-library/react");
+    renderDetail({ onBack: jest.fn() });
+    expect(await screen.findByText("Add MCP server")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search servers")).toBeInTheDocument();
+    expect(screen.getAllByTestId("mcp-catalog-row").length).toBe(3);
+    expect(screen.getByText("Your own server")).toBeInTheDocument();
+    expect(screen.getByText("‹ Back")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Search servers"), {
+      target: { value: "slack" },
+    });
+    expect(screen.getAllByTestId("mcp-catalog-row").length).toBe(1);
+  });
+
+  it("Configure: the name field has no help line and suggests the server's name", async () => {
+    renderDetail({ initialSelectedId: "gmail" });
+    await screen.findByText("Configure Gmail");
+    expect(screen.queryByText(/A name to identify/)).toBeNull();
+    expect(screen.getByLabelText("Provider Name")).toHaveAttribute(
+      "placeholder",
+      "Gmail",
+    );
+    expect(screen.getByText("Cancel")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 2")).toBeInTheDocument();
+  });
+});

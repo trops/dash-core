@@ -466,6 +466,18 @@ token storage.
 
 ### Phase 7: Claude connector providers (bots) — Implemented 2026-11-07
 
+> **2026-12-15 — DASH-342 (screen map 38): "Claude connector" is now "LLM
+> connector"** in the UI: New provider's fourth kind, the kind label, the
+> list row, its status and the **LLM connectors** list it's added from,
+> and its How it connects says "Claude's connectors (the main LLM)". Each
+> is named for its LLM: a new one is saved as "Gmail (Claude)" (AC1's
+> "Google Calendar" / "Google Calendar (Claude connector)" naming is
+> replaced), and one added before shows as its connector plus "(Claude)".
+> The provider shape below is unchanged. The bot form's "All · MCP · Claude
+> connectors" switch (AC10) is renamed with the bot window (screen map 38).
+> In the MCP server setup, the tool step says "Widgets and bots can use
+> only the tools ticked here." See app-navigation AC21.
+
 **User story (MCP-CC-001):** As a user who already connected Gmail, Google
 Calendar, Drive or Slack in my Claude account (claude.ai › Settings ›
 Connectors), I want my bots to use those connectors without setting up a

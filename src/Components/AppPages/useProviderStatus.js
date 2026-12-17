@@ -162,7 +162,7 @@ export function useProviderStatus({
         });
       },
       usageOf: (name) => providerUsage(name, { workspaces, bots, bindingsFor }),
-      // The bot definitions (Choose where to use… saves them).
+      // The bot definitions.
       bots,
       botsLoaded,
       refresh: checkRunning,

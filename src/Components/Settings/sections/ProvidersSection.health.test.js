@@ -165,14 +165,12 @@ function setup(issues = [couldntStart, signInExpired, driveSignIn]) {
 }
 
 const list = () => screen.getByRole("list", { name: "Providers" });
+// A row is a ListRow (DASH-342): its first button is the name.
 const buttonOf = (name) =>
   within(list())
-    .getAllByRole("button")
-    .find(
-      (b) =>
-        b.querySelector("[data-name]") &&
-        b.querySelector("[data-name]").textContent === name,
-    );
+    .getAllByTestId("provider-row")
+    .map((r) => r.querySelector("button"))
+    .find((b) => b && b.textContent === name);
 // A row: its name and its short status (DASH-298).
 const rowOf = (name) => {
   const b = buttonOf(name);
