@@ -147,7 +147,7 @@ export const CheckDescribe = ({
             ) : null}
           </div>
         </div>
-        <div className="flex-shrink-0 px-6 pb-4">
+        <div className="flex-shrink-0 px-6">
           <div style={COLUMN}>
             <ChatComposer
               ariaLabel="Describe the check"
@@ -175,6 +175,17 @@ export const CheckDescribe = ({
         setAsked([]);
       }}
       testId="check-review"
+      edge={
+        <ChatComposer
+          ariaLabel="Tell Dash Lead what to change"
+          value={text}
+          onChange={setText}
+          onSend={() => text.trim() && write(text.trim())}
+          placeholder="Change something, e.g. skip test files"
+          sendLabel="Rewrite"
+          hint={null}
+        />
+      }
       footer={
         <>
           <span className={`text-sm ${muted}`}>{saveNote}</span>
@@ -239,15 +250,6 @@ export const CheckDescribe = ({
           {error}
         </span>
       ) : null}
-      <ChatComposer
-        ariaLabel="Tell Dash Lead what to change"
-        value={text}
-        onChange={setText}
-        onSend={() => text.trim() && write(text.trim())}
-        placeholder="Change something, e.g. skip test files"
-        sendLabel="Rewrite"
-        hint={null}
-      />
     </CreateScreen>
   );
 };
