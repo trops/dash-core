@@ -563,17 +563,22 @@ const CheckRow = ({
                   testId="check-full-output"
                 />
                 {r.state !== "bad" ? (
-                  <TextLink
-                    title="Hide its output"
-                    onClick={() => setOpen(false)}
-                  />
+                  <span>
+                    <TextLink
+                      title="Hide its output"
+                      onClick={() => setOpen(false)}
+                    />
+                  </span>
                 ) : null}
               </>
             ) : (
-              <TextLink
-                title="Show its full output"
-                onClick={() => setOpen(true)}
-              />
+              // Its own width, not the row's (a link, not a bar).
+              <span>
+                <TextLink
+                  title="Show its full output"
+                  onClick={() => setOpen(true)}
+                />
+              </span>
             )
           ) : null}
         </div>
