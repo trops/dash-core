@@ -18,6 +18,7 @@ import { helperIds, workOrder } from "./teamFlow";
 import { lastSetupCheck } from "./teamSetupStore";
 import { cantStartText, teamSetupStatus } from "../../utils/teamSetupStatus";
 import { scheduleOnlyText } from "../../utils/dashboardWorkflow";
+import { isOnTeam } from "./teamUtils";
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -57,13 +58,14 @@ export function runResultText(res, { name = "It", wasPaused = false } = {}) {
 
 async function teamBotsOf(workspaceId, bots) {
   if (Array.isArray(bots)) {
-    return bots.filter((b) => b && same(b.workspaceId, workspaceId));
+    // Every bot on the team, one on several teams too (DASH-347).
+    return bots.filter((b) => isOnTeam(b, workspaceId));
   }
   const api = botsApi();
   if (!api || !api.list) return [];
   try {
     const all = (await api.list()) || [];
-    return all.filter((b) => b && same(b.workspaceId, workspaceId));
+    return all.filter((b) => isOnTeam(b, workspaceId));
   } catch (_e) {
     return [];
   }
@@ -141,7 +143,8 @@ export async function runTeam(workspaceId, { bots, pausedIds, onStart } = {}) {
   }
   if (onStart) onStart("Running…");
   try {
-    const res = await api.run(entry.id);
+    // It runs for this team (DASH-347: a bot on several teams).
+    const res = await api.run(entry.id, undefined, false, { workspaceId });
     const failed =
       !!(res && res.skipped) ||
       (!!res && ["stopped", "interrupted", "failed"].includes(res.status));

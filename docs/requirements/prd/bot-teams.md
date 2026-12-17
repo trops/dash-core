@@ -156,7 +156,7 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 
 **Acceptance Criteria:**
 
-- [x] AC1: A dashboard's team is the set of bots whose `workspaceId` is that dashboard. Bots with no `workspaceId` stay **unassigned** (global) and keep working as today.
+- [x] AC1: A dashboard's team is the set of bots whose `workspaceId` is that dashboard. Bots with no `workspaceId` stay **unassigned** (global) and keep working as today. _(DASH-347, 2026-12-15: a bot can be on several teams — `bot.teams` is the list and `workspaceId` its first team; see "DASH-347: a bot on several teams".)_
 - [x] AC2: Dashboard Config gains a **Bots** tab listing the team: the lead pinned first, then members with status (idle, running, needs setup, paused), last run, and trigger summary. _(Slice 1: members with status and trigger summary. The pinned lead arrives with TEAM-002; "last run" waits for a run-history API.)_ _(2026-12-11: the team is listed in Dashboard settings › **Team**, NAV-016 AC18.)_
 - [x] AC3: **+ Add bot** in the Bots tab opens the existing bot form with `workspaceId` preset; the event picker opens on this dashboard's widgets. _(2026-12-11: no Add bot here. A bot joins a team only at the Workflow's + › A bot does work, TEAM-018 AC5.)_
 - [x] AC4: An unassigned bot can be **moved into** a team (sets `workspaceId`), and a member can be moved out. Moving warns that event subscriptions scoped to another dashboard won't fire from this one.
@@ -165,7 +165,7 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 
 **Edge Cases:**
 
-- Dashboard deleted → its team's bots become unassigned and paused (never deleted silently); the lead is deleted.
+- Dashboard deleted → its team's bots become unassigned and paused (never deleted silently); the lead is deleted. _(DASH-347: a bot still on another team only leaves this one and isn't paused.)_
 - Dashboard duplicated → bots are not duplicated; the copy gets its own (idle) lead and an empty team.
 
 **Implementation notes (slice 1, 2026-10-01):**
@@ -1037,6 +1037,7 @@ The six questions raised in the first draft were resolved on 2026-10-01 (see the
 | 2026-10-08 | TEAM-014: bot detail opens beside the diagram, not over it                                                                                                                      | Seeing the flow while working on a bot is the point                       | John  |
 | 2026-10-20 | A lead hands requests to make things to the Dash team instead of drafting bots                                                                                                  | One door for making things (consolidation Phase 2c-2)                     | John  |
 | 2026-10-21 | The Bots panel pins the open dashboard's lead and the Dash team                                                                                                                 | The two you most likely want are always one click away (Phase 4a)         | John  |
+| 2026-12-11 | A bot on a team is a member, not a copy. The bot's SOUL.md, skills, tools and permissions, commands, model and spending cap are the same on every team, and only its own window edits them. A team adds context (brief, shared values, connections, permissions that only narrow) and placement (its step, when it runs, where results go). A bot with different skills is a new bot. Leads are one per team. Anything a bot keeps between jobs stays per team. | One bot, one setup to fix; teams differ only in what they give it | John  |
 
 ---
 
@@ -1369,6 +1370,31 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 
 **DASH-318 (the line came up short), DASH-336:** `workflowModel.lineBots` now starts at the root with the longest chain (not the first root), takes the longest branch at a fork, and matches a link by the bot's id or, when the id changed, by its ref (a ref two bots share counts for neither; a later change to the line writes the link again with the bot's id). Bots off the chain are `outsideBots`. Checked on Dash Test's Code Factory (2026-12-14): none of the three applied there; its line is Triage → Planner → Coder because Reviewer, Plan Reviewer and Tester have no links to the others.
 
+## DASH-347: a bot on several teams (2026-12-15)
+
+**Status:** Implemented in the engine (dash-core). Offering it in the UI (the Add bots window listing bots already on another team, the bot window's "On N teams", Settings › Bots & teams) is the screen map's work; until then DASH-334's Add bots window lists only bots that aren't on another team (John, 2026-12-14).
+
+> As a team owner, I want to put a bot I already have on another team, so that both teams use the same bot and a fix to it reaches both.
+
+- [x] AC1: A bot's teams are a list, `bot.teams` (dashboard ids as strings, in the order it joined). `bot.workspaceId` stays, as its first team (null on none), so older readers and saves keep working.
+- [x] AC2: A bot saved before DASH-347 (only `workspaceId`) is read as on that one team, and the store writes `teams` on load, once (`BotStore._load`).
+- [x] AC3: Adding a bot to another team adds membership: the same bot, no copy (`BotStore.addToTeam`, `botController.addBotToTeam`, or `bots.save({ id, teams })`). A lead or a Dash team bot can't join another team (the save says "<lead> leads one team, so it can't join another.").
+- [x] AC4: Removing a bot from a team removes only that membership (`BotStore.removeFromTeam`, `botController.removeBotFromTeam`, the Workflow's Remove from team). On no team it's unassigned, never deleted. A deleted dashboard takes its bots off its team; one still on another team isn't paused.
+- [x] AC5: A run is for one team: the team asked for, its job's team, or the team whose event started it, else its first team. The bot runs as it is on that team: that team's settings and shared values, brief, memory, budget, tool sources and events, and the session it keeps there. Its own setup (instructions, skills, tools, model, cap, its own settings) is the same on every team.
+- [x] AC6: What a bot keeps between jobs stays per team: its job and chat sessions (`bot.teamSessions[team]` for every team but its first; its first team's stay in `session` / `chatSession`). Team memory was already per dashboard. Reset memory clears every team's.
+- [x] AC7: A bot hears events from each of its teams (`eventMatcher`) and its events carry the team it ran for; its run record says which team it ran for (`run.workspaceId`).
+- [x] AC8: A team's export (and publish) carries every bot on it, a bot on several teams included; no team ids travel. Installing it makes a bot on the new team. A profile carries each bot's teams (the file's dashboards mapped to this computer's); sessions stay on this computer.
+- [x] AC9: Every engine and renderer list of a team's bots reads membership: `isOnTeam` / `teamOf` (electron/bots/teams.js) and `isOnTeam` / `botTeamIds` / `botsOnTeam` (src/Components/Bots/teamUtils.js). MCP `list_bots` lists a bot once, on the first listed team it's on, with `teams: [{ id, name }]`.
+
+**Implementation notes:**
+
+- `electron/bots/teams.js`: `teamIdsOf`, `isOnTeam`, `asTeamMember` (the bot as it is on one team: `workspaceId` and sessions that team's), `runTeamOf`, `teamsAfterPatch` (an explicit changed list wins; a `workspaceId` the bot is already on — a team view saved back — changes nothing; another team moves it, replacing its first; null unassigns it), `rekeySessions`, `teamOf` (team views), `unassignTeam`, `onFirstOf`, `namedTeamsOf`.
+- `electron/bots/BotStore.js`: migration on load, `addToTeam`, `removeFromTeam`, `saveSession(…, workspaceId)`; `teamSessions` can't be set by a save, like `session`.
+- `electron/bots/runTeam.js` (`BotRunner._withTeamValues`): the run's bot as it is on `opts.workspaceId`, its team's values filled in.
+- `electron/controller/botTeamMethods.js`: `addBotToTeam` / `removeBotFromTeam`, and the helpers `_run` uses to settle a run's team (its job's) and keep it for `activeRuns` and the budget gate.
+- Renderer: `teamUtils.js` `botTeamIds`, `isOnTeam`, `asTeamMember`, `botsOnTeam`, `teamsWith`, `teamsWithout`; `groupBotsByTeam` and the Bots page's teams list a bot under each team it's on.
+- **Not in this ticket:** per-team placement for a bot's own schedules and triggers (a schedule runs it for its first team; a trigger filtered to one dashboard's widget still fires only there); a bot can't run for two teams at the same time (one run per bot); renaming a bot's first team via MCP `update_bot`'s team moves only its first team. No IPC channel was added: the renderer adds and removes membership with `bots.save({ id, teams })`, and `bots.run(id, prompt, continue, { workspaceId })` runs a bot for one of its teams (a team's Run now passes its team, `teamRun.runTeam`; dash-electron's `BOTS_RUN` handler passes it on).
+
 ## Out of Scope
 
 - Multi-user, shared, or cloud-hosted teams
@@ -1513,6 +1539,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 | 1.46    | 2026-12-15 | John   | DASH-349: Dry run (AC14): a centered window to pick the steps and give each what it needs; a test job from the first included bot, skipped bots passed through, run-only values                                                                                                                                                                                                                     |
 | 1.47    | 2026-12-16 | John   | DASH-337: the standard handoff is always on (AC10; TEAM DASH-101/120/129 notes): How it runs and How jobs run lose the "Bots pass work in a standard format" row; the engine and MCP refuse off; a saved off reads as on; `strictBots` keeps the old strict default                                                                                                                                 |
 | 1.48    | 2026-12-16 | John   | DASH-337: TEAM-008 AC6, the budget is the workflow's (stored per workflow, a team's budget and spend migrate onto its workflow `main`); Budget… stays in How it runs                                                                                                                                                                                                                                |
+| 1.49    | 2026-12-17 | John   | DASH-347: a bot can be on several teams, a member, not a copy (decision 2026-12-11; `bot.teams`, migration, per-team run context and sessions)                                                                                                                                                                                                                                                      |
 
 ---
 

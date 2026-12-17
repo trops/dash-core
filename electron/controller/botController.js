@@ -200,7 +200,8 @@ const ledgerMethods = require("./botLedgerMethods");
 const { botUpdatePatch } = require("../bots/botUpdate");
 const { publishFingerprint } = require("../registry/fingerprint");
 const { remixOrigin, checkRemix, checkRemixAll } = require("../registry/remix");
-const { unassignTeam, isOnTeam } = require("../bots/teams");
+const { unassignTeam, isOnTeam, teamOf, teamIdsOf } = require("../bots/teams");
+const teamRuns = require("./botTeamMethods").helpers; // DASH-347
 const { createPackageStore } = require("../checks/packageStore");
 const {
   skipsInTest,
@@ -456,10 +457,7 @@ function teamSizeOf(store, workspaceId) {
   if (workspaceId === null || workspaceId === undefined) return 0;
   if (!store || typeof store.list !== "function") return 0;
   const ws = String(workspaceId);
-  return store
-    .list()
-    .filter((b) => b && b.workspaceId != null && String(b.workspaceId) === ws)
-    .length;
+  return store.list().filter((b) => isOnTeam(b, ws)).length;
 }
 
 /** A hand-on: which bot's event started it. */
@@ -625,6 +623,7 @@ const botController = {
   ...ledgerMethods, // the job ledger (DASH-229): reading it, the start gate, what a step was given
   ...skillMethods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
+  ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
   scheduleOnlyReason: so.scheduleOnlyReason, // schedule-only (DASH-321)
   _ready: false,
 
@@ -978,7 +977,8 @@ const botController = {
         if (this._pause.isPaused(botId) && !testRun)
           return "this bot is paused";
         const bot = this._store.get(botId) || {};
-        return this._budgets.overReason(botId, bot.workspaceId);
+        const team = teamRuns.runningTeam(this, botId, bot); // DASH-347
+        return this._budgets.overReason(botId, team);
       },
       // The run's options too: a planning hand-off (adviseOnly) gets no
       // build tools.
@@ -2029,18 +2029,9 @@ const botController = {
       );
     }
     // A change to a team's bot (DASH-109): untested until a self-test.
-    if (
-      whole &&
-      whole.workspaceId != null &&
-      !isDashTeam(whole) &&
-      !(opts && opts.notAChange)
-    ) {
-      if (typeof this._markUntested === "function")
-        this._markUntested(
-          whole.workspaceId,
-          `${whole.name || "A bot"} ${isNew ? "was added" : "changed"}`,
-        );
-    }
+    // A bot on several teams (DASH-347) changes on each of them.
+    if (whole && !isDashTeam(whole) && !(opts && opts.notAChange))
+      teamRuns.markTeamsChanged(this, whole, isNew);
     // A lead or Dash team bot keeps only the user's own words (TEAM-017): a
     // copy of its built-in text — from a profile an older Dash saved — is
     // taken out here, whatever marker the copy came with.
@@ -2137,6 +2128,7 @@ const botController = {
         // Dash hands it work; nothing else starts it.
         schedules: [],
         subscriptions: [],
+        teams: [], // on no team (DASH-347)
       };
     } else if (definition && isDashTeam(definition)) {
       const { system: _s, ...rest } = definition;
@@ -2168,10 +2160,14 @@ const botController = {
         whole = { ...whole, ...definition };
       }
     }
+    // Its teams after the save (DASH-347); a lead leads one.
+    const teams = teamRuns.saveMembership(current, definition, whole, isNew);
+    whole = teams.whole;
     const { errors, warnings } = checkBot(
       whole,
       this._botCheckContext(current),
     );
+    errors.push(...teams.errors);
     return { definition, sample, isNew, whole, errors, warnings };
   },
 
@@ -2284,7 +2280,11 @@ const botController = {
    * Run a bot. `continueConversation` resumes its last session — a reply in
    * the Bots view (TEAM-011) — logged with trigger "reply".
    */
-  run(botId, prompt, { continueConversation = false, planId = null } = {}) {
+  run(
+    botId,
+    prompt,
+    { continueConversation = false, planId = null, workspaceId = null } = {},
+  ) {
     // Only the Dash team works inside a plan (and so sees its memory).
     const inPlan =
       planId && isDashTeam(this._store.get(botId)) && this._recent.get(planId);
@@ -2295,6 +2295,8 @@ const botController = {
           prompt: inPlan ? `${prompt}\n\n${MEMORY_NOTE}` : prompt,
           continueConversation,
           planId: inPlan ? planId : null,
+          // The team it runs for (DASH-347), when the user ran it from one.
+          workspaceId,
         }),
       ),
     );
@@ -2870,7 +2872,7 @@ const botController = {
    */
   setupStatus(workspaceId) {
     if (workspaceId === null || workspaceId === undefined) return [];
-    const bots = this._store.list().filter((b) => isOnTeam(b, workspaceId));
+    const bots = teamOf(this._store.list(), workspaceId);
     return botSetupStatus(bots, this._store.getTeamSettings(workspaceId));
   },
 
@@ -3079,8 +3081,10 @@ const botController = {
    * (ctx.output) picks, else its input (ctx.prompt), else its job.
    */
   resolvedBot(id, ctx = null) {
-    const stored = this._store.get(id);
-    if (!stored) return null;
+    const saved = this._store.get(id);
+    if (!saved) return null;
+    // As it is on its job's team (DASH-347: a bot on several teams).
+    const stored = teamRuns.botForJob(this, saved, ctx);
     const own = Array.isArray(stored.settings) && stored.settings.length;
     if (stored.workspaceId == null && !own) return stored;
     const c = ctx || {};
@@ -3268,9 +3272,9 @@ const botController = {
     if (workspaceId === null || workspaceId === undefined) {
       return { ok: false, error: "Which team?" };
     }
-    const bots = this._store
-      .list()
-      .filter((b) => isOnTeam(b, workspaceId) && !isLead(b) && !isDashTeam(b));
+    const bots = teamOf(this._store.list(), workspaceId).filter(
+      (b) => !isLead(b) && !isDashTeam(b),
+    );
     const team = this._store.getTeamSettings(workspaceId) || null;
     const win = this._getMainWindow ? this._getMainWindow() : null;
     const res = await preflight(
@@ -3438,9 +3442,9 @@ const botController = {
         error:
           "Set the team's test item first (a sandbox ticket, note or issue).",
       };
-    const bots = this._store
-      .list()
-      .filter((b) => isOnTeam(b, workspaceId) && !isLead(b) && !isDashTeam(b));
+    const bots = teamOf(this._store.list(), workspaceId).filter(
+      (b) => !isLead(b) && !isDashTeam(b),
+    );
     const first = bots.find((b) => startsChain(this._store, b));
     if (!first)
       return {
@@ -3919,8 +3923,8 @@ const botController = {
     const jobId = event && event.jobId;
     if (!jobId || !this._jobs || !this._jobs.isOpen(jobId)) return null;
     const job = this._jobs.get(jobId);
-    const ws = bot && bot.workspaceId != null ? String(bot.workspaceId) : null;
-    return job && job.workspaceId === ws ? jobId : null;
+    // A bot on several teams (DASH-347) joins a job of any of them.
+    return teamRuns.onJobsTeam(bot, job) ? jobId : null;
   },
 
   /**
@@ -4916,7 +4920,7 @@ const botController = {
    * that couldn't travel (widget triggers, providers of unknown type).
    */
   async exportTeam(workspaceId, { name, description } = {}) {
-    const bots = this._store.list().filter((b) => isOnTeam(b, workspaceId));
+    const bots = teamOf(this._store.list(), workspaceId);
     const { manifest, notIncluded } = this._teamManifest({
       name,
       description,
@@ -4945,9 +4949,9 @@ const botController = {
    */
   teamForDashboard(workspace, { name, description } = {}) {
     const workspaceId = workspace && workspace.id;
-    const bots = this._store
-      .list()
-      .filter((b) => b.role !== "lead" && isOnTeam(b, workspaceId));
+    const bots = teamOf(this._store.list(), workspaceId).filter(
+      (b) => b.role !== "lead",
+    );
     if (!bots.length) return { team: null, workspace, notIncluded: [] };
     const { manifest, notIncluded } = this._teamManifest({
       name: name || (workspace && workspace.name) || "Team",
@@ -5473,10 +5477,7 @@ const botController = {
     // the {name}s its bots now use are there to fill in.
     if ((plan.settings || []).length) {
       const teams = new Set(
-        changes
-          .map((c) => this._store.get(c.id))
-          .filter((b) => b && b.workspaceId != null)
-          .map((b) => String(b.workspaceId)),
+        changes.map((c) => this._store.get(c.id)).flatMap((b) => teamIdsOf(b)),
       );
       for (const ws of teams) {
         const merged = mergeTeamValues(this._store.getTeamSettings(ws), {
@@ -5549,7 +5550,7 @@ const botController = {
    */
   _publishable({ kind, workspaceId, botId, name }) {
     if (kind === "team") {
-      const bots = this._store.list().filter((b) => isOnTeam(b, workspaceId));
+      const bots = teamOf(this._store.list(), workspaceId);
       const { manifest, notIncluded } = this._teamManifest({
         name,
         bots,
@@ -6541,13 +6542,11 @@ const botController = {
     // saves nothing, and quitting just stops it.
     return this._activeRuns().map((id) => {
       const bot = this._store.get(id) || {};
+      const ran = teamRuns.runningTeam(this, id, bot); // DASH-347
       return {
         id,
         name: bot.name || id,
-        workspaceId:
-          bot.workspaceId === null || bot.workspaceId === undefined
-            ? null
-            : String(bot.workspaceId),
+        workspaceId: ran === null || ran === undefined ? null : String(ran),
         startedAt: this._runner.startedAt(id),
       };
     });
@@ -6692,13 +6691,17 @@ const botController = {
     // The job (DASH-28, DASH-31): a team lead's own run starts one; every
     // run in its chain joins it — a bot it asks, a hand-on, a check's
     // retry. Its id rides the cause, so the run's events carry it on.
-    const bot = this._store.get(botId) || {};
+    // A bot on several teams (DASH-347) runs for one (botTeamMethods);
+    // `bot` is the bot as it is on that team.
+    const run = teamRuns.runTeamOfRun(this, botId, opts, cause);
     const willStart = !this._runner.listActive().includes(botId);
     let jobId =
       opts.jobId ||
-      (cause.jobId ? this._handOnJob(cause, bot) : null) ||
+      (cause.jobId ? this._handOnJob(cause, run.saved) : null) ||
       (goal.goalId ? this._jobs.jobForGoal(goal.goalId) : null) ||
       null;
+    teamRuns.settleRunTeam(this, run, { botId, jobId, cause, willStart });
+    const { bot, team } = run;
     // Schedule-only refused (DASH-321); one job at a time per team (DASH-81).
     const held = so.startGate.call(this, botId, bot, jobId, willStart, opts);
     if (held) return held;
@@ -6878,6 +6881,7 @@ const botController = {
     const runOpts = {
       prompt,
       trigger: opts.trigger,
+      ...(team !== null ? { workspaceId: team } : {}), // DASH-347
       // What triggered an event run, for the run record (Bots view).
       source: opts.source || null,
       // The bot before's handoff, for a program bot (DASH-221).
@@ -8820,9 +8824,7 @@ const botController = {
   /** The bots already on a dashboard (none for an Unassigned bot). */
   _planBotTeam(dashboardId) {
     if (dashboardId == null) return [];
-    return this._store
-      .list()
-      .filter((b) => String(b.workspaceId) === String(dashboardId));
+    return this._store.list().filter((b) => isOnTeam(b, dashboardId));
   },
 
   /**

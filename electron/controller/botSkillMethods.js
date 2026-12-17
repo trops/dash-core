@@ -25,6 +25,7 @@ const {
 const { SkillLibrary, defaultBuiltinDir } = require("../skills/skillLibrary");
 const { without } = require("../skills/skillPlan");
 const { isDashTeam, roleSpec } = require("../bots/dashTeam");
+const { isOnTeam, asTeamMember } = require("../bots/teams");
 
 /** The user's skills folder: <userData>/skills. */
 function userSkillsDir() {
@@ -257,9 +258,10 @@ function botsNamed(ctl, name, dashboardId) {
     .filter((b) => b && b.role !== "lead" && !isDashTeam(b))
     .filter((b) => sameName(b.name, name));
   if (dashboardId != null) {
-    const here = all.filter(
-      (b) => String(b.workspaceId) === String(dashboardId),
-    );
+    // On that dashboard's team, as it runs there (DASH-347).
+    const here = all
+      .filter((b) => isOnTeam(b, dashboardId))
+      .map((b) => asTeamMember(b, dashboardId));
     if (here.length) return here;
   }
   return all;

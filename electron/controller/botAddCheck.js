@@ -25,7 +25,7 @@ const {
 } = require("../checks/teamChecks");
 const { teamRepos } = require("../bots/preflight");
 const { isLead } = require("../bots/teamLeads");
-const { isOnTeam } = require("../bots/teams");
+const { isOnTeam, teamOf } = require("../bots/teams");
 const { lastJsonObject } = require("../bots/answerJson");
 
 const CHECKS_DIR = ".dash/checks";
@@ -53,7 +53,7 @@ async function gh(ctl, token, p) {
 
 /** A GitHub token from any bot on the team (for reading and PRs). */
 async function teamToken(ctl, workspaceId) {
-  for (const b of ctl._store.list().filter((x) => isOnTeam(x, workspaceId))) {
+  for (const b of teamOf(ctl._store.list(), workspaceId)) {
     try {
       const t = await ctl._gitTokenFor(b);
       if (t) return t;
@@ -327,7 +327,7 @@ function resolve(ctl, workspaceId, name, choice) {
   if (choice !== "remove") return { error: 'Choose "keep" or "remove".' };
   delete all[name];
   ctl._store.setTeamSettings(workspaceId, { teamChecks: all });
-  for (const b of ctl._store.list().filter((x) => isOnTeam(x, workspaceId))) {
+  for (const b of teamOf(ctl._store.list(), workspaceId)) {
     const steps = (b.checks && b.checks.steps) || [];
     const kept = steps.filter(
       (s) =>

@@ -16,6 +16,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { SkillDetail } from "../AppPages/SkillDetail";
 import { doneText, doneTitle } from "./createModel";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /**
  * CreateScreens — the Create window's screens (lead-workspace release 8,
  * screen map marks 69–74): the ways, where a bot goes, a copy, a file, a
@@ -171,9 +172,7 @@ export const WhereScreen = ({
     ...dashboards
       .filter((d) => d && d.id != null)
       .map((d) => {
-        const n = bots.filter(
-          (b) => b && String(b.workspaceId) === String(d.id),
-        ).length;
+        const n = bots.filter((b) => b && isOnTeam(b, d.id)).length;
         return {
           key: String(d.id),
           title: d.name || "Dashboard",

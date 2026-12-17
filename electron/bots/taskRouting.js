@@ -9,6 +9,8 @@
  */
 "use strict";
 
+const { isOnTeam } = require("./teams");
+
 const ABOUT_CHARS = 200;
 // Routing reads up to this much of a task to pick its team (a task itself
 // can be longer — mcpTasks.js MAX_TASK_CHARS — and goes to the lead whole).
@@ -28,7 +30,7 @@ const oneLine = (s) =>
 function describeTeams(teams, bots) {
   return teams.map((t) => {
     const members = (bots || []).filter(
-      (b) => String(b.workspaceId) === String(t.id) && b.role !== "lead",
+      (b) => isOnTeam(b, t.id) && b.role !== "lead",
     );
     return {
       id: String(t.id),

@@ -17,6 +17,7 @@ import { addTrigger, parseBotEventType, removeTrigger } from "./teamDiagram";
 import { BOT_RESULTS } from "./widgetDiagram";
 import { actionOf } from "./triggerActionView";
 
+import { isOnTeam } from "./teamUtils";
 export const MAX_CHECKS = 10;
 export const ON_FAIL = ["retry", "you", "stop"];
 // "files" did nothing and was taken out (DASH-101): a bot saved with it
@@ -816,7 +817,7 @@ export function sendsWorkTo(bot, team = []) {
   const onTeam = (m) =>
     bot.workspaceId === null ||
     bot.workspaceId === undefined ||
-    String(m.workspaceId) === String(bot.workspaceId);
+    isOnTeam(m, bot.workspaceId);
   const members = (team || []).filter(
     (m) => m && m.id !== bot.id && m.system !== "dash-team" && onTeam(m),
   );

@@ -12,17 +12,12 @@
 import { dashboardCopy } from "./dashboardCopy";
 import { botCopy } from "../Components/Bots/botCopy";
 import { botRefOf } from "../Components/Bots/teamDiagram";
+import { isOnTeam } from "../Components/Bots/teamUtils";
 
 /** The bots of a dashboard's team (not the Dash team). */
 export function teamOf(ws, bots = []) {
   return (bots || []).filter(
-    (b) =>
-      b &&
-      b.id &&
-      ws &&
-      b.system !== "dash-team" &&
-      b.workspaceId != null &&
-      String(b.workspaceId) === String(ws.id),
+    (b) => b && b.id && ws && b.system !== "dash-team" && isOnTeam(b, ws.id),
   );
 }
 

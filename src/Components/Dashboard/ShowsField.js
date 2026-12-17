@@ -5,6 +5,7 @@ import {
   resultsBotOf,
   showsOptions,
 } from "../../utils/resultsLink";
+import { isOnTeam } from "../Bots/teamUtils";
 
 /** This dashboard's bots (bots.list, those on its team); [] meanwhile. */
 export function useDashboardBots(workspaceId) {
@@ -17,11 +18,8 @@ export function useDashboardBots(workspaceId) {
       .then((list) => {
         if (!alive) return;
         setBots(
-          (Array.isArray(list) ? list : []).filter(
-            (b) =>
-              b &&
-              b.workspaceId != null &&
-              String(b.workspaceId) === String(workspaceId),
+          (Array.isArray(list) ? list : []).filter((b) =>
+            isOnTeam(b, workspaceId),
           ),
         );
       })

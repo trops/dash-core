@@ -62,10 +62,9 @@ const {
 const { redactArgs } = require("../issues/issueStore");
 const { missingTool, needsMessage } = require("./runEnv");
 const { signInProblem } = require("./gitSignIn");
-const { withTeamValues, missingMessage, pickFrom } = require("./teamValues");
+const { missingMessage } = require("./teamValues");
 const { skillOfCall } = require("../skills/skillUsage");
-const { settingsForRun } = require("./dryRun");
-const os = require("os");
+const { withRunTeam, teamOfRun, runTeamField } = require("./runTeam");
 
 const QUIT = Symbol("quit");
 
@@ -329,43 +328,11 @@ class BotRunner {
   }
 
   /**
-   * The bot with its team's settings filled in: { bot, missing }. A table's
-   * row (DASH-84) is the one this run's input names ("repo": "dash-core" in
-   * its last ```json block), else the one its job picked (opts.teamPicks).
+   * The bot as it runs for its team (DASH-347), with that team's settings
+   * filled in: { bot, missing } (runTeam.js).
    */
   _withTeamValues(bot, opts = {}) {
-    if (!bot) return { bot, missing: [] };
-    const onTeam =
-      bot.workspaceId !== null &&
-      bot.workspaceId !== undefined &&
-      !!this._store &&
-      typeof this._store.getTeamSettings === "function";
-    // A bot's own settings (DASH-136) work on a team or off one.
-    const ownSettings = Array.isArray(bot.settings) && bot.settings.length;
-    if (!onTeam && !ownSettings) return { bot, missing: [] };
-    let team = null;
-    if (onTeam) {
-      try {
-        team = this._store.getTeamSettings(bot.workspaceId);
-      } catch (_e) {
-        team = null;
-      }
-    }
-    // Its own settings on top of its team's, then a dry run's (DASH-349).
-    team = settingsForRun(team, bot, opts && opts.runValues);
-    const picks = {
-      ...((opts && opts.teamPicks) || {}),
-      ...pickFrom(
-        opts && typeof opts.prompt === "string" ? opts.prompt : "",
-        team,
-      ),
-    };
-    return withTeamValues(bot, team, {
-      home: os.homedir(),
-      picks,
-      // Its job's work item and workspace (DASH-100).
-      context: (opts && opts.teamContext) || null,
-    });
+    return withRunTeam(this._store, bot, opts);
   }
 
   /** Its dashboard's brief for its prompt (DASH-316), or null. */
@@ -416,8 +383,11 @@ class BotRunner {
     if (!stored) throw new Error(`BotRunner.run: no bot "${botId}"`);
     // Its team's settings filled in (DASH-57): {repoUrl} in its
     // instructions, folders and checks becomes this team's value. One it
-    // uses with no value fails the run, saying which.
+    // uses with no value fails the run, saying which. A bot on several
+    // teams (DASH-347) runs as it is on its job's team (opts.workspaceId):
+    // that team's settings, brief, memory and session.
     const filled = this._withTeamValues(stored, opts);
+    const runTeam = teamOfRun(filled.bot);
     // A team's self-test (DASH-109): its outward commands are blocked.
     const bot = opts.selfTest ? withTestBlocks(filled.bot) : filled.bot;
 
@@ -1024,6 +994,7 @@ class BotRunner {
               engine.id,
               event.session,
               chat ? "chat" : "job",
+              runTeam,
             );
           } else if (event.type === "done") {
             usage = sumUsage(usage, event.usage);
@@ -1206,6 +1177,7 @@ class BotRunner {
     const runRecord = {
       trigger,
       status,
+      ...runTeamField(runTeam), // its team (DASH-347)
       startedAt,
       endedAt: this._now(),
       usage,

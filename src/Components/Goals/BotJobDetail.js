@@ -20,6 +20,7 @@ import {
   nextText,
 } from "./jobTimeline";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /** The dashboard's bots (for who's next and the lead's name). */
 function useDashboardBots(workspaceId) {
   const [bots, setBots] = useState([]);
@@ -34,7 +35,7 @@ function useDashboardBots(workspaceId) {
         if (!live) return;
         setBots(
           (Array.isArray(list) ? list : []).filter(
-            (b) => b && String(b.workspaceId) === String(workspaceId),
+            (b) => b && isOnTeam(b, workspaceId),
           ),
         );
       })
