@@ -17,7 +17,11 @@ const BOT = {
 describe("BotDetail — a list of pages", () => {
   test("instructions shows the bot's job, not its access", () => {
     render(
-      <BotDetail bot={BOT} providers={{}} page={["soul", "model", "results", "runs"]} />,
+      <BotDetail
+        bot={BOT}
+        providers={{}}
+        page={["soul", "model", "results", "runs"]}
+      />,
     );
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getAllByText("SOUL.md").length).toBeGreaterThan(0);
