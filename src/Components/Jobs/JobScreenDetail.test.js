@@ -415,3 +415,28 @@ test("stepStartLine: start, time, state and why", () => {
   expect(line).toContain("failed · Started by Planner's handoff");
   expect(stepStartLine(null, "why")).toBe("why");
 });
+
+test("jobHeadWord: a failed job says where it failed (the board's Failed at Coder)", () => {
+  // eslint-disable-next-line global-require
+  const { jobHeadWord } = require("./jobScreenView");
+  expect(
+    jobHeadWord({
+      status: "failed",
+      steps: [{ id: "s1", botName: "Coder", status: "failed" }],
+    }),
+  ).toBe("Failed at Coder");
+  expect(jobHeadWord({ status: "needs-you", steps: [] })).toBe(
+    "Waiting on you",
+  );
+});
+
+test("jobFocusOf: where dash:open-job points", () => {
+  // eslint-disable-next-line global-require
+  const { jobFocusOf } = require("./jobText");
+  expect(jobFocusOf({ workspaceId: 7, jobId: "j1", stepId: "s2" })).toEqual({
+    workspaceId: "7",
+    goalId: null,
+    jobId: "j1",
+    stepId: "s2",
+  });
+});

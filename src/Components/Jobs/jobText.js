@@ -556,3 +556,18 @@ export function startedJob(jobs, since) {
     }) || null
   );
 }
+
+/**
+ * Where a dash:open-job event points on its dashboard's Jobs screen:
+ * { workspaceId, goalId, jobId (DASH-170: the job by its number), stepId
+ * (DASH-339: the step that needs you) }.
+ */
+export function jobFocusOf(d) {
+  const s = (v) => (v ? String(v) : null);
+  return {
+    workspaceId: String(d.workspaceId),
+    goalId: s(d.goalId),
+    jobId: s(d.jobId),
+    stepId: s(d.stepId),
+  };
+}

@@ -68,7 +68,12 @@ export const GoalsView = ({
   onOpenedGoal = null,
   onBack = null,
   onOpenWorkflow = null,
+  // The dashboard's stage (DashboardStage's setStageMode): ← <dashboard>
+  // goes to "dashboard", Workflow to "bots".
+  onStage = null,
 }) => {
+  const back = onBack || (onStage ? () => onStage("dashboard") : null);
+  const toWorkflow = onOpenWorkflow || (onStage ? () => onStage("bots") : null);
   const { muted } = useConfigTokens();
   const workspaceId = workspace ? workspace.id : null;
   const dashboardName = String((workspace && workspace.name) || "").replace(
@@ -173,14 +178,14 @@ export const GoalsView = ({
       >
         <div className="flex flex-row items-center gap-3 min-w-0">
           <Button3
-            onClick={onBack || undefined}
+            onClick={back || undefined}
             ariaLabel={`Back to ${dashboardName}`}
           >
             <Label icon="arrow-left">{dashboardName}</Label>
           </Button3>
           <SubHeading padding={false} title="Jobs" />
         </div>
-        <Button3 onClick={onOpenWorkflow || undefined}>
+        <Button3 onClick={toWorkflow || undefined}>
           <Label icon="bars-staggered">Workflow</Label>
         </Button3>
       </div>

@@ -105,7 +105,7 @@ import { usePendingApprovalCount } from "../Bots/usePendingApprovalCount";
 import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
 import { useIssueCounts } from "../../hooks/useIssues";
 import { useJobCounts, useJobs } from "../../hooks/useJobs";
-import { jobCounts } from "../Jobs/jobText";
+import { jobCounts, jobFocusOf } from "../Jobs/jobText";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
@@ -892,12 +892,7 @@ const DashboardStageInner = ({
         [d.workspaceId]: "goals",
       }));
       setJobFocus((prev) => ({
-        workspaceId: String(d.workspaceId),
-        goalId: d.goalId ? String(d.goalId) : null,
-        // A job by its number (DASH-170): the job itself.
-        jobId: d.jobId ? String(d.jobId) : null,
-        // At the step that needs you (DASH-339: the lead's panel).
-        stepId: d.stepId ? String(d.stepId) : null,
+        ...jobFocusOf(d),
         seq: ((prev && prev.seq) || 0) + 1,
       }));
     };
@@ -3388,8 +3383,6 @@ const DashboardStageInner = ({
             <div className="flex flex-col flex-1 min-w-0 overflow-clip">
               {workspaceSelected !== null ? (
                 <>
-                  {/* The Workflow screen (the Team view) and the Jobs
-                      screen (DASH-339) have their own headers. */}
                   {stageMode === "bots" || stageMode === "goals" ? null : (
                     <DashboardHeader
                       workspace={workspaceSelected}
@@ -3553,13 +3546,10 @@ const DashboardStageInner = ({
                         }
                       />
                     ) : stageMode === "goals" ? (
-                      // The dashboard's own Jobs screen (DASH-339, call
-                      // 2 A), with its own header ("← <dashboard>").
                       <GoalsView
                         key={workspaceSelected.id}
                         workspace={workspaceSelected}
-                        onBack={() => setStageMode("dashboard")}
-                        onOpenWorkflow={() => setStageMode("bots")}
+                        onStage={setStageMode}
                         openGoal={
                           jobFocus &&
                           jobFocus.workspaceId === String(workspaceSelected.id)

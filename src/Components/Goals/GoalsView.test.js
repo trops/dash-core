@@ -299,3 +299,15 @@ test("the job waiting on you is listed first and picked on open (DASH-339)", asy
   fireEvent.click(shown[0]);
   expect(screen.getByTestId("job-detail-pane")).toBeInTheDocument();
 });
+
+test("onStage: ← <dashboard> and Workflow move the dashboard's stage (DASH-339)", async () => {
+  const onStage = jest.fn();
+  render(
+    <GoalsView workspace={{ id: 7, name: "Code Factory" }} onStage={onStage} />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Back to Code Factory" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Workflow/ }));
+  expect(onStage.mock.calls).toEqual([["dashboard"], ["bots"]]);
+});

@@ -107,14 +107,17 @@ export function jobRowWord(job, now = Date.now()) {
   return job.status || "";
 }
 
-/** The header's word (the board's "Waiting on you"). */
+/** The header's word (the board's "Waiting on you", "Failed at Coder"). */
 export function jobHeadWord(job) {
   const s = job && job.status;
+  if (s === "failed") {
+    const at = failureStep(job);
+    return at && at.botName ? `Failed at ${at.botName}` : "Failed";
+  }
   if (s === "needs-you") return "Waiting on you";
   if (s === "running") return "Working";
   if (s === "queued") return "Queued";
   if (s === "done") return job.test ? "Passed" : "Done";
-  if (s === "failed") return "Failed";
   if (s === "stopped") return "Stopped";
   return s || "";
 }
