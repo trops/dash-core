@@ -22,6 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 const { readRegistryRef, samePackage } = require("../registry/packageRef");
+const { teamIdsOf } = require("../bots/teams");
 const {
   setupHash,
   portableSetupBot,
@@ -344,6 +345,14 @@ async function planLoadV3(
         rest.workspaceId = dashMatch[ws];
       }
       if (rest.workspaceId != null) rest.workspaceId = String(rest.workspaceId);
+      // Every team it's on (DASH-347), the file's dashboards as here.
+      rest.teams = [
+        ...new Set(
+          teamIdsOf(b).map((t) =>
+            incoming && own(dashMatch, t) ? String(dashMatch[t]) : t,
+          ),
+        ),
+      ];
       return rest;
     }
     return rec;
@@ -908,8 +917,7 @@ async function applyLoadV3(win, appId, manifest, choices = {}, deps = {}) {
       (b) =>
         b &&
         b.system !== "dash-team" &&
-        b.workspaceId != null &&
-        dashboards.includes(String(b.workspaceId)),
+        teamIdsOf(b).some((t) => dashboards.includes(t)),
     )
     .map((b) => String(b.id));
   const items = {
@@ -972,6 +980,8 @@ async function applyLoadV3(win, appId, manifest, choices = {}, deps = {}) {
         Object.entries(def.toolSelections).filter(([n]) => haveProvider.has(n)),
       ),
       workspaceId: remap(src.workspaceId),
+      // Every team it's on (DASH-347), the file's dashboards as here.
+      teams: [...new Set(teamIdsOf(src).map((t) => String(remap(t))))],
       subscriptions: (Array.isArray(def.subscriptions)
         ? def.subscriptions
         : []

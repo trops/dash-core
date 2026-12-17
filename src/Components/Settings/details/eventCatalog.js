@@ -18,6 +18,7 @@ import {
   formatEventString,
 } from "../../../utils/listenerResolution";
 
+import { isOnTeam } from "../../Bots/teamUtils";
 /**
  * @param {Array<object>} workspaces  dashboards (each with id, name, layout/pages)
  * @param {(component: string) => object|null} getWidgetConfig
@@ -256,7 +257,7 @@ export function buildTriggerOptions({
       (teamKey === null ||
         (b.workspaceId !== null &&
           b.workspaceId !== undefined &&
-          String(b.workspaceId) === teamKey)),
+          isOnTeam(b, teamKey))),
   );
   const wsOf = new Map(candidates.map((b) => [b.id, b.workspaceId]));
   for (const entry of buildBotEventCatalog(candidates, toolSources, botId)) {
@@ -322,7 +323,7 @@ export function getBotEmitters(bots, toolSources, workspaceId) {
       b &&
       b.workspaceId !== null &&
       b.workspaceId !== undefined &&
-      String(b.workspaceId) === String(workspaceId),
+      isOnTeam(b, workspaceId),
   );
   return buildBotEventCatalog(team, toolSources).map((entry) => ({
     key: `bot:${entry.ref}|${entry.botId}`,

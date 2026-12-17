@@ -51,6 +51,7 @@ import {
 } from "./WorkflowStartsWhen";
 import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowHeader } from "./WorkflowHeader";
+import { teamsWithout } from "../teamUtils";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
 import { useTeamRunControls } from "./useTeamRunControls";
@@ -578,7 +579,11 @@ export const WorkflowView = ({
                     const r = removeBot(bots, line, winBot.id);
                     await saveLine(r.saves, r.line);
                   }
-                  await b.save({ id: winBot.id, workspaceId: null });
+                  // Off this team only (DASH-347): still on its others.
+                  await b.save({
+                    id: winBot.id,
+                    teams: teamsWithout(winBot, workspaceId),
+                  });
                   setBotWin(null);
                   refresh();
                 },

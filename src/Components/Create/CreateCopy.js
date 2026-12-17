@@ -23,6 +23,7 @@ import {
   themeSwatches,
 } from "./createModel";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /**
  * CreateCopy — Create's copy way (lead-workspace release 8, mark 72): a
  * list of yours, then what the copy holds, then Copy.
@@ -191,8 +192,7 @@ export const CopyWay = ({
         },
       ];
     }
-    const bots1 = (d) =>
-      bots.filter((b) => b && String(b.workspaceId) === String(d.id)).length;
+    const bots1 = (d) => bots.filter((b) => b && isOnTeam(b, d.id)).length;
     return [
       {
         label: "",

@@ -42,11 +42,29 @@ afterEach(() => {
 });
 
 describe("teamRun", () => {
+  it("a bot on several teams runs from each, for that team (DASH-347)", async () => {
+    const shared = {
+      id: "s1",
+      name: "Shared",
+      workspaceId: 9,
+      teams: ["9", "3"],
+    };
+    const api = withApi({ list: jest.fn(async () => [lead, shared]) });
+    const r = await runTeam(3);
+    expect(r.ok).toBe(true);
+    expect(api.run).toHaveBeenCalledWith("s1", undefined, false, {
+      workspaceId: 3,
+    });
+  });
+
   it("runs the team's first bot in work order, read without its strip", async () => {
     const api = withApi();
     const onStart = jest.fn();
     const r = await runTeam(3, { onStart });
-    expect(api.run).toHaveBeenCalledWith("b1");
+    // It runs for this team (DASH-347).
+    expect(api.run).toHaveBeenCalledWith("b1", undefined, false, {
+      workspaceId: 3,
+    });
     expect(onStart).toHaveBeenCalledWith("Running…");
     expect(r).toMatchObject({ ok: true, text: "It worked." });
     expect(entryBot([planner, triage]).id).toBe("b1");

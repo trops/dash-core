@@ -31,6 +31,21 @@ const {
   validateBotDefinition,
 } = require("./botSchema");
 const { botRef } = require("./botEvents");
+const {
+  normalizeWorkspaceId,
+  teamIdsOf,
+  isOnTeam,
+  canJoinOtherTeams,
+  rekeySessions,
+  teamsAfterPatch,
+} = require("./teams");
+
+/** Same lists, same order (team ids are strings). */
+const sameList = (a, b) =>
+  Array.isArray(a) &&
+  Array.isArray(b) &&
+  a.length === b.length &&
+  a.every((x, i) => x === b[i]);
 
 // Keep only the most recent N runs per bot so the blob doesn't grow without
 // bound (full history migrates to SQLite in a later phase).
@@ -107,6 +122,22 @@ class BotStore {
         bot.ref = botRef(bot);
         backfilled = true;
       }
+      // Team membership is a list (DASH-347): a bot saved with only its
+      // `workspaceId` gets `teams: [workspaceId]`, once, and `workspaceId`
+      // stays its first team.
+      if (bot) {
+        const teams = teamIdsOf(bot);
+        const first = teams[0] || null;
+        if (
+          !sameList(bot.teams, teams) ||
+          normalizeWorkspaceId(bot.workspaceId) !== first ||
+          (bot.workspaceId != null && typeof bot.workspaceId !== "string")
+        ) {
+          bot.teams = teams;
+          bot.workspaceId = first;
+          backfilled = true;
+        }
+      }
     }
     if (backfilled) this._save(data);
     return data;
@@ -166,8 +197,12 @@ class BotStore {
         : ts;
     // Stable identity for bot events (bot:<ref>[<id>].<event>): a template's
     // registry id when supplied, else local/<slug of name>. Never changes.
+    // Its teams (DASH-347): the list, with `workspaceId` its first.
+    const teams = teamIdsOf(filled);
     const bot = {
       ...filled,
+      teams,
+      workspaceId: teams[0] || null,
       ref: botRef(filled),
       id,
       createdAt: keptTime(def.createdAt),
@@ -200,10 +235,21 @@ class BotStore {
       createdAt: _c,
       session: _s,
       chatSession: _cs,
+      teamSessions: _ts,
       ref: _r,
       ...safePatch
     } = patch || {};
     const merged = { ...existing, ...safePatch, updatedAt: this._now() };
+    // Membership (DASH-347): an explicit list, a move, or — when a bot as
+    // it runs for another of its teams is saved back — no change. Each
+    // team's sessions follow it.
+    const membership = teamsAfterPatch(existing, safePatch);
+    if (membership) {
+      Object.assign(merged, membership);
+      if (!sameList(teamIdsOf(existing), membership.teams)) {
+        Object.assign(merged, rekeySessions(existing, membership.teams));
+      }
+    }
 
     const { valid, errors } = validateBotDefinition(merged);
     if (!valid) {
@@ -241,15 +287,74 @@ class BotStore {
    * `slot` "chat" keeps the user's conversation (chatSession) apart from the
    * bot's scheduled and event runs (session), so neither overwrites the other.
    */
-  saveSession(id, engineId, state, slot = "job") {
+  saveSession(id, engineId, state, slot = "job", workspaceId = null) {
     const data = this._load();
     const bot = data.bots[id];
     if (!bot) throw new Error(`BotStore.saveSession: no bot "${id}"`);
     const key = slot === "chat" ? "chatSession" : "session";
-    bot[key] = { engine: engineId, state };
+    const value = { engine: engineId, state };
+    // A run for another of its teams keeps that team's session (DASH-347).
+    const ws = normalizeWorkspaceId(workspaceId);
+    const teams = teamIdsOf(bot);
+    if (ws !== null && ws !== teams[0] && teams.includes(ws)) {
+      const all = { ...(bot.teamSessions || {}) };
+      all[ws] = { session: null, chatSession: null, ...(all[ws] || {}) };
+      all[ws][key] = value;
+      bot.teamSessions = all;
+    } else {
+      bot[key] = value;
+    }
     bot.updatedAt = this._now();
     this._save(data);
-    return bot[key];
+    return value;
+  }
+
+  /**
+   * Put a bot on another team as a member, not a copy (DASH-347): its own
+   * setup is shared; it starts with no session there. Leads are one per
+   * team and the Dash team is the app's own, so neither joins another.
+   * @returns {object} the updated definition
+   */
+  addToTeam(id, workspaceId) {
+    const ws = normalizeWorkspaceId(workspaceId);
+    if (ws === null) throw new Error("BotStore.addToTeam: a team is required");
+    const data = this._load();
+    const bot = data.bots[id];
+    if (!bot) throw new Error(`BotStore.addToTeam: no bot "${id}"`);
+    if (isOnTeam(bot, ws)) return bot;
+    const teams = teamIdsOf(bot);
+    if (teams.length && !canJoinOtherTeams(bot)) {
+      throw new Error(
+        `BotStore.addToTeam: "${bot.name}" leads one team and can't join another`,
+      );
+    }
+    bot.teams = [...teams, ws];
+    bot.workspaceId = bot.teams[0];
+    bot.updatedAt = this._now();
+    this._save(data);
+    this._changed("updated", id);
+    return bot;
+  }
+
+  /**
+   * Take a bot off one team. It stays on its other teams; on none it's
+   * unassigned — never deleted (TEAM-001 AC4). The session it kept for that
+   * team goes (on no team, it keeps it, as an unassigned bot did before).
+   * @returns {object} the updated definition
+   */
+  removeFromTeam(id, workspaceId) {
+    const ws = normalizeWorkspaceId(workspaceId);
+    const data = this._load();
+    const bot = data.bots[id];
+    if (!bot) throw new Error(`BotStore.removeFromTeam: no bot "${id}"`);
+    if (ws === null || !isOnTeam(bot, ws)) return bot;
+    const teams = teamIdsOf(bot).filter((t) => t !== ws);
+    const sessions = rekeySessions(bot, teams);
+    Object.assign(bot, sessions, { teams, workspaceId: teams[0] || null });
+    bot.updatedAt = this._now();
+    this._save(data);
+    this._changed("updated", id);
+    return bot;
   }
 
   /** Clear stored session state (US-005 "Reset memory"). */
@@ -259,6 +364,7 @@ class BotStore {
     if (!bot) throw new Error(`BotStore.resetSession: no bot "${id}"`);
     bot.session = null;
     bot.chatSession = null;
+    bot.teamSessions = {};
     bot.updatedAt = this._now();
     this._save(data);
   }

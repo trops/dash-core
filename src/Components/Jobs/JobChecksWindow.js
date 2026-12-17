@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from "react";
 import { BotChecksModal } from "../Bots/BotChecksModal";
 
+import { isOnTeam } from "../Bots/teamUtils";
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
@@ -32,10 +33,7 @@ export const JobChecksWindow = ({ botId, onClose }) => {
         if (!alive) return;
         setMembers(
           (Array.isArray(all) ? all : []).filter(
-            (b) =>
-              b &&
-              b.role !== "lead" &&
-              String(b.workspaceId) === String(found.workspaceId),
+            (b) => b && b.role !== "lead" && isOnTeam(b, found.workspaceId),
           ),
         );
         setBot(found);

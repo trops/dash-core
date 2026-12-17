@@ -19,6 +19,7 @@ import {
   storedFirst,
 } from "../Bots/Workflow/workflowModel";
 
+import { isOnTeam } from "../Bots/teamUtils";
 /** Kinds Create makes; anything else (a change) isn't Create's. */
 export const CREATE_KINDS = ["dashboard", "bot", "widget", "theme", "skill"];
 
@@ -380,11 +381,7 @@ export function dashboardCopySections(
     widgets.length ? widgets.map((w) => w.name) : ["None yet"],
   ]);
   const mine = (bots || []).filter(
-    (b) =>
-      b &&
-      ws &&
-      b.system !== "dash-team" &&
-      String(b.workspaceId) === String(ws.id),
+    (b) => b && ws && b.system !== "dash-team" && isOnTeam(b, ws.id),
   );
   const line = lineBots(mine, storedFirst(ws));
   const step = new Map(line.map((b, i) => [b.id, i + 1]));

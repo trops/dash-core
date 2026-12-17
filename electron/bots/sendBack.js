@@ -22,14 +22,13 @@
 "use strict";
 
 const { isLead } = require("./teamLeads");
+const { teamIdsOf, isOnTeam } = require("./teams");
 
 const MAX_SENDS = 3;
 
+// On a team together (DASH-347: either can be on several teams).
 const sameTeam = (a, b) =>
-  a &&
-  b &&
-  a.workspaceId != null &&
-  String(a.workspaceId) === String(b.workspaceId);
+  !!a && !!b && teamIdsOf(a).some((ws) => isOnTeam(b, ws));
 
 /**
  * Who a failed event sends its work back to, and how: { bot, event, key }

@@ -40,6 +40,7 @@ import {
   tabOfPage,
 } from "./SettingsPages/pages";
 
+import { isOnTeam } from "./teamUtils";
 /**
  * BotPage — everything about one bot in one window (DASH-287, the Bot
  * settings mockup; dash-react's `Screens/Bot settings`): a SettingsModal
@@ -242,11 +243,8 @@ export const BotPage = ({
   // A team member is talked to through its lead (frame 15).
   const teamLead =
     !isLead && hasDashboard
-      ? bots.find(
-          (b) =>
-            b.role === "lead" &&
-            String(b.workspaceId) === String(bot.workspaceId),
-        ) || null
+      ? bots.find((b) => b.role === "lead" && isOnTeam(b, bot.workspaceId)) ||
+        null
       : null;
   const isDashLead = isTeamRole && bot.role === "dashlead";
   const talkLine = isTeamRole
