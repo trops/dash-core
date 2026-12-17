@@ -37,21 +37,37 @@ const hook = (result, over = {}) => ({
 });
 
 describe("ClaudeConnectorPicker", () => {
-  it("lists the account's connectors; Add only for connected ones", () => {
+  it("the board's rows (DASH-342): Add for a connected one, Open claude.ai for one to sign in to", () => {
     const onAdd = jest.fn();
+    const openExternal = jest.fn();
+    window.mainApi = { shell: { openExternal } };
     render(
       <ClaudeConnectorPicker
         connectors={hook({ state: "ready", connectors: [CALENDAR, DRIVE] })}
         onAdd={onAdd}
       />,
     );
-    expect(screen.getByText("Signed in to Claude Code")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "From Claude, your main LLM in Settings › AI models. Signed in to Claude Code.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getAllByTestId("claude-connector-row")).toHaveLength(2);
-    expect(screen.getByText("3 tools · 1 read-only")).toBeInTheDocument();
+    expect(screen.getByText("Connected · 3 tools")).toBeInTheDocument();
     expect(screen.getByText("Sign in on claude.ai")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Add Google Drive" }),
     ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open claude.ai for Google Drive" }),
+    );
+    expect(openExternal).toHaveBeenCalled();
+    expect(
+      screen.getByText(/Sign in to Google Drive there, then come back\./),
+    ).toBeInTheDocument();
+    // Kept from today: Check again re-reads the account.
+    expect(screen.getByText("Check again")).toBeInTheDocument();
+    delete window.mainApi;
     fireEvent.click(
       screen.getByRole("button", { name: "Add Google Calendar" }),
     );
@@ -74,7 +90,7 @@ describe("ClaudeConnectorPicker", () => {
     );
     // By the connector's name; opens the provider it was added as.
     fireEvent.click(
-      screen.getByRole("button", { name: "Open Google Calendar" }),
+      screen.getByRole("button", { name: "Open Google Calendar (Claude)" }),
     );
     expect(onOpen).toHaveBeenCalledWith("Calendar");
   });
@@ -119,9 +135,10 @@ describe("ClaudeConnectorDetail", () => {
         onSave={onSave}
       />,
     );
-    expect(screen.getByText("1 of 3 on")).toBeInTheDocument();
     expect(screen.getByLabelText("list_events")).toBeChecked();
     expect(screen.getByLabelText("create_event")).not.toBeChecked();
+    // Grouped by what they do (the board's, DASH-342).
+    expect(screen.getByText("Read-only")).toBeInTheDocument();
     expect(screen.getByText("Deletes")).toBeInTheDocument();
     expect(screen.getByText("Changes things")).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeDisabled();
@@ -143,9 +160,10 @@ describe("ClaudeConnectorDetail", () => {
       />,
     );
     fireEvent.click(screen.getByText("Select all"));
-    expect(screen.getByText("3 of 3 on")).toBeInTheDocument();
+    expect(screen.getByLabelText("delete_event")).toBeChecked();
     fireEvent.click(screen.getByText("Read-only only"));
-    expect(screen.getByText("1 of 3 on")).toBeInTheDocument();
+    expect(screen.getByLabelText("delete_event")).not.toBeChecked();
+    expect(screen.getByLabelText("list_events")).toBeChecked();
   });
 
   it("Remove from Dash", () => {
@@ -166,17 +184,19 @@ describe("ClaudeConnectorDetail", () => {
 });
 
 describe("helpers", () => {
-  it("names a new provider after the connector, never over another", () => {
-    expect(connectorProviderName(CALENDAR, {})).toBe("Google Calendar");
-    expect(connectorProviderName(CALENDAR, { "Google Calendar": {} })).toBe(
-      "Google Calendar (Claude connector)",
+  it("names a new provider for its LLM (38), never over another", () => {
+    expect(connectorProviderName(CALENDAR, {})).toBe(
+      "Google Calendar (Claude)",
     );
-    // Shown by the connector's own name, whatever its provider is called.
+    expect(
+      connectorProviderName(CALENDAR, { "Google Calendar (Claude)": {} }),
+    ).toBe("Google Calendar (Claude) 2");
+    // Shown by its connector, named for its LLM, whatever it's called.
     expect(
       connectorLabel("Google Calendar (Claude connector)", {
         mcpConfig: { server: "claude.ai Google Calendar" },
       }),
-    ).toBe("Google Calendar");
+    ).toBe("Google Calendar (Claude)");
   });
   it("tool counts and kinds", () => {
     expect(connectorToolsText(DRIVE)).toBe("No tools listed");
@@ -185,7 +205,7 @@ describe("helpers", () => {
   it("a connector never needs a key; its status comes from the account", () => {
     const p = { providerClass: "connector", credentials: {} };
     expect(missingFields(p)).toEqual([]);
-    expect(providerStatus(p).label).toBe("Claude connector");
+    expect(providerStatus(p).label).toBe("LLM connector");
     expect(providerStatus(p, { connectorStatus: "connected" }).key).toBe(
       "connected",
     );
@@ -195,5 +215,35 @@ describe("helpers", () => {
     expect(providerStatus(p, { connectorStatus: "absent" }).label).toBe(
       "Not in your Claude account",
     );
+  });
+});
+
+describe("Adding an LLM connector (the board's step, DASH-342)", () => {
+  it("New · LLM connector, its name for its LLM, read-only tools on; Cancel goes back, Add provider saves", async () => {
+    const onSave = jest.fn().mockResolvedValue();
+    const onBack = jest.fn();
+    render(
+      <ClaudeConnectorDetail
+        adding
+        providerName="Google Calendar (Claude)"
+        connector={CALENDAR}
+        status="connected"
+        onSave={onSave}
+        onBack={onBack}
+      />,
+    );
+    expect(screen.getByText("New · LLM connector")).toBeInTheDocument();
+    expect(screen.getByText("Google Calendar (Claude)")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Which of its tools bots may use. Read-only ones start on.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("list_events")).toBeChecked();
+    expect(screen.getByLabelText("create_event")).not.toBeChecked();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Add provider"));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(["list_events"]));
   });
 });

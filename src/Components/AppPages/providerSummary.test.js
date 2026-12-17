@@ -4,6 +4,9 @@ import {
   providerStatus,
   providerHealth,
   providerUsage,
+  providerUsedByRows,
+  providerServiceName,
+  defaultAccountLabel,
   groupProviders,
   providerDeleteMessage,
   providerRenameMessage,
@@ -251,7 +254,9 @@ describe("providerUsage", () => {
   it("lists the dashboards whose widgets use it, and the bots granted it", () => {
     const usage = providerUsage("Slack", { workspaces, bots, bindingsFor });
     expect(usage.dashboards).toEqual([
-      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 2 },
+      // ofType: its widgets of the same service (it's the dashboard's
+      // account when they all use it — Used by, DASH-342).
+      { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 2, ofType: 3 },
     ]);
     expect(usage.bots.map((b) => b.id)).toEqual(["b1"]);
     expect(usage.count).toBe(2);
@@ -315,7 +320,7 @@ describe("delete / rename confirm messages", () => {
     expect(providerRenameMessage("Slack", "Slack 2", usage)).toBeNull();
   });
 
-  it("names the dashboards and bots using it, singular and plural", () => {
+  it("names what uses it, as Used by lists it (the board's words, DASH-342)", () => {
     expect(
       providerDeleteMessage("Slack", {
         dashboards: [dash(1)],
@@ -323,7 +328,7 @@ describe("delete / rename confirm messages", () => {
         count: 3,
       }),
     ).toBe(
-      "Slack is used by 1 dashboard (D1) and 2 bots (Bot1, Bot2). Once it's deleted, they need another provider picked before they work again. This can't be undone.",
+      "Slack is used by D1, Bot1 and 1 more. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
     );
     expect(
       providerDeleteMessage("Slack", {
@@ -332,8 +337,27 @@ describe("delete / rename confirm messages", () => {
         count: 1,
       }),
     ).toBe(
-      "Slack is used by 1 bot (Bot1). Once it's deleted, that bot needs another provider picked before it works again. This can't be undone.",
+      "Slack is used by Bot1. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
     );
+  });
+
+  it("an LLM connector is removed, and stays in the Claude account", () => {
+    expect(
+      providerDeleteMessage(
+        "Gmail (Claude)",
+        { dashboards: [], bots: [bot(1)], count: 1 },
+        { connector: true },
+      ),
+    ).toBe(
+      "Gmail (Claude) is used by Bot1. Once it's removed, they need another provider picked before they work again. It stays in your Claude account.",
+    );
+    expect(
+      providerDeleteMessage(
+        "Gmail (Claude)",
+        { dashboards: [], bots: [], count: 0 },
+        { connector: true },
+      ),
+    ).toBe("Nothing uses Gmail (Claude). It stays in your Claude account.");
   });
 
   it("shortens a long list", () => {
@@ -343,7 +367,7 @@ describe("delete / rename confirm messages", () => {
       count: 5,
     };
     expect(providerDeleteMessage("Slack", usage)).toContain(
-      "5 dashboards (D1, D2, D3 and 2 more)",
+      "used by D1, D2 and 3 more.",
     );
   });
 
@@ -364,16 +388,7 @@ describe("delete / rename confirm messages", () => {
         count: 1,
       }),
     ).toBe(
-      "Slack is used by 1 dashboard (D1). That dashboard's widgets find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
-    );
-    expect(
-      providerRenameMessage("Slack", "Slack Work", {
-        dashboards: [],
-        bots: [bot(1)],
-        count: 1,
-      }),
-    ).toBe(
-      "Slack is used by 1 bot (Bot1). That bot finds providers by name, so after the rename to Slack Work it won't work until you pick Slack Work for it.",
+      "Slack is used by D1. They find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
     );
     expect(
       providerRenameMessage("Slack", "Slack Work", {
@@ -382,7 +397,7 @@ describe("delete / rename confirm messages", () => {
         count: 2,
       }),
     ).toBe(
-      "Slack is used by 1 dashboard (D1) and 1 bot (Bot1). They find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
+      "Slack is used by D1 and Bot1. They find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
     );
   });
 });
@@ -553,5 +568,135 @@ describe("providerUsedByShort — the list row names what uses it", () => {
     ).toBe("used by Shopping List and 1 more");
     expect(providerUsedByShort({ dashboards: [], bots: [] })).toBe("");
     expect(providerUsedByShort(null)).toBe("");
+  });
+});
+
+describe("Used by rows (DASH-342, screen map 39–40)", () => {
+  const workspaces = [
+    { id: 1, name: "Code Factory" },
+    { id: 2, name: "Probe" },
+  ];
+
+  it("a dashboard it's the account of counts its widgets and its bots that use it", () => {
+    const rows = providerUsedByRows(
+      {
+        dashboards: [
+          {
+            workspaceId: 1,
+            workspaceName: "Code Factory",
+            widgets: 1,
+            ofType: 1,
+          },
+        ],
+        bots: [
+          { id: "a", name: "Coder", workspaceId: 1 },
+          { id: "b", name: "Planner", workspaceId: 1 },
+          { id: "c", name: "Reviewer", workspaceId: 1 },
+        ],
+      },
+      { service: "GitHub", workspaces },
+    );
+    expect(rows).toEqual([
+      {
+        key: "d-1",
+        kind: "Dashboard",
+        name: "Code Factory",
+        meta: "Its GitHub account · 1 widget, 3 bots",
+        workspaceId: 1,
+      },
+    ]);
+  });
+
+  it("a bot that picked it on another dashboard, or off every dashboard, has its own row", () => {
+    const rows = providerUsedByRows(
+      {
+        dashboards: [],
+        bots: [
+          { id: "r", name: "Reviewer", workspaceId: 1 },
+          { id: "d", name: "Docs helper" },
+        ],
+      },
+      { service: "GitHub", workspaces },
+    );
+    expect(rows.map((r) => [r.kind, r.name, r.meta, r.botId])).toEqual([
+      ["Bot", "Reviewer", "Picked on Code Factory", "r"],
+      ["Bot", "Docs helper", "Not on a dashboard", "d"],
+    ]);
+  });
+
+  it("the default account: a dashboard whose bots use it is its account, and a bot off every dashboard uses the default (the board's trops)", () => {
+    const rows = providerUsedByRows(
+      {
+        dashboards: [
+          {
+            workspaceId: 1,
+            workspaceName: "Code Factory",
+            widgets: 1,
+            ofType: 1,
+          },
+        ],
+        bots: [
+          { id: "a", name: "Coder", workspaceId: 1 },
+          { id: "p", name: "Probe helper", workspaceId: 2 },
+          { id: "d", name: "Docs helper" },
+        ],
+      },
+      { service: "GitHub", workspaces, isDefault: true },
+    );
+    expect(rows.map((r) => [r.kind, r.name, r.meta])).toEqual([
+      ["Dashboard", "Code Factory", "Its GitHub account · 1 widget, 1 bot"],
+      ["Dashboard", "Probe", "Its GitHub account · 1 bot"],
+      ["Bot", "Docs helper", "Not on a dashboard · uses the default"],
+    ]);
+  });
+
+  it("a dashboard where only some widgets picked it isn't its account", () => {
+    const rows = providerUsedByRows(
+      {
+        dashboards: [
+          { workspaceId: 2, workspaceName: "Probe", widgets: 1, ofType: 3 },
+        ],
+        bots: [{ id: "x", name: "Tester", workspaceId: 2 }],
+      },
+      { service: "GitHub", workspaces },
+    );
+    expect(rows.map((r) => r.meta)).toEqual([
+      "1 widget picked it",
+      "Picked on Probe",
+    ]);
+  });
+
+  it("null usage (not known yet) has no rows", () => {
+    expect(providerUsedByRows(null)).toEqual([]);
+  });
+
+  it("the default switch is worded for its service", () => {
+    expect(defaultAccountLabel("GitHub")).toBe(
+      "Use for every dashboard that hasn't picked a GitHub account",
+    );
+    expect(defaultAccountLabel("Algolia")).toBe(
+      "Use for every dashboard that hasn't picked an Algolia account",
+    );
+  });
+
+  it("a provider's service: its catalog name, its type, or its connector", () => {
+    expect(
+      providerServiceName(
+        { providerClass: "mcp", type: "github" },
+        {
+          name: "GitHub",
+        },
+      ),
+    ).toBe("GitHub");
+    expect(providerServiceName({ type: "algolia" })).toBe("algolia");
+    expect(
+      providerServiceName({ providerClass: "websocket", type: "websocket" }),
+    ).toBe("WebSocket");
+    expect(
+      providerServiceName({
+        providerClass: "connector",
+        mcpConfig: { server: "claude.ai Gmail" },
+      }),
+    ).toBe("Gmail");
   });
 });

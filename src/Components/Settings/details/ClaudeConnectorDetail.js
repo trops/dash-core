@@ -3,20 +3,27 @@ import {
   AlertBanner,
   Button,
   Button2,
-  Checkbox,
+  Button3,
+  Caption,
   EmptyState,
   FontAwesomeIcon,
+  ListRow,
   StatusBadge,
+  SubHeading,
   SubHeading3,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { TextLink } from "../../LeadWorkspace/WidgetWizard/TextLink";
+import { ConnectorToolList, toolKind } from "./ConnectorToolList";
+import { ConnectorAddStep } from "./ConnectorAddStep";
 import {
   CLAUDE_CONNECTORS_URL,
   connectorDiagnosis,
   diagnosisText,
 } from "./connectorDiagnosis";
+
+export { ConnectorToolList, toolKind };
 
 const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -45,39 +52,35 @@ export function connectorToolsText(connector) {
   return `${plural(tools.length, "tool")} · ${ro} read-only`;
 }
 
-/** What a tool does to your account: Read-only / Changes things / Deletes. */
-export function toolKind(tool) {
-  if (tool && tool.destructive) return { state: "error", label: "Deletes" };
-  if (tool && tool.readOnly) return { state: "neutral", label: "Read-only" };
-  return { state: "warning", label: "Changes things" };
-}
+/** Which LLM an LLM connector comes through (Claude's, today). */
+export const CONNECTOR_LLM = "Claude";
 
 /**
- * A new connector provider's name: the connector's own ("Gmail"), or
- * "Gmail (Claude connector)" when another provider is already called Gmail.
+ * A new connector provider's name: named for its LLM (screen map 38),
+ * "Gmail (Claude)", then "Gmail (Claude) 2" if that's taken.
  */
 export function connectorProviderName(connector, providers) {
-  const base = (connector && connector.name) || "Claude connector";
+  const base = `${(connector && connector.name) || "Connector"} (${CONNECTOR_LLM})`;
   const taken = (n) => !!(providers && providers[n]);
   if (!taken(base)) return base;
-  const marked = `${base} (Claude connector)`;
-  if (!taken(marked)) return marked;
   for (let i = 2; ; i++) {
-    if (!taken(`${marked} ${i}`)) return `${marked} ${i}`;
+    if (!taken(`${base} ${i}`)) return `${base} ${i}`;
   }
 }
 
 /**
- * What a connector provider is shown as: the connector's name ("Google
- * Calendar") — the Claude connector chip beside it says what it is.
+ * What a connector provider is shown as: its connector, named for its LLM
+ * ("Google Calendar (Claude)", screen map 38).
  */
 export function connectorLabel(name, provider) {
   const server = provider && provider.mcpConfig && provider.mcpConfig.server;
-  return server ? String(server).replace(/^claude\.ai\s+/i, "") : name;
+  return server
+    ? `${String(server).replace(/^claude\.ai\s+/i, "")} (${CONNECTOR_LLM})`
+    : name;
 }
 
 /**
- * ClaudeConnectorPicker — Providers › New › Claude connector: the
+ * ClaudeConnectorPicker — Providers › New › LLM connector: the
  * connectors in the user's Claude account (read from their signed-in
  * Claude Code CLI), each with Add. One already added says so.
  *
@@ -93,8 +96,19 @@ export const ClaudeConnectorPicker = ({
   onBack = null,
   error = null,
 }) => {
-  const { muted, strong, hairline } = useConfigTokens();
+  const { muted } = useConfigTokens();
   const { result, loading, refresh } = connectors || {};
+  // "Open claude.ai" on a connector that needs signing in there: the note
+  // says what to do once the browser is open.
+  const [note, setNote] = useState(null);
+  const openClaudeAi = (c) => {
+    if (window.mainApi && window.mainApi.shell) {
+      window.mainApi.shell.openExternal(CLAUDE_CONNECTORS_URL);
+    }
+    setNote(
+      `Dash opens claude.ai › Settings › Connectors in your browser. Sign in to ${c.name} there, then come back.`,
+    );
+  };
   // Which provider already holds each connector.
   const addedAs = (server) =>
     Object.entries(providers || {}).find(
@@ -158,62 +172,52 @@ export const ClaudeConnectorPicker = ({
       </div>
     );
   } else {
+    // The board's rows (DASH-342): name, "<status> · <tools>", and Add,
+    // Added · Open, or Open claude.ai for one that needs signing in there.
     body = (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-row items-center gap-3">
-          <StatusBadge state="success" label="Signed in to Claude Code" />
-          <span className={`flex-1 text-xs ${muted}`}>
-            {plural(list.length, "connector")}
-          </span>
-          <Button
-            title={loading ? "Checking…" : "Check again"}
-            size="sm"
-            disabled={loading}
-            onClick={refresh}
-          />
-        </div>
         {list.length ? (
           <div role="list" className="flex flex-col">
             {list.map((c) => {
               const added = addedAs(c.server);
               const badge = connectorBadge(c.status);
               const usable = c.status === "connected";
+              const status = badge ? badge.label : "";
+              const tools = (c.tools || []).length;
               return (
-                <div
-                  role="listitem"
+                <ListRow
                   key={c.server}
-                  data-testid="claude-connector-row"
-                  className={`flex flex-row items-center gap-3 py-3 border-t ${hairline}`}
-                >
-                  <span className="flex-1 min-w-0 flex flex-col">
-                    <span className={`text-sm font-medium ${strong}`}>
-                      {c.name}
-                    </span>
-                    <span className={`text-xs ${muted}`}>
-                      {usable
-                        ? connectorToolsText(c)
-                        : "Sign in to it again on claude.ai to use it"}
-                    </span>
-                  </span>
-                  {badge ? (
-                    <StatusBadge state={badge.state} label={badge.label} />
-                  ) : null}
-                  {added ? (
-                    <Button
-                      title="Open"
-                      size="sm"
-                      ariaLabel={`Open ${connectorLabel(added, providers[added])}`}
-                      onClick={() => onOpen && onOpen(added)}
-                    />
-                  ) : usable ? (
-                    <Button
-                      title="Add"
-                      size="sm"
-                      ariaLabel={`Add ${c.name}`}
-                      onClick={() => onAdd && onAdd(c)}
-                    />
-                  ) : null}
-                </div>
+                  testId="claude-connector-row"
+                  title={c.name}
+                  meta={tools ? `${status} · ${plural(tools, "tool")}` : status}
+                  control={
+                    added ? (
+                      <span className="flex flex-row items-center gap-2">
+                        <Caption>Added</Caption>
+                        <Button3
+                          title="Open"
+                          size="sm"
+                          ariaLabel={`Open ${connectorLabel(added, providers[added])}`}
+                          onClick={() => onOpen && onOpen(added)}
+                        />
+                      </span>
+                    ) : usable ? (
+                      <Button2
+                        title="Add"
+                        size="sm"
+                        ariaLabel={`Add ${c.name}`}
+                        onClick={() => onAdd && onAdd(c)}
+                      />
+                    ) : (
+                      <Button3
+                        title="Open claude.ai"
+                        size="sm"
+                        ariaLabel={`Open claude.ai for ${c.name}`}
+                        onClick={() => openClaudeAi(c)}
+                      />
+                    )
+                  }
+                />
               );
             })}
           </div>
@@ -222,9 +226,27 @@ export const ClaudeConnectorPicker = ({
             No connectors in your Claude account yet.
           </span>
         )}
-        <span className={`text-xs ${muted}`}>
-          To add a connector or sign in to one, use claude.ai › Settings ›
-          Connectors, then click Check again.
+        {note ? (
+          <AlertBanner
+            variant="info"
+            size="compact"
+            animate={false}
+            message={note}
+          />
+        ) : null}
+        {/* Kept from today (the board has no way to re-read the account):
+            a connector added on claude.ai shows after Check again. */}
+        <span className="flex flex-row items-center gap-3">
+          <span className={`flex-1 text-xs ${muted}`}>
+            To add a connector or sign in to one, use claude.ai › Settings ›
+            Connectors, then click Check again.
+          </span>
+          <Button3
+            title={loading ? "Checking…" : "Check again"}
+            size="sm"
+            disabled={loading}
+            onClick={refresh}
+          />
         </span>
       </div>
     );
@@ -235,26 +257,21 @@ export const ClaudeConnectorPicker = ({
       className="flex flex-col flex-1 min-h-0"
       data-testid="claude-connector-picker"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
         {onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-2 text-sm opacity-60 hover:opacity-100 transition-opacity"
-          >
-            <FontAwesomeIcon icon="chevron-left" className="h-3 w-3" />
-            Back
-          </button>
+          <div>
+            <Button3 title="‹ Back" size="sm" onClick={onBack} />
+          </div>
         ) : null}
-        <SubHeading3 title="Claude connectors" padding={false} />
+        <SubHeading as="h2" title="LLM connectors" padding={false} />
+        <Caption>
+          {result && result.state === "ready"
+            ? "From Claude, your main LLM in Settings › AI models. Signed in to Claude Code."
+            : "From Claude, your main LLM in Settings › AI models."}
+        </Caption>
         {error ? (
           <AlertBanner variant="error" size="compact" message={error} />
         ) : null}
-        <p className={`text-sm ${muted}`}>
-          The connectors in the Claude account your Claude Code CLI is signed in
-          to. Add one and your bots can use it, through your Claude
-          subscription. Dash never sees your Claude or Google sign-in.
-        </p>
         {body}
       </div>
     </div>
@@ -560,77 +577,6 @@ export const ConnectorWhy = ({
 };
 
 /**
- * A Claude connector's tools, each ticked when bots may use it (its read-only
- * or write badge beside it), with Read-only only and Select all. Shared by
- * adding one and the Providers detail's "Tools it may use" (DASH-298).
- *
- * @param {object[]} tools  the connector's tools
- * @param {Set<string>} picked
- * @param {(next: Set<string>) => void} onChange
- */
-export const ConnectorToolList = ({ tools = [], picked, onChange }) => {
-  const { muted, strong, hairline } = useConfigTokens();
-  const toggle = (name, on) => {
-    const next = new Set(picked);
-    if (on) next.add(name);
-    else next.delete(name);
-    onChange(next);
-  };
-  return (
-    <section className="flex flex-col gap-2" data-testid="connector-tools">
-      <div className="flex flex-row items-center gap-2">
-        <span className={`flex-1 text-sm font-semibold ${strong}`}>
-          Tools bots may use
-        </span>
-        <span className={`text-xs ${muted}`}>
-          {picked.size} of {tools.length} on
-        </span>
-        <Button
-          title="Read-only only"
-          size="sm"
-          onClick={() =>
-            onChange(
-              new Set(tools.filter((t) => t.readOnly).map((t) => t.name)),
-            )
-          }
-        />
-        <Button
-          title="Select all"
-          size="sm"
-          onClick={() => onChange(new Set(tools.map((t) => t.name)))}
-        />
-      </div>
-      <p className={`text-sm ${muted}`}>
-        Each bot picks from these. Tools that change things still ask you first,
-        unless the bot is set to run without asking.
-      </p>
-      <div role="list" className="flex flex-col">
-        {tools.map((t) => {
-          const kind = toolKind(t);
-          return (
-            <div
-              role="listitem"
-              key={t.name}
-              className={`flex flex-row items-center gap-3 py-2 border-t ${hairline}`}
-            >
-              <Checkbox
-                label={t.name}
-                checked={picked.has(t.name)}
-                onChange={(on) => toggle(t.name, on)}
-              />
-              <span className={`flex-1 min-w-0 text-xs truncate ${muted}`}>
-                {t.description}
-              </span>
-              <StatusBadge state={kind.state} label={kind.label} />
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-};
-
-/**
  * ClaudeConnectorDetail — a Claude connector provider: its status in the
  * Claude account and which of its tools bots may use (the provider's
  * limit; each bot picks within it).
@@ -687,6 +633,28 @@ export const ClaudeConnectorDetail = ({
     }
   };
 
+  // Adding one: the board's step (DASH-342, ConnectorAddStep).
+  if (adding) {
+    return (
+      <ConnectorAddStep
+        name={
+          connector
+            ? connectorLabel(providerName, {
+                mcpConfig: { server: connector.server },
+              })
+            : providerName
+        }
+        tools={tools}
+        picked={picked}
+        onChange={setPicked}
+        saving={saving}
+        onSave={save}
+        onBack={onBack}
+        error={error}
+      />
+    );
+  }
+
   return (
     <div
       className="flex flex-col flex-1 min-h-0"
@@ -712,7 +680,7 @@ export const ClaudeConnectorDetail = ({
             }
             padding={false}
           />
-          <StatusBadge state="info" label="Claude connector" />
+          <StatusBadge state="info" label="LLM connector" />
           {badge ? (
             <StatusBadge state={badge.state} label={badge.label} />
           ) : null}
