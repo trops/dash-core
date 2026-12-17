@@ -471,6 +471,7 @@ export const CheckKindEditor = ({
                     checked={r.on !== false}
                     onChange={(on) => setRule(i, { on })}
                     label=""
+                    ariaLabel={RULE_LABEL[r.type] || r.type}
                   />
                   <button
                     type="button"
