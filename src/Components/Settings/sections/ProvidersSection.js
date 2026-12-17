@@ -774,27 +774,29 @@ export const ProvidersSection = ({
             control={
               <span className="flex flex-row items-center gap-3">
                 {service ? <Caption>{service}</Caption> : null}
-                {short.text ? (
-                  <span
-                    title={st.detail || st.label}
-                    data-testid="provider-row-status"
-                  >
-                    <StatusBadge
-                      state={CHIP_STATE[short.tone] || "neutral"}
-                      size="xs"
-                      dot={false}
-                      label={short.text}
+                <span className="flex flex-row items-center gap-2">
+                  {short.text ? (
+                    <span
+                      title={st.detail || st.label}
+                      data-testid="provider-row-status"
+                    >
+                      <StatusBadge
+                        state={CHIP_STATE[short.tone] || "neutral"}
+                        size="xs"
+                        dot={false}
+                        label={short.text}
+                      />
+                    </span>
+                  ) : null}
+                  {st.key === "needsSetup" ? (
+                    <Button2
+                      title="Finish setup"
+                      size="sm"
+                      ariaLabel={`Finish setting up ${label}`}
+                      onClick={() => selectProvider(name)}
                     />
-                  </span>
-                ) : null}
-                {st.key === "needsSetup" ? (
-                  <Button2
-                    title="Finish setup"
-                    size="sm"
-                    ariaLabel={`Finish setting up ${label}`}
-                    onClick={() => selectProvider(name)}
-                  />
-                ) : null}
+                  ) : null}
+                </span>
               </span>
             }
           />

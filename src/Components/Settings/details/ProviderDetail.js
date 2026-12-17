@@ -362,7 +362,7 @@ export const ProviderDetail = ({
       className="flex flex-col flex-1 min-h-0"
       data-testid="provider-settings"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto pl-7 pr-4 pt-5 pb-2">
+      <div className="flex-1 min-h-0 overflow-y-auto pl-7 pr-4 pt-3 pb-2">
         <div
           className="flex flex-row items-center gap-3 pb-4 min-w-0"
           data-testid="provider-header"
