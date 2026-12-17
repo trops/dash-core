@@ -1,37 +1,43 @@
-import React, { useContext } from "react";
-import {
-  ThemeContext,
-  FontAwesomeIcon,
-  getStylesForItem,
-  themeObjects,
-} from "@trops/dash-react";
+import React from "react";
+import { FontAwesomeIcon, ListRow, SectionLabel } from "@trops/dash-react";
 
-const OptionCard = ({ icon, title, description, onClick, currentTheme }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`w-full flex flex-row items-center gap-4 p-4 rounded-lg text-left transition-opacity ${
-      currentTheme["bg-primary-medium"] || "bg-white/5"
-    } hover:opacity-80`}
-  >
-    <div className="flex-shrink-0 h-8 w-8 flex items-center justify-center opacity-60">
-      <FontAwesomeIcon icon={icon} className="h-5 w-5" />
-    </div>
-    <div className="flex flex-col min-w-0">
-      <span className="text-sm font-medium">{title}</span>
-      <span className="text-xs opacity-50 mt-0.5">{description}</span>
-    </div>
-    <div className="flex-shrink-0 ml-auto opacity-30">
-      <FontAwesomeIcon icon="chevron-right" className="h-3 w-3" />
-    </div>
-  </button>
-);
+// Today's kinds, in their order and words; only the fourth is renamed
+// (screen map 38, was "Claude connector").
+const KINDS = [
+  {
+    cls: "credential",
+    icon: "key",
+    title: "Credential",
+    about:
+      "API key or token credentials for services like Algolia, Anthropic, or any HTTP API",
+  },
+  {
+    cls: "mcp",
+    icon: "plug",
+    title: "MCP",
+    about:
+      "Model Context Protocol server — pick from a curated catalog (Slack, Filesystem, Notion, etc.)",
+  },
+  {
+    cls: "websocket",
+    icon: "diagram-project",
+    title: "WebSocket",
+    about: "Real-time WebSocket connection to a streaming endpoint",
+  },
+  {
+    cls: "connector",
+    icon: "link",
+    title: "LLM connector",
+    about:
+      "Gmail, Calendar, Drive, Slack… from your main LLM's account (Claude today), through its subscription. No setup in Dash. Bots only.",
+  },
+];
 
 /**
- * NewProviderPicker — the 3-option chooser shown when the user clicks
- * "+ New Provider" from the Settings → Providers header without a
- * specific class pre-selected: option cards, one per class, so the
- * UI feels consistent across "+ New ..." entry points in Settings.
+ * NewProviderPicker — the chooser shown when the user clicks "+ New
+ * provider" without a class picked: "Add a new provider", then one large
+ * list row per kind with its icon, what it is and a chevron (the
+ * Settings New Provider board, DASH-342).
  *
  * Calls `onSelect(class)` with the literal class string ("credential",
  * "mcp", or "websocket"). The parent (ProvidersSection) then routes
@@ -46,51 +52,26 @@ const OptionCard = ({ icon, title, description, onClick, currentTheme }) => (
  * an explicit class) bypasses this chooser and goes straight to the
  * matching form.
  */
-export const NewProviderPicker = ({ onSelect }) => {
-  const { currentTheme } = useContext(ThemeContext);
-  const panelStyles = getStylesForItem(themeObjects.PANEL, currentTheme, {
-    grow: false,
-  });
-
-  return (
-    <div className="flex flex-col flex-1 min-h-0">
-      <div
-        className={`flex-1 overflow-y-auto p-6 space-y-3 ${
-          panelStyles.textColor || "text-gray-200"
-        }`}
-      >
-        <span className="text-xs font-semibold opacity-50 block mb-4">
-          ADD A NEW PROVIDER
-        </span>
-        <OptionCard
-          icon="key"
-          title="Credential"
-          description="API key or token credentials for services like Algolia, Anthropic, or any HTTP API"
-          onClick={() => onSelect("credential")}
-          currentTheme={currentTheme}
-        />
-        <OptionCard
-          icon="plug"
-          title="MCP"
-          description="Model Context Protocol server — pick from a curated catalog (Slack, Filesystem, Notion, etc.)"
-          onClick={() => onSelect("mcp")}
-          currentTheme={currentTheme}
-        />
-        <OptionCard
-          icon="diagram-project"
-          title="WebSocket"
-          description="Real-time WebSocket connection to a streaming endpoint"
-          onClick={() => onSelect("websocket")}
-          currentTheme={currentTheme}
-        />
-        <OptionCard
-          icon="link"
-          title="Claude connector"
-          description="Gmail, Calendar, Drive, Slack… from your Claude account, through your Claude subscription. No setup in Dash. Bots only."
-          onClick={() => onSelect("connector")}
-          currentTheme={currentTheme}
-        />
+export const NewProviderPicker = ({ onSelect }) => (
+  <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex-1 overflow-y-auto px-7 pt-3 pb-6 flex flex-col gap-4">
+      <SectionLabel text="Add a new provider" />
+      <div className="flex flex-col gap-2" role="list">
+        {KINDS.map((k) => (
+          <ListRow
+            key={k.cls}
+            size="lg"
+            icon={k.icon}
+            title={k.title}
+            meta={k.about}
+            testId={`new-provider-${k.cls}`}
+            onClick={() => onSelect(k.cls)}
+            control={
+              <FontAwesomeIcon icon="chevron-right" className="h-3 w-3" />
+            }
+          />
+        ))}
       </div>
     </div>
-  );
-};
+  </div>
+);
