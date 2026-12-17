@@ -319,15 +319,25 @@ describe("PlannerRail — Lead", () => {
 });
 
 // What the rail asked to open: the Jobs page at a job (dash:open-page).
+// Where a job opens: its dashboard's Jobs screen (dash:open-job, DASH-339)
+// or, on no dashboard, Settings › Jobs (dash:open-page).
 function pagesOpened() {
   const seen = [];
-  const on = (e) => seen.push(e.detail);
-  window.addEventListener("dash:open-page", on);
-  return { seen, stop: () => window.removeEventListener("dash:open-page", on) };
+  const onPage = (e) => seen.push(e.detail);
+  const onJob = (e) => seen.push({ screen: "jobs", ...e.detail });
+  window.addEventListener("dash:open-page", onPage);
+  window.addEventListener("dash:open-job", onJob);
+  return {
+    seen,
+    stop: () => {
+      window.removeEventListener("dash:open-page", onPage);
+      window.removeEventListener("dash:open-job", onJob);
+    },
+  };
 }
 
-describe("PlannerRail — Inbox, Running, History open the Jobs page", () => {
-  it("Inbox lists what needs you; a job's opens the Jobs page at its step, no sheet (John, 2026-12-15)", async () => {
+describe("PlannerRail — Inbox, Running, History open the dashboard's Jobs screen", () => {
+  it("Inbox lists what needs you; a job's opens its dashboard's Jobs screen at its step, no sheet (DASH-339)", async () => {
     const pages = pagesOpened();
     window.localStorage.setItem("dash:plannerRail:open", "1");
     global.__NEEDS__ = [
@@ -339,7 +349,7 @@ describe("PlannerRail — Inbox, Running, History open the Jobs page", () => {
         title: "Plan ready",
         text: "Fix negative numbers",
         job: { id: "job_12", number: 12, stepId: "s1" },
-        open: { jobId: "job_12", stepId: "s1" },
+        open: { jobId: "job_12", stepId: "s1", workspaceId: "1" },
       },
     ];
     render(<Rail />);
@@ -350,13 +360,13 @@ describe("PlannerRail — Inbox, Running, History open the Jobs page", () => {
       within(inbox).getAllByRole("button", { name: "Open job #12" })[1],
     );
     expect(pages.seen).toEqual([
-      { page: "jobs", jobId: "job_12", stepId: "s1" },
+      { screen: "jobs", workspaceId: "1", jobId: "job_12", stepId: "s1" },
     ]);
     expect(screen.queryByTestId("job-sheet")).toBeNull();
     pages.stop();
   });
 
-  it("Running shows the live job with Stop; History the ended ones; each opens the Jobs page", async () => {
+  it("Running shows the live job with Stop; History the ended ones; each opens its dashboard's Jobs screen", async () => {
     const pages = pagesOpened();
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail />);
@@ -378,7 +388,9 @@ describe("PlannerRail — Inbox, Running, History open the Jobs page", () => {
       within(history).getByTestId("planner-history-filter"),
     ).toHaveTextContent("AllDone 1Failed 0Stopped 0Tests");
     fireEvent.click(await within(history).findByText("formatBytes"));
-    expect(pages.seen).toEqual([{ page: "jobs", jobId: "job_11" }]);
+    expect(pages.seen).toEqual([
+      { screen: "jobs", workspaceId: "1", jobId: "job_11" },
+    ]);
     expect(screen.queryByTestId("job-sheet")).toBeNull();
     pages.stop();
   });

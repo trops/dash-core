@@ -24,7 +24,7 @@ import { NeedsYouSection } from "../Bots/BotNotifications/NeedsYouSection";
 import { openPlace } from "../Bots/BotNotifications/notificationPlaces";
 import { useJobs } from "../../hooks/useJobs";
 import { OpenJobContext } from "../Jobs/openJobContext";
-import { openJob } from "../Jobs/jobText";
+import { openJobOnDashboard } from "../Jobs/jobText";
 import { PlannerLead } from "./PlannerLead";
 import { PlannerChats, leadChats } from "./PlannerChats";
 import { useRecentEntries } from "../LeadWorkspace/leadHelpers";
@@ -189,15 +189,28 @@ export const PlannerRail = ({
     if (!wantsFull) setAutoOff(false);
   }, [wantsFull]);
 
-  // A job opens on the Jobs page at that job and step; anything else
-  // where it's answered.
-  const openHere = useCallback((place) => {
-    if (place && place.jobId) {
-      openJob(place.jobId, place.stepId || null);
-      return;
-    }
-    openPlace(place);
-  }, []);
+  // A job opens on its dashboard's Jobs screen at that job and step
+  // (DASH-339, call 2 A; Settings › Jobs for a job on no dashboard);
+  // anything else where it's answered.
+  const openHere = useCallback(
+    (place) => {
+      if (place && place.jobId) {
+        const known = [...(openJobs || []), ...(ended || [])].find(
+          (j) => j && String(j.id) === String(place.jobId),
+        );
+        const workspaceId =
+          place.workspaceId != null
+            ? place.workspaceId
+            : known
+              ? known.workspaceId
+              : null;
+        openJobOnDashboard(place.jobId, place.stepId || null, workspaceId);
+        return;
+      }
+      openPlace(place);
+    },
+    [openJobs, ended],
+  );
 
   // A clicked OS notification: the Inbox, and what it's about.
   const [notified, setNotified] = useState(null);

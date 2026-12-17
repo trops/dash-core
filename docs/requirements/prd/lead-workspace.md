@@ -520,7 +520,7 @@ _(Not built yet: DASH-330 builds the right sidebar. Until then the bottom-right 
 - [ ] AC2: The icon opens and closes the **lead's panel** beside the screen. The floating launcher at the bottom right is gone (it covered widgets). Replaces the Launcher line above.
 - [ ] AC3: The panel's title is the lead's avatar and name ("Code Factory Lead"). The user never sees "Planner rail" or "Planner and activity". "Planner" shows only where the Planner is the bot asking ("Planner · Dash team", the 2026-10-28 Decisions, 8).
 - [ ] AC4: The panel's header has Full view and close. **Pause all / Resume all** leaves it (call 4). Replaces the Header line above.
-- [ ] AC5: The tabs are Lead, Inbox, Running and History in every state. An empty tab shows an empty state ("Nothing running", "No jobs yet"); it never goes away (John, 2026-12-11). A job picked in Inbox, Running or History (or from a past chat) opens on the Jobs page at that job and step; the rail has no job sheet (call 2 A; John, 2026-12-15: "drop the sheet").
+- [ ] AC5: The tabs are Lead, Inbox, Running and History in every state. An empty tab shows an empty state ("Nothing running", "No jobs yet"); it never goes away (John, 2026-12-11). A job picked in Inbox, Running or History (or from a past chat) opens on its dashboard's Jobs screen at that job and step (DASH-339; a job on no dashboard opens on Settings › Jobs); the rail has no job sheet (call 2 A; John, 2026-12-15: "drop the sheet").
 
 **New dashboard (C11, John 2026-12-14):** the app nav's New dashboard keeps Create's ways (Describe it, a registry dashboard, a copy). The new dashboard's lead arrives the first time it opens; making it arrive when "Create team leads automatically" is off is DASH-341.
 

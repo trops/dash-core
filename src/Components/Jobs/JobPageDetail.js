@@ -70,7 +70,7 @@ function goToStep(step) {
 }
 
 /** The whole job's log as text (Copy log): each step's, read in turn. */
-async function jobLogText(job) {
+export async function jobLogText(job) {
   const api = botsApi();
   const out = [];
   for (const s of (job && job.steps) || []) {

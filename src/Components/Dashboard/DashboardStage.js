@@ -105,7 +105,7 @@ import { usePendingApprovalCount } from "../Bots/usePendingApprovalCount";
 import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
 import { useIssueCounts } from "../../hooks/useIssues";
 import { useJobCounts, useJobs } from "../../hooks/useJobs";
-import { jobCounts } from "../Jobs/jobText";
+import { jobCounts, jobFocusOf } from "../Jobs/jobText";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
 import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
@@ -892,10 +892,7 @@ const DashboardStageInner = ({
         [d.workspaceId]: "goals",
       }));
       setJobFocus((prev) => ({
-        workspaceId: String(d.workspaceId),
-        goalId: d.goalId ? String(d.goalId) : null,
-        // A job by its number (DASH-170): the job itself.
-        jobId: d.jobId ? String(d.jobId) : null,
+        ...jobFocusOf(d),
         seq: ((prev && prev.seq) || 0) + 1,
       }));
     };
@@ -3386,8 +3383,7 @@ const DashboardStageInner = ({
             <div className="flex flex-col flex-1 min-w-0 overflow-clip">
               {workspaceSelected !== null ? (
                 <>
-                  {/* The Workflow screen (the Team view) has its own header. */}
-                  {stageMode === "bots" ? null : (
+                  {stageMode === "bots" || stageMode === "goals" ? null : (
                     <DashboardHeader
                       workspace={workspaceSelected}
                       preview={popout ? true : previewMode}
@@ -3553,6 +3549,7 @@ const DashboardStageInner = ({
                       <GoalsView
                         key={workspaceSelected.id}
                         workspace={workspaceSelected}
+                        onStage={setStageMode}
                         openGoal={
                           jobFocus &&
                           jobFocus.workspaceId === String(workspaceSelected.id)

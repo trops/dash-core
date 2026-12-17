@@ -196,7 +196,12 @@ export function useRunAgain(job) {
   const [busy, setBusy] = useState(false);
   const id = job ? job.id : null;
   useEffect(() => setSaid(""), [id]);
-  const can = canRunAgain(job);
+  // A failed or stopped job runs again in place (bots.rerunJob, as the
+  // lead's Retry does); a job without it needs its lead and request.
+  const api =
+    typeof window !== "undefined" && window.mainApi && window.mainApi.bots;
+  const ended = !!job && (job.status === "failed" || job.status === "stopped");
+  const can = canRunAgain(job) || (ended && !!(api && api.rerunJob));
   const run = async () => {
     if (!job) return;
     setBusy(true);
