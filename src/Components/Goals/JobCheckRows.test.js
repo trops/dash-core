@@ -243,7 +243,8 @@ describe("See checks in the dashboard's Jobs tab", () => {
       getJob: jest.fn(async () => leadJob),
     };
     const { rerender } = render(<GoalsView workspace={{ id: 7 }} />);
-    fireEvent.click(await screen.findByText("Do DASH-1"));
+    // The first job is picked on open (the board always shows one).
+    fireEvent.click(await screen.findByText("Job · Do DASH-1"));
     const pane = await screen.findByTestId("job-detail-pane");
     // The done step folds to a line (DASH-168); opened, it lists every
     // check of its try (DASH-150).

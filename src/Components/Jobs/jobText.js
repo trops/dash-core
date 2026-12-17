@@ -457,6 +457,27 @@ export function openJob(jobId, stepId = null) {
   );
 }
 
+/**
+ * Open a job on its dashboard's Jobs screen (DASH-339, call 2 A) at that
+ * step; a job on no dashboard opens on Settings › Jobs.
+ */
+export function openJobOnDashboard(jobId, stepId = null, workspaceId = null) {
+  if (!jobId || typeof window === "undefined") return;
+  if (workspaceId === null || workspaceId === undefined || workspaceId === "") {
+    openJob(jobId, stepId);
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent("dash:open-job", {
+      detail: {
+        workspaceId: String(workspaceId),
+        jobId: String(jobId),
+        ...(stepId ? { stepId: String(stepId) } : {}),
+      },
+    }),
+  );
+}
+
 const ENDED = ["done", "failed", "stopped"];
 
 /**
@@ -536,4 +557,19 @@ export function startedJob(jobs, since) {
       return Number.isFinite(at) && at >= since - 1000;
     }) || null
   );
+}
+
+/**
+ * Where a dash:open-job event points on its dashboard's Jobs screen:
+ * { workspaceId, goalId, jobId (DASH-170: the job by its number), stepId
+ * (DASH-339: the step that needs you) }.
+ */
+export function jobFocusOf(d) {
+  const s = (v) => (v ? String(v) : null);
+  return {
+    workspaceId: String(d.workspaceId),
+    goalId: s(d.goalId),
+    jobId: s(d.jobId),
+    stepId: s(d.stepId),
+  };
 }

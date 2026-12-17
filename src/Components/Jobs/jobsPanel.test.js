@@ -128,7 +128,11 @@ describe("needsYou: a waiting job is the dashboard's Needs you too", () => {
     expect(here.where).toBe("");
     expect(here.title).toBe("Triage is waiting for you");
     expect(here.text).toBe("DASH-137 · channel-agnostic or a provider?");
-    expect(here.open).toEqual({ jobId: "job_43", stepId: "a2" });
+    expect(here.open).toEqual({
+      jobId: "job_43",
+      stepId: "a2",
+      workspaceId: "1",
+    });
     // On another dashboard: tagged with its name.
     expect(jobs[1].where).toBe("Other");
   });

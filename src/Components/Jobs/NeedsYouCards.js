@@ -27,7 +27,7 @@
  *   useApprovals()    every pending tool approval, kept fresh on
  *                     onApprovalsChanged (no leaving or refreshing)
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import {
   Button,
   Button2,
@@ -46,10 +46,12 @@ import { useGoal } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { JobChecksWindow } from "./JobChecksWindow";
 import { CameCard, cameCardText } from "./CameCard";
-import { Box, Head } from "./CardFrame";
+import { Box, Head, ScreenCards } from "./CardFrame";
+import { ScreenApproveCard } from "./ScreenApproveCard";
 import { HandoffJson, StepProse } from "./StepMessage";
 import {
   approvalView,
+  approveTitle,
   botPassText,
   botPassesOf,
   canAlwaysAllow,
@@ -229,6 +231,7 @@ export const ApproveCard = ({
   title = null,
 }) => {
   const { muted } = useConfigTokens();
+  const onScreen = useContext(ScreenCards);
   const [reason, setReason] = useState("");
   const line = [
     youCheckLine(botName, checkName),
@@ -236,6 +239,23 @@ export const ApproveCard = ({
   ]
     .filter(Boolean)
     .join(" · ");
+  // The dashboard's Jobs screen (DASH-339): as the board.
+  if (onScreen) {
+    return (
+      <ScreenApproveCard
+        botName={botName}
+        line={line}
+        approveTitle={approveTitle(checkName)}
+        busy={busy}
+        onApprove={onApprove}
+        onSendBack={onSendBack}
+        onEditChecks={onEditChecks}
+      >
+        <ReviewVerdict review={review} />
+        <ApprovalWork botName={botName} work={work} handoff={handoff} />
+      </ScreenApproveCard>
+    );
+  }
   return (
     <Box testId="job-waiting">
       <div className="flex flex-col gap-0.5">

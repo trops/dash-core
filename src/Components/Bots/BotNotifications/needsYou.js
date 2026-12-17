@@ -215,7 +215,8 @@ export function needsYou({
       where: dashboard && dashboard !== here ? name : "",
       title: text,
       text: jobTitleText(job) || "It waits for you.",
-      open: { jobId: job.id, stepId: step.id },
+      // Its dashboard's Jobs screen opens on it (DASH-339).
+      open: { jobId: job.id, stepId: step.id, workspaceId: dashboard },
     });
   }
 
