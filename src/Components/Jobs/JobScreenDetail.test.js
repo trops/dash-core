@@ -450,3 +450,11 @@ test("saidAfterFirstLine: the row has the first line, the log the rest", () => {
   expect(saidAfterFirstLine("Just one line")).toBe("Just one line");
   expect(saidAfterFirstLine("")).toBe("");
 });
+
+test("no lines under the title: no bot count, no who started it (John, 2026-12-16)", async () => {
+  show(RUNNING);
+  await screen.findAllByTestId("job-step-line");
+  expect(screen.queryByTestId("job-start-line")).toBeNull();
+  expect(screen.queryByTestId("job-info")).toBeNull();
+  expect(screen.queryByText(/^Bot \d+ of \d+/)).toBeNull();
+});

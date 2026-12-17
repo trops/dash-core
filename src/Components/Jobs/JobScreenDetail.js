@@ -43,7 +43,6 @@ import { JobScreenSteps } from "./JobScreenSteps";
 import { JobLedger } from "./JobLedger";
 import { copyText } from "./JobLog";
 import { jobLogText } from "./JobPageDetail";
-import { JobLogHead } from "./JobParts";
 import { useRunAgain } from "./JobBoardParts";
 import { jobResult } from "./jobDetailView";
 import {
@@ -52,7 +51,6 @@ import {
   needsYouStep,
   needsYouText,
   queueText,
-  startLineText,
   triesText,
   workspaceText,
 } from "./jobText";
@@ -161,10 +159,13 @@ export const JobScreenDetail = ({
   const steps = jobScreenSteps(job, ahead, now);
   const ticket = job.item && job.item.url ? job.item : null;
   const files = workspaceText(job);
-  const info = [
-    { testId: "job-start-line", text: startLineText(job) },
-    { testId: "job-tries", text: triesText(job) },
-  ].filter((l) => l.text);
+  // No "Bot 3 of 6 · …" or "<who>, from a trigger · <when>" under the
+  // title (John, 2026-12-16: "Drop them"); a later try still says so.
+  const info = [{ testId: "job-tries", text: triesText(job) }].filter(
+    (l) => l.text,
+  );
+  const selfTest = !!job.test;
+  const hasInfo = info.length > 0 || !!note || !!again.said || selfTest;
 
   const stop = () => {
     const api = botsApi();
@@ -266,28 +267,29 @@ export const JobScreenDetail = ({
         >
           <div className="flex flex-col gap-1">
             <SubHeading2 padding={false} title={jobTitleText(job)} />
-            <div
-              className="flex flex-col gap-0.5 text-xs"
-              data-testid="job-info"
-            >
-              <JobLogHead job={job} now={now} ahead={ahead} />
-              {info.map((l) => (
-                <Caption key={l.testId} block>
-                  <span data-testid={l.testId}>{l.text}</span>
-                </Caption>
-              ))}
-              {note ? (
-                <span role="status" data-testid="job-note">
-                  <Caption>{note}</Caption>
-                </span>
-              ) : null}
-              {again.said ? (
-                <span role="status">
-                  <Caption>{again.said}</Caption>
-                </span>
-              ) : null}
-              <SelfTestSummary job={job} />
-            </div>
+            {hasInfo ? (
+              <div
+                className="flex flex-col gap-0.5 text-xs"
+                data-testid="job-info"
+              >
+                {info.map((l) => (
+                  <Caption key={l.testId} block>
+                    <span data-testid={l.testId}>{l.text}</span>
+                  </Caption>
+                ))}
+                {note ? (
+                  <span role="status" data-testid="job-note">
+                    <Caption>{note}</Caption>
+                  </span>
+                ) : null}
+                {again.said ? (
+                  <span role="status">
+                    <Caption>{again.said}</Caption>
+                  </span>
+                ) : null}
+                <SelfTestSummary job={job} />
+              </div>
+            ) : null}
           </div>
 
           <div data-testid="job-steps-section">

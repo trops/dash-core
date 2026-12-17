@@ -68,6 +68,9 @@ never shown (DASH-168).
         dashboard with no jobs shows "No jobs yet · Run the workflow, or Test it first." and "No job picked".
         With jobs, one is always picked (as the board): the jobs waiting on you are listed first, and the first
         job listed is picked on open.
+  - [x] AC6 (DASH-339, John 2026-12-16: "Drop them"): nothing under the job's title but its steps: no "Bot 3 of 6 ·
+        waiting for you" and no "<who>, from a trigger · <when>" (the job view before it had them; the header's state
+        and "Job #N · <dashboard> · try N" say it). A later try still says which try failed and how.
   - [x] AC5 (DASH-339, John's approved board 2026-12-16): each step is a row that opens to its bot's log, in
         this order: when it started and why (and, when they apply, reused, ran for real, a self-test's skips, a
         refusal), **What it was told** (see what it was told, What this bot was given), **Its activity** (Copy
