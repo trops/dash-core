@@ -236,7 +236,7 @@ const StepBody = ({
  * A reused step's checks (DASH-185): "Reused from try 1", then each check
  * that passed again, and the approvals and reviewers reused with it.
  */
-const ReusedChecks = ({ reused }) => {
+export const ReusedChecks = ({ reused }) => {
   const { muted, strong, tone } = useLogTones();
   const checks = reused.checks || [];
   return (
@@ -272,7 +272,7 @@ const ReusedChecks = ({ reused }) => {
 };
 
 /** "✓ Its work · <what it said> · See its activity" while its checks run. */
-const WorkLine = ({ step, open, onToggle }) => {
+export const WorkLine = ({ step, open, onToggle }) => {
   const { strong, tone, hairline } = useLogTones();
   const first = stepOutcome(step, 120);
   return (
@@ -439,7 +439,7 @@ const StepsCard = ({
  * how far it got, the failed step's checks with their output, and all its
  * steps on Show all.
  */
-const EarlierTry = ({ job, t, now, flat = false }) => {
+export const EarlierTry = ({ job, t, now, flat = false }) => {
   const status = useStatusTokens();
   const { hairline } = useLogTones();
   // Folded to one line until you open it (DASH-217).

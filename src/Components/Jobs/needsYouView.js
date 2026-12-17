@@ -51,6 +51,19 @@ export function youCheckTitle(botName) {
   return `Your check: is ${botName || "the bot"}'s work right?`;
 }
 
+/**
+ * The approve button's words from the check's name (DASH-339, the board's
+ * "Approve plan"): "You approve the plan" → "Approve plan", "Plan
+ * approved" → "Approve plan"; any other name, "Approve".
+ */
+export function approveTitle(checkName) {
+  const name = String(checkName || "").trim();
+  const you = name.match(/^you approve\s+(?:the\s+|a\s+)?(.+)$/i);
+  if (you) return `Approve ${you[1]}`;
+  const done = name.match(/^(.+?)\s+approved$/i);
+  return done ? `Approve ${done[1].toLowerCase()}` : "Approve";
+}
+
 /** `Planner's check "Plan approved"` — the line under it. */
 export function youCheckLine(botName, checkName) {
   if (!checkName) return "";
