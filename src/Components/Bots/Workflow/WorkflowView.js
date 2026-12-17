@@ -39,8 +39,10 @@ import {
   lineWith,
   moveBot,
   ownerAt,
+  plural,
   removeBot,
   restoreOf,
+  stepKey,
   storedFirst,
   triggerLine,
 } from "./workflowModel";
@@ -125,10 +127,6 @@ function botsApi() {
 }
 
 const EMPTY = [];
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-// A step's key on the line (its bot, kind and place among its bot's).
-const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;
 
 export const WorkflowView = ({
   workspace,

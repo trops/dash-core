@@ -604,3 +604,9 @@ export function restoreOf(bots = [], saves = []) {
     })
     .filter(Boolean);
 }
+
+/** "1 step" / "2 steps". */
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** A step's key on the line (its bot, kind and place among its bot's). */
+export const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;
