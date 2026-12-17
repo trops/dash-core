@@ -26,7 +26,7 @@ export const CREATE_KINDS = [
   "widget",
   "theme",
   "skill",
-  // The sixth card (DASH-350, mark 84).
+  // The sixth card (DASH-350, mark 93).
   "check",
 ];
 
@@ -131,7 +131,7 @@ export function createWays(kind) {
 }
 
 /**
- * Making a check's ways (DASH-350, mark 89; John, 2026-12-16: never only
+ * Making a check's ways (DASH-350, mark 98; John, 2026-12-16: never only
  * AI-made checks): Describe it first, then the others ("Or make it").
  */
 export const CHECK_WAYS = {

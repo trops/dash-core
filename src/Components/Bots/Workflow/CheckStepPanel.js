@@ -31,7 +31,7 @@ function pickMeta(x, justMade) {
 }
 
 /**
- * Pick a check (screen map mark 86): the library with a search, grouped
+ * Pick a check (screen map mark 95): the library with a search, grouped
  * Your checks · From packages · Built in, each with a count ("None yet."
  * when empty). The picked one shows what it checks, its kind and cost, and
  * its inputs, filled in for this step.
@@ -46,7 +46,7 @@ export function CheckPicker({
 }) {
   const t = useDashTokens();
   const [query, setQuery] = useState("");
-  // Just made: first, so it's seen (mark 87).
+  // Just made: first, so it's seen (mark 96).
   const ordered = justMade
     ? [
         ...checks.filter((x) => x.id === justMade),
@@ -135,8 +135,8 @@ const FAILS = [
 ];
 
 /**
- * A check step's panel (bot-teams TEAM-018 AC15–AC16; screen map marks 86,
- * 87): "Step N" and its title with **+ New check** at the right (Create on
+ * A check step's panel (bot-teams TEAM-018 AC15–AC16; screen map marks 95,
+ * 96): "Step N" and its title with **+ New check** at the right (Create on
  * the check's ways, for this step), then **Pick a check** · **Run a
  * command** · **A bot's verdict**, **If it fails**, and ↑ ↓ / Remove step.
  */

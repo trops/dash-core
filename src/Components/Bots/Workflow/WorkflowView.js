@@ -279,7 +279,7 @@ export const WorkflowView = ({
     }
     const owner = ownerAt(steps, at);
     if (!owner) return;
-    // A check step starts on Pick a check (DASH-350, mark 86).
+    // A check step starts on Pick a check (DASH-350, mark 95).
     if (kind === "check") return checkStep.add(at, owner);
     await saveAll([insertStop(owner.bot, owner.index)]);
   };
@@ -347,7 +347,7 @@ export const WorkflowView = ({
     }
   };
 
-  // ---- a check step (useCheckStep.js, DASH-350: marks 86, 87) -----------
+  // ---- a check step (useCheckStep.js, DASH-350: marks 95, 96) -----------
   const checkStep = useCheckStep({
     ...{ bots, steps, sel, setSel, refresh, setRemoved, dashboardName, wfName },
     gap: (i) => ({ kinds: kindsAt(i), onAdd: (k) => addAt(i, k) }),

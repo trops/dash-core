@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Button2, DropdownPanel, MenuItem2 } from "@trops/dash-react";
 
 /**
- * "Edit ▾" on a check of yours (DASH-350, mark 82): Change with AI… and
+ * "Edit ▾" on a check of yours (DASH-350, mark 91): Change with AI… and
  * Edit it yourself. As Settings › Skills' "+ New skill ▾".
  *
  * @param {{ label: string, onClick: () => void }[]} items

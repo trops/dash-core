@@ -200,7 +200,7 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
     "You approve the plan",
     "You approve",
   ]);
-  // A check after Triage (DASH-350, mark 86): a new check step that
+  // A check after Triage (DASH-350, mark 95): a new check step that
   // starts on Pick a check, with + New check in its header.
   plusAt("Add a step before step 2");
   fireEvent.click(screen.getByRole("menuitem", { name: "Check the work" }));
@@ -853,7 +853,7 @@ describe("the Workflow's Dry run (DASH-349)", () => {
   });
 });
 
-describe("a check step (DASH-350, marks 86, 87)", () => {
+describe("a check step (DASH-350, marks 95, 96)", () => {
   const lib = [
     {
       id: "chk_size",

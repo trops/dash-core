@@ -15,7 +15,7 @@ import {
 import { MAKE_KINDS } from "../LeadWorkspace/workspaceStart";
 
 describe("createModel (the Create window, release 8)", () => {
-  test("six kinds in the board's order, Check last (marks 64, 84); A change is gone from MAKE_KINDS", () => {
+  test("six kinds in the board's order, Check last (marks 64, 93); A change is gone from MAKE_KINDS", () => {
     expect(KIND_CARDS.map((k) => k.title)).toEqual([
       "Dashboard",
       "Bot",
@@ -38,7 +38,7 @@ describe("createModel (the Create window, release 8)", () => {
     expect(createTitle("skill")).toBe("Making a skill");
   });
 
-  test("a check's ways: Describe it, then five more (DASH-350, mark 89)", () => {
+  test("a check's ways: Describe it, then five more (DASH-350, mark 98)", () => {
     const w = createWays("check");
     expect(w.title).toBe("How do you want to make the check?");
     expect(w.ai.title).toBe("Describe it");

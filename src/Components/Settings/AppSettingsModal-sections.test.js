@@ -17,7 +17,7 @@ describe("AppSettingsModal — sections", () => {
       ["Capabilities", ["Providers & tools", "AI models", "Skills"]],
       [
         "What you build",
-        // Workflow checks after Themes (DASH-350, mark 81).
+        // Workflow checks after Themes (DASH-350, mark 90).
         [
           "Bots & teams",
           "Spending",

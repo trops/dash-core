@@ -78,7 +78,7 @@ const SaveButton = ({ disabled, saving, onClick }) => (
   />
 );
 
-/** Run a command (mark 89): Name and the checks editor's command fields. */
+/** Run a command (mark 98): Name and the checks editor's command fields. */
 const CommandWay = ({ common, save, saving }) => {
   const [name, setName] = useState("Tests pass");
   const [check, setCheck] = useState({
@@ -122,7 +122,7 @@ const CommandWay = ({ common, save, saving }) => {
   );
 };
 
-/** A bot's verdict (mark 89): which bot judges and what it judges. */
+/** A bot's verdict (mark 98): which bot judges and what it judges. */
 const BotWay = ({ common, save, saving, notBotId = null }) => {
   const [bots, setBots] = useState([]);
   const [name, setName] = useState("Reply sounds polite");
@@ -202,7 +202,7 @@ const WRITE_KINDS = [
   { value: "tool", label: "Tool call" },
 ];
 
-/** Write it yourself (mark 89): Rules, Script or Tool call, the checks editor. */
+/** Write it yourself (mark 98): Rules, Script or Tool call, the checks editor. */
 // Rules start ticked as the board draws them: has a value, and a length.
 const START_RULES = [
   { type: "required", field: "input.answer", on: true },
@@ -279,7 +279,7 @@ const WriteWay = ({ common, save, saving }) => {
   );
 };
 
-/** A check from the registry (mark 89): check packages, Install. */
+/** A check from the registry (mark 98): check packages, Install. */
 const RegistryWay = ({ common, onInstalled }) => {
   const { muted } = useConfigTokens();
   const [query, setQuery] = useState("");
@@ -377,7 +377,7 @@ const RegistryWay = ({ common, onInstalled }) => {
   );
 };
 
-/** Copy one you have (mark 89): the copy is its own check. */
+/** Copy one you have (mark 98): the copy is its own check. */
 const CopyWay = ({ common, save, saving }) => {
   const { muted } = useConfigTokens();
   const { checks, loaded } = useCheckLibrary();
@@ -430,7 +430,7 @@ const CopyWay = ({ common, save, saving }) => {
 
 /**
  * CheckMaking — Create › Making a check (lead-workspace CRW-012; screen
- * map marks 84, 85, 89): its ways (Describe it first, then Run a command,
+ * map marks 93, 94, 98): its ways (Describe it first, then Run a command,
  * A bot's verdict, Write it yourself, a check from the registry, Copy one
  * you have), then the way's screen. Every way ends in Save check, which
  * saves it to Your checks (mainApi.checkLibrary.save); `onSaved` hears it.

@@ -19,7 +19,7 @@ import {
 } from "../Checks/CheckParts";
 import { asLibraryCheck } from "../Checks/checkLibraryView";
 
-// The examples offered (mark 85); a picked one is sent.
+// The examples offered (mark 94); a picked one is sent.
 export const DESCRIBE_STARTERS = [
   "The plan lists the files it will change, each with a test",
   "The ticket is still open",
@@ -30,7 +30,7 @@ export const DESCRIBE_STARTERS = [
 const COLUMN = { width: "100%", maxWidth: 720, margin: "0 auto" };
 
 /**
- * Describe it (screen map mark 85; lead-workspace CRW-012): "What should
+ * Describe it (screen map mark 94; lead-workspace CRW-012): "What should
  * the check make sure of?" in the user's words, then the Dash Lead writes
  * it once (mainApi.checkLibrary.draft) and **Here's what it will run**
  * shows it before anything is saved: the name (editable), the kind and its

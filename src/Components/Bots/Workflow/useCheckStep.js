@@ -45,7 +45,7 @@ export function withSteps(bot, steps) {
 
 /**
  * useCheckStep — a Workflow check step (bot-teams TEAM-018 AC15–AC16,
- * DASH-350; screen map marks 86, 87): + › Check the work adds a check step
+ * DASH-350; screen map marks 95, 96): + › Check the work adds a check step
  * at that spot that starts on Pick a check (it's saved on its bot once a
  * check is picked); a check row shows its step panel (CheckStepPanel);
  * + New check opens Create on the check's ways for this step, and the

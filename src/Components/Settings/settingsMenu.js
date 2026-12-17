@@ -44,7 +44,7 @@ export const GROUPS = [
       sub("bots-activity", "Activity log", "bots", "log", "audit history"),
       page("widgets", "Widgets", "registry install build packages updates"),
       page("themes", "Themes", "colors palette"),
-      // The checks library (DASH-350, mark 81): after Themes.
+      // The checks library (DASH-350, mark 90): after Themes.
       page("checks", "Workflow checks", "checks library rules tests verify"),
     ],
   },

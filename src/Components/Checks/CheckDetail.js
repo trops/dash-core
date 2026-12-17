@@ -56,7 +56,7 @@ function RunsEditor({ draft, onChange }) {
 
 /**
  * CheckDetail — one check on Settings › Workflow checks (DASH-350, mark
- * 82): a header (its mark, "Your check" / "From a package · <id>" / "Built
+ * 91): a header (its mark, "Your check" / "From a package · <id>" / "Built
  * in · ships with Dash", the name, Edit ▾, the trash), then flat sections:
  * What it checks, How it runs, Inputs, Used in, and a package's Its
  * package. Edit and the trash are always there; a package's or a

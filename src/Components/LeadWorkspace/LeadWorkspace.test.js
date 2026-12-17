@@ -4983,7 +4983,7 @@ describe("layout create (the Create window)", () => {
       "WidgetOne tile that shows or does one thing",
       "ThemeColors for the app or one dashboard",
       "SkillKnow-how your bots load only when they need it",
-      // The sixth card (DASH-350, mark 84).
+      // The sixth card (DASH-350, mark 93).
       "CheckMakes sure a step's work is right before the job goes on",
     ]);
     expect(start).not.toHaveTextContent("A change");
