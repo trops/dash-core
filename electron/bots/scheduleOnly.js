@@ -50,6 +50,8 @@ function scheduleOnlyRefusal({
   // Asked by a lead whose own run its schedule or a trigger started.
   if (opts && opts.leadTrigger && OWN_STARTS.has(opts.leadTrigger)) return null;
   if (job && job.startedBy && OWN_JOBS.has(job.startedBy.kind)) return null;
+  // A dry run (DASH-349): a test job whose outward actions are blocked.
+  if (job && job.dryRun) return null;
   // Talking to the lead (asking it, a reply) isn't starting the workflow;
   // running it by hand (Start a job with the lead) or a test job is.
   if (lead && (trigger === "ask" || trigger === "reply") && !(job && job.test))

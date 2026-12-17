@@ -40,6 +40,15 @@ import { registryPageUrl } from "../../Create/createModel";
  * @param {() => void} onClose
  * @param {({ bots: object[], registry: object|null }) => void} onAdd
  * @param {() => void} onMake  "+ Make a new bot" (Create, Making a bot)
+ *
+ * From a Workflow step (DASH-337, screen map mark 31; the board's mode
+ * "step"): `mode="step"` and `step` (its number). Titled "A bot for step
+ * N"; each bot has **Use here** (a registry bot **Get and use**), which
+ * calls `onUse(choice)`: the bot joins this team and takes the step. The
+ * footer says so, with Cancel only.
+ * @param {"team"|"step"} [mode]
+ * @param {number} [step]  the step's number (mode "step")
+ * @param {(choice) => void} [onUse]
  */
 
 const PAGE = 20;
@@ -84,10 +93,11 @@ export function choiceOf(bot, workspaces = EMPTY, teamId = null) {
     detail: `Skills: ${skills.length ? skills.join(", ") : "none"} · Tools: ${
       tools.length ? tools.join(", ") : "none"
     }`,
-    where:
-      onTeam && String(ws) !== String(teamId)
+    where: !onTeam
+      ? "Not on a dashboard yet"
+      : String(ws) !== String(teamId)
         ? `On ${dash ? dash.name : "another dashboard"}: adding it moves it here`
-        : "Not on a dashboard yet",
+        : `On ${dash ? dash.name : "this dashboard"}`,
   };
 }
 
@@ -125,7 +135,7 @@ export function filterChoices(choices, { query = "", provider, skill } = {}) {
 }
 
 /** A bot to choose: what it does, skills and tools, where (the board's BotChoice). */
-const BotChoice = ({ bot, control }) => {
+export const BotChoice = ({ bot, control }) => {
   const t = useDashTokens();
   return (
     <Card variant="outline" padding="p-3" testId="add-bot-choice">
@@ -173,7 +183,11 @@ export const AddBotsWindow = ({
   onClose,
   onAdd,
   onMake,
+  mode = "team",
+  step = 1,
+  onUse = null,
 }) => {
+  const forStep = mode === "step";
   const teamId = workspace ? workspace.id : null;
   const [src, setSrc] = useState("yours");
   const [query, setQuery] = useState("");
@@ -272,7 +286,9 @@ export const AddBotsWindow = ({
         <SettingsModal inline>
           <SettingsModal.Title
             padding="px-5 py-4"
-            title={`Add bots to ${name}'s team`}
+            title={
+              forStep ? `A bot for step ${step}` : `Add bots to ${name}'s team`
+            }
             onClose={onClose}
             closable
           />
@@ -336,11 +352,20 @@ export const AddBotsWindow = ({
                       key={c.key}
                       bot={c}
                       control={
-                        <Checkbox
-                          checked={picked.includes(c.key)}
-                          onChange={() => toggle(c)}
-                          ariaLabel={`Add ${c.name}`}
-                        />
+                        forStep ? (
+                          <Button2
+                            size="sm"
+                            title={c.registry ? "Get and use" : "Use here"}
+                            ariaLabel={`Use ${c.name} here`}
+                            onClick={() => onUse && onUse(c)}
+                          />
+                        ) : (
+                          <Checkbox
+                            checked={picked.includes(c.key)}
+                            onChange={() => toggle(c)}
+                            ariaLabel={`Add ${c.name}`}
+                          />
+                        )
                       }
                     />
                   ))
@@ -368,13 +393,19 @@ export const AddBotsWindow = ({
           </SettingsModal.Body>
           <SettingsModal.Footer
             note={
-              picked.length ? `${picked.length} ticked` : "Tick the bots to add"
+              forStep
+                ? `It joins ${name}'s team and takes step ${step}.`
+                : picked.length
+                  ? `${picked.length} ticked`
+                  : "Tick the bots to add"
             }
           >
             <Button2 title="Cancel" onClick={onClose} />
-            <Button disabled={picked.length === 0} onClick={add}>
-              {picked.length ? `Add ${picked.length} to team` : "Add to team"}
-            </Button>
+            {forStep ? null : (
+              <Button disabled={picked.length === 0} onClick={add}>
+                {picked.length ? `Add ${picked.length} to team` : "Add to team"}
+              </Button>
+            )}
           </SettingsModal.Footer>
         </SettingsModal>
       </div>

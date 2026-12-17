@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActionMenu,
+  ListRow,
   Button2,
   Button3,
   ButtonIcon3,
@@ -14,8 +15,11 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { loopText } from "./workflowModel";
-import { HANDOFF_TITLE, usesHandoffsOf } from "../TeamJobSettings";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
+import { STOP_ROWS } from "../TeamSetupParts";
+import { noteSetupChanged } from "../teamSetupStore";
+
+// How it runs' words (the board, mark 57).
 
 /**
  * The Workflow screen's small parts (DASH-307), composed from dash-react as
@@ -61,7 +65,7 @@ export function KindIcon({ icon, tile, ink }) {
     <span
       aria-hidden="true"
       className="flex items-center justify-center shrink-0 rounded-lg"
-      style={{ width: 30, height: 30, background: tile, color: ink }}
+      style={{ width: 28, height: 28, background: tile, color: ink }}
     >
       <FontAwesomeIcon icon={icon} className="h-3 w-3" />
     </span>
@@ -76,26 +80,25 @@ export function Block({
   bar = null,
   dashed = false,
   selected,
-  onClick,
   testId,
   children,
 }) {
+  // The board's block (DASH-337): a bordered box; the row inside it (a
+  // ListRow) is the button, with aria-current when it's picked.
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={selected ? "true" : undefined}
+    <div
       data-testid={testId}
-      className="block w-full shrink-0 text-left overflow-hidden"
+      data-selected={selected ? "true" : undefined}
+      className="block w-full overflow-hidden"
       style={{
         border: `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`,
         borderLeft: bar ? `3px solid ${bar}` : undefined,
         borderRadius: 10,
-        boxShadow: selected ? "0 0 0 3px var(--accent-soft)" : undefined,
+        boxShadow: selected ? "0 0 0 4px var(--accent-soft)" : undefined,
       }}
     >
       {children}
-    </button>
+    </div>
   );
 }
 
@@ -105,7 +108,7 @@ export function Block({
  */
 export function Gap({ label, kinds = [], onAdd, plus = true }) {
   return (
-    <div className="relative shrink-0" style={{ height: 44 }}>
+    <div className="relative" style={{ height: 44 }}>
       <div
         className="absolute"
         style={{
@@ -138,37 +141,39 @@ export function Gap({ label, kinds = [], onAdd, plus = true }) {
 export function StepRow({ step, n, selected = false, onPick }) {
   const m = KINDS[step.k];
   return (
-    <Block
-      bar={m.bar}
-      selected={selected}
-      onClick={onPick}
-      testId="workflow-step"
-    >
-      <span className="flex items-center gap-3 px-3.5 py-2.5">
-        <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
-          <Tag
-            rounded="rounded-full"
-            padding="p-0"
-            className="w-full h-full justify-center"
-          >
-            {n}
-          </Tag>
-        </span>
-        <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
-        <span className="flex-1 min-w-0 truncate text-xs font-semibold">
-          {step.name}
-        </span>
-        {step.k === "check" ? (
-          <Caption
-            className="font-mono whitespace-nowrap"
-            style={
-              FAIL_INK[step.fail] ? { color: FAIL_INK[step.fail] } : undefined
-            }
-          >
-            {loopText(step)}
-          </Caption>
-        ) : null}
-      </span>
+    <Block bar={m.bar} selected={selected} testId="workflow-step">
+      <ListRow
+        className="rounded-none px-2 py-1"
+        onClick={onPick}
+        ariaCurrent={!!selected}
+        icon={
+          <span className="flex items-center gap-3">
+            <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
+              <Tag
+                rounded="rounded-full"
+                padding="p-0"
+                className="w-full h-full justify-center"
+              >
+                {n}
+              </Tag>
+            </span>
+            <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
+          </span>
+        }
+        title={<span className="text-xs font-semibold">{step.name}</span>}
+        control={
+          step.k === "check" ? (
+            <Caption
+              className="font-mono whitespace-nowrap pr-2"
+              style={
+                FAIL_INK[step.fail] ? { color: FAIL_INK[step.fail] } : undefined
+              }
+            >
+              {loopText(step)}
+            </Caption>
+          ) : null
+        }
+      />
     </Block>
   );
 }
@@ -176,11 +181,20 @@ export function StepRow({ step, n, selected = false, onPick }) {
 /** The trigger row and the end row: dashed, selectable. */
 export function EdgeRow({ icon, title, selected, onPick, testId }) {
   return (
-    <Block dashed selected={selected} onClick={onPick} testId={testId}>
-      <span className="flex items-center gap-3 px-3.5 py-2.5">
-        <KindIcon icon={icon} tile="var(--hairline-strong)" ink="var(--text)" />
-        <span className="flex-1 min-w-0 text-sm font-semibold">{title}</span>
-      </span>
+    <Block dashed selected={selected} testId={testId}>
+      <ListRow
+        className="rounded-none px-2 py-1"
+        onClick={onPick}
+        ariaCurrent={!!selected}
+        icon={
+          <KindIcon
+            icon={icon}
+            tile="var(--hairline-strong)"
+            ink="var(--text)"
+          />
+        }
+        title={title}
+      />
     </Block>
   );
 }
@@ -200,7 +214,8 @@ export function Field({ label, children }) {
 export function DetailHead({ kicker, title, action = null }) {
   return (
     <div className="flex items-end justify-between gap-3">
-      <div className="flex flex-col flex-1 min-w-0">
+      {/* As the board: the heading hugs its words. */}
+      <div className="flex flex-col min-w-0">
         <SectionLabel variant="sans" weight="regular" className="pt-1">
           {kicker}
         </SectionLabel>
@@ -226,23 +241,19 @@ export function TriggerRow({
   tight = false,
   children = null,
 }) {
-  const t = useDashTokens();
+  // The board's trigger row (DASH-337): a flush ListRow (its title and
+  // meta) with the Switch as its control; details under it when on.
   return (
     <div
       className="min-w-0"
       style={{ borderTop: first ? undefined : "1px solid var(--hairline)" }}
     >
-      <label
-        className={`flex items-center gap-3 min-w-0 ${disabled ? "" : "cursor-pointer"}`}
-        style={{ padding: tight ? "2px 0" : "10px 0" }}
-      >
-        <span className="flex-1 min-w-0 flex flex-col">
-          <span className={t.text} style={{ fontSize: 13 }}>
-            {label}
-          </span>
-          {meta ? <Caption>{meta}</Caption> : null}
-        </span>
-        <span className="shrink-0 flex">
+      <ListRow
+        flush
+        className={`rounded-none ${tight ? "py-0" : "py-1"}`}
+        title={<span className="text-xs font-normal">{label}</span>}
+        meta={meta}
+        control={
           <Switch
             size="sm"
             checked={on}
@@ -250,10 +261,10 @@ export function TriggerRow({
             onChange={disabled ? () => {} : onFlip}
             ariaLabel={meta ? `${label} ${meta}` : label}
           />
-        </span>
-      </label>
+        }
+      />
       {on && children ? (
-        <div className="flex flex-wrap items-center gap-2 min-w-0 pb-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 pb-3">
           {children}
         </div>
       ) : null}
@@ -272,7 +283,9 @@ export function ServiceCard({ name, label, children }) {
   return (
     <section
       aria-label={name || label}
-      className="w-full min-w-0 box-border"
+      // The text colour of the board's outline card (DASH-337), not the
+      // panel's: its rows read as the screen's text.
+      className={`w-full min-w-0 box-border ${t.text}`}
       style={{
         border: "1px solid var(--hairline-strong)",
         borderRadius: 10,
@@ -399,39 +412,87 @@ export function BotStepPanel({
 }
 
 /**
- * How it runs (John's call 1 B): the Workflow's right panel with nothing
- * picked — "Bots pass work in a standard format" (the team's standard
- * handoff, saved right away) and **Budget…** (the team budget). Queue jobs
- * (One job at a time) is in What starts a job, not here.
+ * The "Stop and ask me before" rows a team's package lets you choose
+ * (TeamSetupParts.STOP_ROWS: approvePlans is Starting the work,
+ * mergeWhenGreen is Merging), each { name, label, stopWhen, on, offered }.
+ * A row the package doesn't declare is shown off and not offered.
+ */
+export function stopRows(teamSettings) {
+  const declared =
+    (teamSettings &&
+      Array.isArray(teamSettings.declared) &&
+      teamSettings.declared) ||
+    [];
+  const values = (teamSettings && teamSettings.values) || {};
+  return STOP_ROWS.map((r) => {
+    const s = declared.find((d) => d && d.name === r.name);
+    if (!s || s.type !== "boolean") return { ...r, on: false, offered: false };
+    const v = Object.prototype.hasOwnProperty.call(values, r.name)
+      ? !!values[r.name]
+      : !!s.default;
+    return { ...r, on: v === r.stopWhen, offered: true };
+  });
+}
+
+/**
+ * How it runs (John's call 1 B; screen map mark 57): the Workflow's right
+ * panel with nothing picked — **Budget…** (the team
+ * budget), then **Stop and ask me before** Starting the work and Merging
+ * (from the Team setup sheet, DASH-337; saved right away as team values).
+ * Queue jobs (One job at a time) is in What starts a job, not here. The
+ * standard handoff has no row: it's always on (John 2026-12-16).
  */
 export function HowItRuns({ workspace, teamSettings, onChanged }) {
   const workspaceId = workspace ? workspace.id : null;
   const [error, setError] = useState(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const setHandoffs = async (next) => {
-    const b =
-      typeof window !== "undefined" && window.mainApi
-        ? window.mainApi.bots
-        : null;
-    if (!b || !b.setUsesHandoffs || workspaceId == null) return;
+  const [flipping, setFlipping] = useState(null);
+  const api = () =>
+    typeof window !== "undefined" && window.mainApi
+      ? window.mainApi.bots
+      : null;
+  const flipStop = async (row, on) => {
+    const b = api();
+    if (!b || !b.setTeamValues || workspaceId == null) return;
     setError(null);
+    setFlipping(row.name);
     try {
-      const r = await b.setUsesHandoffs(workspaceId, next);
-      if (r && r.error) throw new Error(r.error);
+      const r = await b.setTeamValues(workspaceId, {
+        values: { [row.name]: on ? row.stopWhen : !row.stopWhen },
+      });
+      if (r && r.errors && r.errors.length) throw new Error(r.errors.join(" "));
+      noteSetupChanged(workspaceId);
     } catch (err) {
       setError((err && err.message) || "Couldn't change it. Try again.");
+    } finally {
+      setFlipping(null);
     }
     if (onChanged) onChanged();
   };
+  const stops = stopRows(teamSettings);
+  const offered = stops.some((r) => r.offered);
   return (
     <>
-      <DetailHead kicker="Workflow" title="How it runs" />
-      <TriggerRow
-        first
-        label={HANDOFF_TITLE}
-        on={usesHandoffsOf(teamSettings)}
-        onFlip={setHandoffs}
-      />
+      <DetailHead kicker="The whole workflow" title="How it runs" />
+      <Field label="Stop and ask me before">
+        <Card variant="outline" padding="px-4 pt-1 pb-2">
+          {stops.map((r, i) => (
+            <TriggerRow
+              key={r.name}
+              first={i === 0}
+              label={r.label}
+              on={r.on}
+              disabled={!r.offered || flipping === r.name}
+              onFlip={(on) => flipStop(r, on)}
+            />
+          ))}
+        </Card>
+        {offered ? null : (
+          <Caption>
+            This team&apos;s package doesn&apos;t offer these stops.
+          </Caption>
+        )}
+      </Field>
       {error ? <Caption>{error}</Caption> : null}
       <div>
         <Button2

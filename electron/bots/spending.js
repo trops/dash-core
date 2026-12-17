@@ -25,13 +25,16 @@ function stateOf(usd, budget) {
  * limit — budget (dollars), period ("day"|"week"|"month", DASH-324),
  * periodUsd (spent in that period) and state (against the limit).
  */
-function rowOf(spend, budgets, key) {
+// `capKey`: where its limit is, when not on `key` (a dashboard's is its
+// workflow's, John 2026-12-16).
+function rowOf(spend, budgets, key, capKey = key) {
   const b = (spend && spend[key]) || {};
-  const cap = readBudget(budgets && budgets[key]);
+  const cap = readBudget(budgets && budgets[capKey]);
   const usd = b.usd || 0;
   // A day or week cap: what was spent in it (BudgetController.getSpend).
+  const capped = (spend && spend[capKey]) || {};
   const periodUsd =
-    cap && cap.period !== "month" ? Number(b.periodUsd) || 0 : usd;
+    cap && cap.period !== "month" ? Number(capped.periodUsd) || 0 : usd;
   return {
     usd,
     tokens: (b.inputTokens || 0) + (b.outputTokens || 0) + (b.cacheTokens || 0),
@@ -86,7 +89,8 @@ function summarizeSpending({
     .map((w) => ({
       id: String(w.id),
       name: w.name || w.label || `Dashboard ${w.id}`,
-      ...rowOf(spend, budgets, `workspace:${w.id}`),
+      // Its budget is its workflow's (John 2026-12-16; one per team today).
+      ...rowOf(spend, budgets, `workspace:${w.id}`, `workflow:${w.id}/main`),
     }))
     .filter(hasActivity)
     .sort(byUsd);

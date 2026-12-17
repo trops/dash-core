@@ -4,21 +4,13 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import {
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import {
   TeamJobSettings,
   oneJobAtATimeOf,
   ONE_JOB_HELP,
-  usesHandoffsOf,
   setupView,
   selfTestLine,
-  HANDOFF_HELP,
 } from "./TeamJobSettings";
 
 afterEach(() => {
@@ -56,15 +48,14 @@ describe("TeamJobSettings", () => {
     expect(screen.getByText(ONE_JOB_HELP.on)).toBeInTheDocument();
   });
 
-  it("has the standard handoff off unless turned on (DASH-101)", async () => {
-    expect(usesHandoffsOf({})).toBe(false);
-    expect(usesHandoffsOf({ usesHandoffs: true })).toBe(true);
-    const calls = withApi({});
+  it("has no standard handoff switch: it's always on (John 2026-12-16)", async () => {
+    withApi({});
     render(<TeamJobSettings workspaceId="7" />);
-    expect(await screen.findByText(HANDOFF_HELP.off)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("switch", { name: "Standard handoff" }));
-    await waitFor(() => expect(calls).toEqual([["handoffs", "7", true]]));
-    expect(screen.getByText(HANDOFF_HELP.on)).toBeInTheDocument();
+    expect(await screen.findByText(ONE_JOB_HELP.on)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("switch", { name: "Standard handoff" }),
+    ).toBeNull();
+    expect(screen.queryByText(/standard format/)).toBeNull();
   });
 });
 
@@ -111,43 +102,20 @@ describe("Self-test (DASH-109)", () => {
 });
 
 describe("How jobs run (DASH-120)", () => {
-  it("has a heading, and each switch's error under its own row", async () => {
+  it("has a heading, and the switch's error under its row", async () => {
     window.mainApi = {
       bots: {
         getTeamSettings: jest.fn(async () => ({})),
-        setOneJobAtATime: jest.fn(async () => {}),
-        setUsesHandoffs: jest.fn(async () => ({ error: "No can do." })),
+        setOneJobAtATime: jest.fn(async () => {
+          throw new Error("No can do.");
+        }),
       },
     };
     render(<TeamJobSettings workspaceId="7" />);
     expect(screen.getByText("How jobs run")).toBeInTheDocument();
-    expect(
-      screen.getByText("Bots pass work in a standard format (recommended)"),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("switch", { name: "Standard handoff" }));
-    const err = await screen.findByTestId("handoff-error");
-    expect(err).toHaveTextContent("No can do.");
-    expect(screen.getByTestId("team-handoff-setting")).toContainElement(err);
-    expect(screen.queryByTestId("one-job-error")).toBeNull();
-  });
-
-  it("says what the handoff is for; its format is under Learn more (DASH-129)", async () => {
-    window.mainApi = {
-      bots: {
-        getTeamSettings: jest.fn(async () => ({ usesHandoffs: true })),
-      },
-    };
-    render(<TeamJobSettings workspaceId="7" />);
-    const row = screen.getByTestId("team-handoff-setting");
-    expect(
-      await within(row).findByText(
-        "Dash checks each handoff, stops when there's nothing to do, and brings a bot's question to you as a card.",
-      ),
-    ).toBeInTheDocument();
-    expect(row).not.toHaveTextContent("JSON");
-    fireEvent.click(within(row).getByText("Learn more"));
-    expect(row).toHaveTextContent("one JSON block");
-    fireEvent.click(within(row).getByText("Show less"));
-    expect(row).not.toHaveTextContent("JSON");
+    fireEvent.click(screen.getByRole("switch", { name: "One job at a time" }));
+    expect(await screen.findByTestId("one-job-error")).toHaveTextContent(
+      "No can do.",
+    );
   });
 });

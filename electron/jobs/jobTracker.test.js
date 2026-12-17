@@ -783,3 +783,15 @@ describe("job numbers (DASH-170)", () => {
     assert.equal(info.waitingFor.number, 1);
   });
 });
+
+// A step whose check sent its work back to another bot (DASH-337): it
+// ended, but the job didn't fail; the job is as its later steps are.
+describe("jobStatus: a step sent back (DASH-337)", () => {
+  it("doesn't fail the job; the steps after it decide", () => {
+    const { jobStatus } = require("./jobTracker");
+    const steps = (...st) => st.map((status) => ({ status }));
+    assert.equal(jobStatus(steps("done", "sent-back", "done", "done")), "done");
+    assert.equal(jobStatus(steps("done", "sent-back", "running")), "running");
+    assert.equal(jobStatus(steps("done", "sent-back", "failed")), "failed");
+  });
+});

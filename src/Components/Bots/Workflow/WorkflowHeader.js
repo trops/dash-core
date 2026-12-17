@@ -4,26 +4,42 @@ import {
   Button2,
   Button3,
   ButtonIcon3,
+  Caption,
   ConfirmationModal,
   FontAwesomeIcon,
   StatusBadge,
   SubHeading,
 } from "@trops/dash-react";
-import { setupCountText } from "../../../utils/teamChecklist";
 import { JobCounts } from "../TeamStrip";
+import { setupLabel } from "./setupPanelView";
 
 /**
  * The Workflow screen's header (the screen map's Workflow story,
  * DASH-336): "← <the dashboard>", the workflow's name and its state (No
  * steps yet / On / Paused, a label), then the team's run controls — Run
- * now, Pause / Resume, Stop, Test — Setup N/5 (the team's setup sheet,
- * until DASH-337) and Jobs with its counts. A dashboard has one workflow,
- * so there's no switcher. With no steps, Run now, Pause, Stop and Test are
- * off, saying "Add a step first".
+ * now, Pause / Resume, Stop — then Setup and Jobs with its counts. A
+ * dashboard has one workflow, so there's no switcher. With no steps, Run
+ * now, Pause, Stop and Setup are off, saying "Add a step first".
+ *
+ * DASH-337 (screen map marks 58, 62, 81; the owner's call, 2026-12-15):
+ * Setup is always there and says how the setup stands — "Setup · Ready"
+ * (success) or "Setup · N to fix" (warning), checked on its own — and
+ * opens the Setup panel (`onSetup`). There's no Test: the Workflow runs no
+ * test job. A paused team shows **Resume** (it replaces the setup sheet's
+ * Go live), disabled with "Fix setup first" while something a step's bot
+ * needs fails (`setupFails`). Whether it was tested never counts.
  *
  * @param {object} controls  useTeamRunControls
  * @param {{ running, needYou }} [jobCounts]  the dashboard's Jobs counts
+ * @param {() => void} onSetup  opens the Setup panel
+ * @param {{ checking, checked, count }} [setup]  the setup's state
+ * @param {boolean} [setupFails]
+ * @param {() => void} [onDryRun]  opens the Dry run window (DASH-349):
+ *   next to Setup, always there; off with "Add a step first" while the
+ *   line is empty. A failing setup doesn't turn it off (a dry run may
+ *   leave the failing steps out).
  */
+const FIX_SETUP = "Fix setup first";
 const NO_STEPS = "Add a step first";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -42,16 +58,20 @@ export function WorkflowHeader({
   jobCounts = null,
   onBack,
   onSetup,
+  setup = null,
+  setupFails = false,
   onOpenJobs = null,
+  onDryRun = null,
 }) {
   const c = controls;
+  const count = (setup && setup.count) || 0;
   const paused = c.paused;
   const runWhy = empty ? NO_STEPS : c.onlyText || undefined;
   const stopping = c.jobsRunning || 0;
   return (
     <div
       ref={c.rootRef}
-      className="flex flex-col shrink-0 px-6 py-3"
+      className="flex flex-col justify-center shrink-0 px-6 py-3"
       style={{ borderBottom: "1px solid var(--hairline)", minHeight: 64 }}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -83,20 +103,33 @@ export function WorkflowHeader({
           >
             <Label icon="play">Run now</Label>
           </Button>
-          <ButtonIcon3
-            icon={paused ? "play" : "pause"}
-            variant="outline"
-            disabled={empty}
-            ariaLabel={paused ? "Resume the workflow" : "Pause the workflow"}
-            tooltip={
-              empty
-                ? NO_STEPS
-                : paused
-                  ? "Resume the team, its lead too"
-                  : "Pause the team, its lead too"
-            }
-            onClick={c.togglePause}
-          />
+          {paused ? (
+            <span className="inline-flex items-center gap-2">
+              <Button2
+                onClick={c.togglePause}
+                disabled={empty || setupFails}
+                tooltip={
+                  empty
+                    ? NO_STEPS
+                    : setupFails
+                      ? FIX_SETUP
+                      : "Resume the team, its lead too"
+                }
+              >
+                <Label icon="play">Resume</Label>
+              </Button2>
+              {setupFails && !empty ? <Caption>{FIX_SETUP}</Caption> : null}
+            </span>
+          ) : (
+            <ButtonIcon3
+              icon="pause"
+              variant="outline"
+              disabled={empty}
+              ariaLabel="Pause the workflow"
+              tooltip={empty ? NO_STEPS : "Pause the team, its lead too"}
+              onClick={c.togglePause}
+            />
+          )}
           <Button2
             onClick={() => c.setConfirmStop(true)}
             disabled={empty || !c.busy}
@@ -105,25 +138,63 @@ export function WorkflowHeader({
             <Label icon="stop">Stop</Label>
           </Button2>
           <Button2
-            onClick={c.test}
-            disabled={empty || !!c.onlyText || c.testing}
-            tooltip={runWhy}
+            onClick={onSetup}
+            disabled={empty}
+            tooltip={empty ? NO_STEPS : "What each step's bot needs"}
           >
-            <Label icon="flask">Test</Label>
-          </Button2>
-          {/* Kept until DASH-337 splits the setup sheet (was "Setup & test"). */}
-          <Button2 onClick={onSetup}>
-            <span className="inline-flex items-center gap-1.5">
+            {empty ? (
+              "Setup"
+            ) : (
               <span
-                aria-hidden="true"
-                data-testid="team-setup-dot"
-                style={{
-                  color: c.setupOk ? "var(--st-done)" : "var(--st-wait)",
-                }}
+                className="inline-flex items-center gap-1.5"
+                data-testid="workflow-setup"
               >
-                ●
+                <span
+                  aria-hidden="true"
+                  data-testid="workflow-setup-state"
+                  data-state={
+                    count ? "warning" : setup && setup.checked ? "success" : ""
+                  }
+                  style={{
+                    color: count
+                      ? "var(--st-wait)"
+                      : setup && setup.checked
+                        ? "var(--st-done)"
+                        : undefined,
+                  }}
+                >
+                  <FontAwesomeIcon
+                    icon={
+                      count
+                        ? "triangle-exclamation"
+                        : setup && setup.checked
+                          ? "check"
+                          : "circle-notch"
+                    }
+                    className="h-3 w-3"
+                  />
+                </span>
+                {setupLabel({
+                  checking: !!(setup && setup.checking),
+                  checked: !!(setup && setup.checked),
+                  count,
+                })}
               </span>
-              {setupCountText(c.setup)}
+            )}
+          </Button2>
+          <Button2
+            onClick={onDryRun || undefined}
+            disabled={empty}
+            tooltip={
+              empty ? NO_STEPS : "Run the steps you pick, nothing leaves Dash"
+            }
+          >
+            <span
+              className="inline-flex items-center gap-1.5"
+              data-testid="workflow-dry-run"
+            >
+              <FontAwesomeIcon icon="flask" className="h-3 w-3" />
+              Dry run
             </span>
           </Button2>
           <Button3 onClick={onOpenJobs || undefined}>

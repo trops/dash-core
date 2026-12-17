@@ -103,6 +103,14 @@ test("budgets", () => {
     }),
   ).toBe("Set the Sales dashboard's monthly limit to $20.00");
   expect(
+    auditSentence({
+      type: "budget-set",
+      scope: "workflow",
+      monthlyUsd: 20,
+      dashboardName: "Sales",
+    }),
+  ).toBe("Set the Sales workflow's monthly limit to $20.00");
+  expect(
     auditSentence({ type: "budget-set", scope: "global", monthlyUsd: 50 }),
   ).toBe("Set the overall monthly limit to $50.00");
   expect(

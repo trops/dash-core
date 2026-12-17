@@ -59,6 +59,7 @@ function teamOf(ctl, bot) {
 }
 
 const methods = {
+  ...require("./botDryRunMethods"), // the Workflow's Dry run (DASH-349)
   _skillLibrary() {
     if (!this._skills) {
       this._skills = new SkillLibrary({
@@ -170,6 +171,11 @@ function setupSkillIpc(ctl) {
   const { BOTS_SPENDING_FOR_PERIOD } = require("../events/botEvents");
   ipcMain.handle(BOTS_SPENDING_FOR_PERIOD, (_e, msg) =>
     ctl.spendingForPeriod(msg && msg.teamId, msg && msg.period),
+  );
+  // The Workflow's Dry run (DASH-349): here too.
+  const { BOTS_DRY_RUN } = require("../events/botEvents");
+  ipcMain.handle(BOTS_DRY_RUN, (_e, msg) =>
+    ctl.dryRun(msg && msg.workspaceId, (msg && msg.opts) || {}),
   );
 }
 

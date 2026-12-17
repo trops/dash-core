@@ -711,11 +711,11 @@ describe("strict bots (DASH-116)", () => {
   } = require("./strictMode");
   const { strictWarnings, preflightText } = require("./preflight");
 
-  it("is strict when set, else when its team uses the standard handoff", () => {
+  it("is strict when set, else when its team has strictBots", () => {
     assert.equal(isStrict({ strict: true }, null), true);
-    assert.equal(isStrict({ strict: false }, { usesHandoffs: true }), false);
-    assert.equal(isStrict({}, { usesHandoffs: true }), true);
-    assert.equal(isStrict({}, { usesHandoffs: false }), false);
+    assert.equal(isStrict({ strict: false }, { strictBots: true }), false);
+    assert.equal(isStrict({}, { strictBots: true }), true);
+    assert.equal(isStrict({}, { strictBots: false }), false);
     assert.equal(isStrict({}, null), false);
   });
 
@@ -779,7 +779,7 @@ describe("strict bots (DASH-116)", () => {
       instructions: "Run `npm test`, then git push.",
       commands: { allowed: ["npm test"] },
     };
-    const team = { usesHandoffs: true };
+    const team = { strictBots: true };
     const w = strictCommandWarnings(bot, team);
     assert.deepEqual(
       w.map((x) => x.command),

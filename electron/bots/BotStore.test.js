@@ -435,6 +435,24 @@ describe("BotStore — team settings", () => {
     assert.equal(store.getTeamSettings("9").leadEnabled, true);
   });
 
+  it("the standard handoff is always on; a saved off reads as on, and strictBots keeps who was strict (John 2026-12-16)", () => {
+    const { store } = freshStore();
+    assert.equal(store.getTeamSettings("7").usesHandoffs, true);
+    assert.equal(store.getTeamSettings("7").strictBots, false);
+    store.setTeamSettings("7", { usesHandoffs: false });
+    assert.equal(store.getTeamSettings("7").usesHandoffs, true);
+    assert.equal(store.getTeamSettings("7").strictBots, false);
+    // A team that had turned it on ran its bots strict: that stays.
+    const { store: was } = freshStore();
+    const data = was._load();
+    data.teams = { 8: { usesHandoffs: true } };
+    was._save(data);
+    assert.equal(was.getTeamSettings("8").strictBots, true);
+    was.setTeamSettings("8", { leadEnabled: false });
+    assert.equal(was.getTeamSettings("8").strictBots, true);
+    assert.equal(was.getTeamSettings("8").usesHandoffs, true);
+  });
+
   it("background mode defaults: stay in the tray, start at login, don't keep awake (US-018)", () => {
     const { store } = freshStore();
     const s = store.getSettings();

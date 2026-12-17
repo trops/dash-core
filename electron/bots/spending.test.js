@@ -47,7 +47,7 @@ describe("summarizeSpending", () => {
     const s = summarizeSpending({
       month: "2026-10",
       spend,
-      budgets: { "bot:a": 5, "workspace:9": 20, global: 50 },
+      budgets: { "bot:a": 5, "workflow:9/main": 20, global: 50 },
       bots,
       workspaces,
       isOver: (id) => id === "zzz",
