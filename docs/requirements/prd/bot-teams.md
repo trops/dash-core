@@ -1389,7 +1389,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 - `electron/bots/runTeam.js` (`BotRunner._withTeamValues`): the run's bot as it is on `opts.workspaceId`, its team's values filled in.
 - `electron/controller/botTeamMethods.js`: `addBotToTeam` / `removeBotFromTeam`, and the helpers `_run` uses to settle a run's team (its job's) and keep it for `activeRuns` and the budget gate.
 - Renderer: `teamUtils.js` `botTeamIds`, `isOnTeam`, `asTeamMember`, `botsOnTeam`, `teamsWith`, `teamsWithout`; `groupBotsByTeam` and the Bots page's teams list a bot under each team it's on.
-- **Not in this ticket:** per-team placement for a bot's own schedules and triggers (a schedule runs it for its first team; a trigger filtered to one dashboard's widget still fires only there); a bot can't run for two teams at the same time (one run per bot); renaming a bot's first team via MCP `update_bot`'s team moves only its first team. No IPC was added: the renderer adds and removes membership with `bots.save({ id, teams })`.
+- **Not in this ticket:** per-team placement for a bot's own schedules and triggers (a schedule runs it for its first team; a trigger filtered to one dashboard's widget still fires only there); a bot can't run for two teams at the same time (one run per bot); renaming a bot's first team via MCP `update_bot`'s team moves only its first team. No IPC channel was added: the renderer adds and removes membership with `bots.save({ id, teams })`, and `bots.run(id, prompt, continue, { workspaceId })` runs a bot for one of its teams (a team's Run now passes its team, `teamRun.runTeam`; dash-electron's `BOTS_RUN` handler passes it on).
 
 ## Out of Scope
 

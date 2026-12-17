@@ -32,6 +32,7 @@ const {
   validateTeamManifest,
   planTeamInstall,
 } = require("./teamManifest");
+const { userRunOptions } = require("./userRun");
 const botTeamMethods = require("../controller/botTeamMethods");
 
 const roots = [];
@@ -397,6 +398,22 @@ describe("a run is for one team (DASH-347)", () => {
     assert.equal(later.team, "B");
     assert.equal(cause.workspaceId, "B");
     assert.equal(runningTeam(ctl, "bot_1", bot), "B");
+  });
+
+  it("a run the user starts from one of its teams is for that team", () => {
+    const { runTeamOfRun } = botTeamMethods.helpers;
+    const bot = { id: "bot_1", teams: ["A", "B"], workspaceId: "A" };
+    const ctl = { _store: { get: () => bot }, _jobs: { get: () => null } };
+    const opts = userRunOptions(bot, { prompt: "go", workspaceId: "B" });
+    assert.equal(opts.workspaceId, "B");
+    const run = runTeamOfRun(ctl, "bot_1", opts, { chain: [], depth: 0 });
+    assert.equal(run.team, "B");
+    assert.equal(run.bot.workspaceId, "B");
+    // A team it isn't on: its first team.
+    const off = runTeamOfRun(ctl, "bot_1", { workspaceId: "Z" }, {});
+    assert.equal(off.team, "A");
+    // No team given: nothing added to the run's options.
+    assert.equal(userRunOptions(bot, { prompt: "go" }).workspaceId, undefined);
   });
 
   it("a save can't put a lead on two teams", () => {

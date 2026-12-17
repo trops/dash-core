@@ -2281,7 +2281,11 @@ const botController = {
    * Run a bot. `continueConversation` resumes its last session — a reply in
    * the Bots view (TEAM-011) — logged with trigger "reply".
    */
-  run(botId, prompt, { continueConversation = false, planId = null } = {}) {
+  run(
+    botId,
+    prompt,
+    { continueConversation = false, planId = null, workspaceId = null } = {},
+  ) {
     // Only the Dash team works inside a plan (and so sees its memory).
     const inPlan =
       planId && isDashTeam(this._store.get(botId)) && this._recent.get(planId);
@@ -2292,6 +2296,8 @@ const botController = {
           prompt: inPlan ? `${prompt}\n\n${MEMORY_NOTE}` : prompt,
           continueConversation,
           planId: inPlan ? planId : null,
+          // The team it runs for (DASH-347), when the user ran it from one.
+          workspaceId,
         }),
       ),
     );

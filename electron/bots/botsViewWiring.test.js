@@ -25,7 +25,7 @@ describe("botController — Bots view backend", () => {
   it("run() can continue the bot's conversation (reply to continue)", () => {
     assert.match(
       ctrl,
-      /run\(botId, prompt, \{ continueConversation = false, planId = null \} = \{\}\)/,
+      /run\(\s*botId,\s*prompt,\s*\{ continueConversation = false, planId = null, workspaceId = null \} = \{\},?\s*\)/,
     );
     // The options themselves are tested in userRun.test.js.
     assert.match(

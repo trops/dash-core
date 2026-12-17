@@ -212,7 +212,7 @@ describe("the Workflow header's run controls", () => {
     expect(await send({ workspaceId: 8, action: "run" })).toBe(false);
     expect(bots.run).not.toHaveBeenCalled();
     expect(await send({ workspaceId: 7, action: "run" })).toBe(true);
-    await waitFor(() => expect(bots.run).toHaveBeenCalledWith("b1"));
+    await waitFor(() => expect(bots.run.mock.calls[0][0]).toBe("b1"));
     expect(await send({ workspaceId: "7", action: "test" })).toBe(true);
     // On the Workflow, the bar's Test opens its Setup panel (DASH-337).
     expect(onSetup).toHaveBeenCalled();
@@ -271,7 +271,7 @@ describe("the Workflow header's run controls", () => {
   it("Run now runs the chain's first bot and says how it went", async () => {
     const { bots } = setup();
     fireEvent.click(screen.getByText("Run now"));
-    await waitFor(() => expect(bots.run).toHaveBeenCalledWith("b1"));
+    await waitFor(() => expect(bots.run.mock.calls[0][0]).toBe("b1"));
     expect(await screen.findByTestId("workflow-run-status")).toHaveTextContent(
       "It worked.",
     );
