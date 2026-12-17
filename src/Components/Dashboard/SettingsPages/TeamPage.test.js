@@ -134,6 +134,12 @@ function setup({
         : otherTeams[String(id)] || { declared: [], values: {} },
     ),
     save: jest.fn(async (def) => def),
+    // Team tasks via MCP (DASH-338: on this page now).
+    getTeamSettings: jest.fn(async () => ({ takesMcpTasks: false })),
+    getApprovalWaitHours: jest.fn(async () => 4),
+    setTakesMcpTasks: jest.fn(async () => ({})),
+    setAsksTaskPassphrase: jest.fn(async () => ({})),
+    setApprovalWaitHours: jest.fn(async () => ({})),
     searchRegistry: jest.fn(async () => registry),
     setTeamValues: jest.fn(async (_id, { values: v }) => {
       team = { ...team, values: { ...team.values, ...v } };
@@ -1069,5 +1075,42 @@ describe("SharedValueForm kinds (John, 2026-12-15)", () => {
       "Ticket tracker",
     ]);
     expect(kindLabel("url")).toBe("Web address");
+  });
+});
+
+describe("TeamPage — Team tasks (John, 2026-12-17, DASH-338)", () => {
+  it("sits under Export and Publish; a change waits for Save, then is set", async () => {
+    const { api, saveRef, onChangeCount } = setup();
+    const takes = await screen.findByRole("switch", {
+      name: "Takes tasks via MCP",
+    });
+    expect(screen.getByTestId("mcp-task-settings")).toHaveTextContent(
+      "Team tasks",
+    );
+    fireEvent.click(takes);
+    expect(
+      await screen.findByText("Ask for a passphrase first"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Wait for approvals up to")).toBeInTheDocument();
+    await waitFor(() => expect(lastCount(onChangeCount)).toBe(1));
+    expect(api.setTakesMcpTasks).not.toHaveBeenCalled();
+    let ok;
+    await act(async () => {
+      ok = await saveRef.current.save();
+    });
+    expect(ok).toBe(true);
+    expect(api.setTakesMcpTasks).toHaveBeenCalledWith(7, true);
+    await waitFor(() => expect(lastCount(onChangeCount)).toBe(0));
+  });
+
+  it("Discard puts the saved setting back", async () => {
+    const { saveRef, onChangeCount } = setup();
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Takes tasks via MCP" }),
+    );
+    await waitFor(() => expect(lastCount(onChangeCount)).toBe(1));
+    act(() => saveRef.current.discard());
+    await waitFor(() => expect(lastCount(onChangeCount)).toBe(0));
+    expect(screen.queryByText("Wait for approvals up to")).toBeNull();
   });
 });

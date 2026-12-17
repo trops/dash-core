@@ -33,6 +33,8 @@ import { AddBotsWindow } from "./AddBotsWindow";
 import { BotsCard } from "./TeamBotsCard";
 import { SharedValueForm, kindLabel } from "./SharedValueForm";
 import { noteSetupChanged } from "../../Bots/teamSetupStore";
+import { TeamTasksField } from "../../Bots/SettingsPages/RunsPages";
+import { useTeamTasksDraft } from "../../Bots/SettingsPages/staged";
 
 /**
  * TeamPage — Dashboard settings › Team (DASH-334; screen map marks 16,
@@ -55,8 +57,11 @@ import { noteSetupChanged } from "../../Bots/teamSetupStore";
  *   Budget         the limit and Day / Week / Month, then Each bot this
  *                  period (54, bots.spendingForPeriod)
  *   Export team · Publish team…
+ *   Team tasks     Takes tasks via MCP, Ask for a passphrase first, Wait
+ *                  for approvals up to (John, 2026-12-17, DASH-338: moved
+ *                  here from the lead's When it runs)
  *
- * Shared values and the budget wait for the window's Save (`saveRef`,
+ * Shared values, the budget and team tasks wait for the window's Save (`saveRef`,
  * `onChangeCount`); team skills apply right away.
  *
  * @param {object} workspace  the dashboard
@@ -421,7 +426,9 @@ export const TeamPage = ({
     (n) => setCounts((c) => (c.budget === n ? c : { ...c, budget: n })),
     [],
   );
-  const total = counts.shared + counts.budget;
+  // Team tasks via MCP (DASH-338), staged like the budget.
+  const tasks = useTeamTasksDraft(workspaceId, workspaceId != null);
+  const total = counts.shared + counts.budget + tasks.count;
   const countRef = useRef(onChangeCount);
   countRef.current = onChangeCount;
   useEffect(() => {
@@ -435,11 +442,17 @@ export const TeamPage = ({
           ok = (await sharedSave.current.save()) !== false && ok;
         if (counts.budget && budgetSave.current)
           ok = (await budgetSave.current.save()) !== false && ok;
+        if (tasks.count)
+          ok = await tasks.save().then(
+            () => ok,
+            () => false,
+          );
         return ok;
       },
       discard: () => {
         if (sharedSave.current) sharedSave.current.discard();
         if (budgetSave.current) budgetSave.current.discard();
+        tasks.discard();
       },
     };
   }
@@ -660,6 +673,7 @@ export const TeamPage = ({
           onClick={() => teamActions.openPublish("team")}
         />
       </div>
+      {tasks.loaded ? <TeamTasksField tasks={tasks} /> : null}
       {teamActions.dialogs}
       {removing ? (
         <ConfirmationModal

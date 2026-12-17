@@ -327,24 +327,13 @@ describe("BotDetail pages (DASH-287)", () => {
     );
   });
 
-  it("When it runs: a lead's team tasks wait for Save", async () => {
+  it("When it runs: a lead's team tasks moved to Dashboard settings › Team (DASH-338)", () => {
     const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
-    const { api } = setup({ initialPage: "runs", bot: lead });
-    const takes = await screen.findByRole("switch", {
-      name: "Takes tasks via MCP",
-    });
-    fireEvent.click(takes);
-    expect(screen.getByTestId("changes")).toHaveTextContent("1");
-    expect(api.setTakesMcpTasks).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.click(screen.getByText("window-save"));
-    });
-    await waitFor(() =>
-      expect(api.setTakesMcpTasks).toHaveBeenCalledWith(7, true),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("changes")).toHaveTextContent("0"),
-    );
+    setup({ initialPage: "runs", bot: lead });
+    expect(
+      screen.queryByRole("switch", { name: "Takes tasks via MCP" }),
+    ).toBeNull();
+    expect(screen.queryByTestId("mcp-task-settings")).toBeNull();
   });
 
   it("Model: the board's Engine on the page; source and limits behind More", () => {

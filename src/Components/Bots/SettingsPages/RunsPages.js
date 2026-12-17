@@ -260,9 +260,6 @@ export const RunsPage = ({ form }) => {
         : null}
       {form.isTeamRole ? null : <ResultsField form={form} />}
       {sendsShown(form) ? <SendsField form={form} /> : null}
-      {form.extras && form.extras.tasks ? (
-        <TeamTasksField tasks={form.extras.tasks} />
-      ) : null}
     </>
   );
 };
@@ -349,8 +346,11 @@ const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
   label: `${h} h`,
 }));
 
-/** A lead's team tasks via MCP (staged: the footer's Save sets them). */
-function TeamTasksField({ tasks }) {
+/**
+ * A team's tasks via MCP (staged: the page footer's Save sets them). On
+ * Dashboard settings › Team (John, 2026-12-17, DASH-338).
+ */
+export function TeamTasksField({ tasks }) {
   const t = useDashTokens();
   const v = tasks.value;
   const row = (key, label, hint) => (

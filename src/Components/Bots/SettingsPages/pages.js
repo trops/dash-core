@@ -78,8 +78,8 @@ const ALL_GROUPS = [
   },
   // No When it runs for any bot (John, 2026-12-17): a bot runs as a
   // workflow step, as a check's verdict, or when you or the lead ask. A
-  // lead keeps it, held for its team's MCP task settings (Takes tasks via
-  // MCP), which have no other place yet (asked, DASH-338).
+  // lead keeps it, held for Results it reports, which have no other place
+  // yet (asked, DASH-338); its team tasks are on Dashboard settings › Team.
   {
     label: "More",
     items: [

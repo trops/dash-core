@@ -377,7 +377,16 @@ export const BotPage = ({
           approvals={c.approvals || EMPTY}
           nameOf={nameOf}
           onApprove={(id, allow) => c.approve(id, { allow })}
-          onOpenTaskSettings={() => setPage("runs")}
+          // Team tasks are on Dashboard settings › Team (John,
+          // 2026-12-17, DASH-338).
+          onOpenTaskSettings={() => {
+            window.dispatchEvent(
+              new CustomEvent("dash:open-page", {
+                detail: { page: "dashboard-settings", tab: "team" },
+              }),
+            );
+            if (onClose) close();
+          }}
           onOpenSettings={onOpenSettings}
           onChangeModel={() => setPage("model")}
         />
