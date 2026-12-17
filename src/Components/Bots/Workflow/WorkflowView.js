@@ -14,14 +14,14 @@ import {
   Toast,
   useDashTokens,
 } from "@trops/dash-react";
-import { BotPageModal } from "../BotPageModal";
+import { BotPageModal, openTeamOf } from "../BotPageModal";
 import { BotChecksModal } from "../BotChecksModal";
 import { useTeamSetup } from "../useTeamSetup";
 import { SetupPanel } from "./SetupPanel";
 import { useDryRun } from "./DryRunModal";
 import { useNewBotStep } from "./NewBotStep";
 import { useSetupCheck } from "./useSetupCheck";
-import { useCheckStep } from "./useCheckStep";
+import { botsApi, useCheckStep } from "./useCheckStep";
 import {
   bannerText,
   checkedOf,
@@ -120,12 +120,6 @@ import {
  * @param {{ running, needYou }} [jobCounts]  the Jobs button's counts
  * @param {number} [jobsRunning]  its jobs being worked on (Stop)
  */
-function botsApi() {
-  return typeof window !== "undefined" && window.mainApi
-    ? window.mainApi.bots
-    : null;
-}
-
 const EMPTY = [];
 
 export const WorkflowView = ({
@@ -555,24 +549,6 @@ export const WorkflowView = ({
             ]
           : [
               {
-                label: "Show on dashboard",
-                icon: "table-cells",
-                onClick: async () => {
-                  const r = await showOnDashboard("results", winBot.id);
-                  if (r)
-                    setNote({
-                      text:
-                        r.error ||
-                        `Added ${winBot.name}'s results to the dashboard.`,
-                    });
-                },
-              },
-              {
-                label: "Publish bot…",
-                icon: "upload",
-                onClick: () => openPublish("bot", winBot.id),
-              },
-              {
                 label: "Remove from team",
                 icon: "circle-minus",
                 onClick: async () => {
@@ -590,6 +566,24 @@ export const WorkflowView = ({
                   setBotWin(null);
                   refresh();
                 },
+              },
+              {
+                label: "Show on dashboard",
+                icon: "table-cells",
+                onClick: async () => {
+                  const r = await showOnDashboard("results", winBot.id);
+                  if (r)
+                    setNote({
+                      text:
+                        r.error ||
+                        `Added ${winBot.name}'s results to the dashboard.`,
+                    });
+                },
+              },
+              {
+                label: "Publish bot…",
+                icon: "upload",
+                onClick: () => openPublish("bot", winBot.id),
               },
             ]),
       ]
@@ -759,8 +753,12 @@ export const WorkflowView = ({
         workspaces={workspaces}
         onOpenSettings={onOpenSettings}
         // Used in › Open: this workflow is behind the window, so closing
-        // it shows it (DASH-313).
-        onOpenInBotsView={() => {}}
+        // it shows it (DASH-313); another team's opens that dashboard's
+        // team (DASH-338).
+        onOpenInBotsView={(ws) => {
+          if (ws && workspace && String(ws.id) !== String(workspace.id))
+            openTeamOf(ws);
+        }}
         pageProps={{
           onChanged: refresh,
           onDirtyChange: onDirtyChange || undefined,

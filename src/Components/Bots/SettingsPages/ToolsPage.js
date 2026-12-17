@@ -240,7 +240,7 @@ function ToolPicker({ s, form }) {
  */
 function toolCount(s, on, form) {
   if (!Array.isArray(s.tools) || !s.tools.length) return null;
-  // A Claude connector not picked says how it stands (connected, sign in).
+  // An LLM connector not picked says how it stands (connected, sign in).
   if (!on) return s.connector ? null : `${s.tools.length} tools`;
   const n = s.tools.filter((tool) => form.isToolOn(s.serverName, tool)).length;
   return `${n} of ${s.tools.length} tools`;
@@ -351,10 +351,7 @@ function Services({ form }) {
           <>
             {bold(s.label)}
             {s.connector ? (
-              <span className={`font-normal ${t.muted}`}>
-                {" "}
-                · Claude connector
-              </span>
+              <span className={`font-normal ${t.muted}`}> · LLM connector</span>
             ) : null}
           </>
         }

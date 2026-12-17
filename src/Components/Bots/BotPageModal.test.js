@@ -174,9 +174,17 @@ test("Open in Bots view closes the modal first", () => {
   expect(onOpenInBotsView).toHaveBeenCalledWith({ id: 7 }, "b1");
 });
 
-test("no Bots view button when the host can't open one", () => {
-  setup();
-  expect(mockPageProps.onOpenInBotsView).toBeNull();
+test("with no host handler, Used in › Open asks the app to open that dashboard's team (DASH-338)", () => {
+  const heard = jest.fn();
+  window.addEventListener("dash:open-bots-view", heard);
+  const { onClose } = setup();
+  mockPageProps.onOpenInBotsView({ id: 7 }, "b1");
+  window.removeEventListener("dash:open-bots-view", heard);
+  expect(onClose).toHaveBeenCalled();
+  expect(heard.mock.calls[0][0].detail).toEqual({
+    workspaceId: 7,
+    botId: null,
+  });
 });
 
 describe("the Dash team (consolidation Phase 4a)", () => {

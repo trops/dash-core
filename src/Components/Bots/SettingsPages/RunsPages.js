@@ -258,11 +258,7 @@ export const RunsPage = ({ form }) => {
             WHILE_PAUSED_OPTIONS,
           )
         : null}
-      {form.isTeamRole ? null : <ResultsField form={form} />}
       {sendsShown(form) ? <SendsField form={form} /> : null}
-      {form.extras && form.extras.tasks ? (
-        <TeamTasksField tasks={form.extras.tasks} />
-      ) : null}
     </>
   );
 };
@@ -349,8 +345,11 @@ const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
   label: `${h} h`,
 }));
 
-/** A lead's team tasks via MCP (staged: the footer's Save sets them). */
-function TeamTasksField({ tasks }) {
+/**
+ * A team's tasks via MCP (staged: the page footer's Save sets them). On
+ * Dashboard settings › Team (John, 2026-12-17, DASH-338).
+ */
+export function TeamTasksField({ tasks }) {
   const t = useDashTokens();
   const v = tasks.value;
   const row = (key, label, hint) => (
@@ -431,7 +430,13 @@ function TeamTasksField({ tasks }) {
   );
 }
 
-/** The lists it reports to its dashboard. */
+/**
+ * Results it reports (John, 2026-12-17, DASH-338: its own page under The
+ * bot, every bot): the lists it reports to its dashboard (`bot.publishes`),
+ * which Wiring and widgets' Shows read.
+ */
+export const ResultsPage = ({ form }) => <ResultsField form={form} />;
+
 const ResultsField = ({ form }) => {
   const t = useDashTokens();
   const {
@@ -448,7 +453,7 @@ const ResultsField = ({ form }) => {
     <>
       <Field
         label="Results it reports"
-        hint="Lists it reports to its dashboard. Widgets can show them (Dashboard settings › Wiring), and other bots can run when one arrives."
+        hint="Lists it reports to its dashboard. Widgets show them (Wiring), and other bots can run when one arrives."
       >
         <Rows
           testId="bot-results"

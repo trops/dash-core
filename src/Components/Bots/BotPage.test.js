@@ -148,37 +148,56 @@ describe("BotPage header", () => {
     setup();
     expect(screen.getByText("Inbox Watch")).toBeInTheDocument();
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-      "Idle · Kitchen Sink",
+      "Kitchen Sink",
     );
+    // The board's title: no "Idle" (DASH-338).
+    expect(screen.getByTestId("bot-page-status")).not.toHaveTextContent("Idle");
     expect(screen.getByText("runs of Inbox Watch")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Conversation" })).toBeNull();
     expect(screen.queryByTestId("chat-stub")).toBeNull();
   });
 
-  it("the board's buttons sit at the right: Run now, Pause, Duplicate; a host's actions and ⋯ before them (DASH-313)", () => {
+  it("the board's ⧉ Duplicate then ⋯ sit at the right; the kept host actions before them; no Run now / Pause (DASH-338)", () => {
     setup({
       actions: <button>Host</button>,
       menuItems: [{ label: "Move up", onClick: () => {} }],
     });
-    const controls = screen.getByTestId("bot-run-controls");
-    expect(
-      within(controls).getByRole("button", { name: "Run now" }),
-    ).toBeInTheDocument();
-    expect(
-      within(controls).getByRole("button", { name: "Pause" }),
-    ).toBeInTheDocument();
+    // No Run now / Stop / Pause in the title (John, 2026-12-16).
+    expect(screen.queryByTestId("bot-run-controls")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
     const more = screen.getByRole("button", { name: "More actions" });
     const host = screen.getByRole("button", { name: "Host" });
     const dup = screen.getByRole("button", { name: "Duplicate" });
     expect(
-      host.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING,
+      host.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      more.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING,
+      dup.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(
-      controls.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+  });
+
+  it("the ⋯ lists the host's items and runs the one picked (DASH-338)", () => {
+    const remove = jest.fn();
+    setup({
+      menuItems: [
+        { label: "Move up", onClick: () => {} },
+        { label: "Remove step", onClick: () => {} },
+        { label: "Remove from team", onClick: remove },
+        { label: "Show on dashboard", onClick: () => {} },
+        { label: "Publish bot…", onClick: () => {} },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getAllByRole("menuitem").map((b) => b.textContent)).toEqual([
+      "Move up",
+      "Remove step",
+      "Remove from team",
+      "Show on dashboard",
+      "Publish bot…",
+    ]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from team" }));
+    expect(remove).toHaveBeenCalled();
   });
 
   it("Duplicate opens Add bot with a copy of it, on its dashboard (DASH-313)", () => {
@@ -196,42 +215,6 @@ describe("BotPage header", () => {
   it('an old "conversation" tab request opens Activity', () => {
     setup({ initialTab: "conversation" });
     expect(current()).toHaveTextContent("Activity");
-  });
-
-  it("Run now on a paused bot is a test run that offers Turn on", async () => {
-    const { botsApi } = setup({}, { paused: new Set(["b1"]) });
-    expect(screen.getByTestId("bot-page-status")).toHaveTextContent("Paused");
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(botsApi.run).toHaveBeenCalledWith("b1");
-    expect(await screen.findByTestId("bot-page-run-status")).toHaveTextContent(
-      "It worked. Inbox Watch is still paused — turn it on?",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", false);
-  });
-
-  it("says why a run didn't happen", async () => {
-    const { botsApi } = setup();
-    botsApi.run.mockResolvedValue({ skipped: true, reason: "over budget" });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(await screen.findByTestId("bot-page-run-status")).toHaveTextContent(
-      "It didn't run: over budget.",
-    );
-  });
-
-  it("Pause tells the host so its list updates", async () => {
-    const onChanged = jest.fn();
-    setup({ onChanged });
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
-  });
-
-  it("Pause, and Stop while running", () => {
-    setup({}, { running: [{ id: "b1" }] });
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", true);
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    expect(mockContacts.stop).toHaveBeenCalledWith("b1");
   });
 
   it("a lead can't be run or paused directly", () => {
@@ -308,7 +291,7 @@ describe("BotPage in a dashboard's Bots view (NAV-016 AC6)", () => {
       },
     );
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-      "Idle · Kitchen Sink · its dashboard has no lead yet · From trops/inbox v1.0.0",
+      "Kitchen Sink · its dashboard has no lead yet · From trops/inbox v1.0.0",
     );
   });
 
@@ -354,7 +337,7 @@ describe("BotPage pages (DASH-287)", () => {
       within(watch)
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Activity", "Spending", "Used in"]);
+    ).toEqual(["Activity", "Spending", "Used in", "Log"]);
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
         .getAllByRole("button")
@@ -365,18 +348,13 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
-    ]);
-    // The kept pages the board has no spot for, under its groups (DASH-313).
-    expect(
-      within(screen.getByRole("group", { name: "More" }))
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual([
-      "Log",
-      "When it runs",
+      "Results it reports",
       "Setup and teardown",
       "Its own settings",
     ]);
+    // No When it runs (DASH-338; John 2026-12-17: for every bot).
+    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
     tab("Activity");
     expect(screen.getByText("runs of Inbox Watch")).toBeInTheDocument();
     tab("Log");
@@ -389,18 +367,18 @@ describe("BotPage pages (DASH-287)", () => {
     // The workflows it's a step in (DASH-313): read-only.
     expect(screen.getByTestId("bot-used-in")).toBeInTheDocument();
     expect(screen.queryByTestId("sends-work-to")).toBeNull();
-    tab("When it runs");
-    expect(current()).toHaveTextContent("When it runs");
     tab("Skills");
     expect(
       screen.getByText("skills settings for Inbox Watch"),
     ).toBeInTheDocument();
     expect(current()).toHaveTextContent("Skills");
-    // Each page has its heading and its what / when boxes.
+    // Each page has its heading and its What this is box; the board
+    // draws no "When you'd change it" (DASH-338).
     expect(screen.getByRole("heading", { name: "Skills" })).toBeInTheDocument();
     expect(screen.getByTestId("bot-page-head")).toHaveTextContent(
       "What this is",
     );
+    expect(screen.queryByText("When you'd change it")).toBeNull();
   });
 
   it("opens on the page asked for: an old tab name, a page, or a focus", () => {
@@ -435,9 +413,8 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["Commands"]);
   });
 
-  it("a lead's menu: When it runs (with its team tasks), no setup steps or own settings", () => {
+  it("a lead's menu: Results it reports, no When it runs, setup steps or own settings (DASH-338)", () => {
     setup({ botId: "lead7" });
-    expect(screen.queryByRole("group", { name: "How it runs" })).toBeNull();
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
         .getAllByRole("button")
@@ -448,17 +425,64 @@ describe("BotPage pages (DASH-287)", () => {
       "Tools and permissions",
       "Commands",
       "Model",
+      "Results it reports",
     ]);
-    expect(
-      within(screen.getByRole("group", { name: "More" }))
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Log", "When it runs"]);
+    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
   });
 
-  it("an old Team tasks or Results request opens When it runs", () => {
+  it("a bot on its team but in no workflow has no When it runs either (John 2026-12-17)", () => {
+    setup(
+      { botId: "off" },
+      {
+        bots: [
+          ...BOTS,
+          // b1 hands on to b5: the line is b1 → b5; b6 is off it.
+          {
+            id: "b5",
+            name: "Next Bot",
+            workspaceId: 7,
+            subscriptions: [
+              { eventType: "bot:local/b1[b1].completed", action: "handOn" },
+            ],
+          },
+          { id: "off", name: "Side Bot", workspaceId: 7 },
+        ],
+      },
+    );
+    expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
+  });
+
+  it("Used in: its team, its place and what the team adds, with Open (DASH-338)", async () => {
+    const { onOpenInBotsView } = setup();
+    window.mainApi.bots.getTeamSettings = jest
+      .fn()
+      .mockResolvedValue({ workflowName: "Fix bugs" });
+    window.mainApi.bots.getTeamValues = jest.fn().mockResolvedValue({
+      declared: [{ name: "workFolder", type: "folder" }],
+      values: { workFolder: "~/Code/dash" },
+    });
+    rerenderPage({ botId: "b2" });
+    rerenderPage({ botId: "b1", initialTab: "used" });
+    tab("Used in");
+    const row = await screen.findByText("Kitchen Sink · step 1 of Fix bugs");
+    expect(row).toBeInTheDocument();
+    expect(screen.getByText("~/Code/dash")).toBeInTheDocument();
+    // One team: no W2 warning, no "On N teams", no saving note.
+    expect(screen.queryByTestId("used-in-shared-folder")).toBeNull();
+    expect(screen.getByTestId("bot-page-status")).not.toHaveTextContent(
+      "teams",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Inbox Watch on Kitchen Sink" }),
+    );
+    expect(onOpenInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
+  });
+
+  it("an old Team tasks request opens Activity (DASH-338)", () => {
     setup({ botId: "lead7", initialTab: "team" });
-    expect(current()).toHaveTextContent("When it runs");
+    expect(current()).toHaveTextContent("Activity");
   });
 
   it("waiting approvals show above every tab", () => {
@@ -597,7 +621,7 @@ describe("BotPage — manage only (the Bots page)", () => {
       screen.getByRole("button", { name: "Open conversation" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-      "Lead · Idle · Kitchen Sink · you talk to it in its conversation",
+      "Lead of Kitchen Sink",
     );
     rerenderPage({ botId: "b2" });
     expect(
@@ -633,56 +657,6 @@ test("a member on a dashboard with no lead says how to give it one", () => {
   expect(
     screen.queryByRole("button", { name: "Open conversation" }),
   ).toBeNull();
-});
-
-describe("BotPage — Run now on a team that isn't set up (DASH-119)", () => {
-  const folder = {
-    id: "b3",
-    name: "Workspace Bot",
-    workspaceId: 7,
-    settings: [{ name: "workFolder", label: "Work folder", required: true }],
-    settingValues: {},
-  };
-
-  it("doesn't run: says why, and Finish setup opens the bot that needs it", () => {
-    const onOpenBot = jest.fn();
-    const { botsApi } = setup({ onOpenBot }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    expect(botsApi.run).not.toHaveBeenCalled();
-    expect(screen.getByTestId("bot-page-run-status")).toHaveTextContent(
-      "This team can't take work yet: Workspace Bot needs “Work folder” filled in.",
-    );
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    expect(onOpenBot).toHaveBeenCalledWith("b3", "settings");
-  });
-
-  it("the bot that needs it: Finish setup opens its own settings", () => {
-    setup({ botId: "b3" }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    expect(
-      screen.getByText("job settings for Workspace Bot"),
-    ).toBeInTheDocument();
-  });
-
-  it("with no host to open it, asks the app to open that bot's Settings", () => {
-    const opened = jest.fn();
-    window.addEventListener("dash:open-bot", opened);
-    setup({}, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    fireEvent.click(screen.getByTestId("bot-page-run-fix"));
-    window.removeEventListener("dash:open-bot", opened);
-    expect(opened.mock.calls[0][0].detail).toEqual({
-      botId: "b3",
-      tab: "settings",
-    });
-  });
-
-  it("a bot on no dashboard, or a set-up team, runs as before", async () => {
-    const { botsApi } = setup({ botId: "b2" }, { bots: [...BOTS, folder] });
-    fireEvent.click(screen.getByRole("button", { name: "Run now" }));
-    await waitFor(() => expect(botsApi.run).toHaveBeenCalledWith("b2"));
-  });
 });
 
 describe("BotPage — a Dash team role (DASH-297: every bot opens this window)", () => {
@@ -734,21 +708,23 @@ describe("BotPage — a Dash team role (DASH-297: every bot opens this window)",
   it("opens a role from the Dash team: on the Dash team, its own pages, no Delete or Run now", async () => {
     await renderRole("dt_p");
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-      "Idle · Dash team · you talk to it through the Dash Lead",
+      "Dash team · you talk to it through the Dash Lead",
     );
     expect(screen.getByText("runs of Planner")).toBeInTheDocument();
     const modal = screen.getByTestId("settings-modal");
     expect(within(modal).queryByText("Delete bot…")).toBeNull();
-    expect(within(modal).queryByText("Used in")).toBeNull();
     expect(within(modal).queryByText("Commands")).toBeNull();
+    // Used in: the Dash team, with Open greyed (no dashboard; DASH-338).
+    tab("Used in");
+    expect(screen.getByText("Dash team · plans")).toBeInTheDocument();
+    expect(screen.getByText("Built into Dash")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open Planner on Dash team" }),
+    ).toBeDisabled();
+    tab("Activity");
     expect(within(modal).getByText("SOUL.md")).toBeInTheDocument();
-    const controls = screen.getByTestId("bot-run-controls");
-    expect(
-      within(controls).queryByRole("button", { name: "Run now" }),
-    ).toBeNull();
-    expect(
-      within(controls).getByRole("button", { name: "Pause" }),
-    ).toBeInTheDocument();
+    // No run controls in the window (John, 2026-12-16).
+    expect(screen.queryByTestId("bot-run-controls")).toBeNull();
     // A working role is talked to through the Dash Lead.
     expect(
       screen.queryByRole("button", { name: "Open conversation" }),

@@ -5,7 +5,7 @@ import { CheckStepPanel } from "./CheckStepPanel";
 import { checkLibraryApi, useCheckLibrary } from "../../Checks/CheckParts";
 import { openCreate } from "../../../utils/openCreate";
 
-const botsApi = () =>
+export const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
 

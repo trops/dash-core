@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { AlertBanner, FontAwesomeIcon, StatusBadge } from "@trops/dash-react";
+import {
+  AlertBanner,
+  Button3,
+  Caption,
+  Card,
+  FontAwesomeIcon,
+  StatusBadge,
+} from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 
 const getMainApi = () =>
@@ -53,6 +60,45 @@ export const BuiltinInstructions = ({ botId = null, kind = "bot" }) => {
     : `What Dash needs this ${
         kind === "lead" ? "lead" : "role"
       } to do. Kept up to date with Dash — you can't edit them.`;
+
+  // A regular bot, as the screen map's Bot Window draws it (DASH-338): a
+  // small "Built-in rules every bot follows" button that opens the rules
+  // in an outline card. Leads and Dash team roles keep the row below.
+  if (regular)
+    return (
+      <div className="flex flex-col gap-2" data-testid="builtin-instructions">
+        {info.notice ? (
+          <AlertBanner
+            variant="info"
+            size="compact"
+            message="Dash's built-in instructions now always come first, so this bot keeps what Dash needs it to do. Your own text is kept below as your instructions; the copy of Dash's text that was in it was taken out."
+            onClose={dismissNotice}
+          />
+        ) : null}
+        <div>
+          <Button3
+            size="sm"
+            title={title}
+            testId="builtin-instructions-toggle"
+            onClick={() => setOpen((v) => !v)}
+          />
+        </div>
+        {open ? (
+          <Card variant="outline" padding="px-4 py-3">
+            <div className="flex flex-col gap-2">
+              <Caption block>
+                Kept up to date by Dash. You can&apos;t edit them.
+              </Caption>
+              <div
+                className={`text-sm whitespace-pre-wrap select-text ${strong}`}
+              >
+                {info.builtin}
+              </div>
+            </div>
+          </Card>
+        ) : null}
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-2">

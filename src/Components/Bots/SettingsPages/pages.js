@@ -7,7 +7,9 @@
 
 // Pages BotPage shows itself, read-only; the rest are the bot form's
 // (BotDetail), saved by the footer. The board's two groups (Watch, The
-// bot), then More: the kept pages it has no spot for (DASH-313).
+// bot; DASH-338's Bot Window story). No When it runs page for any bot
+// (John, 2026-12-17): a bot runs as a workflow step, as a check's verdict,
+// or when you or the lead ask; Results it reports is its own page.
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -23,10 +25,10 @@ const ALL_GROUPS = [
       {
         key: "used",
         label: "Used in",
-        words: "dashboard team workflow",
-        // A Dash team role is on no dashboard: Dash hands it work.
-        when: (c) => !c.isTeamRole,
+        // A Dash team role too: "Dash team", with Open greyed (DASH-338).
+        words: "dashboard team teams workflow folder repos",
       },
+      { key: "log", label: "Log", words: "audit tools calls" },
     ],
   },
   {
@@ -60,19 +62,13 @@ const ALL_GROUPS = [
         label: "Model",
         words: "ai engine style turns steps limits minutes cost program",
       },
-    ],
-  },
-  // Kept pages the board has no spot for (DASH-313): under the board's
-  // two groups, so its pages stay where it draws them.
-  {
-    label: "More",
-    items: [
-      { key: "log", label: "Log", words: "audit tools calls" },
+      // Its own page (John, 2026-12-17, DASH-338): the lists it reports,
+      // which Wiring and widgets read. Not a Dash team role (it reports
+      // nothing to a dashboard).
       {
-        key: "runs",
-        label: "When it runs",
-        words:
-          "schedule events triggers team dashboard paused cron results publishes sends work hands tasks mcp",
+        key: "results",
+        label: "Results it reports",
+        words: "results publishes reports lists outputs wiring widgets",
         when: (c) => !c.isTeamRole,
       },
       {
@@ -134,9 +130,11 @@ export function pageKeys(ctx = {}) {
 
 // The old tab names (hosts, notifications, "Finish setup ›") → pages.
 const TAB_PAGES = {
-  // Pages folded into When it runs (DASH-287 review).
-  results: "runs",
-  team: "runs",
+  // When it runs is gone (DASH-338): its Results have their own page; a
+  // lead's team tasks are on Dashboard settings › Team, so Team opens
+  // Activity.
+  results: "results",
+  team: "activity",
   activity: "activity",
   conversation: "activity",
   log: "log",
@@ -171,68 +169,72 @@ export function tabOfPage(page) {
   return "settings";
 }
 
-/** [title, what this is, when you'd change it] for a page of bot `name`. */
+/**
+ * [title, what this is, when you'd change it] for a page of bot `name`.
+ * "What this is" is the screen map's words (DASH-338's Bot Window board);
+ * the bot window shows only that box, as the board draws it.
+ */
 export function pageText(page, name = "this bot") {
   const n = name || "this bot";
   const T = {
     activity: [
       "Activity",
-      `What ${n} did recently, run by run.`,
+      "What it did recently, run by run.",
       "You want to know why it did something, or skipped it.",
     ],
     log: [
       "Log",
-      `Every tool ${n} called and what you allowed or denied.`,
+      "Everything it ran, in order.",
       "You want to check exactly what it touched.",
     ],
     spend: [
       "Spending",
-      `How much ${n} costs, per run and per day, and an optional cap.`,
+      "What it costs, and an optional cap.",
       "It is costing more than you expect, or you want a monthly limit.",
     ],
     used: [
       "Used in",
-      "The workflows this bot is a step in. Changes to the bot apply in all of them.",
+      "The workflows this bot is a step in.",
       "Before a change, to see what it affects.",
     ],
     soul: [
       "SOUL.md",
-      `Who ${n} is and how it works, in general terms. Repos, tickets and project names come from the dashboard and the task.`,
+      "Who it is and how it works, in general terms.",
       "It keeps doing the wrong kind of thing, or works in a way you don't like.",
     ],
     skills: [
       "Skills",
-      "Packaged know-how it loads only when a task needs it, shared with other bots.",
+      "Know-how it loads only when a task needs it.",
       "You keep repeating the same advice in its SOUL.md.",
     ],
     tools: [
       "Tools and permissions",
-      "Which kinds of services it can use and what it may do with each without asking you.",
+      "What it can use, and what it may do without asking.",
       "It says it can't reach something, asks too often, or should ask before something risky.",
     ],
     cmds: [
       "Commands",
-      "Shell commands it may run without asking you, like npm test or git status.",
+      "Shell commands it may run without asking.",
       "It keeps asking before a safe command, or should never run one.",
     ],
     model: [
       "Model",
-      `Which AI model runs ${n} and how hard it thinks.`,
+      "Which AI model runs it and how hard it thinks.",
       "You want it cheaper and faster, or better on tricky work.",
     ],
-    runs: [
-      "When it runs",
-      `The dashboard ${n} works for, its schedule, the events that start it, what it reports and where its work goes next.`,
-      "It should run at another time or on something else, or hand its work to another bot.",
+    results: [
+      "Results it reports",
+      "Lists it reports to its dashboard. Widgets show them, and Wiring connects them.",
+      "A widget should show something this bot finds.",
     ],
     steps: [
       "Setup and teardown",
-      "Steps that run before and after its work, and always at the end.",
+      "Tool calls run before and after each job.",
       "It needs something ready before it starts, or cleaned up after.",
     ],
     job: [
       "Its own settings",
-      "Values this bot asks for, kept on the bot, like a label or a channel.",
+      "Values only this bot uses.",
       "Its job needs a value it doesn't have yet.",
     ],
   };
