@@ -30,8 +30,11 @@ const optionsOf = (list) =>
  * @param {Map<string, Array<{name, isDefaultForType}>>} providersByType
  * @param {(type, name) => void} onBulk
  * @param {(widgetId, type, name) => void} onPerWidget
+ * @param {string} [initialType]  the type shown first (Settings ›
+ *   Providers' Used by opens a dashboard at its service, DASH-342)
  */
 export function ProvidersPage({
+  initialType = null,
   grouped,
   providersByType,
   onBulk,
@@ -40,7 +43,7 @@ export function ProvidersPage({
   const t = useDashTokens();
   const status = useStatusTokens();
   const types = Array.from(grouped.keys());
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState(initialType);
   const type = types.includes(picked) ? picked : types[0] || null;
 
   if (!type) {

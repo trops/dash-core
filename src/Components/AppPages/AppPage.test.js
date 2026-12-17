@@ -258,20 +258,16 @@ describe("AppPage", () => {
     expect(onOpenWorkspace).toHaveBeenCalledWith({ id: 1 });
   });
 
-  it("Providers: Used by opens dashboards and bots", () => {
-    const onOpenWorkspace = jest.fn();
-    const onOpenBotInBotsView = jest.fn();
+  it("Providers: Used by opens a dashboard's settings (DASH-342)", () => {
+    const onOpenDashboardConfig = jest.fn();
     render(
       <AppPage
         pageKey="providers"
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotInBotsView={onOpenBotInBotsView}
+        onOpenDashboardConfig={onOpenDashboardConfig}
       />,
     );
-    fireEvent.click(screen.getByText("open ws"));
-    expect(onOpenWorkspace).toHaveBeenCalledWith({ id: 1 });
-    fireEvent.click(screen.getByText("bot in bots view"));
-    expect(onOpenBotInBotsView).toHaveBeenCalledWith({ id: 1 }, "b1");
+    fireEvent.click(screen.getByText("dashboard config"));
+    expect(onOpenDashboardConfig).toHaveBeenCalledWith({ id: 1 });
   });
 
   it("renders nothing for an unknown page", () => {

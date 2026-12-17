@@ -2,13 +2,17 @@ import React, { useState, useEffect, useContext, useMemo, useRef } from "react";
 import {
   FontAwesomeIcon,
   Button,
-  Card2,
+  Button3,
+  Caption,
   Icon2,
   InputText,
   FormLabel,
-  Tag,
+  ListRow,
+  SearchInput,
+  SubHeading,
   SubHeading3,
   Stepper,
+  Tag,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import {
@@ -321,7 +325,8 @@ export const McpCatalogDetail = ({
           success: true,
           tools: result.tools || [],
           resources: result.resources || [],
-          message: `Connected! Found ${(result.tools || []).length} tools.`,
+          // The board's words (Settings New Provider, DASH-342).
+          message: `Connected. It has ${(result.tools || []).length} tools.`,
         });
 
         // Pre-select all tools
@@ -360,7 +365,10 @@ export const McpCatalogDetail = ({
         if (result.error) {
           setAuthResult({ success: false, message: result.message });
         } else {
-          setAuthResult({ success: true, message: "Authorized!" });
+          setAuthResult({
+            success: true,
+            message: `Signed in to ${selectedServer.name}.`,
+          });
         }
         setIsAuthorizing(false);
       },
@@ -572,11 +580,8 @@ export const McpCatalogDetail = ({
                 {/* Provider Name */}
                 <div className="flex flex-col gap-2">
                   <FormLabel title="Provider Name" required={true} />
-                  <p className="text-sm opacity-50">
-                    A name to identify this MCP server instance (e.g.,
-                    &quot;Algolia Production&quot;)
-                  </p>
                   <InputText
+                    ariaLabel="Provider Name"
                     value={providerName}
                     onChange={(value) => {
                       setProviderName(value);
@@ -588,7 +593,7 @@ export const McpCatalogDetail = ({
                         });
                       }
                     }}
-                    placeholder="Enter provider name"
+                    placeholder={selectedServer.name}
                   />
                   {formErrors.providerName && (
                     <p className="text-sm text-red-400">
@@ -634,15 +639,20 @@ export const McpCatalogDetail = ({
               >
                 <div className="flex-1 min-h-0 overflow-y-auto pb-4 space-y-5">
                   <div className="flex flex-col items-center justify-center py-8 space-y-4">
-                    <p className="text-sm opacity-60 text-center max-w-md">
-                      This server requires OAuth authorization. Click the button
-                      below to open a browser window and complete the
-                      authentication flow.
-                    </p>
+                    <Caption>
+                      {`Dash opens ${selectedServer.name}'s own sign-in page in your browser. Sign in there, then come back.`}
+                    </Caption>
                     <Button
-                      title={isAuthorizing ? "Authorizing..." : "Authorize"}
+                      title={
+                        authResult?.success
+                          ? "Authorized"
+                          : isAuthorizing
+                            ? "Authorizing…"
+                            : "Authorize"
+                      }
+                      disabled={!!authResult?.success || isAuthorizing}
                       onClick={handleAuthorize}
-                      size="md"
+                      size="sm"
                     />
                   </div>
                   {authResult && (
@@ -697,7 +707,7 @@ export const McpCatalogDetail = ({
               <div className="flex-1 min-h-0 flex flex-col pb-4 space-y-4">
                 <div className="flex items-center gap-3">
                   <Button
-                    title={isTesting ? "Fetching..." : "Fetch Tools"}
+                    title={isTesting ? "Fetching…" : "Fetch Tools"}
                     onClick={handleTestConnection}
                     size="sm"
                   />
@@ -741,10 +751,10 @@ export const McpCatalogDetail = ({
         <div className="flex-shrink-0 flex flex-row items-center px-6 py-4 border-t border-white/10">
           <div className="flex flex-row gap-2">
             {wizardStep === 0 && (
-              <Button title="Cancel" onClick={onCancel} size="sm" />
+              <Button3 title="Cancel" onClick={onCancel} size="sm" />
             )}
             {wizardStep > 0 && (
-              <Button
+              <Button3
                 title="Back"
                 onClick={() => setWizardStep(wizardStep - 1)}
                 size="sm"
@@ -786,85 +796,56 @@ export const McpCatalogDetail = ({
   }
 
   // ── Stage 1: Catalog Browser ──
+  // The board's list (Settings New Provider, DASH-342): ‹ Back, "Add MCP
+  // server", a search, a row per catalog server, then Your own server.
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-2 text-sm opacity-60 hover:opacity-100 transition-opacity"
-          >
-            <FontAwesomeIcon icon="chevron-left" className="h-3 w-3" />
-            Back
-          </button>
-        )}
-        <div className="flex items-center justify-between">
-          <SubHeading3 title="Add MCP Server" padding={false} />
-          <button
-            onClick={onCancel}
-            className="text-gray-400 hover:text-gray-200 transition-colors"
-          >
-            <FontAwesomeIcon icon="times" className="text-lg" />
-          </button>
-        </div>
-        <div className="flex items-center justify-between">
-          <p className="text-sm opacity-50">
-            Browse available MCP servers from the catalog
-          </p>
-          <button
-            onClick={handleSelectCustom}
-            className="text-sm text-blue-400 hover:text-blue-300 underline transition-colors"
-          >
-            or add a custom server
-          </button>
-        </div>
-
-        {/* Search */}
-        <InputText
+      <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
+        {onBack ? (
+          <div>
+            <Button3 title="‹ Back" size="sm" onClick={onBack} />
+          </div>
+        ) : null}
+        <SubHeading as="h2" title="Add MCP server" padding={false} />
+        <SearchInput
+          placeholder="Search servers"
+          ariaLabel="Search servers"
           value={searchQuery}
           onChange={(value) => setSearchQuery(value)}
-          placeholder="Search MCP servers..."
         />
-
-        {/* Server Grid */}
         {isLoadingCatalog ? (
-          <div className="text-center py-12 opacity-50">Loading catalog...</div>
-        ) : filteredCatalog.length > 0 ? (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {filteredCatalog.map((server) => (
-              <Card2
-                key={server.id}
-                hover
-                onClick={() => handleSelectServer(server)}
-                className="text-left"
-              >
-                <div className="flex items-center gap-3 mb-2">
-                  <Icon2 icon={getIconForServer(server)} size="h-5 w-5" />
-                  <span className="font-semibold text-lg">{server.name}</span>
-                  {server._external && (
-                    <span
-                      className="ml-auto text-xs px-2 py-0.5 rounded bg-indigo-900 text-indigo-200"
-                      title="From the curated known-external allow-list (github.com/modelcontextprotocol/servers). Installs the same way as built-in entries."
-                    >
-                      external
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm opacity-70 mb-3">{server.description}</p>
-                <div className="flex flex-wrap gap-1">
-                  {(server.tags || []).map((tag) => (
-                    <Tag key={tag} text={tag} />
-                  ))}
-                </div>
-              </Card2>
-            ))}
-          </div>
+          <Caption>Loading catalog…</Caption>
         ) : (
-          <div className="text-center py-12 opacity-50">
-            {searchQuery
-              ? "No servers match your search"
-              : "No MCP servers available in catalog"}
+          <div role="list" className="flex flex-col">
+            {filteredCatalog.map((server) => (
+              <ListRow
+                key={server.id}
+                testId="mcp-catalog-row"
+                icon={<Icon2 icon={getIconForServer(server)} size="h-4 w-4" />}
+                title={server.name}
+                meta={server.description}
+                onClick={() => handleSelectServer(server)}
+                control={
+                  <FontAwesomeIcon icon="chevron-right" className="h-3 w-3" />
+                }
+              />
+            ))}
+            {!filteredCatalog.length ? (
+              <Caption>
+                {searchQuery
+                  ? "No servers match your search"
+                  : "No MCP servers available in catalog"}
+              </Caption>
+            ) : null}
+            <ListRow
+              testId="mcp-catalog-custom"
+              title="Your own server"
+              meta="A command on this Mac, or a hosted server's address."
+              onClick={handleSelectCustom}
+              control={
+                <FontAwesomeIcon icon="chevron-right" className="h-3 w-3" />
+              }
+            />
           </div>
         )}
       </div>

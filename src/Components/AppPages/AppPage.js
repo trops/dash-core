@@ -87,6 +87,8 @@ export const AppPage = ({
   onOpenWorkspace = null,
   onOpenThemeEditor = null,
   // Dashboards page: open a dashboard's tab in its Bots view / with Config.
+  // Config takes (workspace, { tab, providerType }) — Providers' Used by
+  // opens it at a service (DASH-342).
   onOpenBotsView = null,
   onOpenDashboardConfig = null,
   // Bots page: open a bot in its team's Bots view (workspace, botId).
@@ -196,9 +198,8 @@ export const AppPage = ({
         initialProviderType={link.type || null}
         initialProviderClass={link.providerClass || null}
         workspaces={workspaces}
-        onOpenWorkspace={onOpenWorkspace}
-        onOpenBotInBotsView={onOpenBotInBotsView}
-        onReloadWorkspaces={onReloadWorkspaces}
+        // Used by's Open on a dashboard: its settings at this service.
+        onOpenDashboardConfig={onOpenDashboardConfig}
         {...createProps}
       />
     );

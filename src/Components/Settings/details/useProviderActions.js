@@ -51,7 +51,7 @@ export function useProviderActions({
       (event, result) => {
         if (result.error) return failed(result.message);
         const list = result.tools || [];
-        found(list, `Connected! Found ${list.length} tools.`);
+        found(list, `Connected. ${list.length} tools.`);
         // Only the test was using it — stop it again.
         dashApi.mcpStopServer(
           providerName,
