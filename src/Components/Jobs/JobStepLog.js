@@ -59,6 +59,21 @@ export function stepStartLine(step, why = "", now = Date.now()) {
     .join(" · ");
 }
 
+/**
+ * What a step said, less its first line when there's more (its row shows
+ * that line): "plan ready\n\nThe plan is ready: …" → "The plan is ready: …".
+ */
+export function saidAfterFirstLine(text) {
+  const lines = String(text || "").split("\n");
+  const i = lines.findIndex((l) => l.trim());
+  if (i < 0) return "";
+  const rest = lines
+    .slice(i + 1)
+    .join("\n")
+    .trim();
+  return rest || lines[i].trim();
+}
+
 /** The files a step changed, from its handoff (a list or a line). */
 export function stepFiles(step) {
   const h = step && step.handoff;
@@ -110,6 +125,9 @@ export const JobStepLog = ({
   const { handoff, cut: handoffCut } = parts;
   // A self-test opens no PR: a made-up PR link isn't shown as one.
   const prose = job.test ? withoutPlaceholderPrs(parts.prose) : parts.prose;
+  // Its row already says the first line ("Planner · plan ready"): what it
+  // said is the rest, when there is more.
+  const said = saidAfterFirstLine(prose);
   const card = testCard(handoffCard(handoff, job), job);
   const why = whyText(step.why, job);
   const files = stepFiles(step);
@@ -170,9 +188,9 @@ export const JobStepLog = ({
         ) : null}
       </Part>
 
-      {prose ? (
+      {said ? (
         <Part label={`What ${bot} said`} testId="job-step-said">
-          <StepProse text={prose} />
+          <StepProse text={said} />
         </Part>
       ) : null}
 

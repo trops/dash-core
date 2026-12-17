@@ -440,3 +440,13 @@ test("jobFocusOf: where dash:open-job points", () => {
     stepId: "s2",
   });
 });
+
+test("saidAfterFirstLine: the row has the first line, the log the rest", () => {
+  // eslint-disable-next-line global-require
+  const { saidAfterFirstLine } = require("./JobStepLog");
+  expect(saidAfterFirstLine("plan ready\n\nThe plan is ready.")).toBe(
+    "The plan is ready.",
+  );
+  expect(saidAfterFirstLine("Just one line")).toBe("Just one line");
+  expect(saidAfterFirstLine("")).toBe("");
+});
