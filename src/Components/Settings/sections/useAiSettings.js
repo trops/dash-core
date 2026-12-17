@@ -14,7 +14,7 @@ function botsApi() {
  * it applies to.
  *
  * @returns {{ ai: object|null, models: object[], bots: object[],
- *   leads: object[], team: object[], save: (patch) => Promise,
+ *   allBots: object[], leads: object[], team: object[], save: (patch) => Promise,
  *   saveBot: (definition) => Promise, reload: () => Promise,
  *   modelList: { status, checking, usage, check, seen, move } }}
  */
@@ -24,6 +24,8 @@ export function useAiSettings() {
   });
   const [ai, setAi] = useState(null);
   const [bots, setBots] = useState([]);
+  // Every bot the list gave, leads too (the API key dialog's connector note).
+  const [allBots, setAllBots] = useState([]);
   const [leads, setLeads] = useState([]);
   const [team, setTeam] = useState([]);
 
@@ -45,6 +47,7 @@ export function useAiSettings() {
     ]);
     setAi(settings.aiResolved || null);
     setBots(Array.isArray(list) ? list.filter((x) => x.role !== "lead") : []);
+    setAllBots(Array.isArray(list) ? list : []);
     setLeads(Array.isArray(leadList) ? leadList : []);
     setTeam(Array.isArray(teamList) ? teamList : []);
   }, []);
@@ -78,6 +81,7 @@ export function useAiSettings() {
     ai,
     models,
     bots,
+    allBots,
     leads,
     team,
     save,

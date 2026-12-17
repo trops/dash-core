@@ -217,6 +217,10 @@ describe("budgets on the contacts (US-019)", () => {
     expect(
       budgetLimitText({ limit: { scope: "workspace:1", budget: 20 } }),
     ).toBe("the dashboard's $20.00 monthly budget");
+    // A team's budget is its workflow's (John 2026-12-16).
+    expect(
+      budgetLimitText({ limit: { scope: "workflow:1/main", budget: 20 } }),
+    ).toBe("the workflow's $20.00 monthly budget");
     expect(budgetLimitText({ limit: { scope: "global", budget: 50 } })).toBe(
       "the $50.00 overall monthly budget",
     );

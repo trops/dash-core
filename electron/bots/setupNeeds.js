@@ -40,6 +40,7 @@ const {
   trackerEmpty,
   sourceLabel,
 } = require("../../src/utils/trackerSetting");
+const { deletesOrSends } = require("./riskyTools");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
@@ -79,6 +80,15 @@ const connectTypeOf = (name) =>
       .trim()
       .toLowerCase()
   ] || null;
+// One need per service to connect, however many bots and rows wait on it
+// (the board's "Setup · 4 to fix": connecting it once fixes every one).
+const connectNeed = (name) =>
+  `connect:${
+    connectTypeOf(name) ||
+    String(name || "")
+      .trim()
+      .toLowerCase()
+  }`;
 
 /** A setting's value in a few words, for its ✓ row. */
 function valueText(s, v, home) {
@@ -146,6 +156,15 @@ function setupNeeds({
   trackersOf = () => [],
   sources = null,
 } = {}) {
+  // Does the bot work on the team's repos (pushes, a repo check, or reads
+  // a repo table)?
+  const worksOnRepos = (bot) => {
+    const names = settingNamesUsed(bot);
+    return (Array.isArray(repos) ? repos : []).some(
+      (r) =>
+        pushes(bot) || (repoChecksOf(bot) || []).length || names.has(r.table),
+    );
+  };
   const used = new Set(); // problems an item claimed
   const claim = (p) => {
     if (p) used.add(p);
@@ -200,23 +219,63 @@ function setupNeeds({
       const missing = !!sources && !src;
       const service = src ? serviceOf(src.type) : null;
       const connect = missing ? connectTypeOf(prov) : null;
+      // What the bot does with it, only from what Dash knows (the Setup
+      // board's "· read, move"): a ticket source on it reads and moves
+      // tickets; GitHub reads the team's repos, and pushes when it pushes.
+      const kind = connectTypeOf(src ? src.type : prov);
+      const moves = (trackersOf(bot) || []).some(
+        (t) => t && kind && connectTypeOf(t.source) === kind,
+      );
+      const usedNames = settingNamesUsed(bot);
+      const repoVerbs =
+        kind === "github" &&
+        (Array.isArray(repos) ? repos : []).some(
+          (r) =>
+            pushes(bot) ||
+            (repoChecksOf(bot) || []).length ||
+            usedNames.has(r.table),
+        )
+          ? pushes(bot)
+            ? "read, push"
+            : "read"
+          : null;
+      // Else the provider's tools it may use without asking (its allowed
+      // tools among the provider's): read, and send when one deletes or
+      // sends (riskyTools, the permission gate's own test).
+      const mine = new Set(
+        Array.isArray(bot.allowedTools) ? bot.allowedTools : [],
+      );
+      const toolNames = (
+        src && Array.isArray(src.tools) ? src.tools : []
+      ).filter((t) => mine.has(t));
+      const toolVerbs = toolNames.length
+        ? toolNames.some((t) => deletesOrSends(t))
+          ? "read, send"
+          : "read"
+        : null;
+      const can = moves ? "read, move" : repoVerbs || toolVerbs;
+      const why = moves
+        ? `${name} reads and moves tickets.`
+        : repoVerbs
+          ? `${name} uses it to ${repoVerbs}.`
+          : "";
       items.push({
         key: `provider:${prov}`,
         kind: "provider",
         label: service || prov,
         ok: !p && !missing,
+        // With nothing that says what it does with it, it uses it (John
+        // 2026-12-16: "Not connected. Triage uses it.").
         text: missing
-          ? "Not connected"
+          ? `Not connected. ${why || `${name} uses it.`}`
           : p
             ? `Isn't working${p.detail ? `: ${short(p.detail, 100)}` : ""}`
-            : service
-              ? `Connected as ${prov}`
-              : "Connected",
+            : `${service && prov !== service ? `Connected as ${prov}` : "Connected"}${can ? ` · ${can}` : ""}`,
         provider: prov,
         ...(connect ? { connect } : {}),
         ...(p || missing
           ? {
-              need: `provider:${prov}`,
+              need: missing ? connectNeed(prov) : `provider:${prov}`,
               todo: missing ? `connect ${prov}` : `fix ${prov}`,
             }
           : {}),
@@ -251,7 +310,7 @@ function setupNeeds({
           ? {
               reason: p.reason,
               need: notConnected
-                ? `connect:${t.source}`
+                ? connectNeed(t.source)
                 : `grant:${bot.id}:${t.source}`,
               todo: notConnected
                 ? `connect ${label}`
@@ -318,7 +377,12 @@ function setupNeeds({
         text: gone
           ? `${workFolder.shown} isn't there`
           : p
-            ? emptyText(s, m)
+            ? emptyText(s, m) +
+              // An empty folder: who works in it (the Setup board), and on
+              // the code when it works on the team's repos.
+              (s.type === "folder" && emptyText(s, m) === "Empty"
+                ? `. ${name} works ${worksOnRepos(bot) ? "on the code " : ""}there.`
+                : "")
             : valueText(s, v, home) ||
               (s.type === TRACKER_TYPE && trackerEmpty(v) ? "" : "Filled in"),
         setting: s.name,
@@ -372,7 +436,8 @@ function setupNeeds({
         repo: r.slug,
         ...(bad
           ? {
-              need: `repo:${r.slug}`,
+              // No GitHub at all: the same fix as connecting it.
+              need: noToken && read ? connectNeed("github") : `repo:${r.slug}`,
               todo:
                 noToken && read
                   ? "connect GitHub"

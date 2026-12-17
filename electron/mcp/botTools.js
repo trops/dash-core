@@ -549,7 +549,7 @@ const BOT_TOOLS = [
         usesHandoffs: {
           type: "boolean",
           description:
-            "Turn the standard handoff on or off for the team's bots (DASH-101). On: every bot's answer ends with one json block (the handoff) that Dash checks first (Dash's Handoff check: it parses, status is ok/none/ask/split/failed, item.id is the job's, workspace.dir is inside the bot's folders; a wrong one goes back to the bot with what's wrong). Dash handles status none (the job ends: nothing to do), ask (the job waits for the user's answer, which goes back to the bot), split (the job ends: split into its items) and failed (with a reason: the bot couldn't do its work, so its step fails at once with that reason, no retry). The next bot is told the job's work item, workspace, picks and the handoff's summary and data instead of the raw event.",
+            "Always true: every team uses the standard handoff (DASH-101) and it can't be turned off; false is refused. Every bot's answer ends with one json block (the handoff) that Dash checks first (Dash's Handoff check: it parses, status is ok/none/ask/split/failed, item.id is the job's, workspace.dir is inside the bot's folders; a wrong one goes back to the bot with what's wrong). Dash handles status none (the job ends: nothing to do), ask (the job waits for the user's answer, which goes back to the bot), split (the job ends: split into its items) and failed (with a reason: the bot couldn't do its work, so its step fails at once with that reason, no retry). The next bot is told the job's work item, workspace, picks and the handoff's summary and data instead of the raw event.",
         },
         from: {
           type: "string",
@@ -2475,14 +2475,21 @@ function makeBotToolHandlers({
       if (args.declare !== undefined) change.declare = args.declare;
       if (args.values !== undefined) change.values = args.values;
       if (args.remove !== undefined) change.remove = args.remove;
-      const handoffs =
-        typeof args.usesHandoffs === "boolean" ? args.usesHandoffs : null;
-      if (!Object.keys(change).length && handoffs === null) {
+      if (args.usesHandoffs === false) {
         return json(
           {
             status: "invalid",
             message:
-              "Give declare, values, remove or usesHandoffs: nothing to change.",
+              "The standard handoff is always on: every team's bots pass work in one format.",
+          },
+          true,
+        );
+      }
+      if (!Object.keys(change).length && args.usesHandoffs !== true) {
+        return json(
+          {
+            status: "invalid",
+            message: "Give declare, values or remove: nothing to change.",
           },
           true,
         );
@@ -2510,18 +2517,6 @@ function makeBotToolHandlers({
           usedBy: before.usedBy || {},
         }));
       }
-      if (
-        handoffs !== null &&
-        bots.usesHandoffs &&
-        bots.usesHandoffs(ws.id) !== handoffs
-      ) {
-        lines = [
-          ...lines,
-          handoffs
-            ? "- Turn on the standard handoff: Dash checks each bot's handoff first, handles none / ask / split, and gives the next bot the job's context."
-            : "- Turn off the standard handoff: bots hand on their raw answers again.",
-        ];
-      }
       if (!lines.length) {
         return json({
           status: "unchanged",
@@ -2540,7 +2535,6 @@ function makeBotToolHandlers({
         teamId: String(ws.id),
         teamName: ws.name || "The team",
         change,
-        ...(handoffs !== null ? { usesHandoffs: handoffs } : {}),
         names,
         from: cleanFrom(args.from),
         summary,

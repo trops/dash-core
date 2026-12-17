@@ -61,7 +61,7 @@ export const TeamBudgetDialog = ({ open, workspace, onClose }) => {
         <BudgetField
           label="Limit (USD a month)"
           budget={team ? team.budget : null}
-          onSave={(usd) => setBudget("workspace", id, usd)}
+          onSave={(usd) => setBudget("workflow", id, usd)}
           testId="team-budget-field"
         />
         {bots.length ? (

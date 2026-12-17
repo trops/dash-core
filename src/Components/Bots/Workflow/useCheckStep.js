@@ -63,6 +63,8 @@ export function useCheckStep({
   setRemoved,
   dashboardName = "Dashboard",
   wfName = "Workflow",
+  // The line's + above a new check row: (i) => { kinds, onAdd }.
+  gap = null,
 }) {
   const { checks, reload } = useCheckLibrary();
   const [pending, setPending] = useState(null); // { at, botId, index }
@@ -307,10 +309,14 @@ export function useCheckStep({
      * The new check's row at gap `i` (numbered `n`), before step i, under
      * `gap` (the line's + there, as the board draws it).
      */
-    row: (i, n, gap = null) =>
+    row: (i, n) =>
       pending && pending.at === i ? (
         <>
-          {gap || <Gap plus={false} />}
+          {gap ? (
+            <Gap label={`Add a step before step ${n}`} {...gap(i)} />
+          ) : (
+            <Gap plus={false} />
+          )}
           <StepRow
             step={{
               k: "check",

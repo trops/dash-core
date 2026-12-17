@@ -158,9 +158,10 @@ const { downloadBotPackage } = require("./botRegistryInstall");
 const {
   blankDashboard,
   placeWidget,
-  setWidgetPrefs,
   setItemPrefs,
   addWidgetListener,
+  linkResultsWidget,
+  migrateAllResultsLinks,
 } = require("../utils/placeWidget");
 
 // Built-in bot widgets (TEAM-012): registered by dash-core's renderer.
@@ -1101,6 +1102,7 @@ const botController = {
     this.followDefaultOnce();
 
     this._ready = true;
+    migrateAllResultsLinks(this, (id) => this._store.get(id)); // DASH-332
     // The fresh model list: checked now, daily and on wake (modelList.js).
     if (!this._modelList) {
       this._modelList = startModelList({
@@ -3124,15 +3126,14 @@ const botController = {
    * skipped instead).
    */
   /**
-   * Do this team's bots use the standard handoff (DASH-101)? Off unless
-   * turned on: each bot's answer has its handoff checked (Dash's Handoff
-   * check, first), Dash handles none / ask / split, and the next bot gets
-   * the job's context and the handoff instead of the raw event.
+   * Do this team's bots use the standard handoff (DASH-101)? Always, for a
+   * team (John 2026-12-16: one format, no switch): each bot's answer has
+   * its handoff checked (Dash's Handoff check, first), Dash handles none /
+   * ask / split, and the next bot gets the job's context and the handoff
+   * instead of the raw event. A bot on no team has none.
    */
   usesHandoffs(workspaceId) {
-    if (workspaceId === null || workspaceId === undefined) return false;
-    const t = this._store.getTeamSettings(workspaceId);
-    return !!(t && t.usesHandoffs === true);
+    return workspaceId !== null && workspaceId !== undefined;
   },
 
   /** The check packages here: Dash's, installed ones, the built-in kinds. */
@@ -3489,16 +3490,13 @@ const botController = {
     return { jobId: job.id, botId: first.id, item };
   },
 
+  // The standard handoff is always on (John 2026-12-16): off is refused.
   setUsesHandoffs(workspaceId, on) {
     if (workspaceId === null || workspaceId === undefined) {
       return { error: "Which team?" };
     }
-    if (typeof this._markUntested === "function")
-      this._markUntested(
-        workspaceId,
-        `the standard handoff was turned ${on ? "on" : "off"}`,
-      );
-    return this._store.setTeamSettings(workspaceId, { usesHandoffs: !!on });
+    if (!on) return { error: "The standard handoff is always on." };
+    return this._store.getTeamSettings(workspaceId);
   },
 
   oneJobAtATime(workspaceId) {
@@ -5241,10 +5239,7 @@ const botController = {
     // setting, so it doesn't travel in the layout — 5b).
     for (const r of plan.resultWidgets || []) {
       const bot = created[r.role];
-      const next =
-        ws && bot
-          ? setWidgetPrefs(ws, r.widget, { botId: bot.id }, BOT_WIDGETS.results)
-          : null;
+      const next = ws && bot ? linkResultsWidget(ws, r.widget, bot) : null;
       if (next) {
         ws = next;
         layoutChanged = true;
@@ -5849,11 +5844,13 @@ const botController = {
     const workspace = this._loadWorkspace(workspaceId);
     if (!workspace)
       return { error: "Save the dashboard first, then try again." };
-    const placed = placeWidget(workspace, {
-      component,
-      userPrefs: kind === "results" ? { botId } : {},
-    });
-    const saved = this._saveWorkspace(placed.workspace);
+    const placed = placeWidget(workspace, { component, userPrefs: {} });
+    const bot = kind === "results" ? this._store.get(botId) : null;
+    const saved = this._saveWorkspace(
+      bot
+        ? linkResultsWidget(placed.workspace, placed.widgetId, bot)
+        : placed.workspace,
+    );
     if (saved.error) return saved;
     return {
       added: true,
@@ -5871,12 +5868,7 @@ const botController = {
     }
     const workspace = this._loadWorkspace(workspaceId);
     if (!workspace) return { error: "That dashboard wasn't found." };
-    const next = setWidgetPrefs(
-      workspace,
-      widgetId,
-      { botId },
-      BOT_WIDGETS.results,
-    );
+    const next = linkResultsWidget(workspace, widgetId, bot);
     if (!next) return { error: "That widget isn't on the dashboard." };
     const saved = this._saveWorkspace(next);
     return saved.error ? saved : { bound: true };
@@ -6439,11 +6431,11 @@ const botController = {
       const id = rest.join(":") || null;
       const out = { ...entry, scope }; // monthlyUsd, and period (DASH-324)
       if (scope === "bot") out.botId = id;
-      if (scope === "workspace") {
-        out.workspaceId = id;
+      if (scope === "workspace" || scope === "workflow") {
+        out.workspaceId = id && id.split("/")[0]; // a workflow's is "<id>/main"
         let ws = null;
         try {
-          ws = this._loadWorkspace(id);
+          ws = this._loadWorkspace(out.workspaceId);
         } catch (_e) {
           ws = null;
         }

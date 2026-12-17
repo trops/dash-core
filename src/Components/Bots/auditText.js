@@ -32,6 +32,7 @@ const overMcp = (e) => {
 
 const BUDGET_OWNER = {
   workspace: "its dashboard's",
+  workflow: "its workflow's",
   global: "the overall",
 };
 
@@ -42,7 +43,11 @@ function budgetSet(e) {
   const every = { day: "daily", week: "weekly" }[e.period] || "monthly";
   let whose;
   if (e.scope === "bot") whose = `${possessive(botOf(e))} ${every} limit`;
-  else if (e.scope === "workspace") {
+  else if (e.scope === "workflow") {
+    whose = e.dashboardName
+      ? `the ${e.dashboardName} workflow's ${every} limit`
+      : `a workflow's ${every} limit`;
+  } else if (e.scope === "workspace") {
     whose = e.dashboardName
       ? `the ${e.dashboardName} dashboard's ${every} limit`
       : `a dashboard's ${every} limit`;

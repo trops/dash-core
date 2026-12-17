@@ -71,7 +71,7 @@ describe("setupNeeds through preflight", () => {
     assert.equal(byKey(t, "provider:Jira").ok, true);
     const tr = byKey(t, "tracker:tickets");
     assert.equal(tr.ok, false);
-    assert.equal(tr.need, "connect:jira");
+    assert.equal(tr.need, "connect:atlassian");
     assert.equal(tr.todo, "connect Jira");
     const slack = byKey(t, "setting:slack");
     assert.equal(slack.ok, false);
@@ -112,7 +112,8 @@ describe("setupNeeds through preflight", () => {
     const t = n.bots[0].items;
     assert.ok(t.every((i) => i.ok));
     assert.equal(byKey(t, "setting:slack").text, "U1");
-    assert.equal(byKey(t, "provider:Jira").text, "Connected");
+    // What it does with Jira, from its ticket source (the board's "· read, move").
+    assert.equal(byKey(t, "provider:Jira").text, "Connected · read, move");
   });
 
   it("package commands that are off, and problems no item claims", () => {
@@ -150,6 +151,8 @@ describe("setupNeeds through preflight", () => {
     assert.equal(repo.ok, false);
     assert.equal(repo.connect, "github");
     assert.equal(repo.todo, "connect GitHub");
+    // The same need as connecting GitHub: counted once in Setup · N to fix.
+    assert.equal(repo.need, "connect:github");
   });
 });
 
@@ -166,7 +169,7 @@ it("a provider row names its service and says which provider", () => {
     [
       ["Jira", "Connected as databake"],
       // Not in this Dash at all: not connected.
-      ["odd", "Not connected"],
+      ["odd", "Not connected. Triage uses it."],
     ],
   );
 });
@@ -208,4 +211,80 @@ it("a provider named for a service that isn't in Dash says Connect it", () => {
   assert.equal(it0.ok, false);
   assert.equal(it0.connect, "atlassian");
   assert.equal(it0.todo, "connect Jira");
+});
+
+// What a bot does with a provider comes only from what Dash knows: a ticket
+// source on it (read, move), the team's repos (read, and push when it
+// pushes). Nothing else is said (DASH-337, mark 82).
+it("a provider row says what the bot does with it, from its tickets and repos", () => {
+  const out = setupNeeds({
+    bots: [{ id: "c", name: "Coder", mcpServers: ["gh", "GitHub", "Slack"] }],
+    sources: [{ name: "gh", type: "github" }],
+    repos: [{ slug: "you/app", table: "repo" }],
+    pushes: () => true,
+  });
+  const items = out.bots[0].items.filter((i) => i.kind === "provider");
+  assert.deepEqual(
+    items.map((i) => [i.label, i.text]),
+    [
+      ["GitHub", "Connected as gh · read, push"],
+      ["GitHub", "Not connected. Coder uses it to read, push."],
+      ["Slack", "Not connected. Coder uses it."],
+    ],
+  );
+});
+
+// An empty Work folder says who works there (the Setup board, DASH-337),
+// and "on the code" only for a bot that works on the team's repos.
+it("an empty folder names the bot that works in it", () => {
+  const empty = {
+    declared: team.declared,
+    values: { ...team.values, workRoot: "" },
+  };
+  const out = setupNeeds({
+    bots: [
+      coder,
+      { id: "m", name: "Mail", instructions: "Save to {workRoot}." },
+    ],
+    team: empty,
+    problems: [
+      { kind: "setting", botId: "c", setting: "workRoot", message: "m" },
+      { kind: "setting", botId: "m", setting: "workRoot", message: "m" },
+    ],
+    repos: [{ slug: "you/app", table: "repo" }],
+    pushes: (b) => b.id === "c",
+  });
+  const wf = (id) =>
+    out.bots
+      .find((b) => b.botId === id)
+      .items.find((i) => i.key === "setting:workRoot");
+  assert.equal(wf("c").text, "Empty. Coder works on the code there.");
+  assert.equal(wf("m").text, "Empty. Mail works there.");
+});
+
+// A provider with no ticket source or repos: what its allowed tools do.
+it("a provider row says read from the bot's allowed tools, send when one sends", () => {
+  const out = setupNeeds({
+    bots: [
+      {
+        id: "t",
+        name: "Triage",
+        mcpServers: ["Slack", "Mail"],
+        allowedTools: ["slack_get_channel_history", "send_email", "read_email"],
+      },
+    ],
+    sources: [
+      {
+        name: "Slack",
+        type: "slack",
+        tools: ["slack_get_channel_history", "slack_post_message"],
+      },
+      { name: "Mail", type: "gmail", tools: ["read_email", "send_email"] },
+    ],
+  });
+  const items = out.bots[0].items.filter((i) => i.kind === "provider");
+  assert.deepEqual(
+    items.map((i) => i.text),
+    ["Connected · read", "Connected as Mail · read, send"],
+  );
 });

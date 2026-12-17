@@ -15,13 +15,11 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { loopText } from "./workflowModel";
-import { usesHandoffsOf } from "../TeamJobSettings";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
 
 // How it runs' words (the board, mark 57).
-const HANDOFF_ROW = "Bots pass work in a standard format";
 
 /**
  * The Workflow screen's small parts (DASH-307), composed from dash-react as
@@ -285,7 +283,9 @@ export function ServiceCard({ name, label, children }) {
   return (
     <section
       aria-label={name || label}
-      className="w-full min-w-0 box-border"
+      // The text colour of the board's outline card (DASH-337), not the
+      // panel's: its rows read as the screen's text.
+      className={`w-full min-w-0 box-border ${t.text}`}
       style={{
         border: "1px solid var(--hairline-strong)",
         borderRadius: 10,
@@ -436,11 +436,11 @@ export function stopRows(teamSettings) {
 
 /**
  * How it runs (John's call 1 B; screen map mark 57): the Workflow's right
- * panel with nothing picked — "Bots pass work in a standard format" (the
- * team's standard handoff, saved right away), **Budget…** (the team
+ * panel with nothing picked — **Budget…** (the team
  * budget), then **Stop and ask me before** Starting the work and Merging
  * (from the Team setup sheet, DASH-337; saved right away as team values).
- * Queue jobs (One job at a time) is in What starts a job, not here.
+ * Queue jobs (One job at a time) is in What starts a job, not here. The
+ * standard handoff has no row: it's always on (John 2026-12-16).
  */
 export function HowItRuns({ workspace, teamSettings, onChanged }) {
   const workspaceId = workspace ? workspace.id : null;
@@ -451,18 +451,6 @@ export function HowItRuns({ workspace, teamSettings, onChanged }) {
     typeof window !== "undefined" && window.mainApi
       ? window.mainApi.bots
       : null;
-  const setHandoffs = async (next) => {
-    const b = api();
-    if (!b || !b.setUsesHandoffs || workspaceId == null) return;
-    setError(null);
-    try {
-      const r = await b.setUsesHandoffs(workspaceId, next);
-      if (r && r.error) throw new Error(r.error);
-    } catch (err) {
-      setError((err && err.message) || "Couldn't change it. Try again.");
-    }
-    if (onChanged) onChanged();
-  };
   const flipStop = async (row, on) => {
     const b = api();
     if (!b || !b.setTeamValues || workspaceId == null) return;
@@ -486,14 +474,6 @@ export function HowItRuns({ workspace, teamSettings, onChanged }) {
   return (
     <>
       <DetailHead kicker="The whole workflow" title="How it runs" />
-      <Card variant="outline" padding="px-4 pt-1 pb-2">
-        <TriggerRow
-          first
-          label={HANDOFF_ROW}
-          on={usesHandoffsOf(teamSettings)}
-          onFlip={setHandoffs}
-        />
-      </Card>
       <Field label="Stop and ask me before">
         <Card variant="outline" padding="px-4 pt-1 pb-2">
           {stops.map((r, i) => (

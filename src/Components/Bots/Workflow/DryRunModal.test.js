@@ -54,6 +54,16 @@ const groups = [
         ok: true,
         text: "Jira is connected",
       },
+      // Its ticket source's value: the work-on pick, not a value row.
+      {
+        key: "tracker-value:tickets",
+        kind: "setting",
+        label: "Tracker",
+        ok: true,
+        text: "Jira · DASH",
+        setting: "tickets",
+        type: "tracker",
+      },
       {
         key: "setting:workRoot",
         kind: "setting",
@@ -170,6 +180,8 @@ describe("the Dry run window (DASH-349)", () => {
     expect(
       screen.getByTestId("dry-run-value-triage-workRoot"),
     ).toHaveTextContent("Work folder~/Code");
+    // Its ticket source isn't a value: the work-on pick covers it.
+    expect(screen.queryByTestId("dry-run-value-triage-tickets")).toBeNull();
     // A later step: the handoff, its empty value, its option.
     const second = within(row("coder"));
     expect(second.getByText("Gets Triage's handoff.")).toBeInTheDocument();

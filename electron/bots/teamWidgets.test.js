@@ -366,15 +366,37 @@ describe("Bot results widgets keep their bot (5b)", () => {
     bad.resultWidgets.push({ widget: "9", role: "ghost" });
     assert.equal(validateTeamManifest(bad).valid, false);
   });
-  it("the controller rebinds them with setWidgetPrefs", () => {
+  it("export reads a results widget's showResult listener too (DASH-332)", () => {
+    const wired = {
+      id: 77,
+      layout: [
+        {
+          id: 6,
+          component: "dash.bots.BotResults",
+          userPrefs: {},
+          listeners: {
+            showResult: ["bot:local/greeter[bot_greet].completed"],
+          },
+        },
+      ],
+    };
+    const { manifest } = buildTeamManifest({
+      name: "T",
+      bots: [g],
+      providers: [],
+      dashboardId: 77,
+      workspace: wired,
+    });
+    assert.deepEqual(manifest.resultWidgets, [
+      { widget: "6", role: "greeter" },
+    ]);
+  });
+  it("the controller rebinds them with linkResultsWidget (DASH-332)", () => {
     const ctrl = fs.readFileSync(
       path.join(__dirname, "..", "controller", "botController.js"),
       "utf8",
     );
     assert.match(ctrl, /for \(const r of plan\.resultWidgets \|\| \[\]\)/);
-    assert.match(
-      ctrl,
-      /setWidgetPrefs\(ws, r\.widget, \{ botId: bot\.id \}, BOT_WIDGETS\.results\)/,
-    );
+    assert.match(ctrl, /linkResultsWidget\(ws, r\.widget, bot\)/);
   });
 });

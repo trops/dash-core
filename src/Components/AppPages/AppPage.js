@@ -76,6 +76,10 @@ export const AppPage = ({
   currentWorkspaceId = null,
   // Bots deep link { workspaceId, setup, nonce } (a team's setup, DASH-118).
   botsLink = null,
+  // Settings' menu: a view of the page to open ({ view, nonce }), and what
+  // to tell it when the page moves to another view (DASH-343).
+  viewLink = null,
+  onPageView = null,
   workspaces = [],
   menuItems = [],
   dashApi = null,
@@ -151,6 +155,8 @@ export const AppPage = ({
         workspaces={workspaces}
         dashApi={dashApi}
         teamLink={botsLink}
+        viewLink={viewLink}
+        onViewChange={onPageView}
         onOpenBotInBotsView={onOpenBotInBotsView}
         onOpenAppSettings={onOpenAppSettings}
         // A team's Open dashboard (lead-workspace release 5).

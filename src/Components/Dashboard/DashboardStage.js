@@ -3523,7 +3523,6 @@ const DashboardStageInner = ({
                         }}
                         onOpenSettings={(section) => openAppSettings(section)}
                         onOpenDashboardSettings={openConfig}
-                        // The dashboard brief (DASH-316) is the dashboard's.
                         onSaveBrief={(brief) =>
                           saveRightAway(
                             { ...workspaceSelected, brief: cleanBrief(brief) },
@@ -3876,9 +3875,11 @@ const DashboardStageInner = ({
                 issues: issueCounts.total,
                 jobs: jobCountsNow.running + jobCountsNow.needsYou,
               }}
-              renderPage={(key) => (
+              renderPage={(key, { viewLink, onPageView } = {}) => (
                 <AppPage
                   pageKey={key}
+                  viewLink={viewLink} // Spending / Activity log (DASH-343)
+                  onPageView={onPageView}
                   folderLink={folderLink}
                   providerLink={providerLink}
                   widgetLink={widgetLink}

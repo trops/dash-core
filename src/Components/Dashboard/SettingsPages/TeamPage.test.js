@@ -288,6 +288,27 @@ describe("TeamPage — Bots (55, 56)", () => {
     expect(screen.getByText("Not in the workflow")).toBeInTheDocument();
   });
 
+  // D8c (John 2026-12-16: "Team page, lead's tile"): the lead isn't a
+  // workflow step, so its tile is where it's turned off.
+  it("the lead's tile turns the lead off; other tiles don't have it", async () => {
+    const { api } = setup();
+    await screen.findByText("Inbox Watch");
+    api.setLeadEnabled = jest.fn(async () => ({}));
+    const tile = screen.getByTestId("team-lead-tile");
+    expect(within(tile).getByText("Kitchen Sink Lead")).toBeInTheDocument();
+    expect(
+      within(card("team-bots")).getAllByRole("button", {
+        name: "Turn off lead",
+      }),
+    ).toHaveLength(1);
+    fireEvent.click(
+      within(tile).getByRole("button", { name: "Turn off lead" }),
+    );
+    await waitFor(() =>
+      expect(api.setLeadEnabled).toHaveBeenCalledWith(7, false, "Kitchen Sink"),
+    );
+  });
+
   it("a bot that isn't idle says so, as the Bots page did", async () => {
     setup({ running: [{ id: "b5", name: "Loner" }] });
     expect(
@@ -563,7 +584,7 @@ describe("TeamPage — Budget (54)", () => {
       ok = await saveRef.current.save();
     });
     expect(ok).toBe(true);
-    expect(api.setBudget).toHaveBeenCalledWith("workspace", "7", {
+    expect(api.setBudget).toHaveBeenCalledWith("workflow", "7", {
       amount: 20,
       period: "day",
     });
@@ -581,7 +602,7 @@ describe("TeamPage — Budget (54)", () => {
     await act(async () => {
       await saveRef.current.save();
     });
-    expect(api.setBudget).toHaveBeenCalledWith("workspace", "7", null);
+    expect(api.setBudget).toHaveBeenCalledWith("workflow", "7", null);
   });
 
   it("an amount that isn't money says so and doesn't save", async () => {

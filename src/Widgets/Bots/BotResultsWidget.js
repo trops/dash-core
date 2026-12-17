@@ -30,6 +30,7 @@ import { ApprovalPreview } from "../../Components/Bots/ApprovalPreview";
 import { scheduleLabel } from "../../Components/Create/planChecklist";
 import { shortToolName } from "../../utils/toolNames";
 import { actionState, answerShape } from "./answerShape";
+import { resultsBotOf } from "../../utils/resultsLink";
 
 function api() {
   return typeof window !== "undefined" && window.mainApi
@@ -309,6 +310,10 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
   const strong = `${currentTheme["text-neutral-light"] || ""} dr-role-text`;
   const hairline = `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
   const [linked, setLinked] = useState(botId || null);
+  // Shows, Wiring or another window changed it: follow.
+  useEffect(() => {
+    setLinked(botId || null);
+  }, [botId]);
   const [busy, setBusy] = useState(false);
   const [compact, rootRef] = useNarrow();
   // A long answer starts scrolled to the end, where the result is.
@@ -595,14 +600,22 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
   );
 };
 
-/** The widget: a bot's latest result (TEAM-012). Settings: botId. */
+/**
+ * The widget: a bot's latest result (TEAM-012). Its bot is its showResult
+ * listener (DASH-332, utils/resultsLink.js); a widget saved before has it in
+ * its botId setting until the main process moves it.
+ */
 export const BotResultsWidget = (props) => {
   const team = useTeamBots(props.dashboardId ?? null);
+  const botId = resultsBotOf({
+    listeners: props.listeners,
+    userPrefs: { botId: props.botId },
+  });
   return (
     <Widget {...props} width="w-full" height="h-full">
       <Panel>
         <BotResultsContent
-          botId={props.botId}
+          botId={botId}
           dashboardId={props.dashboardId}
           widgetId={props.id}
           team={team}

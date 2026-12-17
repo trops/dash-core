@@ -2,15 +2,23 @@
  * settingsMenu — Settings' menu (pure; AppSettingsModal draws it).
  */
 // The app's settings, as the approved Library board draws them (DASH-317):
-// three groups — what bots can use, what you build, how Dash behaves — then
+// three groups — Capabilities (was "What bots can use": widgets use
+// providers too, DASH-343), what you build, how Dash behaves — then
 // More, the pages the board has no spot for (kept). The Manage pages
 // (Dashboards, Bots, Providers, Skills, Widgets, Jobs, Issues, Themes) are
 // drawn by DashboardStage (`renderPage`); `openAppSettings` sends the old
 // section keys (folders, …) to their page. `words`: what Search finds it by.
 const page = (key, label, words = "") => ({ key, label, page: true, words });
+// A view of a page (`of`), drawn indented under it.
+const sub = (key, label, of, view, words = "") => ({
+  ...page(key, label, words),
+  of,
+  view,
+  sub: true,
+});
 export const GROUPS = [
   {
-    label: "What bots can use",
+    label: "Capabilities",
     items: [
       page(
         "providers",
@@ -29,7 +37,11 @@ export const GROUPS = [
   {
     label: "What you build",
     items: [
-      page("bots", "Bots & teams", "bots teams leads spending activity log"),
+      page("bots", "Bots & teams", "bots teams leads"),
+      // Bots & teams' Spending and Activity log views, indented under it as
+      // the board draws them (DASH-343). They open that page on its view.
+      sub("bots-spending", "Spending", "bots", "spending", "cost budget money"),
+      sub("bots-activity", "Activity log", "bots", "log", "audit history"),
       page("widgets", "Widgets", "registry install build packages updates"),
       page("themes", "Themes", "colors palette"),
       // The checks library (DASH-350, mark 81): after Themes.
