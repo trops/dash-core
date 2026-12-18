@@ -443,13 +443,16 @@ export const NeedsYouSection = ({
       className="flex flex-col gap-2"
       data-testid="bot-notifications-needs"
     >
-      <div className="flex flex-row items-center gap-2">
-        <span
-          className={`flex-1 text-xs font-semibold uppercase tracking-wider ${statusTokens.warning.icon}`}
-        >
-          {needs.length ? `Needs you · ${needs.length}` : "Needs you"}
-        </span>
-        {dismissable.length ? (
+      {/* The screen map's Inbox (DASH-330) has no heading: the tab says
+          how many. The row shows only with Clear all, for what can be
+          cleared. */}
+      {dismissable.length ? (
+        <div className="flex flex-row items-center gap-2">
+          <span
+            className={`flex-1 text-xs font-semibold uppercase tracking-wider ${statusTokens.warning.icon}`}
+          >
+            {`Needs you · ${needs.length}`}
+          </span>
           <button
             type="button"
             onClick={() => dismiss(dismissable)}
@@ -458,8 +461,8 @@ export const NeedsYouSection = ({
           >
             Clear all
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {undoLine ? (
         <div
           role="status"
