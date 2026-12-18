@@ -30,6 +30,7 @@ const {
   SKIP_PREFIX,
   skipKindOf,
 } = require("./selfTest");
+const { accountsResolver, briefResolver } = require("./botAccounts");
 
 // Chained commands a strict bot may be told to split before its run fails.
 const MAX_CHAINED = 3;
@@ -211,7 +212,9 @@ class BotRunner {
     // Virtual servers whose tools are auto-allowed (e.g. "bot-memory") — the
     // bot's own sandbox, not external actions. Forwarded to the gate ctx.
     this._internalServers = deps.internalServers || [];
-    this._briefFor = deps.briefFor || null; // the dashboard brief (DASH-316)
+    // Its dashboard's brief (DASH-316) and accounts (DASH-335): botAccounts.js.
+    this._briefOf = briefResolver(deps.briefFor);
+    this._withAccounts = accountsResolver(deps.accountsFor);
     this._isPaused = deps.isPaused || (() => false);
     // (botId) → reason string | null: a run that may not start at all (a
     // paused bot, CRE-011 AC3). Optional.
@@ -335,16 +338,6 @@ class BotRunner {
     return withRunTeam(this._store, bot, opts);
   }
 
-  /** Its dashboard's brief for its prompt (DASH-316), or null. */
-  _briefOf(bot) {
-    if (!this._briefFor || !bot || bot.workspaceId == null) return null;
-    try {
-      return this._briefFor(bot.workspaceId) || null;
-    } catch (_e) {
-      return null;
-    }
-  }
-
   async run(botId, opts = {}) {
     const sendEvent = typeof opts.emit === "function" ? opts.emit : () => {};
     // What went wrong along the way (a server that couldn't start, a
@@ -385,8 +378,10 @@ class BotRunner {
     // instructions, folders and checks becomes this team's value. One it
     // uses with no value fails the run, saying which. A bot on several
     // teams (DASH-347) runs as it is on its job's team (opts.workspaceId):
-    // that team's settings, brief, memory and session.
-    const filled = this._withTeamValues(stored, opts);
+    // that team's settings, brief, memory and session — and that team's
+    // accounts (DASH-335, Connections).
+    const teamed = this._withTeamValues(stored, opts);
+    const filled = { ...teamed, bot: this._withAccounts(teamed.bot) };
     const runTeam = teamOfRun(filled.bot);
     // A team's self-test (DASH-109): its outward commands are blocked.
     const bot = opts.selfTest ? withTestBlocks(filled.bot) : filled.bot;

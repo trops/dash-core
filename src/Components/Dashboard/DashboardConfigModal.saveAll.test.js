@@ -1,5 +1,6 @@
 /**
- * One Save carries every kind of change (DASH-289 review): provider choices,
+ * One Save carries every kind of change (DASH-289 review): the dashboard's
+ * account per service (Connections, DASH-335), provider choices,
  * listener changes and widget settings staged on three pages reach the host
  * in one onSaveAll call, and applyDashboardSettings puts all three on the
  * same workspace (each handler starting from the same workspace used to
@@ -10,7 +11,10 @@ import "@testing-library/jest-dom";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 import { applyDashboardSettings } from "../../utils/applyDashboardSettings";
-import { forEachWidget } from "../../utils/providerResolution";
+import {
+  forEachWidget,
+  resolveProviderName,
+} from "../../utils/providerResolution";
 
 jest.mock("../../ComponentManager", () => ({
   ComponentManager: {
@@ -63,7 +67,7 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-it("stages a provider, a listener and a widget setting, saves them in one call, all applied", async () => {
+it("stages an account, a listener and a widget setting, saves them in one call, all applied", async () => {
   window.mainApi = {
     bots: {
       list: jest.fn().mockResolvedValue([]),
@@ -88,8 +92,8 @@ it("stages a provider, a listener and a widget setting, saves them in one call, 
       onSaveAll={onSaveAll}
     />,
   );
-  // Providers
-  fireEvent.change(screen.getByLabelText("Provider for every jira widget"), {
+  // Connections: This dashboard uses
+  fireEvent.change(screen.getByLabelText("Jira account for this dashboard"), {
     target: { value: "Jira Work" },
   });
   // Listeners
@@ -118,7 +122,8 @@ it("stages a provider, a listener and a widget setting, saves them in one call, 
   expect(onSaveAll).toHaveBeenCalledTimes(1);
   expect(onSaveBindings).not.toHaveBeenCalled();
   const changes = onSaveAll.mock.calls[0][0];
-  expect(changes.bindings).toHaveLength(1);
+  expect(changes.accounts).toEqual({ jira: "Jira Work" });
+  expect(changes.bindings).toHaveLength(0);
   expect(changes.listeners.adds).toHaveLength(1);
   expect(changes.prefs).toHaveLength(2);
 
@@ -127,7 +132,18 @@ it("stages a provider, a listener and a widget setting, saves them in one call, 
   forEachWidget(next, (i) => {
     items[i.id] = i;
   });
-  expect(items[1].selectedProviders).toEqual({ jira: "Jira Work" });
+  expect(next.serviceAccounts).toEqual({ jira: "Jira Work" });
+  // The widget has no pick of its own: it resolves to the dashboard's.
+  expect(
+    resolveProviderName({
+      providerType: "jira",
+      layoutItem: items[1],
+      widgetId: "w-1",
+      workspace: next,
+      appProviders: { "Jira Work": { type: "jira" } },
+      providersLoaded: true,
+    }),
+  ).toBe("Jira Work");
   expect(items[2].listeners).toEqual({
     onTicketSelected: ["trops.jira.OpenTickets[1].ticketSelected"],
   });
@@ -135,7 +151,23 @@ it("stages a provider, a listener and a widget setting, saves them in one call, 
   expect(items[2].userPrefs.folder).toBe("/shared");
 });
 
-it("Every widget counts only the rows it really changes", () => {
+it("saves each team bot's own picks on the dashboard, an entry replaced whole (DASH-335)", () => {
+  const before = {
+    ...workspace,
+    botAccounts: { rev: { github: "trops-reviewer" }, keep: { jira: "x" } },
+  };
+  const next = applyDashboardSettings(before, {
+    botAccounts: { rev: {}, coder: { github: "trops-bot", jira: "" } },
+  });
+  expect(next.botAccounts).toEqual({
+    rev: {},
+    coder: { github: "trops-bot" },
+    keep: { jira: "x" },
+  });
+  expect(before.botAccounts.rev).toEqual({ github: "trops-reviewer" });
+});
+
+it("a widget's pick counts only when it differs from its own", () => {
   render(
     <DashboardConfigModal
       isOpen
@@ -154,7 +186,14 @@ it("Every widget counts only the rows it really changes", () => {
       onSaveListeners={() => {}}
     />,
   );
-  fireEvent.change(screen.getByLabelText("Provider for every jira widget"), {
+  // Pull requests already picked Jira Work: picking it again isn't a change.
+  fireEvent.change(screen.getByLabelText("Pull Requests Jira account"), {
+    target: { value: "Jira Work" },
+  });
+  expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+    "No unsaved changes",
+  );
+  fireEvent.change(screen.getByLabelText("Open Tickets Jira account"), {
     target: { value: "Jira Work" },
   });
   expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(

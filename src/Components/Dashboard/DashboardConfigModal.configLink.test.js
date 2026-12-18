@@ -53,7 +53,7 @@ const open = (props = {}) =>
 
 const shown = () =>
   screen
-    .getByLabelText(/^Provider for every .* widget$/)
+    .getByLabelText(/ account for this dashboard$/)
     .getAttribute("aria-label");
 
 afterEach(() => {
@@ -66,14 +66,12 @@ describe("Dashboard settings and configLink (DASH-342)", () => {
     configLink.tab = "providers";
     configLink.providerType = "github";
     open();
-    expect(shown()).toBe("Provider for every github widget");
+    expect(shown()).toBe("GitHub account for this dashboard");
     expect(configLink).toEqual({ tab: null, providerType: null });
   });
 
   it("with no link, opens on its own first page", () => {
     open();
-    expect(
-      screen.queryByLabelText(/^Provider for every .* widget$/),
-    ).toBeNull();
+    expect(screen.queryByLabelText(/ account for this dashboard$/)).toBeNull();
   });
 });

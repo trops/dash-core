@@ -78,6 +78,7 @@ export const useWebSocketProvider = (providerType, options = {}) => {
   // resolution matches useMcpProvider:
   //   1. Widget-level     — layoutItem.selectedProviders[type]
   //   2. Workspace-level  — workspace.selectedProviders[widgetId][type]
+  //   2b. Dashboard       — workspace.serviceAccounts[type] (DASH-335)
   //   3. App default      — provider of matching type flagged
   //                         isDefaultForType in app.providers
   //   4. null             — widget renders MissingProviderPrompt
@@ -96,6 +97,11 @@ export const useWebSocketProvider = (providerType, options = {}) => {
       workspace?.workspaceData?.selectedProviders?.[widgetId]?.[providerType]
     ) {
       return workspace.workspaceData.selectedProviders[widgetId][providerType];
+    }
+    // The dashboard's account for the type (Dashboard settings ›
+    // Connections, "This dashboard uses", DASH-335).
+    if (workspace?.workspaceData?.serviceAccounts?.[providerType]) {
+      return workspace.workspaceData.serviceAccounts[providerType];
     }
     const appProviders = app?.providers;
     if (appProviders && typeof appProviders === "object") {

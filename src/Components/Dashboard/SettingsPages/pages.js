@@ -24,7 +24,8 @@ export const DASHBOARD_PAGES = [
   {
     key: "providers",
     label: "Connections",
-    words: "providers accounts services credentials missing unresolved connect",
+    words:
+      "providers accounts services credentials missing unresolved connect llm connectors",
   },
   {
     key: "listeners",
@@ -96,8 +97,8 @@ export function dashboardPageText(page) {
     ],
     providers: [
       "Connections",
-      "The account or service each widget uses, set for every widget of a kind at once or one widget at a time.",
-      "A widget needs a provider, or should use another account.",
+      "The account this dashboard uses for each service, and the one each widget and bot uses when it picks another.",
+      "A widget or bot needs an account, or should use another one.",
     ],
     listeners: [
       "Wiring",
@@ -152,8 +153,8 @@ export function stagedChangeCount(staged = {}, listeners = {}, prefs = {}) {
 
 /**
  * The staged provider choices that change something: a choice equal to
- * the provider a widget already resolves to is dropped (so "Every widget"
- * only counts and saves the rows it really changes).
+ * the widget's own pick (or, for an older row without one, the provider it
+ * resolves to) is dropped, so only real changes count and save.
  * @param {object} staged  widgetId → { [providerType]: providerName }
  * @param {Array} bindings  getAllProviderBindings() rows, as saved
  */
@@ -165,7 +166,13 @@ export function realProviderChanges(staged = {}, bindings = []) {
         (x) =>
           String(x.widgetId) === String(widgetId) && x.providerType === type,
       );
-      const current = b ? b.resolvedProviderName || "" : null;
+      // Against the widget's own pick (Connections, DASH-335): choosing
+      // "Same as dashboard" clears it.
+      const current = b
+        ? b.ownProviderName !== undefined
+          ? b.ownProviderName || ""
+          : b.resolvedProviderName || ""
+        : null;
       if (current !== null && (name || "") === current) continue;
       out[widgetId] = { ...(out[widgetId] || {}), [type]: name };
     }

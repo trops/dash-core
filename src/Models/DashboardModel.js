@@ -59,6 +59,10 @@ export class DashboardModel {
     this.brief = obj.brief || null;
     this.selectedProviders =
       "selectedProviders" in obj ? obj["selectedProviders"] : {};
+    // The dashboard's account per service (Connections, DASH-335).
+    this.serviceAccounts = obj.serviceAccounts || null;
+    // Its team bots' own picks (Connections, DASH-335).
+    this.botAccounts = obj.botAccounts || null;
 
     // Sidebar support
     this.sidebarEnabled = "sidebarEnabled" in obj ? obj.sidebarEnabled : false;
@@ -196,6 +200,8 @@ export class DashboardModel {
     ws.pages = this.pages;
     ws.activePageId = this.activePageId;
     if (this.brief) ws.brief = this.brief;
+    if (this.serviceAccounts) ws.serviceAccounts = this.serviceAccounts;
+    if (this.botAccounts) ws.botAccounts = this.botAccounts;
     if (this.sidebarEnabled || this.sidebarLayout?.length > 0) {
       ws.sidebarEnabled = this.sidebarEnabled;
       ws.sidebarLayout = this.sidebarLayout;

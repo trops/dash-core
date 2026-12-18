@@ -380,6 +380,79 @@ describe("BotRunner.run — happy path", () => {
     }
   });
 
+  it("runs on its dashboard's account for each service (DASH-335, AC-C6)", async () => {
+    const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
+    const seen = [];
+    const asked = [];
+    const { runner } = makeRunner(engine, {
+      bot: {
+        mcpServers: ["trops"],
+        toolSelections: { trops: ["get_pr"] },
+      },
+      deps: {
+        accountsFor: (ws) => {
+          asked.push(ws);
+          return {
+            serviceAccounts: { github: "trops-bot" },
+            providers: [
+              { name: "trops", type: "github", isDefaultForType: true },
+              { name: "trops-bot", type: "github" },
+            ],
+          };
+        },
+        resolveTools: async (bot) => {
+          seen.push(bot);
+          return { tools: [], resolveServer: () => null };
+        },
+      },
+    });
+    await runner.run("bot_1", { prompt: "go" });
+    assert.deepEqual(asked, ["ws_1"]);
+    // A bot added later, with no pick of its own, uses the dashboard's.
+    assert.deepEqual(seen[0].mcpServers, ["trops-bot"]);
+    assert.deepEqual(seen[0].toolSelections, { "trops-bot": ["get_pr"] });
+  });
+
+  it("keeps a bot's own pick, and runs as named when accounts can't be read", async () => {
+    const providers = [
+      { name: "trops", type: "github" },
+      { name: "trops-reviewer", type: "github" },
+    ];
+    for (const [bot, accountsFor, want] of [
+      [
+        { mcpServers: ["trops"] },
+        () => ({
+          serviceAccounts: { github: "trops" },
+          botAccounts: { bot_1: { github: "trops-reviewer" } },
+          providers,
+        }),
+        ["trops-reviewer"],
+      ],
+      [
+        { mcpServers: ["trops"] },
+        () => {
+          throw new Error("no window");
+        },
+        ["trops"],
+      ],
+    ]) {
+      const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
+      const seen = [];
+      const { runner } = makeRunner(engine, {
+        bot,
+        deps: {
+          accountsFor,
+          resolveTools: async (b) => {
+            seen.push(b);
+            return { tools: [], resolveServer: () => null };
+          },
+        },
+      });
+      await runner.run("bot_1", { prompt: "go" });
+      assert.deepEqual(seen[0].mcpServers, want);
+    }
+  });
+
   it("passes the run prompt, model, and instructions into the engine ctx", async () => {
     const engine = mockEngine([{ type: "done", stopReason: "end_turn" }]);
     const { runner } = makeRunner(engine);

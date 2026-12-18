@@ -7,6 +7,10 @@ import { migrateLayoutItemTypes } from "../utils/migrateLayoutItemTypes";
 import { ComponentManager } from "../ComponentManager";
 import { cleanBrief } from "../utils/dashboardBrief";
 import { cleanWorkflow } from "../utils/dashboardWorkflow";
+import {
+  cleanBotAccounts,
+  cleanServiceAccounts,
+} from "../utils/serviceAccounts";
 
 /**
  * Default layout for a brand-new workspace: a single 1x1 grid container
@@ -64,6 +68,8 @@ export const WorkspaceModel = (workspaceItem) => {
     "menuId",
     "version",
     "selectedProviders",
+    "serviceAccounts",
+    "botAccounts",
     "themeKey",
     "brief",
     "workflow",
@@ -175,6 +181,14 @@ export const WorkspaceModel = (workspaceItem) => {
   workspace.menuId = "menuId" in obj ? obj["menuId"] : 1;
   workspace.selectedProviders =
     "selectedProviders" in obj ? obj["selectedProviders"] : {};
+  // The dashboard's account per service (Connections, DASH-335): kept
+  // only when it has one.
+  const accounts = cleanServiceAccounts(obj.serviceAccounts);
+  if (accounts) workspace.serviceAccounts = accounts;
+  // Each team bot's own picks here (DASH-335; a bot can be on several
+  // teams, DASH-347, so they're the dashboard's).
+  const botAccounts = cleanBotAccounts(obj.botAccounts);
+  if (botAccounts) workspace.botAccounts = botAccounts;
   workspace.themeKey = "themeKey" in obj ? obj["themeKey"] : null;
   // When it was last saved (the main process stamps it): newest-first lists
   // and "updated … ago" read it.
