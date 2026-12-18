@@ -1,62 +1,68 @@
 /**
- * Dashboard settings › Providers: Settings › Providers' Used by opens a
- * dashboard here at its service (DASH-342), so the page can start on a type.
+ * Dashboard settings › Connections (ProvidersPage): Settings › Providers'
+ * Used by opens a dashboard here at its service (DASH-342), so the page can
+ * start on a service (DASH-335 builds the page on `services`).
  */
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import { ProvidersPage } from "./ProvidersPage";
 
-const grouped = new Map([
-  ["slack", [{ widgetId: "w1", providerType: "slack", label: "Inbox" }]],
-  ["github", [{ widgetId: "w2", providerType: "github", label: "PRs" }]],
-]);
-const providersByType = new Map([
-  ["slack", [{ name: "Slack" }]],
-  ["github", [{ name: "trops", isDefaultForType: true }]],
-]);
+const svc = (type, label, account) => ({
+  type,
+  label,
+  providerClass: "mcp",
+  accounts: [{ name: account, isDefaultForType: true }],
+  connectors: [],
+  saved: account,
+  dashboard: account,
+  widgets: [
+    {
+      widgetId: `w-${type}`,
+      providerType: type,
+      label: `${label} widget`,
+      value: "",
+      resolved: account,
+      needs: false,
+    },
+  ],
+  bots: [],
+  missing: false,
+});
+const services = [
+  svc("slack", "Slack", "Slack"),
+  svc("github", "GitHub", "trops"),
+];
 
 const shown = () =>
   screen
-    .getByLabelText(/^Provider for every .* widget$/)
+    .getByLabelText(/ account for this dashboard$/)
     .getAttribute("aria-label");
 
-describe("ProvidersPage — the type it opens on", () => {
-  it("starts on the first type", () => {
-    render(
-      <ProvidersPage
-        grouped={grouped}
-        providersByType={providersByType}
-        onBulk={jest.fn()}
-        onPerWidget={jest.fn()}
-      />,
-    );
-    expect(shown()).toBe("Provider for every slack widget");
+const renderPage = (props = {}) =>
+  render(
+    <ProvidersPage
+      services={services}
+      onAccount={jest.fn()}
+      onPerWidget={jest.fn()}
+      onPerBot={jest.fn()}
+      {...props}
+    />,
+  );
+
+describe("ProvidersPage — the service it opens on", () => {
+  it("starts on the first service", () => {
+    renderPage();
+    expect(shown()).toBe("Slack account for this dashboard");
   });
 
-  it("starts on the type it was opened at", () => {
-    render(
-      <ProvidersPage
-        initialType="github"
-        grouped={grouped}
-        providersByType={providersByType}
-        onBulk={jest.fn()}
-        onPerWidget={jest.fn()}
-      />,
-    );
-    expect(shown()).toBe("Provider for every github widget");
+  it("starts on the service it was opened at", () => {
+    renderPage({ initialType: "github" });
+    expect(shown()).toBe("GitHub account for this dashboard");
   });
 
-  it("a type the dashboard doesn't have falls back to the first", () => {
-    render(
-      <ProvidersPage
-        initialType="jira"
-        grouped={grouped}
-        providersByType={providersByType}
-        onBulk={jest.fn()}
-        onPerWidget={jest.fn()}
-      />,
-    );
-    expect(shown()).toBe("Provider for every slack widget");
+  it("a service the dashboard doesn't have falls back to the first", () => {
+    renderPage({ initialType: "jira" });
+    expect(shown()).toBe("Slack account for this dashboard");
   });
 });

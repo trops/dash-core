@@ -12,10 +12,7 @@ import {
   useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
-import {
-  getAllProviderBindings,
-  groupByProviderType,
-} from "../../utils/providerResolution";
+import { getAllProviderBindings } from "../../utils/providerResolution";
 import {
   getEmitters,
   getReceivers,
@@ -40,6 +37,7 @@ import {
 import { sameWiringEntry } from "./SettingsPages/eventWiring";
 import { ListenersPage } from "./SettingsPages/ListenersPage";
 import { ProvidersPage } from "./SettingsPages/ProvidersPage";
+import { useConnections } from "./SettingsPages/useConnections";
 import { NotificationsPage } from "./SettingsPages/NotificationsPage";
 import {
   GeneralPage,
@@ -78,14 +76,16 @@ const LISTENERS_VIEW = {
  * DashboardConfigModal — Dashboard settings (DASH-289, the Dashboard
  * settings mockup; the screen map's Dashboard settings, DASH-333): a
  * SettingsModal window with a menu of pages — General, Widgets,
- * Connections (key "providers"), Wiring (key "listeners"), Notifications,
- * Permissions, Dependencies, Team — one page at a time, each with its
- * heading, and a footer with its unsaved changes, Discard and Save.
+ * Connections (key "providers"; DASH-335), Wiring (key "listeners"),
+ * Notifications, Permissions, Dependencies, Team — one page at a time,
+ * each with its heading, and a footer with its unsaved changes, Discard
+ * and Save.
  *
  * General, Connections, Wiring and Widgets changes are staged here, so
  * they wait across pages and are saved together in one call,
- * `onSaveAll({ bindings, listeners, prefs, general })`: the host applies
- * them to one workspace in turn
+ * `onSaveAll({ bindings, listeners, prefs, general, accounts,
+ * botAccounts })`: the host
+ * applies them to one workspace in turn
  * (applyDashboardSettings), so no kind overwrites another. Without it,
  * the older per-kind callbacks are called. Save closes the window.
  * Notifications (outside editing) and Permissions write as they change.
@@ -298,6 +298,7 @@ function DashboardSettingsWindow({
           return {
             ...b,
             resolvedProviderName: override || null,
+            ownProviderName: override || null,
             staged: true,
           };
         }
@@ -305,32 +306,12 @@ function DashboardSettingsWindow({
       }),
     [bindings, staged],
   );
-  const grouped = useMemo(
-    () => groupByProviderType(effectiveBindings),
-    [effectiveBindings],
-  );
-  // Provider options per type, from the app's providers.
-  const providersByType = useMemo(() => {
-    const byType = new Map();
-    const push = (name, data) => {
-      if (!data?.type) return;
-      if (!byType.has(data.type)) byType.set(data.type, []);
-      byType.get(data.type).push({
-        name,
-        isDefaultForType: !!data.isDefaultForType,
-      });
-    };
-    if (!appProviders) return byType;
-    if (Array.isArray(appProviders)) {
-      for (const p of appProviders) push(p?.name, p);
-    } else {
-      for (const [name, data] of Object.entries(appProviders)) push(name, data);
-    }
-    return byType;
-  }, [appProviders]);
+  // Connections (DASH-335): each service with the dashboard's account,
+  // its widgets and the team's bots, with what's staged.
+  const conn = useConnections(workspace, effectiveBindings, appProviders);
   const missing = (list) =>
     list.filter((b) => b.required && !b.resolvedProviderName).length;
-  const unresolvedCount = missing(effectiveBindings);
+  const unresolvedCount = conn.widgetsMissing;
   // As saved: "Skip for now" is for a dashboard that opened needing one.
   const savedUnresolved = missing(bindings);
 
@@ -400,9 +381,8 @@ function DashboardSettingsWindow({
     (o) => !stagedListeners.removes.some((r) => sameWiringEntry(r, o)),
   ).length;
 
-  // A staged choice that matches what a widget already uses isn't a
-  // change ("Every widget" stages every row; only the differing ones count
-  // and are saved).
+  // A staged choice that matches a widget's own pick isn't a change; only
+  // the differing ones count and are saved.
   const realStaged = useMemo(
     () => realProviderChanges(staged, bindings),
     [staged, bindings],
@@ -420,6 +400,7 @@ function DashboardSettingsWindow({
     stagedChangeCount(realStaged, stagedListeners, stagedPrefs) +
     triggerChanges(stagedTriggers) +
     Object.keys(realGeneral).length +
+    conn.changeCount +
     teamChanges;
   const dirty = changes > 0;
 
@@ -446,25 +427,6 @@ function DashboardSettingsWindow({
       const wid = next[widgetId] ? { ...next[widgetId] } : {};
       wid[providerType] = providerName || "";
       next[widgetId] = wid;
-      return next;
-    });
-  }
-
-  // "Every widget": every widget of this provider type gets the provider,
-  // whatever it had; a widget's own choice is made after, in its row.
-  function stageBulk(providerType, providerName) {
-    const affected = effectiveBindings.filter(
-      (b) => b.providerType === providerType,
-    );
-    setStaged((prev) => {
-      const next = { ...prev };
-      for (const b of affected) {
-        if (!b.widgetId) continue;
-        next[b.widgetId] = {
-          ...(next[b.widgetId] || {}),
-          [providerType]: providerName || "",
-        };
-      }
       return next;
     });
   }
@@ -506,6 +468,7 @@ function DashboardSettingsWindow({
     setStagedPrefs({});
     setStagedGeneral({});
     setStagedTriggers(NO_TRIGGERS);
+    conn.discard();
     if (teamSave.current) teamSave.current.discard();
   }
 
@@ -544,13 +507,20 @@ function DashboardSettingsWindow({
     const hasListeners =
       stagedListeners.adds.length > 0 || stagedListeners.removes.length > 0;
     const hasGeneral = Object.keys(realGeneral).length > 0;
+    // Connections: the dashboard's accounts and its bots' own picks.
+    const realAccounts = conn.accountsToSave;
+    const botAccounts = conn.botAccountsToSave;
+    const hasAccounts =
+      Object.keys(realAccounts).length > 0 ||
+      Object.keys(botAccounts).length > 0;
     if (typeof onSaveAll === "function") {
       // One call: the host applies every kind to the same workspace.
       if (
         bindingChanges.length ||
         hasListeners ||
         prefChanges.length ||
-        hasGeneral
+        hasGeneral ||
+        hasAccounts
       ) {
         onSaveAll({
           bindings: bindingChanges,
@@ -559,6 +529,7 @@ function DashboardSettingsWindow({
           ...(hasGeneral
             ? { general: { ...realGeneral, pageId: activePageId } }
             : {}),
+          ...(hasAccounts ? { accounts: realAccounts, botAccounts } : {}),
         });
       }
     } else {
@@ -600,7 +571,7 @@ function DashboardSettingsWindow({
   const [title] = dashboardPageText(page);
   const items = dashboardPages("");
   const attention = {
-    providers: unresolvedCount > 0,
+    providers: conn.attention,
     listeners: staleLeft > 0,
     dependencies: dependencies.some((d) => d.packageLabel === "(unknown)"),
   };
@@ -630,10 +601,10 @@ function DashboardSettingsWindow({
     providers: (
       <ProvidersPage
         initialType={linkType}
-        grouped={grouped}
-        providersByType={providersByType}
-        onBulk={stageBulk}
+        services={conn.services}
+        onAccount={conn.stageAccount}
         onPerWidget={stageBinding}
+        onPerBot={conn.stageBotPick}
       />
     ),
     listeners: (

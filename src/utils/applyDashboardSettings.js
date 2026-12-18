@@ -18,7 +18,9 @@ import { applyBulkUserPrefs } from "./applyBulkUserPrefs";
  *           listeners?: { adds?: Array, removes?: Array },
  *           prefs?: Array<{widgetId, key, value}>,
  *           general?: { name?, menuId?, themeKey?, sidebarEnabled?,
- *                       scrollable?, pageId? } }} changes
+ *                       scrollable?, pageId? },
+ *           accounts?: Record<string, string>,
+ *           botAccounts?: Record<string, Record<string, string>> }} changes
  * @returns {object}
  */
 export function applyDashboardSettings(workspace, changes = {}) {
@@ -28,8 +30,31 @@ export function applyDashboardSettings(workspace, changes = {}) {
     listeners = {},
     prefs = [],
     general = null,
+    accounts = {},
+    botAccounts = {},
   } = changes || {};
   let next = workspace;
+  // The dashboard's account per service (Connections' "This dashboard
+  // uses", DASH-335); an empty name clears it.
+  if (accounts && Object.keys(accounts).length > 0) {
+    const merged = { ...(workspace.serviceAccounts || {}) };
+    for (const [type, name] of Object.entries(accounts)) {
+      if (name) merged[type] = name;
+      else delete merged[type];
+    }
+    next = { ...next, serviceAccounts: merged };
+  }
+  // Each team bot's own picks on this dashboard (DASH-335): a bot's entry
+  // is replaced whole; an empty one follows the dashboard for everything.
+  if (botAccounts && Object.keys(botAccounts).length > 0) {
+    const all = { ...(workspace.botAccounts || {}) };
+    for (const [botId, picks] of Object.entries(botAccounts)) {
+      all[botId] = Object.fromEntries(
+        Object.entries(picks || {}).filter(([, name]) => !!name),
+      );
+    }
+    next = { ...next, botAccounts: all };
+  }
   if (Array.isArray(bindings) && bindings.length > 0) {
     next = applyBulkProviderBindings(next, bindings);
   }
@@ -91,9 +116,13 @@ export function noDashboardSettings(changes = {}) {
     listeners = {},
     prefs = [],
     general = null,
+    accounts = {},
+    botAccounts = {},
   } = changes || {};
   return (
     !hasGeneral(general) &&
+    Object.keys(accounts || {}).length === 0 &&
+    Object.keys(botAccounts || {}).length === 0 &&
     bindings.length === 0 &&
     ((listeners && listeners.adds) || []).length === 0 &&
     ((listeners && listeners.removes) || []).length === 0 &&

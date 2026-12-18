@@ -1,8 +1,7 @@
 /**
  * Behaviour pins that used to be source regexes (DASH-289 review):
- * - "Every widget" retargets every widget of the type, including ones that
- *   already had a provider (the old fill-blanks bulk was a no-op when every
- *   row was set);
+ * - Connections' "This dashboard uses" (DASH-335, replacing "Every
+ *   widget") sets one account; a widget that picked another keeps it;
  * - Notifications lists each widget once on a legacy dashboard whose
  *   pages[0].layout is its layout, alphabetised by title.
  */
@@ -38,8 +37,8 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-it("Every widget retargets all rows of the type, even ones already set", () => {
-  const onSaveBindings = jest.fn();
+it("This dashboard uses replaces Every widget: one account, widgets that picked another keep it (34)", () => {
+  const onSaveAll = jest.fn();
   render(
     <DashboardConfigModal
       isOpen
@@ -47,7 +46,7 @@ it("Every widget retargets all rows of the type, even ones already set", () => {
       workspace={{
         id: 1,
         name: "D",
-        layout: [slack(1, "Slack"), slack(2, "Slack")],
+        layout: [slack(1, "Slack"), slack(2, null)],
       }}
       appProviders={{
         Slack: { type: "slack" },
@@ -56,29 +55,30 @@ it("Every widget retargets all rows of the type, even ones already set", () => {
       providersLoaded
       getWidgetRequirements={() => [{ type: "slack", required: true }]}
       getWidgetConfig={() => null}
-      onSaveBindings={onSaveBindings}
+      onSaveBindings={() => {}}
       onSaveListeners={() => {}}
+      onSaveAll={onSaveAll}
     />,
   );
-  fireEvent.change(screen.getByLabelText("Provider for every slack widget"), {
+  expect(screen.queryByLabelText("Provider for every slack widget")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Slack account for this dashboard"), {
     target: { value: "Slack Dash Comms" },
   });
+  const rows = screen.getAllByTestId("provider-row");
+  // The widget that picked Slack keeps it; the other follows the dashboard.
+  expect(within(rows[0]).getByRole("combobox")).toHaveValue("Slack");
+  expect(within(rows[1]).getByRole("combobox")).toHaveValue("");
+  expect(
+    within(rows[1]).getByText("Same as dashboard (Slack Dash Comms)"),
+  ).toBeInTheDocument();
   expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
-    "2 unsaved changes",
+    "1 unsaved change",
   );
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(onSaveBindings.mock.calls[0][0]).toEqual([
-    {
-      widgetId: expect.anything(),
-      providerType: "slack",
-      providerName: "Slack Dash Comms",
-    },
-    {
-      widgetId: expect.anything(),
-      providerType: "slack",
-      providerName: "Slack Dash Comms",
-    },
-  ]);
+  expect(onSaveAll.mock.calls[0][0]).toMatchObject({
+    accounts: { slack: "Slack Dash Comms" },
+    bindings: [],
+  });
 });
 
 it("Notifications: each widget once on a legacy dashboard, by title", async () => {

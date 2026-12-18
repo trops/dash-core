@@ -41,9 +41,10 @@ export function providerExists(appProviders, name, providersLoaded) {
  *
  *   1. widget-level override    (layoutItem.selectedProviders[type])
  *   2. workspace-level binding  (workspace.selectedProviders[id][type])
- *   3. app default              (any provider of matching type flagged
+ *   3. the dashboard's account  (workspace.serviceAccounts[type], DASH-335)
+ *   4. app default              (any provider of matching type flagged
  *                                `isDefaultForType` in appProviders)
- *   4. null                     (truly unresolved)
+ *   5. null                     (truly unresolved)
  *
  * A binding to a provider that has since been deleted is unresolved too
  * (null, not the default): the runtime hooks bind to that name and fail.
@@ -73,7 +74,16 @@ export function resolveProviderName({
       : null;
   }
 
-  // 3. App default — appProviders is either a map keyed by name or an
+  // 3. The dashboard's account for the type (Dashboard settings ›
+  //    Connections, "This dashboard uses", DASH-335).
+  const dashboardLevel = workspace?.serviceAccounts?.[providerType];
+  if (dashboardLevel) {
+    return providerExists(appProviders, dashboardLevel, providersLoaded)
+      ? dashboardLevel
+      : null;
+  }
+
+  // 4. App default — appProviders is either a map keyed by name or an
   //    array. Support both because different callers shape it either way.
   if (appProviders) {
     if (Array.isArray(appProviders)) {
@@ -304,6 +314,12 @@ export function getAllProviderBindings({
         providerClass: req.providerClass || null,
         required: req.required !== false,
         resolvedProviderName: name,
+        // The widget's own pick (layers 1–2), or null when it follows
+        // the dashboard (Connections' "Same as dashboard").
+        ownProviderName:
+          item.selectedProviders?.[req.type] ||
+          (widgetId && workspace.selectedProviders?.[widgetId]?.[req.type]) ||
+          null,
         layoutItem: item,
       });
     }

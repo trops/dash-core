@@ -79,6 +79,12 @@ export const useWidgetProviders = () => {
         ] || null;
     }
 
+    // 2b. The dashboard's account for the type (Connections, DASH-335)
+    if (!providerName) {
+      providerName =
+        workspace?.workspaceData?.serviceAccounts?.[providerType] || null;
+    }
+
     // 3. App-default fallback — only kicks in for widgets with no explicit
     //    per-widget or per-workspace binding. Walking the map is O(N)
     //    in the provider count, which is small (typically <20 even for

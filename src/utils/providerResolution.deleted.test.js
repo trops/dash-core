@@ -125,3 +125,38 @@ describe("getUnresolvedProviders", () => {
     expect(summary.unresolvedProviders).toBe(1);
   });
 });
+
+// Connections (DASH-335): a widget with no pick of its own uses the
+// dashboard's account for the type before the app default.
+describe("the dashboard's account", () => {
+  const providers = {
+    Slack: { type: "slack", isDefaultForType: true },
+    "Slack Work": { type: "slack" },
+  };
+  const workspace = { id: 1, serviceAccounts: { slack: "Slack Work" } };
+  test("comes after the widget's own pick and before the default", () => {
+    const at = (layoutItem) =>
+      resolveProviderName({
+        providerType: "slack",
+        layoutItem,
+        widgetId: "w",
+        workspace,
+        appProviders: providers,
+        providersLoaded: true,
+      });
+    expect(at({})).toBe("Slack Work");
+    expect(at({ selectedProviders: { slack: "Slack" } })).toBe("Slack");
+  });
+  test("a deleted one is unresolved", () => {
+    expect(
+      resolveProviderName({
+        providerType: "slack",
+        layoutItem: {},
+        widgetId: "w",
+        workspace: { serviceAccounts: { slack: "Gone" } },
+        appProviders: providers,
+        providersLoaded: true,
+      }),
+    ).toBe(null);
+  });
+});
