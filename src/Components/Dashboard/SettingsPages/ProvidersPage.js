@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Button2,
   Caption,
   Card,
   Field,
@@ -8,42 +9,51 @@ import {
   SelectInput,
   StatusBadge,
   useDashTokens,
-  useStatusTokens,
 } from "@trops/dash-react";
 import { numberDuplicateLabels } from "../../../utils/numberDuplicateLabels";
-import { emptyProviderOption } from "../../Layout/Builder/Modal/Panel/emptyProviderOption";
-import { SELECT_PAD } from "../../Bots/SettingsPages/parts";
-
-const optionsOf = (list) =>
-  list.map((opt) => ({
-    value: opt.name,
-    label: `${opt.name}${opt.isDefaultForType ? " (default)" : ""}`,
-  }));
+import {
+  accountOptions,
+  botOptions,
+  canPick,
+  sameAsDashboard,
+} from "./connections";
+import { ConnectAccount } from "./ConnectAccount";
 
 /**
- * Dashboard settings › Providers (DASH-289): the provider types on this
- * dashboard on the left (a dot where a widget still needs one), the picked
- * type on the right: one provider for all its widgets, then each widget's
- * own. Changes are staged (onBulk / onPerWidget) and saved by the footer.
+ * Dashboard settings › Connections (DASH-335; screen map marks 33–37; was
+ * Providers, DASH-289). The menu key stays `providers`.
  *
- * @param {Map<string, Array>} grouped  providerType → binding rows
- * @param {Map<string, Array<{name, isDefaultForType}>>} providersByType
- * @param {(type, name) => void} onBulk
+ * Left, **Services**: every service this dashboard's widgets and bots use
+ * (a dot where one needs an account, or a bot won't run), with how many
+ * use it. Right, the picked service: **+ Connect a <service> account** in
+ * its header (opens the service's own setup on the page, ConnectAccount; a
+ * service with no account yet takes the new one as the dashboard's),
+ * **This dashboard uses** (one account for everything here), then each
+ * widget and each of the team's bots with its own pick ("Same as dashboard
+ * (trops)" until it picks another). A bot's picker also lists the LLM
+ * connectors for the service; on an API key they show but can't be picked,
+ * and a bot set to one says Won't run. Changes are staged and saved by the
+ * window's footer.
+ *
+ * @param {Array} services  buildConnections()
+ * @param {(type, name) => void} onAccount  This dashboard uses
  * @param {(widgetId, type, name) => void} onPerWidget
+ * @param {(botId, type, value) => void} onPerBot
  * @param {string} [initialType]  the type shown first (Settings ›
  *   Providers' Used by opens a dashboard at its service, DASH-342)
  */
 export function ProvidersPage({
   initialType = null,
-  grouped,
-  providersByType,
-  onBulk,
+  services = [],
+  onAccount,
   onPerWidget,
+  onPerBot,
 }) {
   const t = useDashTokens();
-  const status = useStatusTokens();
-  const types = Array.from(grouped.keys());
+  const types = services.map((s) => s.type);
   const [picked, setPicked] = useState(initialType);
+  // The service whose + Connect setup is open, if any.
+  const [connecting, setConnecting] = useState(null);
   const type = types.includes(picked) ? picked : types[0] || null;
 
   if (!type) {
@@ -54,14 +64,69 @@ export function ProvidersPage({
     );
   }
 
-  const rows = numberDuplicateLabels(grouped.get(type) || [], "label");
-  const options = providersByType.get(type) || [];
-  const allSame =
-    rows.length > 0 &&
-    rows.every((r) => r.resolvedProviderName === rows[0].resolvedProviderName);
-  const allValue = allSame ? rows[0].resolvedProviderName || "" : "";
-  const defaultName = (options.find((o) => o.isDefaultForType) || {}).name;
-  const row = `rounded-none pl-3.5 pr-3.5 py-0.5 border-b ${t.hairline}`;
+  const svc = services.find((s) => s.type === type);
+  const widgets = numberDuplicateLabels(svc.widgets, "label");
+  // As the board draws them: a service under the one above it, each
+  // widget and bot under a line, the picker 16px in.
+  const serviceRow = `rounded-none border-b ${t.hairline}`;
+  const userRow = `rounded-none border-t ${t.hairline}`;
+
+  // "Required" or "Won't run" beside a row's picker.
+  const badge = (text) => (
+    <StatusBadge dot={false} state="warning">
+      {text}
+    </StatusBadge>
+  );
+
+  const widgetRow = (r) => (
+    <ListRow
+      key={`${r.widgetId}:${r.providerType}`}
+      testId="provider-row"
+      className={userRow}
+      title={r.label || r.component || "widget"}
+      meta="Widget"
+      control={
+        <div className="flex items-center gap-3">
+          {r.needs ? badge("Required") : null}
+          <SelectInput
+            className="w-64"
+            ariaLabel={`${r.label || r.component} ${svc.label} account`}
+            size="sm"
+            singleLine
+            value={r.value}
+            onChange={(v) => onPerWidget(r.widgetId, type, v)}
+            options={[sameAsDashboard(svc), ...accountOptions(svc)]}
+          />
+        </div>
+      }
+    />
+  );
+
+  const botRow = (r) => (
+    <ListRow
+      key={`bot:${r.id}`}
+      testId="provider-bot-row"
+      className={userRow}
+      title={r.name}
+      meta="Bot"
+      control={
+        <div className="flex items-center gap-3">
+          {r.wontRun ? badge("Won't run") : r.needs ? badge("Required") : null}
+          <SelectInput
+            className="w-64"
+            ariaLabel={`${r.name} ${svc.label} account`}
+            size="sm"
+            singleLine
+            value={r.value}
+            onChange={(v) => {
+              if (canPick(svc, r, v)) onPerBot(r.id, type, v);
+            }}
+            options={botOptions(svc, r)}
+          />
+        </div>
+      }
+    />
+  );
 
   return (
     <Card
@@ -74,92 +139,67 @@ export function ProvidersPage({
         <div
           className={`col-span-2 flex flex-col min-w-0 border-r ${t.hairline}`}
         >
-          <PanelHeader title="Provider types" className="py-3" />
-          {types.map((ty) => {
-            const list = grouped.get(ty) || [];
-            const missing = list.filter(
-              (r) => r.required && !r.resolvedProviderName,
-            ).length;
-            return (
-              <ListRow
-                key={ty}
-                testId={`provider-type-${ty}`}
-                className={row}
-                selected={ty === type}
-                onClick={() => setPicked(ty)}
-                title={ty}
-                control={
-                  <div className="flex items-center gap-2.5">
-                    {missing > 0 ? (
-                      <StatusBadge compact state="warning" />
-                    ) : null}
-                    <Caption>{list.length}</Caption>
-                    <Caption aria-hidden="true">›</Caption>
-                  </div>
-                }
-              />
-            );
-          })}
+          <PanelHeader title="Services" />
+          {services.map((s) => (
+            <ListRow
+              key={s.type}
+              testId={`provider-type-${s.type}`}
+              className={serviceRow}
+              selected={s.type === type}
+              onClick={() => {
+                setPicked(s.type);
+                setConnecting(null);
+              }}
+              title={s.label}
+              control={
+                <div className="flex items-center gap-2">
+                  {s.missing ? <StatusBadge compact state="warning" /> : null}
+                  <Caption>{s.widgets.length + s.bots.length}</Caption>
+                  <Caption aria-hidden="true">›</Caption>
+                </div>
+              }
+            />
+          ))}
         </div>
         <div
           className={`col-span-3 sticky top-0 flex flex-col min-w-0 -ml-px border-l ${t.hairline}`}
           data-testid="providers-detail"
         >
-          <PanelHeader title={`${type} provider`} className="py-3" />
-          <div className={`px-3.5 py-3 border-b ${t.hairline}`}>
-            <Field label="Every widget">
+          <PanelHeader
+            title={svc.label}
+            actions={
+              <Button2
+                size="sm"
+                title={`+ Connect a ${svc.label} account`}
+                onClick={() => setConnecting(type)}
+              />
+            }
+          />
+          <div className="p-4 flex flex-col gap-3">
+            <Field label="This dashboard uses">
               <SelectInput
-                ariaLabel={`Provider for every ${type} widget`}
-                padding={SELECT_PAD}
-                value={allValue}
-                onChange={(v) => onBulk(type, v)}
-                options={[
-                  { value: "", label: "Pick one for all" },
-                  ...optionsOf(options),
-                ]}
+                ariaLabel={`${svc.label} account for this dashboard`}
+                placeholder={`No ${svc.label} account yet`}
+                value={svc.dashboard}
+                onChange={(v) => onAccount(type, v)}
+                options={accountOptions(svc)}
               />
             </Field>
-          </div>
-          {rows.map((r) => {
-            const needs = !!r.required && !r.resolvedProviderName;
-            return (
-              <ListRow
-                key={`${r.widgetId}:${r.providerType}`}
-                testId="provider-row"
-                className={row}
-                title={r.label || r.component || "widget"}
-                control={
-                  <div className="flex items-center gap-2.5">
-                    {needs ? (
-                      <span
-                        className={`flex items-center gap-1.5 text-sm ${status.warning.text}`}
-                      >
-                        <StatusBadge compact state="warning" />
-                        Required
-                      </span>
-                    ) : null}
-                    <SelectInput
-                      className="w-64"
-                      ariaLabel={`${r.label || r.component} provider`}
-                      size="sm"
-                      value={r.resolvedProviderName || ""}
-                      onChange={(v) => onPerWidget(r.widgetId, type, v)}
-                      options={[
-                        {
-                          value: "",
-                          label: emptyProviderOption({
-                            defaultName,
-                            required: !!r.required,
-                          }),
-                        },
-                        ...optionsOf(options),
-                      ]}
-                    />
-                  </div>
-                }
+            {connecting === type ? (
+              <ConnectAccount
+                key={type}
+                svc={svc}
+                onCancel={() => setConnecting(null)}
+                onDone={(name) => {
+                  // A service with no account takes it as the dashboard's.
+                  if (!svc.dashboard) onAccount(type, name);
+                  setConnecting(null);
+                }}
               />
-            );
-          })}
+            ) : null}
+          </div>
+          {widgets.map(widgetRow)}
+          {svc.bots.map(botRow)}
         </div>
       </div>
     </Card>

@@ -223,6 +223,19 @@ describe("publishing a dashboard", () => {
     assert.ok(ws.registryRef, "the input isn't changed");
   });
 
+  it("leaves out the dashboard's accounts (Connections, DASH-335)", () => {
+    const ws = {
+      id: 1,
+      layout: [],
+      serviceAccounts: { github: "trops" },
+      botAccounts: { b1: { github: "trops-reviewer" } },
+    };
+    const cleaned = stripPersonalizationFromWorkspace(ws);
+    assert.equal("serviceAccounts" in cleaned, false);
+    assert.equal("botAccounts" in cleaned, false);
+    assert.ok(ws.serviceAccounts, "the input isn't changed");
+  });
+
   it("a bundled theme goes without its registryRef", () => {
     const theme = { name: "Ocean", registryRef: { package: "@trops/ocean" } };
     assert.deepEqual(withoutRegistryRef(theme), { name: "Ocean" });

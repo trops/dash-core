@@ -92,6 +92,16 @@ afterEach(() => {
   delete window.mainApi;
 });
 
+// Services are listed by name (Gmail, then Slack): open Slack first.
+function openSlack() {
+  const row = screen.queryByTestId("provider-type-slack");
+  if (row) fireEvent.click(within(row).getAllByRole("button")[0]);
+}
+function slackPick() {
+  if (!screen.queryByLabelText("SlackWidget Slack account")) openSlack();
+  return screen.getByLabelText("SlackWidget Slack account");
+}
+
 describe("Dashboard settings — window", () => {
   it("is titled with the dashboard and says what still needs a provider", () => {
     renderModal();
@@ -146,7 +156,7 @@ describe("Dashboard settings — footer", () => {
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "No unsaved changes",
     );
-    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
@@ -154,9 +164,7 @@ describe("Dashboard settings — footer", () => {
     );
     fireEvent.click(menuItem("Dependencies"));
     fireEvent.click(menuItem("Connections"));
-    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue(
-      "Slack Work",
-    );
+    expect(slackPick()).toHaveValue("Slack Work");
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "1 unsaved change",
     );
@@ -164,14 +172,14 @@ describe("Dashboard settings — footer", () => {
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "No unsaved changes",
     );
-    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue("");
+    expect(slackPick()).toHaveValue("");
   });
 
   it("Save sends the staged provider choices and closes", () => {
     const onSaveBindings = jest.fn();
     const { setIsOpen } = renderModal({ onSaveBindings });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -187,7 +195,7 @@ describe("Dashboard settings — footer", () => {
 
   it("✕ with nothing unsaved closes; with changes it asks first", () => {
     const { setIsOpen } = renderModal();
-    fireEvent.change(screen.getByLabelText("SlackWidget provider"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -283,11 +291,12 @@ describe("Dashboard settings — Team page (DASH-334)", () => {
   });
 });
 
-describe("Dashboard settings — Providers page", () => {
-  it("lists provider types; a missing required provider says Required", () => {
+describe("Dashboard settings — Connections page", () => {
+  it("lists services; a missing required provider says Required", () => {
     renderModal();
     expect(screen.getByTestId("provider-type-slack")).toBeInTheDocument();
     expect(screen.getByTestId("provider-type-gmail")).toBeInTheDocument();
+    openSlack();
     const row = screen.getByTestId("provider-row");
     expect(within(row).getByText("Required")).toBeInTheDocument();
   });
@@ -295,21 +304,52 @@ describe("Dashboard settings — Providers page", () => {
   it("an optional provider's row has no Required label", () => {
     renderModal();
     fireEvent.click(
-      within(screen.getByTestId("provider-type-gmail")).getByText("gmail"),
+      within(screen.getByTestId("provider-type-gmail")).getByText("Gmail"),
     );
     const row = screen.getByTestId("provider-row");
     expect(within(row).queryByText("Required")).toBeNull();
   });
 
-  it("Every widget sets the provider on each widget of the type", () => {
-    const onSaveBindings = jest.fn();
-    renderModal({ onSaveBindings });
-    fireEvent.change(screen.getByLabelText("Provider for every slack widget"), {
-      target: { value: "Slack Work" },
-    });
-    expect(screen.getByLabelText("SlackWidget provider")).toHaveValue(
-      "Slack Work",
+  it("This dashboard uses sets one account that every widget on Same as dashboard follows (34)", () => {
+    renderModal();
+    openSlack();
+    const row = screen.getByTestId("provider-row");
+    expect(within(row).getByText("Required")).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByLabelText("Slack account for this dashboard"),
+      {
+        target: { value: "Slack Work" },
+      },
     );
+    expect(slackPick()).toHaveValue("");
+    expect(
+      within(screen.getByTestId("provider-row")).getByText(
+        "Same as dashboard (Slack Work)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("provider-row")).queryByText("Required"),
+    ).toBeNull();
+    expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
+      "1 unsaved change",
+    );
+  });
+
+  it("the headers are Services and the service's name (33), with + Connect in it (36)", () => {
+    const seen = [];
+    const on = (e) => seen.push(e.detail);
+    window.addEventListener("dash:open-settings-create-provider", on);
+    renderModal();
+    expect(screen.getByText("Services")).toBeInTheDocument();
+    expect(screen.queryByText("Provider types")).toBeNull();
+    openSlack();
+    fireEvent.click(
+      screen.getByRole("button", { name: "+ Connect a Slack account" }),
+    );
+    window.removeEventListener("dash:open-settings-create-provider", on);
+    // The service's own setup opens here; nothing sends the user away.
+    expect(screen.getByTestId("connect-account")).toBeInTheDocument();
+    expect(seen).toEqual([]);
   });
 });
 

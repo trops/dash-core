@@ -291,6 +291,26 @@ describe("planTeamInstall", () => {
     assert.deepEqual(inboxDef.subscriptions, []);
   });
 
+  it("keeps the services its package needs, an account or not, and exports them again (DASH-335)", () => {
+    // Installed where there's no Gmail account: the need stays on the bot.
+    const plan = planTeamInstall(manifest, {
+      workspaceId: "ws2",
+      providers: providers.filter((p) => p.type !== "gmail"),
+    });
+    const inboxDef = plan.members.find((m) => m.role === "inbox").definition;
+    assert.deepEqual(inboxDef.mcpServers, []);
+    assert.deepEqual(inboxDef.providers, [{ type: "gmail" }]);
+    const again = buildTeamManifest({
+      name: "Again",
+      bots: [{ ...inboxDef, id: "bot_x" }],
+      providers,
+    }).manifest;
+    assert.deepEqual(
+      again.members[0].embedded.providers.map((p) => p.type),
+      ["gmail"],
+    );
+  });
+
   it("a bot with fewer built-in tools keeps them through export and install (DASH-27)", () => {
     const limited = buildTeamManifest({
       name: "Daily Brief",

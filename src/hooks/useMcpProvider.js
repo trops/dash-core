@@ -173,6 +173,7 @@ export const useMcpProvider = (providerType, options = {}) => {
   // highest priority first:
   //   1. Widget-level     — layoutItem.selectedProviders[type]
   //   2. Workspace-level  — workspace.selectedProviders[widgetId][type]
+  //   2b. Dashboard       — workspace.serviceAccounts[type] (DASH-335)
   //   3. App default      — any provider of matching type flagged
   //                         isDefaultForType in app.providers (managed via
   //                         Settings → Providers "Use as default…" toggle)
@@ -196,6 +197,11 @@ export const useMcpProvider = (providerType, options = {}) => {
       workspace?.workspaceData?.selectedProviders?.[widgetId]?.[providerType]
     ) {
       return workspace.workspaceData.selectedProviders[widgetId][providerType];
+    }
+    // The dashboard's account for the type (Dashboard settings ›
+    // Connections, "This dashboard uses", DASH-335).
+    if (workspace?.workspaceData?.serviceAccounts?.[providerType]) {
+      return workspace.workspaceData.serviceAccounts[providerType];
     }
     // App-level default for this provider type. `app.providers` is a
     // map keyed by provider name, so walk its entries.
