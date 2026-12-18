@@ -136,6 +136,10 @@ export function launcherLine(needs) {
 
 /** A lead's initials for its avatar: "Code Factory lead" → "CF". */
 export function initials(name) {
+  // A lead: its first word's letter and L ("Code Factory lead" → "CL",
+  // the screen map's LeadDock and panel head, DASH-330).
+  const lead = String(name || "").match(/^\s*(\p{L}|\p{N}).*\slead\s*$/iu);
+  if (lead) return `${lead[1]}L`.toUpperCase();
   const words = String(name || "")
     .replace(/[^\p{L}\p{N} ]/gu, " ")
     .split(/\s+/)

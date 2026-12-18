@@ -196,7 +196,7 @@ describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
       "title",
       "Code Factory lead",
     );
-    expect(dock()).toHaveTextContent("CF");
+    expect(dock()).toHaveTextContent("CL");
     expect(screen.getByTestId("lead-dock-count")).toHaveTextContent("2");
     openDock();
     expect(rail()).not.toHaveClass("hidden");

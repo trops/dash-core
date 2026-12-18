@@ -28,6 +28,8 @@ import { defaultLeadRequest } from "./plannerRailView";
  *   composer
  * @param {() => void} onExpand  the rail's full view (an output opened
  *   from the chat shows there)
+ * @param {string} [panelLead]  the name in the panel's head (DASH-330):
+ *   the chat doesn't say it again when it's with that lead
  * @param {object} [latest]  each lead's newest chat ({ [leadKey]: id }):
  *   the Lead opens straight into it (DASH-308)
  */
@@ -43,6 +45,7 @@ const PlannerLeadView = ({
   sendRequest = null,
   onExpand,
   latest = null,
+  panelLead = null,
 }) => {
   const [asked, setAsked] = useState(request);
   const [active, setActive] = useState(false);
@@ -84,6 +87,7 @@ const PlannerLeadView = ({
         onExpand={onExpand}
         onClose={onBack}
         sendRequest={sendRequest}
+        panelLead={panelLead}
       />
     </div>
   );

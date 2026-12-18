@@ -412,6 +412,7 @@ export const PlannerRail = ({
                 onBack={back}
                 leadProps={doors}
                 sendRequest={send}
+                panelLead={lead.name}
               />
             ) : null}
           </OpenJobContext.Provider>
