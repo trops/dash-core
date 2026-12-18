@@ -95,6 +95,7 @@ import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
 import { goalCounts, shownGoals } from "../Goals/goalText";
+import { jobButtonCounts as jobCountsOf } from "../Jobs/jobsPanelView";
 import { BotPageModal } from "../Bots/BotPageModal";
 import { NewBotModal } from "../Bots/NewBotModal";
 import { dashboardCopy } from "../../utils/dashboardCopy";
@@ -405,9 +406,6 @@ const DashboardStageInner = ({
     () => needsByDashboard(everyNeed),
     [everyNeed],
   );
-  const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
-  // Jobs being worked on: a plain count on "Jobs" when none needs you.
-  const goalsWorking = goalCount.working + dashboardJobCount.running;
   // The team bar (DASH-290, DASH-329): on every dashboard while viewing it
   // (not while its layout is edited), with its Workflow and Jobs.
   const placement = teamPlacement({
@@ -415,8 +413,9 @@ const DashboardStageInner = ({
     previewMode,
     workspace: workspaceSelected,
   });
-  // The Jobs button's counts (the team bar's and the Workflow's).
-  const jobButtonCounts = { running: goalsWorking, needYou: goalsAttention };
+  // The Jobs button's counts (the team bar's and the Workflow's): its
+  // "needs you" is the lead's Inbox for this dashboard (DASH-330).
+  const jobButtonCounts = jobCountsOf(goalCount, dashboardJobCount, jobNeeds);
   const hasTeamStrip = placement.strip;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it
