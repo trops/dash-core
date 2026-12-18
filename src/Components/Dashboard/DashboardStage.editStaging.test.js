@@ -42,13 +42,14 @@ describe("DashboardStage — edits wait for Save", () => {
     expect(body).toMatch(/setIsDirty\(true\)/);
   });
 
-  test.each([
-    "handleWorkspaceFolderChange",
-    "handleWorkspaceThemeChange",
-    "handleScrollableChange",
-  ])("%s marks the dashboard dirty", (name) => {
-    expect(fnBody(name)).toMatch(/setIsDirty\(true\)/);
-  });
+  // DASH-331: the folder moved to Dashboard settings › General (its own
+  // Save), so the editor has no handleWorkspaceFolderChange.
+  test.each(["handleWorkspaceThemeChange", "handleScrollableChange"])(
+    "%s marks the dashboard dirty",
+    (name) => {
+      expect(fnBody(name)).toMatch(/setIsDirty\(true\)/);
+    },
+  );
 
   test("main-grid edits (handlePageWorkspaceChange) mark the dashboard dirty while editing", () => {
     const m = source.match(

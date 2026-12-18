@@ -147,9 +147,10 @@ describe("phase 1e — Cancel list and keyboard move", () => {
     );
   });
 
+  // DASH-331: the board's dash-react Button2 (a real <button>).
   test("the empty cell's Add widget is a real button", () => {
     expect(grid).toMatch(
-      /<button\s+type="button"[\s\S]{0,900}handleClickAdd\(cellNumber\);[\s\S]{0,400}<\/button>/,
+      /<Button2\s+onClick=\{[\s\S]{0,900}handleClickAdd\(cellNumber\);[\s\S]{0,400}<\/Button2>/,
     );
   });
 });

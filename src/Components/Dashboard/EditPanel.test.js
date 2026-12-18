@@ -36,24 +36,13 @@ const themes = {
 
 function renderPanel(props = {}) {
   const handlers = {
-    onNameChange: jest.fn(),
-    onFolderChange: jest.fn(),
     onThemeChange: jest.fn(),
-    onScrollableChange: jest.fn(),
-    onSidebarChange: jest.fn(),
-    onOpenConfig: jest.fn(),
   };
   render(
     <ThemeContext.Provider value={{ currentTheme: {}, themes: {} }}>
       <EditPanel
         workspace={workspace}
-        menuItems={[
-          { id: 1, name: "Work" },
-          { id: 2, name: "Home" },
-        ]}
         themes={themes}
-        scrollableEnabled={false}
-        sidebarEnabled={true}
         username="trops"
         {...handlers}
         {...props}
@@ -73,33 +62,6 @@ describe("EditPanel (phase 1b)", () => {
     expect(screen.getByTestId("widget-library")).toHaveTextContent(
       "embedded · trops",
     );
-  });
-
-  test("Dashboard tab edits the name and toggles", () => {
-    const h = renderPanel();
-    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
-    fireEvent.change(screen.getByDisplayValue("Inbox triage"), {
-      target: { value: "Inbox" },
-    });
-    expect(h.onNameChange).toHaveBeenCalledWith("Inbox");
-    fireEvent.click(screen.getByText("Scrollable"));
-    expect(h.onScrollableChange).toHaveBeenCalledWith(true);
-    fireEvent.click(screen.getByText("Pinned sidebar"));
-    expect(h.onSidebarChange).toHaveBeenCalledWith(false);
-  });
-
-  test("Dashboard tab opens Dashboard Config, with the unresolved count", () => {
-    const h = renderPanel({ configUnresolvedCount: 2 });
-    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
-    expect(screen.getByText(/2 widgets need a provider/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Open Dashboard settings"));
-    expect(h.onOpenConfig).toHaveBeenCalled();
-  });
-
-  test("Scrollable is hidden when the dashboard has several pages", () => {
-    renderPanel({ onScrollableChange: null });
-    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
-    expect(screen.queryByText("Scrollable")).toBeNull();
   });
 
   test("Theme tab lists themes, marks the current one and picks another", () => {
@@ -246,7 +208,7 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
       "aria-selected",
       "true",
     );
-    fireEvent.click(screen.getByRole("tab", { name: "Dashboard" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Theme" }));
     rerender(panel(other));
     expect(screen.getByRole("tab", { name: "Widget" })).toHaveAttribute(
       "aria-selected",
@@ -341,5 +303,25 @@ describe("the Page picker (move a widget to another page, frame 2)", () => {
     expect(
       screen.getByText(/goes in the first free spot on that page/),
     ).toBeInTheDocument();
+  });
+});
+
+// DASH-331 (the Layout editor board, mark 22): the side panel is Add · Theme
+// on the raised surface with one hairline at its left. No Dashboard tab: its
+// fields are in Dashboard settings › General (DASH-333; approved removal).
+describe("EditPanel — the Layout editor board (DASH-331)", () => {
+  test("tabs: Add and Theme, no Dashboard tab", () => {
+    renderPanel();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Add",
+      "Theme",
+    ]);
+  });
+
+  test("the raised surface with one hairline at its left", () => {
+    renderPanel();
+    const panel = screen.getByRole("complementary", { name: "Edit dashboard" });
+    expect(panel.style.background).toBe("var(--raised)");
+    expect(panel.className).toMatch(/border-l/);
   });
 });

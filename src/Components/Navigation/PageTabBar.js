@@ -1,7 +1,12 @@
 import React, { useState, useRef, useContext } from "react";
 import { createPortal } from "react-dom";
 import { useDrop } from "react-dnd";
-import { ThemeContext, FontAwesomeIcon, Toggle } from "@trops/dash-react";
+import {
+  Button3,
+  ThemeContext,
+  FontAwesomeIcon,
+  Toggle,
+} from "@trops/dash-react";
 import { GRID_CELL_WIDGET_TYPE } from "../../utils/dragTypes";
 
 /**
@@ -159,11 +164,20 @@ export const PageTabBar = ({
     setDragOverId(null);
   };
 
+  // The layout editor with one page (DASH-331, marks 19 and 21): just Add
+  // page, on its own row above the grid — no tab strip and no divider (the
+  // editor has one divider, by the side panel).
+  const lonePageEditing = editMode && pages.length <= 1;
+
   return (
     <div
-      className={`dr-tabs flex flex-row items-center shrink-0 overflow-x-auto gap-1 px-2 py-1.5 border-b ${
-        currentTheme["border-neutral-dark"] || "border-neutral-800"
-      } ${currentTheme["bg-none"] || "bg-transparent"} scrollbar-none`}
+      className={
+        lonePageEditing
+          ? "flex flex-row items-center shrink-0 gap-2 px-7 pb-2"
+          : `dr-tabs flex flex-row items-center shrink-0 overflow-x-auto gap-1 px-2 py-1.5 border-b ${
+              currentTheme["border-neutral-dark"] || "border-neutral-800"
+            } ${currentTheme["bg-none"] || "bg-transparent"} scrollbar-none`
+      }
     >
       {/* Only show page tabs when there are 2+ pages.
           With a lone page, the tab is hidden but the page still
@@ -255,15 +269,14 @@ export const PageTabBar = ({
           );
         })}
 
+      {/* The board's quiet "+ Add page" (DASH-331). */}
       {editMode && onAddPage && (
-        <button
-          type="button"
-          onClick={onAddPage}
-          className={`dr-tab flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md transition-colors ${currentTheme["text-neutral-medium"] || ""} ${currentTheme["hover-bg-neutral-very-dark"] || ""}`}
-        >
-          <FontAwesomeIcon icon="plus" className="h-3 w-3" />
-          <span>Add page</span>
-        </button>
+        <Button3 size="sm" onClick={onAddPage}>
+          <span className="inline-flex items-center gap-1.5">
+            <FontAwesomeIcon icon="plus" className="h-3 w-3" />
+            Add page
+          </span>
+        </Button3>
       )}
 
       {/* Scrollable toggle only appears here in multi-page mode.

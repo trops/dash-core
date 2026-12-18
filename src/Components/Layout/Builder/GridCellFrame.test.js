@@ -137,11 +137,10 @@ describe("GridCellFrame — bare when viewing, a card when editing (DASH-290)", 
   test("editing is one card with 12px corners", () => {
     const { container } = render(frame(true, { label: "A" }));
     expect(container.firstChild.className).toMatch(/rounded-xl/);
-    // The EditMode board's card (DASH-319): solid, a dashed accent edge.
-    // Not dr-card, whose !important solid hairline would hide the dash.
-    expect(container.firstChild.className).not.toMatch(/dr-card/);
-    expect(container.firstChild.style.borderStyle).toBe("dashed");
-    expect(container.firstChild.style.background).toBe("var(--solid)");
+    // The Layout editor board's card (DASH-331): a WidgetChrome card
+    // (dr-card: the raised surface and a solid hairline), not a dashed edge.
+    expect(container.firstChild.className).toMatch(/dr-card/);
+    expect(container.firstChild.style.borderStyle).toBe("");
   });
 
   test("what's drawn in the widget's place is framed only while editing", () => {

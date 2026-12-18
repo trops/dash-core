@@ -38,6 +38,12 @@ const FILTER_SOURCE = fs.readFileSync(
   path.join(__dirname, "widgetFilters.js"),
   "utf8",
 );
+// Its rows, groups and filter selects live in WidgetLibraryParts.js
+// (DASH-331): the row's providers iteration is checked there.
+const PARTS_SOURCE = fs.readFileSync(
+  path.join(__dirname, "WidgetLibraryParts.js"),
+  "utf8",
+);
 
 // widgetTitle is pure; stub the module's heavier imports so it loads.
 jest.mock("react-dnd", () => ({ useDrag: () => [{}, null] }), {
@@ -132,7 +138,7 @@ describe("WidgetSidebar — drafts stay out of the list", () => {
 
 describe("WidgetSidebar — provider iteration safety", () => {
   test("imports getUserConfigurableProviders", () => {
-    expect(SOURCE).toMatch(
+    expect(PARTS_SOURCE).toMatch(
       /import\s*\{\s*getUserConfigurableProviders\s*\}\s*from\s*["'][^"']*providerUtils["']/,
     );
   });
@@ -147,7 +153,8 @@ describe("WidgetSidebar — provider iteration safety", () => {
     // The negative cases are also matched and asserted to be zero.
     const directIter =
       /(?:widget\??\.providers|\(\s*widget\??\.providers\s*\|\|\s*\[\]\s*\))\s*\.\s*(?:forEach|map|some|filter|reduce)\s*\(/g;
-    const matches = (SOURCE + FILTER_SOURCE).match(directIter) || [];
+    const matches =
+      (SOURCE + FILTER_SOURCE + PARTS_SOURCE).match(directIter) || [];
     expect(matches).toEqual([]);
   });
 
@@ -160,19 +167,31 @@ describe("WidgetSidebar — provider iteration safety", () => {
     // the shared widgetFilters.js, DASH-345).
     const helperIter =
       /getUserConfigurableProviders\s*\(\s*widget\??\.providers\s*\)/g;
-    const matches = (SOURCE + FILTER_SOURCE).match(helperIter) || [];
+    const matches =
+      (SOURCE + FILTER_SOURCE + PARTS_SOURCE).match(helperIter) || [];
     expect(matches.length).toBeGreaterThanOrEqual(3);
   });
 });
 
 // QA 2026-10-24: each Add list row repeated the widget's internal id.
+// DASH-331: the row is the board's ListRow; its second line is the package,
+// then what the old badges said (providers, events and handlers).
 describe("WidgetSidebar — a row's second line", () => {
+  const { widgetRowMeta } = require("./WidgetSidebar");
+
   test("is the package (@scope/package), not the widget key", () => {
-    const src = require("fs").readFileSync(
-      require("path").join(__dirname, "WidgetSidebar.js"),
-      "utf8",
-    );
-    expect(src).toMatch(/\{widgetPackageLabel\(widgetKey\)\}/);
-    expect(src).not.toMatch(/>\s*\{widgetKey\}\s*</);
+    const meta = widgetRowMeta("trops.composed.ComposedWidget3", {});
+    expect(meta).toBe("@trops/composed");
+    expect(meta).not.toMatch(/ComposedWidget3/);
+  });
+
+  test("adds the providers it needs and its events and handlers", () => {
+    expect(
+      widgetRowMeta("trops.composed.ComposedWidget3", {
+        providers: [{ type: "slack" }, null, { type: "github" }],
+        events: ["a", "b"],
+        eventHandlers: ["c"],
+      }),
+    ).toBe("@trops/composed · slack, github · 2 events, 1 handler");
   });
 });

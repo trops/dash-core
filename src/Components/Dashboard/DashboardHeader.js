@@ -1,14 +1,14 @@
 import React, { useContext, useEffect, useState } from "react";
 import {
   Button,
+  Button2,
   Button3,
   ButtonIcon3,
   FontAwesomeIcon,
+  StatusBadge,
   SubHeading,
-  Tag,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
-import { EDIT_BAR_STYLE } from "../Layout/Builder/editModeStyle";
 import deepEqual from "deep-equal";
 
 /**
@@ -20,7 +20,11 @@ import deepEqual from "deep-equal";
  * the dashboard's other two actions, Workflow and Jobs, on every
  * dashboard (DASH-329). While Jobs shows, the title is a breadcrumb
  * ("← Code Factory › Jobs") whose name goes back.
- * Editing: what's being edited, + Row / + Column, Cancel and Save.
+ * Editing (DASH-331, the Layout editor board's mark 19): the same title row
+ * turns into edit mode — the name (with the selection after it, "Code
+ * Factory › Open tickets", whose name clears it), an "Editing layout" badge,
+ * then Cancel and Save where Edit layout was. There's no tinted Editing bar
+ * and no + Row / + Column: rows and columns are added in the grid's gutters.
  */
 const VIEW_NAMES = { bots: "Workflow", goals: "Jobs" };
 
@@ -32,12 +36,10 @@ export const DashboardHeader = ({
   onSaveChanges = null,
   // The cog: Dashboard settings (DASH-289). Viewing only.
   onOpenSettings = null,
-  // Select-to-edit (phase 1c): the breadcrumb and the grid buttons.
+  // Select-to-edit (phase 1c): the breadcrumb.
   selectionLabel = null,
   selectionKind = null,
   onClearSelection = null,
-  onAddRow = null,
-  onAddColumn = null,
   // Name, folder, theme, layout toggles and Dashboard Config moved to the
   // EditPanel (create-entry phase 1b).
   // The stage's view: "dashboard", the team ("bots") or its jobs ("goals").
@@ -135,22 +137,18 @@ export const DashboardHeader = ({
           </div>
         </>
       ) : (
+        // The title row in edit mode (DASH-331, mark 19). It keeps the
+        // "Layout editing" toolbar name, so Cancel and Save are found the
+        // same way.
         <div
           role="toolbar"
           aria-label="Layout editing"
-          // The EditMode board's bar (DASH-319): an accent-tinted box with
-          // the old editor's tools in it.
-          className="flex flex-row items-center justify-between gap-3 flex-1 min-w-0 rounded-xl border px-3.5 py-2.5"
-          style={EDIT_BAR_STYLE}
+          className="flex flex-row items-center justify-between gap-3 flex-1 min-w-0"
         >
-          {/* Edit mode (create-entry phase 1b): say what is being edited;
-              name, folder, theme, layout toggles and Dashboard Config live
-              in the EditPanel on the right. */}
           <nav
             aria-label="What you are editing"
             className="flex flex-row items-center gap-3 flex-1 min-w-0"
           >
-            <Tag text="Editing" />
             {selectionLabel ? (
               <>
                 <Button3
@@ -158,10 +156,10 @@ export const DashboardHeader = ({
                   onClick={onClearSelection}
                   size="sm"
                 />
-                <span className="opacity-50">›</span>
-                <span
-                  className={`font-semibold truncate ${currentTheme["text-primary-light"] || ""}`}
-                >
+                <span className={muted} aria-hidden="true">
+                  ›
+                </span>
+                <span className={`text-sm font-semibold truncate ${strong}`}>
                   {selectionLabel}
                 </span>
                 {selectionKind && (
@@ -173,18 +171,19 @@ export const DashboardHeader = ({
                 )}
               </>
             ) : (
-              <strong className={`text-sm font-semibold truncate ${strong}`}>
-                {dashboardTitle}
-              </strong>
+              <SubHeading
+                title={dashboardTitle}
+                padding={false}
+                className="truncate"
+              />
             )}
+            <StatusBadge dot={false} state="info" className="whitespace-nowrap">
+              Editing layout
+            </StatusBadge>
           </nav>
-          {/* +Row / +Column and Cancel stay quiet (ghost, as the board's
-              Cancel); Save is the one primary button. */}
-          <div className="flex flex-row gap-2 shrink-0 items-center">
-            {onAddRow && <Button3 title="+ Row" onClick={onAddRow} />}
-            {onAddColumn && <Button3 title="+ Column" onClick={onAddColumn} />}
+          <div className="flex flex-row gap-3 shrink-0 items-center">
             {onClickEdit !== null && (
-              <Button3 title="Cancel" onClick={onClickEdit} />
+              <Button2 onClick={onClickEdit}>Cancel</Button2>
             )}
             {onSaveChanges !== null && (
               <Button onClick={onSaveChanges}>
