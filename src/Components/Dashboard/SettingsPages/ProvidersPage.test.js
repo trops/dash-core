@@ -5,8 +5,17 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { ProvidersPage } from "./ProvidersPage";
+
+// The service's own setup, saved: it reports the new account's name.
+jest.mock("./ConnectAccount", () => ({
+  ConnectAccount: ({ onDone }) => (
+    <button type="button" onClick={() => onDone("work")}>
+      saved
+    </button>
+  ),
+}));
 
 const svc = (type, label, account) => ({
   type,
@@ -64,5 +73,29 @@ describe("ProvidersPage — the service it opens on", () => {
   it("a service the dashboard doesn't have falls back to the first", () => {
     renderPage({ initialType: "jira" });
     expect(shown()).toBe("Slack account for this dashboard");
+  });
+});
+
+describe("ProvidersPage — + Connect a <service> account (36)", () => {
+  it("a service with no account takes the new one as the dashboard's", () => {
+    const onAccount = jest.fn();
+    const none = { ...svc("slack", "Slack", ""), accounts: [], dashboard: "" };
+    renderPage({ services: [none], onAccount });
+    fireEvent.click(
+      screen.getByRole("button", { name: "+ Connect a Slack account" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "saved" }));
+    expect(onAccount).toHaveBeenCalledWith("slack", "work");
+    expect(screen.queryByRole("button", { name: "saved" })).toBeNull();
+  });
+
+  it("one that has an account keeps it", () => {
+    const onAccount = jest.fn();
+    renderPage({ onAccount });
+    fireEvent.click(
+      screen.getByRole("button", { name: "+ Connect a Slack account" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "saved" }));
+    expect(onAccount).not.toHaveBeenCalled();
   });
 });

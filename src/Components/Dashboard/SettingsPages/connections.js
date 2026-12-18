@@ -30,6 +30,7 @@ import {
   botPicksOn,
   connectorLabel,
   connectorService,
+  declaredServices,
   isConnector,
   providerList,
 } from "../../../utils/serviceAccounts";
@@ -63,6 +64,12 @@ function botServices(bot, byName, types) {
       name,
       value: isConnector(p) ? `${CONNECTOR_PREFIX}${name}` : name,
     });
+  }
+  // A service its package says it needs with no account named yet: it
+  // follows the dashboard's account, and is Required while there's none.
+  for (const type of declaredServices(bot)) {
+    if (!out.some((s) => s.type === type))
+      out.push({ type, name: null, value: "" });
   }
   return out;
 }

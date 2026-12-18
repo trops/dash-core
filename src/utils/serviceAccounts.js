@@ -102,3 +102,25 @@ export function cleanBotAccounts(raw) {
   }
   return Object.keys(out).length ? out : null;
 }
+
+/**
+ * The services a bot needs by its package or definition (`bot.providers`,
+ * [{ type }], like a widget's providers): a bot installed from the
+ * registry keeps them even before it has an account for each.
+ */
+export function declaredServices(bot) {
+  const out = [];
+  for (const p of Array.isArray(bot && bot.providers) ? bot.providers : []) {
+    const t = p && typeof p.type === "string" ? p.type.trim() : "";
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+/** A package's providers plus each declared service with no account here. */
+export function withDeclared(providers, bot) {
+  const out = [...(providers || [])];
+  for (const type of declaredServices(bot))
+    if (!out.some((p) => p.type === type)) out.push({ type, tools: null });
+  return out;
+}

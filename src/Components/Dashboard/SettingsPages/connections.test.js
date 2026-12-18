@@ -140,6 +140,31 @@ describe("Connections (DASH-335)", () => {
     expect(follows.bots[0]).toMatchObject({ value: "", resolved: "trops" });
   });
 
+  it("a service a bot's package needs with no account is listed, Required, with a dot", () => {
+    const withNeed = bots.map((b) =>
+      b.id === "triage" ? { ...b, providers: [{ type: "slack" }] } : b,
+    );
+    const list = build({ bots: withNeed });
+    expect(list.map((s) => s.label)).toEqual(["GitHub", "Jira", "Slack"]);
+    const slack = list[2];
+    expect(slack.accounts).toEqual([]);
+    expect(slack.dashboard).toBe("");
+    expect(slack.bots[0]).toMatchObject({
+      name: "Triage",
+      value: "",
+      needs: true,
+    });
+    expect(slack.missing).toBe(true);
+    // Connecting one (it becomes the dashboard's) clears Required.
+    const fixed = build({
+      bots: withNeed,
+      appProviders: { ...providers, work: { type: "slack" } },
+      accounts: { slack: "work" },
+    })[2];
+    expect(fixed.bots[0]).toMatchObject({ resolved: "work", needs: false });
+    expect(fixed.missing).toBe(false);
+  });
+
   it("lists a bot on several teams on each of them (DASH-347)", () => {
     const multi = [
       {

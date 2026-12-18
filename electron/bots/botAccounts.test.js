@@ -115,6 +115,38 @@ describe("withAccounts", () => {
     );
   });
 
+  it("a service its package declared gets the dashboard's account, once there is one", () => {
+    const slack = { name: "work", type: "slack" };
+    const declared = {
+      id: "b1",
+      mcpServers: ["databake"],
+      providers: [{ type: "slack" }],
+    };
+    assert.deepEqual(
+      withAccounts(declared, { providers }).mcpServers,
+      ["databake"],
+      "no Slack account yet",
+    );
+    assert.deepEqual(
+      withAccounts(declared, {
+        providers: [...providers, slack],
+        serviceAccounts: { slack: "work" },
+      }).mcpServers,
+      ["databake", "work"],
+    );
+    assert.deepEqual(
+      withAccounts(
+        { ...declared, mcpServers: [] },
+        {
+          providers: [...providers, slack, { name: "home", type: "slack" }],
+          serviceAccounts: { slack: "work" },
+          botAccounts: { b1: { slack: "home" } },
+        },
+      ).mcpServers,
+      ["home"],
+    );
+  });
+
   it("keeps LLM connectors, and skips a pick or account that's gone", () => {
     assert.deepEqual(
       run(

@@ -192,3 +192,23 @@ it("+ Connect a <service> account opens the service's own setup on the page (36)
     "No unsaved changes",
   );
 });
+
+it("a service a bot's package needs shows Required; + Connect's new account clears it (36)", async () => {
+  setup([
+    {
+      id: "triage",
+      name: "Triage",
+      workspaceId: 7,
+      mcpServers: [],
+      providers: [{ type: "slack" }],
+    },
+  ]);
+  const slack = await screen.findByTestId("provider-type-slack");
+  fireEvent.click(within(slack).getAllByRole("button")[0]);
+  const row = screen.getByTestId("provider-bot-row");
+  expect(within(row).getByText("Required")).toBeInTheDocument();
+  expect(within(row).getByText("No account yet")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "+ Connect a Slack account" }),
+  ).toBeInTheDocument();
+});

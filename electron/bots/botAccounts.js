@@ -18,7 +18,8 @@
  *   4. else the provider it names.
  *
  * So a bot added to a team later uses the dashboard's account with nothing
- * to save. An LLM connector a bot names is kept unless Connections manages
+ * to save. A service its package declared (`bot.providers`) with no account
+ * named gets one the same way once there is one. An LLM connector a bot names is kept unless Connections manages
  * the bot there (then it is the bot's pick, or the dashboard's). The tools
  * the bot picked for the provider move with it.
  */
@@ -30,6 +31,7 @@ const {
   isConnector,
   serviceOf,
   defaultAccount,
+  declaredServices,
 } = require("../../src/utils/serviceAccounts");
 
 /**
@@ -42,7 +44,8 @@ const {
  */
 function withAccounts(bot, ctx = {}) {
   const names = bot && Array.isArray(bot.mcpServers) ? bot.mcpServers : [];
-  if (!names.length) return bot;
+  const needs = declaredServices(bot);
+  if (!names.length && !needs.length) return bot;
   const list = providerList(ctx.providers);
   if (!list.length) return bot;
   const byName = new Map(list.map((p) => [p.name, p]));
@@ -84,6 +87,20 @@ function withAccounts(bot, ctx = {}) {
       if (name in toolSelections) delete toolSelections[name];
     }
     if (!out.includes(next)) out.push(next);
+  }
+  // A service its package declared with no account named (DASH-335): the
+  // run gets its pick here, the dashboard's account, or the app default.
+  for (const type of needs) {
+    if (out.some((n) => serviceOf(byName.get(n), types) === type)) continue;
+    const next = [
+      picks[type],
+      dashboard[type],
+      defaultAccount(list, type),
+    ].find((n) => fits(n, type));
+    if (next) {
+      out.push(next);
+      changed = true;
+    }
   }
   if (!changed) return bot;
   return { ...bot, mcpServers: out, toolSelections };

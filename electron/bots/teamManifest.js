@@ -33,6 +33,7 @@
 "use strict";
 
 const { RESULT_NAME_RE } = require("./botSchema");
+const accounts = require("../../src/utils/serviceAccounts"); // DASH-335
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
 // A workflow's library checks travel with it (DASH-350).
@@ -243,7 +244,7 @@ function buildTeamManifest({
         schedules: (bot.schedules || [])
           .filter((s) => s && typeof s.cron === "string")
           .map((s) => ({ cron: s.cron, prompt: s.prompt || "" })),
-        providers: providersOut,
+        providers: accounts.withDeclared(providersOut, bot),
         publishes: (Array.isArray(bot.publishes) ? bot.publishes : [])
           .filter((p) => p && RESULT_NAME_RE.test(String(p.name || "")))
           .map((p) => ({
@@ -936,6 +937,7 @@ function planTeamInstall(
           workspaceId,
           mcpServers,
           toolSelections,
+          providers: accounts.declaredServices(e).map((type) => ({ type })),
           schedules: e.schedules.map((s) => ({
             cron: s.cron,
             prompt: s.prompt,
