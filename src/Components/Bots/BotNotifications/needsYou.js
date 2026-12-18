@@ -209,6 +209,11 @@ export function needsYou({
       jobId: job.id,
       stepId: step.id,
       botId: step.botId,
+      // The board's Plan / Question cards (DASH-330): its step's checks
+      // (a "You approve" stop or a question), its bot and what it did.
+      goalId: step.goalId || null,
+      botName: step.botName || "",
+      planText: step.summary || "",
       dashboard,
       at: ms(job.updatedAt) || ms(job.createdAt) || now,
       who: name ? `${who} · ${name}` : who,
@@ -217,6 +222,30 @@ export function needsYou({
       text: jobTitleText(job) || "It waits for you.",
       // Its dashboard's Jobs screen opens on it (DASH-339).
       open: { jobId: job.id, stepId: step.id, workspaceId: dashboard },
+    });
+  }
+
+  // A job waiting for a folder another team's job works in (DASH-330, W3):
+  // the board's card asks Wait for it or Start anyway, until you pick.
+  for (const job of jobs || []) {
+    const w = job && job.queued ? job.waitsFor : null;
+    if (!w || w.kind !== "folder" || w.chosen === "wait") continue;
+    const dashboard = job.workspaceId == null ? null : String(job.workspaceId);
+    const team = (dashboard && dashboards && dashboards[dashboard]) || "";
+    const other = (dashboards && dashboards[String(w.workspaceId)]) || "";
+    const number = job.number ? `Job #${job.number}` : "A job";
+    const theirs = w.number ? `job #${w.number}` : "job";
+    items.push({
+      id: `folder:${job.id}`,
+      kind: "folder",
+      jobId: job.id,
+      dashboard,
+      at: ms(job.queuedAt) || ms(job.createdAt) || now,
+      who: team || "Your team",
+      where: dashboard && dashboard !== here ? team : "",
+      title: `${team ? `${team} · ` : ""}${number} wants to start`,
+      text: `${other ? `${other}'s ${theirs}` : `Another team's ${theirs}`} is working in ${w.folder} right now.`,
+      open: { jobId: job.id, workspaceId: dashboard },
     });
   }
 

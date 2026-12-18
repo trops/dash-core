@@ -26,8 +26,7 @@ import { readableError } from "../Bots/botConversation";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { extractPlan } from "../../utils/teamPlan";
 import { runCostLabel } from "../../utils/runCostLabel";
-import { extractHandoff, withoutHandoff } from "../../utils/handoff";
-import { extractJob, withoutJob } from "../../utils/leadJob";
+import { leadAnswer, leadText } from "../../utils/leadReplies";
 import { LeadJobCard } from "../LeadWorkspace/LeadJobCard";
 import {
   backgroundMessages,
@@ -337,16 +336,9 @@ export const AskStep = ({
       return;
     }
     if (to) {
-      const handoff = extractHandoff(res.output);
-      const job = extractJob(res.output); // the workflow it offers (DASH-316)
-      add({
-        who: "lead",
-        by: to.leadName,
-        text: withoutJob(withoutHandoff(res.output)) || "(no answer)",
-        meta: runCostLabel(res),
-        ...(handoff ? { handoff } : {}),
-        ...(job ? { job } : {}),
-      });
+      // Its handoff, the job it offers and the replies it offers (DASH-330).
+      const said = leadAnswer(res.output);
+      add({ who: "lead", by: to.leadName, meta: runCostLabel(res), ...said });
       return;
     }
     const plan = extractPlan(res.output);
@@ -971,9 +963,7 @@ export const AskStep = ({
               streaming
             >
               <span className="whitespace-pre-wrap">
-                {(lead
-                  ? withoutJob(withoutHandoff(soFar))
-                  : withoutPlan(soFar)) || "Looking…"}
+                {(lead ? leadText(soFar) : withoutPlan(soFar)) || "Looking…"}
               </span>
             </ChatMessage>
           ) : null}

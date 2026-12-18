@@ -383,6 +383,7 @@ const { repoCopiesBefore } = require("./repoCopyMethods");
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
+const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -6603,7 +6604,9 @@ const botController = {
       (isLead(bot)
         ? opts.trigger !== "schedule" && opts.trigger !== "catch-up"
         : opts.trigger !== "flow" && startsChain(this._store, bot));
-    if (!startsJob || !this._teamBusy(bot.workspaceId)) return null;
+    if (!startsJob) return null;
+    if (!this._teamBusy(bot.workspaceId))
+      return fw.folderGate.call(this, botId, bot, opts);
     return this._holdForTeam(botId, bot, opts);
   },
 

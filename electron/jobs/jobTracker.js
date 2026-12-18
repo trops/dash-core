@@ -59,6 +59,7 @@ const { stepAnswer, finalAnswerOf } = require("./stepAnswer");
 const { summaryOf, setAnswer } = require("./stepRecord");
 const { givenOf } = require("./jobLedger");
 const { noteCheckOn } = require("./stepChecks");
+const { createTeamQueue } = require("./jobQueue");
 
 const SETTLE_MS = 2000;
 const MAX_STEPS = 100;
@@ -238,7 +239,6 @@ function createJobTracker({
       .padStart(6, "0")}`;
   const settling = new Map(); // jobId → timer
   const waiters = new Map(); // jobId → [resolve]
-  const starters = new Map(); // jobId → [resolve(started)] (DASH-81)
   // goalId → jobId: a step's checks, found without reading every job ever
   // kept (jobs are never pruned on their own).
   let byGoal = null;
@@ -280,136 +280,26 @@ function createJobTracker({
         const ws = job.workspaceId;
         setTimer(() => startNext(ws), 0);
       }
+      setTimer(() => queue.folderFreed(job.id), 0);
     }
     return job;
   }
 
-  // ---- A team's queue (DASH-81) -------------------------------------------
-
-  const sameTeam = (job, ws) =>
-    ws != null &&
-    job.workspaceId != null &&
-    String(job.workspaceId) === String(ws);
-
-  /** The team's job that's going (not queued, not ended), or null. */
-  function activeFor(workspaceId) {
-    return (
-      store
-        .list()
-        .find(
-          (j) => sameTeam(j, workspaceId) && !j.queued && !FINAL.has(j.status),
-        ) || null
-    );
-  }
-
-  /** The team's queued jobs, first in line first. */
-  function queuedFor(workspaceId) {
-    return store
-      .list()
-      .filter((j) => sameTeam(j, workspaceId) && j.queued)
-      .sort(
-        (a, b) =>
-          String(a.queuedAt || a.createdAt).localeCompare(
-            String(b.queuedAt || b.createdAt),
-          ) || String(a.id).localeCompare(String(b.id)),
-      );
-  }
-
-  /**
-   * Where a queued job is: { position (1 = next), waitingFor: { id, title,
-   * status } | null }, or null when it isn't queued.
-   */
-  function queueInfo(jobId) {
-    const job = jobOf(jobId);
-    if (!job || !job.queued) return null;
-    const line = queuedFor(job.workspaceId);
-    const active = activeFor(job.workspaceId);
-    return {
-      position: line.findIndex((j) => j.id === job.id) + 1,
-      waitingFor: active
-        ? {
-            id: active.id,
-            ...(active.number ? { number: active.number } : {}),
-            title: active.title,
-            status: active.status,
-          }
-        : null,
-    };
-  }
-
-  /** Is the team's queue full? */
-  function queueFull(workspaceId) {
-    return queuedFor(workspaceId).length >= MAX_QUEUED;
-  }
-
-  /** Look again in a while (a job still preparing, DASH-204). */
-  function later(fn) {
-    const t = setTimer(fn, pickupMs);
-    if (t && typeof t.unref === "function") t.unref();
-  }
-
-  function resolveStart(jobId, started) {
-    const list = starters.get(jobId) || [];
-    starters.delete(jobId);
-    for (const resolve of list) resolve(started);
-  }
-
-  /**
-   * Let the team's next queued job start, when nothing of the team's is
-   * going. Its starter hears (waitForStart). One that nothing picks up
-   * within a minute is stopped, so it never holds the team up.
-   */
-  function startNext(workspaceId) {
-    if (activeFor(workspaceId)) return null;
-    const next = queuedFor(workspaceId)[0];
-    if (!next) return null;
-    return releaseQueued(next.id);
-  }
-
-  /** Let a queued job start now, its turn or not (the team's queue is off). */
-  function releaseQueued(jobId) {
-    const next = jobOf(jobId);
-    if (!next || !next.queued) return null;
-    next.queued = false;
-    next.startedAt = iso();
-    commit(next);
-    const pickup = setTimer(function check() {
-      const job = store.get(next.id);
-      if (!job || job.queued || FINAL.has(job.status) || job.steps.length) {
-        return;
-      }
-      // Its repo copies are being updated (DASH-204): its bot starts after.
-      if (preparing(job)) return later(check);
-      const st = addStep(job, {
-        botId: job.leadId,
-        botName: job.leadName,
-        status: "stopped",
-        why: job.startedBy,
-        summary: "Its turn came, but nothing started it.",
-      });
-      if (st) st.endedAt = iso();
-      commit(job);
-    }, pickupMs);
-    // Never keeps Dash (or a test) running on its own.
-    if (pickup && typeof pickup.unref === "function") pickup.unref();
-    resolveStart(next.id, true);
-    return next;
-  }
-
-  /**
-   * Resolves true when the job may start (now, or when its turn comes), or
-   * false when it was taken out of the queue (or is gone) before then.
-   */
-  function waitForStart(jobId) {
-    const job = jobOf(jobId);
-    if (!job) return Promise.resolve(false);
-    if (!job.queued) return Promise.resolve(!FINAL.has(job.status));
-    return new Promise((resolve) => {
-      const list = starters.get(job.id) || [];
-      list.push(resolve);
-      starters.set(job.id, list);
-    });
-  }
+  // A team's queue (DASH-81) and a job waiting for a folder (DASH-330).
+  const queue = createTeamQueue({
+    store,
+    jobOf: (id) => jobOf(id),
+    commit,
+    addStep: (...a) => addStep(...a),
+    preparing: (j) => preparing(j),
+    iso,
+    setTimer,
+    pickupMs,
+    FINAL,
+    MAX_QUEUED,
+  });
+  const { activeFor, queuedFor, queueInfo, queueFull, startNext } = queue;
+  const { releaseQueued, waitForStart, resolveStart, later } = queue;
 
   function settle(job) {
     const t = settling.get(job.id);
@@ -450,6 +340,9 @@ function createJobTracker({
     // A workflow's dry run (DASH-349): its skipped steps and run-only
     // values ({ skip, values }); a test job too.
     dryRun = null,
+    // Waiting for a folder another team's job works in (DASH-330, W3):
+    // { kind: "folder", jobId, workspaceId, folder }. Queued with it.
+    waitsFor = null,
   } = {}) {
     const at = iso();
     const named = cleanItem(item);
@@ -471,7 +364,8 @@ function createJobTracker({
       createdAt: at,
       updatedAt: at,
       endedAt: null,
-      ...(queued ? { queued: true, queuedAt: at } : {}),
+      ...(queued || waitsFor ? { queued: true, queuedAt: at } : {}),
+      ...(waitsFor ? { waitsFor } : {}),
       ...(named ? { item: named } : {}),
       ...(test || dryRun ? { test: true, skippedInTest: [] } : {}),
       ...(dryRun ? { dryRun: cleanJobDryRun(dryRun) } : {}),
@@ -1272,6 +1166,8 @@ function createJobTracker({
     startNext,
     releaseQueued,
     waitForStart,
+    folderWaits: queue.folderWaits,
+    waitForFolder: queue.waitForFolder,
   };
 }
 

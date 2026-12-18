@@ -255,6 +255,19 @@ export const PlannerRail = ({
   // An output opened from the chat in the narrow rail: the full view,
   // where its column shows it beside the chat.
   const openFull = useCallback(() => setFull(true), []);
+  // The Inbox's question card (DASH-330): Go to <dashboard> shows it, the
+  // panel open on its lead; Answer here opens its Jobs screen at the
+  // question's step, where it's answered (John 2026-12-18, QB).
+  const goTo = useCallback((workspaceId) => {
+    const fn = propsRef.current.onOpenDashboard;
+    if (fn) fn(workspaceId);
+  }, []);
+  const answerHere = useCallback(
+    ({ n }) =>
+      openHere({ jobId: n.jobId, stepId: n.stepId, workspaceId: n.dashboard }),
+    [openHere],
+  );
+
   const openPast = useCallback(
     (t) =>
       setPast({
@@ -431,6 +444,9 @@ export const PlannerRail = ({
                   contacts={contacts}
                   bots={bots}
                   onOpen={openHere}
+                  dashboards={dashboards}
+                  onGoTo={goTo}
+                  onAnswer={answerHere}
                 />
               ) : (
                 <>

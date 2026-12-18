@@ -10,6 +10,7 @@ const assert = require("node:assert/strict");
 const {
   BASE_RULES,
   LEAD_JOB_RULE,
+  LEAD_REPLIES_RULE,
   builtinFor,
   layeredPrompt,
   userPartOf,
@@ -63,7 +64,7 @@ describe("builtinFor", () => {
   });
   it("a lead on a dashboard: offers its workflow's job as a <job> marker (DASH-316)", () => {
     const text = builtinFor(lead());
-    assert.ok(text.endsWith(LEAD_JOB_RULE));
+    assert.ok(text.includes(`${LEAD_JOB_RULE}\n\n`));
     assert.match(LEAD_JOB_RULE, /<job><\/job>/);
     assert.match(LEAD_JOB_RULE, /"kind": "start"/);
     assert.match(LEAD_JOB_RULE, /"kind": "choose"/);
@@ -71,6 +72,15 @@ describe("builtinFor", () => {
     assert.match(LEAD_JOB_RULE, /never say a job has started/);
     // Not on a dashboard: no workflow.
     assert.ok(!builtinFor(lead({ workspaceId: null })).includes(LEAD_JOB_RULE));
+  });
+  it("a lead on a dashboard: offers short replies as a <replies> list (DASH-330)", () => {
+    const text = builtinFor(lead());
+    assert.ok(text.endsWith(LEAD_REPLIES_RULE));
+    assert.match(LEAD_REPLIES_RULE, /<replies><\/replies>/);
+    assert.match(LEAD_REPLIES_RULE, /at most four/);
+    assert.ok(
+      !builtinFor(lead({ workspaceId: null })).includes(LEAD_REPLIES_RULE),
+    );
   });
   it("a Dash team role: its role's text; any other bot: the shared rules", () => {
     assert.equal(builtinFor(planner()), plannerSpec.instructions);

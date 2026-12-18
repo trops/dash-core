@@ -41,6 +41,9 @@ const LEAD_GOALS_RULE =
 // (src/utils/leadJob.js reads the marker).
 const LEAD_JOB_RULE =
   'This dashboard\'s workflow is its team\'s bots in hand-on order: team_list_bots says how each one starts. When the user asks for work the workflow does (a ticket, a pull request), don\'t ask a bot yourself: say in a sentence which workflow fits, then end your answer with the job as JSON inside <job></job>, with no code fence: {"kind": "start", "task": the work in the user\'s words with every detail they gave, "title": a few words (a ticket key), "summary": one line about the work}. If it could start at more than one step, offer them instead: {"kind": "choose", "task": …, "choices": [{"label": what that way does, "from": the bot it starts at (left out for the first)}]}. If no bot in the workflow does it, offer one bot of the team to run it once: {"kind": "once", "task": …, "bot": its name}. Dash shows the job with its buttons and starts it when the user says so: never say a job has started. One <job> per answer, only for work, never for a question.';
+// The replies a lead offers (DASH-330): buttons under its answer.
+const LEAD_REPLIES_RULE =
+  'When your answer asks the user to pick between a few short answers (Yes / No, "Queue after #12" / "Tonight"), end it with them as a JSON list of strings inside <replies></replies>, with no code fence, at most four, each a few words the user would say. Dash shows each as a button that sends it. Leave it out when you ask something open.';
 const GOALS_RULE =
   "When a request names a goal task, claim it with claim_task before you start and finish with write_done: passed or failed, a one-line summary, and evidence (what you made or checked).";
 
@@ -66,7 +69,7 @@ function builtinFor(bot, { dashboardName = null } = {}) {
   if (isLead(bot)) {
     const text = leadInstructions(leadDashboardName(bot, dashboardName));
     return onDashboard(bot)
-      ? `${text}\n\n${LEAD_GOALS_RULE}\n\n${LEAD_JOB_RULE}`
+      ? `${text}\n\n${LEAD_GOALS_RULE}\n\n${LEAD_JOB_RULE}\n\n${LEAD_REPLIES_RULE}`
       : text;
   }
   if (isDashTeam(bot)) {
@@ -186,6 +189,7 @@ function instructionsFor(bot, opts = {}) {
 module.exports = {
   BASE_RULES,
   LEAD_JOB_RULE,
+  LEAD_REPLIES_RULE,
   PROMPT_LAYERS,
   builtinFor,
   precedenceLine,

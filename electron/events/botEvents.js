@@ -89,6 +89,10 @@ const BOTS_SET_ONE_JOB_AT_A_TIME = "bots-set-one-job-at-a-time";
 const BOTS_SET_WORKFLOW_NAME = "bots-set-workflow-name";
 // The Workflow's Dry run (DASH-349).
 const BOTS_DRY_RUN = "bots-dry-run";
+// A job waiting for a folder another team's job works in (DASH-330, W3):
+// Wait for it, or Start anyway.
+const BOTS_WAIT_FOR_FOLDER = "bots-wait-for-folder";
+const BOTS_START_ANYWAY = "bots-start-anyway";
 // A team uses the standard handoff between its bots (DASH-101).
 const BOTS_SET_USES_HANDOFFS = "bots-set-uses-handoffs";
 // Check packages (DASH-106).
@@ -250,6 +254,8 @@ module.exports = {
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
   BOTS_DRY_RUN,
+  BOTS_WAIT_FOR_FOLDER,
+  BOTS_START_ANYWAY,
   BOTS_SET_USES_HANDOFFS,
   BOTS_CHECK_PACKAGES_LIST,
   BOTS_CHECK_PACKAGES_SEARCH,

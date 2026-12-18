@@ -22,6 +22,7 @@ import { leadOfferCards } from "./LeadOffers";
 import { ChatMessage } from "@trops/dash-react";
 import { ChooseProviderDialog } from "../Create/ProviderPick";
 import { JobStrip } from "../Jobs/JobStrip";
+import { LeadReplies } from "./LeadReplies";
 import {
   ReuseReview,
   ReuseSettings,
@@ -720,7 +721,17 @@ export function chatSteps(ctx) {
   const nextInChat =
     !!next && !wizardOn && !reuseOn && !pickCard && next !== "build";
   const renderAfter = (m, i, api) => {
-    const before = renderAfterMessage(m, i, api);
+    const said = renderAfterMessage(m, i, api);
+    // The replies the lead's latest answer offers (DASH-330).
+    const before =
+      m && m.who === "lead" && m.replies && i === messages.length - 1 ? (
+        <>
+          {said}
+          <LeadReplies replies={m.replies} onSend={api.send} busy={api.busy} />
+        </>
+      ) : (
+        said
+      );
     // The job the conversation set going, under its latest answer (DASH-31).
     const out =
       conversationId && i === messages.length - 1 ? (

@@ -15,6 +15,7 @@ import { whenText } from "./needsYou";
 import { dropBotForm, reopenBotForm } from "../botFormDrafts";
 import { jobNumberText } from "../../Jobs/jobText";
 import { canDismiss } from "./dismissedNeeds";
+import { FolderCard, JobNeedCard } from "./InboxBoardCards";
 import {
   JobNumberLink,
   announceChange,
@@ -72,6 +73,11 @@ export const NeedsYouSection = ({
   contacts,
   bots = [],
   onOpen = openPlace,
+  // The screen map's cards (DASH-330): dashboard names, Go to <dashboard>
+  // and Answer here.
+  dashboards = {},
+  onGoTo = null,
+  onAnswer = null,
 }) => {
   const { muted, strong, hairline, selectedBg } = useConfigTokens();
   const { currentTheme } = useContext(ThemeContext) || {};
@@ -157,6 +163,279 @@ export const NeedsYouSection = ({
       }),
     );
   };
+
+  // The Inbox's own card for a need (every kind the board doesn't draw).
+  const ownCard = (n) => (
+    <div
+      key={n.id}
+      className="flex flex-col gap-2 rounded-xl border p-3"
+      style={ASK_CARD}
+      data-testid="bot-notifications-item"
+      data-kind={n.kind}
+    >
+      <span className="flex flex-row flex-wrap items-center gap-1.5 text-xs dr-role-faint">
+        <StatusBadge dot={false} state="warning">
+          {KIND_CHIP[n.kind] || "Needs you"}
+        </StatusBadge>
+        <span>
+          {n.who}
+          {n.job ? (
+            <>
+              {" · "}
+              <JobNumberLink job={n.job} className={link} onOpen={onOpen} />
+            </>
+          ) : null}
+        </span>
+      </span>
+      <span className="flex flex-row items-center gap-2">
+        <span className={`flex-1 min-w-0 text-sm ${strong}`}>{n.title}</span>
+        {n.where ? (
+          <span
+            className={`flex-shrink-0 rounded-full border px-2 text-xs ${hairline} ${muted}`}
+          >
+            {n.where}
+          </span>
+        ) : null}
+        {n.isNew ? (
+          <span
+            className={`flex-shrink-0 rounded-full px-1.5 text-xs font-semibold ${statusTokens.warning.solidBg}`}
+          >
+            NEW
+          </span>
+        ) : null}
+        <span className={`flex-shrink-0 text-xs ${muted}`}>
+          {whenText(n.at)}
+        </span>
+        {canDismiss(n) ? (
+          <button
+            type="button"
+            aria-label="Dismiss"
+            title="Dismiss"
+            onClick={() => dismiss([n])}
+            className={`flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-md ${muted}`}
+            data-testid="bot-notifications-dismiss"
+          >
+            <FontAwesomeIcon icon="xmark" className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </span>
+      {n.kind === "approval" ? <ApprovalPreview request={n.request} /> : null}
+      <span
+        className={`text-sm ${muted} ${
+          n.kind === "botchange"
+            ? "whitespace-pre-line max-h-48 overflow-y-auto"
+            : ""
+        }`}
+      >
+        {n.text}
+      </span>
+      {n.convo ? <span className={`text-xs ${muted}`}>{n.convo}</span> : null}
+      {n.kind === "approval" && webFetchTarget(n.request) ? (
+        <div className="flex flex-col gap-1">
+          <span
+            className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
+          >
+            Always allow covers
+          </span>
+          <RadioGroup
+            name={`reach-${n.id}`}
+            value={reach[n.id] || "site"}
+            onChange={(v) => setReach((r) => ({ ...r, [n.id]: v }))}
+            options={[
+              {
+                value: "site",
+                label: (
+                  <span className="flex flex-col">
+                    <span className={strong}>
+                      Pages on {pageText(webFetchTarget(n.request).site)}
+                    </span>
+                    <span className={`text-xs ${muted}`}>
+                      Any page on this site — not other sites
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                value: "page",
+                label: (
+                  <span className="flex flex-col">
+                    <span className={strong}>Only this page</span>
+                    <span className={`text-xs ${muted}`}>
+                      {pageReach(webFetchTarget(n.request).url)}
+                    </span>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      ) : null}
+      {n.kind === "approval" && pathTarget(n.request) ? (
+        <div className="flex flex-col gap-1">
+          <span
+            className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
+          >
+            Always allow covers
+          </span>
+          <RadioGroup
+            name={`reach-${n.id}`}
+            value={reach[n.id] === "provider" ? "provider" : "site"}
+            onChange={(v) => setReach((r) => ({ ...r, [n.id]: v }))}
+            options={[
+              {
+                value: "site",
+                label: (
+                  <span className="flex flex-col">
+                    <span className={strong}>
+                      {pathTarget(n.request).isFile
+                        ? `Only ${pathTarget(n.request).folder}`
+                        : `Only in ${pathTarget(n.request).folder}`}
+                    </span>
+                    <span className={`text-xs ${muted}`}>
+                      {pathTarget(n.request).isFile
+                        ? "It asks again for any other file."
+                        : "It asks again for a file in any other folder."}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                value: "provider",
+                label: (
+                  <span className="flex flex-col">
+                    <span className={strong}>
+                      Anywhere in {providerFiles(n.request.serverName)}
+                    </span>
+                    <span className={`text-xs ${muted}`}>
+                      Any folder, new ones included, for each{" "}
+                      {n.request.serverName} tool this bot always uses. What{" "}
+                      {n.request.serverName} can reach is set in its own
+                      settings.
+                    </span>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-row flex-wrap items-center gap-2">
+        {n.kind === "approval" ? (
+          <>
+            <Button
+              size="sm"
+              title="Allow once"
+              disabled={!!busy[n.id]}
+              onClick={() =>
+                act(n, () => contacts.approve(n.approvalId, { allow: true }))
+              }
+            />
+            {canAlwaysAllow(n.request) ? (
+              <Button2
+                size="sm"
+                title="Always allow"
+                disabled={!!busy[n.id]}
+                onClick={() => alwaysAllow(n)}
+              />
+            ) : null}
+            <Button3
+              size="sm"
+              danger
+              title="Deny"
+              disabled={!!busy[n.id]}
+              onClick={() =>
+                act(n, () => contacts.approve(n.approvalId, { allow: false }))
+              }
+            />
+          </>
+        ) : n.kind === "failed" ? (
+          n.reconnect ? (
+            <Button
+              size="sm"
+              title={n.provider ? `Reconnect ${n.provider}` : "Reconnect"}
+              onClick={() => reconnect(n)}
+            />
+          ) : (
+            <Button
+              size="sm"
+              title="Retry"
+              disabled={!!busy[n.id]}
+              onClick={() => act(n, () => botsApi().run(n.botId))}
+            />
+          )
+        ) : n.kind === "job" ? (
+          // A job waiting on you (DASH-166): its step on the Jobs
+          // page, where it's answered.
+          <Button
+            size="sm"
+            title={
+              jobNumberText(n.job)
+                ? `Open job ${jobNumberText(n.job)}`
+                : "Open the job"
+            }
+            onClick={() => onOpen(n.open)}
+          />
+        ) : n.kind === "test" ? (
+          // Its test is in the conversation's panel (TST-003).
+          <Button size="sm" title="Test it" onClick={() => onOpen(n.open)} />
+        ) : n.kind === "botchange" ? (
+          // No passphrase: the user is at Dash (DASH-42).
+          <>
+            <Button
+              size="sm"
+              title="Confirm"
+              disabled={!!busy[n.id]}
+              onClick={() => answerChange(n, true)}
+            />
+            <Button3
+              size="sm"
+              danger
+              title="Deny"
+              disabled={!!busy[n.id]}
+              onClick={() => answerChange(n, false)}
+            />
+          </>
+        ) : n.kind === "botform" ? (
+          <>
+            <Button
+              size="sm"
+              title="Open its form"
+              onClick={() => reopenBotForm(n.draftId)}
+            />
+            <Button3
+              size="sm"
+              title="Discard"
+              onClick={() => dropBotForm(n.draftId)}
+            />
+          </>
+        ) : (
+          <Button
+            size="sm"
+            title="Review in conversation"
+            onClick={() => onOpen(n.open)}
+          />
+        )}
+        <span className="flex-1" />
+        {n.kind !== "plan" &&
+        n.kind !== "test" &&
+        n.kind !== "job" &&
+        n.open ? (
+          <button
+            type="button"
+            onClick={() => onOpen(n.open)}
+            className={`text-xs ${link}`}
+          >
+            Details
+          </button>
+        ) : null}
+      </div>
+      {n.kind === "approval" && canAlwaysAllow(n.request) ? (
+        <span className={`text-xs ${muted}`}>
+          {alwaysAllowLine(n.request, reach[n.id] || "site")}
+        </span>
+      ) : null}
+    </div>
+  );
 
   return (
     <section
@@ -251,295 +530,31 @@ export const NeedsYouSection = ({
         </div>
       ))}
       {needs.length ? (
-        needs.map((n) => (
-          <div
-            key={n.id}
-            className="flex flex-col gap-2 rounded-xl border p-3"
-            style={ASK_CARD}
-            data-testid="bot-notifications-item"
-            data-kind={n.kind}
-          >
-            <span className="flex flex-row flex-wrap items-center gap-1.5 text-xs dr-role-faint">
-              <StatusBadge dot={false} state="warning">
-                {KIND_CHIP[n.kind] || "Needs you"}
-              </StatusBadge>
-              <span>
-                {n.who}
-                {n.job ? (
-                  <>
-                    {" · "}
-                    <JobNumberLink
-                      job={n.job}
-                      className={link}
-                      onOpen={onOpen}
-                    />
-                  </>
-                ) : null}
-              </span>
-            </span>
-            <span className="flex flex-row items-center gap-2">
-              <span className={`flex-1 min-w-0 text-sm ${strong}`}>
-                {n.title}
-              </span>
-              {n.where ? (
-                <span
-                  className={`flex-shrink-0 rounded-full border px-2 text-xs ${hairline} ${muted}`}
-                >
-                  {n.where}
-                </span>
-              ) : null}
-              {n.isNew ? (
-                <span
-                  className={`flex-shrink-0 rounded-full px-1.5 text-xs font-semibold ${statusTokens.warning.solidBg}`}
-                >
-                  NEW
-                </span>
-              ) : null}
-              <span className={`flex-shrink-0 text-xs ${muted}`}>
-                {whenText(n.at)}
-              </span>
-              {canDismiss(n) ? (
-                <button
-                  type="button"
-                  aria-label="Dismiss"
-                  title="Dismiss"
-                  onClick={() => dismiss([n])}
-                  className={`flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-md ${muted}`}
-                  data-testid="bot-notifications-dismiss"
-                >
-                  <FontAwesomeIcon icon="xmark" className="h-3.5 w-3.5" />
-                </button>
-              ) : null}
-            </span>
-            {n.kind === "approval" ? (
-              <ApprovalPreview request={n.request} />
-            ) : null}
-            <span
-              className={`text-sm ${muted} ${
-                n.kind === "botchange"
-                  ? "whitespace-pre-line max-h-48 overflow-y-auto"
-                  : ""
-              }`}
-            >
-              {n.text}
-            </span>
-            {n.convo ? (
-              <span className={`text-xs ${muted}`}>{n.convo}</span>
-            ) : null}
-            {n.kind === "approval" && webFetchTarget(n.request) ? (
-              <div className="flex flex-col gap-1">
-                <span
-                  className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
-                >
-                  Always allow covers
-                </span>
-                <RadioGroup
-                  name={`reach-${n.id}`}
-                  value={reach[n.id] || "site"}
-                  onChange={(v) => setReach((r) => ({ ...r, [n.id]: v }))}
-                  options={[
-                    {
-                      value: "site",
-                      label: (
-                        <span className="flex flex-col">
-                          <span className={strong}>
-                            Pages on {pageText(webFetchTarget(n.request).site)}
-                          </span>
-                          <span className={`text-xs ${muted}`}>
-                            Any page on this site — not other sites
-                          </span>
-                        </span>
-                      ),
-                    },
-                    {
-                      value: "page",
-                      label: (
-                        <span className="flex flex-col">
-                          <span className={strong}>Only this page</span>
-                          <span className={`text-xs ${muted}`}>
-                            {pageReach(webFetchTarget(n.request).url)}
-                          </span>
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </div>
-            ) : null}
-            {n.kind === "approval" && pathTarget(n.request) ? (
-              <div className="flex flex-col gap-1">
-                <span
-                  className={`text-xs font-semibold uppercase tracking-wider ${muted}`}
-                >
-                  Always allow covers
-                </span>
-                <RadioGroup
-                  name={`reach-${n.id}`}
-                  value={reach[n.id] === "provider" ? "provider" : "site"}
-                  onChange={(v) => setReach((r) => ({ ...r, [n.id]: v }))}
-                  options={[
-                    {
-                      value: "site",
-                      label: (
-                        <span className="flex flex-col">
-                          <span className={strong}>
-                            {pathTarget(n.request).isFile
-                              ? `Only ${pathTarget(n.request).folder}`
-                              : `Only in ${pathTarget(n.request).folder}`}
-                          </span>
-                          <span className={`text-xs ${muted}`}>
-                            {pathTarget(n.request).isFile
-                              ? "It asks again for any other file."
-                              : "It asks again for a file in any other folder."}
-                          </span>
-                        </span>
-                      ),
-                    },
-                    {
-                      value: "provider",
-                      label: (
-                        <span className="flex flex-col">
-                          <span className={strong}>
-                            Anywhere in {providerFiles(n.request.serverName)}
-                          </span>
-                          <span className={`text-xs ${muted}`}>
-                            Any folder, new ones included, for each{" "}
-                            {n.request.serverName} tool this bot always uses.
-                            What {n.request.serverName} can reach is set in its
-                            own settings.
-                          </span>
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </div>
-            ) : null}
-            <div className="flex flex-row flex-wrap items-center gap-2">
-              {n.kind === "approval" ? (
-                <>
-                  <Button
-                    size="sm"
-                    title="Allow once"
-                    disabled={!!busy[n.id]}
-                    onClick={() =>
-                      act(n, () =>
-                        contacts.approve(n.approvalId, { allow: true }),
-                      )
-                    }
-                  />
-                  {canAlwaysAllow(n.request) ? (
-                    <Button2
-                      size="sm"
-                      title="Always allow"
-                      disabled={!!busy[n.id]}
-                      onClick={() => alwaysAllow(n)}
-                    />
-                  ) : null}
-                  <Button3
-                    size="sm"
-                    danger
-                    title="Deny"
-                    disabled={!!busy[n.id]}
-                    onClick={() =>
-                      act(n, () =>
-                        contacts.approve(n.approvalId, { allow: false }),
-                      )
-                    }
-                  />
-                </>
-              ) : n.kind === "failed" ? (
-                n.reconnect ? (
-                  <Button
-                    size="sm"
-                    title={n.provider ? `Reconnect ${n.provider}` : "Reconnect"}
-                    onClick={() => reconnect(n)}
-                  />
-                ) : (
-                  <Button
-                    size="sm"
-                    title="Retry"
-                    disabled={!!busy[n.id]}
-                    onClick={() => act(n, () => botsApi().run(n.botId))}
-                  />
-                )
-              ) : n.kind === "job" ? (
-                // A job waiting on you (DASH-166): its step on the Jobs
-                // page, where it's answered.
-                <Button
-                  size="sm"
-                  title={
-                    jobNumberText(n.job)
-                      ? `Open job ${jobNumberText(n.job)}`
-                      : "Open the job"
-                  }
-                  onClick={() => onOpen(n.open)}
-                />
-              ) : n.kind === "test" ? (
-                // Its test is in the conversation's panel (TST-003).
-                <Button
-                  size="sm"
-                  title="Test it"
-                  onClick={() => onOpen(n.open)}
-                />
-              ) : n.kind === "botchange" ? (
-                // No passphrase: the user is at Dash (DASH-42).
-                <>
-                  <Button
-                    size="sm"
-                    title="Confirm"
-                    disabled={!!busy[n.id]}
-                    onClick={() => answerChange(n, true)}
-                  />
-                  <Button3
-                    size="sm"
-                    danger
-                    title="Deny"
-                    disabled={!!busy[n.id]}
-                    onClick={() => answerChange(n, false)}
-                  />
-                </>
-              ) : n.kind === "botform" ? (
-                <>
-                  <Button
-                    size="sm"
-                    title="Open its form"
-                    onClick={() => reopenBotForm(n.draftId)}
-                  />
-                  <Button3
-                    size="sm"
-                    title="Discard"
-                    onClick={() => dropBotForm(n.draftId)}
-                  />
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  title="Review in conversation"
-                  onClick={() => onOpen(n.open)}
-                />
-              )}
-              <span className="flex-1" />
-              {n.kind !== "plan" &&
-              n.kind !== "test" &&
-              n.kind !== "job" &&
-              n.open ? (
-                <button
-                  type="button"
-                  onClick={() => onOpen(n.open)}
-                  className={`text-xs ${link}`}
-                >
-                  Details
-                </button>
-              ) : null}
-            </div>
-            {n.kind === "approval" && canAlwaysAllow(n.request) ? (
-              <span className={`text-xs ${muted}`}>
-                {alwaysAllowLine(n.request, reach[n.id] || "site")}
-              </span>
-            ) : null}
-          </div>
-        ))
+        needs.map((n) => {
+          // The screen map's cards (DASH-330): W3, a plan, a question.
+          const own = ownCard(n);
+          if (n.kind === "folder")
+            return (
+              <FolderCard
+                key={n.id}
+                n={n}
+                onDone={(it) => list.answered(it.id)}
+              />
+            );
+          if (n.kind === "job")
+            return (
+              <JobNeedCard
+                key={n.id}
+                n={n}
+                dashboardName={(dashboards || {})[n.dashboard] || ""}
+                onOpen={onOpen}
+                onGoTo={onGoTo}
+                onAnswer={onAnswer}
+                fallback={own}
+              />
+            );
+          return own;
+        })
       ) : saved.length ? null : (
         <span
           className={`text-sm ${muted}`}
