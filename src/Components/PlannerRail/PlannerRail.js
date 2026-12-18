@@ -324,51 +324,55 @@ export const PlannerRail = ({
           {/* The board's head (L2): the lead's avatar and name, then ✕.
               Pause all stays beside them until call 4 moves it (kept,
               DASH-330); Back to the rail shows in the full view. */}
-          <PanelHeader
-            testId="planner-rail-head"
-            title={
-              <span className="flex flex-row items-center gap-2 min-w-0">
-                <ChatAvatar size="md">{initials(lead.name)}</ChatAvatar>
-                <span className="truncate">{lead.name}</span>
-              </span>
-            }
-            actions={
-              <>
-                {pauseAll.can ? (
-                  <Button2
-                    size="sm"
-                    onClick={pauseAll.toggle}
-                    ariaLabel={
-                      pauseAll.paused ? "Resume all bots" : "Pause all bots"
-                    }
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <FontAwesomeIcon
-                        icon={pauseAll.paused ? "play" : "pause"}
-                        className="h-3 w-3"
-                      />
-                      {pauseAll.paused ? "Resume all" : "Pause all"}
-                    </span>
-                  </Button2>
-                ) : null}
-                {/* The full view opens by itself when the Lead needs the
+          {/* Not the Panel's direct child: dash-react's aurora CSS sizes a
+              direct child's title 16px; the board's is 14px (DASH-330). */}
+          <div className="flex-shrink-0">
+            <PanelHeader
+              testId="planner-rail-head"
+              title={
+                <span className="flex flex-row items-center gap-2 min-w-0">
+                  <ChatAvatar size="md">{initials(lead.name)}</ChatAvatar>
+                  <span className="truncate">{lead.name}</span>
+                </span>
+              }
+              actions={
+                <>
+                  {pauseAll.can ? (
+                    <Button2
+                      size="sm"
+                      onClick={pauseAll.toggle}
+                      ariaLabel={
+                        pauseAll.paused ? "Resume all bots" : "Pause all bots"
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <FontAwesomeIcon
+                          icon={pauseAll.paused ? "play" : "pause"}
+                          className="h-3 w-3"
+                        />
+                        {pauseAll.paused ? "Resume all" : "Pause all"}
+                      </span>
+                    </Button2>
+                  ) : null}
+                  {/* The full view opens by itself when the Lead needs the
                     room; from there this goes back to the rail. */}
-                {expanded ? (
+                  {expanded ? (
+                    <ButtonIcon3
+                      icon="compress"
+                      ariaLabel="Back to the rail"
+                      tooltip="Back to the rail"
+                      onClick={back}
+                    />
+                  ) : null}
                   <ButtonIcon3
-                    icon="compress"
-                    ariaLabel="Back to the rail"
-                    tooltip="Back to the rail"
-                    onClick={back}
+                    icon="xmark"
+                    ariaLabel={`Close ${lead.name}`}
+                    onClick={close}
                   />
-                ) : null}
-                <ButtonIcon3
-                  icon="xmark"
-                  ariaLabel={`Close ${lead.name}`}
-                  onClick={close}
-                />
-              </>
-            }
-          />
+                </>
+              }
+            />
+          </div>
           <div
             className="px-4 pt-1 flex-shrink-0"
             // In the full view the tabs keep the rail's width.
