@@ -93,7 +93,7 @@ export function savedDashboardAccount(workspace, type, providers) {
 }
 
 /**
- * Every service the dashboard's widgets and bots use, in that order.
+ * Every service the dashboard's widgets and bots use, by name.
  *
  * @param {object} args
  * @param {object} args.workspace
@@ -134,7 +134,7 @@ export function buildConnections({
   }));
   for (const { services } of botTypes) services.forEach((s) => add(s.type));
 
-  return types.map((type) => {
+  const list = types.map((type) => {
     const list = providers.filter((p) => !isConnector(p) && p.type === type);
     const connectors = providers
       .filter((p) => isConnector(p) && connectorService(p, types) === type)
@@ -203,6 +203,8 @@ export function buildConnections({
         botRows.some((b) => b.needs || b.wontRun),
     };
   });
+  // By name, as the board lists them (GitHub, Jira, Slack).
+  return list.sort((x, y) => x.label.localeCompare(y.label));
 }
 
 /** The account options: "trops (default)" for the app default. */

@@ -92,6 +92,16 @@ afterEach(() => {
   delete window.mainApi;
 });
 
+// Services are listed by name (Gmail, then Slack): open Slack first.
+function openSlack() {
+  const row = screen.queryByTestId("provider-type-slack");
+  if (row) fireEvent.click(within(row).getAllByRole("button")[0]);
+}
+function slackPick() {
+  if (!screen.queryByLabelText("SlackWidget Slack account")) openSlack();
+  return screen.getByLabelText("SlackWidget Slack account");
+}
+
 describe("Dashboard settings — window", () => {
   it("is titled with the dashboard and says what still needs a provider", () => {
     renderModal();
@@ -146,7 +156,7 @@ describe("Dashboard settings — footer", () => {
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "No unsaved changes",
     );
-    fireEvent.change(screen.getByLabelText("SlackWidget Slack account"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
@@ -154,9 +164,7 @@ describe("Dashboard settings — footer", () => {
     );
     fireEvent.click(menuItem("Dependencies"));
     fireEvent.click(menuItem("Connections"));
-    expect(screen.getByLabelText("SlackWidget Slack account")).toHaveValue(
-      "Slack Work",
-    );
+    expect(slackPick()).toHaveValue("Slack Work");
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "1 unsaved change",
     );
@@ -164,14 +172,14 @@ describe("Dashboard settings — footer", () => {
     expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
       "No unsaved changes",
     );
-    expect(screen.getByLabelText("SlackWidget Slack account")).toHaveValue("");
+    expect(slackPick()).toHaveValue("");
   });
 
   it("Save sends the staged provider choices and closes", () => {
     const onSaveBindings = jest.fn();
     const { setIsOpen } = renderModal({ onSaveBindings });
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("SlackWidget Slack account"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -187,7 +195,7 @@ describe("Dashboard settings — footer", () => {
 
   it("✕ with nothing unsaved closes; with changes it asks first", () => {
     const { setIsOpen } = renderModal();
-    fireEvent.change(screen.getByLabelText("SlackWidget Slack account"), {
+    fireEvent.change(slackPick(), {
       target: { value: "Slack Work" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -288,6 +296,7 @@ describe("Dashboard settings — Connections page", () => {
     renderModal();
     expect(screen.getByTestId("provider-type-slack")).toBeInTheDocument();
     expect(screen.getByTestId("provider-type-gmail")).toBeInTheDocument();
+    openSlack();
     const row = screen.getByTestId("provider-row");
     expect(within(row).getByText("Required")).toBeInTheDocument();
   });
@@ -303,6 +312,7 @@ describe("Dashboard settings — Connections page", () => {
 
   it("This dashboard uses sets one account that every widget on Same as dashboard follows (34)", () => {
     renderModal();
+    openSlack();
     const row = screen.getByTestId("provider-row");
     expect(within(row).getByText("Required")).toBeInTheDocument();
     fireEvent.change(
@@ -311,7 +321,7 @@ describe("Dashboard settings — Connections page", () => {
         target: { value: "Slack Work" },
       },
     );
-    expect(screen.getByLabelText("SlackWidget Slack account")).toHaveValue("");
+    expect(slackPick()).toHaveValue("");
     expect(
       within(screen.getByTestId("provider-row")).getByText(
         "Same as dashboard (Slack Work)",
@@ -332,6 +342,7 @@ describe("Dashboard settings — Connections page", () => {
     renderModal();
     expect(screen.getByText("Services")).toBeInTheDocument();
     expect(screen.queryByText("Provider types")).toBeNull();
+    openSlack();
     fireEvent.click(
       screen.getByRole("button", { name: "+ Connect a Slack account" }),
     );

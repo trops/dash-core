@@ -11,7 +11,6 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { numberDuplicateLabels } from "../../../utils/numberDuplicateLabels";
-import { SELECT_PAD } from "../../Bots/SettingsPages/parts";
 import {
   accountOptions,
   botOptions,
@@ -181,7 +180,6 @@ export function ProvidersPage({
               <SelectInput
                 ariaLabel={`${svc.label} account for this dashboard`}
                 placeholder={`No ${svc.label} account yet`}
-                padding={SELECT_PAD}
                 value={svc.dashboard}
                 onChange={(v) => onAccount(type, v)}
                 options={accountOptions(svc)}
