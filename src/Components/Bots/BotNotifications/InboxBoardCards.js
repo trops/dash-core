@@ -8,7 +8,7 @@ import {
   StatusBadge,
 } from "@trops/dash-react";
 import { useGoal } from "../../../hooks/useGoals";
-import { goalNeedsYou } from "../../Jobs/NeedsYouCards";
+import { GoalNeedsYouCard, goalNeedsYou } from "../../Jobs/NeedsYouCards";
 import { ApprovalStopById } from "../../Jobs/ApprovalCard";
 
 /**
@@ -144,4 +144,30 @@ export const JobNeedCard = ({
     );
   }
   return fallback;
+};
+
+/**
+ * A goal (a bot's checks job) waiting on you outside any job (DASH-330):
+ * its card — the shared approval card for a "You approve" stop — answered
+ * here; else `fallback`.
+ */
+export const GoalNeedCard = ({ n, fallback = null }) => {
+  const { goal, refresh } = useGoal(n.goalId || null);
+  if (!goal || !goalNeedsYou(goal)) return fallback;
+  return (
+    <GoalNeedsYouCard
+      goal={goal}
+      refreshGoal={refresh}
+      onAction={async (taskId, action) => {
+        const api =
+          typeof window !== "undefined" && window.mainApi
+            ? window.mainApi.goals
+            : null;
+        const r =
+          api && api.taskAction ? await api.taskAction(taskId, action) : null;
+        refresh();
+        return r;
+      }}
+    />
+  );
 };

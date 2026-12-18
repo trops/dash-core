@@ -15,7 +15,7 @@ import { whenText } from "./needsYou";
 import { dropBotForm, reopenBotForm } from "../botFormDrafts";
 import { jobNumberText } from "../../Jobs/jobText";
 import { canDismiss } from "./dismissedNeeds";
-import { FolderCard, JobNeedCard } from "./InboxBoardCards";
+import { FolderCard, GoalNeedCard, JobNeedCard } from "./InboxBoardCards";
 import {
   JobNumberLink,
   announceChange,
@@ -541,6 +541,8 @@ export const NeedsYouSection = ({
                 onDone={(it) => list.answered(it.id)}
               />
             );
+          if (n.kind === "goal")
+            return <GoalNeedCard key={n.id} n={n} fallback={own} />;
           if (n.kind === "job")
             return (
               <JobNeedCard

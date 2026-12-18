@@ -822,7 +822,10 @@ export const AskStep = ({
         className="flex-1 min-h-0 overflow-y-auto"
         onScroll={onScroll}
       >
-        <div ref={content} className="w-full flex flex-col gap-4 px-8 py-5">
+        <div
+          ref={content}
+          className={`w-full flex flex-col ${inRail ? "gap-2 px-4 py-3" : "gap-4 px-8 py-5"}`}
+        >
           {messages.map((m, i) => (
             <React.Fragment key={m.who === "step" && m.id ? m.id : i}>
               {hideMessage && hideMessage(m, i) ? null : m.who === "you" ? (

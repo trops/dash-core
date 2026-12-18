@@ -108,4 +108,35 @@ export function useGoal(goalId) {
   return { goal, loading, refresh };
 }
 
+/**
+ * useGoalsOf(ids) → { goals }: the goals of several dashboards (DASH-330:
+ * the lead's Inbox counts a goal waiting on you outside any job, as the
+ * team bar does), kept fresh on goals:changed.
+ */
+export function useGoalsOf(ids = []) {
+  const [goals, setGoals] = useState([]);
+  const key = (ids || []).map(String).sort().join(",");
+  const refresh = useCallback(async () => {
+    const api = goalsApi();
+    const list = key ? key.split(",") : [];
+    if (!api || typeof api.list !== "function" || !list.length) {
+      setGoals([]);
+      return;
+    }
+    try {
+      const all = await Promise.all(
+        list.map((id) => Promise.resolve(api.list(id)).catch(() => [])),
+      );
+      setGoals(all.flatMap((g) => (Array.isArray(g) ? g : [])));
+    } catch (_e) {
+      // keep the last list on a transient IPC error
+    }
+  }, [key]);
+  useEffect(() => {
+    refresh();
+    return subscribe(() => refresh());
+  }, [refresh]);
+  return { goals };
+}
+
 export default useGoals;

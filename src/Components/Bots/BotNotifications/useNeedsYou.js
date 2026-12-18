@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useBotContacts } from "../useBotContacts";
 import { useTeamLeads } from "../../AiAssistant/components/RecipientPicker";
 import { useJobs } from "../../../hooks/useJobs";
+import { useGoalsOf } from "../../../hooks/useGoals";
 import { openJobOfBot } from "../../Jobs/jobText";
 import { needsYou } from "./needsYou";
 
@@ -104,6 +105,18 @@ export function useNeedsYou({
   // Every dashboard's recent jobs (DASH-170): what each entry was part of,
   // and the jobs that wait on you (DASH-166).
   const { jobs: recentJobs } = useJobs(null, { limit: 200 });
+  // Goals waiting on you outside any job (DASH-330): the team bar counts
+  // them, so the Inbox lists them too.
+  const goalIds = useMemo(
+    () =>
+      dashboards
+        ? Object.keys(dashboards)
+        : current != null
+          ? [String(current)]
+          : [],
+    [dashboards, current],
+  );
+  const { goals } = useGoalsOf(goalIds);
   const bots = useMemo(
     () => [
       ...(contacts.bots || []),
@@ -126,6 +139,7 @@ export function useNeedsYou({
         jobOfBot: (botId) => openJobOfBot(recentJobs, botId),
         jobs: recentJobs,
         botChanges,
+        goals,
       }),
     [
       contacts,
@@ -137,6 +151,7 @@ export function useNeedsYou({
       seenAt,
       recentJobs,
       botChanges,
+      goals,
     ],
   );
   return { needs, contacts, bots, leads, recentJobs };

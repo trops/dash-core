@@ -108,7 +108,7 @@ import { useIssueCounts } from "../../hooks/useIssues";
 import { useJobCounts, useJobs } from "../../hooks/useJobs";
 import { jobCounts, jobFocusOf } from "../Jobs/jobText";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
-import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
+import { goalNeedsHere, jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
 import { ProviderSetupHost } from "../Provider/ProviderSetupHost";
 import { AppPage } from "../AppPages/AppPage";
@@ -415,7 +415,12 @@ const DashboardStageInner = ({
   });
   // The Jobs button's counts (the team bar's and the Workflow's): its
   // "needs you" is the lead's Inbox for this dashboard (DASH-330).
-  const jobButtonCounts = jobCountsOf(goalCount, dashboardJobCount, jobNeeds);
+  const jobButtonCounts = jobCountsOf(
+    goalCount,
+    dashboardJobCount,
+    jobNeeds,
+    goalNeedsHere(everyNeed, workspaceSelected?.id ?? null),
+  );
   const hasTeamStrip = placement.strip;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it

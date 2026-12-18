@@ -1,5 +1,9 @@
 import { jobButtonCounts } from "./jobsPanelView";
-import { needsYou, jobNeedsHere } from "../Bots/BotNotifications/needsYou";
+import {
+  needsYou,
+  jobNeedsHere,
+  goalNeedsHere,
+} from "../Bots/BotNotifications/needsYou";
 import { goalCounts } from "../Goals/goalText";
 import { jobCounts } from "./jobText";
 
@@ -26,15 +30,39 @@ describe("jobButtonCounts — the team bar counts what the Inbox lists", () => {
   };
   const strayGoal = { id: "goal_x", status: "ready" };
 
-  it("a goal waiting outside any job isn't counted: bar and Inbox both 0", () => {
-    const items = needsYou({ jobs: [running], dashboards: { [ws]: "CF" } });
+  it("a goal waiting outside any job: the Inbox lists it and the bar counts it", () => {
+    const goal = {
+      id: "goal_x",
+      workspaceId: ws,
+      status: "ready",
+      flow: { kind: "bot-checks" },
+    };
+    const items = needsYou({
+      jobs: [running],
+      goals: [goal],
+      dashboards: { [ws]: "CF" },
+    });
     const counts = jobButtonCounts(
       goalCounts([strayGoal]),
       jobCounts([running]),
       jobNeedsHere(items, ws),
+      goalNeedsHere(items, ws),
     );
-    expect(items).toHaveLength(0);
-    expect(counts).toEqual({ running: 1, needYou: 0 });
+    expect(items.map((n) => n.kind)).toEqual(["goal"]);
+    expect(counts).toEqual({ running: 1, needYou: 1 });
+  });
+
+  it("a goal inside an open job is that job's, not counted twice", () => {
+    const inJob = {
+      ...waiting,
+      steps: [{ ...waiting.steps[0], goalId: "goal_y" }],
+    };
+    const items = needsYou({
+      jobs: [inJob],
+      goals: [{ id: "goal_y", workspaceId: ws, status: "ready" }],
+      dashboards: { [ws]: "CF" },
+    });
+    expect(items.map((n) => n.kind)).toEqual(["job"]);
   });
 
   it("a job waiting on you: the bar says 1 and the Inbox lists that job", () => {
