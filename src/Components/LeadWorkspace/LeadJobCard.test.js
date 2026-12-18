@@ -9,7 +9,6 @@ import {
 } from "@testing-library/react";
 import {
   LeadJobCard,
-  LeadJobNeeds,
   LeadJobOffer,
   offerTitle,
   stopNumber,
@@ -128,45 +127,6 @@ describe("job-started", () => {
     );
     expect(screen.getByText("Started · job #14")).toBeInTheDocument();
     expect(screen.queryByText("Start job")).toBeNull();
-  });
-});
-
-describe("plan-ready: the job stops for your OK, in the chat", () => {
-  it("its title, its step, the work, Approve / Send back / Stop job", () => {
-    const onApprove = jest.fn();
-    const onSendBack = jest.fn();
-    const onStop = jest.fn();
-    render(
-      <LeadJobNeeds
-        title="Planner for DASH-271 · needs your OK"
-        stepN={stopNumber(STEPS, "p")}
-        work={"1. Round with Math.round.\n2. Add tests."}
-        botName="Planner"
-        onApprove={onApprove}
-        onSendBack={onSendBack}
-        onStop={onStop}
-      />,
-    );
-    expect(
-      screen.getByText("Planner for DASH-271 · needs your OK"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("step 4")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Approve"));
-    expect(onApprove).toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Stop job"));
-    expect(onStop).toHaveBeenCalled();
-    // Send back asks for a note for the bot first.
-    fireEvent.click(screen.getByText("Send back"));
-    fireEvent.change(screen.getByLabelText("Note for Planner"), {
-      target: { value: "Keep it to one file." },
-    });
-    fireEvent.click(screen.getByText("Send back"));
-    expect(onSendBack).toHaveBeenCalledWith("Keep it to one file.");
-  });
-  it("approved: a green Approved", () => {
-    render(<LeadJobNeeds title="x" approved />);
-    expect(screen.getByText("Approved")).toBeInTheDocument();
-    expect(screen.queryByText("Approve")).toBeNull();
   });
 });
 

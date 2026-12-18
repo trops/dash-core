@@ -23,6 +23,7 @@ import { ChatMessage } from "@trops/dash-react";
 import { ChooseProviderDialog } from "../Create/ProviderPick";
 import { JobStrip } from "../Jobs/JobStrip";
 import { LeadReplies } from "./LeadReplies";
+import { ApprovalStopById } from "../Jobs/ApprovalCard";
 import {
   ReuseReview,
   ReuseSettings,
@@ -721,7 +722,20 @@ export function chatSteps(ctx) {
   const nextInChat =
     !!next && !wizardOn && !reuseOn && !pickCard && next !== "build";
   const renderAfter = (m, i, api) => {
-    const said = renderAfterMessage(m, i, api);
+    const after = renderAfterMessage(m, i, api);
+    // The lead's note on a job's "You approve" stop (DASH-330): the shared
+    // approval card under it, live (answered anywhere, it says how).
+    const said =
+      m && m.stop && m.stop.jobId ? (
+        <>
+          {after}
+          <div className="self-start w-full max-w-2xl">
+            <ApprovalStopById jobId={m.stop.jobId} stepId={m.stop.stepId} />
+          </div>
+        </>
+      ) : (
+        after
+      );
     // The replies the lead's latest answer offers (DASH-330).
     const before =
       m && m.who === "lead" && m.replies && i === messages.length - 1 ? (

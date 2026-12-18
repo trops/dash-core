@@ -297,9 +297,7 @@ describe("openJobOnDashboard", () => {
 
 describe("the approve card on the Jobs screen (DASH-339)", () => {
   // eslint-disable-next-line global-require
-  const { ApproveCard } = require("./NeedsYouCards");
-  // eslint-disable-next-line global-require
-  const { ScreenCards } = require("./CardFrame");
+  const { ApprovalCard } = require("./ApprovalCard");
   // eslint-disable-next-line global-require
   const { approveTitle } = require("./needsYouView");
 
@@ -318,15 +316,14 @@ describe("the approve card on the Jobs screen (DASH-339)", () => {
     const onApprove = jest.fn();
     const onSendBack = jest.fn();
     render(
-      <ScreenCards.Provider value={true}>
-        <ApproveCard
-          botName="Planner"
-          work="The plan"
-          checkName="Plan approved"
-          onApprove={onApprove}
-          onSendBack={onSendBack}
-        />
-      </ScreenCards.Provider>,
+      <ApprovalCard
+        botName="Planner"
+        what="Plan"
+        approveLabel={approveTitle("Plan approved")}
+        summary="The plan"
+        onApprove={onApprove}
+        onSendBack={onSendBack}
+      />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Approve plan" }));
     expect(onApprove).toHaveBeenCalled();

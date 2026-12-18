@@ -7,12 +7,10 @@ import {
   Card,
   ListRow,
   StatusBadge,
-  TextArea,
   useDashTokens,
 } from "@trops/dash-react";
-import { useJobs } from "../../hooks/useJobs";
-import { useGoal } from "../../hooks/useGoals";
-import { goalNeedsYou } from "../Jobs/NeedsYouCards";
+import { useJob, useJobs } from "../../hooks/useJobs";
+import { ApprovalStop } from "../Jobs/ApprovalCard";
 import { jobNumberText, needsYouStep, startedJob } from "../Jobs/jobText";
 import { lineBots, lineSteps } from "../Bots/Workflow/workflowModel";
 import { teamCantStart } from "../Bots/teamRun";
@@ -33,7 +31,8 @@ import { isOnTeam } from "../Bots/teamUtils";
  *
  * Start runs the workflow's bot with the task, as the team strip's Run now
  * (its setup must let it); the job then shows as "Started · job #N", and
- * when it stops for your OK, the stop comes back here (LeadJobNeeds):
+ * when it stops for your OK, the stop comes back here (the shared
+ * ApprovalCard, DASH-330):
  * Approve, Send back (with a note for the bot), Stop job.
  */
 
@@ -223,140 +222,21 @@ export function LeadJobOffer({
 }
 
 /**
- * The started job's stop for your OK, in the chat (the board's "Plan for
- * DASH-271 · needs your OK"): the bot's work, then Approve, Send back (a
- * note for the bot) and Stop job. Nothing while the job doesn't need you.
+ * The started job's stop for your OK, in the chat: the shared approval
+ * card (DASH-330, John 2026-12-18), read live, with Open job.
  */
-export function LeadJobNeeds({
-  title,
-  stepN = null,
-  work = "",
-  approved = false,
-  busy = false,
-  botName = "the bot",
-  onApprove,
-  onSendBack,
-  onStop,
-}) {
-  const [backing, setBacking] = useState(false);
-  const [reason, setReason] = useState("");
-  return (
-    <Card
-      className="dr-chat-answer"
-      padding="px-3 py-2.5"
-      testId="lead-job-needs"
-    >
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <strong className="text-sm">{title}</strong>
-          {stepN ? (
-            <StatusBadge
-              dot={false}
-              state="warning"
-              size="sm"
-              label={`step ${stepN}`}
-            />
-          ) : null}
-        </div>
-        {work ? (
-          <span className="text-sm whitespace-pre-wrap">{work}</span>
-        ) : null}
-        {approved ? (
-          <span className="self-start">
-            <StatusBadge dot={false} state="success" label="Approved" />
-          </span>
-        ) : backing ? (
-          <div className="flex flex-col gap-2">
-            <TextArea
-              label={`Note for ${botName}`}
-              rows={2}
-              value={reason}
-              onChange={(v) => setReason(v)}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button2
-                title="Send back"
-                size="sm"
-                disabled={busy || !reason.trim()}
-                onClick={() => onSendBack(reason.trim())}
-              />
-              <Button3
-                title="Cancel"
-                size="sm"
-                onClick={() => setBacking(false)}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              title="Approve"
-              size="sm"
-              disabled={busy}
-              onClick={onApprove}
-            />
-            <Button2
-              title="Send back"
-              size="sm"
-              disabled={busy}
-              onClick={() => setBacking(true)}
-            />
-            <Button3
-              title="Stop job"
-              size="sm"
-              disabled={busy}
-              onClick={onStop}
-            />
-          </div>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-/** The started job's stop, read live (useJobs / useGoal). */
-function StartedJobNeeds({ jobRecord, steps, offerTitleText, onChanged }) {
+function StartedJobNeeds({ jobRecord, onChanged }) {
   const step = needsYouStep(jobRecord);
-  const { goal, refresh } = useGoal((step && step.goalId) || null);
-  useEffect(() => {
-    if (step && step.goalId) refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step && step.status, step && step.summary]);
-  const need = goal ? goalNeedsYou(goal) : null;
-  const [busy, setBusy] = useState(false);
-  const [approved, setApproved] = useState(false);
-  if (!step || !need || !need.task) return null;
-  const act = async (fn, after) => {
-    setBusy(true);
-    try {
-      const r = await fn();
-      if (!(r && r.error) && after) after();
-    } finally {
-      setBusy(false);
-      onChanged();
-      refresh();
-    }
-  };
-  const task = (action) => () => {
-    const g = goalsApi();
-    return g && g.taskAction ? g.taskAction(need.task.id, action) : null;
-  };
+  const { job } = useJob(jobRecord && step ? jobRecord.id : null);
+  if (!step) return null;
+  const full =
+    job && (job.steps || []).find((s) => s && s.id === step.id) ? job : null;
   return (
-    <LeadJobNeeds
-      title={`${step.botName || "A bot"} for ${offerTitleText} · needs your OK`}
-      stepN={stopNumber(steps, step.botId)}
-      work={step.summary || ""}
-      botName={step.botName || "the bot"}
-      busy={busy}
-      approved={approved}
-      onApprove={() => act(task("done"), () => setApproved(true))}
-      onSendBack={(reason) => act(task({ type: "send-back", reason }))}
-      onStop={() =>
-        act(() => {
-          const b = botsApi();
-          return b && b.stopJob ? b.stopJob(jobRecord.id) : null;
-        })
-      }
+    <ApprovalStop
+      job={full || jobRecord}
+      step={(full && full.steps.find((s) => s.id === step.id)) || step}
+      withOpenJob
+      onChanged={onChanged}
     />
   );
 }

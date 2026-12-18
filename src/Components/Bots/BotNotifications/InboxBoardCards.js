@@ -9,6 +9,7 @@ import {
 } from "@trops/dash-react";
 import { useGoal } from "../../../hooks/useGoals";
 import { goalNeedsYou } from "../../Jobs/NeedsYouCards";
+import { ApprovalStopById } from "../../Jobs/ApprovalCard";
 
 /**
  * The lead panel's Inbox cards as the screen map draws them (DASH-330,
@@ -17,9 +18,8 @@ import { goalNeedsYou } from "../../Jobs/NeedsYouCards";
  *
  *   folder    "<team> · Job #N wants to start" · Same folder (W3): Wait
  *             for it / Start anyway (bots.waitForFolder / startAnyway)
- *   plan      "<bot> · Job #N · <dashboard>" · Plan: a plan's "You approve"
- *             stop. Approve (its goal's task done) / Open plan (the Jobs
- *             screen at that step)
+ *   approval  any bot's "You approve" stop: the shared ApprovalCard
+ *             (Jobs/ApprovalCard.js), with Open job
  *   question  "<bot> · <dashboard>" · Question: a bot's question. Answer
  *             here / Go to <dashboard>
  *
@@ -31,17 +31,6 @@ function botsApi() {
     ? window.mainApi.bots
     : null;
 }
-function goalsApi() {
-  return typeof window !== "undefined" && window.mainApi
-    ? window.mainApi.goals
-    : null;
-}
-
-/** A plan's stop: a "You approve" after a bot that plans. */
-export const isPlanStop = (need, botName) =>
-  !!need &&
-  (need.kind === "approve" || need.kind === "review") &&
-  /plan/i.test(String(botName || ""));
 
 /** The board's card frame: title, badge, line, buttons. */
 export const BoardCard = ({
@@ -103,8 +92,9 @@ export const FolderCard = ({ n, onDone }) => {
 };
 
 /**
- * A job waiting on you: the board's Plan or Question card when its step's
- * checks wait for that (its goal), else `fallback` (the Inbox's own card).
+ * A job waiting on you: the shared approval card or the board's Question
+ * card when its step's checks wait for that (its goal), else `fallback`
+ * (the Inbox's own card).
  */
 export const JobNeedCard = ({
   n,
@@ -116,43 +106,19 @@ export const JobNeedCard = ({
 }) => {
   const { goal, refresh } = useGoal(n.goalId || null);
   const need = goalNeedsYou(goal);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const botName = n.botName || (need && need.bot && need.bot.name) || "";
-  const number = n.job && n.job.number ? `Job #${n.job.number}` : "";
   const openStep = () =>
     onOpen &&
     onOpen({ jobId: n.jobId, stepId: n.stepId, workspaceId: n.dashboard });
-  if (isPlanStop(need, botName)) {
-    const approve = async () => {
-      const api = goalsApi();
-      if (!api || typeof api.taskAction !== "function") return;
-      setBusy(true);
-      setError("");
-      try {
-        const r = await api.taskAction(need.task.id, "done");
-        if (r && r.error) setError(r.error);
-      } catch (e) {
-        setError((e && e.message) || "That didn't work.");
-      } finally {
-        setBusy(false);
-        refresh();
-      }
-    };
+  // Any bot's "You approve" stop: the shared approval card (DASH-330,
+  // John 2026-12-18), with Open job.
+  if (need && (need.kind === "approve" || need.kind === "review")) {
     return (
-      <BoardCard
-        title={[botName, number, dashboardName].filter(Boolean).join(" · ")}
-        badge="Plan"
-        text={n.planText || n.text}
-      >
-        <Button size="sm" disabled={busy} onClick={approve}>
-          Approve
-        </Button>
-        <Button2 size="sm" onClick={openStep}>
-          Open plan
-        </Button2>
-        {error ? <span className="text-xs dr-role-faint">{error}</span> : null}
-      </BoardCard>
+      <ApprovalStopById
+        jobId={n.jobId}
+        stepId={n.stepId}
+        onOpenJob={openStep}
+      />
     );
   }
   if (need && need.kind === "ask") {

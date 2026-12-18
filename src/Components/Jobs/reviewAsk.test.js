@@ -1,6 +1,6 @@
 import React from "react";
 import "@testing-library/jest-dom";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { GoalNeedsYouCard, goalNeedsYou } from "./NeedsYouCards";
 import { reviewAskTitle, reviewVerdictText } from "./needsYouView";
 import {
@@ -99,9 +99,7 @@ describe("a reviewer's ask (DASH-206)", () => {
   it("shows the approval card with the reason; Approve and Send back work as a you step's", () => {
     const onAction = jest.fn();
     render(<GoalNeedsYouCard goal={goal} onAction={onAction} />);
-    expect(
-      screen.getByText(reviewAskTitle("Plan Reviewer", "Triage")),
-    ).toBeInTheDocument();
+    // The shared approval card (DASH-330), the reviewer's verdict on it.
     const verdict = screen.getByTestId("job-review-verdict");
     expect(verdict).toHaveAttribute("data-verdict", "ask");
     expect(verdict).toHaveTextContent(
@@ -110,8 +108,7 @@ describe("a reviewer's ask (DASH-206)", () => {
     expect(screen.getByTestId("job-review-said")).toHaveTextContent(
       "The ticket leaves the colour open",
     );
-    fireEvent.click(screen.getByText("Approve"));
-    expect(onAction).toHaveBeenCalledWith("task_1", "done");
+    fireEvent.click(screen.getByText("Send back…"));
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "Use the warning token" },
     });
@@ -120,6 +117,10 @@ describe("a reviewer's ask (DASH-206)", () => {
       type: "send-back",
       reason: "Use the warning token",
     });
+    cleanup();
+    render(<GoalNeedsYouCard goal={goal} onAction={onAction} />);
+    fireEvent.click(screen.getByText("Approve"));
+    expect(onAction).toHaveBeenCalledWith("task_1", "done");
   });
 });
 

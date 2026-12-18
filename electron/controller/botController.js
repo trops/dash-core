@@ -384,6 +384,7 @@ const stepMethods = require("./botStepMethods"); // setup, teardown, always (DAS
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
+const stopNotes = require("./stopNoteMethods"); // the lead's note (DASH-330)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
   if (!jobId || !willStart || (opts && opts.trigger === "flow")) return null;
@@ -835,6 +836,7 @@ const botController = {
           // The commit its work passed at (DASH-185).
           if (info.state === "passed" && info.handOn !== false)
             this._noteHeadForGoal(info.goalId);
+          if (info.state === "waiting") stopNotes.onWaiting(this, info.goalId);
           if (info.handOn === false) this._nothingToHandOn(info);
           // Its checks failed it out (DASH-122): the step fails, with why.
           else if (info.failed)

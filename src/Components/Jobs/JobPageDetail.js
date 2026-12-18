@@ -332,6 +332,7 @@ export const JobPageDetail = ({
         >
           <FlatCards.Provider value={true}>
             <StepNeedsYou
+              job={job}
               step={askStep}
               goal={needsGoal}
               approvals={approvals}

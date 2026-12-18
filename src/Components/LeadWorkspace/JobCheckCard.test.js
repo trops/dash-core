@@ -175,8 +175,8 @@ describe("JobCheckCard", () => {
     const mock = mockGoalsApi([job]);
     render(<HandoffStep step={step} />);
     const card = await screen.findByTestId("job-waiting");
-    expect(card).toHaveTextContent("Your check: is Coordinator's work right?");
-    expect(card).toHaveTextContent('Coordinator\'s check "You approve"');
+    // The shared approval card (DASH-330).
+    expect(card).toHaveTextContent("Coordinator");
     expect(
       screen.getByRole("button", { name: "Edit Coordinator's checks ›" }),
     ).toBeInTheDocument();

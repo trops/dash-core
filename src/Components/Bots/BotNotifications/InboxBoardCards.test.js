@@ -9,6 +9,11 @@ jest.mock("../../../hooks/useGoals", () => ({
   useGoal: (id) => ({ goal: mockGoalOf[id] || null, refresh: jest.fn() }),
 }));
 jest.mock("../../Jobs/NeedsYouCards", () => ({ goalNeedsYou: (g) => g }));
+jest.mock("../../Jobs/ApprovalCard", () => ({
+  ApprovalStopById: ({ jobId, stepId }) => (
+    <span data-testid="approval-by-id">{`${jobId} ${stepId}`}</span>
+  ),
+}));
 
 beforeEach(() => {
   mockGoalOf = {};
@@ -59,33 +64,16 @@ describe("the lead panel's Inbox cards (DASH-330, the screen map)", () => {
     text: "DASH-251",
   };
 
-  it("a plan's stop: Approve moves its task on, Open plan opens the step", async () => {
+  it('any bot\'s "You approve" stop: the shared approval card, with Open job', () => {
     mockGoalOf.g1 = {
       kind: "approve",
       task: { id: "t1" },
       bot: { name: "Planner" },
     };
-    const onOpen = jest.fn();
     render(
-      <JobNeedCard n={job} dashboardName="Code Factory" onOpen={onOpen} />,
+      <JobNeedCard n={job} dashboardName="Code Factory" onOpen={() => {}} />,
     );
-    expect(
-      screen.getByText("Planner · Job #12 · Code Factory"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Plan")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await waitFor(() =>
-      expect(window.mainApi.goals.taskAction).toHaveBeenCalledWith(
-        "t1",
-        "done",
-      ),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Open plan" }));
-    expect(onOpen).toHaveBeenCalledWith({
-      jobId: "job_12",
-      stepId: "s2",
-      workspaceId: "1",
-    });
+    expect(screen.getByTestId("approval-by-id")).toHaveTextContent("job_12 s2");
   });
 
   it("a question: Answer here and Go to <dashboard>", () => {
