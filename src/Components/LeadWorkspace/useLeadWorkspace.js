@@ -83,6 +83,9 @@ export function useLeadWorkspace({
   // card picked on the first screen, and ← Back out of Ask AI.
   onPickKind = null,
   onBack = null,
+  // The lead named in the rail panel's head (DASH-330): the rail's chat
+  // header is left out when the chat is with that lead.
+  panelLead = null,
 }) {
   const props = {
     onClose,
@@ -534,6 +537,7 @@ export function useLeadWorkspace({
 
   return {
     layout,
+    panelLead,
     expanded,
     onPickKind,
     onBack,

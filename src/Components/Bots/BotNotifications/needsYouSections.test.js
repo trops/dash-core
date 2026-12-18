@@ -193,7 +193,8 @@ test("an approval is answered here: Allow once / Deny", async () => {
   // Another dashboard's is tagged with it.
   expect(items[0]).toHaveTextContent("Index Watch · Algolia Search");
   expect(within(items[0]).getByText("Algolia Search")).toBeInTheDocument();
-  expect(screen.getByText("Needs you · 2")).toBeInTheDocument();
+  // No heading without something to clear (DASH-330): the tab counts.
+  expect(screen.queryByText("Needs you · 2")).toBeNull();
   await waitFor(() =>
     expect(onNeedsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ count: 2 }),

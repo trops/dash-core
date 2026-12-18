@@ -253,6 +253,7 @@ export const JobStepLog = ({
 
       {needsYouApart ? null : (
         <StepNeedsYou
+          job={job}
           step={step}
           goal={goal}
           approvals={approvals}

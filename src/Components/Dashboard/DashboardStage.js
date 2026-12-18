@@ -95,6 +95,7 @@ import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
 import { goalCounts, shownGoals } from "../Goals/goalText";
+import { jobButtonCounts as jobCountsOf } from "../Jobs/jobsPanelView";
 import { BotPageModal } from "../Bots/BotPageModal";
 import { NewBotModal } from "../Bots/NewBotModal";
 import { dashboardCopy } from "../../utils/dashboardCopy";
@@ -107,7 +108,7 @@ import { useIssueCounts } from "../../hooks/useIssues";
 import { useJobCounts, useJobs } from "../../hooks/useJobs";
 import { jobCounts, jobFocusOf } from "../Jobs/jobText";
 import { useNeedsYou } from "../Bots/BotNotifications/useNeedsYou";
-import { jobNeedsHere } from "../Bots/BotNotifications/needsYou";
+import { goalNeedsHere, jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 
 import { ProviderSetupHost } from "../Provider/ProviderSetupHost";
 import { AppPage } from "../AppPages/AppPage";
@@ -405,9 +406,6 @@ const DashboardStageInner = ({
     () => needsByDashboard(everyNeed),
     [everyNeed],
   );
-  const goalsAttention = goalCount["needs-you"] + jobNeeds.length;
-  // Jobs being worked on: a plain count on "Jobs" when none needs you.
-  const goalsWorking = goalCount.working + dashboardJobCount.running;
   // The team bar (DASH-290, DASH-329): on every dashboard while viewing it
   // (not while its layout is edited), with its Workflow and Jobs.
   const placement = teamPlacement({
@@ -415,8 +413,14 @@ const DashboardStageInner = ({
     previewMode,
     workspace: workspaceSelected,
   });
-  // The Jobs button's counts (the team bar's and the Workflow's).
-  const jobButtonCounts = { running: goalsWorking, needYou: goalsAttention };
+  // The Jobs button's counts (the team bar's and the Workflow's): its
+  // "needs you" is the lead's Inbox for this dashboard (DASH-330).
+  const jobButtonCounts = jobCountsOf(
+    goalCount,
+    dashboardJobCount,
+    jobNeeds,
+    goalNeedsHere(everyNeed, workspaceSelected?.id ?? null),
+  );
   const hasTeamStrip = placement.strip;
 
   // Dashboard | Bots, per dashboard. The Bots view is a viewing mode: it
@@ -3809,15 +3813,12 @@ const DashboardStageInner = ({
             )}
             {!popout && (
               <WorkspaceContext.Provider value={dockWorkspaceContext}>
-                {/* The Planner rail (DASH-291): the Lead, Inbox, Running
-                  and History; every door to the Lead opens it. It
-                  replaces the host's dock: renderAiAssistant is still
-                  accepted (an older dash-electron passes it) but not
-                  drawn, so there's one rail whichever lands first. */}
+                {/* The lead's sidebar and panel (DASH-291, DASH-330); it
+                  replaces the host's dock (renderAiAssistant is accepted
+                  but not drawn). */}
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
-                  hideLauncher={!!widgetSheet}
                   leadProps={{
                     onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,

@@ -38,6 +38,7 @@ export const LeadConversation = ({ ws }) => {
     buildIt,
     building,
     contact,
+    panelLead,
     hairline,
     headerDone,
     headerRef,
@@ -113,7 +114,12 @@ export const LeadConversation = ({ ws }) => {
         narrow || create ? "" : "mx-3 my-3 rounded-xl border overflow-hidden"
       } ${hairline} ${panel.backgroundColor || ""}`}
     >
-      {create ? null : layout === "rail" && narrow ? (
+      {create ||
+      (layout === "rail" &&
+        narrow &&
+        panelLead &&
+        contact &&
+        contact.name === panelLead) ? null : layout === "rail" && narrow ? (
         // The rail (DASH-308, the Main board): straight into the chat —
         // who it's with, no bar of switches. Past chats are in History.
         <header

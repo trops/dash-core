@@ -80,6 +80,8 @@ const {
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
   BOTS_DRY_RUN,
+  BOTS_WAIT_FOR_FOLDER,
+  BOTS_START_ANYWAY,
   BOTS_SET_USES_HANDOFFS,
   BOTS_CHECK_PACKAGES_LIST,
   BOTS_CHECK_PACKAGES_SEARCH,
@@ -494,6 +496,12 @@ const botApi = {
    */
   dryRun: (workspaceId, opts = {}) =>
     ipcRenderer.invoke(BOTS_DRY_RUN, { workspaceId, opts }),
+  /**
+   * A job waiting for a folder another team's job works in (DASH-330, W3):
+   * Wait for it (it starts when that job ends) or Start anyway (now).
+   */
+  waitForFolder: (jobId) => ipcRenderer.invoke(BOTS_WAIT_FOR_FOLDER, { jobId }),
+  startAnyway: (jobId) => ipcRenderer.invoke(BOTS_START_ANYWAY, { jobId }),
   setTestItem: (workspaceId, item) =>
     ipcRenderer.invoke(BOTS_SET_TEST_ITEM, { workspaceId, item }),
   /** The Add check screen and Set up checks (DASH-110). */

@@ -3098,6 +3098,31 @@ describe("a smaller window", () => {
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
+  it("in the lead's panel (DASH-330) the chat doesn't name the lead the panel's head already names", () => {
+    window.innerWidth = 1600;
+    const { rerender } = render(
+      <LeadWorkspace layout="rail" request={{ key: "lead:lead_7" }} />,
+    );
+    const name = screen.getByTestId("rail-lead-head").textContent.slice(2);
+    rerender(
+      <LeadWorkspace
+        layout="rail"
+        request={{ key: "lead:lead_7" }}
+        panelLead={name}
+      />,
+    );
+    expect(screen.queryByTestId("rail-lead-head")).toBeNull();
+    // With someone else (a door asked another lead), it still says who.
+    rerender(
+      <LeadWorkspace
+        layout="rail"
+        request={{ key: "lead:lead_7" }}
+        panelLead="Probe Lead"
+      />,
+    );
+    expect(screen.getByTestId("rail-lead-head")).toBeInTheDocument();
+  });
+
   it("the left column folds to ☰, Outputs is a button that slides over; a waiting approval puts a dot on it", async () => {
     window.innerWidth = 1024;
     mockApprovals = [

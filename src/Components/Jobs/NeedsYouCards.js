@@ -4,9 +4,8 @@
  * step timeline (JobsPage) and a bot's job opened from its activity
  * (BotJobDetail) — so they can't drift apart:
  *
- *   ApproveCard       a "You approve" check: its work, Approve / Send back
- *                     (a note), Edit <bot>'s checks (DASH-124); also a
- *                     reviewer's "ask" (DASH-206)
+ *   (a "You approve" check, a reviewer's "ask" too: the shared
+ *   ApprovalCard, ApprovalCard.js, DASH-330)
  *   ReviewVerdict     the reviewer's verdict and reason on that card
  *   ApprovalWork      that work: its handoff's fields as labelled rows,
  *                     its full answer and JSON behind links
@@ -47,7 +46,7 @@ import { useJobs } from "../../hooks/useJobs";
 import { JobChecksWindow } from "./JobChecksWindow";
 import { CameCard, cameCardText } from "./CameCard";
 import { Box, Head, ScreenCards } from "./CardFrame";
-import { ScreenApproveCard } from "./ScreenApproveCard";
+import { ApprovalStop } from "./ApprovalCard";
 import { HandoffJson, StepProse } from "./StepMessage";
 import {
   approvalView,
@@ -207,96 +206,6 @@ export const ReviewVerdict = ({ review }) => {
         </span>
       ) : null}
     </div>
-  );
-};
-
-/**
- * A "you" check (DASH-124): there's no separate approver — the bot's
- * check whose Who decides is "You approve" waits here. Its work, a note for
- * the bot if you send it back, Approve / Send back, and "Edit <bot>'s
- * checks ›" (the checks window over this page).
- */
-export const ApproveCard = ({
-  botName,
-  work,
-  handoff = null,
-  since,
-  now,
-  checkName = null,
-  busy = false,
-  onApprove,
-  onSendBack,
-  onEditChecks = null,
-  review = null,
-  title = null,
-}) => {
-  const { muted } = useConfigTokens();
-  const onScreen = useContext(ScreenCards);
-  const [reason, setReason] = useState("");
-  const line = [
-    youCheckLine(botName, checkName),
-    since ? `waiting since ${whenText(since, now)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  // The dashboard's Jobs screen (DASH-339): as the board.
-  if (onScreen) {
-    return (
-      <ScreenApproveCard
-        botName={botName}
-        line={line}
-        approveTitle={approveTitle(checkName)}
-        busy={busy}
-        onApprove={onApprove}
-        onSendBack={onSendBack}
-        onEditChecks={onEditChecks}
-      >
-        <ReviewVerdict review={review} />
-        <ApprovalWork botName={botName} work={work} handoff={handoff} />
-      </ScreenApproveCard>
-    );
-  }
-  return (
-    <Box testId="job-waiting">
-      <div className="flex flex-col gap-0.5">
-        <Head>{title || youCheckTitle(botName)}</Head>
-        {line ? (
-          <span className={`text-xs ${muted}`} data-testid="job-waiting-check">
-            {line}
-          </span>
-        ) : null}
-      </div>
-      <ReviewVerdict review={review} />
-      <ApprovalWork botName={botName} work={work} handoff={handoff} />
-      <TextArea
-        label={`Note for ${botName} if you send it back`}
-        rows={2}
-        value={reason}
-        onChange={(v) => setReason(v)}
-      />
-      <div className="flex flex-row flex-wrap items-center gap-2">
-        {onEditChecks ? (
-          <Button3
-            title={`Edit ${botName}'s checks ›`}
-            size="sm"
-            onClick={() => onEditChecks()}
-          />
-        ) : null}
-        <span className="flex-1" />
-        <Button3
-          title="Send back"
-          size="sm"
-          disabled={busy || !reason.trim()}
-          onClick={() => onSendBack(reason.trim())}
-        />
-        <Button
-          title="Approve"
-          size="sm"
-          disabled={busy}
-          onClick={() => onApprove()}
-        />
-      </div>
-    </Box>
   );
 };
 
@@ -502,6 +411,11 @@ export const GoalNeedsYouCard = ({
   now,
   editChecks = true,
   handoff = null,
+  // The approval card's job and step (DASH-330), when the caller has them.
+  job = null,
+  step = null,
+  refreshGoal = null,
+  withOpenJob = false,
 }) => {
   const [editing, setEditing] = useState(false);
   const need = goalNeedsYou(goal);
@@ -518,29 +432,28 @@ export const GoalNeedsYouCard = ({
           said: asked.reason,
         }
       : reviewOf(goal);
+    // One approval card everywhere (DASH-330, John 2026-12-18).
     return (
-      <>
-        <ApproveCard
-          botName={bot.name}
-          work={need.now.work}
-          handoff={handoff}
-          since={need.now.since}
-          now={now}
-          checkName={asked ? asked.name : need.check ? need.check.name : null}
-          title={asked ? reviewAskTitle(asked.reviewer, bot.name) : null}
-          review={review}
-          busy={busy}
-          onApprove={() => onAction(task.id, "done")}
-          onSendBack={(reason) =>
-            onAction(task.id, { type: "send-back", reason })
+      <ApprovalStop
+        job={job}
+        step={
+          step || {
+            id: task.id,
+            botId: bot.id,
+            botName: bot.name,
+            goalId: goal.id,
+            status: "needs-you",
+            handoff,
+            summary: need.now.work || "",
           }
-          onEditChecks={editChecks && bot.id ? () => setEditing(true) : null}
-        />
-        {/* Over this page; closing leaves you on the same step (4b). */}
-        {editing ? (
-          <JobChecksWindow botId={bot.id} onClose={() => setEditing(false)} />
-        ) : null}
-      </>
+        }
+        goal={goal}
+        refreshGoal={refreshGoal}
+        withOpenJob={withOpenJob}
+        onTask={onAction}
+      >
+        <ReviewVerdict review={review} />
+      </ApprovalStop>
     );
   }
   if (need.kind === "ask") {
@@ -752,6 +665,8 @@ export const StepNeedsYou = ({
   approvals,
   refreshGoal,
   withApprovals = true,
+  // Its job (DASH-330): the approval card's "Job #N" and Stop job.
+  job = null,
 }) => {
   const { muted } = useConfigTokens();
   const [busy, setBusy] = useState(false);
@@ -788,6 +703,9 @@ export const StepNeedsYou = ({
       <GoalNeedsYouCard
         key="goal"
         goal={goal}
+        job={job}
+        step={step}
+        refreshGoal={refreshGoal}
         handoff={step.handoff || null}
         busy={busy}
         onAction={(taskId, action) =>

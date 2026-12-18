@@ -840,10 +840,9 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     });
     render(<JobsPage workspaces={WORKSPACES} />);
     const card = await screen.findByTestId("job-waiting");
-    expect(within(card).getByTestId("job-work")).toHaveTextContent(
-      "Opened the plan.",
-    );
-    expect(card).toHaveTextContent("Your check: is PR Bot's work right?");
+    // The shared approval card (DASH-330): its summary, then the note.
+    expect(card).toHaveTextContent("Opened the plan.");
+    fireEvent.click(within(card).getByRole("button", { name: "Send back…" }));
     fireEvent.change(within(card).getByRole("textbox"), {
       target: { value: "Smaller." },
     });
@@ -855,16 +854,14 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     );
   });
 
-  it("a plan's handoff shows as labelled rows, the answer and JSON behind links (DASH-124)", async () => {
+  it("a plan's handoff shows as the card's summary and numbered steps, never the raw block (DASH-330)", async () => {
     const answer = [
       "Confirmed. Let me check for existing tests, then comment.",
-      "- **Cause**: buildLink drops the title",
       "```json",
       JSON.stringify({
         status: "ok",
-        repo: "sandbox-web",
-        acceptance: ["Preview shows the title", "No title: the site name"],
-        plan: { cause: 'buildLink ignores "title"', fix: "Add og:title" },
+        title: "Show the title in link previews",
+        steps: ["Read og:title in buildLink", "Add a test for no title"],
       }),
       "```",
     ].join("\n\n");
@@ -876,29 +873,12 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     });
     render(<JobsPage workspaces={WORKSPACES} />);
     const card = await screen.findByTestId("job-waiting");
-    const plan = within(card).getByTestId("job-plan");
-    expect(plan).toHaveTextContent("Repo");
-    expect(plan).toHaveTextContent("sandbox-web");
-    expect(plan).toHaveTextContent('CausebuildLink ignores "title"');
-    expect(plan).toHaveTextContent("Done when");
-    expect(within(plan).getAllByRole("listitem")).toHaveLength(2);
-    // Never the raw block; the prose only on request.
+    expect(card).toHaveTextContent("Show the title in link previews");
+    const steps = within(card).getByTestId("approval-steps");
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(2);
+    expect(steps).toHaveTextContent("Read og:title in buildLink");
     expect(card).not.toHaveTextContent("```");
     expect(card).not.toHaveTextContent('"status"');
-    expect(within(card).queryByTestId("job-work")).toBeNull();
-    fireEvent.click(
-      within(card).getByRole("button", { name: "Show PR Bot's full answer" }),
-    );
-    expect(within(card).getByTestId("job-work")).toHaveTextContent(
-      "buildLink drops the title",
-    );
-    expect(within(card).getByTestId("job-work")).not.toHaveTextContent("```");
-    fireEvent.click(
-      within(card).getByRole("button", { name: "Show handoff JSON" }),
-    );
-    expect(within(card).getByTestId("handoff-json")).toHaveTextContent(
-      '"repo": "sandbox-web"',
-    );
   });
 
   it("Edit <bot>'s checks opens its checks window over the job; Save returns to the same step (DASH-124)", async () => {
@@ -908,8 +888,6 @@ describe("what a step needs from you, on the job page (DASH-113)", () => {
     });
     render(<JobsPage workspaces={WORKSPACES} />);
     const card = await screen.findByTestId("job-waiting");
-    // The check it waits at, by name, in its step's checks too.
-    expect(card).toHaveTextContent('PR Bot\'s check "You approve"');
     // Every check of the try is listed (DASH-150): this one waits for you.
     const yours = screen
       .getAllByTestId(/^check-row-(?!side)/)

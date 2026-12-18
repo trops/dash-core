@@ -359,6 +359,7 @@ export const JobScreenDetail = ({
                 <FlatCards.Provider value={true}>
                   <ScreenCards.Provider value={true}>
                     <StepNeedsYou
+                      job={job}
                       step={askStep}
                       goal={needsGoal}
                       approvals={approvals}

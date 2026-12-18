@@ -233,6 +233,11 @@ function setupSkillIpc(ctl) {
     (channel, fn) => ipcMain.handle(channel, fn),
     ctl,
   );
+  // A job waiting for a folder: Wait for it / Start anyway (DASH-330).
+  require("./folderWaitMethods").registerFolderWaitHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
+  );
   // The Workflow's Dry run (DASH-349): here too.
   const { BOTS_DRY_RUN } = require("../events/botEvents");
   ipcMain.handle(BOTS_DRY_RUN, (_e, msg) =>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Button2, Card } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useGoal } from "../../hooks/useGoals";
-import { StepNeedsYou } from "./NeedsYouCards";
+import { StepNeedsYou, goalNeedsYou } from "./NeedsYouCards";
 import { runAgain } from "./FailureHeader";
 import { failureView } from "./failureView";
 import { canRunAgain, startedByText } from "./jobText";
@@ -167,6 +167,19 @@ export const JobWaitCard = ({ job, approvals = [] }) => {
   );
   const { goal, refresh } = useGoal((step && step.goalId) || null);
   if (!step) return null;
+  const need = goal ? goalNeedsYou(goal) : null;
+  // A "You approve" stop: the shared approval card alone (DASH-330).
+  if (need && (need.kind === "approve" || need.kind === "review")) {
+    return (
+      <StepNeedsYou
+        job={job}
+        step={step}
+        goal={goal}
+        approvals={approvals}
+        refreshGoal={refresh}
+      />
+    );
+  }
   return (
     <div
       className="flex flex-col gap-2 rounded-xl border p-3"
@@ -181,6 +194,7 @@ export const JobWaitCard = ({ job, approvals = [] }) => {
         <span className="text-sm whitespace-pre-line">{step.summary}</span>
       ) : null}
       <StepNeedsYou
+        job={job}
         step={step}
         goal={goal}
         approvals={approvals}

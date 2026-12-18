@@ -112,6 +112,7 @@ export function needsYou({
   jobOfBot = null,
   jobs = [],
   botChanges = [],
+  goals = [],
 } = {}) {
   const byId = new Map((bots || []).map((b) => [String(b.id), b]));
   const here = current == null ? null : String(current);
@@ -209,6 +210,11 @@ export function needsYou({
       jobId: job.id,
       stepId: step.id,
       botId: step.botId,
+      // The board's Plan / Question cards (DASH-330): its step's checks
+      // (a "You approve" stop or a question), its bot and what it did.
+      goalId: step.goalId || null,
+      botName: step.botName || "",
+      planText: step.summary || "",
       dashboard,
       at: ms(job.updatedAt) || ms(job.createdAt) || now,
       who: name ? `${who} · ${name}` : who,
@@ -217,6 +223,58 @@ export function needsYou({
       text: jobTitleText(job) || "It waits for you.",
       // Its dashboard's Jobs screen opens on it (DASH-339).
       open: { jobId: job.id, stepId: step.id, workspaceId: dashboard },
+    });
+  }
+
+  // A goal (a bot's checks job) waiting on you outside any open job
+  // (DASH-330): the team bar counts it, so the Inbox lists it too.
+  const inOpenJobs = new Set();
+  for (const j of jobs || []) {
+    if (!j || ["done", "failed", "stopped"].includes(j.status)) continue;
+    for (const st of j.steps || [])
+      if (st && st.goalId) inOpenJobs.add(st.goalId);
+  }
+  for (const g of goals || []) {
+    if (!g || !g.id || inOpenJobs.has(g.id) || g.closed) continue;
+    if (g.flow && g.flow.kind !== "bot-checks") continue;
+    if (g.status !== "needs-you" && g.status !== "ready") continue;
+    const dashboard = g.workspaceId == null ? null : String(g.workspaceId);
+    const name = dashboard ? (dashboards && dashboards[dashboard]) || "" : "";
+    items.push({
+      id: `goal:${g.id}`,
+      kind: "goal",
+      goalId: g.id,
+      dashboard,
+      at: ms(g.updatedAt) || ms(g.createdAt) || now,
+      who: name || "A bot",
+      where: dashboard && dashboard !== here ? name : "",
+      title: g.title || "Its work waits for you",
+      text: "It waits for your OK.",
+      open: null,
+    });
+  }
+
+  // A job waiting for a folder another team's job works in (DASH-330, W3):
+  // the board's card asks Wait for it or Start anyway, until you pick.
+  for (const job of jobs || []) {
+    const w = job && job.queued ? job.waitsFor : null;
+    if (!w || w.kind !== "folder" || w.chosen === "wait") continue;
+    const dashboard = job.workspaceId == null ? null : String(job.workspaceId);
+    const team = (dashboard && dashboards && dashboards[dashboard]) || "";
+    const other = (dashboards && dashboards[String(w.workspaceId)]) || "";
+    const number = job.number ? `Job #${job.number}` : "A job";
+    const theirs = w.number ? `job #${w.number}` : "job";
+    items.push({
+      id: `folder:${job.id}`,
+      kind: "folder",
+      jobId: job.id,
+      dashboard,
+      at: ms(job.queuedAt) || ms(job.createdAt) || now,
+      who: team || "Your team",
+      where: dashboard && dashboard !== here ? team : "",
+      title: `${team ? `${team} · ` : ""}${number} wants to start`,
+      text: `${other ? `${other}'s ${theirs}` : `Another team's ${theirs}`} is working in ${w.folder} right now.`,
+      open: { jobId: job.id, workspaceId: dashboard },
     });
   }
 
@@ -352,6 +410,15 @@ export function needsYou({
  * needsYou() that name a job on it — the Jobs panel's NEEDS YOU, and the
  * count on its toggle and the Jobs tab.
  */
+/** What waits on you outside any job on one dashboard (DASH-330). */
+export function goalNeedsHere(items, workspaceId) {
+  if (workspaceId == null) return [];
+  const id = String(workspaceId);
+  return (items || []).filter(
+    (it) => it && it.kind === "goal" && it.dashboard === id,
+  );
+}
+
 export function jobNeedsHere(items, workspaceId) {
   if (workspaceId == null) return [];
   const id = String(workspaceId);

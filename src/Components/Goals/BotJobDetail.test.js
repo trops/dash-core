@@ -129,7 +129,8 @@ test("reads top to bottom: asked, tries, the failed check, the passed one, waiti
 
 test("the waiting row shows the work being approved, and Approve hands it on", async () => {
   await openJob();
-  expect(screen.getByTestId("job-work")).toHaveTextContent(
+  // The shared approval card (DASH-330): the work's summary on it.
+  expect(screen.getByTestId("job-waiting")).toHaveTextContent(
     "Tomorrow: school 8:15. Dentist 3:30.",
   );
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
@@ -140,6 +141,7 @@ test("the waiting row shows the work being approved, and Approve hands it on", a
 
 test("Send back needs a note, and sends it", async () => {
   await openJob();
+  fireEvent.click(screen.getByRole("button", { name: "Send back…" }));
   const send = screen.getByRole("button", { name: "Send back" });
   expect(send).toBeDisabled();
   fireEvent.change(

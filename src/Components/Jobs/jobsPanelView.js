@@ -90,3 +90,25 @@ export function railJobsView({
     jobs,
   };
 }
+
+/**
+ * The team bar's Jobs button counts (DASH-330): "N needs you" is the lead's
+ * Inbox for this dashboard (jobNeedsHere's items), so the bar and the Inbox
+ * always count the same things: its jobs waiting on you, and goals (a
+ * bot's checks job) waiting on you outside any open job (goalNeedsHere),
+ * which the Inbox lists too. Running: this dashboard's running
+ * jobs and the goals still being worked on outside them.
+ *
+ * @param {{ working: number }} goalCount  goalCounts() of the goals outside jobs
+ * @param {{ running: number }} jobCount   jobCounts() of the open jobs
+ * @param {object[]} jobNeeds  jobNeedsHere(needsYou(…), workspaceId)
+ * @param {object[]} [goalNeeds]  goalNeedsHere(needsYou(…), workspaceId)
+ */
+export function jobButtonCounts(goalCount, jobCount, jobNeeds, goalNeeds = []) {
+  return {
+    running:
+      ((goalCount && goalCount.working) || 0) +
+      ((jobCount && jobCount.running) || 0),
+    needYou: (jobNeeds || []).length + (goalNeeds || []).length,
+  };
+}

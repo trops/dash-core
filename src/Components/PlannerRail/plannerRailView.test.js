@@ -76,7 +76,9 @@ describe("words", () => {
     ).toBe("Job #12 asks");
   });
   it("initials", () => {
-    expect(initials("Code Factory lead")).toBe("CF");
+    expect(initials("Code Factory lead")).toBe("CL");
+    expect(initials("Dash Lead")).toBe("DL");
+    expect(initials("Code Factory")).toBe("CF");
     expect(initials("Planner")).toBe("Pl");
     expect(initials("")).toBe("Pl");
   });
