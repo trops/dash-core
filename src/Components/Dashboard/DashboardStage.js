@@ -3809,15 +3809,12 @@ const DashboardStageInner = ({
             )}
             {!popout && (
               <WorkspaceContext.Provider value={dockWorkspaceContext}>
-                {/* The Planner rail (DASH-291): the Lead, Inbox, Running
-                  and History; every door to the Lead opens it. It
-                  replaces the host's dock: renderAiAssistant is still
-                  accepted (an older dash-electron passes it) but not
-                  drawn, so there's one rail whichever lands first. */}
+                {/* The lead's sidebar and panel (DASH-291, DASH-330); it
+                  replaces the host's dock (renderAiAssistant is accepted
+                  but not drawn). */}
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
-                  hideLauncher={!!widgetSheet}
                   leadProps={{
                     onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,

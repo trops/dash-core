@@ -657,6 +657,18 @@ DataList.Item = function DataListItem({ label, value }) {
   );
 };
 
+// Tooltip: its child, with the words in a title for tests (DASH-330).
+function Tooltip({ content, children }) {
+  return React.createElement(
+    "span",
+    {
+      "data-testid": "tooltip",
+      title: typeof content === "string" ? content : undefined,
+    },
+    children,
+  );
+}
+
 // StatusBadge: a pill with a word ({ state, label }).
 function StatusBadge({ state = "neutral", label, children }) {
   return React.createElement(
@@ -1701,6 +1713,7 @@ module.exports = {
   ChatToolCall,
   ChatComposer,
   ListRow,
+  Tooltip,
   // dash-react Panel2 and Toast: plain boxes around their children.
   Panel2: ({ children }) => React.createElement("div", null, children),
   Toast: ({ children, title, message }) =>

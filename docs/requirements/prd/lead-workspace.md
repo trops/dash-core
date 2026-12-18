@@ -514,13 +514,26 @@ The Lead window and the right-hand notifications dock become **one rail beside t
 
 ## Release 7b — The lead in the right sidebar (screen map, approved 2026-12-11)
 
-_(Not built yet: DASH-330 builds the right sidebar. Until then the bottom-right launcher (the lead chip) stays, John 2026-12-14; DASH-329 leaves it as it is.)_
+_(Built in DASH-330, 2026-12-15, to the screen map's stories Lead Open, New Dashboard Lead Running and Folder Clash Option; see "Release 7b — implementation" below.)_
 
-- [ ] AC1: A thin **right sidebar** shows on every screen. It holds the team lead's icon: the shown dashboard's lead, or the Dash Lead where no dashboard shows. Its tooltip is the lead's name. A badge with a count shows while something needs you (`needsYou()`).
-- [ ] AC2: The icon opens and closes the **lead's panel** beside the screen. The floating launcher at the bottom right is gone (it covered widgets). Replaces the Launcher line above.
-- [ ] AC3: The panel's title is the lead's avatar and name ("Code Factory Lead"). The user never sees "Planner rail" or "Planner and activity". "Planner" shows only where the Planner is the bot asking ("Planner · Dash team", the 2026-10-28 Decisions, 8).
+- [x] AC1: A thin **right sidebar** shows on every screen. It holds the team lead's icon: the shown dashboard's lead, or the Dash Lead where no dashboard shows. Its tooltip is the lead's name. A badge with a count shows while something needs you (`needsYou()`).
+- [x] AC2: The icon opens and closes the **lead's panel** beside the screen. The floating launcher at the bottom right is gone (it covered widgets). Replaces the Launcher line above.
+- [x] AC3: The panel's title is the lead's avatar and name ("Code Factory Lead"). The user never sees "Planner rail" or "Planner and activity". "Planner" shows only where the Planner is the bot asking ("Planner · Dash team", the 2026-10-28 Decisions, 8).
 - [ ] AC4: The panel's header has Full view and close. **Pause all / Resume all** leaves it (call 4). Replaces the Header line above.
-- [ ] AC5: The tabs are Lead, Inbox, Running and History in every state. An empty tab shows an empty state ("Nothing running", "No jobs yet"); it never goes away (John, 2026-12-11). A job picked in Inbox, Running or History (or from a past chat) opens on its dashboard's Jobs screen at that job and step (DASH-339; a job on no dashboard opens on Settings › Jobs); the rail has no job sheet (call 2 A; John, 2026-12-15: "drop the sheet").
+- [x] AC5: The tabs are Lead, Inbox, Running and History in every state. An empty tab shows an empty state ("Nothing running", "No jobs yet"); it never goes away (John, 2026-12-11). A job picked in Inbox, Running or History (or from a past chat) opens on its dashboard's Jobs screen at that job and step (DASH-339; a job on no dashboard opens on Settings › Jobs); the rail has no job sheet (call 2 A; John, 2026-12-15: "drop the sheet").
+
+- [ ] AC6: Running and History are the shown dashboard's lead's: that dashboard's jobs (every dashboard's for the Dash Lead, where no dashboard shows). Settings › Jobs lists every job. Rows read as the board's: "Job #N · title" and a word ("Needs you · Planner", "Coder · step 5 of 9", "Done · 30 s", "Failed at Coder"). History's filter (All, Done N, Failed N, Stopped N, Tests) shows in every state.
+- [ ] AC7 (W3, option, John's call; needs engine work, not built): when a job would start in a folder another team's job is using, the Inbox asks **Wait for it** or **Start anyway**.
+
+### Release 7b — implementation (DASH-330, 2026-12-15)
+
+- `PlannerRail/LeadDock.js` (new): the 48px right sidebar (raised surface, hairline left edge): the lead's `ChatAvatar` in a `Button3` ("Open <lead>" / "Close <lead>", an accent ring while open), its name as the `Tooltip`, and a warning `StatusBadge` with the needs-you count while the panel is closed. It keeps the launcher's pulse for something new (decision 4).
+- `PlannerRail.js`: renders the panel, then `LeadDock`, beside the screen; the launcher (`PlannerLauncher.js`) is deleted (approved removal: the bottom-right lead chip). The head is a `PanelHeader`: the lead's avatar and name, then ✕ ("Close <lead>"). The panel's label and tabs say the lead's name ("<lead> views"), never "Planner".
+- `PlannerJobs.js`: Running and History as the board's rows (`ListRow` in one outline `Card`), History's filter as a `SegmentedControl` ("Show"), and dash-react `EmptyState`s: "Nothing running" / "A job shows here while it runs.", "No jobs yet" / "Finished jobs show here.". `jobChipText` (the job window's and sheet's words) is unchanged; rows use `jobRowWord`.
+- A job picked anywhere in the panel still goes through the one callback `openHere` (the Jobs page at that job and step), so DASH-339's change to it merges as is.
+- **Kept, not drawn on the board** (owner's rule: never remove a working control a board omits): **Pause all / Resume all** in the head (call 4 / DASH-340 moves it; AC4 not done until then), **Back to the rail** in the full view, the rows' **Open** and **Stop** (Retry and Open on a failed job), History's **past chats** above the jobs, the composer's suggestions.
+- **C9 (decision 3):** the board draws the sidebar on every screen, the layout editor included, so it now shows there and opens the panel beside the editor; a door there (Build with AI) still opens the Lead in its full view over the editor. Decision 3 needs John's word to change to this.
+- The Lead tab's own conversation is LeadWorkspace's, unchanged.
 
 **New dashboard (C11, John 2026-12-14):** the app nav's New dashboard keeps Create's ways (Describe it, a registry dashboard, a copy). The new dashboard's lead arrives the first time it opens; making it arrive when "Create team leads automatically" is off is DASH-341.
 
@@ -528,7 +541,7 @@ _(Not built yet: DASH-330 builds the right sidebar. Until then the bottom-right 
 
 1. **Who the Lead talks to:** the newest door's request (Create, New dashboard, ⌘N, Build with AI, Change with AI, a page's New, Add bot's "Let Planner walk me through it", a notification's conversation); otherwise the shown dashboard's lead (the Dash Lead on a page). Switching dashboards follows the new dashboard's lead **unless a conversation is open** — then it stays (it's in Recents either way).
 2. **Wide views:** what doesn't fit 400px opens the rail's **full view** (the same component, laid out large over the app with its three columns; no remount, so nothing is lost): automatically for a way of making something on its own screen (registry, copy, file), the widget wizard's Looks step and expanded Outputs; by hand from the header's Full view. "Back to the rail" or Escape returns.
-3. **In the dashboard editor** the rail and launcher hide (as the dock did); a door opened there (Build with AI on a cell) shows the Lead in its full view over the editor, as the window was.
+3. **In the dashboard editor** the rail and launcher hide (as the dock did); a door opened there (Build with AI on a cell) shows the Lead in its full view over the editor, as the window was. _(DASH-330 shows the sidebar there, as the screen map draws it on every screen; open call C9.)_
 4. **No auto-open:** the old dock opened by itself for something new; the launcher now shows the newest item and the count instead, with a brief pulse when something new arrives while it's closed.
 5. **Doors out of the Lead** (open a page, a built dashboard, the theme editor, Settings) leave the full view first, so what they open shows; the rail stays open.
 6. **One rail whichever lands first:** DashboardStage still accepts `renderAiAssistant` (an older dash-electron passes its dock) but doesn't draw it.

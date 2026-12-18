@@ -5,11 +5,11 @@ import { jobNumberText, jobTitleText, shownStatus } from "../Jobs/jobText";
 
 export const RAIL_TABS = ["lead", "inbox", "running", "history"];
 
-// Things to ask from any tab, the Lead's too (the story's suggestion
-// chips over "Message Planner").
+// Things to ask from any tab, the Lead's too (the screen map's suggestion
+// chips over "Message <lead>", in its order).
 export const RAIL_STARTERS = [
-  "What did my bots do today?",
   "Is anything waiting on me?",
+  "What did my bots do today?",
   "What's running right now?",
 ];
 

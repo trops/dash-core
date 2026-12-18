@@ -1,6 +1,7 @@
 /**
- * PlannerRail (DASH-291): one rail with Lead / Inbox / Running / History,
- * the launcher when it's closed; a job opens the Jobs page.
+ * PlannerRail (DASH-291, DASH-330): the lead's right sidebar on every
+ * screen, and its panel with Lead / Inbox / Running / History in every
+ * state; a job opens the Jobs page.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -14,6 +15,7 @@ import {
 } from "@testing-library/react";
 import { WorkspaceContext } from "../../Context/WorkspaceContext";
 import { PlannerRail } from "./PlannerRail";
+import { jobRowName, jobRowWord } from "./PlannerJobs";
 
 const NEEDS = [];
 jest.mock("../Bots/BotNotifications/useNeedsYou", () => ({
@@ -160,12 +162,15 @@ const Rail = ({ ws = "1", ...props }) => (
 
 const rail = () => screen.getByTestId("planner-rail");
 const tab = (name) =>
-  within(screen.getByRole("radiogroup", { name: "Planner views" }))
+  within(screen.getByRole("radiogroup", { name: / views$/ }))
     .getAllByRole("radio")
     .find((b) => b.textContent.startsWith(name));
+const dock = () => screen.getByTestId("lead-dock");
+const openDock = () =>
+  fireEvent.click(within(dock()).getByRole("button", { name: /^Open / }));
 
-describe("PlannerRail — launcher", () => {
-  it("closed, the launcher shows the lead, the newest thing that needs you and how many", async () => {
+describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
+  it("closed, the sidebar shows the lead's icon, its name and how many need you", async () => {
     global.__NEEDS__ = [
       {
         id: "n1",
@@ -184,19 +189,85 @@ describe("PlannerRail — launcher", () => {
     ];
     render(<Rail />);
     expect(rail()).toHaveClass("hidden");
-    const launcher = screen.getByTestId("planner-launcher");
-    expect(launcher).toHaveTextContent("Code Factory lead");
-    expect(screen.getByTestId("planner-launcher-line")).toHaveTextContent(
-      "Plan for job #12 needs your OK",
-    );
-    expect(launcher).toHaveTextContent("2");
-    fireEvent.click(within(launcher).getByRole("button"));
-    expect(rail()).not.toHaveClass("hidden");
+    // The bottom-right launcher is gone (approved removal).
     expect(screen.queryByTestId("planner-launcher")).toBeNull();
+    expect(dock()).toHaveAttribute("aria-label", "Team lead");
+    expect(within(dock()).getByTestId("tooltip")).toHaveAttribute(
+      "title",
+      "Code Factory lead",
+    );
+    expect(dock()).toHaveTextContent("CF");
+    expect(screen.getByTestId("lead-dock-count")).toHaveTextContent("2");
+    openDock();
+    expect(rail()).not.toHaveClass("hidden");
     expect(window.localStorage.getItem("dash:plannerRail:open")).toBe("1");
-    // Close: the launcher again.
-    fireEvent.click(screen.getByRole("button", { name: "Close the Planner" }));
-    expect(screen.getByTestId("planner-launcher")).toBeInTheDocument();
+    // Open: the icon closes it, and the count gives way to the Inbox's.
+    expect(screen.queryByTestId("lead-dock-count")).toBeNull();
+    expect(tab("Inbox")).toHaveTextContent("2");
+    fireEvent.click(
+      within(dock()).getByRole("button", { name: "Close Code Factory lead" }),
+    );
+    expect(rail()).toHaveClass("hidden");
+    expect(screen.getByTestId("lead-dock-count")).toHaveTextContent("2");
+  });
+
+  it("the panel is titled with the lead's name, never the Planner; ✕ closes it", () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    render(<Rail />);
+    expect(rail()).toHaveAttribute("aria-label", "Code Factory lead");
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
+      "Code Factory lead",
+    );
+    expect(rail()).not.toHaveTextContent(/Planner/);
+    fireEvent.click(
+      within(screen.getByTestId("planner-rail-head")).getByRole("button", {
+        name: "Close Code Factory lead",
+      }),
+    );
+    expect(rail()).toHaveClass("hidden");
+    expect(dock()).toBeInTheDocument();
+  });
+
+  it("no dashboard shown: the Dash Lead's icon", () => {
+    render(<Rail ws={null} />);
+    expect(within(dock()).getByTestId("tooltip")).toHaveAttribute(
+      "title",
+      "Dash Lead",
+    );
+    expect(
+      within(dock()).getByRole("button", { name: "Open Dash Lead" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a new dashboard's lead: the same four tabs; Running and History say they're empty", async () => {
+    window.localStorage.setItem("dash:plannerRail:open", "1");
+    render(<Rail ws="2" />);
+    const tabs = within(
+      screen.getByRole("radiogroup", { name: "Probe lead views" }),
+    ).getAllByRole("radio");
+    expect(tabs.map((b) => b.textContent)).toEqual([
+      "Lead",
+      "Inbox",
+      "Running",
+      "History",
+    ]);
+    fireEvent.click(tab("Running"));
+    // Code Factory's job isn't this lead's.
+    const running = await screen.findByTestId("planner-running");
+    expect(within(running).getByTestId("planner-jobs-empty")).toHaveTextContent(
+      "Nothing running",
+    );
+    expect(within(running).queryByTestId("planner-job")).toBeNull();
+    fireEvent.click(tab("History"));
+    const history = await screen.findByTestId("planner-history");
+    // The filter stays, with nothing in it.
+    expect(
+      within(history).getByTestId("planner-history-filter"),
+    ).toHaveTextContent("AllDone 0Failed 0Stopped 0Tests");
+    expect(within(history).getByTestId("planner-jobs-empty")).toHaveTextContent(
+      "No jobs yet",
+    );
+    await act(async () => {});
   });
 });
 
@@ -233,7 +304,7 @@ describe("PlannerRail — Lead", () => {
     );
   });
 
-  it("the Lead opens straight into its lead's newest chat; the launcher says its last reply", async () => {
+  it("the Lead opens straight into its lead's newest chat", async () => {
     window.mainApi.bots.listCreateRecent = jest.fn(async () => [
       {
         id: "q1",
@@ -252,12 +323,8 @@ describe("PlannerRail — Lead", () => {
       },
     }));
     render(<Rail />);
-    expect(
-      await screen.findByTestId("planner-launcher-line"),
-    ).toHaveTextContent("Nothing started yet.");
-    fireEvent.click(
-      within(screen.getByTestId("planner-launcher")).getByRole("button"),
-    );
+    await act(async () => {});
+    openDock();
     expect(await screen.findByTestId("lead-recent")).toHaveTextContent("q1");
   });
 
@@ -281,10 +348,10 @@ describe("PlannerRail — Lead", () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     const onOpenPage = jest.fn();
     render(<Rail leadProps={{ onOpenPage }} />);
-    // The board's head: its title, Pause all and ✕ only.
+    // The board's head: the lead's name, Pause all (kept) and ✕ only.
     expect(screen.queryByRole("button", { name: "Full view" })).toBeNull();
     expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
-      "Planner and activity",
+      "Code Factory lead",
     );
     fireEvent.click(screen.getByText("open output"));
     expect(rail()).toHaveAttribute("data-expanded", "true");
@@ -304,17 +371,19 @@ describe("PlannerRail — Lead", () => {
     expect(rail()).toHaveAttribute("data-expanded", "false");
   });
 
-  it("in the editor the rail is hidden; a door there opens the Lead in its full view", () => {
-    window.localStorage.setItem("dash:plannerRail:open", "1");
+  it("in the editor the sidebar stays (every screen); a door there opens the Lead in its full view", () => {
     const { rerender } = render(<Rail editing />);
     expect(rail()).toHaveClass("hidden");
-    expect(screen.queryByTestId("planner-launcher")).toBeNull();
+    expect(dock()).toBeInTheDocument();
+    openDock();
+    expect(rail()).not.toHaveClass("hidden");
+    expect(rail()).toHaveAttribute("data-expanded", "false");
     rerender(<Rail editing request={{ key: null, seq: 3, cell: {} }} />);
     expect(rail()).toHaveAttribute("data-expanded", "true");
     fireEvent.click(
       screen.getAllByRole("button", { name: "Back to the rail" })[0],
     );
-    expect(rail()).toHaveClass("hidden");
+    expect(rail()).toHaveAttribute("data-expanded", "false");
   });
 });
 
@@ -372,14 +441,22 @@ describe("PlannerRail — Inbox, Running, History open the dashboard's Jobs scre
     render(<Rail />);
     fireEvent.click(tab("Running"));
     const running = await screen.findByTestId("planner-running");
-    // The board's card: where and when, the title, its step.
-    const card = await within(running).findByRole("button", {
+    // The board's row: "Job #N · title" and its word.
+    const open = await within(running).findByRole("button", {
       name: "Open job #12 · formatCount(-1200)",
     });
-    expect(card).toHaveTextContent("Code Factory · Job #12 · started");
-    expect(card).toHaveTextContent("Coder · 1 of 1");
-    fireEvent.click(within(card).getByRole("button", { name: "Stop" }));
+    expect(open).toHaveTextContent("Job #12 · formatCount(-1200)");
+    const row = within(running).getByTestId("planner-job");
+    expect(within(row).getByTestId("status-badge")).toHaveTextContent(
+      "Coder · step 1 of 1",
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Stop" }));
     expect(window.mainApi.bots.stopJob).toHaveBeenCalledWith("job_12");
+    fireEvent.click(open);
+    expect(pages.seen).toEqual([
+      { screen: "jobs", workspaceId: "1", jobId: "job_12" },
+    ]);
+    pages.seen.length = 0;
     expect(screen.queryByTestId("job-sheet")).toBeNull();
     fireEvent.click(tab("History"));
     const history = await screen.findByTestId("planner-history");
@@ -387,7 +464,11 @@ describe("PlannerRail — Inbox, Running, History open the dashboard's Jobs scre
     expect(
       within(history).getByTestId("planner-history-filter"),
     ).toHaveTextContent("AllDone 1Failed 0Stopped 0Tests");
-    fireEvent.click(await within(history).findByText("formatBytes"));
+    fireEvent.click(
+      await within(history).findByRole("button", {
+        name: "Open job #11 · formatBytes",
+      }),
+    );
     expect(pages.seen).toEqual([
       { screen: "jobs", workspaceId: "1", jobId: "job_11" },
     ]);
@@ -432,13 +513,11 @@ describe("PlannerRail — Inbox, Running, History open the dashboard's Jobs scre
 });
 
 describe("PlannerRail — review fixes", () => {
-  it("a conversation opened from the launcher stays when another dashboard shows", () => {
-    // Launcher → its Lead (the dashboard's lead) → a conversation opened
+  it("a conversation opened from the sidebar stays when another dashboard shows", () => {
+    // Sidebar → its Lead (the dashboard's lead) → a conversation opened
     // there (a recent) → another dashboard: the same conversation.
     const { rerender } = render(<Rail ws="1" />);
-    fireEvent.click(
-      within(screen.getByTestId("planner-launcher")).getByRole("button"),
-    );
+    openDock();
     expect(screen.getByTestId("lead-stub")).toHaveAttribute(
       "data-key",
       "lead:lead1",
@@ -456,7 +535,11 @@ describe("PlannerRail — review fixes", () => {
     expect(screen.queryByTestId("lead-stub")).toBeNull();
     rerender(<Rail request={{ key: "role:dashlead", seq: 2 }} />);
     expect(screen.getByTestId("lead-stub")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close the Planner" }));
+    fireEvent.click(
+      within(screen.getByTestId("planner-rail-head")).getByRole("button", {
+        name: "Close Code Factory lead",
+      }),
+    );
     // Kept, hidden.
     expect(screen.getByTestId("lead-stub")).toBeInTheDocument();
   });
@@ -509,15 +592,13 @@ describe("PlannerRail — review fixes", () => {
     expect(rail()).toHaveAttribute("data-expanded", "false");
   });
 
-  it("closed, the launcher pulses for something new — not for what was there", () => {
+  it("closed, the sidebar's icon pulses for something new — not for what was there", () => {
     global.__NEEDS__ = [
       { id: "old", kind: "plan", at: 1, title: "Old", open: { key: "x" } },
     ];
+    const pulse = () => dock().querySelector("[data-pulse]");
     const { rerender } = render(<Rail />);
-    expect(screen.getByTestId("planner-launcher")).toHaveAttribute(
-      "data-pulse",
-      "false",
-    );
+    expect(pulse()).toHaveAttribute("data-pulse", "false");
     global.__NEEDS__ = [
       ...global.__NEEDS__,
       {
@@ -529,9 +610,46 @@ describe("PlannerRail — review fixes", () => {
       },
     ];
     rerender(<Rail ws="1" />);
-    expect(screen.getByTestId("planner-launcher")).toHaveAttribute(
-      "data-pulse",
-      "true",
+    expect(pulse()).toHaveAttribute("data-pulse", "true");
+  });
+});
+
+describe("a job's row in the board's words (DASH-330)", () => {
+  const at = (s) => new Date(Date.parse("2026-12-15T10:00:00Z") + s * 1000);
+  it("Job #N · its title", () => {
+    expect(jobRowName({ number: 12, title: "formatCount(-1200)" })).toBe(
+      "Job #12 · formatCount(-1200)",
     );
+  });
+  it("Needs you · the bot; the bot · step N of M; Done · how long; Failed at", () => {
+    const steps = [
+      { botName: "Triage", status: "done" },
+      { botName: "Planner", status: "needs-you" },
+      { botName: "Coder", status: "pending" },
+    ];
+    expect(jobRowWord({ status: "needs-you", steps })).toBe(
+      "Needs you · Planner",
+    );
+    expect(jobRowWord({ status: "running", steps })).toBe(
+      "Planner · step 2 of 3",
+    );
+    expect(jobRowWord({ status: "queued", steps: [] })).toBe("Queued");
+    expect(
+      jobRowWord(
+        {
+          status: "done",
+          createdAt: at(0).toISOString(),
+          endedAt: at(30).toISOString(),
+        },
+        [],
+        at(60).getTime(),
+      ),
+    ).toBe("Done · 30 s");
+    expect(
+      jobRowWord({
+        status: "failed",
+        steps: [{ botName: "Coder", status: "failed" }],
+      }),
+    ).toBe("Failed at Coder");
   });
 });
