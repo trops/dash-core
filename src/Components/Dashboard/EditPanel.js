@@ -4,12 +4,10 @@ import {
   Button,
   Button2,
   Button3,
-  InputText,
   RadioGroup,
   SectionLabel,
   SelectInput,
   Tabs3,
-  Toggle,
   useStatusTokens,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
@@ -20,12 +18,15 @@ import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
 /**
  * EditPanel — the right-hand panel of the full-screen dashboard editor
  * (create-entry phase 1b / CRE-010). Replaces the old collapsible widget
- * sidebar and the settings that used to crowd the edit header.
+ * sidebar and the settings that used to crowd the edit header. Restyled to
+ * the screen map's Layout editor board (DASH-331, mark 22: Add · Theme):
+ * the raised surface, one hairline at its left.
  *
  *   Add       — the widget library (Installed / Registry), drag onto the
- *               dashboard
- *   Dashboard — name, folder, Scrollable, pinned sidebar, Dashboard Config
+ *               dashboard, or click to place in the picked empty cell
  *   Theme     — the dashboard's theme
+ *   (No Dashboard tab: its name, folder, Scrollable and Pinned sidebar are
+ *   in Dashboard settings › General, DASH-333; approved removal, DASH-331.)
  *
  *   Widget    — the selected widget (consolidation Phase 3P): its name and
  *               whose it is, a ⋯ menu (Move, Split, Remove), one Change
@@ -38,18 +39,9 @@ import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
  */
 export const EditPanel = ({
   workspace,
-  menuItems = [],
   themes = {},
   username = "",
-  onNameChange = null,
-  onFolderChange = null,
   onThemeChange = null,
-  scrollableEnabled = false,
-  onScrollableChange = null,
-  sidebarEnabled = false,
-  onSidebarChange = null,
-  onOpenConfig = null,
-  configUnresolvedCount = 0,
   // Select-to-edit (phase 1c)
   selection = null,
   onWidgetAction = null,
@@ -148,7 +140,6 @@ export const EditPanel = ({
           {selection?.kind === "widget" && (
             <Tabs3.Trigger value="widget">Widget</Tabs3.Trigger>
           )}
-          <Tabs3.Trigger value="dashboard">Dashboard</Tabs3.Trigger>
           <Tabs3.Trigger value="theme">Theme</Tabs3.Trigger>
         </Tabs3.List>
 
@@ -325,82 +316,11 @@ export const EditPanel = ({
         )}
 
         <Tabs3.Content
-          value="dashboard"
-          className="flex flex-col gap-4 p-4 overflow-y-auto"
-        >
-          {onNameChange && (
-            <div className="flex flex-col gap-1">
-              <SectionLabel>Name</SectionLabel>
-              <InputText
-                name="name"
-                value={ws.name || ""}
-                onChange={onNameChange}
-                placeholder="Dashboard name"
-              />
-            </div>
-          )}
-          {onFolderChange && menuItems.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <SectionLabel>Folder</SectionLabel>
-              <SelectInput
-                value={ws.menuId ?? ""}
-                options={menuItems
-                  .map((m) => ({
-                    label: m.name,
-                    value: m.id,
-                    icon: m.icon || m.folder || "folder",
-                  }))
-                  .sort((a, b) => (a.label || "").localeCompare(b.label || ""))}
-                onChange={onFolderChange}
-                placeholder="Folder"
-              />
-            </div>
-          )}
-          <div className="flex flex-col gap-2">
-            <SectionLabel>Layout</SectionLabel>
-            {onScrollableChange && (
-              <Toggle
-                text="Scrollable"
-                enabled={scrollableEnabled}
-                setEnabled={onScrollableChange}
-              />
-            )}
-            {onSidebarChange && (
-              <Toggle
-                text="Pinned sidebar"
-                enabled={sidebarEnabled}
-                setEnabled={onSidebarChange}
-              />
-            )}
-          </div>
-          {onOpenConfig && (
-            <div className="flex flex-col gap-2">
-              <SectionLabel>Providers, listeners and bots</SectionLabel>
-              {configUnresolvedCount > 0 && (
-                <span
-                  className={`text-sm ${currentTheme["text-neutral-medium"] || ""} dr-role-muted`}
-                >
-                  {configUnresolvedCount} widget
-                  {configUnresolvedCount === 1 ? " needs" : "s need"} a
-                  provider.
-                </span>
-              )}
-              <Button
-                title="Open Dashboard settings"
-                onClick={onOpenConfig}
-                size="sm"
-              />
-            </div>
-          )}
-        </Tabs3.Content>
-
-        <Tabs3.Content
           value="theme"
           className="flex flex-col p-4 overflow-y-auto"
         >
           {onThemeChange && themeOptions.length > 0 ? (
             <RadioGroup
-              label="Theme"
               name="dashboard-theme"
               value={ws.themeKey || ""}
               onChange={(key) => onThemeChange(key)}

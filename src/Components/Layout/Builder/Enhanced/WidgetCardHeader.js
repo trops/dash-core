@@ -12,6 +12,7 @@
 import React, { useContext } from "react";
 import {
   ActionMenu,
+  Checkbox,
   FontAwesomeIcon,
   StatusBadge,
   ThemeContext,
@@ -286,11 +287,12 @@ export const WidgetCardHeader = ({
           ],
         }
       : null;
+  // The board's order (DASH-331): Move to another cell, then Move to page ▸.
   const layoutActions = [
-    ...(pageMove ? [pageMove] : []),
     ...(onMove
       ? [{ label: "Move to another cell", onSelect: () => onMove(widgetItem) }]
       : []),
+    ...(pageMove ? [pageMove] : []),
     ...(onSplitHorizontal
       ? [{ label: "Split side by side", onSelect: () => onSplitHorizontal() }]
       : []),
@@ -322,39 +324,30 @@ export const WidgetCardHeader = ({
   // selection ring lives on the grid cell.
   const strong = `${currentTheme["text-neutral-light"] || ""} dr-role-text`;
   const muted = `${currentTheme["text-neutral-medium"] || ""} dr-role-muted`;
-  const hairline = `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
-  const accentBorder = currentTheme["border-primary-medium"] || "";
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2">
-      {/* Cell selection checkbox */}
+    <div className="flex items-center gap-2 px-4 py-2">
+      {/* Select for merge (DASH-331): the board's checkbox before the
+          title. A cell that isn't next to the ones picked can't be ticked. */}
       {onToggleSelect && (
-        <button
-          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0 ${
-            isSelected
-              ? `${currentTheme["bg-primary-medium"] || ""} ${accentBorder} ${
-                  currentTheme["text-primary-very-light"] || ""
-                }`
-              : isSelectable
-                ? `bg-transparent ${accentBorder} animate-pulse`
-                : `bg-transparent ${hairline} opacity-30 cursor-not-allowed`
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isSelected || isSelectable) {
-              onToggleSelect();
-            }
-          }}
+        <span
+          className="flex-shrink-0 font-semibold"
+          onClick={(e) => e.stopPropagation()}
           title={
-            isSelected
-              ? "Deselect cell"
-              : isSelectable
-                ? "Select cell for merge"
-                : "Not adjacent to selection"
+            isSelected || isSelectable ? undefined : "Not adjacent to selection"
           }
         >
-          {isSelected && <FontAwesomeIcon icon="check" className="text-xs" />}
-        </button>
+          <Checkbox
+            checked={!!isSelected}
+            disabled={!isSelected && !isSelectable}
+            ariaLabel={`Select ${
+              widgetItem && widgetName ? widgetName : `cell ${cellNumber || ""}`
+            } for merge`}
+            onChange={() => {
+              if (isSelected || isSelectable) onToggleSelect();
+            }}
+          />
+        </span>
       )}
 
       {/* Widget Icon & Name */}

@@ -7,10 +7,13 @@ export { WorkspaceScopeContext };
 import {
   DropComponent,
   DragComponent,
+  Button2,
+  Button3,
+  ButtonIcon3,
   ConfirmationModal,
   FontAwesomeIcon,
+  SelectInput,
   ThemeContext,
-  useStatusTokens,
 } from "@trops/dash-react";
 import { LayoutContainer } from "../../../Components/Layout";
 import { GridCellFrame } from "./GridCellFrame";
@@ -38,7 +41,14 @@ import {
 } from "../../../utils/dragTypes";
 
 import { MergeCellsModal } from "./Modal";
-import { GRID_CTRL_STYLE, POPOVER_STYLE } from "./editModeStyle";
+import {
+  COL_SIZE_OPTIONS,
+  ROW_SIZE_OPTIONS,
+  colSizeValue,
+  colTrack,
+  rowSizeChange,
+  rowSizeValue,
+} from "./gutterSizes";
 
 /**
  * The body around an occupied cell's widget, in BOTH view and edit mode
@@ -331,23 +341,8 @@ export const LayoutGridContainer = memo(
     const addInPlace = useContext(AddInPlaceContext);
     const [ghost] = usePreviewGhost();
 
-    // Edit-mode chrome (grid controls, empty cells) reads theme tokens so it
-    // follows light and dark themes — no fixed palette classes.
+    // Theme tokens (the flex layout's frame) follow light and dark themes.
     const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
-    const status = useStatusTokens();
-    const tokens = {
-      muted: `${currentTheme["text-neutral-medium"] || ""} dr-role-muted`,
-      strong: `${currentTheme["text-neutral-light"] || ""} dr-role-text`,
-      hairline: `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`,
-      surface: `${currentTheme["bg-neutral-very-dark"] || ""} dr-role-surface`,
-      activeBg: currentTheme["bg-neutral-dark"] || "",
-      hoverBg: currentTheme["hover-bg-neutral-very-dark"] || "",
-      hoverText: currentTheme["hover-text-neutral-light"] || "",
-    };
-    // Row / column controls: the board's small buttons, 28px (DASH-319).
-    const gridCtrl = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`;
-    const gridCtrlDelete = `h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-lg border text-xs transition-colors ${tokens.muted} ${status.error.hoverBg} ${status.error.hoverText}`;
-
     // Phase 1e: a widget being moved without dragging (Move… in the panel).
     // Another cell of the same grid becomes a target: empty takes it, full
     // swaps (DashboardModel.moveWidgetToCell swaps).
@@ -387,8 +382,8 @@ export const LayoutGridContainer = memo(
       hasGrid && (item.type === "grid" || item.grid !== null);
 
     // Gutter layout constants (match main grid's p-4 and gap-5)
-    const GUTTER_WIDTH = 40; // px — width of the left row gutter
-    const GUTTER_HEIGHT = 36; // px — height of the top column gutter
+    const GUTTER_WIDTH = 88; // px — the left row gutter (the board's, DASH-331)
+    const GUTTER_HEIGHT = 40; // px — the top column gutter (the board's)
     const GRID_PAD = 16; // px — matches p-4 (1rem)
     const GRID_GAP = 20; // px — matches gap-5 (1.25rem)
 
@@ -424,74 +419,25 @@ export const LayoutGridContainer = memo(
       return modes && Object.keys(modes).length > 0;
     }
 
-    // Get the current multiplier for a row
-    function getRowMultiplier(row) {
-      if (!hasGrid) return 1;
-      return item.grid.rowHeights?.[String(row)] || 1;
+    // The size menus (DASH-331, mark 20): words, not letters; each choice
+    // stores what the old sizing buttons stored.
+    function handleRowSizeSelect(row, value) {
+      if (!onChangeRowSizing) return;
+      const [mode, mult] = rowSizeChange(value);
+      if (mode === "fixed") onChangeRowSizing(id, row, "fixed", mult);
+      else onChangeRowSizing(id, row, mode);
     }
 
-    // Get the current mode for a row
-    function getRowMode(row) {
-      if (!hasGrid) return "fixed";
-      return item.grid.rowModes?.[String(row)] || "fixed";
+    function handleColSizeSelect(col, value) {
+      if (onChangeColMode) onChangeColMode(id, col, value);
     }
 
-    // Unified cycle: shrink → grow → fixed 1x → fixed 2x → fixed 3x → shrink
-    function handleCycleRowSizing(row) {
-      const mode = getRowMode(row);
-      const mult = getRowMultiplier(row);
-
-      if (onChangeRowSizing) {
-        if (mode === "shrink") {
-          onChangeRowSizing(id, row, "grow");
-        } else if (mode === "grow") {
-          onChangeRowSizing(id, row, "fixed", 1);
-        } else {
-          if (mult >= 3) {
-            onChangeRowSizing(id, row, "shrink");
-          } else {
-            onChangeRowSizing(id, row, "fixed", mult + 1);
-          }
-        }
-      }
-    }
-
-    // Get display label and color for current row sizing
-    function getRowSizingDisplay(row) {
-      // The default (1x) is muted; any other sizing reads strong.
-      const mode = getRowMode(row);
-      if (mode === "shrink") return { label: "S", changed: true };
-      if (mode === "grow") return { label: "G", changed: true };
-      const mult = getRowMultiplier(row);
-      return { label: `${mult}x`, changed: mult > 1 };
-    }
-
-    // Compute column template tracks respecting colModes
+    // Compute column template tracks respecting colModes (gutterSizes).
     function getColTemplate(grid) {
       const modes = grid.colModes || {};
       const tracks = [];
       for (let c = 1; c <= grid.cols; c++) {
-        const mode = modes[String(c)] || "grow";
-        switch (mode) {
-          case "shrink":
-            tracks.push("auto");
-            break;
-          case "1/4":
-            tracks.push("25%");
-            break;
-          case "1/3":
-            tracks.push("33.333%");
-            break;
-          case "1/2":
-            tracks.push("50%");
-            break;
-          case "2/3":
-            tracks.push("66.667%");
-            break;
-          default:
-            tracks.push("minmax(0, 1fr)");
-            break;
-        }
+        tracks.push(colTrack(modes[String(c)] || "grow"));
       }
       return tracks.join(" ");
     }
@@ -500,148 +446,6 @@ export const LayoutGridContainer = memo(
       if (!hasGrid) return false;
       const modes = item.grid.colModes;
       return modes && Object.keys(modes).length > 0;
-    }
-
-    function getColMode(col) {
-      if (!hasGrid) return "grow";
-      return item.grid.colModes?.[String(col)] || "grow";
-    }
-
-    function getColSizingDisplay(col) {
-      // The default (grow) is muted; any other sizing reads strong.
-      const mode = getColMode(col);
-      if (mode === "shrink") return { label: "S", changed: true };
-      if (["1/4", "1/3", "1/2", "2/3"].includes(mode))
-        return { label: mode, changed: true };
-      return { label: "G", changed: false };
-    }
-
-    // Sizing popover state
-    const [sizingPopover, setSizingPopover] = useState(null); // { type: "row"|"col", index: number }
-    const popoverRef = useRef(null);
-    const popoverTriggerRef = useRef(null);
-
-    useEffect(() => {
-      if (!sizingPopover) return;
-      function handleClickOutside(e) {
-        if (
-          popoverRef.current &&
-          !popoverRef.current.contains(e.target) &&
-          popoverTriggerRef.current &&
-          !popoverTriggerRef.current.contains(e.target)
-        ) {
-          setSizingPopover(null);
-        }
-      }
-      function handleEscape(e) {
-        if (e.key === "Escape") setSizingPopover(null);
-      }
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("keydown", handleEscape);
-      return () => {
-        document.removeEventListener("mousedown", handleClickOutside);
-        document.removeEventListener("keydown", handleEscape);
-      };
-    }, [sizingPopover]);
-
-    const ROW_OPTIONS = [
-      { mode: "shrink", label: "S" },
-      { mode: "grow", label: "G" },
-      { mode: "fixed-1", label: "1x" },
-      { mode: "fixed-2", label: "2x" },
-      { mode: "fixed-3", label: "3x" },
-    ];
-
-    const COL_OPTIONS = [
-      { mode: "grow", label: "G" },
-      { mode: "shrink", label: "S" },
-      { mode: "1/4", label: "1/4" },
-      { mode: "1/3", label: "1/3" },
-      { mode: "1/2", label: "1/2" },
-      { mode: "2/3", label: "2/3" },
-    ];
-
-    function getActiveRowOption(row) {
-      const mode = getRowMode(row);
-      const mult = getRowMultiplier(row);
-      if (mode === "shrink") return "shrink";
-      if (mode === "grow") return "grow";
-      return `fixed-${mult}`;
-    }
-
-    function handleRowOptionSelect(row, optionMode) {
-      if (onChangeRowSizing) {
-        if (optionMode === "shrink" || optionMode === "grow") {
-          onChangeRowSizing(id, row, optionMode);
-        } else if (optionMode.startsWith("fixed-")) {
-          const mult = Number(optionMode.split("-")[1]);
-          onChangeRowSizing(id, row, "fixed", mult);
-        }
-      }
-    }
-
-    function handleColOptionSelect(col, optionMode) {
-      if (onChangeColMode) onChangeColMode(id, col, optionMode);
-    }
-
-    function renderSizingPopover(type, index, triggerEl) {
-      if (
-        !sizingPopover ||
-        sizingPopover.type !== type ||
-        sizingPopover.index !== index
-      )
-        return null;
-
-      const options = type === "row" ? ROW_OPTIONS : COL_OPTIONS;
-      const activeMode =
-        type === "row" ? getActiveRowOption(index) : getColMode(index);
-      const isRow = type === "row";
-
-      return (
-        <div
-          ref={popoverRef}
-          className="absolute z-50 border rounded-lg shadow-xl p-1 flex flex-row gap-0.5"
-          style={
-            isRow
-              ? {
-                  ...POPOVER_STYLE,
-                  left: "100%",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  marginLeft: 4,
-                }
-              : {
-                  ...POPOVER_STYLE,
-                  top: "100%",
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  marginTop: 4,
-                }
-          }
-        >
-          {options.map((opt) => {
-            const isActive = opt.mode === activeMode;
-            return (
-              <button
-                key={opt.mode}
-                aria-pressed={isActive}
-                className={`h-7 px-2 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
-                  isActive
-                    ? `${tokens.strong} ${tokens.activeBg}`
-                    : `${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`
-                }`}
-                onClick={() => {
-                  if (type === "row") handleRowOptionSelect(index, opt.mode);
-                  else handleColOptionSelect(index, opt.mode);
-                }}
-                title={opt.label}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      );
     }
 
     // Modal state for grid operations
@@ -912,76 +716,38 @@ export const LayoutGridContainer = memo(
             }
           >
             {hasVisible && (
-              <div className="flex flex-col items-center gap-0.5 py-1">
-                <button
-                  style={GRID_CTRL_STYLE}
-                  className={gridCtrl}
+              // The board's row gutter (DASH-331, mark 20): add above, the
+              // size menu, add below, delete.
+              <div className="flex flex-col items-center gap-2 py-1">
+                <ButtonIcon3
+                  icon="plus"
+                  size="sm"
+                  ariaLabel={`Add row above row ${row}`}
                   onClick={() => handleAddRow(row - 1)}
-                  title={`Add row above row ${row}`}
-                >
-                  <FontAwesomeIcon icon="plus" />
-                </button>
-                <span
-                  className={`text-xs select-none font-mono font-medium ${tokens.muted}`}
-                >
-                  R{row}
-                </span>
-                {(() => {
-                  const { label, changed } = getRowSizingDisplay(row);
-                  return (
-                    <div className="relative">
-                      <button
-                        style={GRID_CTRL_STYLE}
-                        ref={
-                          sizingPopover?.type === "row" &&
-                          sizingPopover?.index === row
-                            ? popoverTriggerRef
-                            : undefined
-                        }
-                        aria-expanded={
-                          sizingPopover?.type === "row" &&
-                          sizingPopover?.index === row
-                        }
-                        className={`${gridCtrl} font-mono font-semibold select-none ${
-                          changed ||
-                          (sizingPopover?.type === "row" &&
-                            sizingPopover?.index === row)
-                            ? tokens.strong
-                            : ""
-                        }`}
-                        onClick={() =>
-                          setSizingPopover(
-                            sizingPopover?.type === "row" &&
-                              sizingPopover?.index === row
-                              ? null
-                              : { type: "row", index: row },
-                          )
-                        }
-                        title="Row sizing (click to change)"
-                      >
-                        {label}
-                      </button>
-                      {renderSizingPopover("row", row)}
-                    </div>
-                  );
-                })()}
-                <button
-                  style={GRID_CTRL_STYLE}
-                  className={gridCtrl}
+                />
+                <SelectInput
+                  size="sm"
+                  ariaLabel={`Row ${row} size`}
+                  value={rowSizeValue(item.grid, row)}
+                  options={ROW_SIZE_OPTIONS}
+                  onChange={(v) =>
+                    handleRowSizeSelect(row, v && v.target ? v.target.value : v)
+                  }
+                />
+                <ButtonIcon3
+                  icon="plus"
+                  size="sm"
+                  ariaLabel={`Add row below row ${row}`}
                   onClick={() => handleAddRow(row)}
-                  title={`Add row below row ${row}`}
-                >
-                  <FontAwesomeIcon icon="plus" />
-                </button>
+                />
                 {visibleRowCount > 1 && (
-                  <button
-                    style={GRID_CTRL_STYLE}
-                    className={gridCtrlDelete}
+                  <ButtonIcon3
+                    icon="trash"
+                    size="sm"
+                    danger
+                    ariaLabel={`Delete row ${row}`}
                     onClick={() => handleDeleteRow(row)}
-                    title={`Delete row ${row}`}
-                  >
-                    <FontAwesomeIcon icon="trash" />
-                  </button>
+                  />
                 )}
               </div>
             )}
@@ -991,7 +757,7 @@ export const LayoutGridContainer = memo(
 
       return (
         <div
-          className="flex flex-col flex-shrink-0 pl-1.5"
+          className="flex flex-col flex-shrink-0"
           style={{ width: GUTTER_WIDTH }}
         >
           {/* Top spacer */}
@@ -1042,76 +808,38 @@ export const LayoutGridContainer = memo(
             }
           >
             {hasVisible && (
-              <div className="flex items-center gap-0.5 px-1">
-                <button
-                  style={GRID_CTRL_STYLE}
-                  className={gridCtrl}
+              // The board's column gutter (DASH-331, mark 20): add before,
+              // the size menu, add after, delete.
+              <div className="flex items-center justify-center gap-2 px-1">
+                <ButtonIcon3
+                  icon="plus"
+                  size="sm"
+                  ariaLabel={`Add column before column ${col}`}
                   onClick={() => handleAddColumn(col - 1)}
-                  title={`Add column before column ${col}`}
-                >
-                  <FontAwesomeIcon icon="plus" />
-                </button>
-                <span
-                  className={`text-xs select-none font-mono font-medium ${tokens.muted}`}
-                >
-                  C{col}
-                </span>
-                {(() => {
-                  const { label, changed } = getColSizingDisplay(col);
-                  return (
-                    <div className="relative">
-                      <button
-                        style={GRID_CTRL_STYLE}
-                        ref={
-                          sizingPopover?.type === "col" &&
-                          sizingPopover?.index === col
-                            ? popoverTriggerRef
-                            : undefined
-                        }
-                        aria-expanded={
-                          sizingPopover?.type === "col" &&
-                          sizingPopover?.index === col
-                        }
-                        className={`${gridCtrl} font-mono font-semibold select-none ${
-                          changed ||
-                          (sizingPopover?.type === "col" &&
-                            sizingPopover?.index === col)
-                            ? tokens.strong
-                            : ""
-                        }`}
-                        onClick={() =>
-                          setSizingPopover(
-                            sizingPopover?.type === "col" &&
-                              sizingPopover?.index === col
-                              ? null
-                              : { type: "col", index: col },
-                          )
-                        }
-                        title="Column sizing (click to change)"
-                      >
-                        {label}
-                      </button>
-                      {renderSizingPopover("col", col)}
-                    </div>
-                  );
-                })()}
-                <button
-                  style={GRID_CTRL_STYLE}
-                  className={gridCtrl}
+                />
+                <SelectInput
+                  size="sm"
+                  ariaLabel={`Column ${col} size`}
+                  value={colSizeValue(item.grid, col)}
+                  options={COL_SIZE_OPTIONS}
+                  onChange={(v) =>
+                    handleColSizeSelect(col, v && v.target ? v.target.value : v)
+                  }
+                />
+                <ButtonIcon3
+                  icon="plus"
+                  size="sm"
+                  ariaLabel={`Add column after column ${col}`}
                   onClick={() => handleAddColumn(col)}
-                  title={`Add column after column ${col}`}
-                >
-                  <FontAwesomeIcon icon="plus" />
-                </button>
+                />
                 {visibleColCount > 1 && (
-                  <button
-                    style={GRID_CTRL_STYLE}
-                    className={gridCtrlDelete}
+                  <ButtonIcon3
+                    icon="trash"
+                    size="sm"
+                    danger
+                    ariaLabel={`Delete column ${col}`}
                     onClick={() => handleDeleteColumn(col)}
-                    title={`Delete column ${col}`}
-                  >
-                    <FontAwesomeIcon icon="trash" />
-                  </button>
+                  />
                 )}
               </div>
             )}
@@ -1356,11 +1084,9 @@ export const LayoutGridContainer = memo(
           className="w-full h-full min-h-16 flex flex-col items-center justify-center gap-2"
           onContextMenu={(e) => handleCellRightClick(e, cellNumber)}
         >
-          <button
-            type="button"
-            // The board's button (DASH-319): 8px corners, a strong hairline.
-            className={`flex flex-col items-center cursor-pointer rounded-lg border px-4 py-2 transition-colors ${tokens.strong} ${tokens.hoverBg}`}
-            style={GRID_CTRL_STYLE}
+          {/* The board's empty cell (DASH-331): Add widget, then Build
+              with AI (76: Create, at Making a widget › Ask AI). */}
+          <Button2
             onClick={() => {
               const move = moveTarget(cellNumber);
               if (move) return move();
@@ -1378,15 +1104,15 @@ export const LayoutGridContainer = memo(
               handleClickAdd(cellNumber);
             }}
           >
-            <FontAwesomeIcon
-              icon={moving ? "arrow-down" : "plus"}
-              className="h-4 w-4"
-            />
-            <span className="text-xs mt-1">
+            <span className="inline-flex items-center gap-1.5">
+              <FontAwesomeIcon
+                icon={moving ? "arrow-down" : "plus"}
+                className="h-3 w-3"
+              />
               {moving ? "Move here" : "Add widget"}
             </span>
-          </button>
-          <button
+          </Button2>
+          <Button3
             onClick={() =>
               // A conversation with the dashboard's lead about this cell
               // (lead-workspace release 6c, frame 38): it brings in the Dash
@@ -1405,14 +1131,12 @@ export const LayoutGridContainer = memo(
                 }),
               )
             }
-            className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-colors ${tokens.muted} ${tokens.hoverBg} ${tokens.hoverText}`}
           >
-            <FontAwesomeIcon
-              icon="wand-magic-sparkles"
-              className="h-2.5 w-2.5"
-            />
-            Build with AI
-          </button>
+            <span className="inline-flex items-center gap-1.5">
+              <FontAwesomeIcon icon="wand-magic-sparkles" className="h-3 w-3" />
+              Build with AI
+            </span>
+          </Button3>
         </div>
       );
     }
@@ -1778,15 +1502,15 @@ export const LayoutGridContainer = memo(
         width={"w-full"}
         height={"h-full"}
         scrollable={false}
-        className={
-          editing
-            ? `rounded-lg overflow-x-clip border ${currentTheme["border-neutral-dark"] || ""} dr-role-hairline min-h-24 z-10`
-            : ""
-        }
+        // No frame around the grid while editing (DASH-331, mark 21): the
+        // editor's one divider is the side panel's edge.
+        className={editing ? "overflow-x-clip min-h-24 z-10" : ""}
         space={false}
       >
         <div
-          className={editing ? "flex flex-col flex-1 min-h-0 pt-2" : undefined}
+          className={
+            editing ? "flex flex-col flex-1 min-h-0 pt-2 pl-6 pr-2" : undefined
+          }
           style={hidden}
         >
           {/* Merge confirmation modal */}

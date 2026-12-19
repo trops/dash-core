@@ -100,7 +100,7 @@ describe("DashboardHeader — edit mode (phase 1b)", () => {
     const onClickEdit = jest.fn();
     const onSaveChanges = jest.fn();
     renderHeader({ preview: false, onClickEdit, onSaveChanges });
-    expect(screen.getByText("Editing")).toBeInTheDocument();
+    expect(screen.getByText("Editing layout")).toBeInTheDocument();
     expect(screen.getByText("Kitchen sink")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Cancel"));
     expect(onClickEdit).toHaveBeenCalled();
@@ -150,24 +150,10 @@ describe("DashboardHeader — selection breadcrumb and grid buttons (phase 1c)",
     expect(screen.getByText("Kitchen sink")).toBeInTheDocument();
   });
 
-  it("adds a row or column", () => {
-    const onAddRow = jest.fn();
-    const onAddColumn = jest.fn();
-    renderHeader({
-      preview: false,
-      onClickEdit: jest.fn(),
-      onAddRow,
-      onAddColumn,
-    });
-    fireEvent.click(screen.getByText("+ Row"));
-    fireEvent.click(screen.getByText("+ Column"));
-    expect(onAddRow).toHaveBeenCalled();
-    expect(onAddColumn).toHaveBeenCalled();
-  });
-
-  // DASH-319: the old tools, in the EditMode board's bar (an accent-tinted
-  // box drawn with Aurora variables, so a theme colours it).
-  it("puts the edit tools in the board's edit bar", () => {
+  // DASH-331 (mark 19): the title row itself turns into edit mode — no
+  // tinted Editing bar, no + Row / + Column (the gutters add rows and
+  // columns).
+  it("is the title row in edit mode: the name, Editing layout, Cancel and Save", () => {
     renderHeader({
       preview: false,
       onClickEdit: jest.fn(),
@@ -176,15 +162,11 @@ describe("DashboardHeader — selection breadcrumb and grid buttons (phase 1c)",
       onAddColumn: jest.fn(),
     });
     const bar = screen.getByRole("toolbar", { name: "Layout editing" });
-    expect(bar.style.background).toBe("var(--accent-soft)");
-    for (const name of [
-      "Editing",
-      "Kitchen sink",
-      "+ Row",
-      "+ Column",
-      "Cancel",
-      "Save",
-    ])
+    expect(bar.style.background).toBe("");
+    expect(bar.className).not.toMatch(/rounded|border/);
+    for (const name of ["Kitchen sink", "Editing layout", "Cancel", "Save"])
       expect(bar).toHaveTextContent(name);
+    expect(screen.queryByText("+ Row")).toBeNull();
+    expect(screen.queryByText("+ Column")).toBeNull();
   });
 });

@@ -1,67 +1,36 @@
 /**
- * editModeStyle — the layout editor's look (DASH-319): the old editor's
- * tools, drawn with the EditMode board's styling (Aurora). Every colour is
- * an Aurora CSS variable, so a theme still colours it (auroraTokens sets
- * them per theme; dash-react's designSystem.css has the defaults).
+ * editModeStyle — the layout editor's look: the old editor's tools (DASH-319),
+ * restyled to the screen map's Layout editor board (DASH-331, marks 19–22).
+ * Every colour is an Aurora CSS variable, so a theme still colours it
+ * (auroraTokens sets them per theme; dash-react's designSystem.css has the
+ * defaults).
  *
- * Board values: the edit bar is an accent-tinted box (12px corners);
- * buttons and gutter controls are 8px-cornered with a strong hairline on a
- * solid fill; widget cards in edit mode are a solid surface with a 1.5px
- * dashed accent edge; an empty spot is a 1.5px dashed strong hairline;
- * the right rail is the darker shell with a hairline at its left; list
- * rows are solid cards with 10px corners.
+ * Board values: there's no edit bar — the title row turns into edit mode
+ * (DashboardHeader); the gutters are dash-react icon buttons and a size
+ * menu; a widget's card while editing is a WidgetChrome card (`dr-card`);
+ * an empty spot is a 1px dashed strong hairline with 12px corners; no frame
+ * around the grid; the side panel is the raised surface with one hairline at
+ * its left.
  */
 
-/** The header's edit bar ("Editing <name>", + Row, + Column, Cancel, Save). */
-export const EDIT_BAR_STYLE = {
-  background: "var(--accent-soft)",
-  borderColor: "color-mix(in srgb, var(--accent) 45%, transparent)",
-};
-
-/** A gutter control (+, ×, R1 / C1 sizing): the board's small button. */
-export const GRID_CTRL_STYLE = {
-  background: "var(--solid)",
-  borderColor: "var(--hairline-strong)",
-};
-
-/** The sizing pop-over beside a gutter control. */
-export const POPOVER_STYLE = {
-  background: "var(--solid)",
-  borderColor: "var(--hairline-strong)",
-};
-
-/** A widget's card while editing: a solid surface, dashed accent edge. */
-export const EDIT_CARD_STYLE = {
-  background: "var(--solid)",
-  borderStyle: "dashed",
-  borderWidth: "1.5px",
-  borderColor: "color-mix(in srgb, var(--accent) 45%, var(--hairline-strong))",
-};
-
-/** An empty cell (or a widget that isn't found) while editing. */
+/** An empty cell (or a widget that isn't found) while editing (board 21). */
 export const EMPTY_CELL_STYLE = {
   borderStyle: "dashed",
-  borderWidth: "1.5px",
+  borderWidth: "1px",
   borderColor: "var(--hairline-strong)",
 };
 
 /** The picked empty cell: the accent, solid. */
 export const EMPTY_CELL_PICKED_STYLE = {
   borderStyle: "solid",
-  borderWidth: "1.5px",
+  borderWidth: "1px",
   borderColor: "var(--accent)",
   background: "var(--accent-soft)",
 };
 
-/** The edit panel (right rail). */
+/** The edit panel (the side panel, board 22): the raised surface and the
+ * one divider at its left (board 21). */
 export const RAIL_STYLE = {
-  background: "var(--chat-shell)",
+  background: "var(--raised)",
   borderColor: "var(--hairline)",
-};
-
-/** A row in the widget library: a solid card. */
-export const PICK_STYLE = {
-  background: "var(--solid)",
-  borderColor: "var(--hairline)",
-  borderRadius: "10px",
 };

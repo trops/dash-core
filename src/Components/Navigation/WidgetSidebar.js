@@ -6,10 +6,10 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import { useDrag } from "react-dnd";
 import {
   Button,
   Button3,
+  Caption,
   FontAwesomeIcon,
   SearchInput,
   SegmentedControl,
@@ -19,8 +19,6 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { ComponentManager } from "../../ComponentManager";
-import { PICK_STYLE } from "../Layout/Builder/editModeStyle";
-import { SIDEBAR_WIDGET_TYPE } from "../../utils/dragTypes";
 import {
   NO_WIDGET_FILTERS,
   filterWidgets,
@@ -30,26 +28,25 @@ import {
   widgetGroups,
   widgetProviderTypes,
 } from "./widgetFilters";
-import { getUserConfigurableProviders } from "../../utils/providerUtils";
-import { bareComponentName } from "../../utils/scopedComponentId";
 import { useWidgetRegistryVersion } from "../../hooks/useWidgetRegistryVersion";
 import { useRegistrySearch } from "../../hooks/useRegistrySearch";
 import { RegistryAuthModal } from "../Registry/RegistryAuthModal";
 import { InstallProgressModal } from "../Settings/details/InstallProgressModal";
 import { isDraftPackage } from "../../utils/draftPackage";
 import { recentlyCreated } from "./recentlyCreated";
-import { widgetPackageLabel } from "../../utils/widgetIdentity";
+import {
+  DraggableWidgetItem,
+  WidgetFilterSelects,
+  WidgetGroup,
+  widgetTitle,
+} from "./WidgetLibraryParts";
 
-// ComponentConfigModel's fallback `name` for a config that sets none — it
-// isn't the widget's name, so it never titles a row.
-const DEFAULT_CONFIG_NAME = "My Workspace";
-
-// "ComposedWidget3" → "Composed Widget 3", "MCPServer" → "MCP Server".
-const splitWords = (s) =>
-  String(s)
-    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/([0-9])([A-Za-z])/g, "$1 $2");
+// Re-exported for the modules (and tests) that import them from here.
+export {
+  widgetRowMeta,
+  widgetTitle,
+  GROUP_PREVIEW,
+} from "./WidgetLibraryParts";
 
 /**
  * The sidebar's widgets: every widget component, by key — not Widget Builder
@@ -68,18 +65,6 @@ export function sidebarWidgets(componentMap) {
     .map((key) => ({ key, widget: map[key] }));
 }
 
-/**
- * The title for a widget row: its displayName, else its own name (unless
- * that's the model default), else its component name as words.
- */
-export function widgetTitle(widgetKey, widget = {}) {
-  if (widget && widget.displayName) return widget.displayName;
-  if (widget && widget.name && widget.name !== DEFAULT_CONFIG_NAME)
-    return widget.name;
-  const bare = bareComponentName(widgetKey);
-  return bare ? splitWords(bare) : widgetKey || "Widget";
-}
-
 // Theme tokens shared by the sidebar's rows and controls (light + dark).
 function useSidebarTokens() {
   const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
@@ -91,86 +76,6 @@ function useSidebarTokens() {
     hoverBg: currentTheme["hover-bg-neutral-very-dark"] || "",
   };
 }
-
-const DraggableWidgetItem = ({ widgetKey, widget, onPick = null }) => {
-  const t = useSidebarTokens();
-  const [{ isDragging }, drag] = useDrag(
-    () => ({
-      type: SIDEBAR_WIDGET_TYPE,
-      item: { widgetKey, widget },
-      collect: (monitor) => ({ isDragging: monitor.isDragging() }),
-    }),
-    [widgetKey],
-  );
-
-  // Route through getUserConfigurableProviders — drops the `api`
-  // class AND null/undefined entries that occasionally appear in
-  // sparse `widget.providers` arrays. Without this, a single null
-  // slot crashes the whole sidebar with `Cannot read properties of
-  // null (reading 'type')`.
-  const providerTypes = getUserConfigurableProviders(widget.providers).map(
-    (p) => p.type,
-  );
-  const eventCount = (widget.events || []).length;
-  const handlerCount = (widget.eventHandlers || []).length;
-  const hasEventInfo = eventCount > 0 || handlerCount > 0;
-
-  return (
-    <div
-      ref={drag}
-      // Click to place in the selected empty cell (phase 1d).
-      role={onPick ? "button" : undefined}
-      tabIndex={onPick ? 0 : undefined}
-      onClick={onPick ? () => onPick(widgetKey) : undefined}
-      onKeyDown={
-        onPick
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onPick(widgetKey);
-              }
-            }
-          : undefined
-      }
-      // The EditMode board's list row (DASH-319): a solid card, 10px
-      // corners, a hairline.
-      className={`flex flex-col gap-1 px-3 py-2.5 text-sm cursor-grab border transition-colors select-none ${t.hoverBg}
-                ${isDragging ? "opacity-30" : ""}`}
-      style={PICK_STYLE}
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <FontAwesomeIcon
-          icon={widget.icon || "puzzle-piece"}
-          className={`h-3 w-3 flex-shrink-0 ${t.muted}`}
-        />
-        <span className={`truncate font-medium ${t.strong}`}>
-          {widgetTitle(widgetKey, widget)}
-        </span>
-      </div>
-      {widgetPackageLabel(widgetKey) && (
-        <span className={`text-xs pl-5 font-mono truncate ${t.muted}`}>
-          {widgetPackageLabel(widgetKey)}
-        </span>
-      )}
-      {(providerTypes.length > 0 || hasEventInfo) && (
-        <div className="flex flex-wrap items-center gap-1 pl-5">
-          {providerTypes.map((pType) => (
-            <StatusBadge key={pType} state="info" label={pType} />
-          ))}
-          {hasEventInfo && (
-            <StatusBadge state="success">
-              {eventCount > 0 &&
-                `${eventCount} event${eventCount > 1 ? "s" : ""}`}
-              {eventCount > 0 && handlerCount > 0 && ", "}
-              {handlerCount > 0 &&
-                `${handlerCount} handler${handlerCount > 1 ? "s" : ""}`}
-            </StatusBadge>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
 
 /* ─── Discover Tab Content ─────────────────────────────────────────── */
 
@@ -589,14 +494,7 @@ export const WidgetSidebar = ({
   const setFilter = (name) => (value) =>
     setFilters((prev) => ({ ...prev, [name]: value }));
   const setSearchQuery = setFilter("query");
-  const {
-    query: searchQuery,
-    source: filterSource,
-    group: filterAuthor,
-    provider: filterProvider,
-    events: filterHasEvents,
-    handlers: filterHasHandlers,
-  } = filters;
+  const { query: searchQuery } = filters;
 
   // Counter from the shared `dash:widgets-updated` event so the
   // sidebar re-derives whenever widgets install / update / uninstall.
@@ -695,9 +593,6 @@ export const WidgetSidebar = ({
     [hasActiveFilters, allWidgets, registryEntries, username],
   );
 
-  // Readable 14px selects on the theme's field surface + hairline.
-  const selectClassName = `w-full min-w-0 px-2 py-1.5 rounded-md text-sm border ${t.field} ${t.hairline} ${t.strong} focus:outline-none cursor-pointer`;
-
   // Install success handler — switch to installed tab + show flash
   const handleInstallSuccess = useCallback((packageName) => {
     setInstallSuccess(`${packageName} installed`);
@@ -705,6 +600,114 @@ export const WidgetSidebar = ({
     const timer = setTimeout(() => setInstallSuccess(null), 3000);
     return () => clearTimeout(timer);
   }, []);
+
+  // The edit panel's Add tab (DASH-331, the Layout editor board): one
+  // scrolling column — Installed / Registry, the search, Show, the four
+  // filters, the count, then the groups (three widgets each, then "Show N
+  // more"). dash-react parts only.
+  if (embedded) {
+    return (
+      <div
+        className="flex flex-col flex-1 min-h-0 overflow-y-auto"
+        data-testid="widget-library"
+      >
+        <div className="flex flex-col gap-3 p-4">
+          <SegmentedControl
+            size="sm"
+            ariaLabel="Widgets from"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: "installed", label: "Installed" },
+              { value: "discover", label: "Registry" },
+            ]}
+          />
+          {activeTab === "installed" ? (
+            <>
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search widgets..."
+                ariaLabel="Search widgets"
+              />
+              <WidgetFilterSelects
+                filters={filters}
+                setFilter={setFilter}
+                packages={uniqueAuthors}
+                providers={uniqueProviders}
+              />
+              <div className="flex items-center justify-between">
+                <Caption>
+                  {widgetCountText(filteredCount, totalCount, hasActiveFilters)}
+                </Caption>
+                {hasActiveFilters && (
+                  <Button3 size="sm" title="Clear" onClick={clearFilters} />
+                )}
+              </div>
+              {installSuccess ? (
+                <div
+                  role="status"
+                  className={`flex items-center gap-2 text-xs ${status.success.icon}`}
+                >
+                  <FontAwesomeIcon icon="circle-check" className="h-3 w-3" />
+                  {installSuccess}
+                </div>
+              ) : null}
+              {authorNames.length > 0 ? (
+                <>
+                  {recent.length > 0 ? (
+                    <WidgetGroup
+                      label="Recently created"
+                      items={recent}
+                      onPick={onPick}
+                      testId="recently-created"
+                    />
+                  ) : null}
+                  {authorNames.map((author) => (
+                    <WidgetGroup
+                      key={author}
+                      label={author}
+                      items={filteredGrouped[author]}
+                      onPick={onPick}
+                      // A search or filter shows every match.
+                      showAll={hasActiveFilters}
+                    />
+                  ))}
+                </>
+              ) : (
+                <div
+                  className={`flex flex-col items-center justify-center gap-2 py-8 text-center ${t.muted}`}
+                >
+                  <span className="text-sm">No widgets match</span>
+                  {hasActiveFilters && (
+                    <Button3
+                      size="sm"
+                      title="Clear filters"
+                      onClick={clearFilters}
+                    />
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <SearchInput
+                value={registry.searchQuery}
+                onChange={registry.setSearchQuery}
+                placeholder="Search registry..."
+                ariaLabel="Search registry"
+              />
+              <SidebarDiscoverContent
+                registry={registry}
+                onInstallSuccess={handleInstallSuccess}
+                installedPackageNames={installedPackageNames}
+              />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Sidebar
@@ -744,76 +747,12 @@ export const WidgetSidebar = ({
             placeholder="Search widgets..."
           />
 
-          {/* Filters, grouped: source first, then package / provider,
-              then events / handlers. */}
-          <div
-            role="group"
-            aria-label="Filters"
-            className="flex flex-col gap-1.5"
-          >
-            <select
-              aria-label="Show"
-              value={filterSource}
-              onChange={(e) => setFilter("source")(e.target.value)}
-              className={selectClassName}
-            >
-              <option value="all">All widgets</option>
-              <option value="mine">Mine</option>
-              <option value="installed">Installed</option>
-              <option value="builtin">Built in</option>
-            </select>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <select
-                value={filterAuthor}
-                onChange={(e) => setFilter("group")(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="all">All Packages</option>
-                {uniqueAuthors.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={filterProvider}
-                onChange={(e) => setFilter("provider")(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="all">All Providers</option>
-                <option value="none">No Providers</option>
-                {uniqueProviders.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <select
-                value={filterHasEvents}
-                onChange={(e) => setFilter("events")(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="all">Events: Any</option>
-                <option value="yes">Has Events</option>
-                <option value="no">No Events</option>
-              </select>
-
-              <select
-                value={filterHasHandlers}
-                onChange={(e) => setFilter("handlers")(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="all">Handlers: Any</option>
-                <option value="yes">Has Handlers</option>
-                <option value="no">No Handlers</option>
-              </select>
-            </div>
-          </div>
+          <WidgetFilterSelects
+            filters={filters}
+            setFilter={setFilter}
+            packages={uniqueAuthors}
+            providers={uniqueProviders}
+          />
 
           {/* Result count + clear */}
           <div className="flex items-center justify-between px-0.5">
