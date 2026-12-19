@@ -1,7 +1,7 @@
 # PRD: LayoutBuilder Hybrid Redesign
 
-**Status:** Partly superseded — grid integrity (US-009) and edit-mode Cancel (US-010) are built; the add-widget pop-up, header badges and header buttons (US-001–US-008) were replaced by the dashboard editor's panel (dash-electron create-entry CRE-006, CRE-015)
-**Last Updated:** 2026-10-22
+**Status:** Partly superseded — grid integrity (US-009) and edit-mode Cancel (US-010) are built; the add-widget pop-up, header badges and header buttons (US-001–US-008) were replaced by the dashboard editor's panel (dash-electron create-entry CRE-006, CRE-015); the editor is in the screen map's look (US-011, DASH-331)
+**Last Updated:** 2026-12-15
 **Owner:** Core Team
 **Related PRDs:** [Dashboard Marketplace](dashboard-marketplace.md), [Widget Installation Model](widget-installation-model.md)
 
@@ -352,6 +352,34 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 -   [x] Save clears both refs after successful persistence
 -   [x] Both `onClickEdit` (header) and `onTogglePreview` (LayoutBuilder) use `handleToggleEditMode`
 -   [x] Manual verification of all acceptance criteria scenarios
+
+---
+
+**US-011: Edit layout in the dashboard's own title row** (screen map, DASH-331, 2026-12-15; replaces DASH-319's Editing bar)
+
+> As a dashboard user,
+> I want the layout editor to keep every tool I have today, in the new look,
+> so that I can change my dashboard's grid without hunting for anything.
+
+**Priority:** P0
+**Status:** Implemented (DASH-331)
+
+The spec is the DASH-326 story **Layout Editor** (dash-react Storybook _Screens / Screen map_, marks 19–22). It's a restyle of today's restored editor (DASH-319): every tool stays and works.
+
+**Acceptance Criteria:**
+
+-   [x] AC1 (mark 19): **Edit layout** turns the dashboard's title row into edit mode: the name, an **Editing layout** badge, then **Cancel** and **Save** where Edit layout was. There's no separate Editing bar. With a widget or cell picked, the name is a button back to the dashboard, then "› <selection>" (kept from today; the board doesn't draw it).
+-   [x] AC2 (marks 19, 20): Rows and columns are added, removed and sized only in the grid's gutters. There are no **+ Row** / **+ Column** buttons (approved removal). Each row gutter has, top to bottom: **Add row above row N** (+), the row's compact size picker, **Add row below row N** (+), **Delete row N** (trash, when there's more than one row). Each column gutter has the same, left to right (**Add column before / after column N**, the size picker, **Delete column N**). The + and trash are dash-react icon buttons; the old "R1" / "C1" labels are gone.
+-   [x] AC3 (mark 20; John, 2026-12-18: "the UI for the picker was much cleaner ... more compact with S, G 1, 2, 3"): the size picker is the old editor's compact one, kept instead of the board's menu in words: a small button showing the size (**Row sizing (click to change)**: S, G, 1x, 2x or 3x; **Column sizing (click to change)**: G, S, 1/4, 1/3, 1/2 or 2/3) opens a row of those choices beside it, drawn in the board's look (`GutterSizePicker.js`). What each stores is unchanged: rows `rowModes` shrink / grow, else `rowHeights` 1–3 (a multiple of the grid's `rowUnit`, 300px, as before); columns `colModes`. A fixed (not scrollable) page shares its height between rows until a row has a size mode; a scrollable page can grow past the window. The board's dropdown differs on purpose: listed for the owner, not recorded as approved.
+-   [x] AC4 (mark 21): No rounded frame around the grid while editing; the one divider is the side panel's left edge. With one page, **+ Add page** sits on its own row above the grid (no tab strip, no divider); with more, today's page tabs.
+-   [x] AC5: A widget while editing is a WidgetChrome card (the raised surface, a hairline, 12px corners; no dashed accent edge) with a **Select <widget> for merge** checkbox before its name and its ⋮: Edit in panel, Change <widget>, View code, **Move to another cell**, **Move to page ▸**, Split side by side, Split top and bottom, Remove. An empty cell is a dashed box with **Add widget** and **Build with AI**, and no name (John 2026-12-18: it keeps its checkbox and ⋮, "Keep them") (Build with AI opens Create at Making a widget › Ask AI for that cell, mark 76); it keeps its checkbox and ⋮ (Split, merge).
+-   [x] AC6 (mark 22): The side panel is **Add · Theme** on the raised surface, plus the selected widget's tab. Add is today's widget library, restyled: **Installed / Registry**, **Search widgets...**, **Show** (All widgets, Mine, Installed, Built in), **All Packages**, **All Providers**, **Events: Any**, **Handlers: Any**, the "N widgets" count, then the groups (Recently created first), each showing three widgets then **Show N more** (every match while a search or filter is on). A widget is a list row: its name, then its package (and the providers it needs, its events and handlers). Drag it onto the dashboard, or with an empty cell picked click it to place it. Theme is the theme list.
+-   [x] AC7 (mark 22): No **Dashboard** tab (approved removal in the ticket): name, folder, Scrollable and Pinned sidebar are in Dashboard settings › General (app-navigation NAV-016 AC17; DASH-333, merged). Its "Open Dashboard settings" button goes with it: the ⚙ and the "N widgets need a provider" banner open the same window.
+-   [x] AC8: Cancel and Save work as US-010 says (unchanged).
+
+**Settled by the boards:** C7 (Cancel puts back what the editor changes; name and folder are General's, which has its own Discard), C9 (the lead's sidebar stays beside the editor, as the Layout Editor story draws it), G1 (the theme is in both this Theme tab and General, as both boards draw it), G2 (Scrollable and Pinned sidebar live in General).
+
+**Technical Notes:** `DashboardHeader` (edit mode), `PageTabBar` (lone page), `LayoutGridContainer` (gutters, frame, empty cell), `gutterSizes.js` + `GutterSizePicker.js` (the compact pickers and what they store), `GridCellFrame` (the card), `WidgetCardHeader` (checkbox, menu order), `EditPanel` (tabs, surface), `WidgetSidebar` + `WidgetLibraryParts.js` (the Add tab), `editModeStyle.js` (tokens). The toolbar keeps its "Layout editing" name, so Cancel and Save are found as before. dash-electron's flows change with it: L1 and L2 go (approved), L10 uses the checkbox's new name; L5, L6 and L9 keep the picker's old names.
 
 ---
 

@@ -359,3 +359,84 @@ describe("WidgetCardHeader — problems chip (issues PRD)", () => {
     expect(screen.queryByTestId("widget-issue-chip")).toBeNull();
   });
 });
+
+// DASH-331 (the Layout editor board): the menu's layout items in the board's
+// order, and a checkbox to pick the cell for a merge.
+describe("WidgetCardHeader — the Layout editor board (DASH-331)", () => {
+  const { EditSelectionContext } = require("../../../Dashboard/editSelection");
+  const { LayoutPageContext } = require("../WorkspaceScopeContext");
+
+  test("Move to another cell comes before Move to page ▸", () => {
+    render(
+      <ThemeContext.Provider value={{ currentTheme: theme }}>
+        <EditSelectionContext.Provider
+          value={{
+            available: true,
+            editing: true,
+            pages: [{ id: "home", name: "Home" }],
+            moveToPage: jest.fn(),
+          }}
+        >
+          <LayoutPageContext.Provider value="home">
+            <WidgetCardHeader
+              item={{
+                component: "trops.composed.ComposedWidget3",
+                uuid: "u-1",
+              }}
+              onConfigure={jest.fn()}
+              onMove={jest.fn()}
+              onSplitHorizontal={jest.fn()}
+              onSplitVertical={jest.fn()}
+              onDelete={jest.fn()}
+            />
+          </LayoutPageContext.Provider>
+        </EditSelectionContext.Provider>
+      </ThemeContext.Provider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Composed Widget 3 options" }),
+    );
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((b) => b.textContent.trim());
+    const layout = items.filter((t) =>
+      /^(Move to another cell|Move to page|Split side by side|Split top and bottom|Remove)/.test(
+        t,
+      ),
+    );
+    expect(layout.map((t) => t.replace(/\s*▸$/, ""))).toEqual([
+      "Move to another cell",
+      "Move to page",
+      "Split side by side",
+      "Split top and bottom",
+      "Remove",
+    ]);
+  });
+
+  test("Select <widget> for merge is a checkbox before the title", () => {
+    const onToggleSelect = jest.fn();
+    renderHeader({ onToggleSelect, isSelectable: true });
+    const box = screen.getByRole("checkbox", {
+      name: "Select Composed Widget 3 for merge",
+    });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(onToggleSelect).toHaveBeenCalled();
+  });
+
+  test("a cell that isn't next to the picked ones can't be ticked", () => {
+    renderHeader({ onToggleSelect: jest.fn(), isSelectable: false });
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Select Composed Widget 3 for merge",
+      }),
+    ).toBeDisabled();
+  });
+
+  test("an empty cell is named by its number", () => {
+    renderHeader({ item: null, cellNumber: "1.2", onToggleSelect: jest.fn() });
+    expect(
+      screen.getByRole("checkbox", { name: "Select cell 1.2 for merge" }),
+    ).toBeInTheDocument();
+  });
+});

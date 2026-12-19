@@ -79,7 +79,7 @@ the first one.
 - **Save bar:** appears on the first keystroke (`onDraft`) or any change to settings, connections or listeners. It shows
   "N unsaved change(s)" with **Cancel** and **Save**, or "Fix N setting(s) first" with Save disabled.
   - Save is the dashboard's own Save (`handleClickSaveWorkspace`).
-  - The top bar's Save asks the panel first (`checkRef`) and is held back the same way.
+  - The title row's Save asks the panel first (`checkRef`) and is held back the same way (layout-builder-hybrid US-011: there's no Editing bar).
   - Cancel puts the widget back as it was when it was selected.
 - **Header line:** "Built by AI · yours · v1.0.4 · built today at 5:37 PM", read from the installed `dash.json`
   (`version`, `builtAt`).

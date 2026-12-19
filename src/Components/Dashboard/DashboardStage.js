@@ -1182,9 +1182,8 @@ const DashboardStageInner = ({
   // Mutations that flip it true:
   //   - LayoutBuilder.onWorkspaceChange (widget drag/drop/swap/delete)
   //     via `handleWorkspaceChange`
-  //   - Header title rename via `handleWorkspaceNameChange`
-  //   - Folder / theme changes via `handleWorkspaceFolderChange`,
-  //     `handleWorkspaceThemeChange`
+  //   - Theme changes via `handleWorkspaceThemeChange` (name, folder and
+  //     the layout switches are in Dashboard settings › General, DASH-331)
   //
   // Mutations that reset to false:
   //   - Successful save (`handleSaveWorkspaceComplete`)
@@ -2346,14 +2345,6 @@ const DashboardStageInner = ({
   const sidebarWidth = workspaceSelected?.sidebarWidth || 280;
   const sidebarWorkspaceRef = useRef(null);
 
-  function handleSidebarToggle(enabled) {
-    if (!workspaceSelected) return;
-    handleWorkspaceChange({
-      ...workspaceSelected,
-      sidebarEnabled: enabled,
-    });
-  }
-
   // ─── Page State ──────────────────────────────────────────────────
   const [activePageId, setActivePageId] = useState(null);
 
@@ -2979,34 +2970,6 @@ const DashboardStageInner = ({
     performCancelEdit();
   }
 
-  function handleWorkspaceNameChange(name) {
-    console.log("workspace name change ", name);
-    if (!workspaceSelected) return;
-    const tempWorkspace = deepCopy(
-      currentWorkspaceRef.current || workspaceSelected,
-    );
-    tempWorkspace["name"] = name;
-
-    // Update the tab name and workspace reference
-    updateTabWorkspace(tempWorkspace);
-    // Header rename counts as a workspace mutation; mark dirty so
-    // navigation + close guards fire.
-    setIsDirty(true);
-  }
-
-  function handleWorkspaceFolderChange(menuId) {
-    if (!workspaceSelected) return;
-    const tempWorkspace = deepCopy(
-      currentWorkspaceRef.current || workspaceSelected,
-    );
-    tempWorkspace["menuId"] = Number(menuId);
-    if (currentWorkspaceRef.current) {
-      currentWorkspaceRef.current.menuId = Number(menuId);
-    }
-    updateTabWorkspace(tempWorkspace);
-    setIsDirty(true);
-  }
-
   function handleWorkspaceThemeChange(themeKey) {
     if (!workspaceSelected) return;
     const tempWorkspace = deepCopy(
@@ -3405,8 +3368,6 @@ const DashboardStageInner = ({
                       selectionLabel={editSelection?.label || null}
                       selectionKind={editSelection?.kind || null}
                       onClearSelection={() => setEditSelection(null)}
-                      onAddRow={() => dispatchEditAction("add-row")}
-                      onAddColumn={() => dispatchEditAction("add-column")}
                       stageMode={stageMode}
                       onStageModeChange={
                         popout || previewMode
@@ -3688,20 +3649,9 @@ const DashboardStageInner = ({
               <PendingSettingsContext.Provider value={pendingSettings}>
                 <EditPanel
                   workspace={workspaceSelected}
-                  menuItems={menuItems}
                   themes={themes || {}}
                   username={authProfile?.username || ""}
-                  onNameChange={handleWorkspaceNameChange}
-                  onFolderChange={handleWorkspaceFolderChange}
                   onThemeChange={handleWorkspaceThemeChange}
-                  scrollableEnabled={getRootScrollable()}
-                  onScrollableChange={
-                    workspacePages.length <= 1 ? handleScrollableChange : null
-                  }
-                  sidebarEnabled={sidebarEnabled}
-                  onSidebarChange={handleSidebarToggle}
-                  onOpenConfig={() => setIsConfigModalOpen(true)}
-                  configUnresolvedCount={unresolvedCount}
                   selection={editSelection}
                   onWidgetAction={dispatchEditAction}
                   onPlaceWidget={(widgetKey) => {

@@ -12,6 +12,7 @@
 import React, { useContext } from "react";
 import {
   ActionMenu,
+  Checkbox,
   FontAwesomeIcon,
   StatusBadge,
   ThemeContext,
@@ -110,6 +111,9 @@ export const WidgetCardHeader = ({
     pickedName && pickedName === componentTail
       ? splitWords(pickedName)
       : pickedName;
+
+  // An empty cell: no widget in it (not one that's missing).
+  const emptyCell = !(widgetItem && widgetItem.component);
 
   const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
   const status = useStatusTokens();
@@ -286,11 +290,12 @@ export const WidgetCardHeader = ({
           ],
         }
       : null;
+  // The board's order (DASH-331): Move to another cell, then Move to page ▸.
   const layoutActions = [
-    ...(pageMove ? [pageMove] : []),
     ...(onMove
       ? [{ label: "Move to another cell", onSelect: () => onMove(widgetItem) }]
       : []),
+    ...(pageMove ? [pageMove] : []),
     ...(onSplitHorizontal
       ? [{ label: "Split side by side", onSelect: () => onSplitHorizontal() }]
       : []),
@@ -322,84 +327,82 @@ export const WidgetCardHeader = ({
   // selection ring lives on the grid cell.
   const strong = `${currentTheme["text-neutral-light"] || ""} dr-role-text`;
   const muted = `${currentTheme["text-neutral-medium"] || ""} dr-role-muted`;
-  const hairline = `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`;
-  const accentBorder = currentTheme["border-primary-medium"] || "";
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2">
-      {/* Cell selection checkbox */}
+    <div className="flex items-center gap-2 px-4 py-2">
+      {/* Select for merge (DASH-331): the board's checkbox before the
+          title. A cell that isn't next to the ones picked can't be ticked. */}
       {onToggleSelect && (
-        <button
-          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors flex-shrink-0 ${
-            isSelected
-              ? `${currentTheme["bg-primary-medium"] || ""} ${accentBorder} ${
-                  currentTheme["text-primary-very-light"] || ""
-                }`
-              : isSelectable
-                ? `bg-transparent ${accentBorder} animate-pulse`
-                : `bg-transparent ${hairline} opacity-30 cursor-not-allowed`
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isSelected || isSelectable) {
-              onToggleSelect();
-            }
-          }}
+        <span
+          className="flex-shrink-0 font-semibold"
+          onClick={(e) => e.stopPropagation()}
           title={
-            isSelected
-              ? "Deselect cell"
-              : isSelectable
-                ? "Select cell for merge"
-                : "Not adjacent to selection"
+            isSelected || isSelectable ? undefined : "Not adjacent to selection"
           }
         >
-          {isSelected && <FontAwesomeIcon icon="check" className="text-xs" />}
-        </button>
+          <Checkbox
+            checked={!!isSelected}
+            disabled={!isSelected && !isSelectable}
+            ariaLabel={`Select ${
+              widgetItem && widgetName ? widgetName : `cell ${cellNumber || ""}`
+            } for merge`}
+            onChange={() => {
+              if (isSelected || isSelectable) onToggleSelect();
+            }}
+          />
+        </span>
       )}
 
-      {/* Widget Icon & Name */}
+      {/* Widget Icon & Name. An empty cell has none (DASH-331: the board
+          draws no name there; its checkbox and ⋮ stay, John 2026-12-18). */}
       <div className="flex items-center gap-2 flex-1 min-w-0">
-        <WidgetIcon
-          icon={isWidgetMissing ? "triangle-exclamation" : widgetConfig?.icon}
-          className={`h-4 w-4 flex-shrink-0 ${
-            isWidgetMissing ? status.warning.icon : muted
-          }`}
-        />
-        <div className="flex flex-col min-w-0 leading-tight">
-          <span className={`font-medium text-sm truncate ${strong}`}>
-            {widgetName || cellNumber || "Empty"}
-            {isWidgetMissing && (
-              <span className={`font-normal ml-1 ${status.warning.icon}`}>
-                (not found)
+        {emptyCell ? null : (
+          <>
+            <WidgetIcon
+              icon={
+                isWidgetMissing ? "triangle-exclamation" : widgetConfig?.icon
+              }
+              className={`h-4 w-4 flex-shrink-0 ${
+                isWidgetMissing ? status.warning.icon : muted
+              }`}
+            />
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className={`font-medium text-sm truncate ${strong}`}>
+                {widgetName || cellNumber || "Empty"}
+                {isWidgetMissing && (
+                  <span className={`font-normal ml-1 ${status.warning.icon}`}>
+                    (not found)
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          {packageLabel && (
-            <span
-              className={`text-xs font-mono truncate ${muted}`}
-              title={packageLabel}
-            >
-              {packageLabel}
-            </span>
-          )}
-          {fixPill && onConfigure ? (
-            <button
-              type="button"
-              data-testid="widget-fix-pill"
-              onClick={(e) => {
-                e.stopPropagation();
-                onConfigure(widgetItem, fixPill.section);
-              }}
-              className="mt-1 self-start inline-flex rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2"
-              title="Fix it in the panel"
-            >
-              <StatusBadge state="warning">
-                <FontAwesomeIcon icon={fixPill.icon} className="h-3 w-3" />
-                <span>{fixPill.text}</span>
-              </StatusBadge>
-            </button>
-          ) : null}
-        </div>
+              {packageLabel && (
+                <span
+                  className={`text-xs font-mono truncate ${muted}`}
+                  title={packageLabel}
+                >
+                  {packageLabel}
+                </span>
+              )}
+              {fixPill && onConfigure ? (
+                <button
+                  type="button"
+                  data-testid="widget-fix-pill"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onConfigure(widgetItem, fixPill.section);
+                  }}
+                  className="mt-1 self-start inline-flex rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2"
+                  title="Fix it in the panel"
+                >
+                  <StatusBadge state="warning">
+                    <FontAwesomeIcon icon={fixPill.icon} className="h-3 w-3" />
+                    <span>{fixPill.text}</span>
+                  </StatusBadge>
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
         {/* Its open issues (issues PRD): beside the title; the card's
             border turns the problem colour (GridCellFrame). */}
         {widgetItem && widgetItem.component ? (
