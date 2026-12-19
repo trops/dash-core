@@ -1508,7 +1508,9 @@ export const LayoutGridContainer = memo(
         space={false}
       >
         <div
-          className={editing ? "flex flex-col flex-1 min-h-0 pt-2" : undefined}
+          className={
+            editing ? "flex flex-col flex-1 min-h-0 pt-2 px-6" : undefined
+          }
           style={hidden}
         >
           {/* Merge confirmation modal */}

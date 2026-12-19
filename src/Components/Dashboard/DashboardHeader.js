@@ -171,11 +171,15 @@ export const DashboardHeader = ({
                 )}
               </>
             ) : (
-              <SubHeading
-                title={dashboardTitle}
-                padding={false}
-                className="truncate"
-              />
+              // Its own width (SubHeading is w-full), so the badge sits
+              // beside the name as the board draws it.
+              <div className="min-w-0">
+                <SubHeading
+                  title={dashboardTitle}
+                  padding={false}
+                  className="truncate"
+                />
+              </div>
             )}
             <StatusBadge dot={false} state="info" className="whitespace-nowrap">
               Editing layout

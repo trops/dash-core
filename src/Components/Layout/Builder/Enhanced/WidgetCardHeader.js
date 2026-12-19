@@ -331,7 +331,7 @@ export const WidgetCardHeader = ({
           title. A cell that isn't next to the ones picked can't be ticked. */}
       {onToggleSelect && (
         <span
-          className="flex-shrink-0"
+          className="flex-shrink-0 font-semibold"
           onClick={(e) => e.stopPropagation()}
           title={
             isSelected || isSelectable ? undefined : "Not adjacent to selection"
