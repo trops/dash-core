@@ -50,17 +50,14 @@ const bots = [
 describe("contactGroups", () => {
   const groups = contactGroups({ dashTeam, leads, bots });
 
-  test("team leads first (the Dash Lead, then each dashboard's), then lone bots", () => {
-    expect(groups.map((g) => g.label)).toEqual([
-      "Team leads",
-      "Bots on no dashboard",
-    ]);
+  test("team leads only (the Dash Lead, then each dashboard's); a bot on no dashboard has no conversation (DASH-341)", () => {
+    expect(groups.map((g) => g.label)).toEqual(["Team leads"]);
     expect(groups[0].items.map((c) => c.key)).toEqual([
       "role:dashlead",
       "lead:lead_7",
       "lead:lead_9",
     ]);
-    expect(groups[1].items.map((c) => c.key)).toEqual(["bot:w1"]);
+    expect(findContact(groups, "bot:w1")).toBeNull();
   });
 
   test("a lead's members are its dashboard's bots; the Dash Lead's are the four roles", () => {
@@ -104,7 +101,7 @@ describe("contactGroups", () => {
     expect(keys).not.toContain("bot:lead_7");
   });
 
-  test("no Dash Lead and no lone bots: those groups are left out", () => {
+  test("no Dash Lead: it's left out", () => {
     const g = contactGroups({
       dashTeam: [],
       leads,

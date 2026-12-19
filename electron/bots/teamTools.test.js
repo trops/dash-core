@@ -400,62 +400,73 @@ describe("team_ask_bot", () => {
   });
 });
 
-// Lead-workspace release 3c: a dashboard's lead brings in the Dash team.
+// DASH-341: a dashboard's lead passes build requests to the Dash Lead
+// (lead-workspace release 3c had it ask the Planner or the Scout).
 describe("team_ask_dash_team", () => {
-  it("asks the Planner or the Scout with the request, and hands back the answer, fenced", async () => {
+  it("passes the request to the Dash Lead and hands back the answer, fenced", async () => {
     const asked = [];
     const r = await handleTeamTool(
       {
         ...deps,
         askDashTeam: async (ctx, role, request) => {
           asked.push([ctx.botId, role, request]);
-          return { text: "Planner: Here's a plan.", isError: false };
+          return { text: "Dash Lead: The Planner has a plan.", isError: false };
         },
       },
       lead,
       "team_ask_dash_team",
-      { role: "Planner", request: "A widget with my AWS bill" },
+      { request: "A widget with my AWS bill" },
     );
     assert.equal(r.isError, false);
-    assert.match(r.text, /<team_data>\nPlanner: Here's a plan\./);
+    assert.match(r.text, /<team_data>\nDash Lead: The Planner has a plan\./);
     assert.deepEqual(asked, [
-      ["lead_7", "planner", "A widget with my AWS bill"],
+      ["lead_7", "dashlead", "A widget with my AWS bill"],
     ]);
   });
 
-  it("only the Planner or the Scout, with a request; a failure comes back as one", async () => {
+  it("an older lead's role is ignored: it still goes to the Dash Lead", async () => {
+    const asked = [];
+    await handleTeamTool(
+      {
+        ...deps,
+        askDashTeam: async (_ctx, role) => {
+          asked.push(role);
+          return { text: "ok", isError: false };
+        },
+      },
+      lead,
+      "team_ask_dash_team",
+      { role: "builder", request: "A bot" },
+    );
+    assert.deepEqual(asked, ["dashlead"]);
+  });
+
+  it("asks only for a role-free request; a failure comes back as one", async () => {
+    const tool = TEAM_TOOLS.find((t) => t.name === "team_ask_dash_team");
+    assert.deepEqual(tool.inputSchema.required, ["request"]);
+    assert.equal("role" in tool.inputSchema.properties, false);
+    assert.match(tool.description, /Dash Lead/);
+    assert.doesNotMatch(tool.description, /Planner|Scout/);
     const d = {
       ...deps,
       askDashTeam: async () => ({
-        text: "The Planner is busy.",
+        text: "The Dash Lead is busy.",
         isError: true,
       }),
     };
     assert.equal(
       (
         await handleTeamTool(d, lead, "team_ask_dash_team", {
-          role: "builder",
-          request: "x",
-        })
-      ).isError,
-      true,
-    );
-    assert.equal(
-      (
-        await handleTeamTool(d, lead, "team_ask_dash_team", {
-          role: "scout",
           request: " ",
         })
       ).isError,
       true,
     );
     const busy = await handleTeamTool(d, lead, "team_ask_dash_team", {
-      role: "planner",
       request: "x",
     });
-    assert.deepEqual(busy, { text: "The Planner is busy.", isError: true });
+    assert.deepEqual(busy, { text: "The Dash Lead is busy.", isError: true });
     const none = await handleTeamTool(deps, lead, "team_ask_dash_team", {
-      role: "planner",
       request: "x",
     });
     assert.equal(none.isError, true);

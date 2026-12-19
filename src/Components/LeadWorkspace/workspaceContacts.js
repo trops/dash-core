@@ -1,16 +1,18 @@
 /**
  * workspaceContacts.js — who the lead workspace can talk to (lead-workspace
- * release 2): the Dash Lead, each dashboard's lead, and each bot on no
- * dashboard. A bot on a dashboard is never a contact — its lead is. Pure.
+ * release 2): the Dash Lead and each dashboard's lead. You talk only to
+ * leads (DASH-341, John 2026-12-11 "A bot works only on a team"): a bot on
+ * a dashboard is talked to through its lead, and a bot on no dashboard has
+ * no conversation until it's added to a team. Pure.
  *
  * A contact:
- *   { key, kind: "dashlead" | "lead" | "bot", name, sub, botId,
- *     recipient (what AskStep is given; null for a lone bot),
+ *   { key, kind: "dashlead" | "lead", name, sub, botId,
+ *     recipient (what AskStep is given),
  *     members: [{ id, name, role? }] (the bots it hands work to),
  *     line (under its name at the top of the switcher: where and how many),
  *     menuLine (under its name in the switcher's menu: where and who) }
  * `key` matches a conversation's `with` from Recent ("role:dashlead",
- * "lead:<botId>"); a lone bot's is "bot:<id>".
+ * "lead:<botId>").
  */
 
 // In the order they work (frame 1): the Scout looks first.
@@ -81,31 +83,9 @@ export function contactGroups({ dashTeam = [], leads = [], bots = [] } = {}) {
         : `${where} · no bots yet`,
     });
   }
-  const lone = (bots || [])
-    .filter(
-      (b) =>
-        b &&
-        b.role !== "lead" &&
-        !b.system &&
-        (b.workspaceId === null ||
-          b.workspaceId === undefined ||
-          b.workspaceId === ""),
-    )
-    .map((b) => ({
-      key: `bot:${b.id}`,
-      kind: "bot",
-      name: b.name || "Bot",
-      sub: "A bot on no dashboard",
-      botId: b.id,
-      recipient: null,
-      members: [],
-      line: "A bot on no dashboard",
-      menuLine: "A bot on no dashboard",
-    }));
-  return [
-    { label: "Team leads", items: leadsGroup },
-    { label: "Bots on no dashboard", items: lone },
-  ].filter((g) => g.items.length);
+  return [{ label: "Team leads", items: leadsGroup }].filter(
+    (g) => g.items.length,
+  );
 }
 
 /** One contact by key, from the groups; null when it's gone. */

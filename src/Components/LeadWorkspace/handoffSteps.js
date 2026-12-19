@@ -80,7 +80,9 @@ export function stepFromCall(event) {
   if (name === "team_ask_bot") bot = String(input.bot || "").trim() || null;
   else if (name === "ask_role" || dashTeam) {
     const role = String(input.role || "").toLowerCase();
-    bot = ROLE_NAMES[role] || null;
+    // Since DASH-341 a lead passes it to the Dash Lead (no role); an older
+    // call named the Planner or the Scout.
+    bot = ROLE_NAMES[role] || (dashTeam ? "the Dash Lead" : null);
   }
   if (!bot) return null;
   return {
@@ -114,7 +116,7 @@ export function answerText(output) {
       .replace(/^[^\n]{1,80}'s answer:\n/, "")
       // A bot with checks (bot-checks CHK-003): "X's answer (it passed…):"
       .replace(/^[^\n]{1,80}'s answer \(it passed its checks[^)\n]*\):\n/, "")
-      .replace(/^(Planner|Scout|Builder|Checker): /, "")
+      .replace(/^(Planner|Scout|Builder|Checker|Dash Lead): /, "")
       .trim()
   );
 }

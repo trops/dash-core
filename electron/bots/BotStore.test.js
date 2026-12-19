@@ -465,10 +465,12 @@ describe("BotStore — team settings", () => {
     assert.equal(store.getSettings().startAtLogin, true);
   });
 
-  it("stores the global auto-lead switch", () => {
+  // DASH-341: leads are mandatory — an older Dash's auto-lead "off" is
+  // ignored.
+  it("auto-lead is always on, whatever an older Dash saved", () => {
     const { store } = freshStore();
     store.setSettings({ autoLeads: false });
-    assert.equal(store.getSettings().autoLeads, false);
+    assert.equal(store.getSettings().autoLeads, true);
   });
 });
 

@@ -696,17 +696,18 @@ class BotStore {
   }
 
   /**
-   * Global bot settings. Defaults: autoLeads on; background mode (US-018) —
+   * Global bot settings. autoLeads is always on (DASH-341); background mode (US-018) —
    * keep running with the window closed, start at login, don't keep awake.
    */
   getSettings() {
     const { settings } = this._load();
     return {
-      autoLeads: true,
       background: true,
       startAtLogin: true,
       keepAwake: false,
       ...(settings || {}),
+      // Leads are mandatory (DASH-341): an older Dash's "off" is ignored.
+      autoLeads: true,
     };
   }
 
