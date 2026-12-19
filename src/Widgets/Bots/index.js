@@ -111,18 +111,8 @@ export const BOT_WIDGET_CONFIGS = [
     "Talk to a bot",
     TalkToBotWidget,
     "comments",
-    "A conversation with this dashboard's lead, or a bot you pick.",
-    {
-      userConfig: {
-        botId: {
-          type: "text",
-          defaultValue: "",
-          displayName: "Bot",
-          instructions: "The bot to talk to. Empty: the dashboard's lead.",
-          required: false,
-        },
-      },
-    },
+    // You talk only to leads (DASH-341): no bot picker.
+    "A conversation with this dashboard's lead.",
   ),
   dashWidget(
     "Team",

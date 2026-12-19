@@ -66,9 +66,9 @@ describe("the DashWidgets board's built-in widgets (DASH-314)", () => {
     expect(stepNodeText({ botName: "Coder", status: "queued" })).toBe("Coder");
   });
 
-  test("Talk to a bot talks to the picked bot, else the lead", () => {
+  test("Talk to a bot talks only to the lead (DASH-341); an old picked bot is ignored", () => {
     const team = { bots: [lead, triage], lead };
-    expect(talkTarget(team, "tr")).toBe(triage);
+    expect(talkTarget(team, "tr")).toBe(lead);
     expect(talkTarget(team, "")).toBe(lead);
     expect(talkTarget({ bots: [] }, "")).toBeNull();
   });

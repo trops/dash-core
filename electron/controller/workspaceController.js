@@ -7,7 +7,10 @@ const {
   addToActive,
   removeEverywhere,
 } = require("../profile/profileMembership");
-const { emitWorkspaceDeleted } = require("../utils/workspaceEvents");
+const {
+  emitWorkspaceDeleted,
+  emitWorkspaceSaved,
+} = require("../utils/workspaceEvents");
 const { keepRegistryRef } = require("../registry/packageRef");
 
 // Issues (issues PRD): a saved or deleted dashboard updates them. Best effort.
@@ -97,6 +100,13 @@ const workspaceController = {
 
       // Issues of widgets no longer on it go (issues PRD).
       noteIssues((issues) => issues.sweepWorkspace(workspaceObject));
+
+      // Every dashboard has its team lead (DASH-341): made with it.
+      emitWorkspaceSaved({
+        id: workspaceObject["id"],
+        name: workspaceObject["name"],
+        created: indexOfExistingItem === null,
+      });
 
       console.log("[workspaceController] Workspace saved successfully");
 

@@ -53,10 +53,39 @@ describe("botController — team lead wiring", () => {
     assert.match(ctrl, /internalServers: \[\s*MEMORY_SERVER,\s*TEAM_SERVER\b/);
   });
 
-  it("deleting a lead turns it off for that dashboard", () => {
+  // DASH-341: a lead goes only with its dashboard.
+  it("a lead is deleted only with its dashboard; deleting never turns it off", () => {
     assert.match(
       ctrl,
-      /isLead\(bot\) && bot\.workspaceId[\s\S]{0,200}leadEnabled: false/,
+      /const refusal = leadDeleteRefusal\(bot, \{\s*withDashboard: !!\(opts && opts\.withDashboard\),\s*\}\);\s*if \(refusal\) throw new Error\(refusal\);/,
+    );
+    assert.match(
+      ctrl,
+      /deleteLead: \(id\) => this\.delete\(id, \{ withDashboard: true \}\)/,
+    );
+    assert.doesNotMatch(ctrl, /leadEnabled: false/);
+  });
+
+  it("a new dashboard gets its lead when saved, and Dash's start checks every dashboard", () => {
+    assert.match(
+      ctrl,
+      /onWorkspaceSaved\(\(info\) =>\s*this\._onDashboardSaved\(info\),?\s*\)/,
+    );
+    assert.match(
+      ctrl,
+      /this\.ensureDashTeam\(\);[\s\S]{0,400}this\.ensureEveryLead\(\);/,
+    );
+    const ws = fs.readFileSync(
+      path.join(__dirname, "..", "controller", "workspaceController.js"),
+      "utf8",
+    );
+    assert.match(ws, /emitWorkspaceSaved\(\{/);
+  });
+
+  it("a save keeps a lead's role and dashboard", () => {
+    assert.match(
+      ctrl,
+      /if \(isLead\(existing\) \|\| isLead\(definition\)\) \{\s*definition = keepLeadIdentity\(\{\s*existing,\s*definition,\s*bots: this\._store\.list\(\),\s*\}\);/,
     );
   });
 

@@ -172,7 +172,7 @@ export const BotPage = ({
       ? null
       : workspaces.find((w) => String(w.id) === String(bot.workspaceId)) ||
         null;
-  // A bot whose dashboard is gone is on no dashboard (talked to directly).
+  // A bot whose dashboard is gone is on no dashboard (no conversation).
   // Without the dashboards passed in, its workspaceId is all there is.
   const hasDashboard = workspaces.length
     ? !!ws
@@ -272,7 +272,7 @@ export const BotPage = ({
       : manyTeams
         ? "you talk to it through each team's lead"
         : !hasDashboard
-          ? "you talk to it directly"
+          ? null // no conversation until it's on a team (DASH-341)
           : teamLead
             ? `you talk to it through ${teamLead.name}`
             : "its dashboard has no lead yet";
@@ -483,10 +483,11 @@ export const BotPage = ({
                   here (John, 2026-12-16): running and pausing are on the
                   Workflow and the lead (DASH-338). */}
               {actions}
-              {/* A lead, or a bot on no dashboard, is talked to in the
-                  lead workspace (lead-workspace release 2); of the Dash
-                  team, only the Dash Lead. */}
-              {(isTeamRole ? isDashLead : isLead || !hasDashboard) ? (
+              {/* Only a lead is talked to (lead-workspace release 2); of
+                  the Dash team, only the Dash Lead. A bot on no dashboard
+                  has no conversation (DASH-341, "A bot works only on a
+                  team"). */}
+              {(isTeamRole ? isDashLead : isLead) ? (
                 <ButtonIcon3
                   icon="comments"
                   variant="outline"

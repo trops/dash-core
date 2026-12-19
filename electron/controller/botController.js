@@ -217,8 +217,12 @@ const {
   TEAM_TOOLS,
   handleTeamTool,
 } = require("../bots/teamTools");
-const { isLead, leadOf, planEnsureLead } = require("../bots/teamLeads");
-const { setLeadEnabledIn } = require("../bots/leadToggle");
+const {
+  isLead,
+  leadOf,
+  leadDeleteRefusal,
+  keepLeadIdentity,
+} = require("../bots/teamLeads");
 const {
   builtinFor,
   userPartOf,
@@ -263,7 +267,6 @@ const allWidgetItems = (ws) => {
 const {
   askTeamBot,
   leadRunInfo,
-  withPlanDashboard,
   LEAD_ASK_WAIT_MS,
 } = require("../bots/leadAsk");
 const isBuildBusy = (state) =>
@@ -316,6 +319,7 @@ const {
   themePublished,
 } = require("../../src/utils/themeStanding");
 const { planLost, planTarget, validatePlan } = require("../bots/teamPlan");
+const { dashboardNote, plannerRequest } = require("../bots/dashLeadHandoff");
 const { resolveEditTarget, ownsWidget } = require("../bots/editTarget");
 const { checkBot } = require("../bots/checkBot");
 const { summarizeSpending } = require("../bots/spending");
@@ -332,7 +336,10 @@ const { coalesce } = require("../bots/coalesce");
 const { findProviders } = require("../bots/providerDiscovery");
 const { searchRegistry } = require("../bots/registrySearch");
 
-const { onWorkspaceDeleted } = require("../utils/workspaceEvents");
+const {
+  onWorkspaceDeleted,
+  onWorkspaceSaved,
+} = require("../utils/workspaceEvents");
 const profileMembership = require("../profile/profileMembership");
 const {
   checkChain,
@@ -382,6 +389,7 @@ const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
+const leadMethods = require("./botLeadMethods"); // dashboards' leads (DASH-341)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
 const stopNotes = require("./stopNoteMethods"); // the lead's note (DASH-330)
@@ -624,6 +632,7 @@ function isEmptyPoll(job) {
 const botController = {
   ...ledgerMethods, // the job ledger (DASH-229): reading it, the start gate, what a step was given
   ...skillMethods,
+  ...leadMethods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
   scheduleOnlyReason: so.scheduleOnlyReason, // schedule-only (DASH-321)
@@ -1083,11 +1092,18 @@ const botController = {
         {
           store: this._store,
           pause: this._pause,
-          deleteLead: (id) => this.delete(id),
+          deleteLead: (id) => this.delete(id, { withDashboard: true }),
         },
         workspaceId,
       );
     });
+
+    // Every dashboard has its lead (DASH-341): a new dashboard gets it when
+    // it's first saved, however it was made (the app, MCP, Create).
+    if (this._offWorkspaceSaved) this._offWorkspaceSaved();
+    this._offWorkspaceSaved = onWorkspaceSaved((info) =>
+      this._onDashboardSaved(info),
+    );
 
     // Bot definitions changed (here, from Settings, the Assistant, a lead
     // being created…) → tell every window so open team lists refresh. One
@@ -1106,6 +1122,8 @@ const botController = {
 
     this._ready = true;
     migrateAllResultsLinks(this, (id) => this._store.get(id)); // DASH-332
+    // Migration (DASH-341): a dashboard without its lead gets one.
+    this.ensureEveryLead();
     // The fresh model list: checked now, daily and on wake (modelList.js).
     if (!this._modelList) {
       this._modelList = startModelList({
@@ -1865,6 +1883,8 @@ const botController = {
         if (this._runner.listActive().includes(bot.id)) this.stop(bot.id);
       }
     }
+    // The new profile's dashboards each have their lead (DASH-341).
+    this.ensureEveryLead();
     this._drainQueued();
     this._notifyListChanged();
   },
@@ -2137,6 +2157,15 @@ const botController = {
       const { system: _s, ...rest } = definition;
       definition = rest;
     }
+    // A lead stays its dashboard's lead (DASH-341): a save can't take its
+    // role or move it off its team, and a new bot can't be a second lead.
+    if (isLead(existing) || isLead(definition)) {
+      definition = keepLeadIdentity({
+        existing,
+        definition,
+        bots: this._store.list(),
+      });
+    }
     const isNew = !(
       definition &&
       definition.id &&
@@ -2238,8 +2267,16 @@ const botController = {
     };
   },
 
-  delete(botId) {
+  /**
+   * `opts.withDashboard`: its dashboard was deleted — the only way a lead
+   * goes (DASH-341).
+   */
+  delete(botId, opts = {}) {
     const bot = this._store.get(botId);
+    const refusal = leadDeleteRefusal(bot, {
+      withDashboard: !!(opts && opts.withDashboard),
+    });
+    if (refusal) throw new Error(refusal);
     if (isDashTeam(bot)) {
       throw new Error(
         `${bot.name} is part of the Dash team and can't be deleted — pause it instead.`,
@@ -2254,11 +2291,6 @@ const botController = {
     issueController.forgetAsset({ kind: "bot", botId });
     // Tasks it held go back for another bot (goals ledger).
     goalController.release(botId);
-    // Deleting a lead counts as turning it off for that dashboard, so it isn't
-    // silently re-created the next time the dashboard opens (TEAM-002).
-    if (isLead(bot) && bot.workspaceId) {
-      this._store.setTeamSettings(bot.workspaceId, { leadEnabled: false });
-    }
     // Hand-ons in jobs that were waiting for it won't run (DASH-31).
     if (this._jobs) {
       this._jobs.releaseWaiting(
@@ -2779,65 +2811,8 @@ const botController = {
   },
 
   // ---- Team leads (bot-teams TEAM-002 / TEAM-003) --------------------------
-
-  /**
-   * Make sure a dashboard has its (idle) lead. Idempotent; respects a lead
-   * turned off for that dashboard and the global auto-create switch unless
-   * `force` (the user turning the lead on).
-   * @returns {{ lead: object|null, created: boolean, reason?: string }}
-   */
-  ensureLead({ workspaceId, dashboardName, force = false } = {}) {
-    let providers = [];
-    try {
-      const win = this._getMainWindow();
-      providers =
-        (this._providers.listProviders(win, this._appId) || {}).providers || [];
-    } catch (_e) {
-      // No providers → the lead uses Claude Code.
-    }
-    const plan = planEnsureLead({
-      bots: this._store.list(),
-      workspaceId,
-      dashboardName,
-      // A lead renames from the saved name only — never one being typed.
-      savedDashboardName: this._dashboardName(workspaceId),
-      teamSettings: this._store.getTeamSettings(workspaceId),
-      settings: this._store.getSettings(),
-      providers,
-      force,
-    });
-    if (plan.action !== "create") {
-      // A lead from a profile or an older Dash may still hold a copy of its
-      // built-in instructions.
-      if (plan.lead) this.layerInstructionsOnce();
-      // Its dashboard was renamed: a lead with Dash's own name follows it.
-      if (plan.lead && plan.rename) {
-        try {
-          plan.lead = this._store.update(plan.lead.id, plan.rename);
-        } catch (_e) {
-          // Tried again the next time the dashboard opens or is saved.
-        }
-      }
-      // Opening a dashboard in a profile brings its lead along.
-      if (plan.lead && this._appId) {
-        profileMembership.addToActive(this._appId, "bots", plan.lead.id);
-      }
-      return { lead: plan.lead || null, created: false, reason: plan.reason };
-    }
-    const lead = this._store.create(plan.definition);
-    if (this._appId)
-      profileMembership.addToActive(this._appId, "bots", lead.id);
-    return { lead, created: true };
-  },
-
-  /** Turn a dashboard's lead off (keeps a real bot, DASH-320) or on. */
-  setLeadEnabled({ workspaceId, enabled, dashboardName } = {}) {
-    return setLeadEnabledIn(
-      this,
-      { workspaceId, enabled, dashboardName },
-      grantStore,
-    );
-  },
+  // ensureLead, ensureEveryLead, setLeadEnabled and the hand-off to the
+  // Dash Lead are in botLeadMethods.js (DASH-341).
 
   getTeamSettings(workspaceId) {
     return this._store.getTeamSettings(workspaceId);
@@ -4600,7 +4575,7 @@ const botController = {
 
   setBotSettings(patch) {
     const {
-      autoLeads,
+      autoLeads: _autoLeads,
       dashTeam,
       background,
       startAtLogin,
@@ -4609,7 +4584,8 @@ const botController = {
       clearOldJobs,
     } = patch || {};
     const next = {};
-    if (autoLeads !== undefined) next.autoLeads = !!autoLeads;
+    // Leads are mandatory (DASH-341): there's no auto-create switch, so
+    // `autoLeads` is no longer saved.
     // Delete finished jobs after 90 days — off unless the user turns it on
     // (DASH-31): jobs are their history, on their computer.
     if (clearOldJobs !== undefined) next.clearOldJobs = !!clearOldJobs;
@@ -9579,6 +9555,19 @@ const botController = {
       return fail(`The ${target.name} is busy with another request.`);
     }
     const caller = this._store.get(callerId);
+    // The Dash Lead working on a team lead's request (DASH-341): the
+    // Planner hears which dashboard it's for, and its answer is kept for
+    // the team lead's conversation.
+    const forLead =
+      caller &&
+      isDashTeam(caller) &&
+      caller.role === "dashlead" &&
+      this._dashLeadAsks
+        ? this._dashLeadAsks.get(callerId) || null
+        : null;
+    if (forLead && role === "planner" && forLead.dashboard) {
+      request = plannerRequest(request, dashboardNote(forLead.dashboard));
+    }
     // While the user is still planning nothing gets built or placed: the
     // asked role answers, with its read tools only. Building happens when
     // the user presses Build (the plan build, which is their consent) — so
@@ -9607,6 +9596,7 @@ const botController = {
     // The whole answer (DASH-36): the stored run keeps only its last 8 KB,
     // and a plan cut at the front can't be read or shown.
     const answer = record.wholeAnswer || record.output || "(no answer)";
+    if (forLead && role === "planner") forLead.plannerAnswer = answer;
     // A plan that still can't be read: said plainly, so no one claims a
     // plan or a build that isn't there.
     const lost = planLost(answer)
@@ -9692,47 +9682,6 @@ const botController = {
       this._taskNotes.set(lead.id, notes);
     }
     return result;
-  },
-
-  /**
-   * team_ask_dash_team (lead-workspace release 3c): a dashboard's lead
-   * brings in the Dash team — the Planner or the Scout answers, as it does
-   * for the Dash Lead (_askRole: answer only, counted with the lead's other
-   * hand-offs). The lead's dashboard goes with the request, so a plan goes
-   * on it. Stopping the lead stops the role too.
-   */
-  async _leadAskDashTeam(lead, role, request) {
-    const target = dashTeamBot(this._store.list(), role);
-    const id = lead && lead.workspaceId != null ? String(lead.workspaceId) : "";
-    const dashboard = id
-      ? this._dashboardsWithBots().find((d) => d.id === id) || null
-      : null;
-    const where = dashboard
-      ? `(From the ${JSON.stringify(dashboard.name)} dashboard's team lead. This is for that dashboard — id ${JSON.stringify(dashboard.id)}. A plan for it changes it: set "dashboard": ${JSON.stringify({ id: dashboard.id, name: dashboard.name })} in the plan; new widgets go in its next free cells.)`
-      : "";
-    // Stopping the lead stops the role — only a run it really started (a
-    // busy role isn't asked; _askRole says so).
-    if (!this._leadAsked) this._leadAsked = new Map();
-    const asked = this._leadAsked.get(lead.id) || new Set();
-    const tracked =
-      !!target && !this._runner.isRunning(target.id) && !asked.has(target.id);
-    if (tracked) {
-      asked.add(target.id);
-      this._leadAsked.set(lead.id, asked);
-    }
-    try {
-      const res = await this._askRole({
-        callerId: lead.id,
-        role,
-        request: where ? `${request}\n\n${where}` : request,
-      });
-      // The plan goes on the lead's dashboard even if the Planner left it out.
-      return role === "planner" && dashboard && res && !res.isError
-        ? { ...res, text: withPlanDashboard(res.text, dashboard) }
-        : res;
-    } finally {
-      if (tracked) asked.delete(target.id);
-    }
   },
 
   /** Its repo copies updated before a job's first bot (DASH-204). */

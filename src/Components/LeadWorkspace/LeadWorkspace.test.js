@@ -228,9 +228,7 @@ describe("All conversations (the left nav's Conversations)", () => {
     expect(
       screen.getByRole("button", { name: "Dash Lead, 1 conversation" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Word Keeper" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Word Keeper" })).toBeNull();
     expect(
       within(screen.getByTestId("workspace-switcher-all")).getByText(
         "2 conversations Â· newest first",
@@ -258,14 +256,18 @@ describe("All conversations (the left nav's Conversations)", () => {
   });
 });
 
-test("the switcher lists the Dash Lead, dashboard leads and lone bots; switching follows", async () => {
+test("the switcher lists the Dash Lead and dashboard leads (no lone bots, DASH-341); switching follows", async () => {
   render(
     <LeadWorkspace request={{ key: "lead:lead_7" }} onClose={jest.fn()} />,
   );
   fireEvent.click(screen.getByTestId("workspace-switcher"));
   const menu = screen.getByTestId("workspace-switcher-menu");
   expect(within(menu).getByText("Team leads")).toBeInTheDocument();
-  expect(within(menu).getByText("Bots on no dashboard")).toBeInTheDocument();
+  // You talk only to leads (DASH-341): a bot on no dashboard isn't listed.
+  expect(within(menu).queryByText("Bots on no dashboard")).toBeNull();
+  expect(
+    within(menu).queryByRole("button", { name: "Word Keeper" }),
+  ).toBeNull();
   // A bot on a dashboard is never a row of its own: it's listed under its
   // lead.
   expect(
@@ -459,13 +461,9 @@ describe("deleting conversations from Recents (conversation cleanup, frames 3.1â
   });
 });
 
-test("a bot on no dashboard: its own chat, and its runs on the right", async () => {
+test("a bot on no dashboard has no conversation (DASH-341): no chat with it", () => {
   render(<LeadWorkspace request={{ key: "bot:w1" }} onClose={jest.fn()} />);
-  expect(screen.getByTestId("bot-chat")).toHaveTextContent(
-    "chat with Word Keeper",
-  );
-  expect(await screen.findByText("TICK")).toBeInTheDocument();
-  expect(screen.queryByText("New conversation")).toBeNull();
+  expect(screen.queryByText("chat with Word Keeper")).toBeNull();
 });
 
 // A plan whose one widget went through the steps: nothing ticked in step 2,

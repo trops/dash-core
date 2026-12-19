@@ -14,9 +14,10 @@
  * and memory can contain email or web text (TEAM-003 AC3).
  *
  * Nothing here makes anything: asked to make a bot, a widget or a layout
- * change, the lead brings in the Dash team (lead-workspace release 3c,
- * team_ask_dash_team): it asks the Planner or the Scout, in its own
- * conversation, and the plan comes back for the user to approve there.
+ * change, the lead passes it to the Dash Lead (team_ask_dash_team; DASH-341
+ * — before, it asked the Planner or the Scout itself), which decides who on
+ * the Dash team plans it, and the plan comes back to the lead's
+ * conversation for the user to approve there.
  * They only answer — the build is the user's Yes, build it.
  *
  * Portable (NFR-006): no Electron. botController injects the store, memory,
@@ -109,18 +110,17 @@ const TEAM_TOOLS = [
   {
     name: "team_ask_dash_team",
     description:
-      "Bring in the Dash team — the people who make things. Ask the Planner to plan something new for this dashboard (a widget, a bot, a change), or the Scout what the user already has or what the registry offers. Give the full request, with every detail the user gave — they see only this. Your dashboard is passed along, so the Planner's plan goes on it. They only answer: the user sees the plan beside your reply and approves it there.",
+      "Pass a request to the Dash Lead, who makes things in Dash: a widget, a bot, a skill, a theme, or a change to one. Give the user's words in full, with every detail they gave, plus what matters on this team — the Dash Lead sees only this. Your dashboard is passed along, so a plan goes on it. It only answers: the user sees the plan beside your reply and approves it there.",
     inputSchema: {
       type: "object",
       properties: {
-        role: { type: "string", enum: ["planner", "scout"] },
         request: {
           type: "string",
           description:
-            "What you need from them, in full — they don't see this conversation.",
+            "What the user wants made or changed, in their words, in full — the Dash Lead doesn't see this conversation.",
         },
       },
-      required: ["role", "request"],
+      required: ["request"],
     },
   },
   {
@@ -415,11 +415,10 @@ function handleTeamTool(deps, ctx, toolName, args = {}) {
           );
       }
       case "team_ask_dash_team": {
-        // Async (it runs a Dash team role); callers await tool results.
-        const role = String((args && args.role) || "").toLowerCase();
-        if (role !== "planner" && role !== "scout") {
-          return fail('team_ask_dash_team needs role "planner" or "scout".');
-        }
+        // Async (it runs the Dash Lead); callers await tool results. A role
+        // from an older lead's call is ignored: the Dash Lead decides who on
+        // the Dash team does it (DASH-341).
+        const role = "dashlead";
         const request = String((args && args.request) || "").trim();
         if (!request) return fail("Say what to ask them.");
         if (typeof deps.askDashTeam !== "function") {

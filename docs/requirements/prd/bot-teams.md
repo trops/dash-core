@@ -1,7 +1,7 @@
 # PRD: Bot Teams — Dashboard Teams, Team Leads, and Installable Teams
 
 **Status:** In Progress
-**Last Updated:** 2026-10-22 (consolidation Phase 5: reconciled with the code after Phases 1–4 — the AI Assistant panel, Settings › Bots, the lead's drafts and the old team components are gone; see "Where things are now" below)
+**Last Updated:** 2026-12-19 (DASH-341: leads are mandatory, TEAM-002 AC7–AC10). Before: 2026-10-22 (consolidation Phase 5: reconciled with the code after Phases 1–4 — the AI Assistant panel, Settings › Bots, the lead's drafts and the old team components are gone; see "Where things are now" below)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; team UI consumed by dash-electron)
 **Related PRDs:** [bot-factory.md](./bot-factory.md) (bots, events, memory, templates, access review), [dashboard-marketplace.md](./dashboard-marketplace.md), [mcp-providers.md](./mcp-providers.md), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -186,14 +186,16 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 
 ---
 
-**TEAM-002: Every dashboard gets a team lead**
+**TEAM-002: Every dashboard has its lead**
 
 > As a team owner,
 > I want each dashboard to come with a team lead that introduces itself,
 > so that I always have someone to ask and a natural place to start building a team.
 
+_(2026-12-11, John, screen map 27–28: "Every dashboard has its lead. It's created with the dashboard and can't be turned off or deleted." 2026-12-19, John: **Turn off lead stays** on Dashboard settings › Team's lead tile (DASH-337 D8c) and the Workflow's bot menu, so a lead **can't be deleted** but can still be turned off and on. AC7–AC10 below; the engine side is DASH-341, the UI side (no switch, no Team leads page, a lead's window with no Duplicate, Remove from team, Turn off lead or Delete bot) DASH-340.)_
+
 **Priority:** P0
-**Status:** Implemented (slice 2a). _(Its "`propose_bot` follows with TEAM-005" is moot: TEAM-005's drafts were superseded by the lead's hand-off to the Dash team, 2026-10-20.)_
+**Status:** Implemented (slice 2a); AC7–AC10 in progress (DASH-341). _(Its "`propose_bot` follows with TEAM-005" is moot: TEAM-005's drafts were superseded by the lead's hand-off to the Dash team, 2026-10-20.)_
 
 **Acceptance Criteria:**
 
@@ -201,14 +203,18 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 - [x] AC2: The lead is **idle by default**: no schedule, no subscriptions, and no model calls until the user (or an outside app, through Dash's MCP server) asks it something. An untouched lead costs $0.
 - [~] AC3: The lead introduces itself once, non-blockingly, in the Bots tab and the Activity panel: what it is, what it can do ("Ask me what the team is doing, or ask me to add a bot"), and how to turn it off. _(The "add a bot" line arrives with TEAM-005. Consolidation Phase 2c-2: asked to add a bot — or a widget, or a layout change — the lead hands it to the Dash team; see TEAM-005.)_ _(2026-10-22: the intro card lived in `TeamLeadSection`, removed in consolidation Phase 2a; nothing shows it now — `bots.dismissLeadIntro` is still in the API, unused. Turn off/on is in the Bots view.)_
 - [x] AC4: The lead's tools are **read-only team tools** served in-process (like `memory_*`): `team_list_bots`, `team_get_bot`, `team_recent_runs` (summaries, statuses, errors), `team_memory_read`, plus `team_providers` and `find_providers` (`propose_bot`, TEAM-005, was removed in consolidation Phase 2c-2). It has no provider (MCP) tools unless the user explicitly adds them. _(v1: a lead gets only its team tools — providers on a lead are ignored — and no engine built-ins.)_
-- [x] AC5: The user can rename the lead, change its model, or **turn it off**. Turning it off removes the lead from that dashboard and stops auto-creating it there; it can be turned back on from the Bots tab. _(Now the Bots view: "Team lead is off" with turn on.)_
+- [x] AC5: The user can rename the lead, change its model, or **turn it off**. Turning it off removes the lead from that dashboard and stops auto-creating it there; it can be turned back on from the Bots tab. _(Now the Bots view: "Team lead is off" with turn on.)_ _(2026-12-19: turning it off stays, from the Team page's lead tile (DASH-337 D8c); "stops auto-creating it there" still holds. The Bots tab is gone: Turn off lead turns it back on there. Renaming it and changing its model stay.)_
 - [x] AC6: A dashboard has at most one lead.
+- [x] AC7 (DASH-341): **The lead is made with its dashboard.** Saving a new dashboard makes its lead, however the dashboard was made (the app, Create, the Dash MCP `create_dashboard`): `workspaceController` emits `workspaceEvents.emitWorkspaceSaved`, and botController's `_onDashboardSaved` calls `ensureLead`. Opening a dashboard still calls it too.
+- [x] AC8 (DASH-341; John, 2026-12-19): **A lead can't be deleted** through any API: `delete` of a lead throws, and a save can't take a lead's role, move it off its team or make a second lead on a team (a copy of a lead is an ordinary bot). A lead goes only when its dashboard is deleted (`unassignTeam` deletes it with `withDashboard`), or when the user turns it off (AC5, `setLeadEnabled`, which keeps a lead with their instructions as a team bot, DASH-320). Pausing its work is the Workflow's Pause (TEAM-018 AC2).
+- [x] AC9 (DASH-341, the migration): **Every dashboard without a lead gets one** when Dash starts and after a profile switch (`ensureEveryLead`), and when it's saved or opened. The global `autoLeads: false` is ignored. A lead the user turned off (`leadEnabled: false`) stays off until it's turned on; turning it on gives a former lead kept as a team bot (`formerLead`, DASH-320) its role back, with its instructions, conversations and settings. Nothing a user relied on is removed.
+- [x] AC10 (DASH-341, screen map 29): **A lead passes build requests to the Dash Lead.** Asked to make or change a widget, bot, skill or theme (or this dashboard's layout), the lead calls `team_ask_dash_team` with the user's words in full; it goes to the **Dash Lead**, which decides who on the Dash team plans and builds it. A lead's built-in instructions keep none of the Dash team's know-how (no Planner, Scout, Builder or Checker). See lead-workspace.md "DASH-341".
 
 **Edge Cases:**
 
 - No AI provider configured → the lead exists but shows "Add a model source to talk to your lead", with a link to the provider setup.
-- Lead deleted (the Bots page, formerly Settings › Bots) → treated as turned off for that dashboard.
-- Global setting "Create team leads automatically" (default on) → off means leads are created only on demand from the Bots tab.
+- Lead deleted (the Bots page, formerly Settings › Bots) → treated as turned off for that dashboard. _(Since DASH-341: refused; a lead goes with its dashboard, or is turned off.)_
+- Global setting "Create team leads automatically" (default on) → off means leads are created only on demand from the Bots tab. _(Since DASH-341: the switch is gone and a saved "off" is ignored; `getSettings().autoLeads` is always true.)_
 
 **Definition of Done:**
 
