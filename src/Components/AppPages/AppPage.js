@@ -155,7 +155,6 @@ export const AppPage = ({
     body = (
       <BotsPage
         workspaces={workspaces}
-        dashApi={dashApi}
         teamLink={botsLink}
         viewLink={viewLink}
         onViewChange={onPageView}
@@ -164,18 +163,6 @@ export const AppPage = ({
         // A team's Open dashboard (lead-workspace release 5).
         onOpenWorkspace={onOpenWorkspace}
         onNewBot={startCreate}
-        // "+ New team" (the Library board): a team is a dashboard's bots,
-        // so it starts a new dashboard (its lead comes with it).
-        onNewTeam={() =>
-          window.dispatchEvent(
-            new CustomEvent("dash:open-workspace", {
-              detail: {
-                key: "role:dashlead",
-                making: { kind: "dashboard", from: "bots" },
-              },
-            }),
-          )
-        }
         {...createProps}
       />
     );

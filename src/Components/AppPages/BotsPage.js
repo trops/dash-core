@@ -1,37 +1,38 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Button2,
-  ConfirmationModal,
-  StatusBadge,
-  Switch,
-} from "@trops/dash-react";
+import { Button2, ConfirmationModal, FontAwesomeIcon } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useSpending } from "../Bots/useSpending";
 import { money } from "../Bots/spendingText";
 import { useAllBots } from "./useAllBots";
-import { BoardPage, BoardRow, DetailSection } from "./ManageLayout";
+import { BoardPage } from "./ManageLayout";
 import { TeamOverview } from "./TeamOverview";
-import { DashTeamSettings } from "./DashTeamSettings";
-import { botsTree, emptyTeamFor, teamKeyOf } from "./botsTree";
+import { DashTeamTeamPage } from "./DashTeamTeamPage";
+import { DASH_KEY, botsTree, emptyTeamFor, teamKeyOf } from "./botsTree";
 import { useProfiles } from "../../hooks/useProfiles";
 import { SpendingView } from "./SpendingView";
 import { AuditLogView } from "./AuditLogView";
 import { BotPageModal } from "../Bots/BotPageModal";
 import { useTeamSetups } from "../Bots/useTeamSetup";
-import { TeamSetupBadge } from "../Bots/TeamSetupBanner";
 import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
+import { usePauseAll } from "../PlannerRail/usePlannerOpen";
+import { BotDirectorySummary, BotsDirectoryList } from "./BotsDirectory";
+import {
+  ALL_TEAMS,
+  botShown,
+  directoryBots,
+  teamFilterOptions,
+} from "./botsDirectoryModel";
 
 import { isOnTeam } from "../Bots/teamUtils";
 const isDashTeamBot = (bot) => !!bot && bot.system === "dash-team";
 // The views the page's foot opens in place (bot-factory US-019 AC5:
 // spending by bot, dashboard and provider; US-003 AC5 / US-014 AC9: the
-// saved audit log; TEAM-002: automatic leads). Kept: the Library board has
-// no spot for them.
+// saved audit log). Kept: the board has no spot for them. The Team leads
+// view went with mandatory leads (DASH-340, screen map 27, 28).
 const PAGE_LINKS = [
   { value: "spending", label: "Spending" },
   { value: "log", label: "Activity log" },
-  { value: "leads", label: "Team leads" },
 ];
 const openWorkspace = (key) =>
   window.dispatchEvent(
@@ -45,87 +46,30 @@ export const teamName = (name) =>
     : `${String(name || "Untitled").trim()} team`;
 
 /**
- * The Library board's rows (DASH-317), from the bots tree: each dashboard's
- * team ("Code Factory team · lead Planner · on Code Factory", Setup), each
- * dashboard with no bots yet as its team, the Dash team as its lead (Edit),
- * then each bot on no dashboard (Edit).
- * @returns {Array<{ id, kind: "team"|"dash"|"bot", name, meta, teamKey?,
- *   botId?, needs, setup }>}
- */
-export function boardRows(tree = []) {
-  const rows = [];
-  const lead = (b) => (b ? `lead ${b.name || "Lead"} \u00b7 ` : "");
-  for (const t of tree) {
-    if (t.kind === "team") {
-      rows.push({
-        id: t.key,
-        kind: "team",
-        name: teamName(t.name),
-        meta: `${lead(t.lead)}on ${t.name}`,
-        teamKey: t.key,
-        needs: t.needs || 0,
-        setup: t.setup || null,
-      });
-    } else if (t.kind === "empty") {
-      for (const d of t.dashboards || []) {
-        rows.push({
-          id: teamKeyOf(d.id),
-          kind: "team",
-          name: teamName(d.name),
-          meta: `${lead(d.lead)}on ${d.name}`,
-          teamKey: teamKeyOf(d.id),
-          needs: 0,
-          setup: null,
-        });
-      }
-    }
-  }
-  const dash = tree.find((t) => t.kind === "dash");
-  if (dash) {
-    rows.push({
-      id: dash.key,
-      kind: "dash",
-      name: (dash.lead && dash.lead.name) || "Dash Lead",
-      meta: null,
-      teamKey: dash.key,
-      needs: dash.needs || 0,
-      setup: null,
-    });
-  }
-  const lone = tree.find((t) => t.kind === "lone");
-  for (const b of (lone && lone.allMembers) || []) {
-    rows.push({
-      id: `bot:${b.id}`,
-      kind: "bot",
-      name: b.name || "Untitled bot",
-      meta: null,
-      botId: b.id,
-      needs: 0,
-      setup: null,
-    });
-  }
-  return rows;
-}
-
-/**
- * BotsPage — Settings › Bots & teams, as the Library board draws it
- * (DASH-317): "Bots & teams" with + New team, then a row per team (its
- * lead and dashboard, Setup), the Dash Lead (Edit) and each bot on no
- * dashboard (Edit). Setup opens the team's settings in place (TeamOverview;
- * the Dash team's DashTeamSettings), with "← Bots & teams" back; a bot
- * opens its settings window (BotPageModal, DASH-313's Bot settings).
- * Spending, Activity log and Team leads stay at the page's foot.
+ * BotsPage — Settings › Bots & teams as the screen map draws it (DASH-340,
+ * marks 17, 24, 26–28, call 4 A; app-navigation NAV-016 AC19): "Bots &
+ * teams" with **Pause all bots** and **New bot** (the Create window), then
+ * every bot once, A to Z, with the teams it's on (search and the Team menu
+ * narrow it), the Dash team's bots in their own "Built into Dash" section,
+ * and the picked bot's summary: **Edit bot** (its one window; greyed out
+ * for a bot built into Dash) and the teams it's on, each with what that
+ * team adds and Open (its workflow). There's no "+ New team" (a team comes
+ * with its dashboard) and no Team leads view (every dashboard has its
+ * lead).
+ *
+ * Kept from the Library board (DASH-317), with no spot on the screen map:
+ * each team's setup badge, needs-you count and Setup (its settings in
+ * place, TeamOverview, "← Bots & teams" back), a team's setup from
+ * elsewhere (`teamLink`, DASH-118), and Spending and Activity log at the
+ * page's foot.
  */
 export const BotsPage = ({
   workspaces = [],
-  dashApi = null,
   onOpenBotInBotsView = () => {},
   onOpenAppSettings = null,
   onOpenWorkspace = null,
-  // "+ New bot" (AppPage: a Dash Lead conversation about making one).
+  // "New bot" (AppPage: the Create window on Making a bot).
   onNewBot = null,
-  // "+ New team" (AppPage: a new dashboard, whose lead comes with it).
-  onNewTeam = null,
   // A team's setup from elsewhere (DASH-118): { workspaceId, setup, nonce }.
   teamLink = null,
   // Settings' menu items Spending / Activity log (DASH-343): { view, nonce }
@@ -133,18 +77,25 @@ export const BotsPage = ({
   viewLink = null,
   onViewChange = null,
 }) => {
-  const { muted, accent } = useConfigTokens();
+  const { accent } = useConfigTokens();
   const appContext = useContext(AppContext) || {};
-  const botsApi = dashApi && dashApi.bots;
   const all = useAllBots();
   const { summary } = useSpending();
   const profiles = useProfiles(appContext.credentials?.appId);
+  // Call 4 A: Pause all bots / Resume all bots at the top of this page.
+  const pauseAll = usePauseAll();
   // A bot being taken out of the active profile (it stays on the computer).
   const [removeTarget, setRemoveTarget] = useState(null);
+  // The directory: the search, the Team menu and the picked bot.
+  const [query, setQuery] = useState("");
+  const [teamFilter, setTeamFilter] = useState(ALL_TEAMS);
+  const [pickedId, setPickedId] = useState(null);
 
-  // What's open in place of the page: a view ("spending" | "log" |
-  // "leads"), or a team's settings ("team:<key>").
-  const [pageView, setPageView] = useState((viewLink && viewLink.view) || null);
+  // What's open in place of the page: a view ("spending" | "log"), or a
+  // team's settings ("team:<key>").
+  const [pageView, setPageView] = useState(
+    (viewLink && viewLink.view !== "leads" && viewLink.view) || null,
+  );
   const [teamKey, setTeamKey] = useState(null);
   // A menu item opens its view (Settings already asked about unsaved edits).
   useEffect(() => {
@@ -185,30 +136,6 @@ export const BotsPage = ({
     if (teamLink.setup) setSetupFocus(teamLink.nonce);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkNonce]);
-  // Global switch: give every dashboard an idle team lead (TEAM-002).
-  const [autoLeads, setAutoLeads] = useState(null);
-
-  useEffect(() => {
-    let alive = true;
-    if (!botsApi || typeof botsApi.getSettings !== "function") return undefined;
-    Promise.resolve(botsApi.getSettings())
-      .then((s) => {
-        if (alive) setAutoLeads(!(s && s.autoLeads === false));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [botsApi]);
-
-  const toggleAutoLeads = async (next) => {
-    setAutoLeads(next);
-    try {
-      await botsApi.setSettings({ autoLeads: next });
-    } catch (_e) {
-      setAutoLeads(!next);
-    }
-  };
 
   const dashTeam = all.dashTeam || [];
   // Each dashboard team's setup status (DASH-119): its row's badge, and
@@ -229,7 +156,23 @@ export const BotsPage = ({
     statusOf: all.statusOf,
     setupOf,
   });
-  const rows = boardRows(fullTree);
+  // What needs you on each team (its badge on the bot's team rows).
+  const needsOf = (wsId) => {
+    const node = fullTree.find((t) => t.key === teamKeyOf(wsId));
+    return (node && node.needs) || 0;
+  };
+  // The directory (17, 26): every bot once, then the Dash team's.
+  const { yours, builtIn } = directoryBots({ bots: all.bots, dashTeam });
+  const filter = { team: teamFilter, query };
+  const shownYours = yours.filter((b) => botShown(b, filter));
+  const shownBuiltIn = builtIn.filter((b) => botShown(b, filter));
+  const everyBot = [...yours, ...builtIn];
+  const pickedBot =
+    everyBot.find((b) => String(b.id) === String(pickedId)) ||
+    shownYours[0] ||
+    shownBuiltIn[0] ||
+    everyBot[0] ||
+    null;
   const shownTeam = teamKey
     ? fullTree.find((t) => t.key === teamKey) ||
       // A dashboard with no bots yet is a team too (DASH-240).
@@ -325,37 +268,20 @@ export const BotsPage = ({
         />
       </div>
     );
-  } else if (pageView === "leads") {
-    detail = (
-      <div className="flex flex-col" data-testid="team-leads-view">
-        <h1 className="text-xl font-semibold pb-4">Team leads</h1>
-        <DetailSection title="Leads">
-          {autoLeads !== null ? (
-            <div
-              className="flex flex-col gap-1"
-              data-testid="auto-leads-setting"
-            >
-              <Switch
-                label="Create team leads automatically"
-                checked={autoLeads}
-                onChange={toggleAutoLeads}
-              />
-              <span className={`text-xs ${muted}`}>
-                Every dashboard gets an idle lead that plans work for its bots.
-              </span>
-            </div>
-          ) : (
-            <span className={`text-sm ${muted}`}>Loading…</span>
-          )}
-        </DetailSection>
-      </div>
-    );
   } else if (shownTeam && shownTeam.kind === "dash") {
     detail = (
-      <DashTeamSettings
+      <DashTeamTeamPage
         team={shownTeam}
         all={all}
-        onPickBot={pickBot}
+        // Built in, so view only: a tile shows that bot's summary on the
+        // page (Edit bot greyed out there, 26), as the board does.
+        onPickBot={(id) =>
+          guard(() => {
+            setPageView(null);
+            setTeamKey(null);
+            setPickedId(id);
+          })
+        }
         onOpenConversation={() => openWorkspace("role:dashlead")}
       />
     );
@@ -388,53 +314,36 @@ export const BotsPage = ({
 
   const page = (
     <>
-      <div role="list" aria-label="Teams and bots" className="flex flex-col">
-        {rows.map((row) => (
-          <BoardRow
-            key={row.id}
-            testId="bots-board-row"
-            name={row.name}
-            meta={row.meta}
-          >
-            <TeamSetupBadge status={row.setup} compact />
-            {row.needs ? (
-              <span
-                data-testid="team-needs-count"
-                title={`${row.needs} need${row.needs === 1 ? "s" : ""} you`}
-              >
-                <StatusBadge
-                  state="warning"
-                  size="xs"
-                  dot={false}
-                  label={String(row.needs)}
-                />
-              </span>
-            ) : null}
-            {row.kind === "team" ? (
-              <Button2
-                title="Setup"
-                size="sm"
-                ariaLabel={`Set up ${row.name}`}
-                onClick={() => pickTeam(row.teamKey, { setup: true })}
-              />
-            ) : (
-              <Button2
-                title="Edit"
-                size="sm"
-                ariaLabel={`Edit ${row.name}`}
-                onClick={() =>
-                  row.kind === "dash"
-                    ? pickTeam(row.teamKey)
-                    : pickBot(row.botId)
-                }
-              />
-            )}
-          </BoardRow>
-        ))}
-        {!rows.length ? (
-          <span className={`text-sm ${muted}`}>
-            No bots yet. Create one to delegate recurring work.
-          </span>
+      <div
+        className="grid gap-6 min-w-0"
+        style={{ gridTemplateColumns: "296px minmax(0,1fr)" }}
+      >
+        <BotsDirectoryList
+          yours={shownYours}
+          builtIn={shownBuiltIn}
+          workspaces={workspaces}
+          pickedId={pickedBot ? pickedBot.id : null}
+          onPick={setPickedId}
+          query={query}
+          onQuery={setQuery}
+          team={teamFilter}
+          onTeam={setTeamFilter}
+          teamOptions={teamFilterOptions(workspaces)}
+        />
+        {pickedBot ? (
+          <BotDirectorySummary
+            bot={pickedBot}
+            bots={all.bots}
+            workspaces={workspaces}
+            spending={summary}
+            needsOf={needsOf}
+            setupOf={setupOf}
+            onEdit={(id) => pickBot(id, "settings")}
+            onOpenTeam={onOpenBotInBotsView}
+            onSetupTeam={(wsId) => pickTeam(teamKeyOf(wsId), { setup: true })}
+            // C5 (John, 2026-12-19): the Dash team's Team page, in place.
+            onOpenDashTeam={() => pickTeam(DASH_KEY)}
+          />
         ) : null}
       </div>
       {/* Kept: the views the board has no spot for. */}
@@ -462,9 +371,28 @@ export const BotsPage = ({
       heading="Bots & teams"
       headingAction={
         <>
-          {onNewBot ? <Button2 title="+ New bot" onClick={onNewBot} /> : null}
-          {onNewTeam ? (
-            <Button2 title="+ New team" onClick={onNewTeam} />
+          {/* Call 4 A: every bot, everywhere (bot-factory US-014 AC7). */}
+          <Button2
+            disabled={!pauseAll.can}
+            onClick={pauseAll.toggle}
+            ariaLabel={pauseAll.paused ? "Resume all bots" : "Pause all bots"}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <FontAwesomeIcon
+                icon={pauseAll.paused ? "play" : "pause"}
+                className="h-3 w-3"
+              />
+              {pauseAll.paused ? "Resume all bots" : "Pause all bots"}
+            </span>
+          </Button2>
+          {/* 67: the Create window on Making a bot. */}
+          {onNewBot ? (
+            <Button2 ariaLabel="New bot" onClick={onNewBot}>
+              <span className="inline-flex items-center gap-1.5">
+                <FontAwesomeIcon icon="plus" className="h-3 w-3" />
+                New bot
+              </span>
+            </Button2>
           ) : null}
         </>
       }

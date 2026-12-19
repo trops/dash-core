@@ -35,7 +35,6 @@ import {
   railWidth,
   useAttentionPulse,
   useNotificationRequests,
-  usePauseAll,
   usePlannerOpen,
   useWindowWidth,
 } from "./usePlannerOpen";
@@ -100,7 +99,6 @@ export const PlannerRail = ({
   const [overEditor, setOverEditor] = useState(false);
   // A message from the composer under Inbox, Running or History.
   const [send, setSend] = useState(null);
-  const pauseAll = usePauseAll();
   const width = railWidth(useWindowWidth());
 
   const seenAt = useSeenAt(!(open && tab === "inbox"));
@@ -335,8 +333,9 @@ export const PlannerRail = ({
           className="flex flex-col h-full min-h-0 overflow-hidden"
         >
           {/* The board's head (L2): the lead's avatar and name, then ✕.
-              Pause all stays beside them until call 4 moves it (kept,
-              DASH-330); Back to the rail shows in the full view. */}
+              Pause all left for Settings › Bots & teams (call 4 A, John
+              2026-12-19, DASH-340); Back to the rail shows in the full
+              view. */}
           {/* Not the Panel's direct child: dash-react's aurora CSS sizes a
               direct child's title 16px; the board's is 14px (DASH-330). */}
           <div className="flex-shrink-0">
@@ -350,23 +349,6 @@ export const PlannerRail = ({
               }
               actions={
                 <>
-                  {pauseAll.can ? (
-                    <Button2
-                      size="sm"
-                      onClick={pauseAll.toggle}
-                      ariaLabel={
-                        pauseAll.paused ? "Resume all bots" : "Pause all bots"
-                      }
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <FontAwesomeIcon
-                          icon={pauseAll.paused ? "play" : "pause"}
-                          className="h-3 w-3"
-                        />
-                        {pauseAll.paused ? "Resume all" : "Pause all"}
-                      </span>
-                    </Button2>
-                  ) : null}
                   {/* The full view opens by itself when the Lead needs the
                     room; from there this goes back to the rail. */}
                   {expanded ? (

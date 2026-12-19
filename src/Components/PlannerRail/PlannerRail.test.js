@@ -554,17 +554,10 @@ describe("PlannerRail — review fixes", () => {
     expect(rail()).toHaveAttribute("data-expanded", "true");
   });
 
-  it("Pause all / Resume all", async () => {
+  it("has no Pause all: it's on Settings › Bots & teams (call 4 A, DASH-340)", () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Pause all bots" }),
-    );
-    expect(window.mainApi.bots.pauseAll).toHaveBeenCalled();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Resume all bots" }),
-    );
-    expect(window.mainApi.bots.resumeAll).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Pause all bots" })).toBeNull();
   });
 
   it("sending from Inbox goes to the Lead with the message", () => {

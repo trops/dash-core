@@ -1,9 +1,11 @@
 /**
- * BotsPage — Settings › Bots & teams as the Library board draws it
- * (DASH-317): a row per team (Setup opens its settings in place), the Dash
- * Lead and each bot on no dashboard (Edit). A bot opens its settings
- * window. Before it: DASH-297; lead-workspace release 5, frames 14, 15,
- * 23–26; app-navigation NAV-006 / NAV-016.
+ * BotsPage — Settings › Bots & teams as the screen map draws it (DASH-340,
+ * marks 17, 24, 26–28, call 4 A): every bot once with the teams it's on,
+ * the Dash team's bots built in and view only, the picked bot's summary
+ * (Edit bot, the teams it's on) and Pause all bots. Kept from the Library
+ * board (DASH-317): a team's Setup opens its settings in place; Spending
+ * and Activity log at the foot. Before it: DASH-297; lead-workspace release
+ * 5; app-navigation NAV-006 / NAV-016.
  */
 import React from "react";
 import "@testing-library/jest-dom";
@@ -176,25 +178,33 @@ function setup(props = {}, api = {}, wrap = (page) => page) {
   return { ...utils, botsApi, onOpenBotInBotsView, onOpenWorkspace, onNewBot };
 }
 
-const list = () => screen.getByRole("list", { name: "Teams and bots" });
+const yoursList = () => screen.getByRole("list", { name: "Your bots" });
+const builtInList = () => screen.getByRole("list", { name: "Built into Dash" });
+const list = () => screen.getByTestId("bots-directory");
 const detail = () => screen.getByTestId("bot-detail");
-const rowNames = () =>
-  within(list())
-    .getAllByTestId("bots-board-row")
-    .map((r) => r.querySelector("[data-name]").textContent);
-const rowOf = (name) =>
-  within(list())
-    .getAllByTestId("bots-board-row")
-    .find((r) => r.querySelector("[data-name]").textContent === name);
+const namesIn = (el) =>
+  within(el)
+    .queryAllByTestId("bots-directory-row")
+    .map((r) => within(r).getAllByRole("button")[0].getAttribute("aria-label"));
 const back = () =>
   fireEvent.click(screen.getByRole("button", { name: "\u2190 Bots & teams" }));
+// Picks a bot in the list: its summary shows beside it.
+const pick = (name) =>
+  fireEvent.click(within(list()).getByRole("button", { name }));
+const summary = () => screen.getByTestId("bot-summary");
+// A bot on each team, to reach the team's Setup from its summary.
+const BOT_ON = { "Kitchen Sink": "Inbox Watch", Mail: "Digest" };
 // A team's Setup (from the page; back to it first if something's open).
 const openTeam = (ws) => {
   if (screen.queryByRole("button", { name: "\u2190 Bots & teams" })) back();
+  pick(BOT_ON[ws]);
   fireEvent.click(screen.getByRole("button", { name: `Set up ${ws} team` }));
 };
-const edit = (name) =>
-  fireEvent.click(screen.getByRole("button", { name: `Edit ${name}` }));
+// Edit bot in a bot's summary.
+const edit = (name) => {
+  pick(name);
+  fireEvent.click(screen.getByRole("button", { name: `Edit bot ${name}` }));
+};
 const settingsOf = () => screen.getByTestId("team-overview");
 const heading = () =>
   within(detail()).getByRole("heading", { level: 1 }).textContent;
@@ -216,63 +226,255 @@ afterEach(() => {
   _resetSetupStore();
 });
 
-describe("BotsPage — the Library board (DASH-317)", () => {
-  it("'Bots & teams' with + New team (and the kept + New bot); no search or filter", () => {
-    const onNewTeam = jest.fn();
-    const { onNewBot } = setup({ onNewTeam });
+const DASH_TEAM = [
+  { id: "dt_p", name: "Planner", role: "planner", system: "dash-team" },
+  {
+    id: "dt_l",
+    name: "Dash Lead",
+    role: "dashlead",
+    system: "dash-team",
+    instructions: "Talks to you about building widgets and bots",
+  },
+];
+
+describe("BotsPage — every bot once (17)", () => {
+  it("'Bots & teams' with Pause all bots and New bot; no + New team", () => {
+    const { onNewBot } = setup();
     expect(
       screen.getByRole("heading", { name: "Bots & teams" }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "+ New team" }));
-    expect(onNewTeam).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "+ New bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "New bot" }));
     expect(onNewBot).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("radiogroup")).toBeNull();
-    // Nothing open until a row is picked.
-    expect(screen.queryByTestId("bot-detail")).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ New team" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Pause all bots" }),
+    ).toBeInTheDocument();
+    // Search bots and the Team menu.
+    expect(screen.getByLabelText("Search bots")).toBeInTheDocument();
+    expect(screen.getByLabelText("Team")).toBeInTheDocument();
   });
 
-  it("a row per team (its lead and dashboard), then the Dash Lead and each bot on no dashboard", () => {
-    mockDashTeam = [
-      { id: "dt_l", name: "Dash Lead", role: "dashlead", system: "dash-team" },
-    ];
+  it("your bots A to Z, each with Lead or its teams; then Built into Dash", () => {
+    mockDashTeam = DASH_TEAM;
     setup();
-    expect(rowNames()).toEqual([
-      "Kitchen Sink team",
-      "Mail team",
-      "Calendar team",
-      "Dash Lead",
+    expect(namesIn(yoursList())).toEqual([
+      "Digest",
+      "Inbox Watch",
+      "Kitchen Sink Lead",
       "Loose Bot",
     ]);
-    expect(rowOf("Kitchen Sink team")).toHaveTextContent(
-      "lead Kitchen Sink Lead · on Kitchen Sink",
-    );
-    expect(rowOf("Calendar team")).toHaveTextContent("on Calendar");
-    // What needs you stays on its team's row.
-    expect(
-      within(rowOf("Kitchen Sink team")).getByTestId("team-needs-count"),
-    ).toHaveTextContent("1");
-    // Teams have Setup; the Dash Lead and a bot have Edit.
-    expect(
-      within(rowOf("Mail team")).getByRole("button", {
-        name: "Set up Mail team",
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf("Dash Lead")).getByRole("button", {
-        name: "Edit Dash Lead",
-      }),
-    ).toBeInTheDocument();
+    const rows = within(yoursList()).getAllByTestId("bots-directory-row");
+    expect(rows[0]).toHaveTextContent("Mail");
+    expect(rows[1]).toHaveTextContent("Kitchen Sink");
+    expect(rows[2]).toHaveTextContent("Lead");
+    expect(rows[3]).toHaveTextContent("Not on a dashboard");
+    // The Dash team's own section, its lead first.
+    expect(namesIn(builtInList())).toEqual(["Dash Lead", "Planner"]);
+    expect(builtInList()).toHaveTextContent("Built into Dash");
   });
 
-  it("Edit on a bot on no dashboard opens its settings window", () => {
+  it("a bot on several teams is listed once, with each team", () => {
+    mockBots = [
+      ...MOCK_BOTS,
+      { id: "b4", name: "Coder", teams: [9, 7], workspaceId: 9 },
+    ];
     setup();
-    edit("Loose Bot");
-    opensWindow("b3");
+    const names = namesIn(yoursList());
+    expect(names.filter((n) => n === "Coder")).toHaveLength(1);
+    const row = within(yoursList())
+      .getAllByTestId("bots-directory-row")
+      .find((r) => r.textContent.includes("Coder"));
+    expect(row).toHaveTextContent("Kitchen Sink, Mail");
+  });
+
+  it("the Team menu narrows the list to one team's bots; search by name", () => {
+    mockDashTeam = DASH_TEAM;
+    setup();
+    const team = screen.getByLabelText("Team");
+    expect(
+      within(team)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "All teams",
+      "Calendar",
+      "Kitchen Sink",
+      "Mail",
+      "Not on a dashboard",
+      "Built into Dash",
+    ]);
+    fireEvent.change(team, { target: { value: "7" } });
+    expect(namesIn(yoursList())).toEqual(["Inbox Watch", "Kitchen Sink Lead"]);
+    expect(builtInList().parentElement).toHaveTextContent(
+      "None with this filter.",
+    );
+    fireEvent.change(team, { target: { value: "11" } });
+    expect(yoursList().parentElement).toHaveTextContent(
+      "No bots of yours here.",
+    );
+    fireEvent.change(team, { target: { value: "none" } });
+    expect(namesIn(yoursList())).toEqual(["Loose Bot"]);
+    fireEvent.change(team, { target: { value: "dash" } });
+    expect(namesIn(yoursList())).toEqual([]);
+    expect(namesIn(builtInList())).toEqual(["Dash Lead", "Planner"]);
+    fireEvent.change(team, { target: { value: "all" } });
+    fireEvent.change(screen.getByLabelText("Search bots"), {
+      target: { value: "inb" },
+    });
+    expect(namesIn(yoursList())).toEqual(["Inbox Watch"]);
+  });
+});
+
+describe("BotsPage — the picked bot's summary (24)", () => {
+  it("SOUL.md, Skills, Tools, Model, Spending cap; Edit bot opens its one window", () => {
+    setup();
+    pick("Inbox Watch");
+    const s = summary();
+    expect(within(s).getByTestId("bot-summary-name")).toHaveTextContent(
+      "Inbox Watch",
+    );
+    const rows = within(s).getByTestId("bot-summary-rows");
+    expect(rows).toHaveTextContent(/SOUL\.md.*Skills.*Tools.*Gmail 3/);
+    expect(rows).toHaveTextContent(/Model.*Spending cap.*No cap/);
+    fireEvent.click(
+      within(s).getByRole("button", { name: "Edit bot Inbox Watch" }),
+    );
+    opensWindow("b1", "settings");
     fireEvent.click(screen.getByText("stub-close"));
     expect(screen.queryByTestId("bot-page-modal")).toBeNull();
     expect(list()).toBeInTheDocument();
+  });
+
+  it("On these teams: its place and what the team adds; Open opens that workflow", async () => {
+    const { onOpenBotInBotsView } = setup(
+      {},
+      {
+        getTeamSettings: jest
+          .fn()
+          .mockResolvedValue({ workflowName: "Morning mail" }),
+        getTeamValues: jest.fn().mockResolvedValue({
+          declared: [
+            { name: "repos", type: "table" },
+            { name: "workFolder", type: "folder" },
+          ],
+          values: {
+            repos: [{ name: "trops/dash-core" }],
+            workFolder: "~/Code/dash",
+          },
+        }),
+      },
+    );
+    pick("Inbox Watch");
+    const teams = within(summary()).getByTestId("bot-summary-teams");
+    const row = await within(teams).findByText(
+      /Kitchen Sink · (step 1 of Morning mail|not in the workflow)/,
+    );
+    expect(row).toBeInTheDocument();
+    await waitFor(() =>
+      expect(teams).toHaveTextContent("Works in dash-core · ~/Code/dash"),
+    );
+    fireEvent.click(
+      within(teams).getByRole("button", {
+        name: "Open Inbox Watch on Kitchen Sink",
+      }),
+    );
+    expect(onOpenBotInBotsView).toHaveBeenCalledWith(workspaces[0], "b1");
+  });
+
+  it("a lead talks to you for its team; a bot on no dashboard says so", async () => {
+    setup({}, { getTeamValues: jest.fn().mockResolvedValue(null) });
+    pick("Kitchen Sink Lead");
+    expect(
+      within(summary()).getByTestId("bot-summary-teams"),
+    ).toHaveTextContent(/Kitchen Sink · its lead.*Talks to you for this team/);
+    pick("Loose Bot");
+    expect(
+      within(summary()).getByTestId("bot-summary-teams"),
+    ).toHaveTextContent("Not on a dashboard yet.");
+  });
+
+  it("warns when two of its teams share a work folder (W2)", async () => {
+    mockBots = [...MOCK_BOTS, { id: "b4", name: "Coder", teams: [7, 9] }];
+    setup(
+      {},
+      {
+        getTeamValues: jest.fn().mockResolvedValue({
+          declared: [{ name: "workFolder", type: "folder" }],
+          values: { workFolder: "~/Code/dash" },
+        }),
+      },
+    );
+    pick("Coder");
+    expect(
+      await within(summary()).findByText(
+        "Kitchen Sink and Mail both use ~/Code/dash. If both teams run a job at the same time, they can overwrite each other's changes.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("BotsPage — application bots are view only (26)", () => {
+  it("Built into Dash · view only; Edit bot greyed out with the reason; Open opens the Dash team's Team page (C5)", async () => {
+    mockDashTeam = DASH_TEAM;
+    setup();
+    pick("Planner");
+    const s = summary();
+    expect(s).toHaveTextContent("Built into Dash · view only");
+    expect(within(s).getByTestId("bot-summary-rows")).toHaveTextContent(
+      /Skills.*Built in.*Tools.*Dash.*Model.*Set by Dash.*Spending cap.*Set by Dash/,
+    );
+    const editBtn = within(s).getByRole("button", { name: "Edit bot Planner" });
+    expect(editBtn).toBeDisabled();
+    fireEvent.click(editBtn);
+    expect(screen.queryByTestId("bot-page-modal")).toBeNull();
+    expect(within(s).getByTestId("bot-summary-teams")).toHaveTextContent(
+      /Dash team · plans.*Built into Dash/,
+    );
+    // Today's "Edit Dash Lead" is gone.
+    expect(screen.queryByRole("button", { name: "Edit Dash Lead" })).toBeNull();
+    // C5 (John, 2026-12-19): Open opens the Dash team's Team page in place.
+    fireEvent.click(
+      within(s).getByRole("button", { name: "Open Planner on Dash team" }),
+    );
+    const page = await screen.findByTestId("dash-team-team-page");
+    expect(page).toHaveTextContent("Dash team");
+    expect(page).toHaveTextContent("Built into Dash · view only");
+    expect(within(page).getByTestId("team-bots")).toHaveTextContent(/Planner/);
+    expect(
+      within(page).getByRole("button", { name: "Pause team" }),
+    ).toBeInTheDocument();
+    expect(
+      within(page).getByRole("button", { name: "Pause Planner" }),
+    ).toBeInTheDocument();
+    expect(within(page).getByTestId("dash-team-routed")).toHaveTextContent(
+      "Routed via MCP",
+    );
+    // No model picker: the Dash team's models are set by Dash.
+    expect(within(page).queryByText(/model/i)).toBeNull();
+  });
+});
+
+describe("BotsPage — Pause all bots (call 4 A)", () => {
+  it("pauses every bot, then reads Resume all bots", async () => {
+    let global = false;
+    const pauseAll = jest.fn(async () => (global = true));
+    const resumeAll = jest.fn(async () => (global = false));
+    setup(
+      {},
+      {
+        getPauseState: jest.fn(async () => ({ global })),
+        pauseAll,
+        resumeAll,
+      },
+    );
+    const btn = screen.getByRole("button", { name: "Pause all bots" });
+    expect(btn).not.toBeDisabled();
+    fireEvent.click(btn);
+    await waitFor(() => expect(pauseAll).toHaveBeenCalled());
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resume all bots" }),
+    );
+    await waitFor(() => expect(resumeAll).toHaveBeenCalled());
   });
 });
 
@@ -322,9 +524,8 @@ describe("BotsPage — Setup opens a team's settings in place", () => {
     expect(screen.queryByTestId("bot-page-modal")).toBeNull();
   });
 
-  it("a dashboard with no bots is its own team", () => {
-    setup();
-    openTeam("Calendar");
+  it("a dashboard with no bots is its own team (from a link)", () => {
+    setup({ teamLink: { workspaceId: 11, setup: false, nonce: 1 } });
     expect(heading()).toBe("Calendar");
   });
 
@@ -408,58 +609,7 @@ describe("BotsPage — every bot opens its settings window", () => {
   });
 });
 
-describe("BotsPage — the Dash team (Edit on the Dash Lead)", () => {
-  const dashTeam = [
-    { id: "dt_l", name: "Dash Lead", role: "dashlead", system: "dash-team" },
-    {
-      id: "dt_p",
-      name: "Planner",
-      role: "planner",
-      system: "dash-team",
-      paused: true,
-    },
-  ];
-
-  it("opens the Dash team's settings: Open conversation, its roles", () => {
-    mockDashTeam = dashTeam;
-    const opened = jest.fn();
-    window.addEventListener("dash:open-workspace", opened);
-    setup();
-    edit("Dash Lead");
-    const s = screen.getByTestId("dash-team-settings");
-    expect(heading()).toBe("Dash team");
-    fireEvent.click(
-      within(s).getByRole("button", { name: "Open conversation" }),
-    );
-    window.removeEventListener("dash:open-workspace", opened);
-    expect(opened.mock.calls[0][0].detail).toEqual({ key: "role:dashlead" });
-    const roles = within(s).getAllByTestId("dash-team-role");
-    expect(roles.map((r) => r.textContent)).toEqual([
-      expect.stringContaining("Dash Lead"),
-      expect.stringContaining("Planner"),
-    ]);
-    expect(roles[1]).toHaveTextContent("Paused");
-  });
-
-  it("a role opens its window; its arrow shows its panel here, and Edit opens the window on its settings", () => {
-    mockDashTeam = dashTeam;
-    setup();
-    edit("Dash Lead");
-    const s = screen.getByTestId("dash-team-settings");
-    fireEvent.click(
-      within(s).getByRole("button", { name: "Planner: open bot settings" }),
-    );
-    opensWindow("dt_p");
-    fireEvent.click(
-      within(s).getByRole("button", { name: "Planner: model and last run" }),
-    );
-    const panel = within(s).getByTestId("dash-team-panel");
-    fireEvent.click(within(panel).getByRole("button", { name: "Edit" }));
-    opensWindow("dt_p", "settings");
-  });
-});
-
-describe("BotsPage — Spending, Activity log and Team leads at the page's foot (kept)", () => {
+describe("BotsPage — Spending and Activity log at the page's foot (kept)", () => {
   it("Spending opens in place; ← Bots & teams goes back", async () => {
     setup();
     window.mainApi.bots.spendingSummary = jest.fn().mockResolvedValue({
@@ -518,14 +668,12 @@ describe("BotsPage — Spending, Activity log and Team leads at the page's foot 
     expect(onViewChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("Team leads turns automatic team leads on and off", async () => {
-    const { botsApi } = setup();
-    fireEvent.click(screen.getByText("Team leads"));
-    const box = await screen.findByLabelText("Create team leads automatically");
-    expect(screen.getByTestId("auto-leads-setting")).toContainElement(box);
-    expect(box).toBeChecked();
-    fireEvent.click(box);
-    expect(botsApi.setSettings).toHaveBeenCalledWith({ autoLeads: false });
+  it("there's no Team leads view or automatic leads switch (27, 28)", () => {
+    setup();
+    expect(screen.queryByText("Team leads")).toBeNull();
+    expect(
+      screen.queryByLabelText("Create team leads automatically"),
+    ).toBeNull();
   });
 });
 
@@ -548,7 +696,7 @@ describe("BotsPage — unsaved changes (NAV-016 AC3, DASH-128)", () => {
   it("a picked bot that's gone (deleted elsewhere) closes its window", () => {
     const { rerender } = setup();
     edit("Loose Bot");
-    opensWindow("b3");
+    opensWindow("b3", "settings");
     mockBots = MOCK_BOTS.filter((b) => b.id !== "b3");
     rerender(
       <AppContext.Provider value={{ providers: {} }}>
@@ -575,14 +723,18 @@ describe("BotsPage — setup status (DASH-119, DASH-120)", () => {
     mockBots = MOCK_BOTS.map((b) => (b.id === "b2" ? needy : b));
   });
 
-  it("the team's row has its setup badge; a set-up team's doesn't", () => {
+  it("a bot's team row has its team's setup badge; a set-up team's doesn't", () => {
     setup();
-    expect(
-      within(rowOf("Mail team")).getByTestId("team-setup-badge"),
-    ).toHaveTextContent("Setup · 1");
-    expect(
-      within(rowOf("Kitchen Sink team")).queryByTestId("team-setup-badge"),
-    ).toBeNull();
+    pick("Digest");
+    expect(within(summary()).getByTestId("team-setup-badge")).toHaveTextContent(
+      "Setup · 1",
+    );
+    pick("Inbox Watch");
+    expect(within(summary()).queryByTestId("team-setup-badge")).toBeNull();
+    // What needs you stays on its team's row.
+    expect(within(summary()).getByTestId("team-needs-count")).toHaveTextContent(
+      "1",
+    );
   });
 
   it("its settings have the badge and the Set up checklist; a bot's card opens its window on Settings", () => {

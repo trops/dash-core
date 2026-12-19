@@ -584,7 +584,12 @@ export const LeadActivity = ({
   );
 };
 
-export const McpRoutingLog = () => {
+/**
+ * The tasks the Dash Lead routed via MCP (TEAM-016). `bare`: no section
+ * label (the Dash team's Team page draws it in its own card, DASH-340 C5);
+ * `empty`: what shows while nothing has been routed (default: nothing).
+ */
+export const McpRoutingLog = ({ bare = false, empty = null } = {}) => {
   const { muted, hairline } = useConfigTokens();
   const [routes, setRoutes] = useState(EMPTY);
   const load = useCallback(() => {
@@ -597,14 +602,14 @@ export const McpRoutingLog = () => {
   useTaskChanges(load);
 
   // Nothing routed yet: the Dash Lead's Activity is as before.
-  if (!routes.length) return null;
+  if (!routes.length) return empty;
   return (
     <section
       aria-label="Routed via MCP"
-      className="flex flex-col gap-3 pt-1 pb-4"
+      className={`flex flex-col gap-3 ${bare ? "" : "pt-1 pb-4"}`}
       data-testid="mcp-routing-log"
     >
-      <SectionLabel muted={muted}>Routed via MCP</SectionLabel>
+      {bare ? null : <SectionLabel muted={muted}>Routed via MCP</SectionLabel>}
       <ul
         className={`flex flex-col rounded-xl border overflow-hidden ${hairline}`}
       >

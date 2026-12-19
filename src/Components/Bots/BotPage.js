@@ -549,8 +549,9 @@ export const BotPage = ({
               </span>
             ) : null}
           </Sidebar.Content>
-          {/* The Dash team's roles can't be deleted (pause one instead). */}
-          {isTeamRole ? null : (
+          {/* The Dash team's roles can't be deleted (pause one instead),
+              nor can a lead: every dashboard has its lead (DASH-340, 28). */}
+          {isTeamRole || isLead ? null : (
             <Sidebar.Footer border={false} className="px-3 pb-3">
               <Sidebar.Item danger onClick={() => setConfirmDelete(true)}>
                 Delete bot…

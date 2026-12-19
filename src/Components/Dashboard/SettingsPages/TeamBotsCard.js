@@ -51,6 +51,11 @@ export const BotsCard = ({
   onOpenBotsView,
   onAddBots,
   onTurnOffLead = null,
+  // The Dash team's Team page (DASH-340, C5): its own header action (Pause
+  // team) in place of Open workflow / + Add to team, and a control under
+  // each tile (its Pause).
+  headerActions = null,
+  under = null,
 }) => (
   <Card
     variant="outline"
@@ -58,15 +63,17 @@ export const BotsCard = ({
     padding="px-4 py-3"
     testId="team-bots"
     actions={
-      <div className="flex flex-row items-center gap-3">
-        <Button3
-          title="Open workflow"
-          size="sm"
-          disabled={!onOpenBotsView}
-          onClick={() => onOpenBotsView && onOpenBotsView()}
-        />
-        <Button2 title="+ Add to team" size="sm" onClick={onAddBots} />
-      </div>
+      headerActions || (
+        <div className="flex flex-row items-center gap-3">
+          <Button3
+            title="Open workflow"
+            size="sm"
+            disabled={!onOpenBotsView}
+            onClick={() => onOpenBotsView && onOpenBotsView()}
+          />
+          <Button2 title="+ Add to team" size="sm" onClick={onAddBots} />
+        </div>
+      )
     }
   >
     {bots.length ? (
@@ -94,6 +101,18 @@ export const BotsCard = ({
               onSelect={() => onOpen(b.id)}
             />
           );
+          if (under) {
+            return (
+              <div
+                key={b.id}
+                className="flex flex-col items-center gap-1"
+                data-testid="team-bot-tile"
+              >
+                {tile}
+                {under(b)}
+              </div>
+            );
+          }
           // The lead's tile turns the lead off (John 2026-12-16, D8c: "Team
           // page, lead's tile"); the lead isn't a workflow step.
           if (b.role !== "lead" || !onTurnOffLead) return tile;

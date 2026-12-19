@@ -598,6 +598,12 @@ describe("BotPage unsaved changes (DASH-287)", () => {
     await waitFor(() => expect(botsApi.delete).toHaveBeenCalledWith("b1"));
     expect(onDeleted).toHaveBeenCalledWith("b1");
   });
+
+  it("a lead's window has no Delete bot… or Duplicate: every dashboard has its lead (DASH-340, 28)", () => {
+    setup({ botId: "lead7", initialTab: "settings" });
+    expect(screen.queryByRole("button", { name: "Delete bot…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+  });
 });
 
 // Lead-workspace release 5 (frames 14, 15, 24): on the Bots page a bot is
