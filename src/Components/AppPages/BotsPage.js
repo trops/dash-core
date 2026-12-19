@@ -283,6 +283,9 @@ export const BotsPage = ({
           })
         }
         onOpenConversation={() => openWorkspace("role:dashlead")}
+        // The board's heading row has ← Bots & teams (the page's own back
+        // is hidden for it).
+        onBack={backToPage}
       />
     );
   } else if (shownTeam) {
@@ -399,6 +402,9 @@ export const BotsPage = ({
       detail={detail}
       backLabel="Bots & teams"
       onBack={backToPage}
+      hideBack={!pageView && !!shownTeam && shownTeam.kind === "dash"}
+      // The board's page title (SubHeading, 24px).
+      subHeading
       detailLabel={
         pageView
           ? (PAGE_LINKS.find((l) => l.value === pageView) || {}).label

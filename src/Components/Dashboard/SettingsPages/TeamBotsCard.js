@@ -23,7 +23,7 @@ const TileAvatar = ({ bot, needs }) => {
   return (
     <span className="relative inline-flex">
       <ChatAvatar className="h-12 w-12 rounded-full text-sm">
-        {initialsOf(bot)}
+        {bot.initials || initialsOf(bot)}
       </ChatAvatar>
       <span
         role="img"

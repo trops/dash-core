@@ -5,10 +5,11 @@ import {
   Button3,
   Card,
   StatusBadge,
+  SubHeading,
 } from "@trops/dash-react";
 import { BotsCard } from "../Dashboard/SettingsPages/TeamBotsCard";
+import { initialsOf } from "./botSummary";
 import { McpRoutingLog } from "../Bots/McpTasksPanel";
-import { TeamSettingsHeader } from "./TeamOverview";
 
 /**
  * DashTeamTeamPage — the Dash team's Team page in Settings › Bots & teams
@@ -63,9 +64,14 @@ export const DashTeamTeamPage = ({
   all,
   onPickBot = () => {},
   onOpenConversation = null,
+  onBack = null,
 }) => {
   const [error, setError] = useState(null);
-  const roles = dashTeamRoles(team);
+  // The board's initials: a word's first letter each ("DL", "Pl").
+  const roles = dashTeamRoles(team).map((b) => ({
+    ...b,
+    initials: initialsOf(b.name),
+  }));
   const allPaused = roles.length > 0 && roles.every((b) => !!b.paused);
   const statusOf = (id) => (all && all.statusOf ? all.statusOf(id) : "");
 
@@ -86,26 +92,31 @@ export const DashTeamTeamPage = ({
 
   return (
     <div
-      className="flex flex-col gap-4 min-w-0"
+      className="flex flex-col gap-4 min-w-0 pt-2"
       data-testid="dash-team-team-page"
     >
-      <TeamSettingsHeader
-        name="Dash team"
-        actions={
-          <span className="flex flex-row items-center gap-2">
-            <StatusBadge dot={false} state="neutral" size="xs">
-              Built into Dash · view only
-            </StatusBadge>
-            {onOpenConversation && team && team.lead ? (
-              <Button2
-                size="sm"
-                title="Open conversation"
-                onClick={onOpenConversation}
-              />
-            ) : null}
-          </span>
-        }
-      />
+      {/* The page's heading row, as the board: ← Bots & teams, the
+          team's name, and Built into Dash · view only at the right. */}
+      <div className="flex flex-row items-center gap-3 min-w-0">
+        {onBack ? (
+          <Button3 title={"\u2190 Bots & teams"} size="sm" onClick={onBack} />
+        ) : null}
+        <div className="flex-1 min-w-0">
+          <SubHeading as="h1" title="Dash team" padding={false} />
+        </div>
+        {/* Kept from today's page (no spot on the board): the Dash Lead's
+            conversation. */}
+        {onOpenConversation && team && team.lead ? (
+          <Button2
+            size="sm"
+            title="Open conversation"
+            onClick={onOpenConversation}
+          />
+        ) : null}
+        <StatusBadge dot={false} state="neutral" size="xs">
+          Built into Dash · view only
+        </StatusBadge>
+      </div>
       <BotsCard
         bots={roles}
         loading={!!(all && all.loading)}

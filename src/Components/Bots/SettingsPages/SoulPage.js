@@ -197,7 +197,7 @@ export const SoulPage = ({ form }) => {
       onChange={setInstructions}
       placeholder={
         hasBuiltin
-          ? "Add duties, preferences or tone. Built-in instructions always apply."
+          ? "Add duties, preferences or tone. The built-in instructions always apply."
           : newBot
             ? "Who is this bot and how does it work?"
             : "Who this bot is and how it works."
@@ -207,7 +207,7 @@ export const SoulPage = ({ form }) => {
       rows={hasBuiltin ? 5 : 8}
       autoGrow={!!newBot}
       inputClassName="font-mono text-sm"
-      style={hasBuiltin ? LEAD_BOX : newBot ? NEW_SOUL_BOX : SOUL_BOX}
+      style={isTeamRole ? LEAD_BOX : newBot ? NEW_SOUL_BOX : SOUL_BOX}
       data-testid="bot-instructions"
     />
   );
@@ -229,7 +229,14 @@ export const SoulPage = ({ form }) => {
   return (
     <>
       {nameField}
-      {hasBuiltin ? (
+      {hasBuiltin && !isTeamRole ? (
+        // A lead, as the Lead Window board (DASH-340): Your instructions,
+        // then the built-in instructions' button under them.
+        <>
+          <Field label="Your instructions">{soul}</Field>
+          <BuiltinInstructions botId={bot && bot.id} kind="lead" />
+        </>
+      ) : hasBuiltin ? (
         <>
           <BuiltinInstructions
             botId={bot && bot.id}
