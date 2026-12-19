@@ -29,6 +29,7 @@ import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
 import { addInPlaceCell, pageScrolls, widgetMenuItems } from "./viewCellParts";
+import { rowTemplate } from "./gridShape";
 import {
   AddInPlaceContext,
   usePreviewGhost,
@@ -387,36 +388,14 @@ export const LayoutGridContainer = memo(
     const GRID_PAD = 16; // px — matches p-4 (1rem)
     const GRID_GAP = 20; // px — matches gap-5 (1.25rem)
 
-    // Compute row template tracks respecting rowModes and rowHeights
+    // Row tracks (gridShape.rowTemplate): a scrollable page's fixed rows
+    // are 300px a step; a page that isn't scrollable shares the window by
+    // each row's multiple (US-012).
     function getRowTemplate(grid) {
-      const unit = grid.rowUnit || 300;
-      const heights = grid.rowHeights || {};
-      const modes = grid.rowModes || {};
-      const tracks = [];
-      for (let r = 1; r <= grid.rows; r++) {
-        const mode = modes[String(r)] || "fixed";
-        switch (mode) {
-          case "shrink":
-            tracks.push("auto");
-            break;
-          case "grow":
-            tracks.push("minmax(0, 1fr)");
-            break;
-          default: {
-            const mult = heights[String(r)] || 1;
-            tracks.push(`${unit * mult}px`);
-            break;
-          }
-        }
-      }
-      return tracks.join(" ");
+      return rowTemplate(grid);
     }
-
-    // Check if any row has an explicit mode set
-    function hasExplicitRowModes() {
-      if (!hasGrid) return false;
-      const modes = item.grid.rowModes;
-      return modes && Object.keys(modes).length > 0;
+    function getFillRowTemplate(grid) {
+      return rowTemplate(grid, { fill: true });
     }
 
     // The compact size pickers (DASH-331, the old picker kept): each
@@ -766,9 +745,7 @@ export const LayoutGridContainer = memo(
             style={{
               gridTemplateRows: scrollable
                 ? getRowTemplate(item.grid)
-                : hasExplicitRowModes()
-                  ? getRowTemplate(item.grid)
-                  : `repeat(${rows}, minmax(0, 1fr))`,
+                : getFillRowTemplate(item.grid),
               gap: GRID_GAP,
             }}
           >
@@ -1603,20 +1580,13 @@ export const LayoutGridContainer = memo(
                   style={
                     editing
                       ? {
-                          gridTemplateRows: hasExplicitRowModes()
-                            ? getRowTemplate(item.grid)
-                            : `repeat(${item.grid.rows}, minmax(0, 1fr))`,
+                          gridTemplateRows: getFillRowTemplate(item.grid),
                           gridTemplateColumns: hasExplicitColModes()
                             ? getColTemplate(item.grid)
                             : `repeat(${item.grid.cols}, 1fr)`,
                           overflow: "hidden",
                         }
-                      : viewGridStyle(
-                          "clip",
-                          hasExplicitRowModes()
-                            ? getRowTemplate(item.grid)
-                            : `repeat(${item.grid.rows}, minmax(0, 1fr))`,
-                        )
+                      : viewGridStyle("clip", getFillRowTemplate(item.grid))
                   }
                 >
                   {renderGridCells()}

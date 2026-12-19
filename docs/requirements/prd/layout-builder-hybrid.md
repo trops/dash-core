@@ -1,7 +1,7 @@
 # PRD: LayoutBuilder Hybrid Redesign
 
 **Status:** Partly superseded — grid integrity (US-009) and edit-mode Cancel (US-010) are built; the add-widget pop-up, header badges and header buttons (US-001–US-008) were replaced by the dashboard editor's panel (dash-electron create-entry CRE-006, CRE-015); the editor is in the screen map's look (US-011, DASH-331)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-19
 **Owner:** Core Team
 **Related PRDs:** [Dashboard Marketplace](dashboard-marketplace.md), [Widget Installation Model](widget-installation-model.md)
 
@@ -352,6 +352,21 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 -   [x] Save clears both refs after successful persistence
 -   [x] Both `onClickEdit` (header) and `onTogglePreview` (LayoutBuilder) use `handleToggleEditMode`
 -   [x] Manual verification of all acceptance criteria scenarios
+
+---
+
+**US-012: Row sizes share the window on a page that isn't scrollable** (DASH-331 follow-up, 2026-12-19)
+
+> John, 2026-12-19: "if the dashboard layout has scrollable off, the if there are two rows as pictured and both are 1x, they should be equal heights and take up the window height - if one of the rows had a 2x, then the row with 2x would be twice the height of the 1x row"
+
+**Priority:** P1
+**Status:** Implemented
+
+**Acceptance Criteria:**
+
+-   [x] AC1: With Scrollable off, fixed rows share the window's height by their multiple: 1x + 1x is 1fr 1fr, 1x + 2x is 1fr 2fr, a 3x row is 3fr (`gridShape.rowTemplate(grid, { fill: true })`, in the editor and on the dashboard). Before, 2x and 3x only counted once some row had a Shrink or Grow mode, and then as 600px / 900px.
+-   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
+-   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
 
 ---
 
