@@ -70,23 +70,32 @@ describe("pageScrolls", () => {
   });
 });
 
-// US-012 (John 2026-12-19): a page that isn't scrollable shares the window
-// between its fixed rows by their multiple; a scrollable page keeps 300px a
-// step.
+// US-012 (John 2026-12-19): on a page that isn't scrollable a numbered row
+// never goes below N x 300px and grows into spare room by its multiple; S
+// rows shrink, G rows grow; a scrollable page keeps 300px a step.
 describe("rowTemplate", () => {
   test("not scrollable: two 1x rows are equal shares of the window", () => {
     expect(rowTemplate({ rows: 2 }, { fill: true })).toBe(
-      "minmax(0, 1fr) minmax(0, 1fr)",
+      "minmax(300px, 1fr) minmax(300px, 1fr)",
     );
   });
 
   test("not scrollable: a 2x row is twice a 1x row; 3x is 3fr", () => {
     expect(rowTemplate({ rows: 2, rowHeights: { 2: 2 } }, { fill: true })).toBe(
-      "minmax(0, 1fr) minmax(0, 2fr)",
+      "minmax(300px, 1fr) minmax(600px, 2fr)",
     );
     expect(rowTemplate({ rows: 1, rowHeights: { 1: 3 } }, { fill: true })).toBe(
-      "minmax(0, 3fr)",
+      "minmax(900px, 3fr)",
     );
+  });
+
+  test("not scrollable: a numbered row next to S rows keeps its full size (L14)", () => {
+    expect(
+      rowTemplate(
+        { rows: 3, rowModes: { 1: "shrink", 3: "shrink" } },
+        { fill: true },
+      ),
+    ).toBe("auto minmax(300px, 1fr) auto");
   });
 
   test("not scrollable: shrink and grow keep their meaning", () => {
@@ -95,7 +104,7 @@ describe("rowTemplate", () => {
         { rows: 3, rowModes: { 1: "shrink", 3: "grow" }, rowHeights: { 2: 2 } },
         { fill: true },
       ),
-    ).toBe("auto minmax(0, 2fr) minmax(0, 1fr)");
+    ).toBe("auto minmax(600px, 2fr) minmax(0, 1fr)");
   });
 
   test("scrollable: fixed rows are 300px a step", () => {

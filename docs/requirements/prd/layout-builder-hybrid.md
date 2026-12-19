@@ -359,12 +359,15 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 
 > John, 2026-12-19: "if the dashboard layout has scrollable off, the if there are two rows as pictured and both are 1x, they should be equal heights and take up the window height - if one of the rows had a 2x, then the row with 2x would be twice the height of the 1x row"
 
+> John, 2026-12-19 (after L14 found a 1x row squeezed to nothing by S rows): "the rows that have the number dont shrink, only grow if applicable, the items marked S for shrink are the ones that shrink, and G for grow would grow to fit the space available"
+
 **Priority:** P1
 **Status:** Implemented
 
 **Acceptance Criteria:**
 
--   [x] AC1: With Scrollable off, fixed rows share the window's height by their multiple: 1x + 1x is 1fr 1fr, 1x + 2x is 1fr 2fr, a 3x row is 3fr (`gridShape.rowTemplate(grid, { fill: true })`, in the editor and on the dashboard). Before, 2x and 3x only counted once some row had a Shrink or Grow mode, and then as 600px / 900px.
+-   [x] AC1: With Scrollable off, a numbered row (1x / 2x / 3x) never goes below its full size (N x the row unit, 300px) and grows into spare room in its 1:2:3 share: `minmax(N*300px, Nfr)` (`gridShape.rowTemplate(grid, { fill: true })`, in the editor and on the dashboard). Two 1x rows share the window equally; 1x + 2x is one share and two. Before, 2x and 3x only counted once some row had a Shrink or Grow mode, and then as 600px / 900px.
+-   [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
 -   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
 -   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
 

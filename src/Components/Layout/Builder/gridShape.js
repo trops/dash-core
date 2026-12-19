@@ -47,11 +47,14 @@ export function pageScrolls(grid, scrollable, editing = false) {
  *
  * - `fill` false (a scrollable page): a fixed row is its multiple of the
  *   row unit (`grid.rowUnit`, 300px): 1x 300px, 2x 600px, 3x 900px.
- * - `fill` true (the page isn't scrollable): fixed rows share the window by
- *   their multiple: 1x + 1x is 1fr 1fr, 1x + 2x is 1fr 2fr, 3x is 3fr.
+ * - `fill` true (the page isn't scrollable): a numbered row never goes
+ *   below its full size (N x the row unit) and grows into spare room in its
+ *   1:2:3 share: `minmax(N*300px, Nfr)`. Two 1x rows share the window
+ *   equally; 1x + 2x is one share and two.
  *
- * Either way a "grow" row takes one share of what's left and a "shrink"
- * row is its content's height.
+ * Either way a "grow" (G) row grows into what's left and a "shrink" (S) row
+ * is its content's height: S rows are the only ones that shrink (John,
+ * 2026-12-19).
  */
 export function rowTemplate(grid, { fill = false } = {}) {
   if (!grid || !grid.rows) return "";
@@ -65,7 +68,9 @@ export function rowTemplate(grid, { fill = false } = {}) {
     else if (mode === "grow") tracks.push("minmax(0, 1fr)");
     else {
       const mult = Number(heights[String(r)]) || 1;
-      tracks.push(fill ? `minmax(0, ${mult}fr)` : `${unit * mult}px`);
+      tracks.push(
+        fill ? `minmax(${unit * mult}px, ${mult}fr)` : `${unit * mult}px`,
+      );
     }
   }
   return tracks.join(" ");
