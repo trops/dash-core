@@ -1509,7 +1509,7 @@ export const LayoutGridContainer = memo(
       >
         <div
           className={
-            editing ? "flex flex-col flex-1 min-h-0 pt-2 px-6" : undefined
+            editing ? "flex flex-col flex-1 min-h-0 pt-2 pl-6 pr-2" : undefined
           }
           style={hidden}
         >
