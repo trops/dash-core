@@ -1,7 +1,7 @@
 /**
  * The layout editor's gutters (DASH-331, the Layout editor board's marks 20
- * and 21): the size menus in words, what each choice stores, and the
- * gutters drawn with dash-react parts and no frame around the grid.
+ * and 21): the compact size pickers the owner kept, what each choice
+ * stores, and the gutters with no frame around the grid.
  */
 import fs from "fs";
 import path from "path";
@@ -12,6 +12,7 @@ import {
   colTrack,
   rowSizeChange,
   rowSizeValue,
+  sizeLabel,
 } from "./gutterSizes";
 
 const grid = fs.readFileSync(
@@ -19,29 +20,37 @@ const grid = fs.readFileSync(
   "utf8",
 );
 
-describe("the size menus' words (mark 20)", () => {
-  test("rows: Shrink to fit, Grow, 1×, 2×, 3×", () => {
+describe("the compact pickers' choices (kept, John 2026-12-18)", () => {
+  test("rows: S, G, 1x, 2x, 3x", () => {
     expect(ROW_SIZE_OPTIONS.map((o) => o.label)).toEqual([
-      "Shrink to fit",
-      "Grow",
-      "1×",
-      "2×",
-      "3×",
+      "S",
+      "G",
+      "1x",
+      "2x",
+      "3x",
     ]);
   });
 
-  test("columns: the same words first, then today's fractions (kept)", () => {
+  test("columns: G, S and the fractions", () => {
     expect(COL_SIZE_OPTIONS.map((o) => o.label)).toEqual([
-      "Shrink to fit",
-      "Grow",
-      "1×",
-      "2×",
-      "3×",
+      "G",
+      "S",
       "1/4",
       "1/3",
       "1/2",
       "2/3",
     ]);
+  });
+
+  test("the button shows the current choice", () => {
+    expect(sizeLabel(ROW_SIZE_OPTIONS, "fixed-2", "fixed-1")).toEqual({
+      label: "2x",
+      changed: true,
+    });
+    expect(sizeLabel(COL_SIZE_OPTIONS, "grow", "grow")).toEqual({
+      label: "G",
+      changed: false,
+    });
   });
 });
 
@@ -67,15 +76,11 @@ describe("a column's size", () => {
   test("reads the stored mode; none is Grow", () => {
     expect(colSizeValue({}, 1)).toBe("grow");
     expect(colSizeValue({ colModes: { 1: "1/3" } }, 1)).toBe("1/3");
-    expect(colSizeValue({ colModes: { 2: "2x" } }, 2)).toBe("2x");
     expect(colSizeValue({ colModes: { 1: "nonsense" } }, 1)).toBe("grow");
   });
 
   test("its track: a share of the width, a fraction, or its content", () => {
     expect(colTrack("grow")).toBe("minmax(0, 1fr)");
-    expect(colTrack("1x")).toBe("minmax(0, 1fr)");
-    expect(colTrack("2x")).toBe("minmax(0, 2fr)");
-    expect(colTrack("3x")).toBe("minmax(0, 3fr)");
     expect(colTrack("shrink")).toBe("auto");
     expect(colTrack("1/3")).toBe("33.333%");
     expect(colTrack(undefined)).toBe("minmax(0, 1fr)");
@@ -83,30 +88,26 @@ describe("a column's size", () => {
 });
 
 describe("the gutters in the grid (marks 20 and 21)", () => {
-  test("icon buttons and a size menu, named for screen readers", () => {
+  test("icon buttons and the compact picker, named as before", () => {
     for (const name of [
       "Add row above row ${row}",
       "Add row below row ${row}",
       "Delete row ${row}",
-      "Row ${row} size",
       "Add column before column ${col}",
       "Add column after column ${col}",
       "Delete column ${col}",
-      "Column ${col} size",
     ]) {
       expect(grid).toContain("ariaLabel={`" + name + "`}");
     }
     expect(grid).toMatch(
       /<ButtonIcon3[\s\S]{0,80}icon="trash"[\s\S]{0,60}danger/,
     );
-    expect((grid.match(/<SelectInput\b/g) || []).length).toBe(2);
+    expect((grid.match(/<GutterSizePicker\b/g) || []).length).toBe(2);
+    expect(grid).not.toMatch(/<SelectInput\b/);
   });
 
-  test("no letter labels or sizing pop-over (they replace '+ C1 G +')", () => {
+  test("no R1 / C1 letter labels (mark 20)", () => {
     expect(grid).not.toMatch(/R\{row\}|C\{col\}/);
-    expect(grid).not.toMatch(/Row sizing \(click to change\)/);
-    expect(grid).not.toMatch(/Column sizing \(click to change\)/);
-    expect(grid).not.toMatch(/renderSizingPopover/);
   });
 
   test("no rounded frame around the grid while editing", () => {

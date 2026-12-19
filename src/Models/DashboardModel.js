@@ -1598,7 +1598,7 @@ export class DashboardModel {
    * Change the sizing mode for a column
    * @param {String} itemId The id of the grid container
    * @param {Number} colNumber The column number (1-indexed)
-   * @param {String} mode The sizing mode: "grow" (default), "shrink", "1x", "2x", "3x" (a share of the width, DASH-331), "1/4", "1/3", "1/2", "2/3"
+   * @param {String} mode The sizing mode: "grow" (default), "shrink", "1/4", "1/3", "1/2", "2/3"
    * @returns {Object} Updated grid or null on error
    */
   changeColMode(itemId, colNumber, mode) {

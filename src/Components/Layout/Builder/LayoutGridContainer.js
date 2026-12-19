@@ -12,7 +12,6 @@ import {
   ButtonIcon3,
   ConfirmationModal,
   FontAwesomeIcon,
-  SelectInput,
   ThemeContext,
 } from "@trops/dash-react";
 import { LayoutContainer } from "../../../Components/Layout";
@@ -41,6 +40,7 @@ import {
 } from "../../../utils/dragTypes";
 
 import { MergeCellsModal } from "./Modal";
+import { GutterSizePicker } from "./GutterSizePicker";
 import {
   COL_SIZE_OPTIONS,
   ROW_SIZE_OPTIONS,
@@ -419,8 +419,8 @@ export const LayoutGridContainer = memo(
       return modes && Object.keys(modes).length > 0;
     }
 
-    // The size menus (DASH-331, mark 20): words, not letters; each choice
-    // stores what the old sizing buttons stored.
+    // The compact size pickers (DASH-331, the old picker kept): each
+    // choice stores what it always stored.
     function handleRowSizeSelect(row, value) {
       if (!onChangeRowSizing) return;
       const [mode, mult] = rowSizeChange(value);
@@ -716,8 +716,8 @@ export const LayoutGridContainer = memo(
             }
           >
             {hasVisible && (
-              // The board's row gutter (DASH-331, mark 20): add above, the
-              // size menu, add below, delete.
+              // The row gutter (DASH-331, mark 20): add above, the compact
+              // size picker (kept, John 2026-12-18), add below, delete.
               <div className="flex flex-col items-center gap-2 py-1">
                 <ButtonIcon3
                   icon="plus"
@@ -725,14 +725,12 @@ export const LayoutGridContainer = memo(
                   ariaLabel={`Add row above row ${row}`}
                   onClick={() => handleAddRow(row - 1)}
                 />
-                <SelectInput
-                  size="sm"
-                  ariaLabel={`Row ${row} size`}
-                  value={rowSizeValue(item.grid, row)}
+                <GutterSizePicker
+                  kind="row"
                   options={ROW_SIZE_OPTIONS}
-                  onChange={(v) =>
-                    handleRowSizeSelect(row, v && v.target ? v.target.value : v)
-                  }
+                  value={rowSizeValue(item.grid, row)}
+                  changed={rowSizeValue(item.grid, row) !== "fixed-1"}
+                  onPick={(v) => handleRowSizeSelect(row, v)}
                 />
                 <ButtonIcon3
                   icon="plus"
@@ -808,8 +806,8 @@ export const LayoutGridContainer = memo(
             }
           >
             {hasVisible && (
-              // The board's column gutter (DASH-331, mark 20): add before,
-              // the size menu, add after, delete.
+              // The column gutter (DASH-331, mark 20): add before, the
+              // compact size picker (kept), add after, delete.
               <div className="flex items-center justify-center gap-2 px-1">
                 <ButtonIcon3
                   icon="plus"
@@ -817,14 +815,12 @@ export const LayoutGridContainer = memo(
                   ariaLabel={`Add column before column ${col}`}
                   onClick={() => handleAddColumn(col - 1)}
                 />
-                <SelectInput
-                  size="sm"
-                  ariaLabel={`Column ${col} size`}
-                  value={colSizeValue(item.grid, col)}
+                <GutterSizePicker
+                  kind="col"
                   options={COL_SIZE_OPTIONS}
-                  onChange={(v) =>
-                    handleColSizeSelect(col, v && v.target ? v.target.value : v)
-                  }
+                  value={colSizeValue(item.grid, col)}
+                  changed={colSizeValue(item.grid, col) !== "grow"}
+                  onPick={(v) => handleColSizeSelect(col, v)}
                 />
                 <ButtonIcon3
                   icon="plus"

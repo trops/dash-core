@@ -112,6 +112,9 @@ export const WidgetCardHeader = ({
       ? splitWords(pickedName)
       : pickedName;
 
+  // An empty cell: no widget in it (not one that's missing).
+  const emptyCell = !(widgetItem && widgetItem.component);
+
   const currentTheme = (useContext(ThemeContext) || {}).currentTheme || {};
   const status = useStatusTokens();
 
@@ -350,49 +353,56 @@ export const WidgetCardHeader = ({
         </span>
       )}
 
-      {/* Widget Icon & Name */}
+      {/* Widget Icon & Name. An empty cell has none (DASH-331: the board
+          draws no name there; its checkbox and ⋮ stay, John 2026-12-18). */}
       <div className="flex items-center gap-2 flex-1 min-w-0">
-        <WidgetIcon
-          icon={isWidgetMissing ? "triangle-exclamation" : widgetConfig?.icon}
-          className={`h-4 w-4 flex-shrink-0 ${
-            isWidgetMissing ? status.warning.icon : muted
-          }`}
-        />
-        <div className="flex flex-col min-w-0 leading-tight">
-          <span className={`font-medium text-sm truncate ${strong}`}>
-            {widgetName || cellNumber || "Empty"}
-            {isWidgetMissing && (
-              <span className={`font-normal ml-1 ${status.warning.icon}`}>
-                (not found)
+        {emptyCell ? null : (
+          <>
+            <WidgetIcon
+              icon={
+                isWidgetMissing ? "triangle-exclamation" : widgetConfig?.icon
+              }
+              className={`h-4 w-4 flex-shrink-0 ${
+                isWidgetMissing ? status.warning.icon : muted
+              }`}
+            />
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className={`font-medium text-sm truncate ${strong}`}>
+                {widgetName || cellNumber || "Empty"}
+                {isWidgetMissing && (
+                  <span className={`font-normal ml-1 ${status.warning.icon}`}>
+                    (not found)
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          {packageLabel && (
-            <span
-              className={`text-xs font-mono truncate ${muted}`}
-              title={packageLabel}
-            >
-              {packageLabel}
-            </span>
-          )}
-          {fixPill && onConfigure ? (
-            <button
-              type="button"
-              data-testid="widget-fix-pill"
-              onClick={(e) => {
-                e.stopPropagation();
-                onConfigure(widgetItem, fixPill.section);
-              }}
-              className="mt-1 self-start inline-flex rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2"
-              title="Fix it in the panel"
-            >
-              <StatusBadge state="warning">
-                <FontAwesomeIcon icon={fixPill.icon} className="h-3 w-3" />
-                <span>{fixPill.text}</span>
-              </StatusBadge>
-            </button>
-          ) : null}
-        </div>
+              {packageLabel && (
+                <span
+                  className={`text-xs font-mono truncate ${muted}`}
+                  title={packageLabel}
+                >
+                  {packageLabel}
+                </span>
+              )}
+              {fixPill && onConfigure ? (
+                <button
+                  type="button"
+                  data-testid="widget-fix-pill"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onConfigure(widgetItem, fixPill.section);
+                  }}
+                  className="mt-1 self-start inline-flex rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2"
+                  title="Fix it in the panel"
+                >
+                  <StatusBadge state="warning">
+                    <FontAwesomeIcon icon={fixPill.icon} className="h-3 w-3" />
+                    <span>{fixPill.text}</span>
+                  </StatusBadge>
+                </button>
+              ) : null}
+            </div>
+          </>
+        )}
         {/* Its open issues (issues PRD): beside the title; the card's
             border turns the problem colour (GridCellFrame). */}
         {widgetItem && widgetItem.component ? (
