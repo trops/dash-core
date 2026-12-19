@@ -350,7 +350,7 @@ export const UsedInPage = ({
       >
         {teams.length === 0 ? (
           <div className={`px-3 py-2.5 text-sm ${t.muted}`}>
-            {`${name} is on no dashboard: you talk to it directly.`}
+            {`${name} is not on a dashboard yet.`}
           </div>
         ) : null}
         {teams.map((r) => (

@@ -60,7 +60,7 @@ describe("botController — Dash team (CRE-011)", () => {
   it("refuses to delete a team bot", () => {
     assert.match(
       ctrl,
-      /delete\(botId\) \{\s*const bot = this\._store\.get\(botId\);\s*if \(isDashTeam\(bot\)\) \{\s*throw new Error/,
+      /delete\(botId, opts = \{\}\) \{\s*const bot = this\._store\.get\(botId\);[\s\S]{0,200}if \(refusal\) throw new Error\(refusal\);\s*if \(isDashTeam\(bot\)\) \{\s*throw new Error/,
     );
   });
 
@@ -507,8 +507,9 @@ describe("botController — a plan's registry install is kept under its scoped i
 });
 
 describe("a lead follows its dashboard's name", () => {
+  // ensureLead lives in botLeadMethods.js since DASH-341.
   const src = fs.readFileSync(
-    path.join(__dirname, "..", "controller", "botController.js"),
+    path.join(__dirname, "..", "controller", "botLeadMethods.js"),
     "utf8",
   );
   it("ensureLead saves the new name, from the saved dashboard name", () => {

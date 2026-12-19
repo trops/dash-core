@@ -91,9 +91,7 @@ describe("UsedInPage", () => {
     });
     rerender(<UsedInPage bot={{ id: "d", name: "Docs helper" }} rows={[]} />);
     expect(
-      screen.getByText(
-        "Docs helper is on no dashboard: you talk to it directly.",
-      ),
+      screen.getByText("Docs helper is not on a dashboard yet."),
     ).toBeInTheDocument();
   });
 });

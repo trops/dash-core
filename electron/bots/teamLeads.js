@@ -69,8 +69,16 @@ const BRING_IN_DASH_TEAM = BRING_IN_DASH_TEAM_BEFORE_CHANGES.replace(
 const BRING_IN_DASH_TEAM_DASH36 =
   BRING_IN_DASH_TEAM +
   " Never say a build has started or is starting: the app starts it when the user says yes, and shows it. If the Planner's answer has no plan in it, or says its plan came through incomplete, say so plainly — never that a plan is shown beside your answer.";
-const CURRENT_LEAD_ACTION = ASK_BOTS + BRING_IN_DASH_TEAM_DASH36;
+// DASH-341 (screen map 29): you talk only to leads, and a lead passes
+// anything to be made to the Dash Lead, which decides who on the Dash team
+// plans and builds it. A team lead keeps none of the Dash team's know-how
+// (who plans, who scouts): only that the Dash Lead makes things.
+const PASS_TO_DASH_LEAD =
+  "You can't make or change bots, widgets, skills, themes or this dashboard's layout yourself — the Dash Lead makes things. When the user wants something made or changed (a new widget on this dashboard, a new bot, a skill, a new theme for it or a change to the one it has) and none of your bots already does it, pass it to the Dash Lead with team_ask_dash_team: their words in full, with every detail they gave (times, sources, where it shows), plus what matters on this team (a bot here that already does part of it, a provider to connect). Don't plan it yourself or say who on the Dash team will do it. When a plan comes back it shows beside your answer, with Yes, build it — so don't repeat it or list its pieces: say in a sentence or two that you passed it to the Dash Lead, what the plan would make and what it needs, then ask if they want it built — don't tell them which button to press. If questions came back instead, say so in a sentence; they can answer right there. When they ask for a change to the plan or answer its questions, pass that to the Dash Lead with the plan as it stands (it comes with their message). Only say the plan changed when the answer has a new plan in it. Never say a build has started or is starting: the app starts it when the user says yes, and shows it. If no plan came back, or it came through incomplete, say so plainly — never that a plan is shown beside your answer. To move, remove or resize widgets, tell them to use Edit layout on the dashboard; to change an existing bot, describe the change and point them to that bot's window (Edit bot on its Workflow step, or Settings › Bots & teams). If they ask whether a service can be connected, use find_providers to look; you can only suggest, the user installs.";
+const CURRENT_LEAD_ACTION = ASK_BOTS + PASS_TO_DASH_LEAD;
 const LEAD_ACTION_HISTORY = [
+  // Before DASH-341 (it asked the Planner or the Scout itself)
+  ASK_BOTS + BRING_IN_DASH_TEAM_DASH36,
   // Before DASH-36 (it could say a build had started)
   ASK_BOTS + BRING_IN_DASH_TEAM,
   // Lead-workspace theme round (before themes could be changed)
@@ -173,8 +181,12 @@ function leadRename(lead, dashboardName) {
 }
 
 /**
- * Should this dashboard get a lead now?
+ * Should this dashboard get a lead now? Every dashboard has one (DASH-341):
+ * it's made with the dashboard, and a dashboard without one (from an older
+ * Dash) gets one when it's saved or loaded. A lead the user turned off
+ * stays off until they turn it on.
  * @returns {{ action: "create", definition } |
+ *           { action: "restore", id, patch } |
  *           { action: "none", reason: string, lead?: object,
  *             rename?: { name?: string, namedFor: string } }}
  */
@@ -185,8 +197,11 @@ function planEnsureLead({
   // The dashboard's name as saved (the controller reads it from disk); a
   // lead renames from this only. Undefined: dashboardName.
   savedDashboardName,
+  // A lead the user turned off on the Team page (DASH-337 D8c) stays off
+  // until it's turned on (`force`). The auto-create switch is gone
+  // (DASH-341): an older Dash's `autoLeads: false` never stops one.
   teamSettings = { leadEnabled: true },
-  settings = { autoLeads: true },
+  settings: _settings,
   providers = [],
   force = false,
 }) {
@@ -206,14 +221,13 @@ function planEnsureLead({
       ...(rename ? { rename } : {}),
     };
   }
-  if (!force) {
-    if (teamSettings && teamSettings.leadEnabled === false) {
-      return { action: "none", reason: "turned-off" };
-    }
-    if (settings && settings.autoLeads === false) {
-      return { action: "none", reason: "auto-off" };
-    }
+  if (!force && teamSettings && teamSettings.leadEnabled === false) {
+    return { action: "none", reason: "turned-off" };
   }
+  // A lead kept as a team bot when it was turned off (DASH-320) gets its
+  // role back: its instructions and conversations carry over.
+  const back = planTurnOnLead(bots, workspaceId);
+  if (back) return { action: "restore", id: back.id, patch: back.patch };
   return {
     action: "create",
     definition: leadDefinition({
@@ -280,8 +294,58 @@ function planTurnOnLead(bots, workspaceId) {
     : null;
 }
 
+// ---- Leads are mandatory (DASH-341, screen map 27–28) ---------------------
+
+/**
+ * Why a bot can't be deleted, or null. A lead goes only with its dashboard
+ * (the dashboard-deleted path passes `withDashboard`).
+ */
+function leadDeleteRefusal(bot, { withDashboard = false } = {}) {
+  if (!isLead(bot) || withDashboard) return null;
+  return `${bot.name || "A team lead"} is this dashboard's team lead and can't be deleted. It goes only when its dashboard is deleted; to stop its work, pause the team in the Workflow.`;
+}
+
+/**
+ * What a save may change on a lead: never its role or its dashboard (no
+ * turning it off or moving it off its team by an edit). A new bot can't
+ * become a second lead on a team that has one (a duplicate of a lead is an
+ * ordinary team bot).
+ * @returns {object} the definition to save
+ */
+function keepLeadIdentity({ existing, definition, bots = [] }) {
+  if (!definition || typeof definition !== "object") return definition;
+  if (isLead(existing)) {
+    const out = { ...definition, role: "lead" };
+    if ("workspaceId" in definition) out.workspaceId = existing.workspaceId;
+    if ("formerLead" in out) delete out.formerLead;
+    return out;
+  }
+  if (isLead(definition)) {
+    const ws = normalizeWorkspaceId(
+      "workspaceId" in definition
+        ? definition.workspaceId
+        : existing && existing.workspaceId,
+    );
+    const taken =
+      ws !== null &&
+      leadOf(
+        (Array.isArray(bots) ? bots : []).filter(
+          (b) => b.id !== ((existing && existing.id) || definition.id || null),
+        ),
+        ws,
+      );
+    if (taken) {
+      const { role: _r, ...rest } = definition;
+      return rest;
+    }
+  }
+  return definition;
+}
+
 module.exports = {
   isLead,
+  leadDeleteRefusal,
+  keepLeadIdentity,
   planTurnOffLead,
   planTurnOnLead,
   leadOf,

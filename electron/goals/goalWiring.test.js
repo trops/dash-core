@@ -98,7 +98,7 @@ describe("botController", () => {
     // …and when the bot is deleted.
     assert.match(
       bots,
-      /delete\(botId\) \{[\s\S]{0,900}goalController\.release\(botId\);/,
+      /delete\(botId, opts = \{\}\) \{[\s\S]{0,1200}goalController\.release\(botId\);/,
     );
   });
 

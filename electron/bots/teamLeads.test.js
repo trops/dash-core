@@ -32,7 +32,7 @@ describe("lead lookup", () => {
     const text = leadInstructions("Kitchen Sink");
     assert.match(text, /Never say a build has started or is starting/);
     assert.match(text, /came through incomplete, say so plainly/);
-    assert.doesNotMatch(LEAD_ACTION_HISTORY[0], /Never say a build/);
+    assert.doesNotMatch(LEAD_ACTION_HISTORY[1], /Never say a build/);
   });
 
   it("isLead / leadOf find a dashboard's lead (ids as strings)", () => {
@@ -222,49 +222,90 @@ describe("planEnsureLead", () => {
     assert.equal(plan.definition.namedFor, "Sales");
   });
 
-  it("does nothing when the lead was turned off for that dashboard", () => {
-    const plan = planEnsureLead({
+  // DASH-341: every dashboard has its lead — an older Dash's "auto-create
+  // off" never stops one (the migration). A lead the user turned off on the
+  // Team page stays off until it's turned on (John, 2026-12-19).
+  it("does nothing when the user turned the lead off — unless turning it on", () => {
+    const off = {
       ...base,
       workspaceId: "9",
       dashboardName: "Sales",
       teamSettings: { leadEnabled: false },
-    });
+    };
+    const plan = planEnsureLead(off);
     assert.equal(plan.action, "none");
     assert.equal(plan.reason, "turned-off");
+    assert.equal(planEnsureLead({ ...off, force: true }).action, "create");
   });
 
-  it("does nothing when auto-create is off — unless asked explicitly", () => {
+  it("makes a lead even when auto-create was switched off", () => {
     const off = { ...base, settings: { autoLeads: false } };
     assert.equal(
-      planEnsureLead({ ...off, workspaceId: "9", dashboardName: "S" }).reason,
-      "auto-off",
-    );
-    assert.equal(
-      planEnsureLead({
-        ...off,
-        workspaceId: "9",
-        dashboardName: "S",
-        force: true,
-      }).action,
+      planEnsureLead({ ...off, workspaceId: "9", dashboardName: "S" }).action,
       "create",
     );
   });
 
-  // Lead-workspace release 3c: the lead brings in the Dash team itself.
-  it("tells the lead to bring in the Dash team, in its own conversation", () => {
+  it("gives a former lead kept as a team bot (DASH-320) its role back once the lead is on", () => {
+    const former = {
+      id: "bot_planner",
+      name: "Planner",
+      workspaceId: "9",
+      formerLead: true,
+      instructions: "Plan the ticket.",
+    };
+    const plan = planEnsureLead({
+      ...base,
+      bots: [...bots, former],
+      workspaceId: "9",
+      dashboardName: "Sales",
+      teamSettings: { leadEnabled: true },
+    });
+    assert.deepEqual(plan, {
+      action: "restore",
+      id: "bot_planner",
+      patch: { role: "lead", formerLead: undefined },
+    });
+  });
+
+  // DASH-341 (screen map 29): the lead passes build requests to the Dash
+  // Lead and keeps none of the Dash team's know-how.
+  it("tells the lead to pass build requests to the Dash Lead, in the user's words", () => {
     const text = leadInstructions("Kitchen Sink");
     assert.doesNotMatch(text, /propose_bot|Drafts/);
-    assert.match(text, /the Dash team makes things/);
-    assert.match(text, /team_ask_dash_team/);
+    assert.match(text, /the Dash Lead makes things/);
+    assert.match(text, /pass it to the Dash Lead with team_ask_dash_team/);
+    assert.match(text, /their words in full, with every detail they gave/);
+    // Widgets, bots, skills and themes.
+    assert.match(
+      text,
+      /a new widget on this dashboard, a new bot, a skill, a new theme/,
+    );
+    // None of the Dash team's routing.
+    assert.doesNotMatch(text, /Planner|Scout|Builder|Checker/);
     assert.doesNotMatch(text, /<handoff>/);
     assert.match(text, /don't repeat it or list its pieces/);
     assert.match(text, /Only say the plan changed when/);
+    // The pointers follow the screen map.
+    assert.match(text, /use Edit layout on the dashboard/);
     assert.match(
       text,
-      /to move, remove or resize widgets, tell them to use Edit/i,
+      /Edit bot on its Workflow step, or Settings › Bots & teams/,
     );
-    assert.match(text, /with their words in full and every detail they gave/);
+    assert.doesNotMatch(text, /Bots view/);
     assert.equal(text.includes(CURRENT_LEAD_ACTION), true);
+  });
+
+  it("a lead on the words before DASH-341 upgrades (the Planner-asking text is history)", () => {
+    assert.match(
+      LEAD_ACTION_HISTORY[0],
+      /ask the Planner with team_ask_dash_team/,
+    );
+    const old = leadInstructions("Kitchen Sink").replace(
+      CURRENT_LEAD_ACTION,
+      LEAD_ACTION_HISTORY[0],
+    );
+    assert.equal(userPartOf({ ...bots[0], instructions: old }), "");
   });
 
   // Lead-workspace release 1: the lead asks its bots to run.

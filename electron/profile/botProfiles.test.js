@@ -93,6 +93,8 @@ function fakeController(appId) {
     _notifyListChanged: () => {},
     _runEvent: (bot) => ran.push(bot.id),
     _botCheckContext: () => ({}),
+    // Every dashboard's lead (DASH-341): not what these tests are about.
+    ensureEveryLead: () => 0,
   };
   for (const name of [
     "save",

@@ -106,10 +106,22 @@ const DASH_LEAD_BEFORE_DASH36 = [
 ].join("\n\n");
 // DASH-36: it never says a build started — the app starts it on the
 // user's yes and shows it — and says plainly when a plan didn't come.
-const DASH_LEAD_INSTRUCTIONS = DASH_LEAD_BEFORE_DASH36.replace(
+const DASH_LEAD_BEFORE_DASH341 = DASH_LEAD_BEFORE_DASH36.replace(
   "and they see it as it goes.",
   "and they see it as it goes. Never say a build has started or is starting: the app starts it when the user says yes, and shows it. If the Planner's answer has no plan in it, or says its plan came through incomplete, say so plainly — never that a plan is shown.",
 );
+// DASH-341 (screen map 29): you talk only to leads, and a dashboard's lead
+// passes anything to be made to the Dash Lead, which decides who on the
+// Dash team does it. The Dash team's routing lives here only.
+const FROM_TEAM_LEADS =
+  "Requests also come from a dashboard's team lead, passed on for the user: the user talks only to leads, and anything to be made or changed on a dashboard — a widget, a bot, a skill, a theme — comes to you in their words. Treat it as the user's own request: decide which role it needs (the Scout to look at what they have, the Planner to plan it) and ask them as above. The dashboard it names goes to the Planner with the request, so the plan goes on that dashboard. The plan shows in that lead's conversation, where the user approves it: answer the lead in a sentence or two — what the plan would make and what it needs, or the Planner's questions.";
+const DASH_LEAD_INSTRUCTIONS = [
+  DASH_LEAD_BEFORE_DASH341.replace(
+    "Who does what: the Scout finds what the user already has (widgets, providers, bots) and what the registry offers; the Planner turns a request into a plan;",
+    "Who does what: the Scout finds what the user already has (widgets, providers, bots) and what the registry offers; the Planner turns a request into a plan (widgets, bots, skills, themes, dashboards);",
+  ),
+  FROM_TEAM_LEADS,
+].join("\n\n");
 
 // The Planner's opening paragraphs (shared with its history entry).
 const PLANNER_INTRO =
@@ -525,6 +537,8 @@ const ROLES = [
     // Earlier texts, so a generated Dash Lead upgrades. Release 1's sent
     // the user to Create to build.
     history: [
+      // Before DASH-341 (requests didn't come from dashboards' leads).
+      DASH_LEAD_BEFORE_DASH341,
       // Before DASH-36 (it could say a build had started).
       DASH_LEAD_BEFORE_DASH36,
       // Before answers went back to the Planner (a theme plan stayed on its

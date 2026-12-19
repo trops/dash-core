@@ -132,12 +132,12 @@ describe("planEnsureDashTeam", () => {
 
   it("a Dash Lead still on release 1's or 3a's words upgrades; edited ones stay", () => {
     const spec = ROLES.find((r) => r.role === "dashlead");
-    assert.equal(spec.history.length, 4);
-    assert.match(spec.history[3], /open Create in the left menu/);
+    assert.equal(spec.history.length, 5);
+    assert.match(spec.history[4], /open Create in the left menu/);
     // 3a's could say it updated the plan when the Planner sent none.
-    assert.doesNotMatch(spec.history[2], /still as it was/);
+    assert.doesNotMatch(spec.history[3], /still as it was/);
     assert.match(spec.instructions, /the plan is still as it was/);
-    const was3a = { ...teamBot("dashlead"), instructions: spec.history[2] };
+    const was3a = { ...teamBot("dashlead"), instructions: spec.history[3] };
     assert.equal(
       upgrades([
         ...ROLE_IDS.filter((r) => r !== "dashlead").map((r) => teamBot(r)),
@@ -145,7 +145,7 @@ describe("planEnsureDashTeam", () => {
       ]).length,
       1,
     );
-    const old = { ...teamBot("dashlead"), instructions: spec.history[3] };
+    const old = { ...teamBot("dashlead"), instructions: spec.history[4] };
     const plan = upgrades([
       ...ROLE_IDS.filter((r) => r !== "dashlead").map((r) => teamBot(r)),
       old,
@@ -812,8 +812,8 @@ describe("Dash team instructions (plan → build: never stuck)", () => {
       /neither can you ask the Builder to build a plan/,
     );
     // The Lead on the words before upgrades.
-    assert.doesNotMatch(lead.history[1], /neither can you ask the Builder/);
-    const was = { ...teamBot("dashlead"), instructions: lead.history[1] };
+    assert.doesNotMatch(lead.history[2], /neither can you ask the Builder/);
+    const was = { ...teamBot("dashlead"), instructions: lead.history[2] };
     const plan = upgrades([
       ...ROLE_IDS.filter((r) => r !== "dashlead").map((r) => teamBot(r)),
       was,
@@ -829,7 +829,28 @@ describe("Dash team instructions (plan → build: never stuck)", () => {
       /Never say a build has started or is starting/,
     );
     assert.match(lead.instructions, /came through incomplete, say so plainly/);
-    assert.doesNotMatch(lead.history[0], /Never say a build/);
+    assert.doesNotMatch(lead.history[1], /Never say a build/);
+    const was = { ...teamBot("dashlead"), instructions: lead.history[1] };
+    const plan = upgrades([
+      ...ROLE_IDS.filter((r) => r !== "dashlead").map((r) => teamBot(r)),
+      was,
+    ]);
+    assert.equal(plan.length, 1);
+    assert.equal(plan[0].action, "upgrade");
+  });
+
+  it("takes requests passed on by a dashboard's lead, and a Lead on the words before upgrades (DASH-341)", () => {
+    const lead = ROLES.find((r) => r.role === "dashlead");
+    assert.match(
+      lead.instructions,
+      /Requests also come from a dashboard's team lead/,
+    );
+    assert.match(lead.instructions, /a widget, a bot, a skill, a theme/);
+    assert.match(
+      lead.instructions,
+      /The dashboard it names goes to the Planner/,
+    );
+    assert.doesNotMatch(lead.history[0], /dashboard's team lead/);
     const was = { ...teamBot("dashlead"), instructions: lead.history[0] };
     const plan = upgrades([
       ...ROLE_IDS.filter((r) => r !== "dashlead").map((r) => teamBot(r)),

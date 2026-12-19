@@ -615,7 +615,7 @@ describe("BotPage — manage only (the Bots page)", () => {
     ).toBeNull();
   });
 
-  it("a lead, or a bot on no dashboard, keeps Open conversation and has no note", () => {
+  it("a lead keeps Open conversation and has no note", () => {
     setup({ botId: "lead7" });
     expect(
       screen.getByRole("button", { name: "Open conversation" }),
@@ -623,23 +623,28 @@ describe("BotPage — manage only (the Bots page)", () => {
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
       "Lead of Kitchen Sink",
     );
-    rerenderPage({ botId: "b2" });
+  });
+
+  // DASH-341 (John, 2026-12-11 "A bot works only on a team"): a bot on no
+  // dashboard has no conversation until it's added to a team.
+  it("a bot on no dashboard has no Open conversation", () => {
+    setup({ botId: "b2" });
     expect(
-      screen.getByRole("button", { name: "Open conversation" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
+      screen.queryByRole("button", { name: "Open conversation" }),
+    ).toBeNull();
+    expect(screen.getByTestId("bot-page-status")).not.toHaveTextContent(
       "you talk to it directly",
     );
   });
 });
 
-test("manage only: a bot whose dashboard is gone is talked to directly", () => {
+test("manage only: a bot whose dashboard is gone has no conversation", () => {
   setup({ botId: "b4" });
   expect(
-    screen.getByRole("button", { name: "Open conversation" }),
-  ).toBeInTheDocument();
+    screen.queryByRole("button", { name: "Open conversation" }),
+  ).toBeNull();
   expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
-    "No dashboard · you talk to it directly",
+    "No dashboard",
   );
 });
 
