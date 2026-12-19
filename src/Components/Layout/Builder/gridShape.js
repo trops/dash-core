@@ -41,3 +41,37 @@ export function pageScrolls(grid, scrollable, editing = false) {
   }
   return false;
 }
+
+/**
+ * A grid's CSS row tracks (layout-builder-hybrid US-012, John 2026-12-19).
+ *
+ * - `fill` false (a scrollable page): a fixed row is its multiple of the
+ *   row unit (`grid.rowUnit`, 300px): 1x 300px, 2x 600px, 3x 900px.
+ * - `fill` true (the page isn't scrollable): a numbered row never goes
+ *   below its full size (N x the row unit) and grows into spare room in its
+ *   1:2:3 share: `minmax(N*300px, Nfr)`. Two 1x rows share the window
+ *   equally; 1x + 2x is one share and two.
+ *
+ * Either way a "grow" (G) row grows into what's left and a "shrink" (S) row
+ * is its content's height: S rows are the only ones that shrink (John,
+ * 2026-12-19).
+ */
+export function rowTemplate(grid, { fill = false } = {}) {
+  if (!grid || !grid.rows) return "";
+  const unit = grid.rowUnit || 300;
+  const heights = grid.rowHeights || {};
+  const modes = grid.rowModes || {};
+  const tracks = [];
+  for (let r = 1; r <= grid.rows; r++) {
+    const mode = modes[String(r)] || "fixed";
+    if (mode === "shrink") tracks.push("auto");
+    else if (mode === "grow") tracks.push("minmax(0, 1fr)");
+    else {
+      const mult = Number(heights[String(r)]) || 1;
+      tracks.push(
+        fill ? `minmax(${unit * mult}px, ${mult}fr)` : `${unit * mult}px`,
+      );
+    }
+  }
+  return tracks.join(" ");
+}
