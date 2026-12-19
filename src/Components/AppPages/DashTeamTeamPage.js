@@ -4,6 +4,7 @@ import {
   Button2,
   Button3,
   Card,
+  FontAwesomeIcon,
   StatusBadge,
   SubHeading,
 } from "@trops/dash-react";
@@ -101,9 +102,8 @@ export const DashTeamTeamPage = ({
         {onBack ? (
           <Button3 title={"\u2190 Bots & teams"} size="sm" onClick={onBack} />
         ) : null}
-        <div className="flex-1 min-w-0">
-          <SubHeading as="h1" title="Dash team" padding={false} />
-        </div>
+        <SubHeading as="h1" title="Dash team" padding={false} />
+        <span className="flex-1" />
         {/* Kept from today's page (no spot on the board): the Dash Lead's
             conversation. */}
         {onOpenConversation && team && team.lead ? (
@@ -129,7 +129,7 @@ export const DashTeamTeamPage = ({
         headerActions={
           <Button2
             size="sm"
-            title={allPaused ? "Resume team" : "Pause team"}
+            ariaLabel={allPaused ? "Resume team" : "Pause team"}
             disabled={!roles.length}
             onClick={() =>
               setPaused(
@@ -137,7 +137,15 @@ export const DashTeamTeamPage = ({
                 !allPaused,
               )
             }
-          />
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <FontAwesomeIcon
+                icon={allPaused ? "play" : "pause"}
+                className="h-3 w-3"
+              />
+              {allPaused ? "Resume team" : "Pause team"}
+            </span>
+          </Button2>
         }
         under={(b) => (
           <Button3
