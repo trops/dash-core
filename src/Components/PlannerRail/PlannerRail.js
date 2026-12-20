@@ -253,6 +253,15 @@ export const PlannerRail = ({
   // An output opened from the chat in the narrow rail: the full view,
   // where its column shows it beside the chat.
   const openFull = useCallback(() => setFull(true), []);
+  // Docked, the panel is square: aurora's .dr-panel radius is !important,
+  // so only an inline !important beats it (John, 2026-12-20).
+  const asideRef = useRef(null);
+  useEffect(() => {
+    const el = asideRef.current && asideRef.current.firstElementChild;
+    if (!el) return;
+    if (expanded) el.style.removeProperty("border-radius");
+    else el.style.setProperty("border-radius", "0", "important");
+  }, [expanded, shown]);
   // The Inbox's question card (DASH-330): Go to <dashboard> shows it, the
   // panel open on its lead; Answer here opens its Jobs screen at the
   // question's step, where it's answered (John 2026-12-18, QB).
@@ -310,6 +319,7 @@ export const PlannerRail = ({
         />
       ) : null}
       <aside
+        ref={asideRef}
         aria-label={lead.name}
         data-testid="planner-rail"
         data-expanded={expanded ? "true" : "false"}

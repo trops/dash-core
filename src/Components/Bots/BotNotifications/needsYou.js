@@ -381,6 +381,22 @@ export function needsYou({
         open: { key, recentId: r.id },
       });
     } else if (r.kind === "botform") {
+      // A bot by that name exists now (made some other way, e.g. the lead's
+      // Create <name>): the kept form needs nothing more, so it leaves.
+      const formName = String(r.title || "")
+        .trim()
+        .toLowerCase();
+      if (
+        formName &&
+        (bots || []).some(
+          (b) =>
+            b &&
+            String(b.name || "")
+              .trim()
+              .toLowerCase() === formName,
+        )
+      )
+        continue;
       const dashboard = r.workspaceId == null ? null : String(r.workspaceId);
       items.push({
         id: `botform:${r.id}`,

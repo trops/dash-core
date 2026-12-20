@@ -29,6 +29,7 @@ jest.mock("../Settings/details/McpCatalogDetail", () => ({
           save
         </button>
         <button onClick={props.onCancel}>cancel</button>
+        {props.onBack ? <button onClick={props.onBack}>back</button> : null}
       </div>
     );
   },
@@ -98,6 +99,12 @@ describe("AddProviderDialog", () => {
   it("Cancel closes it", () => {
     const { onClose } = renderDialog({ catalogId: "web-fetch" });
     fireEvent.click(screen.getByText("cancel"));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("the catalog's Back closes it, back to the bot's Tools", () => {
+    const { onClose } = renderDialog({});
+    fireEvent.click(screen.getByText("back"));
     expect(onClose).toHaveBeenCalled();
   });
 

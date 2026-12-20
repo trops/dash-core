@@ -59,6 +59,11 @@ export const AppSettingsModal = ({
   initialSection = "account",
   openSeq = 0,
   renderPage = null,
+  // A window opened over Settings (Create from + New check, New bot…):
+  // drawn inside Settings so the two aren't rival dialogs. Two sibling
+  // dialogs each trap focus, and Settings took every click back from
+  // Create's text boxes (John, 2026-12-20).
+  overlay = null,
   pageAttention = {},
   workspaces = [],
   authStatus = "loading",
@@ -287,6 +292,7 @@ export const AppSettingsModal = ({
           className="flex flex-row items-center gap-2 empty:hidden"
         />
       </SettingsModal.Footer>
+      {overlay}
       {/* Mounted only while asking, so it opens above Settings. */}
       {leaveTo ? (
         <ConfirmationModal

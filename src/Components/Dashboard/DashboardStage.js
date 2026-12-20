@@ -3269,6 +3269,32 @@ const DashboardStageInner = ({
     }
   }
 
+  // The Create window: over Settings it's drawn inside it (overlay), so
+  // the two aren't rival dialogs fighting over focus.
+  const createWindow = createDoor.render({
+    dashboards: workspaceConfig,
+    menuId: menuItems && menuItems.length ? menuItems[0].id : 1,
+    onOpenDashboard: (ws) => (loadWorkspaces(), handleOpenTabGuarded(ws)),
+    onCreateDashboard: (name) =>
+      handleCreateFromTemplate(
+        createLayoutFromTemplate(
+          layoutTemplates[0],
+          menuItems && menuItems.length ? menuItems[0].id : 1,
+        ),
+        themeKey || null,
+        name,
+      ),
+    onDuplicateDashboard: handleDuplicateDashboard,
+    leadProps: {
+      onOpenPage: handleOpenPage,
+      onOpenDashboard: handleOpenBuiltDashboard,
+      onOpenThemeEditor: handleOpenThemeManager,
+      onPublishTheme: setPublishThemeRequest,
+      onStartWithoutAi: handleStartWithoutAi,
+      onOpenSettings: (section) => openAppSettings(section),
+    },
+  });
+
   return (
     <LayoutContainer
       padding={false}
@@ -3812,6 +3838,7 @@ const DashboardStageInner = ({
             />
             <AppSettingsModal
               isOpen={isAppSettingsOpen}
+              overlay={isAppSettingsOpen ? createWindow : null}
               setIsOpen={setIsAppSettingsOpen}
               initialSection={appSettingsInitialSection}
               openSeq={appSettingsSeq}
@@ -4059,32 +4086,7 @@ const DashboardStageInner = ({
                 handleOpenTabGuarded(ws);
               }}
             />
-            {createDoor.render({
-              dashboards: workspaceConfig,
-              menuId: menuItems && menuItems.length ? menuItems[0].id : 1,
-              onOpenDashboard: (ws) => (
-                loadWorkspaces(),
-                handleOpenTabGuarded(ws)
-              ),
-              onCreateDashboard: (name) =>
-                handleCreateFromTemplate(
-                  createLayoutFromTemplate(
-                    layoutTemplates[0],
-                    menuItems && menuItems.length ? menuItems[0].id : 1,
-                  ),
-                  themeKey || null,
-                  name,
-                ),
-              onDuplicateDashboard: handleDuplicateDashboard,
-              leadProps: {
-                onOpenPage: handleOpenPage,
-                onOpenDashboard: handleOpenBuiltDashboard,
-                onOpenThemeEditor: handleOpenThemeManager,
-                onPublishTheme: setPublishThemeRequest,
-                onStartWithoutAi: handleStartWithoutAi,
-                onOpenSettings: (section) => openAppSettings(section),
-              },
-            })}
+            {isAppSettingsOpen ? null : createWindow}
           </>
         )}
       </DndProvider>

@@ -13,7 +13,13 @@ import { DetailSection } from "../AppPages/ManageLayout";
 import { CheckKindEditor } from "../Flows/CheckKindEditor";
 import { CheckIcon, Inputs, KindLine, Runs } from "./CheckParts";
 import { EditMenu } from "./EditMenu";
-import { cameText, kickerOf, lockedWhy, usedText } from "./checkLibraryView";
+import {
+  cameText,
+  kickerOf,
+  lockedWhy,
+  usedText,
+  whatOf,
+} from "./checkLibraryView";
 
 /** What it runs, edited in place (Edit it yourself). */
 function RunsEditor({ draft, onChange }) {
@@ -164,7 +170,7 @@ export const CheckDetail = ({
             onChange={(v) => onDraft({ ...draft, what: v })}
           />
         ) : (
-          <span className="text-sm">{x.what || "—"}</span>
+          <span className="text-sm">{whatOf(x) || "—"}</span>
         )}
       </DetailSection>
       <DetailSection
