@@ -338,3 +338,72 @@ describe("findBotPackages (TEAM-007 slice 3b)", () => {
     assert.deepEqual(names("nothing-matches"), []);
   });
 });
+
+describe("a bot package carries the bot's effort, never its model (DASH-348)", () => {
+  const { planTeamInstall } = require("./teamManifest");
+  const { botUpdatePatch } = require("./botUpdate");
+  const bot = {
+    ...inbox,
+    provider: "anthropic",
+    model: "claude-opus-4-1",
+    style: "thorough",
+  };
+
+  it("publishes no model or provider, and the bot's style", () => {
+    const { pkg } = buildBotPackage({ bot, providers });
+    assert.equal("modelSource" in pkg.bot, false);
+    assert.equal("model" in pkg.bot, false);
+    assert.equal(pkg.bot.style, "thorough");
+    assert.ok(!JSON.stringify(pkg).includes("claude-opus-4-1"));
+    const bj = publishFiles(pkg, {}).find((f) => f.name === "bot.json");
+    assert.equal(/"model(Source)?"/.test(bj.text), false);
+    assert.match(bj.text, /"style": "thorough"/);
+  });
+
+  it("installs on the user's default with the package's style; an old package's model is ignored", () => {
+    const { pkg } = buildBotPackage({ bot, providers });
+    const old = JSON.parse(JSON.stringify(pkg));
+    old.bot.modelSource = "anthropic";
+    old.bot.model = "claude-opus-4-1";
+    for (const p of [pkg, old]) {
+      const r = validateBotPackage(JSON.parse(JSON.stringify(p)));
+      assert.equal(r.valid, true, r.errors.join("; "));
+      const plan = planTeamInstall(toTeamManifest(r.pkg), {
+        workspaceId: "ws2",
+        providers: [...providers, { name: "Claude", type: "anthropic" }],
+      });
+      const d = plan.members[0].definition;
+      assert.equal(d.provider, null);
+      assert.equal(d.model, null);
+      assert.equal(d.style, "thorough");
+    }
+  });
+
+  it("an update takes the new version's style and keeps the model the bot runs on here", () => {
+    const existing = {
+      id: "bot_x",
+      name: "Inbox",
+      provider: "openai",
+      model: "gpt-5",
+      style: "brief",
+    };
+    const { patch } = botUpdatePatch(existing, {
+      definition: {
+        name: "Inbox",
+        instructions: "i",
+        provider: null,
+        model: null,
+        style: "thorough",
+      },
+      needs: [],
+    });
+    assert.equal(patch.style, "thorough");
+    assert.equal("provider" in patch, false);
+    assert.equal("model" in patch, false);
+    const none = botUpdatePatch(existing, {
+      definition: { name: "Inbox", instructions: "i" },
+      needs: [],
+    });
+    assert.equal("style" in none.patch, false);
+  });
+});

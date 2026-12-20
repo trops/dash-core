@@ -3,9 +3,10 @@
  *
  * Updating a bot already on this computer from a newer copy of its registry
  * package (dash-profiles v2): what the bot does comes from the package —
- * name, instructions, model, engine, schedules, what it publishes — while
- * how it runs here stays: its providers and tool choices, approval policy,
- * subscriptions (its wiring), dashboard, session and run state.
+ * name, instructions, answer style, engine, schedules, what it publishes —
+ * while how it runs here stays: its model, providers and tool choices,
+ * approval policy, subscriptions (its wiring), dashboard, session and run
+ * state. A package carries no model (DASH-348).
  *
  * A provider type the new version uses that the bot isn't connected to is
  * reported, never added: adding one would give the bot new tools without
@@ -42,12 +43,9 @@ function botUpdatePatch(existing, member, extra = {}) {
       : {}),
     ...extra,
   };
-  // The package's model only when this computer has that AI (the plan
-  // leaves it out otherwise); else the bot keeps the one it runs on here.
-  if (planned.provider) {
-    patch.provider = planned.provider;
-    patch.model = planned.model;
-  }
+  // Its style (effort) when the new version has one (DASH-348); the model
+  // it runs on here stays.
+  if (planned.style) patch.style = planned.style;
   for (const key of Object.keys(patch)) {
     if (patch[key] === undefined) delete patch[key];
   }

@@ -401,7 +401,9 @@ describe("botUpdatePatch", () => {
     );
     assert.deepEqual(missingProviders, ["slack"]);
     assert.equal("mcpServers" in patch, false);
-    // This computer has the package's AI: its model comes along.
-    assert.equal(patch.model, "m-new");
+    // A package's model never comes along (DASH-348): the bot keeps the
+    // one it runs on here.
+    assert.equal("provider" in patch, false);
+    assert.equal("model" in patch, false);
   });
 });
