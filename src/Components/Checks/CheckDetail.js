@@ -17,6 +17,7 @@ import {
   cameText,
   kickerOf,
   lockedWhy,
+  remixLine,
   usedText,
   whatOf,
 } from "./checkLibraryView";
@@ -81,6 +82,7 @@ export const CheckDetail = ({
   status = null,
   onChangeWithAi,
   onEditYourself,
+  onDuplicate = null,
   onDraft,
   onDelete,
   onOpenUse,
@@ -116,11 +118,23 @@ export const CheckDetail = ({
           {mine ? null : (
             <span className={`text-xs ${muted}`} data-testid="check-readonly">
               {check.source === "package"
-                ? "From a package: read only. Use it on any step and fill in its inputs there."
-                : "Built in: read only. Use it on any step and fill in its inputs there."}
+                ? "From a package: read only. Use it on any step and fill in its inputs there, or Duplicate it to change it."
+                : "Built in: read only. Use it on any step and fill in its inputs there, or Duplicate it to change it."}
             </span>
           )}
         </div>
+        {onDuplicate && !draft ? (
+          // Any check, a package's or a built-in too: a copy of yours
+          // (John, 2026-12-20).
+          // The same quick icon as the bot window's Duplicate.
+          <ButtonIcon3
+            icon="clone"
+            variant="outline"
+            ariaLabel={`Duplicate ${check.name}`}
+            tooltip="Duplicate"
+            onClick={() => onDuplicate(check)}
+          />
+        ) : null}
         {mine ? (
           <EditMenu
             items={[
@@ -146,6 +160,11 @@ export const CheckDetail = ({
           onClick={() => (mine ? onDelete(check) : null)}
         />
       </div>
+      {remixLine(check) ? (
+        <div className="pb-3" data-testid="check-remix">
+          <span className={`text-xs ${muted}`}>{remixLine(check)}</span>
+        </div>
+      ) : null}
       {came ? (
         <div className="pb-3" data-testid="check-came">
           <AlertBanner variant="info" quiet animate={false} message={came} />

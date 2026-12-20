@@ -5,7 +5,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useSpending } from "../Bots/useSpending";
 import { money } from "../Bots/spendingText";
 import { useAllBots } from "./useAllBots";
-import { BoardPage } from "./ManageLayout";
+import { BoardPage, DETAIL_IN_VIEW } from "./ManageLayout";
 import { TeamOverview } from "./TeamOverview";
 import { DashTeamTeamPage } from "./DashTeamTeamPage";
 import { DASH_KEY, botsTree, emptyTeamFor, teamKeyOf } from "./botsTree";
@@ -333,18 +333,22 @@ export const BotsPage = ({
           teamOptions={teamFilterOptions(workspaces)}
         />
         {pickedBot ? (
-          <BotDirectorySummary
-            bot={pickedBot}
-            bots={all.bots}
-            workspaces={workspaces}
-            spending={summary}
-            needsOf={needsOf}
-            setupOf={setupOf}
-            onEdit={(id) => pickBot(id, "settings")}
-            onOpenTeam={onOpenBotInBotsView}
-            // C5 (John, 2026-12-19): the Dash team's Team page, in place.
-            onOpenDashTeam={() => pickTeam(DASH_KEY)}
-          />
+          // Stays in view while a long list scrolls (John, 2026-12-20):
+          // see DETAIL_IN_VIEW.
+          <div style={DETAIL_IN_VIEW} data-testid="bots-detail-in-view">
+            <BotDirectorySummary
+              bot={pickedBot}
+              bots={all.bots}
+              workspaces={workspaces}
+              spending={summary}
+              needsOf={needsOf}
+              setupOf={setupOf}
+              onEdit={(id) => pickBot(id, "settings")}
+              onOpenTeam={onOpenBotInBotsView}
+              // C5 (John, 2026-12-19): the Dash team's Team page, in place.
+              onOpenDashTeam={() => pickTeam(DASH_KEY)}
+            />
+          </div>
         ) : null}
       </div>
       {/* Kept: the views the board has no spot for. */}

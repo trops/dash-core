@@ -51,7 +51,7 @@ function CommandList({ label, hint, text, setText, empty, common = [], name }) {
           <div key={c} className={i ? `border-t ${t.hairline}` : ""}>
             <ListRow
               size="lg"
-              className="rounded-none"
+              className="rounded-none pr-4"
               chosen
               mono
               title={c}

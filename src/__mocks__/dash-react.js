@@ -1545,10 +1545,29 @@ function PageHead({ title, what = null, when = null, testId }) {
       : null,
   );
 }
+// HelpTip (dash-react ≥1.0.143): the ⓘ; clicking shows its note.
+function HelpTip({ title = "", children }) {
+  const [open, setOpen] = React.useState(false);
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement(
+      "button",
+      {
+        type: "button",
+        "aria-label": title ? `About ${title}` : "About this setting",
+        onClick: () => setOpen((o) => !o),
+      },
+      "i",
+    ),
+    open ? React.createElement("div", { role: "note" }, children) : null,
+  );
+}
 function Field({
   label = null,
   hint = null,
   hintBelow = false,
+  help = null,
   testId,
   children,
 }) {
@@ -1557,6 +1576,13 @@ function Field({
     "div",
     { "data-testid": testId },
     label ? React.createElement("span", null, label) : null,
+    help
+      ? React.createElement(
+          HelpTip,
+          { title: typeof label === "string" ? label : "" },
+          help,
+        )
+      : null,
     hintBelow ? null : hintEl,
     children,
     hintBelow ? hintEl : null,
@@ -1699,6 +1725,7 @@ function NumberStepper({
 module.exports = {
   PageHead,
   Field,
+  HelpTip,
   OneList,
   NumberStepper,
   DiffView,

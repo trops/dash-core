@@ -13,7 +13,7 @@ export const APP_PAGES = [
   {
     key: "dashboards",
     label: "Dashboards",
-    icon: "clone",
+    icon: "table-cells-large",
     description: "All your dashboards and folders.",
     settingsSections: ["dashboards", "folders"],
   },

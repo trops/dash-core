@@ -29,10 +29,11 @@ import {
   stepText,
   taskLine,
 } from "./briefModel";
+import { XL_HEIGHT, XL_WIDTH } from "../../../utils/windowSize";
 
 // The board's window: 1280 × 844 at most.
-const WINDOW_WIDTH = "w-[min(1280px,calc(100vw-32px))]";
-const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+const WINDOW_WIDTH = XL_WIDTH;
+const WINDOW_HEIGHT = XL_HEIGHT;
 const VIEWS = [
   { value: "form", label: "Sections" },
   { value: "md", label: "As a file" },

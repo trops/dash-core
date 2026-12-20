@@ -5,6 +5,7 @@ import {
   ButtonIcon3,
   Card,
   Field,
+  HelpTip,
   InputText,
   ListRow,
   SegmentedControl,
@@ -179,7 +180,7 @@ export const RunsPage = ({ form }) => {
             return (
               <ListRow
                 size="lg"
-                className="rounded-none"
+                className="rounded-none pr-4"
                 chosen
                 title={
                   <>
@@ -298,7 +299,7 @@ function SendsField({ form }) {
         render={(x) => (
           <ListRow
             size="lg"
-            className="rounded-none"
+            className="rounded-none pr-4"
             chosen
             title={bold(x.name)}
             control={
@@ -340,6 +341,10 @@ function SendsField({ form }) {
   );
 }
 
+// The ⓘ beside "Wait for approvals up to" (John, 2026-12-20).
+export const WAIT_HELP =
+  "For tasks given over MCP: when a bot asks you to approve something, it waits this long for an answer. Then its run stops and the task ends as failed.";
+
 const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
   value: String(h),
   label: `${h} h`,
@@ -355,7 +360,7 @@ export function TeamTasksField({ tasks }) {
   const row = (key, label, hint) => (
     <ListRow
       size="lg"
-      className="rounded-none"
+      className="rounded-none pr-4"
       title={
         <span className="flex flex-col">
           {bold(label)}
@@ -400,8 +405,15 @@ export function TeamTasksField({ tasks }) {
             node: (
               <ListRow
                 size="lg"
-                className="rounded-none"
-                title={bold("Wait for approvals up to")}
+                className="rounded-none pr-4"
+                title={
+                  <span className="flex flex-row items-center gap-1.5">
+                    {bold("Wait for approvals up to")}
+                    <HelpTip title="Wait for approvals up to">
+                      {WAIT_HELP}
+                    </HelpTip>
+                  </span>
+                }
                 control={
                   <SegmentedControl
                     size="compact"

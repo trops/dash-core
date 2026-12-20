@@ -20,6 +20,7 @@ import {
 } from "../Checks/CheckParts";
 import {
   deleteMessage,
+  duplicateOf,
   filterChecks,
   groupChecks,
   rowMeta,
@@ -43,6 +44,7 @@ const editable = (x) => ({
   inputs: x.inputs || [],
   ...(x.made ? { made: x.made } : {}),
   ...(x.came ? { came: x.came } : {}),
+  ...(x.remixedFrom ? { remixedFrom: x.remixedFrom } : {}),
 });
 
 /** "+ New check": Create at Making a check, on its ways (mark 92). */
@@ -146,6 +148,28 @@ export const ChecksPage = ({ workspaces = [], onOpenBotsView = null }) => {
       setSaving(false);
     }
   };
+
+  // Duplicate (John, 2026-12-20): the copy is a new check of yours, picked
+  // and opened in Edit it yourself.
+  const duplicate = (x) =>
+    guard(async () => {
+      const api = checkLibraryApi();
+      if (!api) return;
+      setSaving(true);
+      try {
+        const r = await api.save(duplicateOf(x));
+        if (!r || r.error || !r.check) {
+          setStatus((r && r.error) || "It couldn't be duplicated.");
+          return;
+        }
+        await reload();
+        setSelected(r.check.id);
+        setDraft(editable(r.check));
+        setStatus(`Duplicated ${x.name}.`);
+      } finally {
+        setSaving(false);
+      }
+    });
 
   const askDelete = (x) => {
     const rows = rowsOf(x);
@@ -268,6 +292,7 @@ export const ChecksPage = ({ workspaces = [], onOpenBotsView = null }) => {
           )
         }
         onEditYourself={() => setDraft(editable(current))}
+        onDuplicate={duplicate}
         onDraft={setDraft}
         onDelete={askDelete}
         onOpenUse={(r) =>
@@ -331,6 +356,9 @@ export const ChecksPage = ({ workspaces = [], onOpenBotsView = null }) => {
             saving={saving}
             onSave={save}
             onDiscard={() => setDraft(null)}
+            // Edit opened, nothing changed: Discard still leaves the edit
+            // (John, 2026-12-20).
+            canDiscard={!!draft}
             testId="check-save-bar"
             statusTestId="check-changes"
           />

@@ -294,7 +294,12 @@ describe("ThemesPage detail (DASH-304)", () => {
     setup();
     const titles = within(detail())
       .getAllByRole("heading", { level: 3 })
-      .map((h) => h.textContent);
+      .map((h) => {
+        // A title's words, without its ⓘ button.
+        const c = h.cloneNode(true);
+        c.querySelectorAll("button").forEach((b) => b.remove());
+        return c.textContent;
+      });
     expect(titles).toEqual(["Preview", "Palette", "Strength", "Used by"]);
   });
 
@@ -378,6 +383,17 @@ describe("ThemesPage editing and Save (DASH-304)", () => {
     expect(dashApi.saveTheme.mock.calls[0][2]).toMatchObject({
       primary: "#123456",
     });
+  });
+
+  it("Strength has an ⓘ that says what it changes", () => {
+    setup();
+    const box = within(detail()).getByTestId("theme-strength");
+    fireEvent.click(
+      within(box).getByRole("button", { name: "About Strength" }),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "tints backgrounds, cards, panels and lines",
+    );
   });
 
   it("Strength is Subtle / Balanced / Bold, saved with Save", async () => {

@@ -8,6 +8,7 @@ import {
 } from "@trops/dash-react";
 import { BotPage } from "./BotPage";
 import { DashTeamPage } from "./DashTeamPage";
+import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 const EMPTY = [];
 
@@ -20,8 +21,8 @@ export function openTeamOf(ws) {
     }),
   );
 }
-const BOT_WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))]";
-const BOT_WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+const BOT_WINDOW_WIDTH = XL_WIDTH;
+const BOT_WINDOW_HEIGHT = XL_HEIGHT;
 
 /**
  * BotPageModal — the bot page (BotPage) in a large modal, opened from the
@@ -105,8 +106,8 @@ export const BotPageModal = ({
       }}
       // The Bot settings window (DASH-287): 1160 × 844 at most, as the
       // mockup draws it; a Dash team page keeps the old size.
-      width={shown.dashTeam ? "w-11/12 max-w-5xl" : BOT_WINDOW_WIDTH}
-      height={shown.dashTeam ? "h-5/6" : BOT_WINDOW_HEIGHT}
+      width={BOT_WINDOW_WIDTH}
+      height={BOT_WINDOW_HEIGHT}
     >
       <div
         className={

@@ -88,9 +88,9 @@ export const ManageLayout = ({
               <section
                 aria-label={typeof heading === "string" ? heading : listLabel}
                 data-testid={testId ? `${testId}-list-pane` : undefined}
-                // The mockups' 272px list column (DASH-298): no Tailwind
-                // width step is that size.
-                style={{ width: 272 }}
+                // The list column: 272px in the mockups (DASH-298), wider so
+                // names read whole (John, 2026-12-20).
+                style={{ width: 340 }}
                 className={`flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
               >
                 {toolbar ? (
@@ -241,6 +241,20 @@ export const PageHeading = ({ heading, action = null, subHeading = false }) => {
  *                                  their own footers)
  * @param {string}   detailLabel    the open detail's accessible name
  */
+/**
+ * The open item beside a list that scrolls with its page (Bots & teams,
+ * Skills): it sticks to the top of the page's scroll, so scrolling a long
+ * list never leaves the detail behind; a detail taller than the window
+ * scrolls on its own (John, 2026-12-20).
+ */
+export const DETAIL_IN_VIEW = {
+  position: "sticky",
+  top: 0,
+  alignSelf: "start",
+  maxHeight: "calc(100vh - 160px)",
+  overflowY: "auto",
+};
+
 export const BoardPage = ({
   testId,
   heading,

@@ -7,6 +7,7 @@ import {
   ConfirmationModal,
   Caption,
   Card,
+  HelpTip,
   InputText,
   ListRow,
   SegmentedControl,
@@ -160,6 +161,10 @@ function usePeriodSpend(workspaceId, period, summary) {
   return { data, failed };
 }
 
+// The ⓘ beside Budget (John, 2026-12-20).
+export const BUDGET_HELP =
+  "The most this team's bots may spend together each day, week or month on an API key. When they reach it, they don't start new runs until the next period or until you raise it. Leave it empty for no limit.";
+
 /** Budget (54): the limit, its period, and each bot this period. */
 const BudgetCard = ({ workspaceId, bots, saveRef, onChange }) => {
   const { muted } = useConfigTokens();
@@ -245,7 +250,12 @@ const BudgetCard = ({ workspaceId, bots, saveRef, onChange }) => {
   return (
     <Card
       variant="outline"
-      title="Budget"
+      title={
+        <span className="flex flex-row items-center gap-1.5">
+          Budget
+          <HelpTip title="Budget">{BUDGET_HELP}</HelpTip>
+        </span>
+      }
       padding="px-4 py-3"
       testId="team-budget"
     >

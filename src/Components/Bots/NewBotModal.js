@@ -19,11 +19,12 @@ import { copyExtras } from "./botCopy";
 import { dropBotForm, keepBotForm } from "./botFormDrafts";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
+import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 const EMPTY = [];
 // The same window as Bot settings (BotPageModal, DASH-287).
-const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))]";
-const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+const WINDOW_WIDTH = XL_WIDTH;
+const WINDOW_HEIGHT = XL_HEIGHT;
 const NO_STATUS = {
   changes: 0,
   canSave: false,

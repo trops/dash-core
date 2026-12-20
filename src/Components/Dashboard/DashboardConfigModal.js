@@ -59,11 +59,12 @@ import {
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
 import { configLink } from "./configLink";
+import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 // The screen map's Dashboard settings window (DASH-333): 1160 × 844 at
 // most, 20px from the top (the stories' overlay), not centred.
-const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))] self-start mt-5";
-const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+const WINDOW_WIDTH = XL_WIDTH;
+const WINDOW_HEIGHT = XL_HEIGHT;
 const NO_LISTENERS = { adds: [], removes: [] };
 const LISTENERS_VIEW = {
   picked: null,

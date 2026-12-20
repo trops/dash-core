@@ -20,7 +20,7 @@ import {
   SubHeading,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { BoardPage } from "./ManageLayout";
+import { BoardPage, DETAIL_IN_VIEW } from "./ManageLayout";
 import {
   FromBotPicker,
   SharedTextList,
@@ -552,6 +552,8 @@ export const SkillsPage = ({
           aria-label="Skill"
           data-testid="skill-detail-pane"
           className={`min-w-0 border-l pl-6 ${hairline}`}
+          // Stays in view while a long list scrolls (John, 2026-12-20).
+          style={DETAIL_IN_VIEW}
         >
           {detail}
         </section>
