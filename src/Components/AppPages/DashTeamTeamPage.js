@@ -93,9 +93,9 @@ export const DashTeamTeamPage = ({
   return (
     <div
       className="flex flex-col gap-4 min-w-0 pt-2"
-      // The board's page runs 38px further right than the detail pane's
+      // The board's page runs 8px further right than the detail pane's
       // padding leaves (its cards' right edge).
-      style={{ marginRight: -38 }}
+      style={{ marginRight: -8 }}
       data-testid="dash-team-team-page"
     >
       {/* The page's heading row, as the board: ← Bots & teams and the
