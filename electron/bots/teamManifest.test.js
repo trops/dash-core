@@ -137,7 +137,9 @@ describe("buildTeamManifest", () => {
     const a = manifest.members[0].embedded;
     assert.equal(a.name, "Agenda");
     assert.equal(a.instructions, "Read today's calendar.");
-    assert.equal(a.modelSource, "claude-code");
+    // No model or where it runs (DASH-348).
+    assert.equal("modelSource" in a, false);
+    assert.equal("model" in a, false);
     assert.deepEqual(a.providers, [
       { type: "google-calendar", tools: ["list-events", "get-current-time"] },
     ]);
@@ -415,15 +417,17 @@ describe("planTeamInstall", () => {
     ]);
   });
 
-  it("keeps Claude Code or an AI provider the user has; otherwise the default", () => {
+  it("ignores an older package's model: every bot follows the user's default (DASH-348)", () => {
     const m = JSON.parse(JSON.stringify(manifest));
     m.members[0].embedded.modelSource = "claude-code";
     m.members[1].embedded.modelSource = "openai";
     m.members[2].embedded.modelSource = "anthropic";
+    m.members[2].embedded.model = "claude-opus-4-1";
     const plan = planTeamInstall(m, { workspaceId: "ws2", providers });
-    assert.equal(plan.members[0].definition.provider, "claude-code");
-    assert.equal(plan.members[1].definition.provider, null);
-    assert.equal(plan.members[2].definition.provider, "anthropic");
+    for (const member of plan.members) {
+      assert.equal(member.definition.provider, null);
+      assert.equal(member.definition.model, null);
+    }
   });
 
   it("describes the wiring between roles", () => {
@@ -677,5 +681,140 @@ describe("the standard handoff travels with the team (DASH-129)", () => {
         .usesHandoffs,
       false,
     );
+  });
+});
+
+describe("bot packages carry the bot's effort, never its model (DASH-348)", () => {
+  const thorough = {
+    ...agenda,
+    provider: "anthropic",
+    model: "claude-opus-4-1",
+    style: "thorough",
+  };
+  const brief = {
+    ...inbox,
+    provider: "openai",
+    model: "gpt-5",
+    style: "brief",
+  };
+
+  it("export leaves out the model and where it runs, and keeps the style", () => {
+    const { manifest } = buildTeamManifest({
+      name: "Daily Brief",
+      bots: [thorough, brief],
+      providers,
+    });
+    const [a, i] = manifest.members.map((m) => m.embedded);
+    for (const e of [a, i]) {
+      assert.equal("modelSource" in e, false);
+      assert.equal("model" in e, false);
+    }
+    assert.equal(a.style, "thorough");
+    assert.equal(i.style, "brief");
+    assert.equal(JSON.stringify(manifest).includes("claude-opus-4-1"), false);
+    assert.equal(JSON.stringify(manifest).includes("gpt-5"), false);
+  });
+
+  it("export leaves out a style the bot doesn't have, or one Dash doesn't know", () => {
+    const { manifest } = buildTeamManifest({
+      name: "T",
+      bots: [
+        { ...agenda, style: null },
+        { ...inbox, style: "verbose" },
+      ],
+      providers,
+    });
+    for (const m of manifest.members) {
+      assert.equal("style" in m.embedded, false);
+    }
+  });
+
+  it("round-trips: export → validate → install gives the default model and the package's style", () => {
+    const { manifest } = buildTeamManifest({
+      name: "Daily Brief",
+      bots: [thorough, brief],
+      providers,
+    });
+    const read = validateTeamManifest(JSON.parse(JSON.stringify(manifest)));
+    assert.equal(read.valid, true, read.errors.join("; "));
+    assert.equal(read.manifest.members[0].embedded.style, "thorough");
+    const plan = planTeamInstall(read.manifest, {
+      workspaceId: "ws2",
+      providers,
+    });
+    const [a, i] = plan.members.map((m) => m.definition);
+    assert.equal(a.provider, null);
+    assert.equal(a.model, null);
+    assert.equal(a.style, "thorough");
+    assert.equal(i.provider, null);
+    assert.equal(i.model, null);
+    assert.equal(i.style, "brief");
+  });
+
+  it("an older package with a model installs on the default, keeping its style", () => {
+    const old = {
+      schemaVersion: 1,
+      type: "bot-team",
+      name: "Old",
+      members: [
+        {
+          role: "writer",
+          embedded: {
+            type: "bot",
+            name: "Writer",
+            instructions: "Write it.",
+            modelSource: "anthropic",
+            model: "claude-opus-4-1",
+            style: "brief",
+            providers: [],
+            schedules: [],
+          },
+        },
+      ],
+    };
+    const read = validateTeamManifest(old);
+    assert.equal(read.valid, true, read.errors.join("; "));
+    const e = read.manifest.members[0].embedded;
+    assert.equal("modelSource" in e, false);
+    assert.equal("model" in e, false);
+    assert.equal(e.style, "brief");
+    const plan = planTeamInstall(read.manifest, {
+      workspaceId: "ws2",
+      providers,
+    });
+    const d = plan.members[0].definition;
+    assert.equal(d.provider, null);
+    assert.equal(d.model, null);
+    assert.equal(d.style, "brief");
+  });
+
+  it("an older package's malformed model doesn't stop the install; an unknown style is dropped", () => {
+    const read = validateTeamManifest({
+      schemaVersion: 1,
+      type: "bot-team",
+      name: "Old",
+      members: [
+        {
+          role: "writer",
+          embedded: {
+            type: "bot",
+            name: "Writer",
+            instructions: "Write it.",
+            modelSource: 42,
+            model: { id: "x" },
+            style: "verbose",
+          },
+        },
+      ],
+    });
+    assert.equal(read.valid, true, read.errors.join("; "));
+    const e = read.manifest.members[0].embedded;
+    assert.equal("style" in e, false);
+    const plan = planTeamInstall(read.manifest, {
+      workspaceId: "ws2",
+      providers,
+    });
+    assert.equal("style" in plan.members[0].definition, false);
+    assert.equal(plan.members[0].definition.model, null);
   });
 });

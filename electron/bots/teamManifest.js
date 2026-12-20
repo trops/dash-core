@@ -29,11 +29,18 @@
  *
  * Pure (NFR-006): decisions only; botController reads/writes files and saves
  * the bots.
+ *
+ * A member never carries a model or where it runs (DASH-348): which models
+ * a user has depends on their own AI. It carries the bot's answer style
+ * (brief / normal / thorough — the effort it puts in, aiDefaults STYLES);
+ * an installed bot runs on the user's Settings › AI default with that
+ * style. An older package's `modelSource` / `model` are ignored.
  */
 "use strict";
 
 const { RESULT_NAME_RE } = require("./botSchema");
 const accounts = require("../../src/utils/serviceAccounts"); // DASH-335
+const { STYLES } = require("./aiDefaults");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
 // A workflow's library checks travel with it (DASH-350).
@@ -52,7 +59,6 @@ const {
 
 const SCHEMA_VERSION = 1;
 const TEAM_TYPE = "bot-team";
-const AI_TYPES = ["anthropic", "openai", "xai"];
 const APPROVAL_POLICIES = ["ask", "ask-every", "allow", "unattended"];
 // What imported bots ask before (decided 2026-10-05): a shared file can't
 // switch prompts off.
@@ -231,8 +237,8 @@ function buildTeamManifest({
         type: "bot",
         name: bot.name || "",
         instructions: bot.instructions || "",
-        modelSource: bot.provider || null,
-        model: bot.model || null,
+        // No model (DASH-348): its style travels, so its effort does.
+        ...(STYLES[bot.style] ? { style: bot.style } : {}),
         engine: bot.engine || null,
         approvalPolicy: bot.approvalPolicy || "ask",
         // Only when it has fewer than all of them (DASH-27).
@@ -592,10 +598,9 @@ function validateTeamManifest(input) {
           `${where}: instructions are required (and under 50,000 characters)`,
         );
       }
-      for (const k of ["modelSource", "model", "engine"]) {
-        if (e[k] != null && !str(e[k], LIMITS.short)) {
-          errors.push(`${where}: ${k} must be text`);
-        }
+      // An older package's modelSource / model are ignored (DASH-348).
+      if (e.engine != null && !str(e.engine, LIMITS.short)) {
+        errors.push(`${where}: engine must be text`);
       }
       if (
         e.approvalPolicy != null &&
@@ -682,8 +687,8 @@ function validateTeamManifest(input) {
           name: typeof e.name === "string" ? e.name : "",
           instructions:
             typeof e.instructions === "string" ? e.instructions : "",
-          modelSource: e.modelSource || null,
-          model: e.model || null,
+          // A style this version doesn't know is dropped, not an error.
+          ...(STYLES[e.style] ? { style: e.style } : {}),
           engine: e.engine || null,
           approvalPolicy: e.approvalPolicy || "ask",
           ...(["none", "read-only"].includes(e.builtinTools)
@@ -888,8 +893,6 @@ function planTeamInstall(
   const list = Array.isArray(providers) ? providers : [];
   const namesOfType = (type) =>
     list.filter((p) => p && p.name && p.type === type).map((p) => p.name);
-  const haveAiType = (type) =>
-    list.some((p) => p && p.type === type && AI_TYPES.includes(type));
 
   const members = manifest.members
     .filter((m) => picked.has(m.role))
@@ -912,11 +915,6 @@ function planTeamInstall(
           if (Array.isArray(p.tools)) toolSelections[chosen] = [...p.tools];
         }
       }
-      const source = e.modelSource;
-      const provider =
-        source === "claude-code" || (source && haveAiType(source))
-          ? source
-          : null;
       return {
         role,
         fileApprovalPolicy: e.approvalPolicy,
@@ -924,8 +922,11 @@ function planTeamInstall(
         definition: {
           name: e.name,
           instructions: e.instructions,
-          provider,
-          model: provider ? e.model : null,
+          // The user's Settings › AI default, whatever the package says
+          // (DASH-348); its style, when it has one.
+          provider: null,
+          model: null,
+          ...(STYLES[e.style] ? { style: e.style } : {}),
           engine: e.engine,
           approvalPolicy: IMPORT_APPROVAL_POLICY,
           // Fewer built-ins as the file says; never more (DASH-27).

@@ -213,8 +213,8 @@ keepId})`), never the active one's.
      - Themes: an update goes over the theme installed from that package; a new one never over a different
        theme with the same name ("Ocean (2)") — `themeKeyFor`.
      - Bots: `updateFromRegistry(previewId, botIdsByRole)` updates existing bots: what a bot does comes from
-       the package, how it runs here (providers, approvals, wiring, run state) stays; a provider the new
-       version needs is reported, never added.
+       the package, how it runs here (its model, providers, approvals, wiring, run state) stays; a provider the new
+       version needs is reported, never added. A package carries no model, only the bot's style (DASH-348).
      - A dashboard installed from your own account can be published again (others' still can't).
      - The editor's save no longer drops where a dashboard came from (`registryRef`, `_dashboardConfig`) —
        before, one edit lost it, and with it the "can't publish someone else's dashboard" rule. So an edited
