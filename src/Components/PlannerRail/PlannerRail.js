@@ -368,15 +368,6 @@ export const PlannerRail = ({
                       tooltip="Back to the rail"
                       onClick={back}
                     />
-                  ) : tab === "lead" ? (
-                    // Pop the conversation out into the full view, to read
-                    // it bigger (John, 2026-12-20); its ⤡ comes back.
-                    <ButtonIcon3
-                      icon="expand"
-                      ariaLabel="Open in a window"
-                      tooltip="Open in a window"
-                      onClick={openFull}
-                    />
                   ) : null}
                   <ButtonIcon3
                     icon="xmark"

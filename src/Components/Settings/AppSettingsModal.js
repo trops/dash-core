@@ -153,11 +153,10 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
-      // Centered and large (John, 2026-12-20, testing in Dash Test: the
-      // 1240 × 844 window sat at the top and cut off the lists): 32px from
-      // each edge, 1600 × 1100 at most.
-      width="w-[min(1600px,calc(100vw-64px))]"
-      height="h-[min(1100px,calc(100vh-64px))]"
+      // The screen map's Settings window (DASH-343): 1240 × 844 at most,
+      // 20px from the top (the stories' overlay), as Dashboard settings.
+      width="w-[min(1240px,calc(100vw-32px))] self-start mt-5"
+      height="h-[min(844px,calc(100vh-56px))]"
       // Escape or a click outside closes Settings through the unsaved
       // guard — unless a page's own dialog (Grant manually, a confirm) is
       // open over it: that click or Escape is the dialog's (DASH-295).
