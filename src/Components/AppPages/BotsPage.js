@@ -282,7 +282,6 @@ export const BotsPage = ({
             setPickedId(id);
           })
         }
-        onOpenConversation={() => openWorkspace("role:dashlead")}
         // The board's heading row has ← Bots & teams (the page's own back
         // is hidden for it).
         onBack={backToPage}
@@ -343,7 +342,6 @@ export const BotsPage = ({
             setupOf={setupOf}
             onEdit={(id) => pickBot(id, "settings")}
             onOpenTeam={onOpenBotInBotsView}
-            onSetupTeam={(wsId) => pickTeam(teamKeyOf(wsId), { setup: true })}
             // C5 (John, 2026-12-19): the Dash team's Team page, in place.
             onOpenDashTeam={() => pickTeam(DASH_KEY)}
           />
@@ -390,7 +388,7 @@ export const BotsPage = ({
           </Button2>
           {/* 67: the Create window on Making a bot. */}
           {onNewBot ? (
-            <Button2 ariaLabel="New bot" onClick={onNewBot}>
+            <Button2 ariaLabel="+ New bot" onClick={onNewBot}>
               <span className="inline-flex items-center gap-1.5">
                 <FontAwesomeIcon icon="plus" className="h-3 w-3" />
                 New bot

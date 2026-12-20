@@ -18,8 +18,9 @@ import { McpRoutingLog } from "../Bots/McpTasksPanel";
  * should the Dash team be any different from teams users make?" So it's
  * laid out like a dashboard's Dashboard settings › Team:
  *
- *   Header          Dash team, Built into Dash · view only, Open
- *                   conversation (the Dash Lead's; kept)
+ *   Header          ← Bots & teams, Dash team, Built into Dash · view only
+ *                   (no Open conversation: the lead's icon in the right
+ *                   sidebar opens it; John, 2026-12-19)
  *   Bots            the Dash Lead, then Planner, Scout, Builder, Checker as
  *                   profile tiles (a tile shows its view-only summary), each
  *                   with Pause / Resume under it; Pause team / Resume team
@@ -32,7 +33,6 @@ import { McpRoutingLog } from "../Bots/McpTasksPanel";
  * @param {object} team  the botsTree() Dash team (unfiltered)
  * @param {object} all   useAllBots()
  * @param {(botId) => void} onPickBot  show that role's summary
- * @param {() => void} onOpenConversation  the Dash Lead's conversation
  */
 
 // What each role does, under its name (the board's words).
@@ -64,7 +64,6 @@ export const DashTeamTeamPage = ({
   team,
   all,
   onPickBot = () => {},
-  onOpenConversation = null,
   onBack = null,
 }) => {
   const [error, setError] = useState(null);
@@ -104,58 +103,53 @@ export const DashTeamTeamPage = ({
         ) : null}
         <SubHeading as="h1" title="Dash team" padding={false} />
         <span className="flex-1" />
-        {/* Kept from today's page (no spot on the board): the Dash Lead's
-            conversation. */}
-        {onOpenConversation && team && team.lead ? (
-          <Button2
-            size="sm"
-            title="Open conversation"
-            onClick={onOpenConversation}
-          />
-        ) : null}
         <StatusBadge dot={false} state="neutral" size="xs">
           Built into Dash · view only
         </StatusBadge>
       </div>
-      <BotsCard
-        bots={roles}
-        loading={!!(all && all.loading)}
-        roles={Object.fromEntries(
-          roles.map((b) => [b.id, ROLE_WORDS[b.role] || null]),
-        )}
-        needsOf={() => null}
-        statusOf={statusOf}
-        onOpen={(id) => onPickBot(id)}
-        headerActions={
-          <Button2
-            size="sm"
-            ariaLabel={allPaused ? "Resume team" : "Pause team"}
-            disabled={!roles.length}
-            onClick={() =>
-              setPaused(
-                allPaused ? roles : roles.filter((b) => !b.paused),
-                !allPaused,
-              )
-            }
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <FontAwesomeIcon
-                icon={allPaused ? "play" : "pause"}
-                className="h-3 w-3"
-              />
-              {allPaused ? "Resume team" : "Pause team"}
-            </span>
-          </Button2>
-        }
-        under={(b) => (
-          <Button3
-            size="sm"
-            title={b.paused ? "Resume" : "Pause"}
-            ariaLabel={`${b.paused ? "Resume" : "Pause"} ${b.name}`}
-            onClick={() => setPaused([b], !b.paused)}
-          />
-        )}
-      />
+      {/* The board's Bots card is 10px narrower at its right than the
+          page's other cards' column. */}
+      <div style={{ marginRight: 10 }}>
+        <BotsCard
+          bots={roles}
+          loading={!!(all && all.loading)}
+          roles={Object.fromEntries(
+            roles.map((b) => [b.id, ROLE_WORDS[b.role] || null]),
+          )}
+          needsOf={() => null}
+          statusOf={statusOf}
+          onOpen={(id) => onPickBot(id)}
+          headerActions={
+            <Button2
+              size="sm"
+              ariaLabel={allPaused ? "Resume team" : "Pause team"}
+              disabled={!roles.length}
+              onClick={() =>
+                setPaused(
+                  allPaused ? roles : roles.filter((b) => !b.paused),
+                  !allPaused,
+                )
+              }
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FontAwesomeIcon
+                  icon={allPaused ? "play" : "pause"}
+                  className="h-3 w-3"
+                />
+                {allPaused ? "Resume team" : "Pause team"}
+              </span>
+            </Button2>
+          }
+          under={(b) => (
+            <Button3
+              size="sm"
+              title={b.paused ? "Resume" : "Pause"}
+              ariaLabel={`${b.paused ? "Resume" : "Pause"} ${b.name}`}
+              onClick={() => setPaused([b], !b.paused)}
+            />
+          )}
+        />
+      </div>
       {error ? (
         <AlertBanner variant="error" size="compact" message={error} />
       ) : null}

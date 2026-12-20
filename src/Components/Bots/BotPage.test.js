@@ -413,7 +413,7 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["Commands"]);
   });
 
-  it("a lead's menu: Results it reports, no When it runs, setup steps or own settings (DASH-338)", () => {
+  it("a lead's menu: Results it reports, Setup and teardown and Its own settings (the Lead Window board, DASH-340); no When it runs", () => {
     setup({ botId: "lead7" });
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
@@ -426,8 +426,9 @@ describe("BotPage pages (DASH-287)", () => {
       "Commands",
       "Model",
       "Results it reports",
+      "Setup and teardown",
+      "Its own settings",
     ]);
-    expect(screen.queryByRole("group", { name: "More" })).toBeNull();
     expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
   });
 
@@ -621,11 +622,13 @@ describe("BotPage — manage only (the Bots page)", () => {
     ).toBeNull();
   });
 
-  it("a lead keeps Open conversation and has no note", () => {
+  // John, 2026-12-19 (DASH-340): no Open conversation in any bot window;
+  // the lead's icon in the right sidebar opens its conversation.
+  it("a lead has no Open conversation and no note", () => {
     setup({ botId: "lead7" });
     expect(
-      screen.getByRole("button", { name: "Open conversation" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Open conversation" }),
+    ).toBeNull();
     expect(screen.getByTestId("bot-page-status")).toHaveTextContent(
       "Lead of Kitchen Sink",
     );
@@ -760,13 +763,11 @@ describe("BotPage — a Dash team role (DASH-297: every bot opens this window)",
     });
   });
 
-  it("the Dash Lead's Open conversation opens its conversations", async () => {
-    const opened = jest.fn();
-    window.addEventListener("dash:open-workspace", opened);
+  it("the Dash Lead's window has no Open conversation (DASH-340)", async () => {
     await renderRole("dt_l");
-    fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
-    window.removeEventListener("dash:open-workspace", opened);
-    expect(opened.mock.calls[0][0].detail).toEqual({ key: "role:dashlead" });
+    expect(
+      screen.queryByRole("button", { name: "Open conversation" }),
+    ).toBeNull();
   });
 
   it("a bot in neither list no longer exists", async () => {

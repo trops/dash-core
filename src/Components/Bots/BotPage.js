@@ -192,7 +192,7 @@ export const BotPage = ({
   // The form's unsaved changes and save state (BotDetail's onStatus).
   const [form, setForm] = useState(NO_STATUS);
   const formRef = useRef(null);
-  // "close" | "workspace" waiting on "Discard unsaved changes?".
+  // "close" waiting on "Discard unsaved changes?".
   const [leaveTo, setLeaveTo] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Remounts the form to drop unsaved edits.
@@ -310,26 +310,6 @@ export const BotPage = ({
     }
     if (onClose) onClose();
   }
-  // The lead workspace (release 2), after "Discard unsaved changes?".
-  function openWorkspace() {
-    window.dispatchEvent(
-      new CustomEvent("dash:open-workspace", {
-        // The Dash Lead's conversations (lead-workspace release 6b).
-        detail: {
-          key: isDashLead
-            ? "role:dashlead"
-            : `${isLead ? "lead" : "bot"}:${bot.id}`,
-        },
-      }),
-    );
-  }
-  function talk() {
-    if (dirty) {
-      setLeaveTo("workspace");
-      return;
-    }
-    openWorkspace();
-  }
   function discard() {
     setForm(NO_STATUS);
     setFormKey((k) => k + 1);
@@ -338,11 +318,7 @@ export const BotPage = ({
     const next = leaveTo;
     setLeaveTo(null);
     discard();
-    if (next === "close") {
-      if (onClose) onClose();
-    } else if (next === "workspace") {
-      openWorkspace();
-    }
+    if (next === "close" && onClose) onClose();
   }
 
   async function save(definition) {
@@ -483,19 +459,9 @@ export const BotPage = ({
                   here (John, 2026-12-16): running and pausing are on the
                   Workflow and the lead (DASH-338). */}
               {actions}
-              {/* Only a lead is talked to (lead-workspace release 2); of
-                  the Dash team, only the Dash Lead. A bot on no dashboard
-                  has no conversation (DASH-341, "A bot works only on a
-                  team"). */}
-              {(isTeamRole ? isDashLead : isLead) ? (
-                <ButtonIcon3
-                  icon="comments"
-                  variant="outline"
-                  ariaLabel="Open conversation"
-                  tooltip="Open conversation"
-                  onClick={talk}
-                />
-              ) : null}
+              {/* No Open conversation (John, 2026-12-19, DASH-340): the
+                  lead's icon in the right sidebar opens its conversation,
+                  and a bot on no dashboard has none (DASH-341). */}
               {canCopy ? (
                 <ButtonIcon3
                   icon="clone"

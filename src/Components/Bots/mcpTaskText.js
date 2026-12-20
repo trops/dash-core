@@ -188,6 +188,36 @@ export function routeRow(route, now = Date.now()) {
 }
 
 /**
+ * A routed task as the Dash team's Team page draws it (DASH-340, C5): the
+ * task, where it came from and when, and what happened as its tag.
+ */
+export function boardRouteRow(route, now = Date.now()) {
+  const row = routeRow(route, now);
+  // As the board: "10:42" today, "yesterday", else the day.
+  const d = new Date(route.at);
+  const when = Number.isNaN(d.getTime())
+    ? ""
+    : sameDay(d, new Date(now))
+      ? d.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : sameDay(d, new Date(now - 24 * 60 * 60 * 1000))
+        ? "yesterday"
+        : d.toLocaleDateString([], { month: "short", day: "numeric" });
+  const meta = [route.from || "via MCP", when].filter(Boolean).join(" · ");
+  const tag = route.team
+    ? `Sent to ${route.team.name}`
+    : route.ambiguous
+      ? "Asked back: which dashboard?"
+      : route.none
+        ? "No team"
+        : "Couldn't route";
+  return { ...row, title: oneLine(route.task, 60), meta, summary: null, tag };
+}
+
+/**
  * The newest running-or-done task gets the team's waiting approval: the
  * approval's text, if a bot on this team is waiting on one asked after the
  * task was confirmed.

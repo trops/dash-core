@@ -10,6 +10,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -148,6 +149,8 @@ const workspaces = [
   { id: 11, name: "Calendar" },
 ];
 
+let shown = null;
+let linkNonce = 100;
 function setup(props = {}, api = {}, wrap = (page) => page) {
   const botsApi = {
     getSettings: jest.fn().mockResolvedValue({ autoLeads: true }),
@@ -161,7 +164,7 @@ function setup(props = {}, api = {}, wrap = (page) => page) {
   const onOpenBotInBotsView = jest.fn();
   const onOpenWorkspace = jest.fn();
   const onNewBot = jest.fn();
-  const utils = render(
+  const page = (more = {}) =>
     wrap(
       <AppContext.Provider value={{ providers: {} }}>
         <BotsPage
@@ -171,10 +174,15 @@ function setup(props = {}, api = {}, wrap = (page) => page) {
           onOpenWorkspace={onOpenWorkspace}
           onNewBot={onNewBot}
           {...props}
+          {...more}
         />
       </AppContext.Provider>,
-    ),
-  );
+    );
+  const utils = render(page());
+  // A team's settings open the way the app opens them now: a team's setup
+  // link (the Workflow header's Setup, DASH-118). The summary's team rows
+  // have no Setup (John, 2026-12-19, DASH-340).
+  shown = (more) => utils.rerender(page(more));
   return { ...utils, botsApi, onOpenBotInBotsView, onOpenWorkspace, onNewBot };
 }
 
@@ -196,9 +204,13 @@ const summary = () => screen.getByTestId("bot-summary");
 const BOT_ON = { "Kitchen Sink": "Inbox Watch", Mail: "Digest" };
 // A team's Setup (from the page; back to it first if something's open).
 const openTeam = (ws) => {
-  if (screen.queryByRole("button", { name: "\u2190 Bots & teams" })) back();
-  pick(BOT_ON[ws]);
-  fireEvent.click(screen.getByRole("button", { name: `Set up ${ws} team` }));
+  const w = workspaces.find((x) => x.name === ws);
+  act(() => {
+    linkNonce += 1;
+    shown({
+      teamLink: { workspaceId: w.id, setup: true, nonce: linkNonce },
+    });
+  });
 };
 // Edit bot in a bot's summary.
 const edit = (name) => {
@@ -243,7 +255,7 @@ describe("BotsPage — every bot once (17)", () => {
     expect(
       screen.getByRole("heading", { name: "Bots & teams" }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "New bot" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ New bot" }));
     expect(onNewBot).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "+ New team" })).toBeNull();
     expect(

@@ -19,6 +19,7 @@ import { RunDetails } from "./BotRunHistory";
 import { toPlainText } from "./botConversation";
 import {
   approvalForTasks,
+  boardRouteRow,
   leadTimeline,
   routeRow,
   taskSettingLine,
@@ -614,7 +615,7 @@ export const McpRoutingLog = ({ bare = false, empty = null } = {}) => {
         className={`flex flex-col rounded-xl border overflow-hidden ${hairline}`}
       >
         {routes.map((r, i) => {
-          const row = routeRow(r);
+          const row = bare ? boardRouteRow(r) : routeRow(r);
           return (
             <li
               key={r.id}
@@ -626,7 +627,9 @@ export const McpRoutingLog = ({ bare = false, empty = null } = {}) => {
               <span className="flex-1 min-w-0 flex flex-col gap-1">
                 <span className="text-sm font-semibold">{row.title}</span>
                 <span className={`text-xs ${muted}`}>{row.meta}</span>
-                <span className="text-sm">{row.summary}</span>
+                {row.summary ? (
+                  <span className="text-sm">{row.summary}</span>
+                ) : null}
               </span>
               <span className="flex-shrink-0">
                 <StatusBadge state={row.state} label={row.tag} />

@@ -194,7 +194,6 @@ export const BotDirectorySummary = ({
   setupOf = () => null,
   onEdit,
   onOpenTeam,
-  onSetupTeam,
   // C5 (John, 2026-12-19): the Dash team's Open opens its Team page.
   onOpenDashTeam = null,
 }) => {
@@ -319,12 +318,6 @@ export const BotDirectorySummary = ({
                           />
                         </span>
                       ) : null}
-                      <Button2
-                        size="sm"
-                        title="Setup"
-                        ariaLabel={`Set up ${tm.name} team`}
-                        onClick={() => onSetupTeam(tm.id)}
-                      />
                     </>
                   ) : null}
                   <Button2
