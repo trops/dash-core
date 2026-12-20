@@ -430,7 +430,8 @@ export const SkillDetail = ({
                   >
                     <ChatAvatar
                       color={avatarFamily({ name: r.name })}
-                      className="h-6 w-6 rounded-md text-xs"
+                      size={inline ? "sm" : undefined}
+                      className={inline ? "" : "h-6 w-6 rounded-md text-xs"}
                     >
                       {initialsOf(r.name)}
                     </ChatAvatar>

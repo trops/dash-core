@@ -442,7 +442,12 @@ export const SkillsPage = ({
                 size="sm"
                 leading={<SkillIcon />}
                 title={
-                  <span data-name className="font-mono">
+                  // One line of the mono name, 22px as the board's rows.
+                  <span
+                    data-name
+                    className="block font-mono truncate"
+                    style={{ lineHeight: "22px" }}
+                  >
                     {s.name}
                   </span>
                 }
@@ -456,7 +461,7 @@ export const SkillsPage = ({
                 }
                 control={
                   tag.text ? (
-                    <span data-testid="skill-row-tag" className="pr-2">
+                    <span data-testid="skill-row-tag">
                       {tag.fix ? (
                         <StatusBadge dot={false} size="xs" state="warning">
                           {tag.text}
@@ -531,7 +536,12 @@ export const SkillsPage = ({
           beside a thin line. The page scrolls as one. */}
       <div
         className="grid gap-6 min-w-0"
-        style={{ gridTemplateColumns: "272px minmax(0, 1fr)" }}
+        // The board's page is 24px in from each side (the page's own
+        // padding is 28px) and ends at its last row.
+        style={{
+          gridTemplateColumns: "272px minmax(0, 1fr)",
+          margin: "0 -4px -20px",
+        }}
       >
         {list}
         <section
