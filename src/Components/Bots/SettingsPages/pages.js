@@ -75,13 +75,15 @@ const ALL_GROUPS = [
         key: "steps",
         label: "Setup and teardown",
         words: "steps setup teardown always",
-        when: (c) => !c.hasBuiltin,
+        // A lead has it too, as the Lead Window board (DASH-340).
+        when: (c) => !c.isTeamRole,
       },
       {
         key: "job",
         label: "Its own settings",
         words: "settings values job",
-        when: (c) => !c.isTeamRole && !c.hasBuiltin,
+        // A lead too, as the Lead Window board (DASH-340).
+        when: (c) => !c.isTeamRole,
       },
     ],
   },

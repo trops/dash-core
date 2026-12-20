@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 describe("built-in instructions in bot settings", () => {
-  it("a lead: built-in closed, opens read-only; its own instructions are optional", async () => {
+  it("a lead: built-in closed (the Lead Window board's small button, DASH-340), opens read-only; its own instructions are optional", async () => {
     mockApi();
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail bot={lead} providers={{}} onSave={onSave} />);
@@ -50,16 +50,13 @@ describe("built-in instructions in bot settings", () => {
     expect(window.mainApi.bots.builtinInstructions).toHaveBeenCalledWith(
       "bot_lead",
     );
-    expect(screen.getByText("Always on")).toBeInTheDocument();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText(/team_ask_dash_team/)).not.toBeInTheDocument();
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/team_ask_dash_team/)).toBeInTheDocument();
 
     // Its own words, added after the built-in ones.
     const own = screen.getByPlaceholderText(
-      "Add duties, preferences or tone. Built-in instructions always apply.",
+      "Add duties, preferences or tone. The built-in instructions always apply.",
     );
     fireEvent.change(own, {
       target: { value: "Always answer like a pirate." },

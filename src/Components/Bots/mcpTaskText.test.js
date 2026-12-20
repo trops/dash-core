@@ -1,4 +1,5 @@
 import {
+  boardRouteRow,
   whenText,
   setOnText,
   taskRow,
@@ -375,5 +376,37 @@ describe("mcpTaskText", () => {
     expect(leadTimeline([run], [], { filter: "asked", now: NOW })).toHaveLength(
       0,
     );
+  });
+});
+
+describe("boardRouteRow (DASH-340, C5)", () => {
+  const now = new Date("2026-12-19T12:00:00").getTime();
+  const at = new Date("2026-12-19T10:42:00").toISOString();
+  it("the task, where it came from and when, and what happened", () => {
+    const sent = boardRouteRow(
+      {
+        id: "r1",
+        task: "Add a stock ticker widget",
+        from: "Claude Desktop",
+        at,
+        team: { name: "Code Factory (Dash widgets)" },
+      },
+      now,
+    );
+    expect(sent.title).toBe("Add a stock ticker widget");
+    expect(sent.meta).toBe("Claude Desktop · 10:42");
+    const before = new Date("2026-12-18T18:30:00").toISOString();
+    expect(
+      boardRouteRow({ id: "r4", task: "y", none: true, at: before }, now).meta,
+    ).toBe("via MCP · yesterday");
+    expect(sent.tag).toBe("Sent to Code Factory (Dash widgets)");
+    expect(sent.summary).toBeNull();
+    expect(
+      boardRouteRow({ id: "r2", task: "x", ambiguous: ["A", "B"], at }, now)
+        .tag,
+    ).toBe("Asked back: which dashboard?");
+    expect(
+      boardRouteRow({ id: "r3", task: "x", none: true, at }, now).tag,
+    ).toBe("No team");
   });
 });

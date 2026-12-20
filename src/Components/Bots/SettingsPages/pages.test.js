@@ -93,7 +93,10 @@ describe("pageGroups", () => {
     expect(keys).not.toContain("cmds");
     expect(keys).not.toContain("runs");
     expect(keys).not.toContain("job");
-    expect(pageKeys(pageContext(lead))).not.toContain("steps");
+    // A lead has Setup and teardown and Its own settings (the Lead Window
+    // board, DASH-340).
+    expect(pageKeys(pageContext(lead))).toContain("steps");
+    expect(pageKeys(pageContext(lead))).toContain("job");
   });
 
   it("a search matches a page's label or its words", () => {

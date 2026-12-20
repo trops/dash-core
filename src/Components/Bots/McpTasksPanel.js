@@ -8,6 +8,7 @@ import React, {
 import {
   Button,
   Button3,
+  ListRow,
   SegmentedControl,
   StatusBadge,
   Switch,
@@ -19,6 +20,7 @@ import { RunDetails } from "./BotRunHistory";
 import { toPlainText } from "./botConversation";
 import {
   approvalForTasks,
+  boardRouteRow,
   leadTimeline,
   routeRow,
   taskSettingLine,
@@ -584,7 +586,12 @@ export const LeadActivity = ({
   );
 };
 
-export const McpRoutingLog = () => {
+/**
+ * The tasks the Dash Lead routed via MCP (TEAM-016). `bare`: no section
+ * label (the Dash team's Team page draws it in its own card, DASH-340 C5);
+ * `empty`: what shows while nothing has been routed (default: nothing).
+ */
+export const McpRoutingLog = ({ bare = false, empty = null } = {}) => {
   const { muted, hairline } = useConfigTokens();
   const [routes, setRoutes] = useState(EMPTY);
   const load = useCallback(() => {
@@ -597,7 +604,36 @@ export const McpRoutingLog = () => {
   useTaskChanges(load);
 
   // Nothing routed yet: the Dash Lead's Activity is as before.
-  if (!routes.length) return null;
+  if (!routes.length) return empty;
+  // The Dash team's Team page (DASH-340, C5): the board's rows.
+  if (bare)
+    return (
+      <div
+        aria-label="Routed via MCP"
+        className="flex flex-col"
+        data-testid="mcp-routing-log"
+      >
+        {routes.map((r) => {
+          const row = boardRouteRow(r);
+          return (
+            <ListRow
+              key={r.id}
+              testId="mcp-route-row"
+              title={row.title}
+              meta={row.meta}
+              control={
+                <StatusBadge
+                  dot={false}
+                  state={r.ambiguous ? "warning" : row.state}
+                >
+                  {row.tag}
+                </StatusBadge>
+              }
+            />
+          );
+        })}
+      </div>
+    );
   return (
     <section
       aria-label="Routed via MCP"
@@ -621,7 +657,9 @@ export const McpRoutingLog = () => {
               <span className="flex-1 min-w-0 flex flex-col gap-1">
                 <span className="text-sm font-semibold">{row.title}</span>
                 <span className={`text-xs ${muted}`}>{row.meta}</span>
-                <span className="text-sm">{row.summary}</span>
+                {row.summary ? (
+                  <span className="text-sm">{row.summary}</span>
+                ) : null}
               </span>
               <span className="flex-shrink-0">
                 <StatusBadge state={row.state} label={row.tag} />

@@ -64,7 +64,9 @@ export const BuiltinInstructions = ({ botId = null, kind = "bot" }) => {
   // A regular bot, as the screen map's Bot Window draws it (DASH-338): a
   // small "Built-in rules every bot follows" button that opens the rules
   // in an outline card. Leads and Dash team roles keep the row below.
-  if (regular)
+  // A lead too, as the Lead Window board draws it (DASH-340): the small
+  // "Built-in instructions" button under its instructions.
+  if (regular || kind === "lead")
     return (
       <div className="flex flex-col gap-2" data-testid="builtin-instructions">
         {info.notice ? (

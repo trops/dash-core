@@ -405,7 +405,7 @@ UI warns that prior conversation memory will not carry over.
 -   [~] AC4: Run controls: stop (abort now) and pause/resume (halt at the next tool call, resume from the saved session). _(Partial, 2026-10-14: Stop works; no pause/resume of a single run)_
 -   [x] AC5: Bot controls: pause/resume. A paused bot's schedules are skipped and its events follow its `whilePaused` policy. _(Built, 2026-10-14: pauseBot / resumeBot; paused bots don't start; whilePaused applies)_
 -   [ ] AC6 (P1): Workspace and project controls pause/resume every bot in scope.
--   [~] AC7: A global "Pause all bots" kill switch, reachable from the badge, stops new tool calls within 2 seconds. _(Partial, 2026-10-14: Pause all bots only in the tray menu)_
+-   [~] AC7: A global "Pause all bots" kill switch, reachable from the badge, stops new tool calls within 2 seconds. _(Partial, 2026-10-14: Pause all bots only in the tray menu)_ _(John, 2026-12-19, DASH-340, call 4 A: **Pause all bots / Resume all bots** is at the top of Settings › Bots & teams, and in the tray menu and ⌘K; app-navigation NAV-016 AC19.)_
 -   [ ] AC8 (P1): Selecting any item opens its full chain trace (widget → bot → bot → widget), across workspaces, by `chain` IDs.
 -   [x] AC9: Every user intervention is itself recorded in the audit log. _(Built, 2026-10-15: approvals, Always allow saved or removed, pause and resume (one bot or all), stop, runs interrupted on quit, budget changes and bots created or deleted; Manage › Bots › Log, filtered by bot and kind)_
 
