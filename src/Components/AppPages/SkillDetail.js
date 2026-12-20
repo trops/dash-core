@@ -150,6 +150,9 @@ export const SkillDetail = ({
   withinCreate = false,
   // (can) — whether Create can save it now (a name it can be saved as).
   onCanSave = null,
+  // In the Settings Skills page's column (the board, DASH-344): no scroll
+  // or padding of its own (the page scrolls as one); the window's Save.
+  inline = false,
 }) => {
   const { muted, hairline } = useConfigTokens();
   const statusTokens = useStatusTokens();
@@ -275,7 +278,9 @@ export const SkillDetail = ({
       {/* Inside Create it sits in Create's own scrolling column. */}
       <div
         className={
-          withinCreate ? "" : "flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2"
+          withinCreate || inline
+            ? ""
+            : "flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2"
         }
       >
         <div
@@ -300,9 +305,12 @@ export const SkillDetail = ({
                 </span>
               </div>
             ) : (
-              <h1 className="text-xl font-semibold font-mono truncate">
+              <span
+                className="text-xl font-semibold font-mono truncate"
+                data-testid="skill-name"
+              >
                 {skill.name}
-              </h1>
+              </span>
             )}
             {readOnly ? (
               <span className={`text-xs ${muted}`} data-testid="skill-readonly">
@@ -318,8 +326,6 @@ export const SkillDetail = ({
               variant="outline"
               ariaLabel="Delete skill"
               tooltip="Delete skill"
-              // dash-react ≥ the DASH-298 release: the icon in soft red.
-              danger
               onClick={() => onDelete(skill)}
             />
           ) : null}
@@ -347,6 +353,7 @@ export const SkillDetail = ({
         ) : null}
 
         <DetailSection
+          heading={inline}
           title="When to use it"
           help="A bot sees only this line until a task needs the skill."
           testId="skill-when"
@@ -367,6 +374,7 @@ export const SkillDetail = ({
         </DetailSection>
 
         <DetailSection
+          heading={inline}
           title="Instructions"
           help="What a bot reads when it loads this skill."
           testId="skill-instructions"
@@ -385,7 +393,8 @@ export const SkillDetail = ({
               onChange={set("body")}
               rows={8}
               autoGrow
-              inputClassName="font-mono text-xs"
+              // The board's instructions are plain text-sm (DASH-344).
+              inputClassName={inline ? "" : "font-mono text-xs"}
               placeholder="The steps, in Markdown. Team values like {repoUrl} are filled in when a bot loads it."
             />
           )}
@@ -399,6 +408,7 @@ export const SkillDetail = ({
 
         {isNew ? null : (
           <DetailSection
+            heading={inline}
             title="Used by"
             testId="skill-used-by"
             action={

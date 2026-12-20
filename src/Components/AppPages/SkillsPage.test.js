@@ -141,7 +141,7 @@ const pick = async (name) =>
 const whenField = () => screen.getByRole("textbox", { name: "When to use it" });
 const bodyField = () => screen.getByRole("textbox", { name: "Instructions" });
 const saveBar = () => screen.getByTestId("skill-save-bar");
-const heading = () => screen.getByRole("heading", { level: 1 });
+const heading = () => screen.getByTestId("skill-name");
 
 afterEach(() => {
   delete window.mainApi;
