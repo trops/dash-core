@@ -13,8 +13,14 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const listeners = {};
+const invoked = [];
 const ipcRenderer = {
-  invoke: () => Promise.resolve(undefined),
+  invoke: (channel, ...args) => {
+    invoked.push([channel, ...args]);
+    return Promise.resolve(
+      channel === "clipboard:write-text" ? true : undefined,
+    );
+  },
   send: () => {},
   on: (evt, fn) => ipcRenderer.addListener(evt, fn),
   addListener: (evt, fn) => {
@@ -28,11 +34,11 @@ const ipcRenderer = {
   },
 };
 
-// Electron's clipboard (DASH-183): what Copy writes to.
-let copied = null;
+// Electron 44+ has no clipboard in the preload (DASH-352): a preload that
+// still reaches for it would get this, and copying must not touch it.
 const clipboard = {
-  writeText: (t) => {
-    copied = t;
+  writeText: () => {
+    throw new Error("the preload must not use Electron's clipboard");
   },
 };
 
@@ -75,10 +81,10 @@ test("removing by the function itself still works (same-world callers)", () => {
   assert.equal(listeners["save-ok"].length, 0);
 });
 
-test("clipboard.writeText copies with Electron's clipboard (DASH-183)", () => {
+test("clipboard.writeText copies through the main process (DASH-183, DASH-352)", async () => {
   const api = createMainApi();
-  assert.equal(api.clipboard.writeText("the whole log"), true);
-  assert.equal(copied, "the whole log");
-  assert.equal(api.clipboard.writeText(null), true);
-  assert.equal(copied, "");
+  assert.equal(await api.clipboard.writeText("the whole log"), true);
+  assert.deepEqual(invoked.at(-1), ["clipboard:write-text", "the whole log"]);
+  assert.equal(await api.clipboard.writeText(null), true);
+  assert.deepEqual(invoked.at(-1), ["clipboard:write-text", ""]);
 });
