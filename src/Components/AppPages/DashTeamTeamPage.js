@@ -93,63 +93,65 @@ export const DashTeamTeamPage = ({
   return (
     <div
       className="flex flex-col gap-4 min-w-0 pt-2"
+      // The board's page runs 38px further right than the detail pane's
+      // padding leaves (its cards' right edge).
+      style={{ marginRight: -38 }}
       data-testid="dash-team-team-page"
     >
-      {/* The page's heading row, as the board: ← Bots & teams, the
-          team's name, and Built into Dash · view only at the right. */}
-      <div className="flex flex-row items-center gap-3 min-w-0">
-        {onBack ? (
-          <Button3 title={"\u2190 Bots & teams"} size="sm" onClick={onBack} />
-        ) : null}
-        <SubHeading as="h1" title="Dash team" padding={false} />
-        <span className="flex-1" />
-        <StatusBadge dot={false} state="neutral" size="xs">
+      {/* The page's heading row, as the board: ← Bots & teams and the
+          team's name, then Built into Dash · view only at the right. */}
+      <div className="flex flex-row items-center justify-between gap-3 min-w-0">
+        <span className="flex flex-row items-center gap-3 min-w-0">
+          {onBack ? (
+            <Button3 title={"\u2190 Bots & teams"} size="sm" onClick={onBack} />
+          ) : null}
+          <span className="flex-none">
+            <SubHeading as="h2" title="Dash team" padding={false} />
+          </span>
+        </span>
+        <StatusBadge dot={false} state="neutral">
           Built into Dash · view only
         </StatusBadge>
       </div>
-      {/* The board's Bots card is 10px narrower at its right than the
-          page's other cards' column. */}
-      <div style={{ marginRight: 10 }}>
-        <BotsCard
-          bots={roles}
-          loading={!!(all && all.loading)}
-          roles={Object.fromEntries(
-            roles.map((b) => [b.id, ROLE_WORDS[b.role] || null]),
-          )}
-          needsOf={() => null}
-          statusOf={statusOf}
-          onOpen={(id) => onPickBot(id)}
-          headerActions={
-            <Button2
-              size="sm"
-              ariaLabel={allPaused ? "Resume team" : "Pause team"}
-              disabled={!roles.length}
-              onClick={() =>
-                setPaused(
-                  allPaused ? roles : roles.filter((b) => !b.paused),
-                  !allPaused,
-                )
-              }
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <FontAwesomeIcon
-                  icon={allPaused ? "play" : "pause"}
-                  className="h-3 w-3"
-                />
-                {allPaused ? "Resume team" : "Pause team"}
-              </span>
-            </Button2>
-          }
-          under={(b) => (
-            <Button3
-              size="sm"
-              title={b.paused ? "Resume" : "Pause"}
-              ariaLabel={`${b.paused ? "Resume" : "Pause"} ${b.name}`}
-              onClick={() => setPaused([b], !b.paused)}
-            />
-          )}
-        />
-      </div>
+      <BotsCard
+        bots={roles}
+        loading={!!(all && all.loading)}
+        roles={Object.fromEntries(
+          roles.map((b) => [b.id, ROLE_WORDS[b.role] || null]),
+        )}
+        needsOf={() => null}
+        statusOf={statusOf}
+        onOpen={(id) => onPickBot(id)}
+        headerActions={
+          <Button2
+            size="sm"
+            ariaLabel={allPaused ? "Resume team" : "Pause team"}
+            disabled={!roles.length}
+            onClick={() =>
+              setPaused(
+                allPaused ? roles : roles.filter((b) => !b.paused),
+                !allPaused,
+              )
+            }
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <FontAwesomeIcon
+                icon={allPaused ? "play" : "pause"}
+                className="h-3 w-3"
+              />
+              {allPaused ? "Resume team" : "Pause team"}
+            </span>
+          </Button2>
+        }
+        under={(b) => (
+          <Button3
+            size="sm"
+            title={b.paused ? "Resume" : "Pause"}
+            ariaLabel={`${b.paused ? "Resume" : "Pause"} ${b.name}`}
+            onClick={() => setPaused([b], !b.paused)}
+          />
+        )}
+      />
       {error ? (
         <AlertBanner variant="error" size="compact" message={error} />
       ) : null}

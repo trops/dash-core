@@ -8,6 +8,7 @@ import React, {
 import {
   Button,
   Button3,
+  ListRow,
   SegmentedControl,
   StatusBadge,
   Switch,
@@ -604,18 +605,47 @@ export const McpRoutingLog = ({ bare = false, empty = null } = {}) => {
 
   // Nothing routed yet: the Dash Lead's Activity is as before.
   if (!routes.length) return empty;
+  // The Dash team's Team page (DASH-340, C5): the board's rows.
+  if (bare)
+    return (
+      <div
+        aria-label="Routed via MCP"
+        className="flex flex-col"
+        data-testid="mcp-routing-log"
+      >
+        {routes.map((r) => {
+          const row = boardRouteRow(r);
+          return (
+            <ListRow
+              key={r.id}
+              testId="mcp-route-row"
+              title={row.title}
+              meta={row.meta}
+              control={
+                <StatusBadge
+                  dot={false}
+                  state={r.ambiguous ? "warning" : row.state}
+                >
+                  {row.tag}
+                </StatusBadge>
+              }
+            />
+          );
+        })}
+      </div>
+    );
   return (
     <section
       aria-label="Routed via MCP"
-      className={`flex flex-col gap-3 ${bare ? "" : "pt-1 pb-4"}`}
+      className="flex flex-col gap-3 pt-1 pb-4"
       data-testid="mcp-routing-log"
     >
-      {bare ? null : <SectionLabel muted={muted}>Routed via MCP</SectionLabel>}
+      <SectionLabel muted={muted}>Routed via MCP</SectionLabel>
       <ul
         className={`flex flex-col rounded-xl border overflow-hidden ${hairline}`}
       >
         {routes.map((r, i) => {
-          const row = bare ? boardRouteRow(r) : routeRow(r);
+          const row = routeRow(r);
           return (
             <li
               key={r.id}
