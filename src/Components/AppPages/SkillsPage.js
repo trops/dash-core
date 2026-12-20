@@ -9,15 +9,18 @@ import {
   AlertBanner,
   Button,
   Button3,
+  Caption,
   ConfirmationModal,
   DropdownPanel,
   ListRow,
   MenuItem2,
   SearchInput,
-  useStatusTokens,
+  SectionLabel,
+  StatusBadge,
+  SubHeading,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
-import { ManageLayout } from "./ManageLayout";
+import { BoardPage } from "./ManageLayout";
 import {
   FromBotPicker,
   SharedTextList,
@@ -36,6 +39,14 @@ const botsApi = () =>
   null;
 
 const EMPTY = { name: "", description: "", body: "" };
+
+// Each way's title over its detail (the Settings Skills board).
+const FLOW_TITLES = {
+  suggest: "Repeat fixes",
+  shared: "Find shared text",
+  frombot: "From a bot",
+  extract: "Make a skill",
+};
 
 /** "+ New skill ▾": the ways to make one. */
 const NewSkillMenu = ({ items }) => {
@@ -72,8 +83,9 @@ const NewSkillMenu = ({ items }) => {
 
 /**
  * SkillsPage — Settings › Skills (DASH-299, the mockup; before it bot-skills
- * DASH-269): a narrow list column — "Skills" and "+ New skill ▾" (write
- * one, Make with AI, From a bot…, Import folder…, Find shared text),
+ * DASH-269; drawn as the screen map's Settings Skills board, DASH-344):
+ * "Skills" and "+ New skill ▾" (write one, Make with AI, From a bot…,
+ * Import folder…, Find shared text) across the page, then a 272px column —
  * search, a line when bots keep needing the same fix (Review opens the
  * suggestions), then Yours and Built-in — beside a flat detail
  * (SkillDetail) edited in place and saved by the Settings window's one
@@ -85,8 +97,7 @@ export const SkillsPage = ({
   // Used by: a bot that has it from its team (workspace, botId).
   onOpenBotInBotsView = null,
 }) => {
-  const { muted } = useConfigTokens();
-  const statusTokens = useStatusTokens();
+  const { muted, hairline } = useConfigTokens();
   const [skills, setSkills] = useState([]);
   const [bots, setBots] = useState([]);
   const [query, setQuery] = useState("");
@@ -318,7 +329,8 @@ export const SkillsPage = ({
   let detail;
   if (flow) {
     detail = (
-      <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-5 pb-2">
+      <div className="flex flex-col gap-3">
+        <SubHeading as="h2" title={FLOW_TITLES[mode]} padding={false} />
         {flow}
       </div>
     );
@@ -327,6 +339,7 @@ export const SkillsPage = ({
       <SkillDetail
         key="new"
         isNew
+        inline
         skill={EMPTY}
         workspaces={workspaces}
         onSave={(d) => saveSkill(d, null)}
@@ -339,6 +352,7 @@ export const SkillsPage = ({
     detail = (
       <SkillDetail
         key={current.name}
+        inline
         skill={current}
         workspaces={workspaces}
         onSave={(d) => saveSkill(d, current)}
@@ -356,7 +370,7 @@ export const SkillsPage = ({
     );
   } else {
     detail = (
-      <span className={`block px-7 pt-5 text-sm ${muted}`}>
+      <span className={`block text-sm ${muted}`}>
         {skills.length
           ? "No skills match."
           : "A skill is instructions for one kind of work that bots load only when they need it."}
@@ -369,9 +383,17 @@ export const SkillsPage = ({
     : 0;
 
   const list = (
-    <>
+    <div
+      className="flex flex-col gap-2 min-w-0"
+      data-testid="skills-page-list-pane"
+    >
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder="Search skills"
+      />
       {suggestCount || suggestAdded ? (
-        <div className="pb-2" data-testid="skill-suggestions-banner">
+        <div data-testid="skill-suggestions-banner">
           <AlertBanner variant="info" quiet showIcon={false} animate={false}>
             <span className="flex flex-row items-center gap-2">
               <span className="flex-1 text-xs">
@@ -396,25 +418,21 @@ export const SkillsPage = ({
         </div>
       ) : null}
       {status ? (
-        <span className={`text-xs px-2 pb-1 ${muted}`} role="status">
-          {status}
+        <span role="status">
+          <Caption>{status}</Caption>
         </span>
       ) : null}
       {groups.map((g) => (
         <div
           key={g.key}
-          className="flex flex-col gap-px mb-2"
+          className="flex flex-col"
           data-testid="skill-group-items"
         >
-          <div
-            className={`flex flex-row items-center gap-2 px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
-          >
-            <span data-testid="skill-group" className="flex-1 truncate">
-              {g.label}
-            </span>
-            <span className="font-medium tracking-normal">
-              {g.items.length}
-            </span>
+          <div className="flex flex-row items-center justify-between gap-2 px-2 pt-2 pb-1">
+            <div data-testid="skill-group" className="min-w-0 truncate">
+              <SectionLabel text={g.label} />
+            </div>
+            <Caption>{g.items.length}</Caption>
           </div>
           {g.items.map((s) => {
             const tag = skillRowTag(s);
@@ -422,9 +440,14 @@ export const SkillsPage = ({
               <ListRow
                 key={`${s.source}-${s.name}`}
                 size="sm"
-                icon={<SkillIcon />}
+                leading={<SkillIcon />}
                 title={
-                  <span data-name className="font-mono">
+                  // One line of the mono name, 22px as the board's rows.
+                  <span
+                    data-name
+                    className="block font-mono truncate"
+                    style={{ lineHeight: "22px" }}
+                  >
                     {s.name}
                   </span>
                 }
@@ -438,15 +461,14 @@ export const SkillsPage = ({
                 }
                 control={
                   tag.text ? (
-                    <span
-                      data-testid="skill-row-tag"
-                      className={`text-xs whitespace-nowrap pr-2 ${
-                        tag.fix
-                          ? `${statusTokens.warning.text} font-semibold`
-                          : muted
-                      }`}
-                    >
-                      {tag.text}
+                    <span data-testid="skill-row-tag">
+                      {tag.fix ? (
+                        <StatusBadge dot={false} size="xs" state="warning">
+                          {tag.text}
+                        </StatusBadge>
+                      ) : (
+                        <Caption>{tag.text}</Caption>
+                      )}
                     </span>
                   ) : null
                 }
@@ -456,17 +478,56 @@ export const SkillsPage = ({
         </div>
       ))}
       {!shown.length && skills.length ? (
-        <span className={`text-sm px-2 ${muted}`}>No skills match.</span>
+        <Caption>No skills match.</Caption>
       ) : null}
-    </>
+    </div>
   );
 
   return (
-    <ManageLayout
-      layout="columns"
+    <BoardPage
       testId="skills-page"
-      heading="Skills"
-      headingAction={
+      modals={
+        <>
+          {deleteTarget ? (
+            <ConfirmationModal
+              isOpen
+              setIsOpen={() => setDeleteTarget(null)}
+              title={`Delete "${deleteTarget.name}"?`}
+              message={
+                inUse
+                  ? `It's used by ${inUse} bot${inUse === 1 ? "" : "s"} or team${inUse === 1 ? "" : "s"}; it will be taken off them. Its folder is deleted.`
+                  : "Its folder is deleted. No bot uses it."
+              }
+              confirmLabel="Delete"
+              variant="danger"
+              onConfirm={confirmDelete}
+              onCancel={() => setDeleteTarget(null)}
+            />
+          ) : null}
+          {pendingLeave ? (
+            <ConfirmationModal
+              isOpen
+              setIsOpen={() => setPendingLeave(null)}
+              title="Discard unsaved changes?"
+              message="Your changes to this skill haven't been saved."
+              confirmLabel="Discard"
+              variant="danger"
+              onConfirm={discardAndLeave}
+              onCancel={() => setPendingLeave(null)}
+            />
+          ) : null}
+        </>
+      }
+    >
+      {/* The board's page: its heading row scrolls with it, 24px in from
+          each side (the page's own padding is 28px). */}
+      <div
+        className="flex flex-row items-center justify-between gap-2 min-w-0"
+        style={{ margin: "0 -4px", paddingTop: 20 }}
+      >
+        <div className="flex-1 min-w-0">
+          <SubHeading as="h1" title="Skills" padding={false} />
+        </div>
         <NewSkillMenu
           items={[
             { label: "Write one", onClick: () => openMode("new") },
@@ -476,51 +537,26 @@ export const SkillsPage = ({
             { label: "Find shared text", onClick: () => openMode("shared") },
           ]}
         />
-      }
-      toolbar={
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder="Search skills"
-        />
-      }
-      listLabel="Skills"
-      detailLabel="Skill"
-      detailTestId="skill-detail-pane"
-      // The detail scrolls inside itself, above the window's footer.
-      detailFlush
-      list={list}
-      detail={detail}
-    >
-      {deleteTarget ? (
-        <ConfirmationModal
-          isOpen
-          setIsOpen={() => setDeleteTarget(null)}
-          title={`Delete "${deleteTarget.name}"?`}
-          message={
-            inUse
-              ? `It's used by ${inUse} bot${inUse === 1 ? "" : "s"} or team${inUse === 1 ? "" : "s"}; it will be taken off them. Its folder is deleted.`
-              : "Its folder is deleted. No bot uses it."
-          }
-          confirmLabel="Delete"
-          variant="danger"
-          onConfirm={confirmDelete}
-          onCancel={() => setDeleteTarget(null)}
-        />
-      ) : null}
-      {pendingLeave ? (
-        <ConfirmationModal
-          isOpen
-          setIsOpen={() => setPendingLeave(null)}
-          title="Discard unsaved changes?"
-          message="Your changes to this skill haven't been saved."
-          confirmLabel="Discard"
-          variant="danger"
-          onConfirm={discardAndLeave}
-          onCancel={() => setPendingLeave(null)}
-        />
-      ) : null}
-    </ManageLayout>
+      </div>
+      {/* Then two columns: the 272px list, and the open skill beside a
+          thin line. The page scrolls as one and ends at its last row. */}
+      <div
+        className="grid gap-6 min-w-0"
+        style={{
+          gridTemplateColumns: "272px minmax(0, 1fr)",
+          margin: "2px -4px -20px",
+        }}
+      >
+        {list}
+        <section
+          aria-label="Skill"
+          data-testid="skill-detail-pane"
+          className={`min-w-0 border-l pl-6 ${hairline}`}
+        >
+          {detail}
+        </section>
+      </div>
+    </BoardPage>
   );
 };
 
