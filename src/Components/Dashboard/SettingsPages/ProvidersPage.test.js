@@ -99,3 +99,15 @@ describe("ProvidersPage — + Connect a <service> account (36)", () => {
     expect(onAccount).not.toHaveBeenCalled();
   });
 });
+
+describe("ProvidersPage — ⓘ help (John, 2026-12-20)", () => {
+  it("This dashboard uses has an ⓘ that says what it does", () => {
+    renderPage();
+    fireEvent.click(
+      screen.getByRole("button", { name: "About This dashboard uses" }),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "unless it picks its own below",
+    );
+  });
+});

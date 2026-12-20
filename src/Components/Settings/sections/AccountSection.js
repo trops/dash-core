@@ -4,6 +4,7 @@ import {
   Button2,
   Button3,
   ConfirmationModal,
+  Field,
   InputText,
   SelectInput,
   StatusBadge,
@@ -16,6 +17,10 @@ import {
   SettingsSection,
   useDraftPart,
 } from "../AppSettingsPage";
+
+// The ⓘ beside a package's Visibility (John, 2026-12-20).
+export const VISIBILITY_HELP =
+  "Public: anyone can find and install it from the registry. Private: the registry hides it, so other people can't find or open it.";
 
 // "Check for updates" lives in the sidebar account popover
 // (DashSidebar's FooterPopover), next to Settings / Light Mode / Do Not
@@ -398,16 +403,17 @@ const PackageItem = ({
             value={form.tags}
             onChange={set("tags")}
           />
-          <SelectInput
-            label="Visibility"
-            ariaLabel="Visibility"
-            value={form.visibility}
-            onChange={set("visibility")}
-            options={[
-              { value: "public", label: "Public" },
-              { value: "private", label: "Private" },
-            ]}
-          />
+          <Field label="Visibility" help={VISIBILITY_HELP}>
+            <SelectInput
+              ariaLabel="Visibility"
+              value={form.visibility}
+              onChange={set("visibility")}
+              options={[
+                { value: "public", label: "Public" },
+                { value: "private", label: "Private" },
+              ]}
+            />
+          </Field>
           <div className="flex flex-row gap-2">
             <Button3
               title="Delete package"

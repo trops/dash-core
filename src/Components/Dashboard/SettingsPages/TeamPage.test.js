@@ -238,13 +238,20 @@ describe("botRoles / setupReason", () => {
   });
 });
 
+// A title's words, without its ⓘ button.
+const titleText = (h) => {
+  const c = h.cloneNode(true);
+  c.querySelectorAll("button").forEach((b) => b.remove());
+  return c.textContent;
+};
+
 describe("TeamPage — the cards, in every state", () => {
   it("draws Bots, Shared values, Team skills and Budget, then Export and Publish", async () => {
     setup();
     await screen.findByText("Inbox Watch");
     const titles = screen
       .getAllByTestId("card-title-row")
-      .map((r) => r.querySelector("h3").textContent);
+      .map((r) => titleText(r.querySelector("h3")));
     expect(titles).toEqual(["Bots", "Shared values", "Team skills", "Budget"]);
     expect(screen.getByText("Export team")).toBeInTheDocument();
     expect(screen.getByText("Publish team…")).toBeInTheDocument();
@@ -1112,5 +1119,31 @@ describe("TeamPage — Team tasks (John, 2026-12-17, DASH-338)", () => {
     act(() => saveRef.current.discard());
     await waitFor(() => expect(lastCount(onChangeCount)).toBe(0));
     expect(screen.queryByText("Wait for approvals up to")).toBeNull();
+  });
+});
+
+describe("TeamPage — ⓘ help (John, 2026-12-20)", () => {
+  it("Budget has an ⓘ that says what the limit does", async () => {
+    setup();
+    await screen.findByText("Inbox Watch");
+    fireEvent.click(screen.getByRole("button", { name: "About Budget" }));
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "they don't start new runs until the next period",
+    );
+  });
+
+  it("Wait for approvals up to has an ⓘ once the team takes tasks", async () => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Takes tasks via MCP" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "About Wait for approvals up to",
+      }),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "the task ends as failed",
+    );
   });
 });

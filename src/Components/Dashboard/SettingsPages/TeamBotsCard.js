@@ -105,11 +105,13 @@ export const BotsCard = ({
             return (
               <div
                 key={b.id}
-                className="flex flex-col items-center gap-1"
+                // The tile fills its column like the others (John,
+                // 2026-12-20); what's under it sits centered.
+                className="flex flex-col gap-1"
                 data-testid="team-bot-tile"
               >
-                {tile}
-                {under(b)}
+                <div className="flex-1 min-h-0 grid">{tile}</div>
+                <div className="self-center">{under(b)}</div>
               </div>
             );
           }
@@ -119,11 +121,13 @@ export const BotsCard = ({
           return (
             <div
               key={b.id}
-              className="flex flex-col items-center gap-1"
+              // The lead's tile is the others' size (John, 2026-12-20).
+              className="flex flex-col gap-1"
               data-testid="team-lead-tile"
             >
-              {tile}
+              <div className="flex-1 min-h-0 grid">{tile}</div>
               <Button3
+                className="self-center"
                 title="Turn off lead"
                 size="sm"
                 onClick={() => onTurnOffLead(b)}

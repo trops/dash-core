@@ -188,3 +188,66 @@ describe("whatOf", () => {
     expect(whatOf(null)).toBe("");
   });
 });
+
+describe("duplicateOf", () => {
+  const { duplicateOf, remixLine } = require("./checkLibraryView");
+  it("copies a check of yours", () => {
+    const d = duplicateOf({
+      id: "chk_1",
+      source: "yours",
+      name: "Lint passes",
+      kind: "command",
+      check: { kind: "command", command: "npm run lint" },
+      inputs: [],
+    });
+    expect(d.id).toBeUndefined();
+    expect(d.name).toBe("Lint passes (copy)");
+    expect(d.check.command).toBe("npm run lint");
+    expect(d.remixedFrom).toBeUndefined();
+  });
+  it("makes a package helper check yours, same inputs, a remix", () => {
+    const d = duplicateOf({
+      id: "pkg:@trops/dash-check/validate-clean",
+      source: "package",
+      name: "Validate doesn't rewrite files",
+      kind: "package",
+      helper: "validate-clean",
+      inputs: [{ key: "command", label: "Command", default: "npm test" }],
+      pkg: { id: "@trops/dash-check", version: "1.2.0" },
+    });
+    expect(d.kind).toBe("helper");
+    expect(d.check).toEqual({
+      kind: "helper",
+      use: "validate-clean",
+      with: { command: "{command}" },
+    });
+    expect(d.inputs[0].default).toBe("npm test");
+    expect(d.remixedFrom).toEqual({
+      kind: "check",
+      check: "pkg:@trops/dash-check/validate-clean",
+      name: "Validate doesn't rewrite files",
+      package: "@trops/dash-check",
+      version: "1.2.0",
+    });
+    expect(remixLine(d)).toBe(
+      'Remix of "Validate doesn\'t rewrite files" from @trops/dash-check',
+    );
+  });
+  it("makes a built-in check yours with its defaults written in", () => {
+    const d = duplicateOf({
+      id: "builtin:pr-ci",
+      source: "builtin",
+      builtin: "pr-ci",
+      kind: "builtin",
+      name: "The PR's CI passes",
+      inputs: [{ key: "wait", default: "30" }],
+    });
+    expect(d.kind).toBe("pr-ci");
+    expect(d.check).toEqual({
+      kind: "pr-ci",
+      prKey: "prUrl",
+      timeoutSec: 1800,
+    });
+    expect(d.inputs).toEqual([]);
+  });
+});

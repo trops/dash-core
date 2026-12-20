@@ -19,6 +19,10 @@ import {
 } from "./connections";
 import { ConnectAccount } from "./ConnectAccount";
 
+// The ⓘ beside "This dashboard uses" (John, 2026-12-20).
+export const DASHBOARD_ACCOUNT_HELP =
+  "The account every widget and bot on this dashboard uses for this service, unless it picks its own below. Those set to Same as dashboard switch with it.";
+
 /**
  * Dashboard settings › Connections (DASH-335; screen map marks 33–37; was
  * Providers, DASH-289). The menu key stays `providers`.
@@ -68,8 +72,10 @@ export function ProvidersPage({
   const widgets = numberDuplicateLabels(svc.widgets, "label");
   // As the board draws them: a service under the one above it, each
   // widget and bot under a line, the picker 16px in.
-  const serviceRow = `rounded-none border-b ${t.hairline}`;
-  const userRow = `rounded-none border-t ${t.hairline}`;
+  // pr-4: the › and the pickers stay off the column's edge (John,
+  // 2026-12-20).
+  const serviceRow = `rounded-none border-b pr-4 ${t.hairline}`;
+  const userRow = `rounded-none border-t pr-4 ${t.hairline}`;
 
   // "Required" or "Won't run" beside a row's picker.
   const badge = (text) => (
@@ -170,13 +176,13 @@ export function ProvidersPage({
             actions={
               <Button2
                 size="sm"
-                title={`+ Connect a ${svc.label} account`}
+                title={`+ Connect ${/^[aeiou]/i.test(svc.label) ? "an" : "a"} ${svc.label} account`}
                 onClick={() => setConnecting(type)}
               />
             }
           />
           <div className="p-4 flex flex-col gap-3">
-            <Field label="This dashboard uses">
+            <Field label="This dashboard uses" help={DASHBOARD_ACCOUNT_HELP}>
               <SelectInput
                 ariaLabel={`${svc.label} account for this dashboard`}
                 placeholder={`No ${svc.label} account yet`}

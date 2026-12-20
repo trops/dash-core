@@ -354,3 +354,29 @@ describe("a package's check is named in words", () => {
     assert.equal(wordsOf("changelog-has-an-entry"), "Changelog has an entry");
   });
 });
+
+describe("cleanYourCheck keeps a remix", () => {
+  const { cleanYourCheck: clean } = require("./checkLibrary");
+  it("keeps a duplicated package check's remixedFrom", () => {
+    const r = clean({
+      name: "Validate (copy)",
+      kind: "helper",
+      check: { kind: "helper", use: "validate-clean" },
+      remixedFrom: {
+        name: "Validate doesn't rewrite files",
+        package: "@trops/dash-check",
+        version: "1.2.0",
+        check: "pkg:@trops/dash-check/validate-clean",
+        extra: "dropped",
+      },
+    });
+    const assert = require("node:assert");
+    assert.deepEqual(r.check.remixedFrom, {
+      kind: "check",
+      name: "Validate doesn't rewrite files",
+      check: "pkg:@trops/dash-check/validate-clean",
+      package: "@trops/dash-check",
+      version: "1.2.0",
+    });
+  });
+});

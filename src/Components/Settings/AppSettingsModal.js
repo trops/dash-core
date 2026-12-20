@@ -15,6 +15,7 @@ import { ProfilesSection } from "./sections/ProfilesSection";
 import { SettingsLeaveGuard } from "./settingsLeaveGuard";
 import { SettingsFooterSlot } from "./SettingsSaveBar";
 import { GROUPS, keyOf, searchSettings } from "./settingsMenu";
+import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 const ALL = GROUPS.flatMap((g) => g.items);
 // The page a menu item draws (a sub item draws its parent's page) and the
@@ -153,10 +154,11 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
-      // The screen map's Settings window (DASH-343): 1240 × 844 at most,
-      // 20px from the top (the stories' overlay), as Dashboard settings.
-      width="w-[min(1240px,calc(100vw-32px))] self-start mt-5"
-      height="h-[min(844px,calc(100vh-56px))]"
+      // Centered and large (John, 2026-12-20, testing in Dash Test: the
+      // 1240 × 844 window sat at the top and cut off the lists): 32px from
+      // each edge, 1600 × 1100 at most.
+      width={XL_WIDTH}
+      height={XL_HEIGHT}
       // Escape or a click outside closes Settings through the unsaved
       // guard — unless a page's own dialog (Grant manually, a confirm) is
       // open over it: that click or Escape is the dialog's (DASH-295).

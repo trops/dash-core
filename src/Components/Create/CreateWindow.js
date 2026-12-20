@@ -23,10 +23,11 @@ import { CheckMaking } from "./CheckMaking";
 import { forText as checkForText } from "../Checks/checkLibraryView";
 import { FileWay, WidgetFileWay } from "./CreateFile";
 import { CREATE_KINDS, createTitle, createWays, kindWhat } from "./createModel";
+import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 // The New bot window's size (BotPageModal, DASH-287): the board's 1160 × 844.
-const WINDOW_WIDTH = "w-[min(1160px,calc(100vw-32px))]";
-const WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+const WINDOW_WIDTH = XL_WIDTH;
+const WINDOW_HEIGHT = XL_HEIGHT;
 const EMPTY = [];
 
 const botsApi = () =>

@@ -32,11 +32,12 @@ import {
   searchWords,
   widgetsIn,
 } from "./addFlows";
+import { XL_HEIGHT, XL_WIDTH } from "../../../utils/windowSize";
 
 const DASH_IDS = new Set(BOT_WIDGET_CONFIGS.map((c) => c.id));
 // The boards' window (the Bot settings and Dashboard settings size).
-export const ADD_WINDOW_WIDTH = "w-[min(1240px,calc(100vw-32px))]";
-export const ADD_WINDOW_HEIGHT = "h-[min(844px,calc(100vh-56px))]";
+export const ADD_WINDOW_WIDTH = XL_WIDTH;
+export const ADD_WINDOW_HEIGHT = XL_HEIGHT;
 
 // The searches you made here last, as the chips under the box.
 const RECENT_KEY = "dash.addGallery.recent";

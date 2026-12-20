@@ -181,7 +181,7 @@ export const SkillsPage = ({ form }) => {
   const row = (r) => (
     <ListRow
       testId={`skill-${r.name}`}
-      className="rounded-none"
+      className="rounded-none pr-4"
       chosen={r.on}
       leading={
         <Checkbox

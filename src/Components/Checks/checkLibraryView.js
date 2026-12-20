@@ -186,12 +186,12 @@ export function shortDate(iso) {
 export function lockedWhy(x) {
   if (x.source === "package") {
     return {
-      edit: "It comes from a package, so it can't be changed. + New check makes your own.",
+      edit: "It comes from a package, so it can't be changed. Duplicate makes your own copy.",
       trash: "Uninstall its package to remove it",
     };
   }
   return {
-    edit: "It ships with Dash, so it can't be changed. + New check makes your own.",
+    edit: "It ships with Dash, so it can't be changed. Duplicate makes your own copy.",
     trash: "Ships with Dash; it can't be deleted",
   };
 }
@@ -204,6 +204,95 @@ export function copyOf(x) {
     name: `${x.name} (copy)`,
     made: `Copied from "${x.name}".`,
   };
+}
+
+/**
+ * Duplicate (John, 2026-12-20): any check, as a new check of yours.
+ * Yours: its copy. A package's or a built-in: a check of yours that runs
+ * the same thing with the same inputs, so one setting can change; a
+ * package's copy keeps where it came from (`remixedFrom`), like a remixed
+ * theme or dashboard. Pure.
+ */
+export function duplicateOf(x) {
+  if (!x) return null;
+  if (x.source === "yours") return copyOf(x);
+  const inputs = JSON.parse(JSON.stringify(x.inputs || []));
+  const name = `${x.name} (copy)`;
+  const what = x.what || "";
+  const slot = (list) =>
+    Object.fromEntries((list || []).map((i) => [i.key, `{${i.key}}`]));
+  if (x.source === "package") {
+    const remixedFrom = {
+      kind: "check",
+      check: x.id,
+      name: x.name,
+      package: (x.pkg && x.pkg.id) || null,
+      ...(x.pkg && x.pkg.version ? { version: x.pkg.version } : {}),
+    };
+    const made = `Duplicated from "${x.name}" (${remixedFrom.package}).`;
+    if (x.helper) {
+      return {
+        name,
+        what,
+        kind: "helper",
+        check: {
+          kind: "helper",
+          use: x.helper,
+          ...(inputs.length ? { with: slot(inputs) } : {}),
+        },
+        inputs,
+        made,
+        remixedFrom,
+      };
+    }
+    return {
+      name,
+      what,
+      kind: "package",
+      check: {
+        kind: "package",
+        package: remixedFrom.package,
+        inputs: slot(inputs),
+      },
+      inputs,
+      made,
+      remixedFrom,
+    };
+  }
+  // Built in: its defaults written in (a built-in's inputs aren't text
+  // a check of yours fills).
+  const k = x.builtin || x.kind;
+  const def = Object.fromEntries(inputs.map((i) => [i.key, i.default]));
+  let check = { kind: k };
+  if (k === "handoff-has") {
+    const keys = String(def.keys || "summary")
+      .split(/[,\n]/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    check = { kind: k, keys: keys.length ? keys : ["summary"] };
+  }
+  if (k === "pr-ci") {
+    check = {
+      kind: k,
+      prKey: "prUrl",
+      timeoutSec: Math.round((Number(def.wait) || 20) * 60),
+    };
+  }
+  return {
+    name,
+    what,
+    kind: k,
+    check,
+    inputs: [],
+    made: `Duplicated from "${x.name}" (built in).`,
+  };
+}
+
+/** The line a duplicated package check shows: "Remix of "X" from pkg". */
+export function remixLine(x) {
+  const r = x && x.remixedFrom;
+  if (!r || !r.name) return null;
+  return `Remix of "${r.name}"${r.package ? ` from ${r.package}` : ""}`;
 }
 
 /** "For: Code Factory — Fix DASH bugs, step 4" (where a new check lands). */

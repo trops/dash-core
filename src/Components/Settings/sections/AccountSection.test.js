@@ -171,3 +171,10 @@ test("a private package's Manage access opens its page", async () => {
     expect.stringContaining("/package/trops/secret/access"),
   );
 });
+
+test("a package's Visibility has an ⓘ that says what it does", async () => {
+  renderSignedIn();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+  fireEvent.click(screen.getByRole("button", { name: "About Visibility" }));
+  expect(screen.getByRole("note")).toHaveTextContent("the registry hides it");
+});
