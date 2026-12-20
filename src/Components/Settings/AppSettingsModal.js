@@ -59,6 +59,11 @@ export const AppSettingsModal = ({
   initialSection = "account",
   openSeq = 0,
   renderPage = null,
+  // A window opened over Settings (Create from + New check, New bot…):
+  // drawn inside Settings so the two aren't rival dialogs. Two sibling
+  // dialogs each trap focus, and Settings took every click back from
+  // Create's text boxes (John, 2026-12-20).
+  overlay = null,
   pageAttention = {},
   workspaces = [],
   authStatus = "loading",
@@ -148,10 +153,11 @@ export const AppSettingsModal = ({
   return (
     <SettingsModal
       isOpen={isOpen}
-      // The screen map's Settings window (DASH-343): 1240 × 844 at most,
-      // 20px from the top (the stories' overlay), as Dashboard settings.
-      width="w-[min(1240px,calc(100vw-32px))] self-start mt-5"
-      height="h-[min(844px,calc(100vh-56px))]"
+      // Centered and large (John, 2026-12-20, testing in Dash Test: the
+      // 1240 × 844 window sat at the top and cut off the lists): 32px from
+      // each edge, 1600 × 1100 at most.
+      width="w-[min(1600px,calc(100vw-64px))]"
+      height="h-[min(1100px,calc(100vh-64px))]"
       // Escape or a click outside closes Settings through the unsaved
       // guard — unless a page's own dialog (Grant manually, a confirm) is
       // open over it: that click or Escape is the dialog's (DASH-295).
@@ -287,6 +293,7 @@ export const AppSettingsModal = ({
           className="flex flex-row items-center gap-2 empty:hidden"
         />
       </SettingsModal.Footer>
+      {overlay}
       {/* Mounted only while asking, so it opens above Settings. */}
       {leaveTo ? (
         <ConfirmationModal

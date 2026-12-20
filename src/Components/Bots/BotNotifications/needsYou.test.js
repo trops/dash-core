@@ -317,6 +317,22 @@ describe("needsYou — bots waiting for their test", () => {
     ]);
   });
 
+  it("a kept form leaves once a bot by its name is made another way", () => {
+    const items = needsYou({
+      recents: [
+        {
+          id: "f1",
+          kind: "botform",
+          title: "Meeting Reminder",
+          updatedAt: at(9),
+        },
+      ],
+      bots: [{ id: "b9", name: "meeting reminder " }],
+      now: NOW,
+    });
+    expect(items.some((i) => i.kind === "botform")).toBe(false);
+  });
+
   it("a kept form stays until it's created or discarded; an old test goes quiet", () => {
     const items = needsYou({
       recents: [

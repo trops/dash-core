@@ -88,9 +88,9 @@ export const ManageLayout = ({
               <section
                 aria-label={typeof heading === "string" ? heading : listLabel}
                 data-testid={testId ? `${testId}-list-pane` : undefined}
-                // The mockups' 272px list column (DASH-298): no Tailwind
-                // width step is that size.
-                style={{ width: 272 }}
+                // The list column: 272px in the mockups (DASH-298), wider so
+                // names read whole (John, 2026-12-20).
+                style={{ width: 340 }}
                 className={`flex-shrink-0 min-h-0 flex flex-col border-r ${hairline}`}
               >
                 {toolbar ? (

@@ -20,6 +20,7 @@ import {
   CHECK_KIND,
   filterChecks,
   groupChecks,
+  whatOf,
 } from "../../Checks/checkLibraryView";
 
 /** The picker's row words: Just made, came with, or its kind. */
@@ -97,7 +98,7 @@ export function CheckPicker({
       </div>
       {cur ? (
         <div className="flex flex-col gap-2" data-testid="check-picked">
-          <span className={`text-sm ${t.text}`}>{cur.what}</span>
+          <span className={`text-sm ${t.text}`}>{whatOf(cur)}</span>
           <KindLine check={cur} />
           {(cur.inputs || []).map((i) => (
             <div key={i.key} className="flex flex-col gap-1">

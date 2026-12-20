@@ -38,7 +38,11 @@ describe("DashboardStage — Create screen", () => {
       /if \(isCreateRequest\(d\)\) return openCreate\(d\);/,
     );
     expect(source).toMatch(/useCreateDoor\(\{ activePageRef \}\)/);
-    expect(source).toMatch(/\{createDoor\.render\(\{/);
+    expect(source).toMatch(/const createWindow = createDoor\.render\(\{/);
+    // Over Settings it is drawn inside Settings, so focus stays in it.
+    expect(source).toMatch(
+      /overlay=\{isAppSettingsOpen \? createWindow : null\}/,
+    );
   });
 
   test("a door's words reach the conversation's reply box; Start from's no-AI starts come here", () => {

@@ -159,3 +159,32 @@ describe("checkLibraryView (DASH-350)", () => {
     expect(forText({})).toBeNull();
   });
 });
+
+describe("whatOf", () => {
+  const { whatOf } = require("./checkLibraryView");
+  it("keeps a check's own words", () => {
+    expect(whatOf({ what: "Lint is clean.", kind: "command" })).toBe(
+      "Lint is clean.",
+    );
+  });
+  it("says what a command check with no words runs", () => {
+    expect(
+      whatOf({
+        what: "",
+        kind: "command",
+        check: { kind: "command", command: "npm run lint" },
+      }),
+    ).toBe(
+      "Runs npm run lint on the work. It passes when the command finishes without an error.",
+    );
+  });
+  it("says what a bot's verdict judges", () => {
+    expect(
+      whatOf({ kind: "bot", check: { judge: "Is the reply polite?" } }),
+    ).toBe("A bot judges: Is the reply polite?");
+  });
+  it("is empty when there's nothing to say", () => {
+    expect(whatOf({ kind: "script", check: {} })).toBe("");
+    expect(whatOf(null)).toBe("");
+  });
+});

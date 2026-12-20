@@ -38,6 +38,24 @@ export const GROUPS = [
   ["builtin", "Built in"],
 ];
 
+/**
+ * What a check checks, in words: its own "what", else a line made from what
+ * it runs, so a check adopted from a bot's old checks with no note (DASH-350)
+ * still says something when it's picked. Pure.
+ */
+export function whatOf(x) {
+  const own = String((x && x.what) || "").trim();
+  if (own) return own;
+  const c = (x && x.check) || {};
+  const kind = (x && x.kind) || c.kind;
+  if (kind === "command" && String(c.command || "").trim())
+    return `Runs ${String(c.command).trim()} on the work. It passes when the command finishes without an error.`;
+  if (kind === "rules") return "Checks the work against its rules.";
+  if (kind === "bot" && String(c.judge || "").trim())
+    return `A bot judges: ${String(c.judge).trim()}`;
+  return "";
+}
+
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** Checks whose name or what it checks has the search's words. */

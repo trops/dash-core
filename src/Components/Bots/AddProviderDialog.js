@@ -81,6 +81,8 @@ export const AddProviderDialog = ({ request, onClose }) => {
         <McpCatalogDetail
           onSave={handleSave}
           onCancel={close}
+          // The catalog's ‹ Back closes the dialog: back to the bot's Tools.
+          onBack={close}
           initialSelectedId={request.catalogId || null}
           initialCustom={request.custom || null}
         />
