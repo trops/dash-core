@@ -486,19 +486,6 @@ export const SkillsPage = ({
   return (
     <BoardPage
       testId="skills-page"
-      heading="Skills"
-      subHeading
-      headingAction={
-        <NewSkillMenu
-          items={[
-            { label: "Write one", onClick: () => openMode("new") },
-            { label: "Make with AI", onClick: makeWithAi },
-            { label: "From a bot…", onClick: () => openMode("frombot") },
-            { label: "Import folder…", onClick: importFolder },
-            { label: "Find shared text", onClick: () => openMode("shared") },
-          ]}
-        />
-      }
       modals={
         <>
           {deleteTarget ? (
@@ -532,15 +519,32 @@ export const SkillsPage = ({
         </>
       }
     >
-      {/* The board's two columns: the 272px list, then the open skill
-          beside a thin line. The page scrolls as one. */}
+      {/* The board's page: its heading row scrolls with it, 24px in from
+          each side (the page's own padding is 28px). */}
+      <div
+        className="flex flex-row items-center justify-between gap-2 min-w-0"
+        style={{ margin: "0 -4px", paddingTop: 20 }}
+      >
+        <div className="flex-1 min-w-0">
+          <SubHeading as="h1" title="Skills" padding={false} />
+        </div>
+        <NewSkillMenu
+          items={[
+            { label: "Write one", onClick: () => openMode("new") },
+            { label: "Make with AI", onClick: makeWithAi },
+            { label: "From a bot…", onClick: () => openMode("frombot") },
+            { label: "Import folder…", onClick: importFolder },
+            { label: "Find shared text", onClick: () => openMode("shared") },
+          ]}
+        />
+      </div>
+      {/* Then two columns: the 272px list, and the open skill beside a
+          thin line. The page scrolls as one and ends at its last row. */}
       <div
         className="grid gap-6 min-w-0"
-        // The board's page is 24px in from each side (the page's own
-        // padding is 28px) and ends at its last row.
         style={{
           gridTemplateColumns: "272px minmax(0, 1fr)",
-          margin: "0 -4px -20px",
+          margin: "2px -4px -20px",
         }}
       >
         {list}
