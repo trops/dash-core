@@ -124,7 +124,7 @@ export const LeadConversation = ({ ws }) => {
         // who it's with, no bar of switches. Past chats are in History.
         <header
           ref={headerRef}
-          className="flex-shrink-0 flex flex-row items-center gap-2.5 px-4 pb-2"
+          className="flex-shrink-0 flex flex-row items-center gap-2.5 px-4 pt-3 pb-2"
           data-testid="rail-lead-head"
         >
           <ChatAvatar variant="soft" className="h-8 w-8 rounded-full text-xs">
