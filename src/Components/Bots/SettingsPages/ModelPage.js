@@ -37,6 +37,10 @@ export function turnsState(stepsLimit, defaultSteps) {
   };
 }
 
+// The ⓘ beside Max turns per try (John, 2026-12-20).
+export const TURNS_HELP =
+  "The most steps one run of this bot may take; a step is one tool use. A run that reaches it stops and says so. Use Dash default to follow Settings › AI models › Run limits.";
+
 // How much it thinks, in the board's words (DASH-313). Bot settings: a
 // select; Add bot: three chips.
 export const THINK_OPTIONS = [
@@ -188,7 +192,7 @@ export const ModelPage = ({ form }) => {
         </>
       )}
       <div data-testid="bot-run-limits" className="flex flex-col gap-4">
-        <Field label="Max turns per try">
+        <Field label="Max turns per try" help={TURNS_HELP}>
           <NumberStepper
             ariaLabel="Max turns per try"
             unit="turns"

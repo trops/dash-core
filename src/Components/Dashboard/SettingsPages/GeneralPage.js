@@ -2,6 +2,7 @@ import React from "react";
 import {
   Card,
   Field,
+  HelpTip,
   InputText,
   ListRow,
   SelectInput,
@@ -74,11 +75,20 @@ export function generalChanges(saved = {}, staged = {}) {
   return out;
 }
 
-function SwitchRow({ label, checked, onChange }) {
+function SwitchRow({ label, help = null, checked, onChange }) {
   return (
     <ListRow
-      className="rounded-none"
-      title={label}
+      className="rounded-none pr-4"
+      title={
+        help ? (
+          <span className="flex flex-row items-center gap-1.5">
+            {label}
+            <HelpTip title={label}>{help}</HelpTip>
+          </span>
+        ) : (
+          label
+        )
+      }
       control={
         <Switch
           size="sm"
@@ -97,6 +107,31 @@ function SwitchRow({ label, checked, onChange }) {
  * @param {object} themes  the app's themes by key
  * @param {(patch: object) => void} onChange  stages one or more fields
  */
+/**
+ * The ⓘ notes (John, 2026-12-20): what each setting does. Name has none:
+ * its name says it.
+ */
+export const HELP = {
+  folder:
+    "Folders group dashboards in the left sidebar. A dashboard is in one folder or none. Folders are made in Settings › Dashboards.",
+  theme:
+    "The colors this dashboard uses. Themes are made and installed in Settings › Themes.",
+  scrollable:
+    "On: the page scrolls, and each row is as tall as its number says. Off: the whole page fits the window and its rows share the height.",
+  sidebar:
+    "Adds a side panel to this dashboard that stays put on every page: its list of pages and any widgets you place in it.",
+};
+
+/** "Make a folder": Settings › Dashboards with + New folder open. */
+function makeAFolder() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("dash:open-page", {
+      detail: { page: "dashboards", newFolder: true },
+    }),
+  );
+}
+
 export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
   const folders = [
     { value: NOT_IN_A_FOLDER, label: "Not in a folder" },
@@ -122,7 +157,25 @@ export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
           placeholder="Dashboard name"
         />
       </Field>
-      <Field label="Folder">
+      <Field
+        label="Folder"
+        help={HELP.folder}
+        hintBelow
+        hint={
+          sortedFolders(menuItems).length ? null : (
+            <span data-testid="general-no-folders">
+              You have no folders yet.{" "}
+              <button
+                type="button"
+                className="underline underline-offset-2"
+                onClick={makeAFolder}
+              >
+                Make a folder
+              </button>
+            </span>
+          )
+        }
+      >
         <SelectInput
           ariaLabel="Folder"
           value={
@@ -138,7 +191,7 @@ export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
           options={folders}
         />
       </Field>
-      <Field label="Theme">
+      <Field label="Theme" help={HELP.theme}>
         <SelectInput
           ariaLabel="Theme"
           value={values.themeKey || ""}
@@ -150,11 +203,13 @@ export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
       <Card variant="outline" title="Layout" padding="px-4 py-3">
         <SwitchRow
           label="Scrollable"
+          help={HELP.scrollable}
           checked={values.scrollable}
           onChange={(scrollable) => onChange({ scrollable })}
         />
         <SwitchRow
           label="Pinned sidebar"
+          help={HELP.sidebar}
           checked={values.sidebarEnabled}
           onChange={(sidebarEnabled) => onChange({ sidebarEnabled })}
         />

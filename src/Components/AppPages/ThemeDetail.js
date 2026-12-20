@@ -3,6 +3,7 @@ import {
   Button,
   Button3,
   ButtonIcon3,
+  HelpTip,
   SectionLabel,
   SegmentedControl,
   StatusBadge,
@@ -28,6 +29,9 @@ const STRENGTH_OPTIONS = [
   { value: "balanced", label: "Balanced" },
   { value: "bold", label: "Bold" },
 ];
+// The ⓘ beside Strength (John, 2026-12-20).
+export const STRENGTH_HELP =
+  "How much of the theme's primary colour tints backgrounds, cards, panels and lines. Subtle stays close to plain dark or light; Bold is strongly tinted. Buttons and links keep the accent colour either way.";
 const strengthOf = (raw) =>
   STRENGTH_OPTIONS.some((o) => o.value === (raw && raw.strength))
     ? raw.strength
@@ -389,7 +393,16 @@ export const ThemeDetail = ({
           )}
         </DetailSection>
 
-        <DetailSection title="Strength" testId="theme-strength">
+        <DetailSection
+          title={
+            <span className="flex flex-row items-center gap-1.5">
+              Strength
+              <HelpTip title="Strength">{STRENGTH_HELP}</HelpTip>
+            </span>
+          }
+          label="Strength"
+          testId="theme-strength"
+        >
           <span className="self-start">
             <SegmentedControl
               ariaLabel="Strength"

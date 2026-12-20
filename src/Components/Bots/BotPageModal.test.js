@@ -227,10 +227,10 @@ describe("the Bot settings window's hosts (DASH-287)", () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
-  test("the window is the mockup's size; a Dash team page keeps the old one", () => {
+  test("the window is the standard xl size (John, 2026-12-20)", () => {
     setup({ botId: "b1" });
-    expect(mockModalProps.width).toBe("w-[min(1160px,calc(100vw-32px))]");
-    expect(mockModalProps.height).toBe("h-[min(844px,calc(100vh-56px))]");
+    expect(mockModalProps.width).toBe("w-[min(1600px,calc(100vw-64px))]");
+    expect(mockModalProps.height).toBe("h-[min(1100px,calc(100vh-64px))]");
   });
 
   test("Cancel on another bot tells the host it's still unsaved", () => {

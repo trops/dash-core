@@ -193,7 +193,10 @@ export const PlannerRail = ({
   const expanded =
     shown &&
     ((editing && overEditor) ||
-      (tab === "lead" && (full || (wantsFull && !autoOff))));
+      // Popped out, every tab shows in the window (John, 2026-12-20); only
+      // the Lead's own "needs the room" opens it by itself.
+      full ||
+      (tab === "lead" && wantsFull && !autoOff));
   // The Lead mounts the first time the rail opens or a door fires, then
   // stays (its conversation carries on while hidden).
   const [leadOn, setLeadOn] = useState(false);
@@ -368,7 +371,16 @@ export const PlannerRail = ({
                       tooltip="Back to the rail"
                       onClick={back}
                     />
-                  ) : null}
+                  ) : (
+                    // Pop the panel out into the full view, any tab, to
+                    // read it bigger (John, 2026-12-20); its ⤡ comes back.
+                    <ButtonIcon3
+                      icon="expand"
+                      ariaLabel="Open in a window"
+                      tooltip="Open in a window"
+                      onClick={openFull}
+                    />
+                  )}
                   <ButtonIcon3
                     icon="xmark"
                     ariaLabel={`Close ${lead.name}`}
@@ -429,6 +441,12 @@ export const PlannerRail = ({
             <div
               className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-4 py-3"
               data-testid={`planner-tab-${tab}`}
+              // Popped out, the list reads in a centered column.
+              style={
+                expanded
+                  ? { width: "100%", maxWidth: 760, margin: "0 auto" }
+                  : undefined
+              }
             >
               {tab === "inbox" ? (
                 <NeedsYouSection

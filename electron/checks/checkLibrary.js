@@ -185,6 +185,17 @@ function cleanYourCheck(input) {
     };
   }
   if (str(input.createdAt, 40)) out.createdAt = str(input.createdAt, 40);
+  // A duplicated package check keeps where it came from (a remix).
+  if (isObj(input.remixedFrom) && str(input.remixedFrom.name, MAX_NAME)) {
+    const r = input.remixedFrom;
+    out.remixedFrom = {
+      kind: "check",
+      name: str(r.name, MAX_NAME),
+      ...(str(r.check, 200) ? { check: str(r.check, 200) } : {}),
+      ...(str(r.package, 200) ? { package: str(r.package, 200) } : {}),
+      ...(str(r.version, 40) ? { version: str(r.version, 40) } : {}),
+    };
+  }
   return { check: out };
 }
 

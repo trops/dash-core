@@ -975,6 +975,13 @@ const DashboardStageInner = ({
           nonce: Date.now(),
         },
       });
+    } else if (d.page === "dashboards" && d.newFolder) {
+      // Dashboard settings' "Make a folder" (John, 2026-12-20): Settings ›
+      // Dashboards with + New folder open, in place of Dashboard settings.
+      setIsConfigModalOpen(false);
+      handleOpenPage("dashboards", {
+        folderLink: { newFolder: true, nonce: Date.now() },
+      });
     } else if (d.page === "dashboard-settings") openConfig(d.tab);
     else if (d.page) handleOpenPage(d.page);
   };

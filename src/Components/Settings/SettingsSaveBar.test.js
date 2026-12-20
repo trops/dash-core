@@ -36,3 +36,20 @@ test("always: the footer shows greyed with nothing to save (AI models, DASH-343)
   expect(screen.getByText("No unsaved changes")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
+
+test("canDiscard: Discard leaves an edit with nothing changed", () => {
+  const onDiscard = jest.fn();
+  render(
+    <SettingsSaveBar dirty={false} canDiscard onDiscard={onDiscard} always />,
+  );
+  const btn = screen.getByRole("button", { name: "Discard" });
+  expect(btn).toBeEnabled();
+  btn.click();
+  expect(onDiscard).toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("without canDiscard, Discard waits for a change", () => {
+  render(<SettingsSaveBar dirty={false} onDiscard={() => {}} always />);
+  expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
+});

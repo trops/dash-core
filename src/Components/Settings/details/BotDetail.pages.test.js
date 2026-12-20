@@ -223,6 +223,28 @@ describe("BotDetail pages (DASH-287)", () => {
     expect(screen.getByTestId("changes")).toHaveTextContent("3");
   });
 
+  it("Tools: the ask level has an ⓘ that says what each one does", () => {
+    setup({ initialPage: "tools" });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "About When Triage wants to change something",
+      }),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Ask before writes: it reads freely",
+    );
+  });
+
+  it("Model: Max turns per try has an ⓘ that says what it limits", () => {
+    setup({ initialPage: "model" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "About Max turns per try" }),
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "a step is one tool use",
+    );
+  });
+
   it("Commands: remove one, add one, never-runs", () => {
     setup({ initialPage: "cmds" });
     fireEvent.click(screen.getByRole("button", { name: "Remove npm test" }));

@@ -432,7 +432,9 @@ const DashboardsMenu = ({
     <div ref={anchorRef}>
       <Sidebar.Item
         className={NAV_ROW}
-        icon={<FontAwesomeIcon icon="clone" className="h-3.5 w-3.5" />}
+        icon={
+          <FontAwesomeIcon icon="table-cells-large" className="h-3.5 w-3.5" />
+        }
         active={open}
         attention={waiting}
         attentionLabel="A dashboard needs you"
@@ -510,7 +512,7 @@ const DashboardsMenu = ({
                   <div className="flex flex-row items-center">
                     <div className="flex-1 min-w-0">
                       <ListRow
-                        icon="clone"
+                        icon="table-cells-large"
                         onClick={() => {
                           close();
                           onOpenAll();

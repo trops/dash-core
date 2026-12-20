@@ -25,6 +25,8 @@ export const SettingsFooterSlot = createContext(null);
  * @param {() => *}  onDiscard
  * @param {string}   saveLabel  "Save" (or "Create" for a new one)
  * @param {boolean}  canSave    false keeps Save off even when dirty
+ * @param {boolean}  canDiscard Discard on even with no changes: it leaves
+ *   an edit opened with nothing changed (default: only when dirty)
  * @param {string}   testId     the bar's data-testid
  * @param {string}   statusTestId  the "Unsaved changes" line's
  * @param {boolean}  always     in Settings, show the footer with nothing
@@ -36,6 +38,7 @@ export const SettingsSaveBar = ({
   saving = false,
   onSave,
   onDiscard,
+  canDiscard = null,
   saveLabel = "Save",
   canSave = true,
   testId = "settings-save-bar",
@@ -55,7 +58,7 @@ export const SettingsSaveBar = ({
       </span>
       <Button2
         title="Discard"
-        disabled={!dirty || saving}
+        disabled={!(canDiscard == null ? dirty : canDiscard || dirty) || saving}
         onClick={onDiscard}
       />
       <Button

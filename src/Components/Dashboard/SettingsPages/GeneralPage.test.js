@@ -252,3 +252,51 @@ describe("applyDashboardSettings › general", () => {
     ).toBe(workspace);
   });
 });
+
+describe("General page help and folders (John, 2026-12-20)", () => {
+  const { GeneralPage } = require("./GeneralPage");
+  const values = {
+    name: "Code Factory",
+    menuId: null,
+    themeKey: null,
+    scrollable: true,
+    sidebarEnabled: false,
+  };
+  it("each setting but Name has an ⓘ that shows what it does", () => {
+    render(<GeneralPage values={values} menuItems={[]} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "About Folder" }));
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Folders group dashboards",
+    );
+    for (const n of ["Theme", "Scrollable", "Pinned sidebar"]) {
+      expect(
+        screen.getByRole("button", { name: `About ${n}` }),
+      ).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: "About Name" })).toBeNull();
+  });
+  it("with no folders it says so, and Make a folder opens New folder", () => {
+    const heard = jest.fn();
+    window.addEventListener("dash:open-page", heard);
+    render(<GeneralPage values={values} menuItems={[]} onChange={() => {}} />);
+    expect(screen.getByTestId("general-no-folders")).toHaveTextContent(
+      "You have no folders yet.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Make a folder" }));
+    expect(heard.mock.calls[0][0].detail).toEqual({
+      page: "dashboards",
+      newFolder: true,
+    });
+    window.removeEventListener("dash:open-page", heard);
+  });
+  it("with folders, no hint", () => {
+    render(
+      <GeneralPage
+        values={values}
+        menuItems={[{ id: 2, name: "Work" }]}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("general-no-folders")).toBeNull();
+  });
+});

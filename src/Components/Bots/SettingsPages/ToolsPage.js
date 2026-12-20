@@ -36,6 +36,9 @@ export const ASK_OPTIONS = [
   { value: "allow", label: "Don't ask" },
   { value: "unattended", label: "Unattended" },
 ];
+// The ⓘ beside "When it wants to change something" (John, 2026-12-20).
+export const ASK_HELP =
+  "Ask me every time: it asks before every tool, reads included. Ask before writes: it reads freely and asks before anything that sends, changes or deletes. Don't ask: it runs most tools without asking; Unattended never asks, and works only inside its folders.";
 // The search shows past this many tools.
 const TOOL_SEARCH_MIN = 12;
 
@@ -156,7 +159,7 @@ function ToolPicker({ s, form }) {
             <ListRow
               flush
               size="sm"
-              className="rounded-none"
+              className="rounded-none pr-4"
               testId={`tool-group-${name}`}
               leading={
                 <Checkbox
@@ -337,7 +340,7 @@ function Services({ form }) {
     return (
       <ListRow
         testId={`service-${s.serverName}`}
-        className="rounded-none"
+        className="rounded-none pr-4"
         chosen={on}
         leading={
           <Checkbox
@@ -383,7 +386,7 @@ function Services({ form }) {
   const catalogRow = ({ catalog: c, key }) => (
     <ListRow
       testId={`service-catalog-${c.id}`}
-      className="rounded-none"
+      className="rounded-none pr-4"
       title={bold(c.name)}
       control={
         <Button2
@@ -547,7 +550,7 @@ function Folders({ form }) {
             <div key={f} className={i ? `border-t ${t.hairline}` : ""}>
               <ListRow
                 size="lg"
-                className="rounded-none"
+                className="rounded-none pr-4"
                 mono
                 title={f}
                 control={
@@ -602,6 +605,7 @@ export const ToolsPage = ({ form }) => {
             ? "When it wants to change something"
             : `When ${botName} wants to change something`
         }
+        help={ASK_HELP}
         hint={
           form.newBot
             ? null
