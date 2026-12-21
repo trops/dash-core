@@ -10,7 +10,7 @@
  *   const { defaultMainApi } = require("@trops/dash-core/electron");
  *   contextBridge.exposeInMainWorld("mainApi", defaultMainApi);
  */
-const { ipcRenderer, shell, clipboard } = require("electron");
+const { ipcRenderer, shell } = require("electron");
 
 // Listeners added with mainApi.on, by the id it returns.
 let _nextListenerId = 0;
@@ -131,13 +131,17 @@ function createMainApi(extensions = {}) {
     // permission. navigator.clipboard asks for "clipboard-sanitized-write",
     // and the app's permission handler refuses all but notifications, so
     // its writeText fails and nothing was copied.
+    // Electron 44 removed `clipboard` from renderers, preloads included
+    // (DASH-352), so the copy happens in the main process: the app
+    // registers "clipboard:write-text" (dash-electron public/electron.js).
+    // Resolves true when copied; rejects when the app has no handler, and
+    // copyText (Jobs/JobLog.js) then tries the next way.
     clipboard: {
-      writeText: (text) => {
-        if (!clipboard || typeof clipboard.writeText !== "function")
-          return false;
-        clipboard.writeText(String(text == null ? "" : text));
-        return true;
-      },
+      writeText: (text) =>
+        ipcRenderer.invoke(
+          "clipboard:write-text",
+          String(text == null ? "" : text),
+        ),
     },
 
     // included these in the bridge
