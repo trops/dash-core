@@ -1,0 +1,119 @@
+# FINDINGS: Connector Gateway Spike (DASH-351)
+
+**PRD:** [connector-gateway-spike.md](../../requirements/prd/connector-gateway-spike.md) · **Plan:** [PLAN.md](PLAN.md) · **Demo:** [demo.md](demo.md)
+**Status:** E1 **passed** (in-app on John's Mac; signed, notarized and run in CI). **E1 on Electron 45's own Node (no Bun): passed outside the app** (Dash's real host code + the real bundle on Electron 45.8.2's binary); the packaged-app and signed-build checks of this route are still to do. E2 and E3 wait for John's go-ahead.
+
+## Versions tested
+
+| Thing                                       | Version                                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenConnector (`@oomol-lab/open-connector`) | 1.12.1 (pinned exactly)                                                                                                                                   |
+| Bun (compiles the sidecar)                  | 1.5.0 (has the Brotli CVE fix; OpenConnector needs ≥ 1.4.4)                                                                                               |
+| Electron / its Node                         | 39.8.9 / 22.22.1, below OpenConnector's Node minimum of 22.23.4, so a **Bun sidecar**; then 45.8.2 / 24.24.0 (DASH-352), which runs it on Dash's own Node |
+| esbuild (bundles it for Node)               | 0.25.12 (already in dash-electron)                                                                                                                        |
+| dash-core / dash-electron                   | spike branches `feat/DASH-351-connector-gateway-spike` off master (2026-12-20)                                                                            |
+| Mac                                         | Apple Silicon, macOS 26.3                                                                                                                                 |
+
+## E1: Sidecar in the packaged app (**pass**)
+
+### Numbers
+
+| Measure                                                 | Selected providers¹ | All providers | Kill limit       |
+| ------------------------------------------------------- | ------------------- | ------------- | ---------------- |
+| Sidecar file                                            | **137 MB**          | 260 MB        | **John decides** |
+| … zipped (what a download adds)                         | 66 MB               | 80 MB         |                  |
+| Cold start, spawn → healthy (first run of a new binary) | 1.9 s               | 3.8 s         | 5 s              |
+| Cold start, spawn → healthy (normal)                    | **0.08 s**          | 0.15 s        | 5 s              |
+| Memory after first action                               | 59–60 MB            | 172 MB        | 300 MB           |
+| Memory idle (60 s)                                      | **39–60 MB**        | 172 MB        | 300 MB           |
+| First action (`hackernews.get_top_stories`, no sign-in) | 0.17–0.18 s         | 0.15 s        | —                |
+
+¹ github, slack, notion, jira, confluence, hackernews. The packaged-app figures (first column) come from **inside "Dash Connector Spike.app"** on John's Mac. Started through `window.mainApi.connectors.start()` it took 80 ms to healthy, the first action took 173 ms, memory was 59 MB, and 39 MB after 60 s idle.
+
+**Where the size comes from:** the Bun runtime alone is **~132 MB** (`node_modules/bun/bin/bun` is 139 MB). Provider code adds ~4 MB for six providers and ~125 MB for all. So the floor for any sidecar on Bun 1.5 is about 130 MB on disk. The Dash app is 1.1–1.2 GB today (app.asar 761 MB), so the selected build adds roughly **12%**.
+
+### What was checked
+
+- ✅ Started from the packaged app's `Contents/Resources/open-connector-sidecar`, **only on first use** (nothing at launch).
+- ✅ Listens on **127.0.0.1 only** (`lsof`: `127.0.0.1:47153`).
+- ✅ Keys file `<userData>/connectors/keys.json` is mode 600 and holds three `enc:v1:` values (sealed by the macOS keychain). No key or token is on disk in plain text.
+- ✅ The status Dash returns to the renderer never contains a token (unit test plus live check).
+- ✅ A bad action id (`../v1/health`) is refused before it reaches the sidecar.
+- ✅ **Quitting Dash stops the sidecar** (the pipe closes; pid gone within 5 s).
+- ✅ Flag off: no IPC registered (unit test), and a flag-off build bundles no sidecar (`forge.config.js` evaluated without the flag: no `extraResource`).
+- ✅ dash-core `npm run ci` passed (all validation steps, dist outputs present).
+- ✅ **Signed, notarized, and runs under the hardened runtime** ([run 50650106421](https://github.com/trops/dash-electron/actions/runs/50650106421), workflow `spike-connector-gateway.yml`, artifact only, no release):
+  - App `codesign --verify --deep --strict` OK, `spctl` OK. The sidecar is signed with Dash's Developer ID, flags `library-validation,runtime`, and needs **only `allow-jit`** (Dash's existing entitlements; nothing new).
+  - Apple notary service: **Accepted**, stapled. Gatekeeper accepts the notarized app from the DMG.
+  - The signed sidecar run from the notarized DMG: healthy in 0.9 s (cold CI runner), Hacker News action OK, 58 MB.
+  - Notarized arm64 DMG: 379 MB.
+- ⏳ Force-kill of Dash (not a clean quit): not tested yet. Expected to behave the same, because the sidecar's stdin closes either way.
+
+### Things found while building E1
+
+1. **OpenConnector's own MCP endpoint has 5 general tools** (`search_actions`, `execute_action`, …), not one tool per action. Dash's per-tool allow-lists, Read-only / Changes labels and approval cards would only ever see `execute_action`. E2 compares this with a per-action adapter.
+2. **`providerClass: "connector"` is already taken** in dash-core (LLM/Claude connectors). The new kind should be `providerClass: "mcp"` with `mcpConfig.transport: "openconnector"`.
+3. **Packaging trap (fixed):** Electron Forge packed `build-sidecar/` into `app.asar` too, shipping the sidecar twice. Fixed with a `packagerConfig.ignore` for that folder.
+4. **Identity trap (avoided):** a worktree build with the usual `.env` would share the real Dash's data folder. The spike app is built as "Dash Connector Spike" with `REACT_APP_IDENTIFIER=dash-connector-spike`. Any future test build needs the same care.
+5. **Lockfile drift:** adding OpenConnector to dash-electron's devDependencies moved 10 top-level packages to newer minor versions (e.g. zod 4.3.6 → 4.6.7, @hono/node-server 1.19.9 → 2.1.13). Harmless on the spike branch, but **a production version should give the sidecar its own `package.json` / lockfile** (e.g. `sidecar/open-connector/package.json`) so the app's dependencies never move.
+6. The renderer needed a small `mainApi.connectors` group (`electron/api/connectorsApi.js`) to reach the spike IPC. It wasn't in PLAN's file list; added and noted here.
+7. dash-electron calls `dashCore.setupConnectorIpc?.()`, so a dash-electron build against a dash-core without the spike still starts.
+
+## Production path: where the size goes (John asked, 2026-12-20)
+
+The ~130 MB is the **Bun runtime**, needed only because Electron 39's Node (22.22.1) is older than OpenConnector's minimum. Production options:
+
+1. **Upgrade Electron to 43.8.4+ (Node 24.22.1+; tracked in DASH-352) and run OpenConnector on Electron's own Node** (a `utilityProcess`, still isolated). No second runtime ships, so the cost is just OpenConnector's code: a few MB for a handful of providers, up to ~170 MB unpacked for all (to be measured). Electron 39 has had no release since May 2026 and is outside Electron's "latest three majors" support window (43–45 today; newest is 45.8.2, all on Node 24.24), so this upgrade is worth doing anyway.
+2. **Download the helper on first use.** Dash.app stays the same size; the first time someone adds a Connector, Dash fetches the signed, notarized helper (~66 MB) and checks its signature. Good if the Electron upgrade has to wait.
+3. **Bundled helper (what E1 tested):** works today, +137 MB on disk.
+
+Recommendation: 1 for the real build, 2 as a fallback if the upgrade is delayed.
+
+## E1 again: on Electron 45's own Node, no Bun (2026-12-21)
+
+DASH-352 moved Dash to Electron 45.8.2 (Node 24.24.0, above OpenConnector's `^24.22.1`), so option 1 above was tried.
+
+**How it runs:** `npm run build:open-connector-node` bundles `sidecar/open-connector/server.mjs` and only the chosen providers with esbuild (already in the app's dependencies), and copies just their catalog and the migrations beside it (`build-sidecar/open-connector-node/`). Dash starts it with **its own binary**: `spawn(process.execPath, [server.mjs], { env: { ELECTRON_RUN_AS_NODE: "1", … } })`, the same way Dash already runs `command: "node"` MCP servers. Everything else is unchanged: secrets only in the child's env, 127.0.0.1 only, start on first use, stop when Dash quits. OpenConnector ships compiled JavaScript and uses the built-in `node:sqlite`, so there is nothing native to rebuild.
+
+| Measure                                     | Bun helper (selected) | **Electron's Node (selected)¹**   | Electron's Node (all providers)     |
+| ------------------------------------------- | --------------------- | --------------------------------- | ----------------------------------- |
+| Added to the app on disk                    | 137 MB                | **3.9 MB** (0.9 MB of it catalog) | 148 MB (119 MB catalog, 29 MB code) |
+| Spawn → healthy                             | 0.08 s                | **0.12 s**                        | 0.21 s                              |
+| First action (`hackernews.get_top_stories`) | 0.17 s                | **0.15–0.16 s**                   | 0.39 s                              |
+| Memory after first action                   | 59–60 MB              | **91–92 MB**                      | 193 MB                              |
+| Memory idle (60 s)                          | 39–60 MB              | **90 MB**                         | 147 MB                              |
+
+¹ Same six providers as E1. Measured on John's Mac with Electron 45.8.2's binary as Node, three runs plus a run through dash-core's real `createOpenConnectorHost` (`scriptPath` mode): healthy in 117 ms, first action 149 ms (500 story ids), 91 MB, status never shows a token, process gone after Dash's stop.
+
+**Memory:** Electron's binary running as plain Node uses **55 MB by itself**, so OpenConnector adds ~36 MB; the Bun helper had a smaller base. All within the 300 MB limit.
+
+**Size:** the 137 MB Bun runtime is gone. Six providers add 3.9 MB to Dash. All providers' code is 29 MB; most of the rest is their catalog (119 MB), which the PRD already plans to deliver through dash-registry rather than ship.
+
+**Found while doing it:**
+
+1. OpenConnector's build helper (`getConnectorBuildOptions`) is written for Bun, but its provider plugin works with esbuild as-is. Only its end-of-build check reads Bun's `result.success`; the script checks the registry was replaced itself.
+2. Bundled, the runtime looks for its catalog beside the bundle; the script points that at `./open-connector/`.
+3. **All providers:** the SFTP provider pulls `ssh2`, which has two optional native add-ons loaded inside try/catch. They are left out (`.node` files external); ssh2 falls back to plain JavaScript. The six selected providers don't use them.
+4. Run unbundled (straight from `node_modules`), it loads every provider: 227 MB. Bundling with only the chosen providers is what keeps it small.
+
+**Code (spike branches, local):** dash-core `openConnectorHost.js` takes `scriptPath` (+ `nodeBinary`, default `process.execPath`) besides `binaryPath`, with 3 new tests (15 pass). dash-electron `public/electron.js` uses the Node bundle when it's present and Electron's Node is ≥ 24.22, else the Bun helper; `forge.config.js` ships `open-connector-node/` in a flagged build (`DASH_CONNECTORS_RUNTIME=bun` ships the Bun helper instead).
+
+**Still to do for this route:** a packaged "Dash Connector Spike" on Electron 45 (the keys go through the keychain, so a first launch may prompt), and a signed, notarized CI build to confirm the hardened runtime runs the script as Node. Dash's signed builds already run `ELECTRON_RUN_AS_NODE` MCP servers (checked in DASH-352), so this is expected to pass.
+
+**Updated recommendation:** run OpenConnector on Electron's own Node. Ship a few providers' code in the app and fetch the catalog (and possibly provider code) through dash-registry.
+
+## E2: Connected account as a Dash provider
+
+_Not started. Waiting for John's go-ahead after E1._
+
+## E3: One-click OAuth table
+
+_Not started. Needs test OAuth apps registered by John (Slack, GitHub, Atlassian or Notion)._
+
+## Fit checks (paper)
+
+_After E2._
+
+## Go / no-go
+
+_After E2 and E3._ **E1 alone: go.** Startup, memory, signing and notarization are all well within limits. On Electron 45's own Node the size question is settled: six providers add 3.9 MB instead of 137 MB.

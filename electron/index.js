@@ -130,10 +130,14 @@ registerPrompts();
 const dashboardConfigValidator = require("./schema/dashboardConfigValidator");
 const dashboardConfigUtils = require("./schema/dashboardConfigUtils");
 
+// --- Connector gateway spike (DASH-351, behind DASH_EXPERIMENTAL_CONNECTORS) ---
+const { setupConnectorIpc } = require("./connectors/ipc");
+
 // --- Factory: createMainApi ---
 const { createMainApi, defaultMainApi } = require("./api/mainApi");
 
 module.exports = {
+  setupConnectorIpc,
   // Controllers (namespaced)
   dialogController,
   secureStoreController,
