@@ -1,7 +1,7 @@
 # FINDINGS: Connector Gateway Spike (DASH-351)
 
 **PRD:** [connector-gateway-spike.md](../../requirements/prd/connector-gateway-spike.md) · **Plan:** [PLAN.md](PLAN.md) · **Demo:** [demo.md](demo.md)
-**Status:** E1 **passed** (in-app on John's Mac; signed, notarized and run in CI). **E1 on Electron 45's own Node (no Bun): passed outside the app** (Dash's real host code + the real bundle on Electron 45.8.2's binary); the packaged-app and signed-build checks of this route are still to do. E2 and E3 wait for John's go-ahead.
+**Status:** E1 **passed** (in-app on John's Mac; signed, notarized and run in CI). **E1 on Electron 45's own Node (no Bun): passed** — outside the app, in a packaged app on John's Mac, and signed + notarized in CI (2026-12-21). E2 and E3 wait for John's go-ahead.
 
 ## Versions tested
 
@@ -96,9 +96,22 @@ DASH-352 moved Dash to Electron 45.8.2 (Node 24.24.0, above OpenConnector's `^24
 3. **All providers:** the SFTP provider pulls `ssh2`, which has two optional native add-ons loaded inside try/catch. They are left out (`.node` files external); ssh2 falls back to plain JavaScript. The six selected providers don't use them.
 4. Run unbundled (straight from `node_modules`), it loads every provider: 227 MB. Bundling with only the chosen providers is what keeps it small.
 
-**Code (spike branches, local):** dash-core `openConnectorHost.js` takes `scriptPath` (+ `nodeBinary`, default `process.execPath`) besides `binaryPath`, with 3 new tests (15 pass). dash-electron `public/electron.js` uses the Node bundle when it's present and Electron's Node is ≥ 24.22, else the Bun helper; `forge.config.js` ships `open-connector-node/` in a flagged build (`DASH_CONNECTORS_RUNTIME=bun` ships the Bun helper instead).
+**Code (spike branches, pushed 2026-12-21):** dash-core `openConnectorHost.js` takes `scriptPath` (+ `nodeBinary`, default `process.execPath`) besides `binaryPath`, with 3 new tests (15 pass). dash-electron `public/electron.js` uses the Node bundle when it's present and Electron's Node is ≥ 24.22, else the Bun helper; `forge.config.js` ships `open-connector-node/` in a flagged build (`DASH_CONNECTORS_RUNTIME=bun` ships the Bun helper instead).
 
-**Still to do for this route:** a packaged "Dash Connector Spike" on Electron 45 (the keys go through the keychain, so a first launch may prompt), and a signed, notarized CI build to confirm the hardened runtime runs the script as Node. Dash's signed builds already run `ELECTRON_RUN_AS_NODE` MCP servers (checked in DASH-352), so this is expected to pass.
+### Packaged app and signed build (2026-12-21): **pass**
+
+| Check                                                                                        | Result                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Signed + notarized CI build (arm64, `spike-connector-gateway.yml`, run 50849675772)          | App signature OK, Gatekeeper OK, notarization **Accepted**; the bundle is 4.3 MB inside the app, sealed by the app's own signature (no separate helper to sign) |
+| OpenConnector on the notarized app's own binary (`ELECTRON_RUN_AS_NODE`, hardened runtime)   | Node 24.24.0; healthy in 615 ms cold on the CI runner (OpenConnector ready in 225 ms); `hackernews.get_top_stories` OK; 97 MB                                   |
+| Packaged "Dash Connector Spike" on John's Mac, Dash's real host through `mainApi.connectors` | `start()` 151 ms (spawn → ready 122 ms, → healthy 127 ms); first action 168 ms (status 200, story ids); 85 MB after start, 92 MB after the action; 0 restarts   |
+| The process                                                                                  | The app's own binary as Node, listening on `127.0.0.1:47153` only                                                                                               |
+| Keys                                                                                         | Its own keychain item ("Dash Connector Spike Safe Storage"), created with no prompt; status never shows a token                                                 |
+| Quit                                                                                         | OpenConnector gone within 1 s of quitting the app                                                                                                               |
+
+**Found:** Electron names the data folder and the safeStorage keychain item after package.json's `productName`, not the bundle name or `REACT_APP_PACKAGE_NAME`. The spike app was still "Dash" inside, so opened on a Mac with Dash it would have used the real Dash's `~/Library/Application Support/Dash` and "Dash Safe Storage" key. The local check set `productName` and its own `--user-data-dir`; the spike workflow now sets `productName` too. Worth remembering for any side-by-side build of Dash (Dash Test sets `--user-data-dir`).
+
+**Not checked:** a long-running session (hours), sleep/wake, and a crash restart inside the packaged app; these belong with E2, where bots use it for real.
 
 **Updated recommendation:** run OpenConnector on Electron's own Node. Ship a few providers' code in the app and fetch the catalog (and possibly provider code) through dash-registry.
 
