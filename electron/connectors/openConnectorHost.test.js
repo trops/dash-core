@@ -184,7 +184,7 @@ describe("connectors ipc", () => {
     assert.deepEqual(handled, []);
   });
 
-  it("registers its three channels when the flag is on", () => {
+  it("registers its channels when the flag is on", () => {
     const handled = [];
     setupConnectorIpc({
       ipcMain: { handle: (ch) => handled.push(ch) },
@@ -194,6 +194,7 @@ describe("connectors ipc", () => {
       env: { DASH_EXPERIMENTAL_CONNECTORS: "1" },
     });
     assert.deepEqual(handled.sort(), [
+      "connectors:connect",
       "connectors:run-action",
       "connectors:start",
       "connectors:status",
