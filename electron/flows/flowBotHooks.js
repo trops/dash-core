@@ -111,6 +111,10 @@ function flowBotHooks(ctl) {
           ...(opts.workingDir ? { workingDir: opts.workingDir } : {}),
           ...(opts.limits ? { limits: opts.limits } : {}),
           ...(opts.ownWork ? { ownWork: true } : {}),
+          // A bot's checks job is its run's team's (DASH-347).
+          ...(opts.workspaceId != null
+            ? { workspaceId: opts.workspaceId }
+            : {}),
         });
       // A bot's checks job (its own retries, a reviewer's verdict) finishes
       // work already started, so a paused bot still does it — like a run
