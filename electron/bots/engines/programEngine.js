@@ -82,6 +82,18 @@ const programEngine = {
     const tool = async (provider, name, args = {}) => {
       const id = `program-tool-${++calls}`;
       q.push({ type: "tool_call", id, name, input: args });
+      // The run left this provider (or this tool of it) out (DASH-353): never
+      // sent to the one that has the name instead.
+      const out = (ctx.leftOut || []).find((x) =>
+        x.tool
+          ? x.tool === name && (x.provider === provider || x.type === provider)
+          : x.provider === provider,
+      );
+      if (out) {
+        const why = `this run uses ${out.using || "Dash's own tool"} instead`;
+        q.push({ type: "tool_result", id, name, output: why, isError: true });
+        throw new Error(`${provider}.${name} wasn't called: ${why}`);
+      }
       const allowed = ctx.requestPermission
         ? await ctx.requestPermission(name, args)
         : { allow: true };

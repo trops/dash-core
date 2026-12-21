@@ -14,6 +14,7 @@ import { resultNameFor } from "./resultNames";
 import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
 import { cleanIpcError } from "../../../utils/errorUtils";
+import { onePerType } from "../../../utils/serviceAccounts";
 import { useBotTest } from "../../Bots/useBotTest";
 import { useBotSkills } from "./useBotSkills";
 import {
@@ -410,6 +411,17 @@ export const BotDetail = ({
     };
   }, [effectiveProvider]);
 
+  // A bot uses one provider of each type (DASH-353): the one that has this
+  // one's type, by the name its row shows.
+  const usesInstead = (name) => {
+    const picked = selectedServers || [];
+    const names = picked.includes(name) ? picked : [...picked, name];
+    const left = onePerType(names, toolSources).skipped.find(
+      (s) => s.name === name,
+    );
+    return left ? prettyServer(left.using) : null;
+  };
+
   // Configured providers + any the bot already has (so a provider that was
   // since removed still shows, checked, and isn't silently dropped on save).
   const availableServers = [
@@ -424,6 +436,8 @@ export const BotDetail = ({
       })),
   ].map((s) => ({
     serverName: s.name,
+    // The one of its type this bot already uses instead (DASH-353), or null.
+    usesInstead: usesInstead(s.name),
     // A Claude connector by its own name; its status says what it is.
     label:
       s.connector && s.server

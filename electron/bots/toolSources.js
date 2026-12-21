@@ -236,20 +236,38 @@ async function ensureBotServers({
  * server with no entry (provider deleted, or provider info unreadable) gets no
  * tools. Omit it only where no provider info exists at all (unit callers).
  *
- * @param {{ bot, connected, providerLimits?: Record<string, string[]|null> }} args
+ * Tool names are unique (DASH-353): the AI names only the tool, and the
+ * Claude engine takes no list with a name twice. Dash's own tools
+ * (`reserved`) keep theirs, then the first provider in the bot's list; the
+ * rest are left out and returned as `clashes`.
+ *
+ * @param {{ bot, connected, providerLimits?: Record<string, string[]|null>,
+ *   reserved?: string[] }} args
+ * @returns {{ tools, toolServer, allowedFor,
+ *   clashes: { tool: string, provider: string, using: string|null }[] }}
+ *   using: the provider whose tool is used; null when it's Dash's own
  */
-function resolveBotTools({ bot, connected = [], providerLimits }) {
-  const wanted = new Set(
-    Array.isArray(bot && bot.mcpServers) ? bot.mcpServers : [],
-  );
+function resolveBotTools({
+  bot,
+  connected = [],
+  providerLimits,
+  reserved = [],
+}) {
+  const wanted = Array.isArray(bot && bot.mcpServers) ? bot.mcpServers : [];
+  const own = new Set(reserved);
+  const clashes = [];
   const selections = (bot && bot.toolSelections) || {};
   const workspaceId = bot && bot.workspaceId;
   const tools = [];
   const toolServer = Object.create(null);
   const allowedFor = Object.create(null);
-  for (const server of connected || []) {
+  const mine = (connected || [])
+    .filter((s) => wanted.includes(s.serverName) && inBucket(s, workspaceId))
+    .sort(
+      (a, b) => wanted.indexOf(a.serverName) - wanted.indexOf(b.serverName),
+    );
+  for (const server of mine) {
     const name = server.serverName;
-    if (!wanted.has(name) || !inBucket(server, workspaceId)) continue;
     if (providerLimits && !(name in providerLimits)) continue; // fail closed
     const allowed = effectiveAllowedTools(
       providerLimits ? providerLimits[name] : undefined,
@@ -258,11 +276,17 @@ function resolveBotTools({ bot, connected = [], providerLimits }) {
     allowedFor[name] = allowed;
     for (const tool of server.tools || []) {
       if (allowed && !allowed.includes(tool.name)) continue;
+      const using = own.has(tool.name) ? null : toolServer[tool.name];
+      if (using !== undefined) {
+        if (using !== name)
+          clashes.push({ tool: tool.name, provider: name, using });
+        continue;
+      }
       tools.push(tool);
       toolServer[tool.name] = name;
     }
   }
-  return { tools, toolServer, allowedFor };
+  return { tools, toolServer, allowedFor, clashes };
 }
 
 /**
@@ -310,6 +334,31 @@ function resolveBotConnectors({ bot, providers, connectors }) {
   return { connectors: out, toolServer, readOnly, allowedFor, missing };
 }
 
+/** The run's warnings for what one-per-type and the clashes left out. */
+function leftOutWarnings(skipped = [], clashes = []) {
+  const out = skipped.map((s) => ({
+    provider: s.name,
+    message: `${s.name} isn't used this run: a bot uses one provider of each type, and it already uses ${s.using}. Untick one in its Tools and permissions.`,
+  }));
+  const groups = new Map();
+  for (const c of clashes) {
+    const key = JSON.stringify([c.provider, c.using]);
+    if (!groups.has(key)) groups.set(key, { ...c, tools: [] });
+    groups.get(key).tools.push(c.tool);
+  }
+  for (const g of groups.values()) {
+    const many = g.tools.length > 1;
+    const same = many
+      ? "tools with the same names"
+      : "a tool with the same name";
+    out.push({
+      provider: g.provider,
+      message: `Left out of ${g.provider} this run: ${g.tools.join(", ")}. ${g.using || "Dash itself"} has ${same}.`,
+    });
+  }
+  return out;
+}
+
 /**
  * Last-line enforcement for a bot tool call. `allowedMap` is the
  * `allowedFor` from this bot's resolveBotTools. Fails closed: unknown bot,
@@ -346,5 +395,6 @@ module.exports = {
   listToolSources,
   ensureBotServers,
   resolveBotTools,
+  leftOutWarnings,
   effectiveAllowedTools,
 };

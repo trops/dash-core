@@ -67,6 +67,45 @@ export function serviceOf(p, types = []) {
   return isConnector(p) ? connectorService(p, types) : p.type || null;
 }
 
+// The general type an added MCP server is saved with: two of them can be
+// entirely different things.
+const GENERAL_TYPE = "custom";
+
+/**
+ * A bot uses one provider of each type (DASH-353): two GitHub accounts offer
+ * the same tools, and a tool call names only the tool. The first named is
+ * used; the others are left out. A provider that isn't set up, a Claude
+ * connector (its tools carry its own name) and one of the general type
+ * never count.
+ *
+ * @param {string[]} names  the bot's `mcpServers`, in order
+ * @param {object[]|object} providers  the user's providers ({ name, type })
+ * @returns {{ used: string[],
+ *   skipped: { name: string, type: string, using: string }[] }}
+ */
+export function onePerType(names, providers) {
+  const byName = new Map(providerList(providers).map((p) => [p.name, p]));
+  const first = new Map();
+  const used = [];
+  const skipped = [];
+  for (const name of new Set(Array.isArray(names) ? names : [])) {
+    const p = byName.get(name);
+    const counts =
+      p &&
+      p.type &&
+      p.type !== GENERAL_TYPE &&
+      !p.connector &&
+      (p.providerClass || "mcp") === "mcp";
+    if (counts && first.has(p.type)) {
+      skipped.push({ name, type: p.type, using: first.get(p.type) });
+      continue;
+    }
+    if (counts) first.set(p.type, name);
+    used.push(name);
+  }
+  return { used, skipped };
+}
+
 /** A bot's own picks on a dashboard, or null when Connections hasn't managed it. */
 export function botPicksOn(workspace, botId) {
   const all = workspace && workspace.botAccounts;
