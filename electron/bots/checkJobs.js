@@ -238,10 +238,17 @@ function createCheckJobs(deps) {
   function afterRun({ botId, opts = {}, record, jobId = null }) {
     // Its checks filled in with the rows of its team's tables this answer
     // (or its input, or its job) picked (DASH-84).
+    // As it is on the run's team (DASH-347: a bot on several teams), so its
+    // job is that team's and its retries run for that team, not its first.
+    const runTeam =
+      record && record.workspaceId != null
+        ? record.workspaceId
+        : opts.workspaceId;
     const bot = getBot(botId, {
       jobId,
       prompt: opts.prompt,
       output: record && record.output,
+      ...(runTeam != null ? { workspaceId: runTeam } : {}),
     });
     if (!bot || !record || record.skipped) return false;
     const s = store();

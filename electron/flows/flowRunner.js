@@ -220,6 +220,11 @@ function createFlowRunner(deps) {
           ...(again ? { ownWork: true } : {}),
           via: `flow:${goal.flow.id || ""}`,
           goal: { goalId: goal.id, taskId: task.id },
+          // A bot's checks job is its run's team's (DASH-347): its tries and
+          // reviewers run for that team, not the bot's first.
+          ...(isChecksFlow(goal.flow) && goal.workspaceId != null
+            ? { workspaceId: goal.workspaceId }
+            : {}),
           ...(step.limits ? { limits: step.limits } : {}),
           // Work a team lead asked for: every step's run still asks before
           // tools that delete or send, as the first run did (DASH-29).

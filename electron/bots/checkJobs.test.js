@@ -132,7 +132,14 @@ beforeEach(() => {
   });
   jobs = createCheckJobs({
     goals: () => goals,
-    getBot: (id) => bots[id] || null,
+    // As botController.resolvedBot: on the run's team when it's on it.
+    getBot: (id, ctx) => {
+      const b = bots[id] || null;
+      const ws = ctx && ctx.workspaceId;
+      return b && ws != null && (b.teams || []).includes(ws)
+        ? { ...b, workspaceId: ws }
+        : b;
+    },
     publisher,
     patchRun: (id, startedAt, patch) => {
       const run = (runs[id] || []).find((r) => r.startedAt === startedAt);
@@ -249,6 +256,31 @@ describe("a bot with checks", () => {
       read.map((a) => a.output),
       ["The brief, no loose ends"],
     );
+  });
+
+  it("a bot on two teams: the job and its retry are the run's team's, not its first (DASH-347)", async () => {
+    bot("bot_w", {
+      teams: ["ws1", "ws2"],
+      checks: { steps: [NO_TODOS], maxTries: 3 },
+    });
+    answers.push("The brief, no loose ends");
+    publisher.startRun("bot_w", undefined, {
+      hold: jobs.holdsRun(bots.bot_w, { workspaceId: "ws2" }),
+    });
+    endRun(
+      "bot_w",
+      { prompt: "Write the brief", workspaceId: "ws2" },
+      {
+        status: "completed",
+        workspaceId: "ws2",
+        output: "The brief. TODO: add the dentist",
+      },
+    );
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(goals.listGoals({ workspaceId: "ws1" }).length, 0);
+    assert.equal(goals.listGoals({ workspaceId: "ws2" }).length, 1);
+    assert.equal(started.length, 1);
+    assert.equal(started[0].opts.workspaceId, "ws2");
   });
 
   it("fails after its last try: nothing handed on, its failed event says why (DASH-12)", async () => {
