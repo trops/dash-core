@@ -9,6 +9,11 @@
  *   connectors:status      → { running, port, pid, memoryMB, timings, … }
  *   connectors:start       → starts the sidecar, then the status
  *   connectors:run-action  → (actionId, input) runs one action
+ *   connectors:connect     → ({ appId, name, service, apiKey, allowedTools })
+ *                            checks the key with the service, stores it with
+ *                            OpenConnector and saves a Dash provider that
+ *                            points at it. Without `allowedTools` the
+ *                            provider may only read.
  */
 "use strict";
 
@@ -16,18 +21,73 @@ const path = require("path");
 const { connectorsEnabled } = require("./flag");
 const { loadOrCreateKeys } = require("./openConnectorKeys");
 const { createOpenConnectorHost } = require("./openConnectorHost");
+const { createOpenConnectorClient } = require("./openConnectorClient");
+const {
+  TRANSPORT,
+  createProviderLinks,
+  setProviderLinks,
+} = require("./providerLink");
 const { createSecretBox } = require("../bots/secretBox");
 
 const CHANNELS = {
   STATUS: "connectors:status",
   START: "connectors:start",
   RUN_ACTION: "connectors:run-action",
+  CONNECT: "connectors:connect",
 };
+
+/** Connect an account with a key and save the provider that points at it. */
+async function connectAccount(
+  { client, providers },
+  { appId, name, service, apiKey, allowedTools } = {},
+) {
+  for (const [k, v] of Object.entries({ appId, name, service, apiKey })) {
+    if (typeof v !== "string" || !v.trim()) throw new Error(`${k} is missing.`);
+  }
+  if (!/^[a-z0-9_]+$/.test(service)) throw new Error("Not a service.");
+  const { providers: saved = [] } = providers.listProviderSummaries(
+    null,
+    appId,
+  );
+  if (saved.some((p) => p.name === name)) {
+    throw new Error(`There's already a provider named "${name}".`);
+  }
+  const actions = await client.listActions(service);
+  const allowed = Array.isArray(allowedTools)
+    ? allowedTools
+    : actions.filter((a) => a.operationType === "read").map((a) => a.name);
+  const account = await client.connectWithApiKey(service, apiKey);
+  const connections = await client.listConnections();
+  const made = connections.find((c) => c.id === account.id) || account;
+  const connectionName = made.connectionName || made.alias || null;
+  const res = providers.saveProvider(
+    null,
+    appId,
+    name,
+    service,
+    {},
+    "mcp",
+    {
+      transport: TRANSPORT,
+      service,
+      connectionId: made.id,
+      connectionName,
+    },
+    allowed,
+  );
+  if (res && res.error) {
+    // Don't leave a key behind that no provider points at.
+    await client.disconnect(service, connectionName).catch(() => {});
+    throw new Error(res.message);
+  }
+  return { provider: { name, service, tools: allowed.length } };
+}
 
 /**
  * @param {{ ipcMain: object, app: object, safeStorage: object,
  *           scriptPath?: string, binaryPath?: string,
- *           env?: NodeJS.ProcessEnv }} deps
+ *           env?: NodeJS.ProcessEnv, providers?: object }} deps
+ *   providers: providerController
  * @returns {object|null} the host, or null when the flag is off
  */
 function setupConnectorIpc({
@@ -37,6 +97,7 @@ function setupConnectorIpc({
   scriptPath,
   binaryPath,
   env,
+  providers = null,
 }) {
   if (!connectorsEnabled(env)) return null;
   const dir = path.join(app.getPath("userData"), "connectors");
@@ -47,6 +108,18 @@ function setupConnectorIpc({
     getKeys: () =>
       loadOrCreateKeys({ dir, secretBox: createSecretBox(safeStorage) }),
   });
+
+  const client = createOpenConnectorClient(host);
+  const saved = () => providers || require("../controller/providerController");
+  setProviderLinks(
+    createProviderLinks({
+      client,
+      findProvider: (appId, name) => {
+        const res = saved().getProvider(null, appId, name);
+        return (res && !res.error && res.provider) || null;
+      },
+    }),
+  );
 
   const safe =
     (fn) =>
@@ -83,8 +156,13 @@ function setupConnectorIpc({
     }),
   );
 
+  ipcMain.handle(
+    CHANNELS.CONNECT,
+    safe((input) => connectAccount({ client, providers: saved() }, input)),
+  );
+
   app.on("before-quit", () => host.stop());
   return host;
 }
 
-module.exports = { setupConnectorIpc, CHANNELS };
+module.exports = { setupConnectorIpc, connectAccount, CHANNELS };

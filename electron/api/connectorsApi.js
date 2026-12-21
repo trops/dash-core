@@ -13,6 +13,7 @@ const connectorsApi = {
   start: () => ipcRenderer.invoke("connectors:start"),
   runAction: (actionId, input) =>
     ipcRenderer.invoke("connectors:run-action", actionId, input),
+  connect: (input) => ipcRenderer.invoke("connectors:connect", input),
 };
 
 module.exports = connectorsApi;

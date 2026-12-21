@@ -40,6 +40,10 @@ const {
   isBuiltinTransport,
   createBuiltinTransport,
 } = require("../mcp/builtinServers");
+const {
+  isConnectorTransport,
+  createConnectorTransport,
+} = require("../connectors/providerLink");
 const { app } = require("electron");
 const { providerIssue } = require("../issues/issueSources");
 
@@ -762,6 +766,10 @@ const mcpController = {
           transport = await createBuiltinTransport(mcpConfig, credentials, {
             serverName,
           });
+        } else if (isConnectorTransport(mcpConfig)) {
+          // A connected account (DASH-351 spike): its allowed actions as
+          // tools, linked in memory. Off without the connectors flag.
+          transport = await createConnectorTransport({ serverName, appId });
         } else if (mcpConfig.transport === "streamable_http") {
           // Remote HTTP transport - connect to a hosted MCP server
           const url = interpolate(mcpConfig.url, credentials);

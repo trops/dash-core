@@ -1,7 +1,7 @@
 # FINDINGS: Connector Gateway Spike (DASH-351)
 
 **PRD:** [connector-gateway-spike.md](../../requirements/prd/connector-gateway-spike.md) · **Plan:** [PLAN.md](PLAN.md) · **Demo:** [demo.md](demo.md)
-**Status:** E1 **passed** (in-app on John's Mac; signed, notarized and run in CI). **E1 on Electron 45's own Node (no Bun): passed** — outside the app, in a packaged app on John's Mac, and signed + notarized in CI (2026-12-21). E2 and E3 wait for John's go-ahead.
+**Status:** E1 **passed** (in-app on John's Mac; signed, notarized and run in CI). **E1 on Electron 45's own Node (no Bun): passed** — outside the app, in a packaged app on John's Mac, and signed + notarized in CI (2026-12-21). **E2: the wiring works** against a stand-in GitHub (2026-12-21); a real GitHub key, a real AI bot run and one OAuth action are still to do. E3 waits for test OAuth apps.
 
 ## Versions tested
 
@@ -117,7 +117,55 @@ DASH-352 moved Dash to Electron 45.8.2 (Node 24.24.0, above OpenConnector's `^24
 
 ## E2: Connected account as a Dash provider
 
-_Not started. Waiting for John's go-ahead after E1._
+**Built (spike branch, behind the flag):** connecting an account saves an ordinary Dash provider (`providerClass: "mcp"`, `mcpConfig.transport: "openconnector"`). It holds the service and the account's id, never a key. No screen uses it yet; `mainApi.connectors.connect(...)` does.
+
+### Which wiring: one tool per action (B)
+
+|                                                    | A: OpenConnector's `/mcp`                      | B: Dash's own adapter (`actionToolsServer.js`) |
+| -------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| Tools Dash sees                                    | 5 general ones; `execute_action` runs anything | One per allowed action, e.g. `create_issue`    |
+| Allow or refuse one action (provider, bot, widget) | No                                             | **Yes**, with today's grants                   |
+| Reads / changes labels                             | No: `execute_action` counts as a change        | **Yes**, from OpenConnector's `operationType`  |
+| Approval card                                      | "execute_action"                               | The action and what it will send               |
+
+**Recommendation: B.** A can't keep Dash's per-tool permissions.
+
+### What was checked
+
+Dash's real provider, MCP, tool-selection and permission code, and the real OpenConnector bundle on Electron 45.8.2's binary. GitHub was a stand-in with two made-up accounts, and the "AI" was a direct call into the bot's permission gate.
+
+| Check                                                | Result                                                                                 |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Two GitHub accounts as two providers                 | Each acts as its own account                                                           |
+| A wrong key                                          | Refused by the service; nothing saved                                                  |
+| Provider limit, narrowed by the bot's own picks      | The bot sees only those actions                                                        |
+| Bot permission gate                                  | A read runs; `create_issue` asks first, showing its input                              |
+| Widget (enforcement on)                              | Refused before a grant; reads the granted action; another action still refused         |
+| Limit changed while running                          | Counts on the next call (a read may repeat an answer up to 5 s old: Dash's read cache) |
+| Second lock: the provider's own token, used directly | Other account, other action and account management all refused                         |
+| A start call carrying another account's config       | Ignored: the saved provider decides                                                    |
+| Provider deleted                                     | Its key is deleted from OpenConnector too; a rename keeps it                           |
+| Stop                                                 | Its token is revoked; tokens left by a crash are revoked on the next first use         |
+| Keys and tokens                                      | None in the clear on disk, in logs or in answers                                       |
+
+### Facts that shape the real build
+
+1. **An empty list in an OpenConnector token means "everything".** `connectorTokenPolicy.js` refuses to make one.
+2. **A token's lists hold 128 rules.** The full catalog has 1,788 providers and 23,306 actions; 19 providers have over 128 actions. Past 128 the token allows the service and blocks the rest; if neither fits, Dash refuses with a plain message.
+3. **Action schemas:** every action has an input and an output schema, so widgets can get typed inputs (PRD G3).
+4. **GitHub has 147 actions, 81 of them reads.** Choosing needs search and a sensible start. The spike starts read-only; that is a choice for the mockup.
+5. **Catalog updates:** the catalog is files beside the bundle, read when OpenConnector starts, so new data needs a restart of the helper. New actions also need provider code, which is in the bundle.
+
+### Gaps the real build must close
+
+1. **One bot with two accounts of the same service.** Dash routes a bot's tool by name alone (`resolveBotTools`), so both accounts offer `create_issue` and every call goes to the last one. The approval card does name the account. **This is in Dash today** for any two MCP providers that share a tool name; connectors would make it common. Fix it before connectors ship.
+2. **Profiles.** A saved profile keeps the provider's name but drops `service`, and its type `github` matches Dash's own GitHub MCP server in the catalog, so on another Mac it loads as that server. No key travels, and it is listed as needing one, but it comes back as the wrong kind. It needs its own type or a kept `service`, plus a "connect" step instead of key fields.
+
+### Not done
+
+- A real GitHub key, and a real AI bot run in the app.
+- An OAuth action (needs a test OAuth app; moves to E3).
+- Long sessions, sleep/wake, and a crash in the middle of a run.
 
 ## E3: One-click OAuth table
 

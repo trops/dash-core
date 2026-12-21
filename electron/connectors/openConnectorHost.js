@@ -200,15 +200,20 @@ function createOpenConnectorHost({
   }
 
   /**
-   * Call the sidecar. `admin: true` uses the admin token; otherwise the
-   * runtime token. Returns { ok, status, body } — never the token.
+   * Call the sidecar. `admin: true` uses the admin token, `token` a
+   * provider's own limited one; otherwise the runtime token. Returns
+   * { ok, status, body } — never the token.
    */
-  async function request(pathname, { method = "GET", body, admin } = {}) {
+  async function request(
+    pathname,
+    { method = "GET", body, admin, token: limited, headers } = {},
+  ) {
     if (!port || !keys) throw new Error("The connector helper isn't running.");
-    const token = admin ? keys.adminToken : keys.runtimeToken;
+    const token = admin ? keys.adminToken : limited || keys.runtimeToken;
     const res = await fetchImpl(`http://${HOST}:${port}${pathname}`, {
       method,
       headers: {
+        ...headers,
         authorization: `Bearer ${token}`,
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
       },

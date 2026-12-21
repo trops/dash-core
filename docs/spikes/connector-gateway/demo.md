@@ -39,6 +39,22 @@ await mainApi.connectors.status(); // port, memory, timings
 
 Check: `lsof -nP -iTCP:47153 -sTCP:LISTEN` shows `127.0.0.1` only. Quit the app and the sidecar process is gone.
 
+## E2: an account as a Dash provider
+
+In the spike app's DevTools console, with a **test** GitHub key you made for this:
+
+```js
+await mainApi.connectors.connect({
+  appId: "<the app's id>",
+  name: "GitHub (spike)",
+  service: "github",
+  apiKey: "<test key>",
+});
+// optional: allowedTools: ["get_current_user", "create_issue"]; without it, read-only actions
+```
+
+"GitHub (spike)" is then an ordinary provider: pick it for a bot or grant it to a widget as usual. Deleting it deletes the key.
+
 ## Signing and notarizing
 
 Push to `feat/DASH-351-connector-gateway-spike` in dash-electron. The **Spike — connector gateway (sign + notarize)** workflow builds, signs, notarizes and staples an arm64 DMG, runs the signed sidecar from it, and keeps the DMG as a 7-day build artifact. It never creates a tag or a release.

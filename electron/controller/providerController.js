@@ -888,6 +888,7 @@ const providerController = {
         throw new Error(`Provider not found: ${providerName}`);
       }
 
+      const deleted = providers[providerName];
       delete providers[providerName];
 
       // Save to file with restrictive permissions (owner read/write only)
@@ -896,6 +897,13 @@ const providerController = {
       });
 
       console.log(`[providerController] Provider deleted: ${providerName}`);
+
+      // A connected account's key lives with OpenConnector, not here
+      // (DASH-351 spike): it goes too.
+      require("../connectors/providerLink").forgetConnectedAccount(
+        deleted && deleted.mcpConfig,
+        Object.values(providers),
+      );
 
       // Invalidate any cached client for the deleted provider
       const clientCache = require("../utils/clientCache");
