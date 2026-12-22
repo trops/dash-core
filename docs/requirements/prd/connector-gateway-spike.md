@@ -190,6 +190,29 @@ This replaces "No new screens" above. **As a** Dash user, **I want** to connect 
 - [ ] A profile loaded on another Mac brings a connected app back as the right kind (FINDINGS, gap 2).
 - [ ] One-click sign-in (E3).
 
+## 11b. Find any connection (John, 2026-12-22; mockup approved the same day)
+
+**As a** Dash user, **I want** to search for any app, click it and sign in in my browser, **so that** I never have to know what an MCP server is or where to find a key.
+
+- [x] Dash's list of known MCP servers (`mcpServerCatalog.json`) grows to the popular ones. Each entry holds only connection details: its URL or command, and the fields to fill in. OpenConnector's API apps are in the same list (John, 2026-12-22): an app shows once and says "MCP", "API" or "MCP or API". The 40 built in now ship with Dash.
+- [x] An app that has both opens on the choice, with MCP picked; a connection shows which one it uses.
+- [x] One search box finds that list and the public MCP Registry. An app shows once, with its easiest way to connect: browser sign-in, then a key.
+- [x] An app's window asks only for the fields its entry lists (a key, a URL, a folder), or nothing.
+- [x] "Add your own" opens the existing custom MCP server form directly, with everything it has today: stdio (command, arguments, environment variables), HTTP (URL, headers, OAuth), JSON, test and tool selection. It is also offered when a search finds nothing. The separate "Add MCP server" list goes: its servers are on the Connections page.
+- [x] Each app says how it connects before it is clicked: "Sign in", "Needs a key", "Your URL and key", "Connection string", "On your Mac" or "No key".
+- [x] "Sign in" opens the browser: straight from the list when an app has one way in, or from the window when it has two. Dash registers itself with the service; no key or client id is asked for. The window says it is waiting, can open the page again, and can be cancelled.
+- [x] Results from the public MCP Registry are listed apart, under "Made by other people", each with its maker's name.
+- [x] A server that runs on the user's Mac says so and names its maker before it is added. A folder it needs is picked, not typed.
+- [x] MCP server, API key, Live data and Your Claude account can still be added by hand from the same page.
+- [x] Everything else in §11a stays: a refused key isn't saved, bots are picked after connecting, a bot asks before it changes anything, deleting removes the key or sign-in.
+- [x] A warning about a server made by someone else links to its GitHub page or website, so the user can look before connecting (John, 2026-12-22).
+- [x] A team lead can be given a connection and use it: reading without asking, changing only after asking.
+- [x] Tool lists run A to Z, down each column, so tools of a kind sit together (John, 2026-12-22).
+- [x] Each app is in the list once. Where a company has its own sign-in server (Notion, Linear, Stripe, Cloudflare, Sentry, Atlassian, Supabase, Neon, Tavily, Exa), it takes the place of the older program Dash listed; Web Fetch takes the place of Fetch. Connections made with the older ones keep working. Public servers Dash already lists aren't shown again (John, 2026-12-22).
+- [x] The list runs A to Z. MCP, API, Sign in and No key are switches that narrow it; more than one can be on (John, 2026-12-22).
+- [x] A bot's Tools and permissions lists the same apps, and Connect opens the same window; the bot then has that app ticked, to save (John, 2026-12-22).
+- [x] Used by counts team leads. The default switch says what it does: "Make this your default <app> connection" (John, 2026-12-22).
+
 ## 12. Deliverables
 
 1. Flagged code on the spike branch in dash-core and dash-electron. Never merged without John's review; never released.
@@ -206,3 +229,4 @@ This replaces "No new screens" above. **As a** Dash user, **I want** to connect 
 | 2026-12-20 | §9 open questions answered: "Connector" as the term (app-wide Providers → Connectors rename is a separate follow-up with mockups); Dash's OAuth apps with the user's own as fallback; ChatGPT connectors later; catalog via signed dash-registry copy                                                           |
 | 2026-12-20 | Ticket DASH-351. E1 route: bundled sidecar (Electron 39's Node 22.22.1 is below OpenConnector's minimum). Size limit set after E1 measures all vs. selected providers                                                                                                                                           |
 | 2026-12-22 | §11a: Settings › Connections, built at John's request; 39 services; tool names carry their app                                                                                                                                                                                                                  |
+| 2026-12-22 | §11b: any app, from Dash's list or the public MCP Registry, with browser sign-in; team leads use connections; tool lists A to Z; one list, each app once, also in a bot's tools                                                                                                                                 |

@@ -384,7 +384,7 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
   it("the default switch (40) is edited in place and saved with Save", async () => {
     const { onSave } = setup({ service: "Filesystem" });
     const toggle = within(section("provider-used-by")).getByLabelText(
-      "Use for every dashboard that hasn't picked a Filesystem account",
+      "Make this your default Filesystem connection",
     );
     fireEvent.click(toggle);
     expect(changes()).toHaveTextContent(/unsaved/i);

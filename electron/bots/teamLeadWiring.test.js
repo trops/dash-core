@@ -21,10 +21,10 @@ const api = fs.readFileSync(
 );
 
 describe("botController — team lead wiring", () => {
-  it("gives a lead ONLY its team tools and goal tools (no providers, no memory)", () => {
+  it("a lead given no connections has ONLY its team tools and goal tools (no memory)", () => {
     assert.match(
       ctrl,
-      /if \(isLead\(bot\)\) \{[\s\S]{0,700}tools: \[\.\.\.TEAM_TOOLS, \.\.\.goalTools\]/,
+      /if \(isLead\(bot\)\) \{[\s\S]{0,2200}tools: \[\.\.\.TEAM_TOOLS, \.\.\.goalTools\]/,
     );
     // On a dashboard only, and only the four that start and follow goals.
     assert.match(

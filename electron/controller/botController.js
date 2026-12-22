@@ -267,6 +267,8 @@ const allWidgetItems = (ws) => {
 const {
   askTeamBot,
   leadRunInfo,
+  isOutsideCaller,
+  leadConnectionsNote,
   LEAD_ASK_WAIT_MS,
 } = require("../bots/leadAsk");
 const isBuildBusy = (state) =>
@@ -378,13 +380,10 @@ const { botRunIssues } = require("../issues/issueSources");
 const {
   listToolSources,
   ensureBotServers,
-  resolveBotTools,
-  leftOutWarnings,
   resolveBotConnectors,
   CONNECTOR_CLASS,
   checkToolCall,
 } = require("../bots/toolSources");
-const { onePerType } = require("../../src/utils/serviceAccounts");
 const { SKILL_TOOLS } = require("../skills/skillTools");
 const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 // A team's repo copies, kept up to date before its jobs (DASH-204).
@@ -392,6 +391,7 @@ const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
+const connectionMethods = require("./botConnectionMethods"); // a run's connections
 const leadMethods = require("./botLeadMethods"); // dashboards' leads (DASH-341)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
@@ -635,6 +635,7 @@ function isEmptyPoll(job) {
 const botController = {
   ...ledgerMethods, // the job ledger (DASH-229): reading it, the start gate, what a step was given
   ...skillMethods,
+  ...connectionMethods,
   ...leadMethods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
@@ -9727,10 +9728,10 @@ const botController = {
       this._allowedByBot.set(bot.id, {});
       return { tools: [], resolveServer: () => null };
     }
-    // A team lead gets ONLY its read-only team tools — no providers, no memory
-    // writes (bot-teams TEAM-002 AC4) — plus, on a dashboard, the goal tools
-    // that start and follow goals (goals-ledger GOAL-002). The runner also
-    // strips engine built-ins.
+    // A team lead gets its read-only team tools — no memory writes
+    // (bot-teams TEAM-002 AC4) — plus, on a dashboard, the goal tools that
+    // start and follow goals (goals-ledger GOAL-002), and the tools of the
+    // connections the user gave it. The runner also strips engine built-ins.
     if (isLead(bot)) {
       const toolServer = {};
       for (const tool of TEAM_TOOLS) toolServer[tool.name] = TEAM_SERVER;
@@ -9740,6 +9741,33 @@ const botController = {
           : [];
       for (const tool of goalTools) toolServer[tool.name] = GOALS_SERVER;
       this._allowedByBot.set(bot.id, {});
+      // Asked from outside Dash it can't use them, as it can't run its bots.
+      const { leadVia } = leadRunInfo(
+        this._runVia ? this._runVia.get(bot.id) : null,
+      );
+      if ((bot.mcpServers || []).length && !isOutsideCaller(leadVia)) {
+        const own = [...TEAM_TOOLS, ...goalTools];
+        const got = await this._resolveProviderTools(bot, runOpts, own);
+        const using = [
+          ...new Set([
+            ...Object.values(got.toolServer),
+            ...got.linked.connectors.map((c) => c.provider),
+          ]),
+        ];
+        Object.assign(got.toolServer, toolServer);
+        return {
+          tools: [...own, ...got.tools],
+          resolveServer: (toolName) => got.toolServer[toolName] || null,
+          connectors: got.linked.connectors,
+          connectorServers: got.linked.connectorServers,
+          readOnlyTools: got.linked.readOnly,
+          notes: [
+            ...(got.linked.notes || []),
+            ...(using.length ? [leadConnectionsNote(using)] : []),
+          ],
+          leftOut: got.leftOut,
+        };
+      }
       return {
         tools: [...TEAM_TOOLS, ...goalTools],
         resolveServer: (toolName) => toolServer[toolName] || null,
@@ -9773,64 +9801,14 @@ const botController = {
           : [],
       };
     }
-    // One provider of each type (DASH-353), however a second one got here
-    // (an edited file, a loaded profile, an older bot): the rest aren't
-    // started, and get no tools and no git sign-in.
-    const known = this._providerList();
-    const { used, skipped } = onePerType(bot.mcpServers, known);
-    const runBot = skipped.length ? { ...bot, mcpServers: used } : bot;
-    if (this._mcp && this._mcp.startServer && this._providers) {
-      const win = this._getMainWindow();
-      const { failed } = await ensureBotServers({
-        bot: runBot,
-        connected: this._connectedServers(),
-        getProvider: async (name) =>
-          this._providers.getProvider(win, this._appId, name),
-        startServer: (name, mcpConfig, credentials, workspaceId) =>
-          this._mcp.startServer(
-            win,
-            name,
-            mcpConfig,
-            credentials,
-            workspaceId,
-            null,
-            this._appId,
-          ),
-      });
-      for (const f of failed) {
-        this._runWarning(bot, runOpts, {
-          type: "warning",
-          // Short; the server's own error is the detail (shown under it).
-          message: `${f.serverName} couldn't start, so its tools aren't available this run.`,
-          provider: f.serverName,
-          detail: f.message,
-        });
-      }
-    }
-    const gitToken = await this._gitTokenFor(runBot);
-    // Each provider's declared tools (Settings → Providers) are the ceiling;
-    // the bot's toolSelections narrow within them.
-    const { tools, toolServer, allowedFor, clashes } = resolveBotTools({
-      bot: runBot,
-      connected: this._connectedServers(),
-      providerLimits: this._providerToolLimits(),
-      // Dash's own tool names: a provider's tool never takes one.
-      reserved: [
+    const { tools, toolServer, linked, leftOut, runBot } =
+      await this._resolveProviderTools(bot, runOpts, [
         ...MEMORY_TOOLS,
         ...resultToolsFor(bot),
         ...GOAL_TOOLS,
         ...SKILL_TOOLS,
-      ].map((tool) => tool.name),
-    });
-    for (const w of leftOutWarnings(skipped, clashes)) {
-      this._runWarning(bot, runOpts, { type: "warning", ...w });
-    }
-    // Claude connectors from the user's Claude account: the bot's Claude
-    // Code run reaches them itself; Dash says which and gates each call.
-    const linked = await this._resolveConnectors(bot, runOpts);
-    Object.assign(toolServer, linked.toolServer);
-    // Remembered per bot so _callTool can hard-enforce the same whitelist.
-    this._allowedByBot.set(bot.id, { ...allowedFor, ...linked.allowedFor });
+      ]);
+    const gitToken = await this._gitTokenFor(runBot);
     // Always-available in-process memory tools (P1: FR-010).
     for (const tool of MEMORY_TOOLS) {
       tools.push(tool);
@@ -9864,13 +9842,7 @@ const botController = {
         ? [...(linked.notes || []), GIT_SIGNED_IN_NOTE]
         : linked.notes || [],
       // For a program's own calls, which name the provider (DASH-353).
-      leftOut: [
-        ...skipped.map((s) => ({ provider: s.name, using: s.using })),
-        ...clashes.map((c) => ({
-          ...c,
-          type: (known.find((p) => p.name === c.provider) || {}).type || null,
-        })),
-      ],
+      leftOut,
       // Its GitHub provider's token signs its git and gh in (DASH-55).
       gitToken,
     };

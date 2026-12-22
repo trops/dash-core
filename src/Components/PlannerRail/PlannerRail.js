@@ -109,7 +109,12 @@ export const PlannerRail = ({
     leads,
   } = useNeedsYou({ current, dashboards, seenAt });
   const list = useNeedsList(allNeeds);
-  const lead = railLead(leads, current);
+  const dashboardLead = railLead(leads, current);
+  // The head and the message box name who the chat is really with: a
+  // conversation a door opened (Create's, with the Dash Lead) may not be
+  // with this dashboard's lead.
+  const [chatWith, setChatWith] = useState(null);
+  const lead = chatWith || dashboardLead;
   const { jobs: openJobs } = useJobs(null, { open: true });
   const { jobs: ended } = useJobs(null, {
     limit: 50,
@@ -434,6 +439,7 @@ export const PlannerRail = ({
                 leadProps={doors}
                 sendRequest={send}
                 panelLead={lead.name}
+                onWith={setChatWith}
               />
             ) : null}
           </OpenJobContext.Provider>
@@ -486,7 +492,7 @@ export const PlannerRail = ({
       </aside>
       {/* The thin right sidebar (L): the lead's icon on every screen. */}
       <LeadDock
-        name={lead.name}
+        name={dashboardLead.name}
         open={shown}
         count={count}
         pulse={pulse}

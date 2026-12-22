@@ -84,6 +84,8 @@ export const McpCatalogDetail = ({
   // team lead suggested (bot-capabilities CAP-005):
   // { name, mcpConfig, credentialSchema, warning }.
   initialCustom = null,
+  // Opened at one server from its tile: Back leaves, with no list behind it.
+  leaveOnBack = false,
 }) => {
   const appContext = useContext(AppContext);
   const dashApi = appContext?.dashApi;
@@ -410,6 +412,10 @@ export const McpCatalogDetail = ({
 
   // Back to catalog from config form
   const handleBack = () => {
+    if (leaveOnBack) {
+      onCancel();
+      return;
+    }
     setSelectedServer(null);
     setIsConfiguring(false);
     setIsCustom(false);

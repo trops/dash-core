@@ -1,5 +1,6 @@
 import React from "react";
 import { Button3, Checkbox, SectionLabel } from "@trops/dash-react";
+import { byName } from "./ToolSelector";
 
 /** What a tool does to your account: Read-only / Changes things / Deletes. */
 export function toolKind(tool) {
@@ -10,7 +11,7 @@ export function toolKind(tool) {
 
 /**
  * An LLM connector's tools, grouped by what they do (Read-only, Changes
- * things, Deletes), each a checkbox ticked when bots may use it, with
+ * things, Deletes), A to Z, each a checkbox ticked when bots may use it, with
  * Read-only only and Select all (the board's, DASH-342). Shared by adding
  * one and the Providers detail's "Tools it may use" (DASH-298).
  *
@@ -28,7 +29,7 @@ export const ConnectorToolList = ({ tools = [], picked, onChange }) => {
   const groups = ["Read-only", "Changes things", "Deletes"]
     .map((label) => ({
       label,
-      tools: tools.filter((t) => toolKind(t).label === label),
+      tools: tools.filter((t) => toolKind(t).label === label).sort(byName),
     }))
     .filter((g) => g.tools.length);
   return (

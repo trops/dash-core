@@ -10,8 +10,9 @@ import { defaultLeadRequest } from "./plannerRailView";
  * with AI, Change with AI, a notification's conversation, Add bot's "Let
  * Planner walk me through it", ⌘N), else the shown dashboard's lead (the
  * Dash Lead on a page or a dashboard without one). Another dashboard: it
- * follows to that dashboard's lead, unless a conversation is open — then
- * it stays (the conversation is in Recents either way).
+ * follows to that dashboard's lead — a message must never go to another
+ * lead than the one the dashboard has. Only a conversation asked for by a
+ * door stays (its build may open a dashboard); all are in Recents.
  *
  * Stays mounted while another tab shows or the rail is closed, so a
  * conversation and its build carry on.
@@ -28,6 +29,8 @@ import { defaultLeadRequest } from "./plannerRailView";
  *   composer
  * @param {() => void} onExpand  the rail's full view (an output opened
  *   from the chat shows there)
+ * @param {(who) => void} [onWith]  who the chat is with, for the panel's
+ *   head: { name, botId }
  * @param {string} [panelLead]  the name in the panel's head (DASH-330):
  *   the chat doesn't say it again when it's with that lead
  * @param {object} [latest]  each lead's newest chat ({ [leadKey]: id }):
@@ -46,6 +49,7 @@ const PlannerLeadView = ({
   onExpand,
   latest = null,
   panelLead = null,
+  onWith,
 }) => {
   const [asked, setAsked] = useState(request);
   const [active, setActive] = useState(false);
@@ -62,14 +66,12 @@ const PlannerLeadView = ({
     shown.current = current;
     if (!activeRef.current) setAsked(null);
   }, [current]);
-  // A conversation opened in it (from the launcher, Recents or a
-  // starter) stays when another dashboard shows: the request it's on is
-  // kept while one is open.
+  // An open conversation isn't started over when its lead's newest chat
+  // changes (it became it): its request is kept while the lead is the same.
   const lastReq = useRef(null);
-  const req =
-    asked ||
-    (active && lastReq.current) ||
-    defaultLeadRequest(leads, current, latest || {});
+  const auto = defaultLeadRequest(leads, current, latest || {});
+  const kept = active && lastReq.current;
+  const req = asked || (kept && kept.key === auto.key ? kept : auto);
   lastReq.current = req;
   return (
     <div
@@ -88,6 +90,7 @@ const PlannerLeadView = ({
         onClose={onBack}
         sendRequest={sendRequest}
         panelLead={panelLead}
+        onWith={onWith}
       />
     </div>
   );

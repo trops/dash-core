@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../Bots/BotFace";
 import { AppLogo, lookVars } from "./AppLogo";
+import { fieldsOf, howOf, isSignIn, slug } from "./apps";
 
 const CAN = {
   github: [
@@ -15,14 +16,21 @@ const CAN = {
   ],
 };
 const canDo = (app) =>
-  CAN[app.service] ||
-  app.about
-    .split(/, | and /)
-    .filter(Boolean)
-    .map((x) => `Work with ${/^[A-Z]{2}/.test(x) ? x : x.toLowerCase()}`);
+  app.maker
+    ? [app.about].filter(Boolean)
+    : CAN[app.service] ||
+      app.about
+        .split(/, | and /)
+        .filter(Boolean)
+        .map((x) => x.charAt(0).toUpperCase() + x.slice(1));
 
 /** What went wrong, without the app's own jargon where it's a known one. */
 const whyNot = (app, why) => {
+  if (/dynamic client registration/i.test(why)) {
+    return `${app.name} doesn't let Dash sign in by itself. It needs a client ID: use Add your own.`;
+  }
+  if (/access_denied/i.test(why)) return `${app.name} wasn't allowed.`;
+  if (/timed out/i.test(why)) return "The sign-in wasn't finished in time.";
   if (/target (private|local|cloud)|resolve|fetch failed|ECONN/i.test(why)) {
     return `Dash can't reach ${app.name} at that address.`;
   }
@@ -44,12 +52,68 @@ const openPage = (url) => {
   if (shell && shell.openExternal) shell.openExternal(url);
 };
 
+/** "https://github.com/jo/x" → "See it on GitHub". */
+const seeIt = (url) => {
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  const known = { "github.com": "GitHub", "gitlab.com": "GitLab" }[host];
+  return known ? `See it on ${known}` : `See ${host}`;
+};
+
+const pickFolder = () => window.mainApi.dialog.chooseFile(false, []);
+
+/** The two ways into an app that has both. */
+const Ways = ({ app, via, onPick }) => {
+  const how = howOf(app.mcp);
+  const mcp =
+    {
+      "Sign in": "Sign in with your browser",
+      "No key": "No key needed",
+      "Needs a key": "Paste a key",
+    }[how] || how;
+  return (
+    <div className="cx-ways">
+      {[
+        ["mcp", "MCP", mcp],
+        ["api", "API", "Paste a key"],
+      ].map(([v, title, hint]) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={via === v}
+          onClick={() => onPick(v)}
+        >
+          <b>{title}</b>
+          <span>{hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
 /**
- * ConnectApp — one app's connect window: paste its key, Connect (the app
- * checks the key), then pick the bots that can use it.
+ * ConnectApp — one app's connect window: choose MCP or API when it has both,
+ * sign in in the browser or fill in what it needs, then pick the bots that
+ * can use it. An app that only needs a sign-in opens the browser at once.
+ * Opened in a bot's settings (`forBot`, its name), that bot gets it.
  */
-export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
-  const fields = Object.entries(app.entry.credentialSchema || {});
+export const ConnectApp = ({
+  app,
+  takenNames,
+  typeOf,
+  connect,
+  onClose,
+  forBot = null,
+}) => {
+  const [via, setVia] = useState(app.mcp ? "mcp" : "api");
+  const server = app[via];
+  const fields = fieldsOf(server);
+  const signIn = isSignIn(server);
+  // Nothing to choose or fill in, and the app's own server: sign in at once.
+  const atOnce =
+    signIn && !fields.length && !app.maker && !(app.mcp && app.api);
+  const [waiting, setWaiting] = useState(false);
+  // The connect under way; a closed or restarted one is ignored.
+  const run = useRef(0);
   const [name, setName] = useState(() => freeName(app.name, takenNames));
   const [values, setValues] = useState({});
   const [busy, setBusy] = useState(false);
@@ -59,32 +123,62 @@ export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
   const first = useRef(null);
   const ready =
     name.trim() &&
-    fields.every(([k, f]) => !f.required || (values[k] || "").trim());
+    fields.every((f) => !f.required || (values[f.key] || "").trim());
 
   useEffect(() => {
     if (first.current) first.current.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [via]);
+  useEffect(() => {
+    if (atOnce) start();
+    return () => {
+      run.current += 1;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!ready || busy) return;
+  const start = async () => {
+    run.current += 1;
+    const mine = run.current;
+    const old = () => run.current !== mine;
     setBusy(true);
+    setWaiting(signIn);
     setError(null);
     try {
       if (takenNames.includes(name.trim())) {
         throw new Error(`You already have one named "${name.trim()}".`);
       }
       const credentials = Object.fromEntries(
-        Object.entries(values).map(([k, v]) => [k, v.trim()]),
+        fields
+          .map((f) => [f.key, (values[f.key] || "").trim()])
+          .filter(([, v]) => v)
+          .map(([k, v]) => [k, k === "address" ? v.replace(/\/+$/, "") : v]),
       );
-      await connect({ app, name: name.trim(), credentials });
+      await connect({
+        server,
+        via,
+        name: name.trim(),
+        credentials,
+        isCancelled: old,
+      });
+      if (old()) return;
+      if (forBot) {
+        onClose(true, name.trim());
+        return;
+      }
       const list = await window.mainApi.bots.list().catch(() => []);
-      setBots((list || []).filter((b) => b && b.role !== "lead"));
+      setBots((list || []).filter(Boolean));
     } catch (err) {
+      if (old()) return;
       const why = String(err.message).replace(/^Couldn't connect [^:]+: /, "");
       setError(whyNot(app, why));
     }
     setBusy(false);
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (ready && !busy) start();
   };
 
   const done = async () => {
@@ -130,7 +224,11 @@ export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
               <li key={x}>{x}</li>
             ))}
           </ul>
-          <p>You choose which bots can use it.</p>
+          <p>
+            {forBot
+              ? `${forBot} can use it once you save.`
+              : "You choose which bots can use it."}
+          </p>
         </div>
         {bots ? (
           <div className="cx-R">
@@ -140,7 +238,7 @@ export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
               {bots.map((b) => {
                 // A bot uses one connection of each app (DASH-353).
                 const other = (b.mcpServers || []).find(
-                  (n) => typeOf(n) === app.service,
+                  (n) => slug(typeOf(n)) === app.service,
                 );
                 const on = picked.includes(b.id);
                 return (
@@ -178,35 +276,93 @@ export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
               Done
             </button>
           </div>
+        ) : waiting ? (
+          <div className="cx-R">
+            <h2>Sign in to {app.name}</h2>
+            <span className="cx-dim">
+              {app.maker
+                ? `If ${app.name} asks you to sign in, your browser opens.`
+                : `Your browser opened ${app.name}'s own page. Sign in there and allow Dash.`}
+            </span>
+            {error ? (
+              <div className="cx-err" role="alert">
+                {error}
+              </div>
+            ) : (
+              <div className="cx-wait" role="status">
+                <i />
+                Waiting for you to finish
+              </div>
+            )}
+            <button type="button" className="cx-go" onClick={start}>
+              {error ? "Try again" : "Open the page again"}
+            </button>
+            <button
+              type="button"
+              className="cx-x"
+              onClick={() => onClose(false)}
+            >
+              Cancel
+            </button>
+          </div>
         ) : (
           <form className="cx-R" onSubmit={submit}>
-            {fields.length ? null : (
+            {app.mcp && app.api ? (
+              <Ways
+                app={app}
+                via={via}
+                onPick={(v) => {
+                  setVia(v);
+                  setError(null);
+                }}
+              />
+            ) : null}
+            {fields.length ||
+            signIn ||
+            app.maker ||
+            (app.mcp && app.api) ? null : (
               <span className="cx-dim">{app.name} needs no key.</span>
             )}
-            {fields.map(([k, f], i) => (
+            {fields.map(({ key: k, ...f }, i) => (
               <div key={k}>
                 <div className="cx-key">
                   <label htmlFor={`cx-${k}`}>
-                    {k === "apiKey" ? `Your ${app.name} key` : f.displayName}
+                    {k === "apiKey" && !/^Your /.test(f.label)
+                      ? `Your ${app.name} key`
+                      : f.label}
                     {f.required ? "" : " (optional)"}
                   </label>
-                  {k === "apiKey" && app.keyPage ? (
+                  {f.secret && !i && app.keyPage ? (
                     <button type="button" onClick={() => openPage(app.keyPage)}>
                       Get a key
                     </button>
                   ) : null}
                 </div>
-                <input
-                  id={`cx-${k}`}
-                  ref={i ? null : first}
-                  type={f.secret ? "password" : "text"}
-                  autoComplete="off"
-                  placeholder={k === "apiKey" ? "Paste it here" : f.placeholder}
-                  value={values[k] || ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [k]: e.target.value })
-                  }
-                />
+                {f.folder ? (
+                  <button
+                    type="button"
+                    id={`cx-${k}`}
+                    className="cx-folder"
+                    onClick={async () => {
+                      const folder = await pickFolder();
+                      if (folder) setValues((v) => ({ ...v, [k]: folder }));
+                    }}
+                  >
+                    {values[k] || "Choose a folder"}
+                  </button>
+                ) : (
+                  <input
+                    id={`cx-${k}`}
+                    ref={i ? null : first}
+                    type={f.secret ? "password" : "text"}
+                    autoComplete="off"
+                    placeholder={f.secret ? "Paste it here" : f.placeholder}
+                    value={values[k] || ""}
+                    onChange={(e) =>
+                      setValues({ ...values, [k]: e.target.value })
+                    }
+                  />
+                )}
               </div>
             ))}
             <label htmlFor="cx-name">Name</label>
@@ -215,13 +371,37 @@ export const ConnectApp = ({ app, takenNames, typeOf, connect, onClose }) => {
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
+            {app.maker ? (
+              <div className="cx-warn">
+                This is a{" "}
+                {server.mcpConfig.transport === "stdio" ? "program" : "server"}{" "}
+                made by <b>{app.maker}</b>
+                {app.notBy
+                  ? `, not by ${app.notBy}. `
+                  : ". Dash hasn't checked it. "}
+                {server.mcpConfig.transport === "stdio"
+                  ? "It runs on your Mac."
+                  : "It runs online."}
+                {app.more ? (
+                  <button type="button" onClick={() => openPage(app.more)}>
+                    {seeIt(app.more)}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {error ? (
               <div className="cx-err" role="alert">
                 {error}
               </div>
             ) : null}
             <button type="submit" className="cx-go" disabled={!ready || busy}>
-              {busy ? "Connecting…" : "Connect"}
+              {busy
+                ? "Connecting…"
+                : app.maker
+                  ? "Add it"
+                  : signIn
+                    ? "Sign in"
+                    : "Connect"}
             </button>
             <button
               type="button"

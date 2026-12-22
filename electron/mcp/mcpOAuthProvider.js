@@ -208,7 +208,11 @@ function createMcpOAuthProvider({ win, appId, serverName, mcpConfig }) {
     get clientMetadata() {
       const redirectUrl = this.redirectUrl;
       return {
-        client_name: `Dash – ${serverName}`,
+        // Shown on the service's sign-in page; not the test name a new
+        // connection signs in under.
+        client_name: serverName.startsWith("__test__")
+          ? "Dash"
+          : `Dash – ${serverName}`,
         redirect_uris: redirectUrl ? [redirectUrl] : [],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -263,6 +267,10 @@ function createMcpOAuthProvider({ win, appId, serverName, mcpConfig }) {
       // couldn't be refreshed mid-session): don't open a sign-in that goes
       // nowhere — the next connect signs in again.
       if (!inFlow) return;
+      // The server names this address: only ever a web page.
+      if (!/^https?:$/.test(new URL(authorizationUrl).protocol)) {
+        throw new Error("The server gave a sign-in address Dash won't open.");
+      }
       if (oauth.callbackPort) {
         // Take the port only now, when the sign-in really opens.
         if (!loopback) {
@@ -307,7 +315,7 @@ function createMcpOAuthProvider({ win, appId, serverName, mcpConfig }) {
       }
     },
 
-    _waitForCode(timeoutMs = 120000) {
+    _waitForCode(timeoutMs = 300000) {
       if (!loopback) {
         return Promise.reject(new Error("OAuth loopback server not started"));
       }

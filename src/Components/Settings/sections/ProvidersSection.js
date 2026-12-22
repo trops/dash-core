@@ -14,6 +14,8 @@ import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import {
   getWidgetRequirements,
   useMcpCatalog,
+  catalogEntryFor,
+  useKnownServers,
   useProviderStatus,
 } from "../../AppPages/useProviderStatus";
 import {
@@ -38,6 +40,8 @@ import {
   connectorProviderName,
 } from "../details/ClaudeConnectorDetail";
 import { saveMcpProvider } from "../../../utils/saveMcpProvider";
+import { connectWith } from "../../../utils/connectMcpServer";
+import { appNameOf, appsFrom } from "../connections/apps";
 import { ConnectionsPage } from "../connections/ConnectionsPage";
 import { configLink } from "../../Dashboard/configLink";
 import { useOpenIssues } from "../../../hooks/useIssues";
@@ -95,6 +99,7 @@ export const ProvidersSection = ({
   const { muted, hairline } = useConfigTokens();
   // MCP catalog: authCommand / credentialSchema lookups and status.
   const catalog = useMcpCatalog(dashApi);
+  const external = useKnownServers(dashApi);
   const workspaces = workspacesProp || [];
   const status = useProviderStatus({ providers, workspaces, dashApi, catalog });
   // The Claude account's connectors (LLM connector providers).
@@ -118,6 +123,10 @@ export const ProvidersSection = ({
   // { from, to, message, save, cancel }.
   const [renameConfirm, setRenameConfirm] = useState(null);
   const [isAddingMcp, setIsAddingMcp] = useState(false);
+  // A server that needs its own setup steps, opened from its tile.
+  const [setUpId, setSetUpId] = useState(null);
+  // "Add your own": the custom MCP server form, with no list before it.
+  const [isAddingOwn, setIsAddingOwn] = useState(false);
   const [isEditingMcp, setIsEditingMcp] = useState(false);
   const [isAddingWs, setIsAddingWs] = useState(false);
   const [isEditingWs, setIsEditingWs] = useState(false);
@@ -156,6 +165,8 @@ export const ProvidersSection = ({
     setIsShowingClassChooser(false);
     setCameFromClassChooser(false);
     setIsAddingMcp(false);
+    setSetUpId(null);
+    setIsAddingOwn(false);
     setIsAddingWs(false);
     setIsEditingMcp(false);
     setIsEditingWs(false);
@@ -262,6 +273,7 @@ export const ProvidersSection = ({
     })
       .then(() => {
         setIsAddingMcp(false);
+        setIsAddingOwn(false);
         refreshProviders && refreshProviders();
         setSelectedName(providerName);
       })
@@ -704,6 +716,7 @@ export const ProvidersSection = ({
     isCreating ||
     isShowingClassChooser ||
     isAddingMcp ||
+    isAddingOwn ||
     isAddingWs ||
     isEditingMcp ||
     isEditingWs ||
@@ -883,12 +896,21 @@ export const ProvidersSection = ({
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
       />
     );
+  } else if (isAddingOwn) {
+    detailContent = (
+      <CustomMcpServerForm
+        addingOwn
+        onSave={handleMcpSave}
+        onBack={() => setIsAddingOwn(false)}
+      />
+    );
   } else if (isAddingMcp) {
     detailContent = (
       <McpCatalogDetail
         onSave={handleMcpSave}
         onCancel={() => setIsAddingMcp(false)}
-        initialSelectedId={initialProviderType}
+        initialSelectedId={setUpId || initialProviderType}
+        leaveOnBack={!!setUpId}
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
       />
     );
@@ -908,7 +930,7 @@ export const ProvidersSection = ({
   } else if (isEditingMcp && selectedName && providers[selectedName]) {
     const p = providers[selectedName];
     const mc = p.mcpConfig || {};
-    const editCatalogEntry = catalog.find((entry) => entry.id === p.type);
+    const editCatalogEntry = catalogEntryFor(catalog, p);
     detailContent = (
       <CustomMcpServerForm
         key={selectedName}
@@ -932,9 +954,7 @@ export const ProvidersSection = ({
       />
     );
   } else if (shownName && shownProvider) {
-    const catalogEntry = catalog.find(
-      (entry) => entry.id === shownProvider.type,
-    );
+    const catalogEntry = catalogEntryFor(catalog, shownProvider);
     const isConnector = shownProvider.providerClass === "connector";
     const server = isConnector
       ? shownProvider.mcpConfig && shownProvider.mcpConfig.server
@@ -958,7 +978,12 @@ export const ProvidersSection = ({
         onDelete={(name) => setDeleteTarget(name)}
         onEditConnection={editConnection}
         onApproveRun={approveRun}
-        service={providerServiceName(shownProvider, catalogEntry)}
+        service={appNameOf(
+          appsFrom(catalog, external),
+          shownProvider,
+          providerServiceName(shownProvider, catalogEntry),
+          shownName,
+        )}
         onOpenDashboard={
           onOpenDashboardConfig
             ? (ws, providerType) =>
@@ -1067,17 +1092,21 @@ export const ProvidersSection = ({
           status={status}
           onOpen={selectProvider}
           onAddOther={addOther}
-          connect={({ app, name, credentials: keys }) =>
-            saveMcpProvider({
-              dashApi,
-              appId,
-              providers,
-              name,
-              type: app.service,
-              credentials: keys,
-              mcpConfig: app.entry.mcpConfig,
+          external={external}
+          onAddOwn={() =>
+            guard(() => {
+              closeFlows();
+              setSelectedName(null);
+              setIsAddingOwn(true);
             })
           }
+          onSetUp={(id) =>
+            guard(() => {
+              startCreate("mcp", id);
+              setSetUpId(id);
+            })
+          }
+          connect={connectWith({ dashApi, appId, providers })}
           onConnected={() => refreshProviders && refreshProviders()}
         />
         {modals}

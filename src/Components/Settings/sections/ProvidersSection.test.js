@@ -233,7 +233,7 @@ describe("ProvidersSection detail (NAV-007)", () => {
       // Kitchen Sink's one Slack widget uses it: its account, and Digest
       // (on Kitchen Sink) is counted there, not on a row of its own.
       expect(
-        within(usedBy).getByText("Its slack account · 1 widget, 1 bot"),
+        within(usedBy).getByText("Its Slack account · 1 widget, 1 bot"),
       ).toBeInTheDocument();
       expect(within(usedBy).queryByText("Digest")).toBeNull();
       expect(
@@ -272,7 +272,7 @@ describe("ProvidersSection detail (NAV-007)", () => {
     fireEvent.click(rowButton("GitHub"));
     const usedBy = within(detail()).getByTestId("provider-used-by");
     const toggle = within(usedBy).getByLabelText(
-      "Use for every dashboard that hasn't picked a github account",
+      "Make this your default GitHub connection",
     );
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);

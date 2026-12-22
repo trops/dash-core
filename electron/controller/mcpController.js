@@ -727,8 +727,13 @@ const mcpController = {
           readOnlyTools =
             findCatalogEntry(catalog, serverName, mcpConfig)?.readOnlyTools ||
             null;
+          // Same name and same kind: a "Notion" signed in to in the browser
+          // isn't the catalog's older Notion program.
+          const kind = (c) => c?.transport || "stdio";
           const catalogEntry = (catalog || []).find(
-            (entry) => entry.name === serverName,
+            (entry) =>
+              entry.name === serverName &&
+              kind(entry.mcpConfig) === kind(mcpConfig),
           );
           // Built-ins have no command to refresh from the catalog.
           if (catalogEntry?.mcpConfig && !isBuiltinTransport(mcpConfig)) {
@@ -850,7 +855,13 @@ const mcpController = {
             Object.entries(mcpConfig.argsMapping).forEach(
               ([credentialKey, config]) => {
                 const value = credentials[credentialKey];
-                if (value) {
+                if (value && config.type === "interpolate") {
+                  // Its place is inside the args ("--repository {repoPath}").
+                  for (let i = 0; i < args.length; i++) {
+                    if (typeof args[i] !== "string") continue;
+                    args[i] = args[i].split(config.placeholder).join(value);
+                  }
+                } else if (value) {
                   if (config.type === "split" && config.delimiter) {
                     args.push(
                       ...value
@@ -1629,6 +1640,9 @@ const mcpController = {
       };
     }
   },
+
+  /** Servers in the public MCP Registry, for Settings › Connections. */
+  searchApps: (query) => require("../mcp/appSearch").searchApps(query),
 
   /**
    * listConnectedServers

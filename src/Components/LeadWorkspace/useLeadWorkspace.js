@@ -73,6 +73,7 @@ export function useLeadWorkspace({
   expanded = false,
   // (open) — whether a conversation is open, for the rail.
   onActiveChange = null,
+  onWith = null,
   // { text, seq } — a message from the rail's composer (DASH-291): sent in
   // the open conversation, or asked as a new one.
   sendRequest = null,
@@ -504,6 +505,12 @@ export function useLeadWorkspace({
       ? () => onOpenSettings("ai-assistant")
       : null,
   };
+  // Who a message goes to, for the panel's head.
+  const withName = contact ? contact.name : null;
+  const withBot = contact ? contact.botId : null;
+  useEffect(() => {
+    if (onWith) onWith(withName ? { name: withName, botId: withBot } : null);
+  }, [onWith, withName, withBot]);
   const title = isBot
     ? `Your conversation with ${contact.name}`
     : open

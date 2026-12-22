@@ -18,19 +18,24 @@ const cache = new Map(); // query → { at, value }
 
 /**
  * @param {string} query
- * @param {{ open?: Function }} deps  injectable transport (tests)
+ * @param {{ open?: Function, latest?: boolean, limit?: number,
+ *           cursor?: string }} deps
+ *   open: injectable transport (tests); latest: only each server's newest
  * @returns {Promise<object>} the registry's /v0/servers JSON
  */
 async function searchRegistry(query, deps = {}) {
   const q = String(query || "").trim();
-  const hit = cache.get(q);
+  const { latest = false, limit = LIMIT, cursor = "" } = deps;
+  const cacheKey = `${latest}:${limit}:${cursor}:${q}`;
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
   const url = new URL(`https://${REGISTRY_HOST}/v0/servers`);
   url.searchParams.set("search", q);
-  // No version=latest: the registry answers that query slowly or with a 500;
-  // findProviders keeps the latest version of each server itself.
-  url.searchParams.set("limit", String(LIMIT));
+  // Without it, findProviders keeps the latest version of each server itself.
+  if (latest) url.searchParams.set("version", "latest");
+  url.searchParams.set("limit", String(limit));
+  if (cursor) url.searchParams.set("cursor", cursor);
 
   const res = await safeFetch(
     url.href,
@@ -48,7 +53,7 @@ async function searchRegistry(query, deps = {}) {
   } catch (_e) {
     throw new Error("The MCP Registry returned something that isn't JSON.");
   }
-  cache.set(q, { at: Date.now(), value });
+  cache.set(cacheKey, { at: Date.now(), value });
   return value;
 }
 

@@ -406,7 +406,7 @@ describe("the pages' helpers", () => {
 
 describe("the board's new parts (DASH-313)", () => {
   const { weekLine, capHint } = require("./SpendPage");
-  const { notInDash, signInText } = require("./ToolsPage");
+  const { signInText } = require("./ToolsPage");
   const now = Date.parse("2026-12-09T12:00:00Z");
   const at = (days) => new Date(now - days * 86400000).toISOString();
 
@@ -434,20 +434,14 @@ describe("the board's new parts (DASH-313)", () => {
     );
   });
 
-  it("Tools: the catalog's providers this Dash doesn't have yet", () => {
-    const catalog = [
-      {
-        id: "github",
-        name: "GitHub",
-        credentialSchema: { token: { displayName: "Token" } },
-      },
-      { id: "slack", name: "Slack" },
-    ];
-    expect(
-      notInDash(catalog, { "My GitHub": { type: "github" } }).map((c) => c.id),
-    ).toEqual(["slack"]);
-    expect(notInDash(catalog, {}, "git").map((c) => c.id)).toEqual(["github"]);
-    expect(signInText(catalog[0])).toBe("Token");
-    expect(signInText(catalog[1])).toBe("None");
+  it("Tools: how an app with no connection yet signs in", () => {
+    const mcp = (mcpConfig, credentialSchema) => ({
+      mcp: { mcpConfig, credentialSchema },
+    });
+    expect(signInText(mcp({ auth: "oauth" }))).toBe("In your browser");
+    expect(signInText(mcp({}))).toBe("None");
+    expect(signInText(mcp({}, { key: { secret: true, required: true } }))).toBe(
+      "Needs a key",
+    );
   });
 });

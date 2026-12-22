@@ -1,3 +1,5 @@
+export { useKnownServers, useMcpCatalog } from "./mcpCatalog";
+import { useMcpCatalog } from "./mcpCatalog";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
@@ -9,28 +11,25 @@ import { useOpenIssues } from "../../hooks/useIssues";
 export const getWidgetRequirements = (name) =>
   (name && ComponentManager.config(name)?.providers) || [];
 
+/** A provider's entry in the catalog: the same app, connected the same way
+ * (Notion's own online server needs none of its local program's fields). */
+export const catalogEntryFor = (catalog, provider) => {
+  const way = provider?.mcpConfig?.transport;
+  return (catalog || []).find(
+    (e) =>
+      e &&
+      e.id === provider?.type &&
+      (!way || !e.mcpConfig || way === (e.mcpConfig.transport || "stdio")),
+  );
+};
+
 const entryFor = (catalog, provider) =>
-  (catalog || []).find((e) => e && e.id === provider.type) || {};
+  catalogEntryFor(catalog, provider) || {};
 const schemaFor = (catalog, provider) =>
   entryFor(catalog, provider).credentialSchema || {};
 // "One of these" credential sets (e.g. Slack: bot OR user OR browser pair).
 const optionsFor = (catalog, provider) =>
   entryFor(catalog, provider).credentialOptions || null;
-
-/** The MCP catalog (credential schemas, auth commands) — loaded once. */
-export function useMcpCatalog(dashApi) {
-  const [catalog, setCatalog] = useState([]);
-  useEffect(() => {
-    if (!dashApi || typeof dashApi.mcpGetCatalog !== "function") return;
-    dashApi.mcpGetCatalog(
-      (event, result) => {
-        if (result && result.catalog) setCatalog(result.catalog);
-      },
-      () => {},
-    );
-  }, [dashApi]);
-  return catalog;
-}
 
 /**
  * useProviderStatus — each provider's status and who uses it, for the
@@ -150,10 +149,7 @@ export function useProviderStatus({
           running: !!running[name],
           credentialSchema: p ? schemaFor(catalog, p) : {},
           credentialOptions: p ? optionsFor(catalog, p) : null,
-          signIn: !!(
-            p &&
-            (catalog || []).some((e) => e && e.id === p.type && e.authCommand)
-          ),
+          signIn: !!(p && entryFor(catalog, p).authCommand),
           connectorStatus:
             p && classOf(p) === "connector"
               ? claude.statusOf(p.mcpConfig && p.mcpConfig.server)
