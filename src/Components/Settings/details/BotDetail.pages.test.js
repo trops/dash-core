@@ -83,18 +83,20 @@ function Window({ initialPage = "soul", bot = triage, bots = null, onSave }) {
   );
 }
 
-function setup(props = {}) {
+function setup({ sources, ...props } = {}) {
   window.mainApi = {
     bots: {
-      listToolSources: jest.fn().mockResolvedValue([
-        {
-          name: "jira",
-          running: true,
-          toolCount: 3,
-          tools: ["search_issues", "get_issue", "create_issue"],
-        },
-        { name: "github", running: false, tools: null },
-      ]),
+      listToolSources: jest.fn().mockResolvedValue(
+        sources || [
+          {
+            name: "jira",
+            running: true,
+            toolCount: 3,
+            tools: ["search_issues", "get_issue", "create_issue"],
+          },
+          { name: "github", running: false, tools: null },
+        ],
+      ),
       getSettings: jest.fn().mockResolvedValue({
         aiResolved: {
           backend: "cli",
@@ -221,6 +223,20 @@ describe("BotDetail pages (DASH-287)", () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId("bot-work-folders")).toBeInTheDocument();
     expect(screen.getByTestId("changes")).toHaveTextContent("3");
+  });
+
+  it("Tools: with nothing connected yet, the apps to connect still show", async () => {
+    setup({
+      initialPage: "tools",
+      bot: { ...triage, mcpServers: [] },
+      sources: [],
+    });
+    expect(
+      await screen.findByRole("searchbox", { name: "Find a service" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Add your own MCP server/ }),
+    ).toBeInTheDocument();
   });
 
   it("Tools: the ask level has an ⓘ that says what each one does", () => {

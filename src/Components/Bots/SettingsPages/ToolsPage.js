@@ -460,7 +460,8 @@ function Services({ form }) {
           </div>
         </AlertBanner>
       ) : null}
-      {availableServers.length ? (
+      {/* With nothing connected yet, the apps to connect still show. */}
+      {availableServers.length || sourcesLoaded ? (
         <>
           <SearchInput
             value={query}
@@ -562,11 +563,6 @@ function Services({ form }) {
             />
           ) : null}
         </>
-      ) : sourcesLoaded ? (
-        <span className={`text-sm ${t.muted}`}>
-          You haven&apos;t set up any providers yet. Add one on the Providers
-          page, then it appears here.
-        </span>
       ) : null}
     </Field>
   );

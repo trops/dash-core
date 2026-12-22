@@ -210,7 +210,7 @@ This replaces "No new screens" above. **As a** Dash user, **I want** to connect 
 - [x] Tool lists run A to Z, down each column, so tools of a kind sit together (John, 2026-12-22).
 - [x] Each app is in the list once. Where a company has its own sign-in server (Notion, Linear, Stripe, Cloudflare, Sentry, Atlassian, Supabase, Neon, Tavily, Exa), it takes the place of the older program Dash listed; Web Fetch takes the place of Fetch. Connections made with the older ones keep working. Public servers Dash already lists aren't shown again (John, 2026-12-22).
 - [x] The list runs A to Z. MCP, API, Sign in and No key are switches that narrow it; more than one can be on (John, 2026-12-22).
-- [x] A bot's Tools and permissions lists the same apps, and Connect opens the same window; the bot then has that app ticked, to save (John, 2026-12-22).
+- [x] A bot's Tools and permissions lists the same apps, and Connect opens the same window; the bot then has that app ticked, to save (John, 2026-12-22). They show with nothing connected yet too.
 - [x] Used by counts team leads. The default switch says what it does: "Make this your default <app> connection" (John, 2026-12-22).
 
 ## 12. Deliverables
