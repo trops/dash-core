@@ -1,14 +1,14 @@
 import React from "react";
 import { brokenRows } from "../../Dashboard/SendsTo";
-import { AddInPlaceTile } from "../../Dashboard/AddFlows/AddInPlaceTile";
+import { EmptyCell } from "../../Dashboard/AddFlows/EmptyCell";
 import { PreviewGhost } from "../../Dashboard/AddFlows/PreviewGhost";
 import { firstFreeCell } from "./gridShape";
 
 export { pageScrolls } from "./gridShape";
 
 /**
- * A viewed dashboard's empty cell (DASH-315): "+ Add something here", or
- * the lead's "Preview on dashboard" ghost in the first empty cell. Null
+ * A viewed dashboard's empty cell (DASH-315): blank with a quiet +, or the
+ * lead's "Preview on dashboard" ghost in the first empty cell. Null
  * when the add flows are off here (editing, a popout, a nested grid).
  */
 export function addInPlaceCell({ addInPlace, ghost, item, cellNumber, scope }) {
@@ -20,12 +20,7 @@ export function addInPlaceCell({ addInPlace, ghost, item, cellNumber, scope }) {
   ) {
     return <PreviewGhost ghost={ghost} />;
   }
-  return (
-    <AddInPlaceTile
-      cell={{ gridItemId: item.id, cellNumber, scope: "main" }}
-      ctx={addInPlace}
-    />
-  );
+  return <EmptyCell cellNumber={cellNumber} onEdit={addInPlace.edit} />;
 }
 
 /**

@@ -42,18 +42,17 @@ ${H} .dr-header .dr-subheading{font-size:20px!important;line-height:28px!importa
 ${H} :is(.dr-header,.dash-team-top) button:not(.dr-btn-primary){border:0!important;background:transparent!important;border-radius:8px!important;min-height:32px;color:${ink(75)}!important;font-size:14px!important;font-weight:450!important;box-shadow:none!important}
 ${H} :is(.dr-header,.dash-team-top) button:not(.dr-btn-primary):hover{background:${ink(8)}!important;color:${ink(96)}!important}
 
-.dash-team{padding:0 28px 16px;border-bottom:1px solid ${ink(8)}}
+.dash-team{box-sizing:border-box;min-height:39px;padding:0 28px 16px;border-bottom:1px solid ${ink(8)}}
 .dash-team-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:14px}
 
-${H} .dr-btn-secondary{background:${ink(8)}!important;border:0!important;border-radius:8px!important;color:${ink(92)}!important;box-shadow:none!important}${H} .dr-btn-secondary:hover{background:${ink(14)}!important}
-${H} .dr-btn-icon:not(.dr-btn-primary){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:hover{background:${ink(9)}!important}
+${H} .dr-btn-secondary:not([aria-pressed="true"]){background:${ink(8)}!important;border:0!important;border-radius:8px!important;color:${ink(92)}!important;box-shadow:none!important}${H} .dr-btn-secondary:not([aria-pressed="true"]):hover{background:${ink(14)}!important}
+${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
 ${H} .dr-badge[data-state="neutral"]{background:${ink(8)}!important;color:${ink(62)}!important}
 ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
 ${H} [data-testid="lead-dock"] span[style]{box-shadow:none!important;border-color:transparent!important}
 ${H} .dr-grid{gap:0!important;padding:0!important}
 ${H} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
-${H} .dr-grid :is([data-testid="preview-empty-cell"],[data-testid="add-in-place"]){margin:24px 28px;width:calc(100% - 56px)!important;height:calc(100% - 48px)!important}
-${H} [data-testid="add-in-place"]{background:${ink(4)}!important;border:1px solid ${ink(12)}!important;padding:18px 20px!important}
+${H} .dr-grid [data-testid="preview-empty-cell"]{margin:24px 28px;width:calc(100% - 56px)!important;height:calc(100% - 48px)!important}
 ${H} .dr-grid .dr-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:24px 28px!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${H} .dr-grid .dr-role-muted.truncate::first-letter{text-transform:uppercase}
 ${H} .dr-list-row-title{white-space:normal!important;overflow:visible!important}
@@ -61,9 +60,9 @@ ${H} .dr-list-row-title{white-space:normal!important;overflow:visible!important}
 ${R}[data-expanded="false"]{position:relative;border-left:1px solid ${ink(8)}}
 ${R}>.dr-panel{border:0!important;background:var(--page)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${R}[data-expanded="true"]>.dr-panel{border:1px solid ${ink(14)}!important;box-shadow:0 30px 90px #0008!important}
-${H} [data-testid="planner-rail-head"]{border:0!important;padding:14px 14px 6px 24px!important}${H} [data-testid="planner-rail-head"] .dr-panel-head-title{font-size:15px!important;font-weight:600!important}
+${H} [data-testid="planner-rail-head"]{border:0!important;padding:13px 14px 5px 24px!important}${H} [data-testid="planner-rail-head"] .dr-panel-head-title{font-size:15px!important;font-weight:600!important}
 ${R} :is(.dr-chat-shell,.dr-chat-stage){background:transparent!important;border-color:${ink(8)}!important}
-${R} div:has(>.dr-segmented){padding:2px 13px 10px!important;border-bottom:1px solid ${ink(8)}}
+${R} div:has(>.dr-segmented){padding:1px 13px 9px!important;border-bottom:1px solid ${ink(8)}}
 ${R} [data-testid="rail-lead-head"]{padding:14px 24px 4px!important}
 ${R} .dr-segmented{background:transparent!important;border:0!important;padding:0!important;gap:2px!important;justify-content:flex-start!important}
 ${R} .dr-segment{flex:none!important;border-radius:8px!important;padding:5px 11px!important;font-weight:450!important;color:${ink(58)}!important;background:transparent!important}

@@ -2477,6 +2477,7 @@ const DashboardStageInner = ({
     save: (next) =>
       saveRightAway(reconcileWorkspaceAfterLayoutChange(next), "widget"),
     openProviders: () => openAppSettings("providers"),
+    edit: () => previewMode && handleToggleEditMode(),
   });
 
   // Stable refs for tab/dashboard handlers so the open/close-dashboard

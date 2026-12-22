@@ -15,7 +15,6 @@ import {
   listenSuggestion,
   liveTitle,
   matchWidgets,
-  pickerChoices,
   placeWidget,
   providerStatus,
   searchWords,
@@ -175,25 +174,6 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
       sidebarLayout: [{ id: 3, component: "d.e.F" }],
     };
     expect([...keysOnDashboard(d)].sort()).toEqual(["a.b.C", "d.e.F"]);
-  });
-});
-
-describe("the in-place picker (DASH-315, the AddInPlace board)", () => {
-  test("two choices: installed matches, then the registry's", () => {
-    const registry = [
-      { key: "@x/review/ReviewQueue", name: "Review queue" },
-      { key: "@x/pr/PullRequests", name: "Pull requests" },
-    ];
-    const got = pickerChoices(rows(), registry, "pull requests review");
-    expect(got.map((c) => [c.title, c.registry])).toEqual([
-      ["Pull requests", false],
-      ["Review queue", true],
-    ]);
-    // Nothing typed: the first suggestions, no registry.
-    expect(pickerChoices(rows(), registry, "").map((c) => c.title)).toEqual([
-      "Job run",
-      "Talk to a bot",
-    ]);
   });
 });
 

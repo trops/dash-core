@@ -3,7 +3,7 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 // The add flows' screens (DASH-315), drawn as the approved boards have
-// them: AddInPlace (the cell's picker), AddGallery, AddConfigure and the
+// them: the empty cell, AddGallery, AddConfigure and the
 // AddViaLead board's preview ghost.
 
 jest.mock("react-dnd", () => ({ useDrag: () => [{}, null] }), {
@@ -78,10 +78,9 @@ jest.mock("../../../Widgets/Bots", () => ({
 }));
 
 import { AppContext } from "../../../Context/App/AppContext";
-import { AddInPlaceTile } from "./AddInPlaceTile";
+import { EmptyCell } from "./EmptyCell";
 import { AddGallery, aboutWidget } from "./AddGallery";
 import { AddConfigure } from "./AddConfigure";
-import { useOpenPicker } from "./addFlowStore";
 import { PreviewGhost } from "./PreviewGhost";
 
 const app = { providers: { "My Jira": { type: "jira" } } };
@@ -126,59 +125,14 @@ afterEach(() => {
   window.removeEventListener("dash:add-widget", on);
 });
 
-describe("AddInPlace board: the empty cell and its picker", () => {
-  const cell = { gridItemId: 1, cellNumber: "1.2", scope: "main" };
-  const Reset = () => {
-    const [, set] = useOpenPicker();
-    return <button onClick={() => set(null)}>reset</button>;
-  };
-  const tile = () =>
-    wrap(
-      <>
-        <Reset />
-        <AddInPlaceTile cell={cell} ctx={{ workspaceId: 7, dashboard: page }} />
-      </>,
+describe("an empty cell while viewing", () => {
+  test("blank but for a +, which opens the layout editor", () => {
+    const onEdit = jest.fn();
+    render(wrap(<EmptyCell cellNumber="1.2" onEdit={onEdit} />));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add to this empty cell" }),
     );
-
-  test("+ Add something here opens the picker; Cancel closes it", () => {
-    render(tile());
-    fireEvent.click(screen.getByText("+ Add something here"));
-    expect(screen.getByText("What should go here?")).toBeInTheDocument();
-    expect(screen.getByText("More choices…")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Cancel"));
-    expect(screen.getByText("+ Add something here")).toBeInTheDocument();
-  });
-
-  test("what's typed: two choices, Try and More choices…", () => {
-    render(tile());
-    fireEvent.click(screen.getByText("reset"));
-    fireEvent.click(screen.getByText("+ Add something here"));
-    fireEvent.change(screen.getByLabelText("What should go here?"), {
-      target: { value: "pull requests review" },
-    });
-    const rows = screen.getAllByTestId("add-in-place-choice");
-    expect(rows.map((r) => r.textContent)).toEqual([
-      "Pull requestsTry",
-      "Review queueRegistryTry",
-    ]);
-    fireEvent.click(screen.getAllByText("Try")[0]);
-    fireEvent.click(screen.getAllByText("Try")[1]);
-    fireEvent.click(screen.getByText("More choices…"));
-    expect(events).toEqual([
-      {
-        workspaceId: 7,
-        open: "configure",
-        widgetKey: "trops.github.PullRequests",
-        cell,
-      },
-      {
-        workspaceId: 7,
-        open: "install",
-        registry: expect.objectContaining({ name: "Review queue" }),
-        cell,
-      },
-      { workspaceId: 7, open: "gallery", query: "pull requests review", cell },
-    ]);
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
 

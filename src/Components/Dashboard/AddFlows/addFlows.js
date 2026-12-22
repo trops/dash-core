@@ -380,30 +380,6 @@ export function withListen(pageWorkspace, item, suggestion) {
   });
 }
 
-/**
- * The in-place picker's two choices for what's typed: the best installed
- * matches, then registry ones (not installed) — nothing typed, the first
- * suggestions. Each { key, title, registry, widget }.
- */
-export function pickerChoices(rows, registry = [], query = "", ctx = {}) {
-  const typed = searchWords(query).length > 0;
-  const mine = typed
-    ? matchWidgets(rows, query)
-    : widgetsIn("suggested", rows, ctx);
-  const have = new Set(rows.map((r) => lc(r.title)));
-  const reg = typed
-    ? registry
-        .filter((w) => w && !have.has(lc(w.name)))
-        .map((w) => ({
-          key: w.key,
-          title: w.name,
-          registry: true,
-          widget: w,
-        }))
-    : [];
-  return [...mine.map((r) => ({ ...r, registry: false })), ...reg].slice(0, 2);
-}
-
 /** The gallery's search box, as the board words it. */
 export const SEARCH_PLACEHOLDER = "Search, or describe what you want to see";
 

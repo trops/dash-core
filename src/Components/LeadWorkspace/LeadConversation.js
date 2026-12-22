@@ -431,7 +431,7 @@ export const LeadConversation = ({ ws }) => {
                 : previewWaiting && previewBuilt
                   ? "Tell me what to change — it goes to the Builder as a fix"
                   : layout === "rail"
-                    ? `Message ${contact.name}`
+                    ? "Message the lead"
                     : "Reply"
             }
             // The rail's suggestion chips, on the Lead tab too (DASH-292):
