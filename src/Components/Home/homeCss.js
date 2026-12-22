@@ -45,8 +45,8 @@ ${H} :is(.dr-header,.dash-team-top) button:not(.dr-btn-primary):hover{background
 .dash-team{box-sizing:border-box;min-height:39px;padding:0 28px 16px;border-bottom:1px solid ${ink(8)}}
 .dash-team-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:14px}
 
-${H} .dr-btn-secondary:not([aria-pressed="true"]){background:${ink(8)}!important;border:0!important;border-radius:8px!important;color:${ink(92)}!important;box-shadow:none!important}${H} .dr-btn-secondary:not([aria-pressed="true"]):hover{background:${ink(14)}!important}
-${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
+${H} .dr-btn-secondary:not([aria-pressed="true"],.dr-btn-danger){background:${ink(8)}!important;border:0!important;border-radius:8px!important;color:${ink(92)}!important;box-shadow:none!important}${H} .dr-btn-secondary:not([aria-pressed="true"],.dr-btn-danger):hover{background:${ink(14)}!important}
+${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"],[data-danger="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
 ${H} .dr-badge[data-state="neutral"]{background:${ink(8)}!important;color:${ink(62)}!important}
 ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
 ${H} [data-testid="lead-dock"] span[style]{box-shadow:none!important;border-color:transparent!important}
