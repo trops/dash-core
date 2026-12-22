@@ -126,6 +126,7 @@ export const DashboardHeader = ({
                 icon="arrow-up-right-from-square"
                 ariaLabel="Pop out"
                 tooltip="Pop out this dashboard"
+                tooltipSide="bottom"
                 onClick={onPopout}
               />
             ) : null}

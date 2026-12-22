@@ -223,6 +223,7 @@ export const DashSidebar = ({
                     variant="outline"
                     ariaLabel="Make something"
                     tooltip="Make something: a dashboard, widget, bot, theme or skill"
+                    tooltipSide="bottom"
                     onClick={onCreate}
                   />
                 ) : null}
@@ -355,24 +356,25 @@ export const DashSidebar = ({
             </div>
             {/* Under Settings: the account menu, then Collapse sidebar at
               the right (the screen map's footer, John 2026-12-14).
-              Collapsed, only the expand button shows, as before. */}
+              Collapsed, the account's icon sits over the expand button. */}
             <div
-              className={`flex flex-row items-center gap-1 pt-2 ${
-                collapsed ? "justify-center" : "justify-between"
+              className={`flex items-center gap-1 pt-2 ${
+                collapsed
+                  ? "flex-col justify-center"
+                  : "flex-row justify-between"
               }`}
               data-testid="dash-nav-account-row"
             >
-              {collapsed ? null : (
-                <FooterPopover
-                  themeVariant={themeVariant}
-                  changeThemeVariant={changeThemeVariant}
-                  authStatus={authStatus}
-                  authProfile={authProfile}
-                  onOpenSettings={onOpenSettings}
-                  onSignIn={onSignIn}
-                  onSignOut={onSignOut}
-                />
-              )}
+              <FooterPopover
+                iconOnly={collapsed}
+                themeVariant={themeVariant}
+                changeThemeVariant={changeThemeVariant}
+                authStatus={authStatus}
+                authProfile={authProfile}
+                onOpenSettings={onOpenSettings}
+                onSignIn={onSignIn}
+                onSignOut={onSignOut}
+              />
               <Sidebar.Trigger />
             </div>
           </Sidebar.Footer>
@@ -575,6 +577,7 @@ const FooterPopover = ({
   onOpenSettings,
   onSignIn,
   onSignOut,
+  iconOnly = false,
 }) => {
   const buttonRef = useRef(null);
   const [doNotDisturb, setDoNotDisturb] = useState(false);
@@ -666,6 +669,7 @@ const FooterPopover = ({
               <Popover.Button
                 ref={buttonRef}
                 // The board's account row: avatar and name (DASH-327).
+                data-icon-only={iconOnly ? "true" : undefined}
                 className="flex items-center gap-2 h-8 min-w-0 px-1.5 rounded-md text-sm opacity-80 hover:opacity-100 transition-opacity duration-150 cursor-pointer focus:outline-none focus-visible:ring-2"
                 title={displayName}
                 aria-label={`Account: ${displayName}`}
@@ -677,7 +681,9 @@ const FooterPopover = ({
                     <FontAwesomeIcon icon="user" className="h-3 w-3" />
                   )}
                 </ChatAvatar>
-                <span className="truncate">{displayName}</span>
+                {iconOnly ? null : (
+                  <span className="truncate">{displayName}</span>
+                )}
               </Popover.Button>
               {createPortal(
                 <Transition

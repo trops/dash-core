@@ -401,6 +401,7 @@ export const PlannerRail = ({
                       icon="compress"
                       ariaLabel="Back to the rail"
                       tooltip="Back to the rail"
+                      tooltipSide="bottom"
                       onClick={back}
                     />
                   ) : (
@@ -410,12 +411,14 @@ export const PlannerRail = ({
                       icon="expand"
                       ariaLabel="Open in a window"
                       tooltip="Open in a window"
+                      tooltipSide="bottom"
                       onClick={openFull}
                     />
                   )}
                   <ButtonIcon3
                     icon="xmark"
                     ariaLabel={`Close ${lead.name}`}
+                    tooltipSide="bottom"
                     onClick={close}
                   />
                 </>

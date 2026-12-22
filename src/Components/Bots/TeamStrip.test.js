@@ -83,12 +83,12 @@ describe("TeamStrip", () => {
     expect(screen.getByText("Workflow")).toBeInTheDocument();
   });
 
-  it("names every bot on the team, counted, its next run and On", () => {
+  it("counts the team, its next run and On, and lists no bots", () => {
     setup();
     expect(screen.getByText("Code Factory team · 6 bots")).toBeInTheDocument();
-    const faces = screen.getByTestId("team-faces");
+    const strip = screen.getByTestId("team-strip");
     ["Planner", "Triage", "Coder"].forEach((n) =>
-      expect(faces).toHaveTextContent(n),
+      expect(strip).not.toHaveTextContent(n),
     );
     expect(screen.getByTestId("team-next-run")).toHaveTextContent(
       "Next run every weekday at 9:00 AM",
@@ -96,12 +96,11 @@ describe("TeamStrip", () => {
     expect(screen.getByTestId("team-state")).toHaveTextContent("On");
   });
 
-  it("the name, faces and badges are labels, not buttons (C2)", () => {
+  it("the name and badges are labels, not buttons (C2)", () => {
     setup({
       t: team({ badge: { count: 1, label: "1 bot's last run failed: Coder" } }),
     });
     expect(screen.getByTestId("team-name").closest("button")).toBeNull();
-    expect(screen.getByTestId("team-faces").querySelector("button")).toBeNull();
     expect(screen.getByTestId("team-state").closest("button")).toBeNull();
     expect(screen.getByTestId("team-attention")).toHaveTextContent(
       "1 bot's last run failed: Coder",
@@ -151,12 +150,11 @@ describe("TeamStrip", () => {
     expect(screen.getByTestId("team-state")).toHaveTextContent("Paused");
   });
 
-  it("a team that is only its lead: its face, No workflow yet, Off", () => {
+  it("a team that is only its lead: No workflow yet, Off", () => {
     setup({ t: team({ members: [], bots: [lead] }) });
     expect(
       screen.getByText("Code Factory team · just its lead"),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("team-faces")).toHaveTextContent("Le");
     expect(screen.getByTestId("team-next-run")).toHaveTextContent(
       "No workflow yet",
     );
