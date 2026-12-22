@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/Components/AppPages/BotsPage.js": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "src/Components/AppPages/DashTeamPanel.js": {
     "dash/no-palette-classes": {
       "count": 1
@@ -16,16 +11,6 @@
   },
   "src/Components/AppPages/DashboardsPage.js": {
     "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/Components/AppPages/ProviderUseDialog.js": {
-    "dash/no-palette-classes": {
-      "count": 2
-    }
-  },
-  "src/Components/AppPages/ThemesPage.js": {
-    "dash/no-palette-classes": {
       "count": 1
     }
   },
@@ -64,14 +49,6 @@
       "count": 4
     }
   },
-  "src/Components/Bots/BotsView.js": {
-    "dash/no-palette-classes": {
-      "count": 5
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 4
-    }
-  },
   "src/Components/Bots/ChecksSection.js": {
     "dash/no-palette-classes": {
       "count": 3
@@ -85,24 +62,6 @@
   "src/Components/Bots/TeamBudgetDialog.js": {
     "dash/no-palette-classes": {
       "count": 2
-    }
-  },
-  "src/Components/Bots/TeamChart.js": {
-    "dash/no-palette-classes": {
-      "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/Components/Bots/TeamChartLegend.js": {
-    "dash/no-palette-classes": {
-      "count": 3
-    }
-  },
-  "src/Components/Bots/TeamConnectionsPanel.js": {
-    "dash/no-palette-classes": {
-      "count": 1
     }
   },
   "src/Components/Bots/TeamSetupChecklist.js": {
@@ -455,11 +414,6 @@
       "count": 5
     }
   },
-  "src/Components/Settings/AppSettingsModal.js": {
-    "dash/no-palette-classes": {
-      "count": 6
-    }
-  },
   "src/Components/Settings/SectionLayout.js": {
     "dash/no-palette-classes": {
       "count": 1
@@ -490,24 +444,9 @@
       "count": 11
     }
   },
-  "src/Components/Settings/details/InstallWidgetPicker.js": {
-    "dash/no-palette-classes": {
-      "count": 1
-    }
-  },
   "src/Components/Settings/details/McpCatalogDetail.js": {
     "dash/no-palette-classes": {
-      "count": 17
-    }
-  },
-  "src/Components/Settings/details/NewProviderPicker.js": {
-    "dash/no-palette-classes": {
-      "count": 1
-    }
-  },
-  "src/Components/Settings/details/ProviderDetail.js": {
-    "dash/no-palette-classes": {
-      "count": 7
+      "count": 11
     }
   },
   "src/Components/Settings/details/PublishDashboardModal.js": {
@@ -545,49 +484,14 @@
       "count": 2
     }
   },
-  "src/Components/Settings/details/ToolSelector.js": {
-    "dash/no-palette-classes": {
-      "count": 4
-    }
-  },
   "src/Components/Settings/details/WebSocketProviderForm.js": {
     "dash/no-palette-classes": {
       "count": 23
     }
   },
-  "src/Components/Settings/details/WidgetPackageDetail.js": {
-    "dash/no-palette-classes": {
-      "count": 8
-    }
-  },
-  "src/Components/Settings/sections/AccountSection.js": {
-    "dash/no-palette-classes": {
-      "count": 12
-    }
-  },
   "src/Components/Settings/sections/GrantManuallyModal.js": {
     "dash/no-palette-classes": {
       "count": 23
-    }
-  },
-  "src/Components/Settings/sections/McpServerSection.js": {
-    "dash/no-palette-classes": {
-      "count": 5
-    }
-  },
-  "src/Components/Settings/sections/NotificationsSection.js": {
-    "dash/no-palette-classes": {
-      "count": 5
-    }
-  },
-  "src/Components/Settings/sections/PrivacySecuritySection.js": {
-    "dash/no-palette-classes": {
-      "count": 39
-    }
-  },
-  "src/Components/Settings/sections/ProvidersSection.js": {
-    "dash/no-palette-classes": {
-      "count": 1
     }
   },
   "src/Components/Settings/sections/SaveProfileModal.js": {

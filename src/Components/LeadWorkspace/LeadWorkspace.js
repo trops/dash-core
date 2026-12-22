@@ -66,6 +66,7 @@ export function wantsFullView(ws) {
  *   one and opens it
  * @param {"modal"|"rail"} [layout]
  * @param {boolean} [expanded]  the rail's full view
+ * @param {(who: { name, botId }|null) => void} [onWith]  who it's with
  * @param {(open: boolean) => void} [onActiveChange]  a conversation is open
  * @param {(wants: boolean) => void} [onWantsFull]  the rail's full view is
  *   wanted (wantsFullView)

@@ -15,6 +15,7 @@ const {
   MCP_SERVER_STATUS,
   MCP_GET_CATALOG,
   MCP_GET_KNOWN_EXTERNAL,
+  MCP_SEARCH_APPS,
   MCP_INSTALL_KNOWN_EXTERNAL_CONFIRM,
   MCP_INSTALL_KNOWN_EXTERNAL_RESULT,
   MCP_RUN_AUTH,
@@ -166,6 +167,14 @@ const mcpApi = {
    * @returns {Promise<{ success, servers } | { error, message, servers }>}
    */
   getKnownExternalCatalog: () => ipcRenderer.invoke(MCP_GET_KNOWN_EXTERNAL),
+
+  /**
+   * searchApps — servers in the public MCP Registry Dash can connect.
+   *
+   * @param {string} query
+   * @returns {Promise<{ servers } | { error, message }>}
+   */
+  searchApps: (query) => ipcRenderer.invoke(MCP_SEARCH_APPS, { query }),
 
   /**
    * onInstallKnownExternalConfirm

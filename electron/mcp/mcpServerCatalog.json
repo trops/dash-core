@@ -84,6 +84,7 @@
     {
       "id": "notion",
       "name": "Notion",
+      "replaced": true,
       "description": "Read and search Notion pages, databases, and comments.",
       "icon": "book",
       "tags": ["productivity", "notes", "wiki"],
@@ -184,6 +185,7 @@
     {
       "id": "linear",
       "name": "Linear",
+      "replaced": true,
       "description": "Manage Linear issues, projects, and teams.",
       "icon": "clipboard-list",
       "tags": ["project-management", "issues", "team"],

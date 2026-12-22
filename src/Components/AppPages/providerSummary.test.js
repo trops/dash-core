@@ -258,8 +258,9 @@ describe("providerUsage", () => {
       // account when they all use it — Used by, DASH-342).
       { workspaceId: 1, workspaceName: "Kitchen Sink", widgets: 2, ofType: 3 },
     ]);
-    expect(usage.bots.map((b) => b.id)).toEqual(["b1"]);
-    expect(usage.count).toBe(2);
+    // A team lead uses the connections it's given (TEAM-002 AC4).
+    expect(usage.bots.map((b) => b.id)).toEqual(["b1", "lead"]);
+    expect(usage.count).toBe(3);
   });
 
   it("is empty when nothing uses it", () => {
@@ -672,10 +673,10 @@ describe("Used by rows (DASH-342, screen map 39–40)", () => {
 
   it("the default switch is worded for its service", () => {
     expect(defaultAccountLabel("GitHub")).toBe(
-      "Use for every dashboard that hasn't picked a GitHub account",
+      "Make this your default GitHub connection",
     );
     expect(defaultAccountLabel("Algolia")).toBe(
-      "Use for every dashboard that hasn't picked an Algolia account",
+      "Make this your default Algolia connection",
     );
   });
 

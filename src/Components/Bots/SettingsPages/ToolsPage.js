@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import {
   AlertBanner,
   Button2,
@@ -19,6 +19,19 @@ import {
 import { AlwaysAllowedList } from "../AlwaysAllowedList";
 import { AddProviderDialog } from "../AddProviderDialog";
 import { AppContext } from "../../../Context/App/AppContext";
+import { connectWith } from "../../../utils/connectMcpServer";
+import { useKnownServers, useMcpCatalog } from "../../AppPages/mcpCatalog";
+import { ConnectApp } from "../../Settings/connections/ConnectApp";
+import { CSS as CONNECT_CSS } from "../../Settings/connections/connectionsCss";
+import {
+  WAY_NAMES,
+  appsFrom,
+  byWays,
+  flip,
+  howOf,
+  needsSetup,
+  notConnected,
+} from "../../Settings/connections/apps";
 import {
   APPROVAL_HINTS,
   BUILTIN_HINTS,
@@ -148,7 +161,11 @@ function ToolPicker({ s, form }) {
         />
       </div>
       {toolGroups(all).map(([name, tools]) => {
-        const hits = tools.filter(hit);
+        const hits = tools.filter(hit).sort((a, b) =>
+          prettyTool(a).localeCompare(prettyTool(b), undefined, {
+            sensitivity: "base",
+          }),
+        );
         if (!hits.length) return null;
         const n = tools.filter((x) => on.includes(x)).length;
         // Open unless closed: the tools are what this panel is for, and a
@@ -200,7 +217,14 @@ function ToolPicker({ s, form }) {
               expandLabel={`Show ${s.label} ${name.toLowerCase()} tools`}
             />
             {open ? (
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 pb-2 pl-6">
+              // A to Z down each column.
+              <div
+                className="grid grid-cols-2 gap-x-3 gap-y-1 pb-2 pl-6"
+                style={{
+                  gridAutoFlow: "column",
+                  gridTemplateRows: `repeat(${Math.ceil(hits.length / 2)}, auto)`,
+                }}
+              >
                 {hits.map((tool) => (
                   <Checkbox
                     key={tool}
@@ -249,60 +273,24 @@ function toolCount(s, on, form) {
   return `${n} of ${s.tools.length} tools`;
 }
 
-/**
- * The catalog's providers this Dash doesn't have yet (the board's "Not in
- * Dash yet · connect to install"), filtered by a search. Pure.
- * @param {object[]} catalog  mcpGetCatalog's entries ({ id, name, … })
- * @param {object} providers  the user's providers ({ [name]: { type } })
- */
-export function notInDash(catalog = [], providers = {}, query = "") {
-  const have = new Set(
-    Object.values(providers || {})
-      .map((p) => p && p.type)
-      .filter(Boolean),
-  );
-  const q = String(query || "").toLowerCase();
-  return (catalog || [])
-    .filter((c) => c && c.id && !have.has(c.id))
-    .filter(
-      (c) =>
-        !q ||
-        String(c.name || "")
-          .toLowerCase()
-          .includes(q),
-    );
+/** How an app signs in, in words. */
+export function signInText(app) {
+  const how = howOf(app.mcp || app.api);
+  return { "Sign in": "In your browser", "No key": "None" }[how] || how;
 }
 
-/** What signing in to a catalog provider asks for, in words. */
-export function signInText(entry) {
-  const fields = Object.values((entry && entry.credentialSchema) || {})
-    .map((f) => f && (f.displayName || f.name))
-    .filter(Boolean);
-  return fields.length ? fields.join(", ") : "None";
+/** Every app Settings › Connections lists, once each. */
+function useApps() {
+  const { dashApi } = useContext(AppContext) || {};
+  const catalog = useMcpCatalog(dashApi);
+  const known = useKnownServers(dashApi);
+  return useMemo(() => appsFrom(catalog, known), [catalog, known]);
 }
 
-/** The MCP catalog (Settings › Providers' list), loaded once. */
-function useCatalog() {
-  const app = useContext(AppContext) || {};
-  const dashApi = app.dashApi;
-  const [catalog, setCatalog] = useState([]);
-  useEffect(() => {
-    if (!dashApi || typeof dashApi.mcpGetCatalog !== "function")
-      return undefined;
-    let alive = true;
-    dashApi.mcpGetCatalog(
-      (event, result) => {
-        if (alive && result && Array.isArray(result.catalog))
-          setCatalog(result.catalog);
-      },
-      () => {},
-    );
-    return () => {
-      alive = false;
-    };
-  }, [dashApi]);
-  return catalog;
-}
+// An open row's details line up with its title, inside the list's edge.
+const DETAILS_CSS = `
+.bot-services .dr-list-row-details{margin-left:12px}
+.bot-services .dr-list-row-details .dr-list-row-details{margin-left:0}`;
 
 /** The services: one list, the ones it uses on top. */
 function Services({ form }) {
@@ -320,16 +308,22 @@ function Services({ form }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
   const [all, setAll] = useState(false);
-  // Connect (a catalog provider) or "+ Add your own": the Providers dialog.
+  // The app being connected, in Settings › Connections' own window.
+  const [connecting, setConnecting] = useState(null);
+  const [ways, setWays] = useState([]);
+  // Google's setup, or "+ Add your own": the Providers dialog.
   const [adding, setAdding] = useState(null);
-  const catalog = useCatalog();
+  const apps = useApps();
+  const app = useContext(AppContext) || {};
   const botName = form.name.trim() || "This bot";
   const q = query.toLowerCase();
-  const shown = availableServers.filter(
-    (s) =>
-      s.label.toLowerCase().includes(q) ||
-      s.serverName.toLowerCase().includes(q),
-  );
+  const shown = availableServers
+    .filter(
+      (s) =>
+        s.label.toLowerCase().includes(q) ||
+        s.serverName.toLowerCase().includes(q),
+    )
+    .sort((a, b) => a.label.localeCompare(b.label));
   const used = shown.filter((s) => selectedServers.includes(s.serverName));
   const rest = shown.filter((s) => !selectedServers.includes(s.serverName));
 
@@ -393,30 +387,34 @@ function Services({ form }) {
     );
   };
 
-  // A provider Dash doesn't have yet: Connect sets it up (the Providers
-  // dialog, the same form as Settings › Providers), then it's in Dash.
-  const catalogRow = ({ catalog: c, key }) => (
+  // An app with no connection yet: Connect opens its connect window, then
+  // this bot has it ticked.
+  const appRow = ({ app: a, key }) => (
     <ListRow
-      testId={`service-catalog-${c.id}`}
+      testId={`service-app-${a.service}`}
       className="rounded-none pr-4"
-      title={bold(c.name)}
+      title={bold(a.name)}
       control={
         <Button2
           size="sm"
           title="Connect"
-          ariaLabel={`Connect ${c.name}`}
-          onClick={() => setAdding({ catalogId: c.id })}
+          ariaLabel={`Connect ${a.name}`}
+          onClick={() =>
+            needsSetup(a)
+              ? setAdding({ catalogId: needsSetup(a) })
+              : setConnecting(a)
+          }
         />
       }
       expanded={open === key}
       onToggle={(next) => setOpen(next ? key : "")}
-      expandLabel={`Show ${c.name}`}
+      expandLabel={`Show ${a.name}`}
       details={
         <DataList className="w-full">
           {[
-            ["What it does", c.description || "—"],
-            ["Sign-in", signInText(c)],
-            ["From", "Dash's provider catalog"],
+            ["What it does", a.about || "—"],
+            ["Sign-in", signInText(a)],
+            ["From", "Dash's list of apps"],
           ].map(([label, value]) => (
             <DataList.Item
               key={label}
@@ -462,7 +460,8 @@ function Services({ form }) {
           </div>
         </AlertBanner>
       ) : null}
-      {availableServers.length ? (
+      {/* With nothing connected yet, the apps to connect still show. */}
+      {availableServers.length || sourcesLoaded ? (
         <>
           <SearchInput
             value={query}
@@ -471,39 +470,64 @@ function Services({ form }) {
             ariaLabel="Find a service"
             inputClassName={SEARCH}
           />
-          <OneList
-            testId="services-list"
-            initialCount={8}
-            showAll={all || query !== ""}
-            onShowAll={() => setAll(true)}
-            renderRow={(r) => (r.catalog ? catalogRow(r) : row(r))}
-            empty="No services match."
-            sections={[
-              {
-                label: `${botName} uses`,
-                items: used.map((s) => ({ ...s, key: s.serverName })),
-                action: (
-                  <OneList.ClearAll
-                    ariaLabel="Clear all services"
-                    onClick={() =>
-                      used.forEach((s) => toggleServer(s.serverName))
-                    }
-                  />
-                ),
-              },
-              {
-                label: "Also in Dash",
-                items: rest.map((s) => ({ ...s, key: s.serverName })),
-              },
-              {
-                label: "Not in Dash yet · connect to install",
-                items: notInDash(catalog, form.providers, query).map((c) => ({
-                  key: `catalog:${c.id}`,
-                  catalog: c,
-                })),
-              },
-            ]}
-          />
+          <div
+            className="flex flex-row flex-wrap gap-2"
+            role="group"
+            aria-label="Apps to connect: how they connect"
+          >
+            {WAY_NAMES.map((w) => (
+              <ButtonIcon3
+                key={w}
+                size="sm"
+                shape="square"
+                className="font-medium"
+                text={w}
+                selected={ways.includes(w)}
+                ariaPressed={ways.includes(w)}
+                onClick={() => setWays(flip(ways, w))}
+              />
+            ))}
+          </div>
+          <style>{DETAILS_CSS}</style>
+          <div className="bot-services">
+            <OneList
+              testId="services-list"
+              initialCount={8}
+              showAll={all || query !== ""}
+              onShowAll={() => setAll(true)}
+              renderRow={(r) => (r.app ? appRow(r) : row(r))}
+              empty="No services match."
+              sections={[
+                {
+                  label: `${botName} uses`,
+                  items: used.map((s) => ({ ...s, key: s.serverName })),
+                  action: (
+                    <OneList.ClearAll
+                      ariaLabel="Clear all services"
+                      onClick={() =>
+                        used.forEach((s) => toggleServer(s.serverName))
+                      }
+                    />
+                  ),
+                },
+                {
+                  label: "Also in Dash",
+                  items: rest.map((s) => ({ ...s, key: s.serverName })),
+                },
+                {
+                  label: "Not in Dash yet · connect to install",
+                  items: notConnected(
+                    byWays(apps, ways),
+                    form.providers,
+                    query,
+                  ).map((a) => ({
+                    key: `app:${a.service}`,
+                    app: a,
+                  })),
+                },
+              ]}
+            />
+          </div>
           <div>
             <Button3
               size="sm"
@@ -511,6 +535,27 @@ function Services({ form }) {
               onClick={() => setAdding({ custom: {} })}
             />
           </div>
+          {connecting ? (
+            <>
+              <style>{CONNECT_CSS}</style>
+              <ConnectApp
+                app={connecting}
+                forBot={botName}
+                takenNames={Object.keys(form.providers || {})}
+                connect={connectWith({
+                  dashApi: app.dashApi,
+                  appId: app.credentials && app.credentials.appId,
+                  providers: form.providers || {},
+                })}
+                onClose={(connected, name) => {
+                  setConnecting(null);
+                  if (!connected) return;
+                  if (app.refreshProviders) app.refreshProviders();
+                  if (!selectedServers.includes(name)) toggleServer(name);
+                }}
+              />
+            </>
+          ) : null}
           {adding ? (
             <AddProviderDialog
               request={adding}
@@ -518,11 +563,6 @@ function Services({ form }) {
             />
           ) : null}
         </>
-      ) : sourcesLoaded ? (
-        <span className={`text-sm ${t.muted}`}>
-          You haven&apos;t set up any providers yet. Add one on the Providers
-          page, then it appears here.
-        </span>
       ) : null}
     </Field>
   );
@@ -670,11 +710,9 @@ export const ToolsPage = ({ form }) => {
       {!isTeamRole ? <Folders form={form} /> : null}
       {!isTeamRole && !hasBuiltin ? (
         <Field
-          hint={`Its runs may use only its providers' listed tools, its allowed shell commands and files in its folders. Anything else is refused and the run fails, saying what to change.${
-            strict === null
-              ? teamStrict
-                ? " On because its team uses the standard handoff."
-                : " Off by default for a team without the standard handoff."
+          hint={`Tools you didn't tick never run, on or off. On: a command that isn't on its list, or any file when it has no folders, is refused and the run fails, saying what to change. Off: it asks you first, unless it's set not to ask.${
+            strict === null && teamStrict
+              ? " On because its team uses the standard handoff."
               : ""
           }`}
           hintBelow
@@ -683,8 +721,8 @@ export const ToolsPage = ({ form }) => {
           <Switch
             size="xs"
             labelPosition="start"
-            label="Strict: only what's listed"
-            ariaLabel="Strict: only what's listed"
+            label="Strict: refuse other commands and files"
+            ariaLabel="Strict: refuse other commands and files"
             checked={strict === null ? teamStrict : strict}
             onChange={(v) => setStrict(!!v)}
           />

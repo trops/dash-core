@@ -1,6 +1,10 @@
 import React from "react";
 import { Button3, Caption, Checkbox, SectionLabel } from "@trops/dash-react";
 
+/** Tools by name, A to Z. */
+export const byName = (a, b) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
 /**
  * ToolSelector — checkbox list for selecting which MCP tools are allowed.
  *
@@ -35,7 +39,8 @@ export const ToolSelector = ({
 
   // The board's tool step (Settings New Provider, DASH-342): "Allowed
   // tools" with Select all / Deselect all, what ticking means, the tools as
-  // checkboxes two to a row, and how many are ticked.
+  // checkboxes in two columns, A to Z down each (John, 2026-12-22: all the
+  // "get" ones together), and how many are ticked.
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       <div className="flex flex-row items-center justify-between">
@@ -47,8 +52,14 @@ export const ToolSelector = ({
         />
       </div>
       <Caption>Widgets and bots can use only the tools ticked here.</Caption>
-      <div className="grid grid-cols-2 gap-1 flex-1 min-h-0 overflow-y-auto">
-        {tools.map((tool) => (
+      <div
+        className="grid grid-cols-2 gap-1 flex-1 min-h-0 overflow-y-auto"
+        style={{
+          gridAutoFlow: "column",
+          gridTemplateRows: `repeat(${Math.ceil(tools.length / 2)}, auto)`,
+        }}
+      >
+        {[...tools].sort(byName).map((tool) => (
           <Checkbox
             key={tool.name}
             label={tool.name}

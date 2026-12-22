@@ -189,7 +189,7 @@ export function providerStatus(
 
 /**
  * Dashboards whose widgets resolve to this provider (with how many widgets),
- * and the bots granted it (leads use team tools, not providers).
+ * and the bots granted it, team leads too (they use what they're given).
  * @param bindingsFor  (workspace) => [{ resolvedProviderName }]
  */
 export function providerUsage(
@@ -214,12 +214,10 @@ export function providerUsage(
     }
   }
   const usedBy = (bots || []).filter(
-    (b) => b && b.role !== "lead" && (b.mcpServers || []).includes(name),
+    (b) => b && (b.mcpServers || []).includes(name),
   );
   return { dashboards, bots: usedBy, count: dashboards.length + usedBy.length };
 }
-
-const a = (word) => (/^[aeiou]/i.test(String(word || "")) ? "an" : "a");
 
 /**
  * A provider's service as the user knows it: its catalog entry's name
@@ -237,9 +235,11 @@ export function providerServiceName(provider, catalogEntry = null) {
   return provider.type || "";
 }
 
-/** "Use for every dashboard that hasn't picked a GitHub account" (40). */
+/** The default switch (40), and what turning it on does. */
 export const defaultAccountLabel = (service) =>
-  `Use for every dashboard that hasn't picked ${a(service)} ${service} account`;
+  `Make this your default ${service} connection`;
+export const defaultAccountNote = (service) =>
+  `Any widget or bot that needs ${service} uses this one, including ones you download, unless you pick another for it or its dashboard.`;
 
 /**
  * Used by's rows (screen map 39, following Dashboard settings' Connections):

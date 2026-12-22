@@ -14,6 +14,8 @@ import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import {
   getWidgetRequirements,
   useMcpCatalog,
+  catalogEntryFor,
+  useKnownServers,
   useProviderStatus,
 } from "../../AppPages/useProviderStatus";
 import {
@@ -38,6 +40,9 @@ import {
   connectorProviderName,
 } from "../details/ClaudeConnectorDetail";
 import { saveMcpProvider } from "../../../utils/saveMcpProvider";
+import { connectWith } from "../../../utils/connectMcpServer";
+import { appNameOf, appsFrom, needsSetup, slug } from "../connections/apps";
+import { ConnectionsPage } from "../connections/ConnectionsPage";
 import { configLink } from "../../Dashboard/configLink";
 import { useOpenIssues } from "../../../hooks/useIssues";
 import { useSettingsDirty } from "../settingsLeaveGuard";
@@ -50,16 +55,13 @@ import {
 const CHIP_STATE = { warning: "warning", error: "error", success: "success" };
 
 /**
- * ProvidersSection — Settings › Providers & tools, as the Library board
- * draws it (DASH-317; before it DASH-298 and app-navigation NAV-007): the
- * heading, then a row per provider (its kind's order: Tools (MCP), LLM
- * connectors, API keys, Live data) with its service (or "LLM connector"),
- * its status as a chip and, when it needs setup, Finish setup. A row opens its detail (ProviderDetail) in
- * place, with "← Providers & tools" back, edited in place and saved by one
- * Save / Discard. Leaving unsaved edits asks first, here and when Settings
- * closes. "+ New provider" is kept (the board has no spot for it).
+ * ProvidersSection — Settings › Connections: the page (ConnectionsPage:
+ * what's connected, then every app) and, in its place, an open connection's
+ * detail (ProviderDetail) with "← Connections" back, edited in place and
+ * saved by one Save / Discard. Leaving unsaved edits asks first, here and
+ * when Settings closes.
  *
- * Creating one shows the class chooser (NewProviderPicker), then the MCP
+ * A link with no kind shows the class chooser (NewProviderPicker), then the MCP
  * catalog, an LLM connector, the WebSocket form, or a new API key in the
  * detail's layout (NewApiKeyProvider). A saved provider's How it connects
  * is edited in place (Edit…, DASH-342); a socket with no address yet still
@@ -97,6 +99,7 @@ export const ProvidersSection = ({
   const { muted, hairline } = useConfigTokens();
   // MCP catalog: authCommand / credentialSchema lookups and status.
   const catalog = useMcpCatalog(dashApi);
+  const external = useKnownServers(dashApi);
   const workspaces = workspacesProp || [];
   const status = useProviderStatus({ providers, workspaces, dashApi, catalog });
   // The Claude account's connectors (LLM connector providers).
@@ -120,6 +123,12 @@ export const ProvidersSection = ({
   // { from, to, message, save, cancel }.
   const [renameConfirm, setRenameConfirm] = useState(null);
   const [isAddingMcp, setIsAddingMcp] = useState(false);
+  // A server that needs its own setup steps, opened from its tile.
+  const [setUpId, setSetUpId] = useState(null);
+  // The app a link names (a workflow's Setup › Connect): its connect window.
+  const [linkType, setLinkType] = useState(null);
+  // "Add your own": the custom MCP server form, with no list before it.
+  const [isAddingOwn, setIsAddingOwn] = useState(false);
   const [isEditingMcp, setIsEditingMcp] = useState(false);
   const [isAddingWs, setIsAddingWs] = useState(false);
   const [isEditingWs, setIsEditingWs] = useState(false);
@@ -158,6 +167,9 @@ export const ProvidersSection = ({
     setIsShowingClassChooser(false);
     setCameFromClassChooser(false);
     setIsAddingMcp(false);
+    setSetUpId(null);
+    setLinkType(null);
+    setIsAddingOwn(false);
     setIsAddingWs(false);
     setIsEditingMcp(false);
     setIsEditingWs(false);
@@ -264,6 +276,7 @@ export const ProvidersSection = ({
     })
       .then(() => {
         setIsAddingMcp(false);
+        setIsAddingOwn(false);
         refreshProviders && refreshProviders();
         setSelectedName(providerName);
       })
@@ -651,6 +664,7 @@ export const ProvidersSection = ({
     if (providerClass === "mcp") {
       // Pre-select happens in McpCatalogDetail (initialSelectedId).
       setIsAddingMcp(true);
+      setLinkType(providerType);
     } else if (providerClass === "websocket") {
       setIsAddingWs(true);
     } else if (providerClass === "credential") {
@@ -706,6 +720,7 @@ export const ProvidersSection = ({
     isCreating ||
     isShowingClassChooser ||
     isAddingMcp ||
+    isAddingOwn ||
     isAddingWs ||
     isEditingMcp ||
     isEditingWs ||
@@ -745,68 +760,39 @@ export const ProvidersSection = ({
       else setIsEditingMcp(true);
     });
 
-  // The board's list (DASH-342): a ListRow per provider in its kind's
-  // order, a thin line between rows; its service (or "LLM connector"), a
-  // short status and, when it needs setup, Finish setup.
-  const rows = groups.flatMap((g) => g.items);
-  const listContent = (
-    <div role="list" aria-label="Providers" className="flex flex-col">
-      {rows.map(({ name, provider, cls }, i) => {
-        const st = status.statusOf(name);
-        const short = providerShort(st);
-        const label =
-          cls === "connector" ? connectorLabel(name, provider) : name;
-        const service =
-          cls === "connector"
-            ? KIND_LABEL.connector
-            : providerServiceName(
-                provider,
-                catalog.find((e) => e && e.id === provider.type),
-              ) || null;
-        return (
-          <ListRow
-            key={name}
-            testId="provider-row"
-            className={`rounded-none ${i ? `border-t ${hairline}` : ""}`}
-            title={label}
-            ariaLabel={`${label}: ${st.label}`}
-            onClick={() => selectProvider(name)}
-            control={
-              <span className="flex flex-row items-center gap-3">
-                {service ? <Caption>{service}</Caption> : null}
-                <span className="flex flex-row items-center gap-2">
-                  {short.text ? (
-                    <span
-                      title={st.detail || st.label}
-                      data-testid="provider-row-status"
-                    >
-                      <StatusBadge
-                        state={CHIP_STATE[short.tone] || "neutral"}
-                        size="xs"
-                        dot={false}
-                        label={short.text}
-                      />
-                    </span>
-                  ) : null}
-                  {st.key === "needsSetup" ? (
-                    <Button2
-                      title="Finish setup"
-                      size="sm"
-                      ariaLabel={`Finish setting up ${label}`}
-                      onClick={() => selectProvider(name)}
-                    />
-                  ) : null}
-                </span>
-              </span>
-            }
-          />
-        );
-      })}
-      {!visibleNames.length ? (
-        <span className={`text-sm ${muted}`}>No providers yet.</span>
-      ) : null}
-    </div>
-  );
+  // Every connection, in its kind's order, for the page's cards.
+  const rows = groups
+    .flatMap((g) => g.items)
+    .map(({ name, provider, cls }) => ({
+      name,
+      provider,
+      label: cls === "connector" ? connectorLabel(name, provider) : name,
+      service:
+        providerServiceName(
+          provider,
+          catalog.find(
+            (e) =>
+              e &&
+              // A connector's row in the catalog is found by its service.
+              (e.id === provider.type ||
+                (e.mcpConfig?.transport === "openconnector" &&
+                  e.mcpConfig.service === provider.mcpConfig?.service)),
+          ),
+        ) || null,
+    }));
+
+  // A new flow from the page: its Back is the page's own.
+  const addOther = (cls) =>
+    guard(() => {
+      if (cls !== "connector") {
+        startCreate(cls, null);
+        return;
+      }
+      closeFlows();
+      setSelectedName(null);
+      setIsAddingConnector(true);
+      claude.refresh();
+    });
 
   // Closes whichever create-flow detail is open and re-opens the
   // class chooser. Only attached to the detail's onBack prop when
@@ -823,6 +809,15 @@ export const ProvidersSection = ({
   const deleteLabel = deleteIsConnector
     ? connectorLabel(deleteTarget, providers[deleteTarget])
     : deleteTarget;
+
+  const linkApp =
+    (isAddingMcp &&
+      !setUpId &&
+      linkType &&
+      appsFrom(catalog, external).find(
+        (a) => a.service === slug(linkType) && !needsSetup(a),
+      )) ||
+    null;
 
   let detailContent = null;
   if (isAddingWs) {
@@ -914,12 +909,21 @@ export const ProvidersSection = ({
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
       />
     );
-  } else if (isAddingMcp) {
+  } else if (isAddingOwn) {
+    detailContent = (
+      <CustomMcpServerForm
+        addingOwn
+        onSave={handleMcpSave}
+        onBack={() => setIsAddingOwn(false)}
+      />
+    );
+  } else if (isAddingMcp && !linkApp) {
     detailContent = (
       <McpCatalogDetail
         onSave={handleMcpSave}
         onCancel={() => setIsAddingMcp(false)}
-        initialSelectedId={initialProviderType}
+        initialSelectedId={setUpId || initialProviderType}
+        leaveOnBack={!!setUpId}
         onBack={cameFromClassChooser ? goBackToClassChooser : null}
       />
     );
@@ -939,7 +943,7 @@ export const ProvidersSection = ({
   } else if (isEditingMcp && selectedName && providers[selectedName]) {
     const p = providers[selectedName];
     const mc = p.mcpConfig || {};
-    const editCatalogEntry = catalog.find((entry) => entry.id === p.type);
+    const editCatalogEntry = catalogEntryFor(catalog, p);
     detailContent = (
       <CustomMcpServerForm
         key={selectedName}
@@ -963,9 +967,7 @@ export const ProvidersSection = ({
       />
     );
   } else if (shownName && shownProvider) {
-    const catalogEntry = catalog.find(
-      (entry) => entry.id === shownProvider.type,
-    );
+    const catalogEntry = catalogEntryFor(catalog, shownProvider);
     const isConnector = shownProvider.providerClass === "connector";
     const server = isConnector
       ? shownProvider.mcpConfig && shownProvider.mcpConfig.server
@@ -989,7 +991,12 @@ export const ProvidersSection = ({
         onDelete={(name) => setDeleteTarget(name)}
         onEditConnection={editConnection}
         onApproveRun={approveRun}
-        service={providerServiceName(shownProvider, catalogEntry)}
+        service={appNameOf(
+          appsFrom(catalog, external),
+          shownProvider,
+          providerServiceName(shownProvider, catalogEntry),
+          shownName,
+        )}
         onOpenDashboard={
           onOpenDashboardConfig
             ? (ws, providerType) =>
@@ -1028,24 +1035,108 @@ export const ProvidersSection = ({
     );
   }
 
-  // No providers at all (and no create flow open): one empty state instead
-  // of search, filters and two "nothing here" lines.
-  const isEmpty = !Object.keys(providers).length && !isFlowOpen;
+  const modals = (
+    <>
+      {/* Mounted only while open: inside Create's Connect Modal, a confirm
+          mounted closed opens beneath it. */}
+      {deleteTarget ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setDeleteTarget(null)}
+          title={
+            deleteIsConnector
+              ? `Remove ${deleteLabel} from Dash?`
+              : `Delete ${deleteTarget}?`
+          }
+          message={providerDeleteMessage(
+            deleteLabel,
+            knownUsage(deleteTarget),
+            { connector: deleteIsConnector },
+          )}
+          confirmLabel={deleteIsConnector ? "Remove" : "Delete"}
+          variant="danger"
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      ) : null}
+      {renameConfirm ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => {
+            renameConfirm.cancel();
+            setRenameConfirm(null);
+          }}
+          title={`Rename ${renameConfirm.from}?`}
+          message={renameConfirm.message}
+          confirmLabel="Rename"
+          variant="default"
+          onConfirm={() => {
+            const { save } = renameConfirm;
+            setRenameConfirm(null);
+            save();
+          }}
+          onCancel={() => {
+            renameConfirm.cancel();
+            setRenameConfirm(null);
+          }}
+        />
+      ) : null}
+      {pendingLeave ? (
+        <ConfirmationModal
+          isOpen
+          setIsOpen={() => setPendingLeave(null)}
+          title="Discard unsaved changes?"
+          message="Your changes to this provider haven't been saved."
+          confirmLabel="Discard"
+          variant="danger"
+          onConfirm={discardAndLeave}
+          onCancel={() => setPendingLeave(null)}
+        />
+      ) : null}
+    </>
+  );
+
+  if (!detailContent) {
+    return (
+      <>
+        <ConnectionsPage
+          rows={rows}
+          catalog={catalog}
+          status={status}
+          onOpen={selectProvider}
+          onAddOther={addOther}
+          external={external}
+          onAddOwn={() =>
+            guard(() => {
+              closeFlows();
+              setSelectedName(null);
+              setIsAddingOwn(true);
+            })
+          }
+          linkApp={linkApp}
+          onLinkClosed={closeFlows}
+          onSetUp={(id) =>
+            guard(() => {
+              startCreate("mcp", id);
+              setSetUpId(id);
+            })
+          }
+          connect={connectWith({ dashApi, appId, providers })}
+          onConnected={() => refreshProviders && refreshProviders()}
+        />
+        {modals}
+      </>
+    );
+  }
 
   return (
     <BoardPage
       testId="providers-page"
-      heading="Providers & tools"
+      heading="Connections"
       subHeading
       backInset
-      headingAction={
-        <Button2
-          title="+ New provider"
-          onClick={() => guard(() => startCreate(null, null))}
-        />
-      }
       detail={detailContent}
-      backLabel="Providers & tools"
+      backLabel="Connections"
       onBack={() =>
         guard(() => {
           closeFlows();
@@ -1057,83 +1148,7 @@ export const ProvidersSection = ({
       // The detail and the create / edit forms scroll inside themselves
       // (with their own footers), so this pane only clips.
       detailFlush
-      modals={
-        <>
-          {/* Mounted only while open: inside Create's Connect Modal, a confirm
-          mounted closed opens beneath it. */}
-          {deleteTarget ? (
-            <ConfirmationModal
-              isOpen
-              setIsOpen={() => setDeleteTarget(null)}
-              title={
-                deleteIsConnector
-                  ? `Remove ${deleteLabel} from Dash?`
-                  : `Delete ${deleteTarget}?`
-              }
-              message={providerDeleteMessage(
-                deleteLabel,
-                knownUsage(deleteTarget),
-                { connector: deleteIsConnector },
-              )}
-              confirmLabel={deleteIsConnector ? "Remove" : "Delete"}
-              variant="danger"
-              onConfirm={handleConfirmDelete}
-              onCancel={() => setDeleteTarget(null)}
-            />
-          ) : null}
-          {renameConfirm ? (
-            <ConfirmationModal
-              isOpen
-              setIsOpen={() => {
-                renameConfirm.cancel();
-                setRenameConfirm(null);
-              }}
-              title={`Rename ${renameConfirm.from}?`}
-              message={renameConfirm.message}
-              confirmLabel="Rename"
-              variant="default"
-              onConfirm={() => {
-                const { save } = renameConfirm;
-                setRenameConfirm(null);
-                save();
-              }}
-              onCancel={() => {
-                renameConfirm.cancel();
-                setRenameConfirm(null);
-              }}
-            />
-          ) : null}
-          {pendingLeave ? (
-            <ConfirmationModal
-              isOpen
-              setIsOpen={() => setPendingLeave(null)}
-              title="Discard unsaved changes?"
-              message="Your changes to this provider haven't been saved."
-              confirmLabel="Discard"
-              variant="danger"
-              onConfirm={discardAndLeave}
-              onCancel={() => setPendingLeave(null)}
-            />
-          ) : null}
-        </>
-      }
-    >
-      {isEmpty ? (
-        <EmptyState
-          testId="providers-empty"
-          icon={<FontAwesomeIcon icon="plug" className="h-6 w-6" />}
-          title="No providers yet"
-          description="Providers connect your widgets and bots to services like Slack or GitHub — add your first one to get started."
-        >
-          <Button
-            title="New provider"
-            size="sm"
-            onClick={() => startCreate(null, null)}
-          />
-        </EmptyState>
-      ) : (
-        listContent
-      )}
-    </BoardPage>
+      modals={modals}
+    />
   );
 };

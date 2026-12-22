@@ -37,6 +37,8 @@ const MCP_GET_CATALOG_COMPLETE = "mcp-get-catalog-complete";
 const MCP_GET_CATALOG_ERROR = "mcp-get-catalog-error";
 
 const MCP_GET_KNOWN_EXTERNAL = "mcp-get-known-external";
+// Settings › Connections: search the public MCP Registry.
+const MCP_SEARCH_APPS = "mcp-search-apps";
 
 const MCP_INSTALL_KNOWN_EXTERNAL_CONFIRM = "mcp-install-known-external-confirm";
 const MCP_INSTALL_KNOWN_EXTERNAL_RESULT = "mcp-install-known-external-result";
@@ -75,6 +77,7 @@ module.exports = {
   MCP_GET_CATALOG_COMPLETE,
   MCP_GET_CATALOG_ERROR,
   MCP_GET_KNOWN_EXTERNAL,
+  MCP_SEARCH_APPS,
   MCP_INSTALL_KNOWN_EXTERNAL_CONFIRM,
   MCP_INSTALL_KNOWN_EXTERNAL_RESULT,
   MCP_RUN_AUTH,

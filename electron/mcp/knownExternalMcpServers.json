@@ -7,21 +7,6 @@
   },
   "servers": [
     {
-      "id": "fetch",
-      "name": "Fetch",
-      "description": "Generic HTTP fetch tool — retrieve any URL and convert to text/markdown for the LLM.",
-      "icon": "globe",
-      "tags": ["web", "http", "general"],
-      "sourceUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "uvx",
-        "args": ["mcp-server-fetch"],
-        "envMapping": {}
-      },
-      "credentialSchema": {}
-    },
-    {
       "id": "git",
       "name": "Git",
       "description": "Read and search local Git repositories.",
@@ -34,7 +19,10 @@
         "args": ["mcp-server-git", "--repository", "{repoPath}"],
         "envMapping": {},
         "argsMapping": {
-          "repoPath": { "type": "interpolate", "placeholder": "{repoPath}" }
+          "repoPath": {
+            "type": "interpolate",
+            "placeholder": "{repoPath}"
+          }
         }
       },
       "credentialSchema": {
@@ -115,7 +103,10 @@
         "args": ["mcp-server-sqlite", "--db-path", "{dbPath}"],
         "envMapping": {},
         "argsMapping": {
-          "dbPath": { "type": "interpolate", "placeholder": "{dbPath}" }
+          "dbPath": {
+            "type": "interpolate",
+            "placeholder": "{dbPath}"
+          }
         }
       },
       "credentialSchema": {
@@ -141,7 +132,10 @@
         "args": ["-y", "@modelcontextprotocol/server-redis", "{redisUrl}"],
         "envMapping": {},
         "argsMapping": {
-          "redisUrl": { "type": "interpolate", "placeholder": "{redisUrl}" }
+          "redisUrl": {
+            "type": "interpolate",
+            "placeholder": "{redisUrl}"
+          }
         }
       },
       "credentialSchema": {
@@ -191,157 +185,6 @@
           "required": true,
           "secret": true,
           "instructions": "Sign up at everart.ai and create an API key."
-        }
-      }
-    },
-    {
-      "id": "stripe",
-      "name": "Stripe",
-      "description": "Read customers, payments, subscriptions, and products from your Stripe account.",
-      "icon": "credit-card",
-      "tags": ["payments", "billing", "finance"],
-      "sourceUrl": "https://github.com/stripe/agent-toolkit",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@stripe/mcp", "--tools=all", "--api-key={apiKey}"],
-        "envMapping": {},
-        "argsMapping": {
-          "apiKey": { "type": "interpolate", "placeholder": "{apiKey}" }
-        }
-      },
-      "credentialSchema": {
-        "apiKey": {
-          "type": "text",
-          "displayName": "Stripe Secret Key",
-          "required": true,
-          "secret": true,
-          "instructions": "Use a restricted key with read-only scopes from dashboard.stripe.com/apikeys. Begins with sk_live_ or sk_test_."
-        }
-      }
-    },
-    {
-      "id": "cloudflare",
-      "name": "Cloudflare",
-      "description": "Manage Cloudflare Workers, KV, R2, D1, and other Cloudflare APIs.",
-      "icon": "cloud",
-      "tags": ["infrastructure", "cdn", "edge"],
-      "sourceUrl": "https://github.com/cloudflare/mcp-server-cloudflare",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@cloudflare/mcp-server-cloudflare"],
-        "envMapping": {
-          "CLOUDFLARE_API_TOKEN": "apiToken",
-          "CLOUDFLARE_ACCOUNT_ID": "accountId"
-        }
-      },
-      "credentialSchema": {
-        "apiToken": {
-          "type": "text",
-          "displayName": "API Token",
-          "required": true,
-          "secret": true,
-          "instructions": "Create at dash.cloudflare.com/profile/api-tokens with the scopes you need."
-        },
-        "accountId": {
-          "type": "text",
-          "displayName": "Account ID",
-          "required": true,
-          "secret": false,
-          "instructions": "Find at dash.cloudflare.com under Account → Account ID."
-        }
-      }
-    },
-    {
-      "id": "sentry",
-      "name": "Sentry",
-      "description": "Read errors, issues, and project info from Sentry.",
-      "icon": "circle-exclamation",
-      "tags": ["monitoring", "errors", "observability"],
-      "sourceUrl": "https://github.com/getsentry/sentry-mcp",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@sentry/mcp-server"],
-        "envMapping": {
-          "SENTRY_AUTH_TOKEN": "authToken"
-        }
-      },
-      "credentialSchema": {
-        "authToken": {
-          "type": "text",
-          "displayName": "Auth Token",
-          "required": true,
-          "secret": true,
-          "instructions": "Create a User Auth Token at sentry.io/settings/account/api/auth-tokens."
-        }
-      }
-    },
-    {
-      "id": "supabase",
-      "name": "Supabase",
-      "description": "Query Supabase Postgres tables, run SQL, and manage projects.",
-      "icon": "database",
-      "tags": ["database", "backend", "postgres"],
-      "sourceUrl": "https://github.com/supabase-community/supabase-mcp",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@supabase/mcp-server-supabase@latest", "--access-token={accessToken}"],
-        "envMapping": {},
-        "argsMapping": {
-          "accessToken": { "type": "interpolate", "placeholder": "{accessToken}" }
-        }
-      },
-      "credentialSchema": {
-        "accessToken": {
-          "type": "text",
-          "displayName": "Personal Access Token",
-          "required": true,
-          "secret": true,
-          "instructions": "Create at supabase.com/dashboard/account/tokens."
-        }
-      }
-    },
-    {
-      "id": "atlassian",
-      "name": "Atlassian (Jira + Confluence)",
-      "description": "Read Jira issues + Confluence pages.",
-      "icon": "list-check",
-      "tags": ["project-management", "issues", "wiki"],
-      "sourceUrl": "https://github.com/sooperset/mcp-atlassian",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "uvx",
-        "args": ["mcp-atlassian"],
-        "envMapping": {
-          "JIRA_URL": "siteUrl",
-          "JIRA_USERNAME": "username",
-          "JIRA_API_TOKEN": "apiToken"
-        }
-      },
-      "credentialSchema": {
-        "siteUrl": {
-          "type": "text",
-          "displayName": "Site URL",
-          "required": true,
-          "secret": false,
-          "instructions": "e.g. https://your-org.atlassian.net"
-        },
-        "username": {
-          "type": "text",
-          "displayName": "Email / Username",
-          "required": true,
-          "secret": false,
-          "instructions": "Your Atlassian login email."
-        },
-        "apiToken": {
-          "type": "text",
-          "displayName": "API Token",
-          "required": true,
-          "secret": true,
-          "instructions": "Create at id.atlassian.com/manage-profile/security/api-tokens."
         }
       }
     },
@@ -429,56 +272,6 @@
       }
     },
     {
-      "id": "tavily",
-      "name": "Tavily",
-      "description": "Web search + extraction tuned for LLM agents.",
-      "icon": "magnifying-glass",
-      "tags": ["search", "web", "research"],
-      "sourceUrl": "https://github.com/tavily-ai/tavily-mcp",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "tavily-mcp@latest"],
-        "envMapping": {
-          "TAVILY_API_KEY": "apiKey"
-        }
-      },
-      "credentialSchema": {
-        "apiKey": {
-          "type": "text",
-          "displayName": "API Key",
-          "required": true,
-          "secret": true,
-          "instructions": "Sign up at tavily.com and create an API key."
-        }
-      }
-    },
-    {
-      "id": "exa",
-      "name": "Exa Search",
-      "description": "Neural web search optimized for LLM agents.",
-      "icon": "magnifying-glass",
-      "tags": ["search", "web", "research"],
-      "sourceUrl": "https://github.com/exa-labs/exa-mcp-server",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "exa-mcp-server"],
-        "envMapping": {
-          "EXA_API_KEY": "apiKey"
-        }
-      },
-      "credentialSchema": {
-        "apiKey": {
-          "type": "text",
-          "displayName": "API Key",
-          "required": true,
-          "secret": true,
-          "instructions": "Get from dashboard.exa.ai."
-        }
-      }
-    },
-    {
       "id": "firecrawl",
       "name": "Firecrawl",
       "description": "Scrape, crawl, and extract structured data from web pages.",
@@ -525,31 +318,6 @@
           "required": true,
           "secret": true,
           "instructions": "Get from dashboard.heroku.com/account → API Key."
-        }
-      }
-    },
-    {
-      "id": "neon",
-      "name": "Neon",
-      "description": "Manage Neon serverless Postgres projects + branches.",
-      "icon": "database",
-      "tags": ["database", "postgres", "serverless"],
-      "sourceUrl": "https://github.com/neondatabase/mcp-server-neon",
-      "mcpConfig": {
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@neondatabase/mcp-server-neon", "start"],
-        "envMapping": {
-          "NEON_API_KEY": "apiKey"
-        }
-      },
-      "credentialSchema": {
-        "apiKey": {
-          "type": "text",
-          "displayName": "API Key",
-          "required": true,
-          "secret": true,
-          "instructions": "Create at console.neon.tech/app/settings/api-keys."
         }
       }
     }

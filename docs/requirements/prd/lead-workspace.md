@@ -555,7 +555,7 @@ _(Built in DASH-330, 2026-12-15, to the screen map's stories Lead Open, New Dash
 5. **Doors out of the Lead** (open a page, a built dashboard, the theme editor, Settings) leave the full view first, so what they open shows; the rail stays open.
 6. **One rail whichever lands first:** DashboardStage still accepts `renderAiAssistant` (an older dash-electron passes its dock) but doesn't draw it.
 7. **Escape** closes the full view. ⌘N leaves a draft typed in the rail alone.
-8. The Lead mounts the first time the rail opens (or a door fires) and then stays; a conversation open in it stays when another dashboard shows.
+8. The Lead mounts the first time the rail opens (or a door fires) and then stays; going to another dashboard switches it to that dashboard's lead (John, 2026-12-22: the head said "Probe Lead" while messages went to the Dash Lead). Only a conversation a door opened stays, and the head names who it is with.
 
 ## DASH-341 — Leads orchestrate; you talk only to leads (screen map 27–29, John 2026-12-11)
 

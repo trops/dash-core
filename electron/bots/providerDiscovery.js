@@ -325,6 +325,7 @@ async function findProviders(capability, deps) {
   ]) {
     for (const entry of list) {
       if (!entry || !entry.id || installedTypes.has(entry.id)) continue;
+      if (entry.replaced) continue; // the company's own server took its place
       const s = score(catalogText(entry), keywords);
       if (s) tiers[tier].push({ ...fromCatalog(entry, tier), _score: s });
     }

@@ -56,6 +56,10 @@ const LocalNetworkFix = ({ again }) => (
   </div>
 );
 
+/** The picked connection type's ring, in the theme's accent. */
+const pickedStyle = (on) =>
+  on ? { boxShadow: "0 0 0 2px var(--accent, currentColor)" } : undefined;
+
 /**
  * CustomMcpServerForm
  *
@@ -86,6 +90,8 @@ const LocalNetworkFix = ({ again }) => (
 export const CustomMcpServerForm = ({
   onSave,
   onBack,
+  // Opened by "Add your own": the page above it has the way back.
+  addingOwn = false,
   isEditMode = false,
   initialName = "",
   initialProviderType = "custom",
@@ -591,16 +597,22 @@ export const CustomMcpServerForm = ({
     <div className="flex flex-col flex-1 min-h-0">
       {/* Header */}
       <div className="flex items-center gap-3 px-6 pt-6 pb-2">
-        <button
-          onClick={onBack}
-          className="text-gray-400 hover:text-gray-200 transition-colors"
-        >
-          <FontAwesomeIcon icon="arrow-left" className="text-lg" />
-        </button>
+        {addingOwn ? null : (
+          <button
+            onClick={onBack}
+            className="text-gray-400 hover:text-gray-200 transition-colors"
+          >
+            <FontAwesomeIcon icon="arrow-left" className="text-lg" />
+          </button>
+        )}
         <div>
           <SubHeading3
             title={
-              isEditMode ? "Edit MCP Server" : "Configure Custom MCP Server"
+              addingOwn
+                ? "Add your own MCP server"
+                : isEditMode
+                  ? "Edit MCP Server"
+                  : "Configure Custom MCP Server"
             }
             padding={false}
           />
@@ -734,38 +746,48 @@ export const CustomMcpServerForm = ({
                       Transport Type
                     </p>
                     <div className="grid grid-cols-2 gap-3">
-                      <Card2
-                        hover
-                        selected={transport === "stdio"}
-                        onClick={() => setTransport("stdio")}
-                        className="text-left"
+                      <div
+                        className="grid rounded-md"
+                        style={pickedStyle(transport === "stdio")}
                       >
-                        <div className="flex items-center gap-2 mb-1">
-                          <Icon2 icon="terminal" />
-                          <span className="font-semibold text-sm">
-                            Local Process (stdio)
-                          </span>
-                        </div>
-                        <p className="text-xs opacity-50">
-                          Spawn a local command as a child process
-                        </p>
-                      </Card2>
-                      <Card2
-                        hover
-                        selected={transport === "streamable_http"}
-                        onClick={() => setTransport("streamable_http")}
-                        className="text-left"
+                        <Card2
+                          hover
+                          selected={transport === "stdio"}
+                          onClick={() => setTransport("stdio")}
+                          className="text-left"
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <Icon2 icon="terminal" />
+                            <span className="font-semibold text-sm">
+                              Local Process (stdio)
+                            </span>
+                          </div>
+                          <p className="text-xs opacity-50">
+                            Spawn a local command as a child process
+                          </p>
+                        </Card2>
+                      </div>
+                      <div
+                        className="grid rounded-md"
+                        style={pickedStyle(transport === "streamable_http")}
                       >
-                        <div className="flex items-center gap-2 mb-1">
-                          <Icon2 icon="globe" />
-                          <span className="font-semibold text-sm">
-                            Remote Server (HTTP)
-                          </span>
-                        </div>
-                        <p className="text-xs opacity-50">
-                          Connect to a remote MCP server via HTTP
-                        </p>
-                      </Card2>
+                        <Card2
+                          hover
+                          selected={transport === "streamable_http"}
+                          onClick={() => setTransport("streamable_http")}
+                          className="text-left"
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <Icon2 icon="globe" />
+                            <span className="font-semibold text-sm">
+                              Remote Server (HTTP)
+                            </span>
+                          </div>
+                          <p className="text-xs opacity-50">
+                            Connect to a remote MCP server via HTTP
+                          </p>
+                        </Card2>
+                      </div>
                     </div>
                   </div>
 
@@ -1239,10 +1261,10 @@ export const CustomMcpServerForm = ({
       <div className="flex-shrink-0 flex flex-row items-center px-6 py-4 border-t border-white/10">
         <div className="flex flex-row gap-2">
           {wizardStep === 0 && (
-            <Button title="Cancel" onClick={onBack} size="sm" />
+            <Button2 title="Cancel" onClick={onBack} size="sm" />
           )}
           {wizardStep > 0 && (
-            <Button
+            <Button2
               title="Back"
               onClick={() => setWizardStep(wizardStep - 1)}
               size="sm"

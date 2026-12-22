@@ -84,6 +84,8 @@ export const McpCatalogDetail = ({
   // team lead suggested (bot-capabilities CAP-005):
   // { name, mcpConfig, credentialSchema, warning }.
   initialCustom = null,
+  // Opened at one server from its tile: Back leaves, with no list behind it.
+  leaveOnBack = false,
 }) => {
   const appContext = useContext(AppContext);
   const dashApi = appContext?.dashApi;
@@ -127,6 +129,8 @@ export const McpCatalogDetail = ({
 
   // Built-in providers (e.g. Web Fetch) run inside Dash: no command or URL.
   const isBuiltin = isBuiltinMcpConfig(selectedServer?.mcpConfig);
+  // A connected account (DASH-351): no command, URL or env to map either.
+  const isConnector = selectedServer?.mcpConfig?.transport === "openconnector";
 
   // Derive form fields from effectiveMcpConfig + credentialSchema
   const formFields = useMemo(() => {
@@ -154,10 +158,11 @@ export const McpCatalogDetail = ({
     };
     dashApi.mcpGetCatalog(
       (_event, result) => {
-        const builtIn = (result.catalog || []).map((s) => ({
-          ...s,
-          _external: false,
-        }));
+        // The apps are on Connections' own grid, not here.
+        const servers = (result.catalog || []).filter(
+          (s) => s.mcpConfig?.transport !== "openconnector",
+        );
+        const builtIn = servers.map((s) => ({ ...s, _external: false }));
         merged = merged.concat(builtIn);
         finish();
       },
@@ -407,6 +412,10 @@ export const McpCatalogDetail = ({
 
   // Back to catalog from config form
   const handleBack = () => {
+    if (leaveOnBack) {
+      onCancel();
+      return;
+    }
     setSelectedServer(null);
     setIsConfiguring(false);
     setIsCustom(false);
@@ -567,7 +576,7 @@ export const McpCatalogDetail = ({
                 </div>
 
                 {/* Advanced Configuration (not for built-ins: nothing to map) */}
-                {!isBuiltin && (
+                {!isBuiltin && !isConnector && (
                   <AdvancedMcpConfig
                     transport={effectiveMcpConfig.transport || "stdio"}
                     envMappingRows={envMappingRows}
