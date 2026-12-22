@@ -7,7 +7,6 @@ import {
   ChatAvatar,
   Modal,
   SearchInput,
-  SegmentedControl,
   SettingsModal,
   StatusBadge,
   Tag3,
@@ -20,8 +19,6 @@ import { ComponentManager } from "../../../ComponentManager";
 import { useWidgetRegistryVersion } from "../../../hooks/useWidgetRegistryVersion";
 import { useRegistrySearch } from "../../../hooks/useRegistrySearch";
 import { BOT_WIDGET_CONFIGS } from "../../../Widgets/Bots";
-import { BOT_TEMPLATES } from "../../Bots/botTemplates";
-import { initialsOf } from "../../AppPages/botSummary";
 import {
   GALLERY_CATEGORIES,
   SEARCH_PLACEHOLDER,
@@ -38,28 +35,6 @@ const DASH_IDS = new Set(BOT_WIDGET_CONFIGS.map((c) => c.id));
 // The boards' window (the Bot settings and Dashboard settings size).
 export const ADD_WINDOW_WIDTH = XL_WIDTH;
 export const ADD_WINDOW_HEIGHT = XL_HEIGHT;
-
-// The searches you made here last, as the chips under the box.
-const RECENT_KEY = "dash.addGallery.recent";
-export function readRecent() {
-  try {
-    const v = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-  } catch (_e) {
-    return [];
-  }
-}
-export function keepRecent(query, list = readRecent()) {
-  const q = String(query || "").trim();
-  if (!q) return list;
-  const next = [q, ...list.filter((x) => x !== q)].slice(0, 2);
-  try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch (_e) {
-    // Private mode: the chips just don't stay.
-  }
-  return next;
-}
 
 /**
  * What a card says its widget does: its description, else where it's from.
@@ -183,207 +158,22 @@ const BuildIt = ({ text, setText, onBuild }) => {
   );
 };
 
-/** Bots: yours without a team, then new ones from a template. */
-const BotsTab = ({ workspaceId, appProviders, onConnect, onDescribe }) => {
-  const t = useDashTokens();
-  const [bots, setBots] = useState([]);
-  const [added, setAdded] = useState([]);
-  useEffect(() => {
-    let live = true;
-    const api = window.mainApi && window.mainApi.bots;
-    if (!api || !api.list) return undefined;
-    Promise.resolve(api.list())
-      .then((r) => {
-        if (!live) return;
-        const all = Array.isArray(r) ? r : (r && r.bots) || [];
-        setBots(all.filter((b) => b && b.role !== "lead" && !b.workspaceId));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-  const move = async (bot, to) => {
-    const api = window.mainApi && window.mainApi.bots;
-    if (!api || !api.save) return;
-    await api.save({ ...bot, workspaceId: to });
-    setAdded((cur) =>
-      to ? [...cur, bot.id] : cur.filter((id) => id !== bot.id),
-    );
-  };
-  const servicesHave = (tpl) =>
-    (tpl.services || []).map((word) => {
-      const hit = Object.entries(appProviders || {}).some(([name, p]) =>
-        `${name} ${(p && p.type) || ""}`.toLowerCase().includes(word),
-      );
-      return {
-        word,
-        label: word === "github" ? "GitHub" : word === "jira" ? "Jira" : word,
-        have: hit,
-      };
-    });
-  const heading = (text) => (
-    <h3 className={`dr-heading text-base font-semibold ${t.text}`}>{text}</h3>
-  );
-  return (
-    <>
-      {heading("Your bots")}
-      {bots.length ? (
-        <Cards>
-          {bots.map((b) => (
-            <Card
-              key={b.id}
-              variant="outline"
-              padding="p-3"
-              rounded="rounded-xl"
-            >
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-row items-center gap-2">
-                  <ChatAvatar variant="soft">{initialsOf(b.name)}</ChatAvatar>
-                  <strong className={`text-sm ${t.text}`}>{b.name}</strong>
-                </div>
-                {added.includes(b.id) ? (
-                  <div className="flex flex-row items-center gap-2">
-                    <StatusBadge
-                      dot={false}
-                      size="sm"
-                      state="success"
-                      label="Added"
-                    />
-                    <Button3
-                      size="sm"
-                      title="Undo"
-                      onClick={() => move(b, null)}
-                    />
-                    <Button2
-                      size="sm"
-                      title="Settings"
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent("dash:open-bot", {
-                            detail: { botId: b.id },
-                          }),
-                        )
-                      }
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <Button
-                      size="sm"
-                      title="Add"
-                      ariaLabel={`Add ${b.name}`}
-                      onClick={() => move(b, String(workspaceId))}
-                    />
-                  </div>
-                )}
-              </div>
-            </Card>
-          ))}
-        </Cards>
-      ) : (
-        <span className={`text-sm ${t.muted}`}>
-          Each of your bots is on a dashboard's team already.
-        </span>
-      )}
-      {heading("New from a template")}
-      <Cards>
-        {BOT_TEMPLATES.map((tpl) => {
-          const services = servicesHave(tpl);
-          const missing = services.find((s) => !s.have) || null;
-          return (
-            <Card
-              key={tpl.key}
-              variant="outline"
-              padding="p-3"
-              rounded="rounded-xl"
-            >
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-row items-center gap-2">
-                  <ChatAvatar variant="soft">{initialsOf(tpl.name)}</ChatAvatar>
-                  <strong className={`text-sm ${t.text}`}>{tpl.label}</strong>
-                </div>
-                <p className={`text-sm ${t.muted}`}>{tpl.line}</p>
-                <span className="flex flex-row gap-1.5">
-                  {missing ? (
-                    <StatusBadge
-                      dot={false}
-                      size="sm"
-                      state="warning"
-                      label={`Needs ${missing.label}`}
-                    />
-                  ) : (
-                    services.map((s) => (
-                      <StatusBadge
-                        key={s.word}
-                        dot={false}
-                        size="sm"
-                        state="success"
-                        label={`${s.label} ✓`}
-                      />
-                    ))
-                  )}
-                </span>
-                <div>
-                  {missing ? (
-                    <Button2
-                      size="sm"
-                      title="Connect, then add"
-                      onClick={() => onConnect(missing.word)}
-                    />
-                  ) : (
-                    <Button
-                      size="sm"
-                      title="Add"
-                      ariaLabel={`Add ${tpl.label}`}
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent("dash:new-bot", {
-                            detail: {
-                              workspaceId,
-                              initial: {
-                                name: tpl.name,
-                                instructions: tpl.soul,
-                              },
-                              note: `From the "${tpl.label}" template: change anything, then create it.`,
-                            },
-                          }),
-                        )
-                      }
-                    />
-                  )}
-                </div>
-              </div>
-            </Card>
-          );
-        })}
-      </Cards>
-      <div
-        className={`rounded-2xl border-2 px-4 py-3 ${t.hairline} ${t.accentSoft}`}
-      >
-        <Button2 size="sm" title="Describe a bot" onClick={onDescribe} />
-      </div>
-    </>
-  );
-};
-
 /**
- * AddGallery — "Add to <dashboard>" (DASH-315, the AddGallery board): ←
- * back to the dashboard, Widgets | Bots, one search ("Search, or describe
- * what you want to see") with your last searches under it and Clear, the
+ * AddGallery — "Add to <dashboard>" (DASH-315): ← back to the dashboard, one
+ * search ("Search, or describe what you want to see") with Clear in it, the
  * categories on the left and the widgets as cards — Add opens Try with your
  * data; a widget whose provider isn't set up says what it needs and
  * Connect, then add; a Registry one Install and try. A search lists its
  * matches with Describe and build; none: Build it (the Builder, through
- * the dashboard's lead).
+ * the dashboard's lead). Widgets only: a bot joins a team from the team, not
+ * from a cell (John, 2026-12-22).
  *
  * @param {object} dashboard
- * @param {{ query?, tab?, cell? }} request  what opened it
+ * @param {{ query?, cell? }} request  what opened it
  * @param {(key, cell) => void} onAdd       Try with your data
  * @param {(registryWidget, cell) => void} onInstall
  * @param {(providerType) => void} onConnect
  * @param {(text, cell) => void} onBuild    the Builder, with the words
- * @param {() => void} onDescribeBot
  * @param {() => void} onClose
  */
 export const AddGallery = ({
@@ -393,7 +183,6 @@ export const AddGallery = ({
   onInstall,
   onConnect,
   onBuild,
-  onDescribeBot,
   onClose,
 }) => {
   const t = useDashTokens();
@@ -401,10 +190,8 @@ export const AddGallery = ({
   const appProviders = app.providers || {};
   const name = (dashboard && dashboard.name) || "this dashboard";
   const cell = request.cell || null;
-  const [tab, setTab] = useState(request.tab === "bots" ? "bots" : "widgets");
   const [query, setQueryRaw] = useState(request.query || "");
   const [category, setCategory] = useState("all");
-  const [recent, setRecent] = useState(() => readRecent());
   const [building, setBuilding] = useState(null);
   const version = useWidgetRegistryVersion();
   const registry = useRegistrySearch();
@@ -416,12 +203,6 @@ export const AddGallery = ({
   useEffect(() => {
     setSearchQuery(category === "registry" && !query ? "" : query);
   }, [query, category, setSearchQuery]);
-  // A search is kept for the chips once you've stopped typing.
-  useEffect(() => {
-    if (!searchWords(query).length) return undefined;
-    const id = setTimeout(() => setRecent(keepRecent(query)), 1200);
-    return () => clearTimeout(id);
-  }, [query]);
   const rows = useMemo(
     () => addableWidgets(ComponentManager.map(), DASH_IDS),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -454,8 +235,7 @@ export const AddGallery = ({
     />
   );
   const buildText = building != null ? building : query;
-  const showBuild =
-    tab === "widgets" && searching && (building != null || !found.length);
+  const showBuild = searching && (building != null || !found.length);
 
   return (
     <Modal
@@ -483,40 +263,26 @@ export const AddGallery = ({
                   {`Add to ${name}`}
                 </h2>
               </div>
-              <SegmentedControl
-                ariaLabel="Add widgets or bots"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: "widgets", label: "Widgets" },
-                  { value: "bots", label: "Bots" },
-                ]}
-              />
             </div>
-            <SearchInput
-              value={query}
-              onChange={(v) => {
-                setQuery(v && v.target ? v.target.value : v);
-                setTab("widgets");
-              }}
-              placeholder={SEARCH_PLACEHOLDER}
-              ariaLabel="Search or describe"
-              inputClassName="text-base py-3"
-            />
-            {/* Your last searches, and Clear (the board keeps the row). */}
-            <div className="flex flex-row flex-wrap items-center gap-2">
-              {recent.map((r) => (
-                <Button2
-                  key={r}
+            {/* Clear sits in the field, at its right (John, 2026-12-22). */}
+            <div className="relative">
+              <SearchInput
+                value={query}
+                onChange={(v) => {
+                  setQuery(v && v.target ? v.target.value : v);
+                }}
+                placeholder={SEARCH_PLACEHOLDER}
+                ariaLabel="Search or describe"
+                inputClassName="dash-own-clear text-base py-3 !pr-20"
+              />
+              <div className="absolute inset-y-0 right-2 flex items-center">
+                <Button3
                   size="sm"
-                  title={r}
-                  onClick={() => {
-                    setQuery(r);
-                    setTab("widgets");
-                  }}
+                  title="Clear"
+                  disabled={!query}
+                  onClick={() => setQuery("")}
                 />
-              ))}
-              <Button2 size="sm" title="Clear" onClick={() => setQuery("")} />
+              </div>
             </div>
           </div>
           <div className="flex flex-row flex-1 min-h-0">
@@ -525,8 +291,7 @@ export const AddGallery = ({
               aria-label="Categories"
             >
               {GALLERY_CATEGORIES.map((c) => {
-                const on =
-                  tab === "widgets" && !searching && c.key === category;
+                const on = !searching && c.key === category;
                 return (
                   <button
                     key={c.key}
@@ -538,7 +303,6 @@ export const AddGallery = ({
                     onClick={() => {
                       setCategory(c.key);
                       setQuery("");
-                      setTab("widgets");
                     }}
                   >
                     {c.label}
@@ -547,14 +311,7 @@ export const AddGallery = ({
               })}
             </nav>
             <section className="flex-1 min-w-0 box-border flex flex-col gap-3.5 px-5 py-4 overflow-y-auto">
-              {tab === "bots" ? (
-                <BotsTab
-                  workspaceId={dashboard && dashboard.id}
-                  appProviders={appProviders}
-                  onConnect={onConnect}
-                  onDescribe={onDescribeBot}
-                />
-              ) : searching ? (
+              {searching ? (
                 <>
                   <span className={`text-sm ${t.muted}`}>
                     {found.length
@@ -579,18 +336,6 @@ export const AddGallery = ({
                       />
                     </div>
                   )}
-                  {!found.length ? (
-                    <span
-                      className={`flex flex-row items-center gap-2 text-sm ${t.muted}`}
-                    >
-                      Or use a bot:
-                      <Button2
-                        size="sm"
-                        title="See bots"
-                        onClick={() => setTab("bots")}
-                      />
-                    </span>
-                  ) : null}
                 </>
               ) : shown.length ? (
                 <Cards>{shown.map(card)}</Cards>

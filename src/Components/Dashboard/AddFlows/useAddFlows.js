@@ -30,7 +30,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * useAddFlows — the add flows for DashboardStage (DASH-315): the gallery
  * and the Try step, opened by `dash:add-widget` ({ workspaceId, open:
- * "gallery" | "configure" | "install", query?, tab?, cell?, widgetKey?,
+ * "gallery" | "configure" | "install", query?, cell?, widgetKey?,
  * settings?, registry? }) from an empty cell's picker, the lead's
  * suggestions and the gallery itself. Add places the widget on the shown
  * page and saves the dashboard straight away, as the widget menu's Remove
@@ -62,7 +62,6 @@ export function useAddFlows({
         setFlow({
           kind: "gallery",
           query: d.query || "",
-          tab: d.tab || "widgets",
           cell: d.cell || null,
           seq: Date.now(),
         });
@@ -194,24 +193,6 @@ export function useAddFlows({
             }),
           );
         }}
-        onDescribeBot={() => {
-          close();
-          window.dispatchEvent(
-            new CustomEvent("dash:open-workspace", {
-              detail: {
-                key: "role:dashlead",
-                making: {
-                  kind: "bot",
-                  target: {
-                    id: String(dashboard.id),
-                    name: dashboard.name || "",
-                  },
-                },
-                way: "ai",
-              },
-            }),
-          );
-        }}
         onClose={close}
       />
     );
@@ -231,7 +212,7 @@ export function useAddFlows({
         onAdd={add}
         onBack={() =>
           setFlow({
-            ...(flow.from || { kind: "gallery", query: "", tab: "widgets" }),
+            ...(flow.from || { kind: "gallery", query: "" }),
             kind: "gallery",
             cell: flow.cell,
             seq: Date.now(),

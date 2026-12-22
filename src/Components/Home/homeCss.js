@@ -13,6 +13,7 @@ const sans =
 
 export const HOME_CSS = `
 [data-mode="dark"]{color-scheme:dark}
+.dash-own-clear::-webkit-search-cancel-button{display:none}
 ${H}{--ink:#f3f2ee;--page:var(--chat-stage);--side:color-mix(in srgb,var(--raised) 55%,transparent);background:transparent;color:${ink(92)};font-family:${sans};-webkit-font-smoothing:antialiased}
 ${LIGHT}{--ink:#1c1b19;}
 ${H} *{scrollbar-width:thin;scrollbar-color:${ink(20)} transparent}

@@ -190,7 +190,6 @@ describe("AddGallery board", () => {
     onInstall: jest.fn(),
     onConnect: jest.fn(),
     onBuild: jest.fn(),
-    onDescribeBot: jest.fn(),
     onClose: jest.fn(),
   });
 
@@ -241,7 +240,7 @@ describe("AddGallery board", () => {
     expect(p.onBuild).toHaveBeenCalledWith("tickets", null);
   });
 
-  test("no matches: Build it, and Or use a bot › See bots", () => {
+  test("no matches: Build it; Clear empties the search", () => {
     const p = props();
     render(
       wrap(
@@ -255,11 +254,12 @@ describe("AddGallery board", () => {
       screen.getByText('No matches for "release notes for this week"'),
     ).toBeInTheDocument();
     expect(screen.getByTestId("add-gallery-build")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("See bots"));
-    expect(screen.getByText("Your bots")).toBeInTheDocument();
-    expect(screen.getByText("New from a template")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Describe a bot"));
-    expect(p.onDescribeBot).toHaveBeenCalled();
+    // Widgets only: bots join from the team.
+    expect(screen.queryByText("Bots")).toBeNull();
+    expect(screen.queryByText("See bots")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled();
   });
 });
 

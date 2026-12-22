@@ -12,7 +12,7 @@ import { createContext, useSyncExternalStore } from "react";
  *
  * Doors to the gallery and the Try step are window events, as the other
  * doors are: `dash:add-widget` with { workspaceId, open: "gallery" |
- * "configure", query?, tab?, cell?, widgetKey?, settings? }.
+ * "configure", query?, cell?, widgetKey?, settings? }.
  */
 export const AddInPlaceContext = createContext(null);
 
