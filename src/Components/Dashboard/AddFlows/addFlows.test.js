@@ -20,7 +20,6 @@ import {
   providerStatus,
   searchWords,
   settingFields,
-  sizeOptions,
   slotMap,
   startSettings,
   widgetsIn,
@@ -255,21 +254,11 @@ describe("Try with your data (DASH-315, the AddConfigure board)", () => {
     expect(defaultCell(ws(), "1.1")).toBe("1.2");
   });
 
-  test("Size: blocks of empty cells from the picked one", () => {
-    expect(sizeOptions(ws(), "1.2").map((o) => o.label)).toEqual([
-      "1 column, 1 row",
-      "2 columns, 1 row",
-      "1 column, 2 rows",
-    ]);
-    expect(sizeOptions(ws(), null).map((o) => o.value)).toEqual(["1x1"]);
-  });
-
-  test("Add puts it in the cell with its settings, spanning what was picked", () => {
+  test("Add puts it in the cell with its settings", () => {
     const out = placeWidget(ws(), {
       widgetKey: "trops.github.PullRequests",
       config: cfg,
       cell: "1.2",
-      cols: 2,
       settings: { filter: "all" },
     });
     const g = out.workspace.layout.find((i) => i.id === 1).grid;
@@ -277,8 +266,7 @@ describe("Try with your data (DASH-315, the AddConfigure board)", () => {
     expect(out.item.component).toBe("trops.github.PullRequests");
     expect(out.item.userPrefs).toEqual({ filter: "all" });
     expect(g["1.2"].component).toBe(out.item.id);
-    expect(g["1.2"].span).toEqual({ row: 1, col: 2 });
-    expect(g["1.3"].hide).toBe(true);
+    expect(g["1.3"].hide).toBeFalsy();
   });
 
   test("a full grid gets a new row", () => {

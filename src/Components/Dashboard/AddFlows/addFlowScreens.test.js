@@ -264,7 +264,7 @@ describe("AddGallery board", () => {
 });
 
 describe("AddConfigure board", () => {
-  test("its steps, live title, settings, Where it goes, Size and Add", () => {
+  test("its steps, live title, settings, Where it goes and Add", () => {
     const onAdd = jest.fn();
     render(
       wrap(
@@ -299,11 +299,37 @@ describe("AddConfigure board", () => {
       expect.objectContaining({
         widgetKey: "trops.github.PullRequests",
         cell: "1.3",
-        cols: 1,
-        rows: 1,
         settings: { filter: "review" },
         listen: null,
       }),
+    );
+  });
+});
+
+describe("AddConfigure from a cell", () => {
+  test("it goes in that cell: nothing asks where or what size", () => {
+    const onAdd = jest.fn();
+    render(
+      wrap(
+        <AddConfigure
+          dashboard={page}
+          page={page}
+          request={{
+            widgetKey: "trops.github.PullRequests",
+            cell: { gridItemId: 1, cellNumber: "1.3" },
+          }}
+          onAdd={onAdd}
+          onBack={() => {}}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    expect(screen.queryByText("3 · Where it goes")).toBeNull();
+    expect(screen.queryByText("3 Place")).toBeNull();
+    expect(screen.queryByText("Size")).toBeNull();
+    fireEvent.click(screen.getByText("Add to Code Factory"));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ cell: "1.3" }),
     );
   });
 });

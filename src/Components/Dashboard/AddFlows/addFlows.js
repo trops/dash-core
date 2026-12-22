@@ -282,61 +282,18 @@ export function defaultCell(pageWorkspace, wanted = null) {
 }
 
 /**
- * The sizes a widget can take from its cell: every block of empty cells
- * that starts there, up to 3 × 3 ("1 column, 1 row", "2 columns, 1 row" …).
- * Without a cell (the grid is full: it goes on a new row) only 1 × 1.
- */
-export function sizeOptions(pageWorkspace, cell) {
-  const one = [{ value: "1x1", cols: 1, rows: 1, label: "1 column, 1 row" }];
-  const grid = targetGrid(pageWorkspace);
-  if (!grid || !cell) return one;
-  const g = grid.grid;
-  const [r0, c0] = String(cell).split(".").map(Number);
-  const free = (r, c) => {
-    if (r > (g.rows || 0) || c > (g.cols || 0)) return false;
-    const x = g[cellKey(r, c)];
-    return !x || (!x.component && !x.hide);
-  };
-  const out = [];
-  for (let rows = 1; rows <= 3; rows++) {
-    for (let cols = 1; cols <= 3; cols++) {
-      let ok = true;
-      for (let r = r0; r < r0 + rows && ok; r++) {
-        for (let c = c0; c < c0 + cols && ok; c++) {
-          if (!free(r, c)) ok = false;
-        }
-      }
-      if (!ok) continue;
-      out.push({
-        value: `${cols}x${rows}`,
-        cols,
-        rows,
-        label: `${cols} ${cols === 1 ? "column" : "columns"}, ${rows} ${
-          rows === 1 ? "row" : "rows"
-        }`,
-      });
-    }
-  }
-  return out.length ? out : one;
-}
-
-/**
  * Put a widget on a page (the Add of the Try step): in `cell` (else the
- * first empty one, else a new row), spanning cols × rows of empty cells,
- * with its settings. Returns { workspace, item } or null.
+ * first empty one, else a new row), with its settings. Returns { workspace, item } or null.
  *
  * @param {object} pageWorkspace  the page as a workspace ({ ...dashboard,
  *   layout })
- * @param {{ widgetKey, config, cell?, cols?, rows?, settings?,
- *   dashboardId? }} what
+ * @param {{ widgetKey, config, cell?, settings?, dashboardId? }} what
  */
 export function placeWidget(pageWorkspace, what) {
   const {
     widgetKey,
     config,
     cell = null,
-    cols = 1,
-    rows = 1,
     settings = null,
     dashboardId = null,
   } = what || {};
@@ -373,15 +330,6 @@ export function placeWidget(pageWorkspace, what) {
   const g = layout.find((i) => i && i.id === grid.id);
   g.grid[at] = { ...(g.grid[at] || {}), component: item.id, hide: false };
   ws = { ...ws, layout };
-  if (cols > 1 || rows > 1) {
-    const [r0, c0] = at.split(".").map(Number);
-    const cells = [];
-    for (let r = r0; r < r0 + rows; r++) {
-      for (let c = c0; c < c0 + cols; c++) cells.push(cellKey(r, c));
-    }
-    const model = new DashboardModel(ws);
-    if (model.mergeGridCells(grid.id, cells, item.id)) ws = model.workspace();
-  }
   const placed = ws.layout.find((i) => i && i.id === item.id) || item;
   return { workspace: ws, item: placed, cell: at };
 }
