@@ -714,11 +714,9 @@ export const ToolsPage = ({ form }) => {
       {!isTeamRole ? <Folders form={form} /> : null}
       {!isTeamRole && !hasBuiltin ? (
         <Field
-          hint={`Its runs may use only its providers' listed tools, its allowed shell commands and files in its folders. Anything else is refused and the run fails, saying what to change.${
-            strict === null
-              ? teamStrict
-                ? " On because its team uses the standard handoff."
-                : " Off by default for a team without the standard handoff."
+          hint={`Tools you didn't tick never run, on or off. On: a command that isn't on its list, or any file when it has no folders, is refused and the run fails, saying what to change. Off: it asks you first, unless it's set not to ask.${
+            strict === null && teamStrict
+              ? " On because its team uses the standard handoff."
               : ""
           }`}
           hintBelow
@@ -727,8 +725,8 @@ export const ToolsPage = ({ form }) => {
           <Switch
             size="xs"
             labelPosition="start"
-            label="Strict: only what's listed"
-            ariaLabel="Strict: only what's listed"
+            label="Strict: refuse other commands and files"
+            ariaLabel="Strict: refuse other commands and files"
             checked={strict === null ? teamStrict : strict}
             onChange={(v) => setStrict(!!v)}
           />

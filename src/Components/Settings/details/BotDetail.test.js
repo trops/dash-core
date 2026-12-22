@@ -1887,7 +1887,7 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     expect(
       within(screen.getByTestId("bot-strict")).getByRole("switch", {
-        name: "Strict: only what's listed",
+        name: "Strict: refuse other commands and files",
       }),
     ).toBeInTheDocument();
     fill();
