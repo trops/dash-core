@@ -61,30 +61,17 @@ export function keepRecent(query, list = readRecent()) {
   return next;
 }
 
-// A card's preview: grey lines of a few lengths (the board's drawing).
-const LINE_SETS = [
-  [80, 60, 70],
-  [90, 75, 85, 50],
-  [85, 85, 85],
-  [60, 30],
-];
-const linesFor = (key) =>
-  LINE_SETS[
-    String(key || "")
-      .split("")
-      .reduce((n, ch) => n + ch.charCodeAt(0), 0) % LINE_SETS.length
-  ];
-
-const Lines = ({ widths }) => {
-  const { currentTheme = {} } = useContext(ThemeContext) || {};
-  return widths.map((w, i) => (
-    <span
-      key={i}
-      className={`block h-2 rounded ${currentTheme["bg-neutral-dark"] || ""}`}
-      style={{ width: `${w}%` }}
-    />
-  ));
-};
+/**
+ * What a card says its widget does: its description, else where it's from.
+ * The Builder's "AI-generated widget: <name>" says nothing, so it isn't one.
+ */
+export function aboutWidget(widget) {
+  const w = widget || {};
+  const text = String(w.description || w.packageDescription || "").trim();
+  if (text && !/^AI-generated widget\b/i.test(text)) return text;
+  const from = w._sourcePackage || w.packageId || w.package || "";
+  return from ? `No description yet · ${from}` : "No description yet";
+}
 
 /** The chip beside a card's name: its provider set up, or what it needs. */
 const ProviderChip = ({ status }) =>
@@ -104,7 +91,7 @@ const ProviderChip = ({ status }) =>
     />
   ) : null;
 
-/** One widget: its preview lines, its name and chip, Add. */
+/** One widget: its name and chip, what it does, Add. */
 export const WidgetCard = ({
   row,
   appProviders,
@@ -124,12 +111,6 @@ export const WidgetCard = ({
       className="overflow-hidden flex flex-col"
       testId="add-gallery-card"
     >
-      <div
-        className={`h-28 box-border flex flex-col gap-1.5 px-3 py-2.5 border-b ${t.hairline} ${t.surface}`}
-        aria-hidden="true"
-      >
-        <Lines widths={linesFor(row.key)} />
-      </div>
       <div className="flex flex-col gap-1.5 p-3 flex-1">
         <div className="flex flex-row items-center justify-between gap-2">
           <strong className={`text-sm truncate ${t.text}`}>{row.title}</strong>
@@ -139,7 +120,8 @@ export const WidgetCard = ({
             <ProviderChip status={status} />
           )}
         </div>
-        <div className="mt-auto">
+        <p className={`text-sm ${t.muted}`}>{aboutWidget(row.widget)}</p>
+        <div className="mt-auto pt-2">
           {row.registry ? (
             <Button2
               size="sm"
@@ -321,6 +303,7 @@ const BotsTab = ({ workspaceId, appProviders, onConnect, onDescribe }) => {
                   <ChatAvatar variant="soft">{initialsOf(tpl.name)}</ChatAvatar>
                   <strong className={`text-sm ${t.text}`}>{tpl.label}</strong>
                 </div>
+                <p className={`text-sm ${t.muted}`}>{tpl.line}</p>
                 <span className="flex flex-row gap-1.5">
                   {missing ? (
                     <StatusBadge

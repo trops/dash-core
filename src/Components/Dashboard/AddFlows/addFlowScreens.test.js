@@ -79,7 +79,7 @@ jest.mock("../../../Widgets/Bots", () => ({
 
 import { AppContext } from "../../../Context/App/AppContext";
 import { AddInPlaceTile } from "./AddInPlaceTile";
-import { AddGallery } from "./AddGallery";
+import { AddGallery, aboutWidget } from "./AddGallery";
 import { AddConfigure } from "./AddConfigure";
 import { useOpenPicker } from "./addFlowStore";
 import { PreviewGhost } from "./PreviewGhost";
@@ -213,8 +213,8 @@ describe("AddGallery board", () => {
     // requests needs GitHub: Connect, then add.
     const cards = screen.getAllByTestId("add-gallery-card");
     expect(cards.map((c) => c.textContent)).toEqual([
-      "Job runAdd",
-      "Pull requestsNeeds GitHubConnect, then add",
+      "Job runNo description yetAdd",
+      "Pull requestsNeeds GitHubNo description yetConnect, then add",
     ]);
     fireEvent.click(screen.getByLabelText("Add Job run"));
     expect(p.onAdd).toHaveBeenCalledWith("dash.bots.JobRun", null);
@@ -222,6 +222,17 @@ describe("AddGallery board", () => {
     expect(p.onConnect).toHaveBeenCalledWith("github");
     fireEvent.click(screen.getByText("← Code Factory"));
     expect(p.onClose).toHaveBeenCalled();
+  });
+
+  test("a card says what its widget does, else where it's from", () => {
+    expect(aboutWidget({ description: "Your open PRs" })).toBe("Your open PRs");
+    expect(aboutWidget({ packageDescription: "Weather" })).toBe("Weather");
+    expect(
+      aboutWidget({
+        description: "AI-generated widget: Notes",
+        _sourcePackage: "@ai-built/notes",
+      }),
+    ).toBe("No description yet · @ai-built/notes");
   });
 
   test("a search lists its matches, Install and try, Describe and build", () => {
