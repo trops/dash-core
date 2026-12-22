@@ -103,6 +103,7 @@ function setup(over = {}) {
     ...(over.maxPending ? { maxPending: over.maxPending } : {}),
     ...(over.homeDir ? { homeDir: over.homeDir } : {}),
     bots: {
+      providerSources: over.providerSources || (() => []),
       providerTools:
         over.providerTools ||
         ((name) =>
@@ -684,6 +685,21 @@ describe("create_bot", () => {
 });
 
 describe("update_bot", () => {
+  it("refuses two providers of one type (DASH-353)", async () => {
+    const { handlers, state } = setup({
+      providerSources: () => [
+        { name: "Work", type: "github" },
+        { name: "Home", type: "github" },
+      ],
+    });
+    const res = await handlers.update_bot({
+      bot: "Writer",
+      providers: [{ name: "Work" }, { name: "Home" }],
+    });
+    assert.match(JSON.stringify(res), /one github provider: pick Work or Home/);
+    assert.equal(state.saves.length, 0);
+  });
+
   it("declares and fills in the bot's own settings (DASH-136)", async () => {
     const { handlers, state } = setup({ state: { asks: false } });
     const b = body(

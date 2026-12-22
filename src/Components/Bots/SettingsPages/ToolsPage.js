@@ -335,7 +335,13 @@ function Services({ form }) {
 
   const row = (s) => {
     const on = selectedServers.includes(s.serverName);
-    const blocked = s.connector && !onSubscription && !on;
+    const needsClaude = s.connector && !onSubscription && !on;
+    // One provider of each type (DASH-353). One already ticked can always
+    // be unticked.
+    const blocked = needsClaude || (!!s.usesInstead && !on);
+    const notUsed = s.usesInstead
+      ? `${on ? "Not used: already" : "Already"} uses ${s.usesInstead}`
+      : "";
     const count = toolCount(s, on, form);
     return (
       <ListRow
@@ -359,8 +365,12 @@ function Services({ form }) {
           </>
         }
         control={
-          <span className={`text-sm ${count && on ? t.accent : t.muted}`}>
-            {blocked ? "Needs your Claude subscription" : count || s.status}
+          <span
+            className={`text-sm ${count && on && !notUsed ? t.accent : t.muted}`}
+          >
+            {needsClaude
+              ? "Needs your Claude subscription"
+              : notUsed || count || s.status}
           </span>
         }
         expanded={open === s.serverName}
@@ -373,7 +383,9 @@ function Services({ form }) {
             <span className={`text-sm ${t.muted}`}>
               {s.missing
                 ? "No longer set up on the Providers page."
-                : `Tick it to let ${botName} use ${s.label}. ${s.status}.`}
+                : s.usesInstead
+                  ? `A bot uses one provider of each type. Untick ${s.usesInstead} to use ${s.label}.`
+                  : `Tick it to let ${botName} use ${s.label}. ${s.status}.`}
             </span>
           )
         }

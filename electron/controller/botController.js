@@ -379,10 +379,13 @@ const {
   listToolSources,
   ensureBotServers,
   resolveBotTools,
+  leftOutWarnings,
   resolveBotConnectors,
   CONNECTOR_CLASS,
   checkToolCall,
 } = require("../bots/toolSources");
+const { onePerType } = require("../../src/utils/serviceAccounts");
+const { SKILL_TOOLS } = require("../skills/skillTools");
 const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 // A team's repo copies, kept up to date before its jobs (DASH-204).
 const { repoCopiesBefore } = require("./repoCopyMethods");
@@ -9770,10 +9773,16 @@ const botController = {
           : [],
       };
     }
+    // One provider of each type (DASH-353), however a second one got here
+    // (an edited file, a loaded profile, an older bot): the rest aren't
+    // started, and get no tools and no git sign-in.
+    const known = this._providerList();
+    const { used, skipped } = onePerType(bot.mcpServers, known);
+    const runBot = skipped.length ? { ...bot, mcpServers: used } : bot;
     if (this._mcp && this._mcp.startServer && this._providers) {
       const win = this._getMainWindow();
       const { failed } = await ensureBotServers({
-        bot,
+        bot: runBot,
         connected: this._connectedServers(),
         getProvider: async (name) =>
           this._providers.getProvider(win, this._appId, name),
@@ -9798,14 +9807,24 @@ const botController = {
         });
       }
     }
-    const gitToken = await this._gitTokenFor(bot);
+    const gitToken = await this._gitTokenFor(runBot);
     // Each provider's declared tools (Settings → Providers) are the ceiling;
     // the bot's toolSelections narrow within them.
-    const { tools, toolServer, allowedFor } = resolveBotTools({
-      bot,
+    const { tools, toolServer, allowedFor, clashes } = resolveBotTools({
+      bot: runBot,
       connected: this._connectedServers(),
       providerLimits: this._providerToolLimits(),
+      // Dash's own tool names: a provider's tool never takes one.
+      reserved: [
+        ...MEMORY_TOOLS,
+        ...resultToolsFor(bot),
+        ...GOAL_TOOLS,
+        ...SKILL_TOOLS,
+      ].map((tool) => tool.name),
     });
+    for (const w of leftOutWarnings(skipped, clashes)) {
+      this._runWarning(bot, runOpts, { type: "warning", ...w });
+    }
     // Claude connectors from the user's Claude account: the bot's Claude
     // Code run reaches them itself; Dash says which and gates each call.
     const linked = await this._resolveConnectors(bot, runOpts);
@@ -9844,6 +9863,14 @@ const botController = {
       notes: gitToken
         ? [...(linked.notes || []), GIT_SIGNED_IN_NOTE]
         : linked.notes || [],
+      // For a program's own calls, which name the provider (DASH-353).
+      leftOut: [
+        ...skipped.map((s) => ({ provider: s.name, using: s.using })),
+        ...clashes.map((c) => ({
+          ...c,
+          type: (known.find((p) => p.name === c.provider) || {}).type || null,
+        })),
+      ],
       // Its GitHub provider's token signs its git and gh in (DASH-55).
       gitToken,
     };
@@ -10175,6 +10202,17 @@ const botController = {
       });
     }
     return normalized;
+  },
+
+  /** The user's providers, or [] when they can't be read. */
+  _providerList() {
+    try {
+      const { providers = [] } =
+        this._providers.listProviders(this._getMainWindow(), this._appId) || {};
+      return Array.isArray(providers) ? providers : [];
+    } catch (_e) {
+      return [];
+    }
   },
 
   /** { [providerName]: allowedTools | null } for the user's MCP providers. */

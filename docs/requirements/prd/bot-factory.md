@@ -1,7 +1,7 @@
 # PRD: Bot Factory — Persistent, Provider-Agnostic AI Bots
 
 **Status:** In Progress
-**Last Updated:** 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
+**Last Updated:** 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353). Earlier: 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Bots UI consumed by dash-electron)
 **Related PRDs:** [mcp-providers.md](./mcp-providers.md), [dashboard-marketplace.md](./dashboard-marketplace.md), [bot-factory-use-cases.md](./bot-factory-use-cases.md), [bot-teams.md](./bot-teams.md) (dashboard teams, team leads, installable teams), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -156,6 +156,12 @@ Automation stays outside Dash in ad-hoc scripts, the MCP server remains underuse
 -   [x] AC3: A bot's private working directory is created under `app.getPath("userData")/bots/<botId>/files` (distinct from the Dash workspace it belongs to). _(Built, 2026-10-14: BotStore.workingDir under userData/bots)_
 -   [~] AC3a: Every bot belongs to exactly one Dash workspace, defaulting to the workspace the user is in when creating it. _(Partial, 2026-10-14: defaults to the open dashboard; a bot can also be unassigned (no dashboard))_
 -   [x] AC4: Editing a bot updates its definition without discarding its session history. _(Built, 2026-10-14: BotStore.update keeps session and ref out of the patch)_
+-   [x] AC5 (DASH-353, John 2026-12-21): **A bot uses one provider of each type.** Two GitHub accounts offer the same tools and a tool call names only the tool, so a second one used to leave the bot with no Dash tools at all.
+    -   Bot settings › Tools and permissions › Services: once a provider is ticked, others of its type can't be ticked and say "Already uses {name}". Unticking frees them. A bot that already has two keeps both ticked; the second says "Not used: already uses {name}" and can be unticked.
+    -   Every run checks it again, however the second one got there (an edited file, a loaded profile, an older bot): the first in the bot's list is used; the rest aren't started, get no tools and no git sign-in, a call to one is refused, and the run shows a warning.
+    -   Dash's MCP bot tools refuse a second one.
+    -   The type is the provider's own (`github`), whatever it's named. The general type `custom` and Claude connectors don't count.
+    -   Providers of different types that share a tool name: Dash's own tools keep theirs, then the first in the bot's list; the run says which tools were left out.
 
 **Edge Cases:**
 

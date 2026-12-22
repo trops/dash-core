@@ -58,6 +58,7 @@ const {
 } = require("./botStepField");
 const stepsField = require("./botStepsField"); // setup, teardown, always (DASH-221)
 const { mergeBotSettings } = require("../bots/teamValues");
+const { oneTypeProblems } = require("./botProviderRule");
 
 const BUILTIN = ["none", "read-only", "all"];
 const POLICIES = ["ask", "ask-every", "allow", "unattended"];
@@ -866,6 +867,7 @@ function readFields(
     selfId = null,
     dashboard = null,
     providerTools = () => null,
+    providerSources = null,
     pathArgKeys = PATH_ARG_KEYS,
     homeDir = os.homedir(),
   },
@@ -967,6 +969,7 @@ function readFields(
           };
         }
       }
+      problems.push(...oneTypeProblems(mcpServers, providerSources));
       fields.providers = { mcpServers, toolSelections };
     }
   }
@@ -2565,6 +2568,7 @@ function makeBotToolHandlers({
         members,
         dashboard: ws,
         providerTools,
+        providerSources: bots.providerSources,
         pathArgKeys,
         homeDir,
       });
@@ -2736,6 +2740,7 @@ function makeBotToolHandlers({
         selfId: bot.id,
         dashboard,
         providerTools,
+        providerSources: bots.providerSources,
         pathArgKeys,
         homeDir,
       });
@@ -2991,6 +2996,7 @@ function registerBotTools() {
         botController.setTeamValues(id, change, opts),
       // The user's providers and the tools each lists (null until it's
       // connected) — what runWithoutAsking is checked against.
+      providerSources: () => botController.listToolSources(),
       providerTools: (name) => {
         const p = (botController.listToolSources() || []).find(
           (s) => s && s.name === name,

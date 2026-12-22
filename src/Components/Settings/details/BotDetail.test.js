@@ -464,6 +464,67 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     });
   });
 
+  describe("one provider of each type (DASH-353)", () => {
+    const git = (name) => ({
+      name,
+      type: "github",
+      running: false,
+      toolCount: null,
+      declared: false,
+      tools: null,
+    });
+    beforeEach(() => {
+      listToolSources.mockResolvedValue([
+        ...sources,
+        git("GitHub (home)"),
+        git("GitHub (work)"),
+      ]);
+    });
+
+    it("a second one can't be ticked and says which is used; unticking frees it", async () => {
+      const onSave = jest.fn().mockResolvedValue({});
+      render(<BotDetail isCreating providers={{}} onSave={onSave} />);
+      fillRequired();
+      const work = await screen.findByLabelText("Use GitHub (work)");
+      expect(screen.getByLabelText("Use GitHub (home)")).toBeEnabled();
+      fireEvent.click(work);
+      expect(screen.getByLabelText("Use GitHub (home)")).toBeDisabled();
+      expect(
+        screen.getByText("Already uses GitHub (work)"),
+      ).toBeInTheDocument();
+      // Another type isn't touched.
+      expect(screen.getByLabelText("Use Gmail")).toBeEnabled();
+      fireEvent.click(screen.getByLabelText("Use GitHub (work)"));
+      fireEvent.click(screen.getByLabelText("Use GitHub (home)"));
+      expect(screen.getByLabelText("Use GitHub (work)")).toBeDisabled();
+      fireEvent.click(screen.getByText("Create bot"));
+      expect(onSave.mock.calls[0][0].mcpServers).toEqual(["GitHub (home)"]);
+    });
+
+    it("a bot that has two keeps both ticked; the second says it's not used and can be unticked", async () => {
+      render(
+        <BotDetail
+          bot={{
+            id: "b1",
+            name: "Two",
+            instructions: "x",
+            mcpServers: ["GitHub (work)", "GitHub (home)"],
+          }}
+          providers={{}}
+          onSave={jest.fn()}
+        />,
+      );
+      const home = await screen.findByLabelText("Use GitHub (home)");
+      expect(home).toBeChecked();
+      expect(home).toBeEnabled();
+      expect(screen.getByLabelText("Use GitHub (work)")).toBeChecked();
+      await screen.findByText("Not used: already uses GitHub (work)");
+      fireEvent.click(home);
+      expect(screen.getByLabelText("Use GitHub (home)")).toBeDisabled();
+      expect(screen.getByLabelText("Use GitHub (work)")).toBeEnabled();
+    });
+  });
+
   it("a provider with no declared tool limit says it allows every tool", async () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
     fireEvent.click(await screen.findByLabelText("Use Notion"));

@@ -599,6 +599,8 @@ class BotRunner {
         // What the bot should know about this run's tools ("Gmail was
         // left out"), added to its instructions.
         notes: toolNotes = [],
+        // What its providers offer that this run leaves out (DASH-353).
+        leftOut = [],
         // Its GitHub provider's token, for git and gh (DASH-55).
         gitToken: resolvedGitToken = null,
       } = await this._resolveTools(bot, { ...opts, emit });
@@ -819,6 +821,7 @@ class BotRunner {
         signal: controller.signal,
         requestPermission,
         executeTool,
+        leftOut,
         workspaceId: bot.workspaceId,
         // For engines with their own agent loop + native tools (claude-agent):
         // a sandbox dir — or a flow task's own copy of the bot's folder —
