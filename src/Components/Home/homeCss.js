@@ -56,7 +56,8 @@ ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
 ${H} [data-testid="lead-dock"] span[style]{box-shadow:none!important;border-color:transparent!important}
 ${H} .dr-grid{gap:0!important;padding:0!important}
 ${H} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
-${H} .dr-grid [data-testid="preview-empty-cell"]{margin:24px 28px;width:calc(100% - 56px);height:calc(100% - 48px)!important}
+${H} .dr-grid :is([data-testid="preview-empty-cell"],[data-testid="add-in-place"]){margin:24px 28px;width:calc(100% - 56px)!important;height:calc(100% - 48px)!important}
+${H} [data-testid="add-in-place"]{background:${ink(4)}!important;border:1px solid ${ink(12)}!important;padding:18px 20px!important}
 ${H} .dr-grid .dr-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:24px 28px!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${H} .dr-grid .dr-role-muted.truncate::first-letter{text-transform:uppercase}
 ${H} .dr-list-row-title{white-space:normal!important;overflow:visible!important}
