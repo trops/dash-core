@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Button2,
+  FontAwesomeIcon,
   InputText,
   Tag3,
   ThemeContext,
@@ -21,7 +22,8 @@ const DASH_IDS = new Set(BOT_WIDGET_CONFIGS.map((c) => c.id));
  * The picker in an empty cell (DASH-315, the AddInPlace board): "What
  * should go here?", what you type, the two best matches — your widgets,
  * then the Registry's — each with Try (the Try with your data step, for
- * this cell), More choices… (the gallery, with what you typed) and Cancel.
+ * this cell), More choices… as the last row, with an arrow (the gallery,
+ * with what you typed), and Cancel.
  */
 const CellPicker = ({ dashboard, workspaceId, cell, onCancel }) => {
   const t = useDashTokens();
@@ -87,14 +89,22 @@ const CellPicker = ({ dashboard, workspaceId, cell, onCancel }) => {
           )}
         </div>
       ))}
-      <div className="mt-auto flex flex-row items-center justify-between gap-2">
-        <Button2
-          size="sm"
-          title="More choices…"
-          onClick={() =>
-            openAddWidget({ workspaceId, open: "gallery", query, cell })
-          }
+      <button
+        type="button"
+        className={`flex flex-row items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-sm text-left cursor-pointer opacity-90 hover:opacity-100 ${t.well} ${t.text}`}
+        data-testid="add-in-place-more"
+        onClick={() =>
+          openAddWidget({ workspaceId, open: "gallery", query, cell })
+        }
+      >
+        <span className="truncate">More choices…</span>
+        <FontAwesomeIcon
+          icon="chevron-right"
+          className={`h-3 w-3 mr-2 ${t.muted}`}
+          aria-hidden="true"
         />
+      </button>
+      <div className="mt-auto flex flex-row items-center justify-end gap-2">
         <Button2 size="sm" title="Cancel" onClick={onCancel} />
       </div>
     </div>
