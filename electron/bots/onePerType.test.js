@@ -284,3 +284,34 @@ describe("a program that names the provider it calls", () => {
     }
   });
 });
+
+describe("a team lead the user gave a connection (TEAM-002 AC4)", () => {
+  const lead = { id: "l1", role: "lead", mcpServers: ["Work"] };
+  const names = (r) => r.tools.map((t) => t.name);
+
+  it("starts it and uses its tools beside its team tools, and is told so", async () => {
+    const self = fake();
+    const r = await self.resolve(lead);
+    assert.deepEqual(self.started, ["Work"]);
+    assert.equal(r.resolveServer("create_issue"), "Work");
+    assert.equal(r.resolveServer("team_list_bots"), "bot-team");
+    assert.ok(names(r).includes("team_ask_bot"));
+    assert.ok(!names(r).some((n) => /^memory_/.test(n)));
+    assert.match(r.notes.join(), /gave you Work to use yourself/);
+  });
+
+  it("none given: only its team tools, nothing started", async () => {
+    const self = fake();
+    const r = await self.resolve({ ...lead, mcpServers: [] });
+    assert.deepEqual(self.started, []);
+    assert.ok(names(r).every((n) => /^team_|^find_/.test(n)));
+  });
+
+  it("asked from outside Dash, it can't use them", async () => {
+    const self = fake();
+    self._runVia = new Map([["l1", { via: "mcp" }]]);
+    const r = await self.resolve(lead);
+    assert.deepEqual(self.started, []);
+    assert.equal(r.resolveServer("create_issue"), null);
+  });
+});

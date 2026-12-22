@@ -53,6 +53,11 @@ jest.mock("../LeadWorkspace/LeadWorkspace", () => {
         ),
         React.createElement(
           "button",
+          { onClick: () => p.onWith({ name: "Dash Lead", botId: "d" }) },
+          "with Dash Lead",
+        ),
+        React.createElement(
+          "button",
           { onClick: () => p.onWantsFull(true) },
           "wants room",
         ),
@@ -291,7 +296,7 @@ describe("PlannerRail — Lead", () => {
     );
   });
 
-  it("an open conversation stays when another dashboard shows", () => {
+  it("a conversation a door opened stays when another dashboard shows", () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     const { rerender } = render(
       <Rail ws="1" request={{ key: "role:dashlead", seq: 7 }} />,
@@ -513,9 +518,9 @@ describe("PlannerRail — Inbox, Running, History open the dashboard's Jobs scre
 });
 
 describe("PlannerRail — review fixes", () => {
-  it("a conversation opened from the sidebar stays when another dashboard shows", () => {
-    // Sidebar → its Lead (the dashboard's lead) → a conversation opened
-    // there (a recent) → another dashboard: the same conversation.
+  it("an open conversation gives way to the lead of the dashboard you go to", () => {
+    // The panel said "Probe lead" while messages went to the lead it was
+    // opened with (John, 2026-12-22).
     const { rerender } = render(<Rail ws="1" />);
     openDock();
     expect(screen.getByTestId("lead-stub")).toHaveAttribute(
@@ -526,7 +531,18 @@ describe("PlannerRail — review fixes", () => {
     rerender(<Rail ws="2" />);
     expect(screen.getByTestId("lead-stub")).toHaveAttribute(
       "data-key",
-      "lead:lead1",
+      "lead:lead2",
+    );
+  });
+
+  it("the head names who the chat is with", () => {
+    render(<Rail ws="2" request={{ key: "role:dashlead", seq: 4 }} />);
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
+      "Probe lead",
+    );
+    fireEvent.click(screen.getByText("with Dash Lead"));
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
+      "Dash Lead",
     );
   });
 

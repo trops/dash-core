@@ -12,6 +12,7 @@ jest.mock("../../ComponentManager", () => ({
 }));
 
 import {
+  catalogEntryFor,
   useProviderStatus,
   useProvidersNeedingSetup,
 } from "./useProviderStatus";
@@ -242,5 +243,14 @@ describe("useProvidersNeedingSetup (left-nav attention)", () => {
   it("is 0 without providers", () => {
     const { result } = renderHook(() => useProvidersNeedingSetup());
     expect(result.current).toBe(0);
+  });
+});
+
+describe("catalogEntryFor", () => {
+  it("the same app connected another way needs none of its fields", () => {
+    const local = { id: "notion", mcpConfig: { transport: "stdio" } };
+    const as = (transport) => ({ type: "notion", mcpConfig: { transport } });
+    expect(catalogEntryFor([local], as("stdio"))).toBe(local);
+    expect(catalogEntryFor([local], as("streamable_http"))).toBeUndefined();
   });
 });

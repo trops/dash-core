@@ -69,7 +69,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
     open();
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
     const pages = {
-      "Providers & tools": "providers",
+      Connections: "providers",
       Skills: "skills",
       "Bots & teams": "bots",
       Widgets: "widgets",
@@ -91,7 +91,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
   it("the board's groups, then More (DASH-317)", () => {
     open();
     const groups = {
-      Capabilities: ["Providers & tools", "AI models", "Skills"],
+      Capabilities: ["Connections", "AI models", "Skills"],
       "What you build": [
         "Bots & teams",
         "Spending",

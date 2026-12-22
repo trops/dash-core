@@ -15,6 +15,7 @@ import { signsInWithCommand } from "../../Issues/issueActions";
 import { openBotSettings } from "../../Jobs/NeedsYouCards";
 import {
   defaultAccountLabel,
+  defaultAccountNote,
   providerUsedByRows,
 } from "../../AppPages/providerSummary";
 import { SettingsSaveBar } from "../SettingsSaveBar";
@@ -541,7 +542,8 @@ export const ProviderDetail = ({
                 ? "Its key goes in Finish setting it up, above."
                 : authCommand ||
                     (isMcp &&
-                      provider.mcpConfig.transport === "streamable_http")
+                      (provider.mcpConfig.auth === "oauth" ||
+                        provider.mcpConfig.oauth))
                   ? "It signs in through its own sign-in page."
                   : "Nothing to sign in to."
           }
@@ -586,6 +588,7 @@ export const ProviderDetail = ({
               ? null
               : {
                   label: defaultAccountLabel(service || provider.type || ""),
+                  note: defaultAccountNote(service || provider.type || ""),
                   checked: draft.isDefault,
                   onChange: (on) =>
                     setDraft((d) => ({ ...d, isDefault: !!on })),

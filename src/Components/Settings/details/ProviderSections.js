@@ -363,11 +363,14 @@ export const UsedBySection = ({ rows = null, defaultAccount = null }) => {
         </span>
       )}
       {defaultAccount ? (
-        <Switch
-          label={defaultAccount.label}
-          checked={!!defaultAccount.checked}
-          onChange={defaultAccount.onChange}
-        />
+        <div className="flex flex-col gap-1">
+          <Switch
+            label={defaultAccount.label}
+            checked={!!defaultAccount.checked}
+            onChange={defaultAccount.onChange}
+          />
+          <span className={`text-sm ${muted}`}>{defaultAccount.note}</span>
+        </div>
       ) : null}
     </DetailSection>
   );

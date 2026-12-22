@@ -20,11 +20,7 @@ export const GROUPS = [
   {
     label: "Capabilities",
     items: [
-      page(
-        "providers",
-        "Providers & tools",
-        "mcp connections api keys sign in",
-      ),
+      page("providers", "Connections", "providers tools mcp api keys sign in"),
       {
         // The key stays "ai-assistant" (links open it by key).
         key: "ai-assistant",

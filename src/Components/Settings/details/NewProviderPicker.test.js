@@ -148,7 +148,7 @@ describe("Create-provider forms — consistent back-to-chooser button", () => {
     // The list-item onClick must clear every detail-overlay flag so
     // the read-only detail wins on the next render.
     const source = readSection("ProvidersSection.js");
-    expect(source).toMatch(/onClick=\{\(\) => selectProvider\(name\)\}/);
+    expect(source).toMatch(/onOpen=\{selectProvider\}/);
     // DASH-298: through the unsaved-changes guard, which closes every flow.
     const selectBlock = source.match(
       /const selectProvider = \(name\) =>[\s\S]*?\n    \}\);/,

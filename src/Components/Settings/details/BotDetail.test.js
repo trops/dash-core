@@ -554,11 +554,11 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     expect(screen.getByLabelText("Search emails")).not.toBeChecked();
   });
 
-  it("empty state points to the Providers page (not MCP Server)", async () => {
+  it("with no providers yet it still lists the apps to connect", async () => {
     listToolSources.mockResolvedValue([]);
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(await screen.findByText(/the Providers page/)).toBeInTheDocument();
-    expect(screen.queryByText(/Settings → MCP Server/)).toBeNull();
+    expect(await screen.findByLabelText("Find a service")).toBeInTheDocument();
+    expect(screen.queryByText(/the Providers page/)).toBeNull();
   });
 
   // Remembered approvals ("Always allow") — visible + revocable per tool.
@@ -1887,7 +1887,7 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
     expect(
       within(screen.getByTestId("bot-strict")).getByRole("switch", {
-        name: "Strict: only what's listed",
+        name: "Strict: refuse other commands and files",
       }),
     ).toBeInTheDocument();
     fill();
