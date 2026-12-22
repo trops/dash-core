@@ -112,11 +112,15 @@ export const ConnectionsPage = ({
   onSetUp,
   connect,
   onConnected,
+  // An app a link asked for: its connect window is open from the start.
+  linkApp = null,
+  onLinkClosed = null,
 }) => {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [ways, setWays] = useState([]);
-  const [adding, setAdding] = useState(null);
+  const [picked, setAdding] = useState(null);
+  const adding = picked || linkApp;
   const apps = useMemo(() => appsFrom(catalog, external), [catalog, external]);
   const q = query.trim().toLowerCase();
   const has = (...words) => words.join(" ").toLowerCase().includes(q);
@@ -334,6 +338,7 @@ export const ConnectionsPage = ({
           connect={connect}
           onClose={(connected) => {
             setAdding(null);
+            if (linkApp) onLinkClosed();
             if (connected) onConnected();
           }}
         />

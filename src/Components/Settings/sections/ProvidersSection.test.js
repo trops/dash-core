@@ -557,6 +557,18 @@ describe("ProvidersSection deep links (NAV-007 AC2)", () => {
     expect(screen.getByTestId("mcp-catalog")).toHaveTextContent("gmail");
   });
 
+  it("a create link for an app you sign in to opens its connect window", () => {
+    setup({
+      initialCreateRequested: true,
+      initialProviderClass: "mcp",
+      initialProviderType: "atlassian",
+    });
+    expect(screen.queryByTestId("mcp-catalog")).toBeNull();
+    expect(
+      screen.getByRole("dialog", { name: /Connect Atlassian/ }),
+    ).toBeInTheDocument();
+  });
+
   it("saves new MCP providers through the shared saveMcpProvider", async () => {
     // The same save (unique custom types, the dash:provider-installed
     // announcement — see saveMcpProvider.test.js) as the draft review's

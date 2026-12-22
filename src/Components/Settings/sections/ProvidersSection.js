@@ -41,7 +41,7 @@ import {
 } from "../details/ClaudeConnectorDetail";
 import { saveMcpProvider } from "../../../utils/saveMcpProvider";
 import { connectWith } from "../../../utils/connectMcpServer";
-import { appNameOf, appsFrom } from "../connections/apps";
+import { appNameOf, appsFrom, needsSetup, slug } from "../connections/apps";
 import { ConnectionsPage } from "../connections/ConnectionsPage";
 import { configLink } from "../../Dashboard/configLink";
 import { useOpenIssues } from "../../../hooks/useIssues";
@@ -125,6 +125,8 @@ export const ProvidersSection = ({
   const [isAddingMcp, setIsAddingMcp] = useState(false);
   // A server that needs its own setup steps, opened from its tile.
   const [setUpId, setSetUpId] = useState(null);
+  // The app a link names (a workflow's Setup › Connect): its connect window.
+  const [linkType, setLinkType] = useState(null);
   // "Add your own": the custom MCP server form, with no list before it.
   const [isAddingOwn, setIsAddingOwn] = useState(false);
   const [isEditingMcp, setIsEditingMcp] = useState(false);
@@ -166,6 +168,7 @@ export const ProvidersSection = ({
     setCameFromClassChooser(false);
     setIsAddingMcp(false);
     setSetUpId(null);
+    setLinkType(null);
     setIsAddingOwn(false);
     setIsAddingWs(false);
     setIsEditingMcp(false);
@@ -661,6 +664,7 @@ export const ProvidersSection = ({
     if (providerClass === "mcp") {
       // Pre-select happens in McpCatalogDetail (initialSelectedId).
       setIsAddingMcp(true);
+      setLinkType(providerType);
     } else if (providerClass === "websocket") {
       setIsAddingWs(true);
     } else if (providerClass === "credential") {
@@ -806,6 +810,15 @@ export const ProvidersSection = ({
     ? connectorLabel(deleteTarget, providers[deleteTarget])
     : deleteTarget;
 
+  const linkApp =
+    (isAddingMcp &&
+      !setUpId &&
+      linkType &&
+      appsFrom(catalog, external).find(
+        (a) => a.service === slug(linkType) && !needsSetup(a),
+      )) ||
+    null;
+
   let detailContent = null;
   if (isAddingWs) {
     detailContent = (
@@ -904,7 +917,7 @@ export const ProvidersSection = ({
         onBack={() => setIsAddingOwn(false)}
       />
     );
-  } else if (isAddingMcp) {
+  } else if (isAddingMcp && !linkApp) {
     detailContent = (
       <McpCatalogDetail
         onSave={handleMcpSave}
@@ -1100,6 +1113,8 @@ export const ProvidersSection = ({
               setIsAddingOwn(true);
             })
           }
+          linkApp={linkApp}
+          onLinkClosed={closeFlows}
           onSetUp={(id) =>
             guard(() => {
               startCreate("mcp", id);
