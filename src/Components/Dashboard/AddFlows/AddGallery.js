@@ -403,7 +403,7 @@ export const AddGallery = ({
   const cell = request.cell || null;
   const [tab, setTab] = useState(request.tab === "bots" ? "bots" : "widgets");
   const [query, setQueryRaw] = useState(request.query || "");
-  const [category, setCategory] = useState("suggested");
+  const [category, setCategory] = useState("all");
   const [recent, setRecent] = useState(() => readRecent());
   const [building, setBuilding] = useState(null);
   const version = useWidgetRegistryVersion();

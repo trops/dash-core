@@ -23,25 +23,16 @@ import { DASH_ORDER } from "./dashOrder";
 // The Dash widgets in the boards' order (DASH-314's rail, DASH-315's cards).
 export { DASH_ORDER };
 
-/** The gallery's categories, in the board's order. */
+/**
+ * The gallery's categories (John, 2026-12-22): none about a topic, so they
+ * make sense whatever your dashboards are for; the search finds topics.
+ */
 export const GALLERY_CATEGORIES = [
-  { key: "suggested", label: "Suggested for this dashboard" },
-  { key: "dash", label: "Dash: jobs, bots, chat" },
-  { key: "code", label: "Code & pull requests" },
-  { key: "tickets", label: "Tickets" },
-  { key: "charts", label: "Charts & numbers" },
+  { key: "all", label: "All" },
+  { key: "dash", label: "Dash" },
   { key: "mine", label: "Made by you" },
   { key: "registry", label: "Registry" },
 ];
-
-// What puts a widget under Code / Tickets / Charts: words in its provider
-// types, its package's category, its name or description.
-const CODE_WORDS =
-  /\b(github|gitlab|bitbucket|git|pull requests?|prs?|commits?|repos?|ci|code)\b/i;
-const TICKET_WORDS =
-  /\b(jira|linear|asana|trello|clickup|issues?|tickets?|tasks?)\b/i;
-const CHART_WORDS =
-  /\b(charts?|graphs?|metrics?|analytics|stats?|numbers?|counts?|trends?|kpis?)\b/i;
 
 const lc = (v) => String(v == null ? "" : v).toLowerCase();
 
@@ -69,14 +60,10 @@ export function isMadeByYou(key, widget = {}, username = "") {
   return pkg.startsWith(`@${me}/`) || scope === me;
 }
 
-/** The categories a widget row belongs to (not "suggested" / "registry"). */
+/** The categories a widget row belongs to (not "all" / "registry"). */
 export function categoriesOf(row, { dashIds, username = "" } = {}) {
   const out = [];
   if (dashIds && dashIds.has(row.key)) out.push("dash");
-  const words = widgetWords(row);
-  if (CODE_WORDS.test(words)) out.push("code");
-  if (TICKET_WORDS.test(words)) out.push("tickets");
-  if (CHART_WORDS.test(words)) out.push("charts");
   if (isMadeByYou(row.key, row.widget, username)) out.push("mine");
   return out;
 }
@@ -116,14 +103,15 @@ export function keysOnDashboard(dashboard) {
 }
 
 /**
- * A category's widgets. Suggested: what isn't on the dashboard yet, the
- * ones you can add now (their providers set up) before the ones that need
- * one.
+ * A category's widgets. All: every one. Suggested (the empty cell's
+ * picker): what isn't on the dashboard yet. Both list the ones you can add
+ * now (their providers set up) before the ones that need one.
  */
 export function widgetsIn(category, rows, ctx = {}) {
   const { onDashboard = new Set(), appProviders = {} } = ctx;
-  if (category === "suggested") {
-    const left = rows.filter((r) => !onDashboard.has(r.key));
+  if (category === "all" || category === "suggested") {
+    const left =
+      category === "all" ? rows : rows.filter((r) => !onDashboard.has(r.key));
     const ready = (r) => (providerStatus(r.widget, appProviders).ready ? 0 : 1);
     return left
       .map((r, i) => ({ r, i }))

@@ -104,14 +104,14 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
     ]);
   });
 
-  test("categories come from providers, names and who made it", () => {
+  test("categories: Dash's own, and who made it", () => {
     const by = Object.fromEntries(
       rows().map((r) => [r.title, categoriesOf(r, { dashIds: DASH })]),
     );
     expect(by["Job run"]).toEqual(["dash"]);
-    expect(by["Pull requests"]).toEqual(["code"]);
-    expect(by["Ticket list"]).toEqual(["tickets"]);
-    expect(by["Runs this week"]).toEqual(["charts", "mine"]);
+    expect(by["Pull requests"]).toEqual([]);
+    expect(by["Ticket list"]).toEqual([]);
+    expect(by["Runs this week"]).toEqual(["mine"]);
     expect(isMadeByYou("trops.a.B", {}, "@trops")).toBe(true);
     expect(isMadeByYou("other.a.B", {}, "trops")).toBe(false);
   });
@@ -124,6 +124,12 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
         (r) => r.title,
       ),
     ).toEqual(["Job run", "Runs this week", "Ticket list", "Pull requests"]);
+    // All has it too.
+    expect(
+      widgetsIn("all", rows(), { onDashboard, appProviders }).map(
+        (r) => r.title,
+      ),
+    ).toContain("Talk to a bot");
     expect(
       widgetsIn("dash", rows(), { dashIds: DASH }).map((r) => r.title),
     ).toEqual(["Job run", "Talk to a bot"]);

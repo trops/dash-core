@@ -194,26 +194,18 @@ describe("AddGallery board", () => {
     onClose: jest.fn(),
   });
 
-  test("its header, categories and Suggested cards", () => {
+  test("its header, categories and All's cards", () => {
     const p = props();
     render(wrap(<AddGallery {...p} />));
     expect(screen.getByText("Add to Code Factory")).toBeInTheDocument();
-    for (const c of [
-      "Suggested for this dashboard",
-      "Dash: jobs, bots, chat",
-      "Code & pull requests",
-      "Tickets",
-      "Charts & numbers",
-      "Made by you",
-      "Registry",
-      "Clear",
-    ])
+    for (const c of ["All", "Dash", "Made by you", "Registry", "Clear"])
       expect(screen.getByText(c)).toBeInTheDocument();
-    // Ticket list is on the dashboard already: not suggested. Pull
-    // requests needs GitHub: Connect, then add.
+    // All of them, Ticket list (on the dashboard already) too. Pull requests
+    // needs GitHub: Connect, then add.
     const cards = screen.getAllByTestId("add-gallery-card");
     expect(cards.map((c) => c.textContent)).toEqual([
       "Job runNo description yetAdd",
+      "Ticket listJira ✓No description yetAdd",
       "Pull requestsNeeds GitHubNo description yetConnect, then add",
     ]);
     fireEvent.click(screen.getByLabelText("Add Job run"));
