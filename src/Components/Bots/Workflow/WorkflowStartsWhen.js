@@ -187,7 +187,10 @@ export function StartsWhen({
           start one.
         </Caption>
       </div>
-      <TriggerRow first label="Queue jobs" on={queue} onFlip={onQueue} />
+      {/* In its own box, so its switch lines up with the triggers'. */}
+      <ServiceCard label="Queue">
+        <TriggerRow first label="Queue jobs" on={queue} onFlip={onQueue} />
+      </ServiceCard>
       <ServiceCard label="Triggers">
         {/* Run now, Test and the lead start jobs (DASH-321): off, the
             engine refuses them and only the schedule and triggers do. */}
