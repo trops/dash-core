@@ -236,6 +236,44 @@ describe("provider links", () => {
 });
 
 describe("createOpenConnectorClient", () => {
+  it("tries a key OpenConnector saves unchecked, and drops a refused one", async () => {
+    const seen = [];
+    const host = {
+      ensureStarted: async () => {},
+      request: async (path, opts = {}) => {
+        seen.push(`${opts.method} ${path}`);
+        if (path.endsWith("/connect/api-key"))
+          return { ok: true, body: { id: "c1", alias: "n1" } };
+        if (path === "/api/runtime-tokens")
+          return { ok: true, body: { record: { id: "t1" }, token: "T" } };
+        if (path.startsWith("/v1/actions/"))
+          return { ok: false, status: 401, body: { message: "Unauthorized" } };
+        return { ok: true, body: {} };
+      },
+    };
+    await assert.rejects(
+      createOpenConnectorClient(host).connectWithApiKey("home_assistant", "x"),
+      /Unauthorized/,
+    );
+    assert.ok(seen.includes("DELETE /api/runtime-tokens/t1"));
+    assert.ok(seen.includes("DELETE /api/connections/home_assistant"));
+  });
+
+  it("names each action for its app, so two apps' tools never clash", async () => {
+    const host = {
+      ensureStarted: async () => {},
+      request: async () => ({
+        ok: true,
+        status: 200,
+        body: [{ id: "todoist.create_task", name: "create_task" }],
+      }),
+    };
+    const list = await createOpenConnectorClient(host).listActions("todoist");
+    assert.deepEqual(list, [
+      { id: "todoist.create_task", name: "create_task_todoist" },
+    ]);
+  });
+
   it("only cleans up Dash's own tokens", async () => {
     const calls = [];
     const client = createOpenConnectorClient({
@@ -303,5 +341,17 @@ describe("connectAccount", () => {
     const d = deps({ saveError: "disk full" });
     await assert.rejects(connectAccount(d, input), /disk full/);
     assert.deepEqual(d.dropped, [["github", "n1"]]);
+  });
+
+  it("connects a service that needs no key without asking for one", async () => {
+    const d = deps();
+    d.client.connectWithApiKey = async () => assert.fail("no key to send");
+    d.entries = [
+      { mcpConfig: { service: "hackernews" }, credentialSchema: {} },
+    ];
+    const { apiKey: _none, ...noKey } = input;
+    await connectAccount(d, { ...noKey, service: "hackernews" });
+    assert.equal(d.saved[0][6].connectionId, "hackernews:default");
+    await assert.rejects(connectAccount(d, noKey), /apiKey is missing/);
   });
 });

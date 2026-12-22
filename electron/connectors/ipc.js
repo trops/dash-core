@@ -27,6 +27,8 @@ const {
   createProviderLinks,
   setProviderLinks,
 } = require("./providerLink");
+const { readCatalogEntries } = require("./catalogEntries");
+const { openAccountId } = require("./connectorTokenPolicy");
 const { createSecretBox } = require("../bots/secretBox");
 
 const CHANNELS = {
@@ -36,12 +38,18 @@ const CHANNELS = {
   CONNECT: "connectors:connect",
 };
 
-/** Connect an account with a key and save the provider that points at it. */
+/**
+ * Connect an account with a key and save the provider that points at it.
+ * `entries`: the catalog, which says whether the service needs a key at all.
+ */
 async function connectAccount(
-  { client, providers },
-  { appId, name, service, apiKey, allowedTools } = {},
+  { client, providers, entries = [] },
+  { appId, name, service, apiKey, extra, allowedTools, isDefaultForType } = {},
 ) {
-  for (const [k, v] of Object.entries({ appId, name, service, apiKey })) {
+  const entry = entries.find((e) => e.mcpConfig.service === service);
+  const needsNoKey = !!entry && !entry.credentialSchema.apiKey;
+  const needed = { appId, name, service, ...(needsNoKey ? {} : { apiKey }) };
+  for (const [k, v] of Object.entries(needed)) {
     if (typeof v !== "string" || !v.trim()) throw new Error(`${k} is missing.`);
   }
   if (!/^[a-z0-9_]+$/.test(service)) throw new Error("Not a service.");
@@ -55,9 +63,13 @@ async function connectAccount(
   const actions = await client.listActions(service);
   const allowed = Array.isArray(allowedTools)
     ? allowedTools
-    : actions.filter((a) => a.operationType === "read").map((a) => a.name);
-  const account = await client.connectWithApiKey(service, apiKey);
-  const connections = await client.listConnections();
+    : allowedTools === "all"
+      ? actions.map((a) => a.name)
+      : actions.filter((a) => a.operationType === "read").map((a) => a.name);
+  const account = needsNoKey
+    ? { id: openAccountId(service) }
+    : await client.connectWithApiKey(service, apiKey, extra);
+  const connections = needsNoKey ? [] : await client.listConnections();
   const made = connections.find((c) => c.id === account.id) || account;
   const connectionName = made.connectionName || made.alias || null;
   const res = providers.saveProvider(
@@ -74,10 +86,14 @@ async function connectAccount(
       connectionName,
     },
     allowed,
+    null,
+    isDefaultForType,
   );
   if (res && res.error) {
     // Don't leave a key behind that no provider points at.
-    await client.disconnect(service, connectionName).catch(() => {});
+    if (!needsNoKey) {
+      await client.disconnect(service, connectionName).catch(() => {});
+    }
     throw new Error(res.message);
   }
   return { provider: { name, service, tools: allowed.length } };
@@ -111,15 +127,21 @@ function setupConnectorIpc({
 
   const client = createOpenConnectorClient(host);
   const saved = () => providers || require("../controller/providerController");
-  setProviderLinks(
-    createProviderLinks({
+  const entries = scriptPath
+    ? readCatalogEntries(path.dirname(scriptPath))
+    : [];
+  setProviderLinks({
+    entries,
+    connect: (input) =>
+      connectAccount({ client, providers: saved(), entries }, input),
+    ...createProviderLinks({
       client,
       findProvider: (appId, name) => {
         const res = saved().getProvider(null, appId, name);
         return (res && !res.error && res.provider) || null;
       },
     }),
-  );
+  });
 
   const safe =
     (fn) =>
@@ -158,7 +180,9 @@ function setupConnectorIpc({
 
   ipcMain.handle(
     CHANNELS.CONNECT,
-    safe((input) => connectAccount({ client, providers: saved() }, input)),
+    safe((input) =>
+      connectAccount({ client, providers: saved(), entries }, input),
+    ),
   );
 
   app.on("before-quit", () => host.stop());

@@ -147,20 +147,15 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
 
 const list = () => screen.getByRole("list", { name: "Providers" });
 const detail = () => screen.getByTestId("provider-detail");
-// A row (a ListRow, DASH-342): its button (the name) and, beside it, its
-// service, short status and Finish setup.
-const nameButtons = () =>
-  (within(list()).queryAllByTestId("provider-row") || []).map((r) =>
-    r.querySelector("button"),
-  );
-const names = () => nameButtons().map((b) => b.textContent);
-const rowButton = (name) => nameButtons().find((b) => b.textContent === name);
-const row = (name) => rowButton(name).parentElement;
+// A card (Settings › Connections): one button with its app, name and status.
+const nameButtons = () => within(list()).queryAllByTestId("provider-row");
+const nameOf = (b) => b.getAttribute("aria-label").split(": ")[0];
+const names = () => nameButtons().map(nameOf);
+const rowButton = (name) => nameButtons().find((b) => nameOf(b) === name);
+const row = rowButton;
 // Back from an open provider to the page's rows.
 const back = () =>
-  fireEvent.click(
-    screen.getByRole("button", { name: "\u2190 Providers & tools" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "\u2190 Connections" }));
 // The header's icon buttons (Delete provider, Remove from Dash).
 const fromMenu = (label) =>
   fireEvent.click(within(detail()).getByRole("button", { name: label }));
@@ -191,36 +186,25 @@ describe("ProvidersSection rows (the Library board, DASH-317)", () => {
   it("a row per provider, in its kind's order, with its status as a chip", async () => {
     setup();
     expect(
-      screen.getByRole("heading", { name: "Providers & tools" }),
+      screen.getByRole("heading", { name: "Connections" }),
     ).toBeInTheDocument();
     expect(names()).toEqual(["GitHub", "Slack", "Algolia", "Echo"]);
-    // Each row says its service (38: an LLM connector says that instead).
-    expect(within(row("Slack")).getByText("slack")).toBeInTheDocument();
-    expect(within(row("Echo")).getByText("WebSocket")).toBeInTheDocument();
+    // Working: who uses it.
     await waitFor(() =>
-      expect(within(row("Slack")).getByText("Connected")).toBeInTheDocument(),
+      expect(within(row("Slack")).getByText(/^Used by/)).toBeInTheDocument(),
     );
     // Short (the board): what's missing is its key.
     expect(within(row("GitHub")).getByText("Needs key")).toBeInTheDocument();
-    expect(within(row("Algolia")).getByText("Saved")).toBeInTheDocument();
-    // No search, filter or group headings: the board's flat rows.
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(within(row("Algolia")).getByText("Ready")).toBeInTheDocument();
     expect(screen.queryByTestId("provider-group")).toBeNull();
     // Nothing is open until one is picked.
     expect(screen.queryByTestId("provider-detail")).toBeNull();
   });
 
-  it("Finish setup shows on a row that needs setup, and opens it", () => {
+  it("Fix shows on a card that needs setup, and opens it", () => {
     setup();
-    expect(
-      within(row("Algolia")).queryByRole("button", { name: /Finish/ }),
-    ).toBeNull();
-    fireEvent.click(
-      within(row("GitHub")).getByRole("button", {
-        name: "Finish setting up GitHub",
-      }),
-    );
+    expect(within(row("Algolia")).queryByText("Fix")).toBeNull();
+    fireEvent.click(within(row("GitHub")).getByText("Fix"));
     const finish = within(detail()).getByTestId("provider-finish-setup");
     expect(within(finish).getByLabelText("Token")).toBeInTheDocument();
     back();
@@ -632,17 +616,12 @@ describe("ProvidersSection deep links (NAV-007 AC2)", () => {
 });
 
 describe("ProvidersSection empty state (design audit)", () => {
-  it("with no providers at all: one empty state with New provider", () => {
+  it("with no connections at all: the ways to add one", () => {
     setup({ appProviders: {} });
-    const empty = screen.getByTestId("providers-empty");
-    expect(empty).toHaveTextContent("No providers yet");
-    expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Providers" })).toBeNull();
     expect(screen.queryByTestId("provider-detail")).toBeNull();
-    fireEvent.click(
-      within(empty).getByRole("button", { name: "New provider" }),
-    );
-    // The class chooser opens in place.
+    fireEvent.click(screen.getByRole("button", { name: "API key" }));
+    // Its form opens in place.
     expect(screen.getByTestId("provider-detail")).toBeInTheDocument();
   });
 });
@@ -726,10 +705,10 @@ describe("ProvidersSection — LLM connectors (38)", () => {
       .fn()
       .mockResolvedValue({ state: "ready", connectors: [CALENDAR] });
     expect(names()).toContain("Google Calendar (Claude)");
-    expect(
-      within(row("Google Calendar (Claude)")).getAllByText("LLM connector")
-        .length,
-    ).toBeGreaterThan(0);
+    expect(row("Google Calendar (Claude)")).toHaveAttribute(
+      "aria-label",
+      "Google Calendar (Claude): LLM connector",
+    );
     fireEvent.click(rowButton("Google Calendar (Claude)"));
     // DASH-298: the same flat detail, as an LLM connector.
     expect(
@@ -891,9 +870,8 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
     expect(dashApi.saveProvider).not.toHaveBeenCalled();
   });
 
-  it("New provider › API key: the detail's new state; Create saves it", () => {
+  it("API key: the detail's new state; Create saves it", () => {
     const { dashApi } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "+ New provider" }));
     fireEvent.click(screen.getByRole("button", { name: "API key" }));
     const fresh = screen.getByTestId("new-provider");
     expect(

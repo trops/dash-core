@@ -16,7 +16,11 @@
 
 const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
 const { createActionToolsServer } = require("./actionToolsServer");
-const { tokenPolicyFor, allowedActionsOf } = require("./connectorTokenPolicy");
+const {
+  tokenPolicyFor,
+  allowedActionsOf,
+  openAccountId,
+} = require("./connectorTokenPolicy");
 
 const TRANSPORT = "openconnector";
 
@@ -64,8 +68,9 @@ function createProviderLinks({ client, findProvider }) {
       throw err;
     }
 
-    const connections = await client.listConnections();
-    if (!connections.some((c) => c && c.id === connectionId)) {
+    const needsNoKey = connectionId === openAccountId(service);
+    const connections = needsNoKey ? [] : await client.listConnections();
+    if (!needsNoKey && !connections.some((c) => c && c.id === connectionId)) {
       throw new Error(
         `"${serverName}" needs its key or sign-in added on this Mac.`,
       );
@@ -110,7 +115,12 @@ function createProviderLinks({ client, findProvider }) {
       serverName,
       listAllowed,
       run: (action, input) =>
-        client.runAs(token.token, connectionId, action.id, input),
+        client.runAs(
+          token.token,
+          needsNoKey ? null : connectionId,
+          action.id,
+          input,
+        ),
     });
     server.onclose = () => {
       if (!token) return;
@@ -141,7 +151,35 @@ function createProviderLinks({ client, findProvider }) {
     return true;
   }
 
-  return { createTransport, forget };
+  /**
+   * The add-provider form's test, before anything is saved: checks the key
+   * with the service and lists its actions. The account is removed again;
+   * saving connects it for good. Nothing can be run through it.
+   */
+  async function createTestTransport({ serverName, service, credentials }) {
+    const { apiKey, ...extra } = credentials;
+    const actions = await actionsOf(service);
+    const account = await client.connectWithApiKey(service, apiKey, extra);
+    const made = (await client.listConnections()).find(
+      (c) => c && c.id === account.id,
+    );
+    const alias = (made || account).connectionName || (made || account).alias;
+    await client.disconnect(service, alias);
+    const server = createActionToolsServer({
+      serverName,
+      listAllowed: async () => actions,
+      run: async () => ({
+        ok: false,
+        status: 400,
+        body: { message: "Save the provider first." },
+      }),
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    return clientSide;
+  }
+
+  return { createTransport, createTestTransport, forget };
 }
 
 // The one set setupConnectorIpc makes when the flag is on.
@@ -151,9 +189,53 @@ const setProviderLinks = (l) => {
 };
 
 /** For mcpController: refused when connectors are off. */
-async function createConnectorTransport(args) {
+async function createConnectorTransport({
+  serverName,
+  appId,
+  mcpConfig,
+  credentials,
+}) {
   if (!links) throw new Error("Connectors are off in this version of Dash.");
-  return links.createTransport(args);
+  if (isNewAccount(mcpConfig) && credentials && credentials.apiKey) {
+    return links.createTestTransport({
+      serverName,
+      service: mcpConfig.service,
+      credentials,
+    });
+  }
+  return links.createTransport({ serverName, appId });
+}
+
+/** A connector config with no account yet: what the add form sends. */
+const isNewAccount = (mcpConfig) =>
+  isConnectorTransport(mcpConfig) && !mcpConfig.connectionId;
+
+/** The connectors as MCP catalog rows; [] when connectors are off. */
+const connectorCatalog = () => (links && links.entries) || [];
+
+/** For providerController.saveProvider: a new account's key goes to
+ * OpenConnector, never into providers.json. Answers as saveProvider does. */
+async function saveNewAccount({ mcpConfig, credentials, ...rest }) {
+  if (!links) {
+    return {
+      error: true,
+      message: "Connectors are off in this version of Dash.",
+    };
+  }
+  try {
+    const { apiKey, ...extra } = credentials || {};
+    await links.connect({
+      ...rest,
+      // Everything the app can do; each bot asks before it changes anything.
+      allowedTools: rest.allowedTools || "all",
+      service: mcpConfig.service,
+      apiKey,
+      extra,
+    });
+    return { success: true, providerName: rest.name };
+  } catch (err) {
+    return { error: true, message: err.message };
+  }
 }
 
 /** For providerController.deleteProvider: never throws, logs no config. */
@@ -166,6 +248,9 @@ function forgetConnectedAccount(mcpConfig, remaining) {
 
 module.exports = {
   TRANSPORT,
+  isNewAccount,
+  connectorCatalog,
+  saveNewAccount,
   forgetConnectedAccount,
   isConnectorTransport,
   createProviderLinks,

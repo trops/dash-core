@@ -42,7 +42,11 @@ export function saveMcpProvider({
         mcpConfig,
         allowedTools,
       },
-      () => {
+      (_e, result) => {
+        if (result && result.error) {
+          reject(new Error(result.message || "Save failed"));
+          return;
+        }
         window.dispatchEvent(
           new CustomEvent("dash:provider-installed", {
             detail: { id: resolvedType, name },

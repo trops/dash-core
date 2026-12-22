@@ -14,6 +14,9 @@
 
 const MAX_RULES = 128;
 
+/** The account id OpenConnector gives a service that needs no key. */
+const openAccountId = (service) => `${service}:default`;
+
 /**
  * The actions a provider may use: its `allowedTools` (action names), or all
  * of the service's when it has no limit (null), as for any MCP provider.
@@ -57,4 +60,9 @@ function tokenPolicyFor({ service, connectionId, actions, allowedTools }) {
   };
 }
 
-module.exports = { tokenPolicyFor, allowedActionsOf, MAX_RULES };
+module.exports = {
+  tokenPolicyFor,
+  allowedActionsOf,
+  openAccountId,
+  MAX_RULES,
+};

@@ -11,6 +11,9 @@
 
 const TOKEN_PREFIX = "dash:";
 
+// OpenConnector saves these without trying the key: a read that tries it.
+const KEY_CHECKS = { home_assistant: "home_assistant.get_config" };
+
 function fail(res, what) {
   const b = res && res.body;
   const message =
@@ -25,6 +28,12 @@ function fail(res, what) {
 
 const seg = encodeURIComponent;
 
+/** The service's other fields the user filled in (a site, an email). */
+function filled(extra) {
+  const set = Object.entries(extra || {}).filter(([, v]) => v);
+  return set.length ? { extra: Object.fromEntries(set) } : {};
+}
+
 /** @param {{ ensureStarted: Function, request: Function }} host */
 function createOpenConnectorClient(host) {
   async function call(what, pathname, opts) {
@@ -38,14 +47,29 @@ function createOpenConnectorClient(host) {
   const admin = (what, pathname, opts = {}) =>
     call(what, pathname, { ...opts, admin: true });
 
-  return {
+  const client = {
     /** Checked with the service before it's saved. → { id, status, … } */
-    connectWithApiKey: (service, apiKey, extra) =>
-      admin(
-        `Couldn't connect ${service}`,
+    connectWithApiKey: async (service, apiKey, extra) => {
+      const what = `Couldn't connect ${service}`;
+      const made = await admin(
+        what,
         `/v1/connections/${seg(service)}/connect/api-key`,
-        { method: "POST", body: { apiKey, ...(extra ? { extra } : {}) } },
-      ),
+        { method: "POST", body: { apiKey, ...filled(extra) } },
+      );
+      const check = KEY_CHECKS[service];
+      if (!check) return made;
+      const { id, token } = await client.createToken("key check", {
+        allowedProxies: [],
+        allowedConnections: [made.id],
+        allowedActions: [check],
+        blockedActions: [],
+      });
+      const res = await client.runAs(token, made.id, check, {});
+      await client.revokeToken(id).catch(() => {});
+      if (res.ok && res.body && res.body.success !== false) return made;
+      await client.disconnect(service, made.alias).catch(() => {});
+      throw fail(res, what);
+    },
 
     listConnections: () => admin("Couldn't list accounts", "/v1/connections"),
 
@@ -59,12 +83,19 @@ function createOpenConnectorClient(host) {
         },
       ),
 
-    // The catalog answers to the runtime token, not the admin one.
-    listActions: (service) =>
-      call(
+    // The catalog answers to the runtime token, not the admin one. An
+    // action's name says its app ("create_task_todoist"): many apps share
+    // names, and a bot gets only one tool of a name.
+    listActions: async (service) => {
+      const list = await call(
         `Couldn't read ${service}'s actions`,
         `/v1/actions?service=${seg(service)}`,
-      ),
+      );
+      return (Array.isArray(list) ? list : []).map((a) => ({
+        ...a,
+        name: `${a.name}_${service}`,
+      }));
+    },
 
     createToken: async (name, policy) => {
       const made = await admin("Couldn't make a token", "/api/runtime-tokens", {
@@ -110,10 +141,14 @@ function createOpenConnectorClient(host) {
         method: "POST",
         body: { input },
         token,
-        headers: { "x-oo-connector-app-id": connectionId },
+        // No account to name for a service that needs no key.
+        ...(connectionId
+          ? { headers: { "x-oo-connector-app-id": connectionId } }
+          : {}),
       });
     },
   };
+  return client;
 }
 
 module.exports = { createOpenConnectorClient, TOKEN_PREFIX };

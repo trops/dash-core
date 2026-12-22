@@ -6,7 +6,7 @@
  * OpenConnector's own /mcp has five general tools (execute_action runs
  * anything), which Dash could only allow or refuse as a whole.
  *
- * A tool is named as the action without its service ("get_current_user"):
+ * A tool is named as the action, then its service ("get_current_user_github"):
  * AI tool names can't hold a dot, and Dash's name rules (reads, sends) read
  * the first word.
  */

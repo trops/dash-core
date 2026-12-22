@@ -165,17 +165,13 @@ function setup(issues = [couldntStart, signInExpired, driveSignIn]) {
 }
 
 const list = () => screen.getByRole("list", { name: "Providers" });
-// A row is a ListRow (DASH-342): its first button is the name.
+// A card is one button, named "<name>: <status>".
 const buttonOf = (name) =>
   within(list())
     .getAllByTestId("provider-row")
-    .map((r) => r.querySelector("button"))
-    .find((b) => b && b.textContent === name);
+    .find((b) => b.getAttribute("aria-label").startsWith(`${name}: `));
 // A row: its name and its short status (DASH-298).
-const rowOf = (name) => {
-  const b = buttonOf(name);
-  return b ? b.parentElement : b;
-};
+const rowOf = buttonOf;
 
 afterEach(() => {
   __resetIssuesStore();
@@ -191,22 +187,19 @@ describe("ProvidersSection — health from issues", () => {
       ).toBeInTheDocument(),
     );
     // The error line is on hover in the list, and in the detail.
-    expect(
-      within(rowOf("Notes MCP")).getByTestId("provider-row-status"),
-    ).toHaveAttribute(
+    expect(rowOf("Notes MCP")).toHaveAttribute(
       "title",
       expect.stringContaining("connect ECONNREFUSED 127.0.0.1:3845"),
     );
     // Already on the Providers page: its "check the Providers page" tip goes.
-    expect(
-      within(rowOf("Notes MCP")).getByTestId("provider-row-status"),
-    ).not.toHaveAttribute("title", expect.stringContaining("Providers page"));
+    expect(rowOf("Notes MCP")).not.toHaveAttribute(
+      "title",
+      expect.stringContaining("Providers page"),
+    );
     expect(
       within(rowOf("Home Assistant MCP")).getByText("Sign-in expired"),
     ).toBeInTheDocument();
-    expect(
-      within(rowOf("GitHub")).getByText("Starts when used"),
-    ).toBeInTheDocument();
+    expect(within(rowOf("GitHub")).getByText("Ready")).toBeInTheDocument();
   });
 
   it("its own sign-in command: the detail offers Sign in", async () => {

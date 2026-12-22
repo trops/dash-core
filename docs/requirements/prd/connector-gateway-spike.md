@@ -1,6 +1,6 @@
 # PRD: Connector Gateway Spike (OpenConnector as a Dash provider kind)
 
-**Status:** Approved by John (2026-12-20). In PLAN.
+**Status:** In Progress. E1 and E2 done; Connections screen built (2026-12-22); E3 not started.
 **Ticket:** DASH-351
 **Plan:** [docs/spikes/connector-gateway/PLAN.md](../../spikes/connector-gateway/PLAN.md)
 **Owner:** John
@@ -35,12 +35,12 @@ Composio solves this, but its runtime is closed, self-hosting is Enterprise-only
 
 ## 2. Goals
 
-| # | Goal | How we'll know |
-|---|---|---|
-| G1 | **One-click ready connections** for common services | Add → Sign in → a working provider, with no developer console, project or token copy-paste for the priority providers (or a clear list of which still need one) |
-| G2 | **Many more services** that John doesn't maintain | Catalog size and coverage of the services Dash users ask for; catalog updates arrive without a Dash release |
-| G3 | **Know when a service changes** | Action input/output schemas come from the catalog, so a widget or bot sees the current shape, not a stale hand-written one |
-| G4 | **Keep LLM connectors, and let the user choose** | A user on their own Claude (and later ChatGPT) subscription keeps using the connectors already in that account. For a service offered both ways (e.g. Slack), the user picks which one a bot uses. OpenConnector is an extra kind of provider, never a replacement |
+| #   | Goal                                                | How we'll know                                                                                                                                                                                                                                                     |
+| --- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1  | **One-click ready connections** for common services | Add → Sign in → a working provider, with no developer console, project or token copy-paste for the priority providers (or a clear list of which still need one)                                                                                                    |
+| G2  | **Many more services** that John doesn't maintain   | Catalog size and coverage of the services Dash users ask for; catalog updates arrive without a Dash release                                                                                                                                                        |
+| G3  | **Know when a service changes**                     | Action input/output schemas come from the catalog, so a widget or bot sees the current shape, not a stale hand-written one                                                                                                                                         |
+| G4  | **Keep LLM connectors, and let the user choose**    | A user on their own Claude (and later ChatGPT) subscription keeps using the connectors already in that account. For a service offered both ways (e.g. Slack), the user picks which one a bot uses. OpenConnector is an extra kind of provider, never a replacement |
 
 **Known limitation (accepted, John 2026-12-20):** Gmail and other Google services with restricted scopes are **not** a goal for OpenConnector. On Dash alone they need the user's own Google Cloud project, as they do today. The easy path for Google is the LLM connectors the user already has in their Claude (or other LLM) account. That's why G4 matters.
 
@@ -60,16 +60,16 @@ Composio solves this, but its runtime is closed, self-hosting is Enterprise-only
 
 ## 4. What Dash already has (reuse, don't rebuild)
 
-| Need | Already in Dash | Spike consequence |
-|---|---|---|
-| A named connection that bots and widgets use | Providers are named, live in `providers.json`, and are encrypted with safeStorage (`providerController.js`) | Each connected OpenConnector account is a provider, e.g. "GitHub (work)" |
-| Same tool shape as MCP | MCP providers: stdio, `streamable_http` remote, and `in_process` built-ins (`electron/mcp/builtinServers`, used by Web Fetch). Per-provider `allowedTools` plus per-bot tool selections. Widgets use `useMcpProvider` | OpenConnector's own `/mcp` endpoint (or an in-process link) plugs in as a provider. Bots and widgets need no new plumbing |
-| OAuth sign-in | Interactive OAuth 2.0 for remote MCP servers (`mcpOAuthProvider.js`, MCP providers phase 6) | Compare with OpenConnector's own OAuth. Pick one owner of tokens, not two |
-| LLM connectors | Claude connector providers for bots (MCP providers phase 7, labelled "LLM connector") | Unchanged. OpenConnector sits beside them (G4) |
-| Profiles across machines | `.dashprofile` v3: providers go by name with no keys, an "Add keys for N providers" list after load, optional phrase-locked keys (scrypt + AES-256-GCM, `profileKeys.js`), and OAuth sign-ins never travel | v1's E5 is already built. Only check that OpenConnector providers join that list correctly |
-| Finding providers | `find_providers` searches installed, built-in, vetted and the public MCP Registry (`providerDiscovery.js`, `registrySearch.js`). CAP-007 (curated list from dash-registry) is backlog | v1's E3 is mostly designed. Note how an "OpenConnector" tier would slot in; no registry work |
-| Registry backend | dash-registry runs on AWS Amplify (Cognito auth, storage, API routes) | Possible later home for a catalog feed or an OAuth exchange. Not in this spike |
-| Electron / Node | Electron 39.8.9 ships **Node 22.22.1**. OpenConnector (every version, v1.9.4 included) needs Node 22.23.4+ / 24.22.1+ for a Brotli CVE fix; the first Electron that meets it is 43.8.4 | **Decided (John, 2026-12-20): run OpenConnector as a bundled sidecar**, a signed helper program inside Dash.app. No Electron upgrade |
+| Need                                         | Already in Dash                                                                                                                                                                                                       | Spike consequence                                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A named connection that bots and widgets use | Providers are named, live in `providers.json`, and are encrypted with safeStorage (`providerController.js`)                                                                                                           | Each connected OpenConnector account is a provider, e.g. "GitHub (work)"                                                             |
+| Same tool shape as MCP                       | MCP providers: stdio, `streamable_http` remote, and `in_process` built-ins (`electron/mcp/builtinServers`, used by Web Fetch). Per-provider `allowedTools` plus per-bot tool selections. Widgets use `useMcpProvider` | OpenConnector's own `/mcp` endpoint (or an in-process link) plugs in as a provider. Bots and widgets need no new plumbing            |
+| OAuth sign-in                                | Interactive OAuth 2.0 for remote MCP servers (`mcpOAuthProvider.js`, MCP providers phase 6)                                                                                                                           | Compare with OpenConnector's own OAuth. Pick one owner of tokens, not two                                                            |
+| LLM connectors                               | Claude connector providers for bots (MCP providers phase 7, labelled "LLM connector")                                                                                                                                 | Unchanged. OpenConnector sits beside them (G4)                                                                                       |
+| Profiles across machines                     | `.dashprofile` v3: providers go by name with no keys, an "Add keys for N providers" list after load, optional phrase-locked keys (scrypt + AES-256-GCM, `profileKeys.js`), and OAuth sign-ins never travel            | v1's E5 is already built. Only check that OpenConnector providers join that list correctly                                           |
+| Finding providers                            | `find_providers` searches installed, built-in, vetted and the public MCP Registry (`providerDiscovery.js`, `registrySearch.js`). CAP-007 (curated list from dash-registry) is backlog                                 | v1's E3 is mostly designed. Note how an "OpenConnector" tier would slot in; no registry work                                         |
+| Registry backend                             | dash-registry runs on AWS Amplify (Cognito auth, storage, API routes)                                                                                                                                                 | Possible later home for a catalog feed or an OAuth exchange. Not in this spike                                                       |
+| Electron / Node                              | Electron 39.8.9 ships **Node 22.22.1**. OpenConnector (every version, v1.9.4 included) needs Node 22.23.4+ / 24.22.1+ for a Brotli CVE fix; the first Electron that meets it is 43.8.4                                | **Decided (John, 2026-12-20): run OpenConnector as a bundled sidecar**, a signed helper program inside Dash.app. No Electron upgrade |
 
 ## 5. Shape under test
 
@@ -87,6 +87,7 @@ Dash (Electron)
 ```
 
 Decisions to test, not assume:
+
 - **Process (decided): a sidecar.** Electron's own Node is too old (see §4), so the runtime runs as a separate helper program bundled in Dash.app and started by Dash on first use. It still isolates crashes. In-process becomes possible only after an Electron upgrade to 43.8.4+, which is out of scope.
 - **Who holds the token.** OpenConnector's own store (Dash only keeps the provider's name and a pointer), or Dash's `providers.json` passed in on each call. One owner only.
 - **One provider per account, or one provider for the whole runtime.** Per account fits the profile, approval and bot-grant model better.
@@ -114,6 +115,7 @@ Decisions to test, not assume:
 Providers: **Slack, GitHub, and Atlassian (Jira) or Notion.** Google is left out on purpose: Gmail on Dash alone is a known limitation, and Google users go through LLM connectors (see §2). If time allows, note only whether Google Calendar (not a restricted scope) could be one-click, and record it in the table.
 
 For each, record:
+
 - whether loopback redirect + PKCE works **without a client secret** in the app;
 - **whose OAuth app it is:** Dash's own (Dash registers it), OOMOL's, or the user's own;
 - whether a client secret or server-side code exchange is needed;
@@ -150,7 +152,7 @@ OpenConnector uses **Apache 2.0 with one extra condition** (from its `LICENSE.tx
 
 ## 9. Decisions (John, 2026-12-20)
 
-1. **Naming: "Connector".** Across the industry, *providers* has come to mean LLM/model providers, and *connectors* means MCP servers and other connections to services. Dash's "providers" today are what everyone else calls connectors, so this spike and its FINDINGS use **connector** for a connected account.
+1. **Naming: "Connector".** Across the industry, _providers_ has come to mean LLM/model providers, and _connectors_ means MCP servers and other connections to services. Dash's "providers" today are what everyone else calls connectors, so this spike and its FINDINGS use **connector** for a connected account.
    - **Follow-up, not part of this spike:** an app-wide rename. Settings › Providers becomes **Connectors**, and "providers" is kept for LLMs (in step with the AI Providers plan in `multi-llm-providers`). That's a UI change across many screens, so it needs its own ticket and approved mockups. Code names (`providerController`, `providers.json`) can stay as they are.
    - **Still open:** once Connectors is the umbrella, what to call the OpenConnector kind beside "MCP server", "API key" and "LLM connector" (e.g. "One-click app"). This is decided with the rename mockups, not in the spike.
 2. **OAuth apps: Dash's own, the user's own as fallback.** Dash registers its own OAuth app for a provider when sign-in works without a client secret held on a server. Otherwise the user enters their own app. E3 records which case each provider falls into. Google is settled: LLM connectors, or the user's own project.
@@ -168,9 +170,25 @@ OpenConnector uses **Apache 2.0 with one extra condition** (from its `LICENSE.tx
 ## 11. Kill criteria
 
 Stop early and write up if:
+
 - it can't run in a packaged, signed app without Docker or a separate install;
 - it exceeds the thresholds agreed in the PLAN (starting point: > 300 MB idle memory, > 5 s cold start, added app size decided by John from E1's numbers: all providers vs. selected providers);
 - most priority providers need server-side token custody to work at all.
+
+## 11a. Connections screen (John, 2026-12-21: "add connectors and let's test")
+
+This replaces "No new screens" above. **As a** Dash user, **I want** to connect an app by picking it and pasting its key, **so that** my bots can work in it.
+
+- [x] Settings › Connections shows what is connected, then every app, with search and categories.
+- [x] An app opens its connect window: only the fields that app needs, or none.
+- [x] A key the app refuses isn't saved, and the window says so in plain words.
+- [x] After connecting, the user picks which bots get it. A bot that already has that app can't be picked (DASH-353).
+- [x] A bot asks before it changes anything in a connected app.
+- [x] Deleting a connection deletes its key.
+- [x] MCP server, API key, Live data and Your Claude account can still be added from the same page.
+- [x] With the flag off there are no apps; the page lists connections and those four.
+- [ ] A profile loaded on another Mac brings a connected app back as the right kind (FINDINGS, gap 2).
+- [ ] One-click sign-in (E3).
 
 ## 12. Deliverables
 
@@ -180,10 +198,11 @@ Stop early and write up if:
 
 ## Revision history
 
-| Date | Change |
-|---|---|
-| (earlier) | v1 draft, from another chat |
+| Date       | Change                                                                                                                                                                                                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (earlier)  | v1 draft, from another chat                                                                                                                                                                                                                                                                                     |
 | 2026-12-20 | v2: cut to three experiments plus paper fit checks; reuse providers, profiles and find_providers; no new UI; added goals G1–G4 from John (one-click, more services, schema changes, keep LLM connectors); license explained from the actual LICENSE.txt; added OAuth-app ownership and Google verification risk |
-| 2026-12-20 | Google/Gmail on Dash alone is an accepted limitation (John); Google users go through LLM connectors; G4 now includes the user choosing between an LLM connector and an OpenConnector provider; Google dropped from E3 |
-| 2026-12-20 | §9 open questions answered: "Connector" as the term (app-wide Providers → Connectors rename is a separate follow-up with mockups); Dash's OAuth apps with the user's own as fallback; ChatGPT connectors later; catalog via signed dash-registry copy |
-| 2026-12-20 | Ticket DASH-351. E1 route: bundled sidecar (Electron 39's Node 22.22.1 is below OpenConnector's minimum). Size limit set after E1 measures all vs. selected providers |
+| 2026-12-20 | Google/Gmail on Dash alone is an accepted limitation (John); Google users go through LLM connectors; G4 now includes the user choosing between an LLM connector and an OpenConnector provider; Google dropped from E3                                                                                           |
+| 2026-12-20 | §9 open questions answered: "Connector" as the term (app-wide Providers → Connectors rename is a separate follow-up with mockups); Dash's OAuth apps with the user's own as fallback; ChatGPT connectors later; catalog via signed dash-registry copy                                                           |
+| 2026-12-20 | Ticket DASH-351. E1 route: bundled sidecar (Electron 39's Node 22.22.1 is below OpenConnector's minimum). Size limit set after E1 measures all vs. selected providers                                                                                                                                           |
+| 2026-12-22 | §11a: Settings › Connections, built at John's request; 39 services; tool names carry their app                                                                                                                                                                                                                  |

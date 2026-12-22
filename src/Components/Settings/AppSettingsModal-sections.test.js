@@ -14,7 +14,7 @@ describe("AppSettingsModal — sections", () => {
     expect(
       SETTINGS_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]),
     ).toEqual([
-      ["Capabilities", ["Providers & tools", "AI models", "Skills"]],
+      ["Capabilities", ["Connections", "AI models", "Skills"]],
       [
         "What you build",
         // Workflow checks after Themes (DASH-350, mark 90).

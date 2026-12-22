@@ -162,6 +162,18 @@ const providerController = {
     // (OAuth state) moves to the new name.
     renamedFrom = null,
   ) => {
+    // A new connected account (DASH-351): its key goes to OpenConnector.
+    const connectors = require("../connectors/providerLink");
+    if (connectors.isNewAccount(mcpConfig)) {
+      return connectors.saveNewAccount({
+        appId,
+        name: providerName,
+        mcpConfig,
+        credentials,
+        allowedTools,
+        isDefaultForType,
+      });
+    }
     try {
       // Build file path
       const filename = path.join(
