@@ -43,6 +43,14 @@ export function withSteps(bot, steps) {
     : null;
 }
 
+/** The required fields of a library check still empty, by label. */
+const emptyFields = (check, values = {}) =>
+  ((check && check.inputs) || [])
+    .filter(
+      (i) => i.required && !String(values[i.key] ?? i.default ?? "").trim(),
+    )
+    .map((i) => i.label);
+
 /**
  * useCheckStep — a Workflow check step (bot-teams TEAM-018 AC15–AC16,
  * DASH-350; screen map marks 95, 96): + › Check the work adds a check step
@@ -71,6 +79,8 @@ export function useCheckStep({
   const [justMade, setJustMade] = useState(null);
   const [newFail, setNewFail] = useState("back");
   const [error, setError] = useState(null);
+  // A picked check whose required fields aren't filled in yet: not saved.
+  const [draft, setDraft] = useState(null); // { sel, check, values }
 
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const at = parseCheckSel(sel);
@@ -80,6 +90,7 @@ export function useCheckStep({
   const index = isNew ? pending.index : at ? at.index : null;
   const ownSteps = (owner && owner.checks && owner.checks.steps) || [];
   const step = !isNew && owner ? ownSteps[index] || null : null;
+  const filling = draft && draft.sel === sel ? draft : null;
 
   const stepN = () => {
     if (isNew) return pending.at + 1;
@@ -113,6 +124,7 @@ export function useCheckStep({
       return null;
     }
     setError(null);
+    setDraft(null);
     setPending(null);
     if (refresh) refresh();
     reload();
@@ -124,6 +136,7 @@ export function useCheckStep({
     setPending({ at: gap, botId: o.botId, index: o.index });
     setNewFail("back");
     setError(null);
+    setDraft(null);
     setSel("newcheck");
   };
 
@@ -136,8 +149,22 @@ export function useCheckStep({
           title={isNew ? "New check" : (step && step.name) || "Check"}
           mode={modeOf(step)}
           checks={checks}
-          picked={step ? step.libraryId || null : null}
-          values={(step && step.values) || {}}
+          picked={
+            filling ? filling.check.id : step ? step.libraryId || null : null
+          }
+          values={filling ? filling.values : (step && step.values) || {}}
+          missing={filling ? emptyFields(filling.check, filling.values) : null}
+          onFilled={() => {
+            if (!filling || emptyFields(filling.check, filling.values).length)
+              return;
+            put({
+              botId: ownerId,
+              index,
+              insert: isNew,
+              libraryId: filling.check.id,
+              values: filling.values,
+            });
+          }}
           justMade={justMade}
           command={
             step && step.check && step.check.kind === "command"
@@ -188,17 +215,29 @@ export function useCheckStep({
               },
             });
           }}
-          onPick={(x) =>
+          onPick={(x) => {
+            const values =
+              (step && step.libraryId === x.id && step.values) || {};
+            setError(null);
+            if (emptyFields(x, values).length) {
+              setDraft({ sel, check: x, values });
+              return;
+            }
+            setDraft(null);
             put({
               botId: ownerId,
               index,
               insert: isNew,
               libraryId: x.id,
-              values: step && step.libraryId === x.id ? step.values : {},
-            })
-          }
-          onValue={(key, v) =>
-            step && step.libraryId
+              values,
+            });
+          }}
+          onValue={(key, v) => {
+            if (filling) {
+              setDraft({ ...filling, values: { ...filling.values, [key]: v } });
+              return null;
+            }
+            return step && step.libraryId
               ? put({
                   botId: ownerId,
                   index,
@@ -206,8 +245,8 @@ export function useCheckStep({
                   libraryId: step.libraryId,
                   values: { ...(step.values || {}), [key]: v },
                 })
-              : null
-          }
+              : null;
+          }}
           onCommand={async (command) => {
             const s = {
               ...(step || {}),

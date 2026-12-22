@@ -292,6 +292,14 @@ function createCheckLibraryController(bots, opts = {}) {
       if (!bot) return { error: "That bot no longer exists." };
       const entry = byId(libraryId);
       if (!entry) return { error: "That check isn't in the library." };
+      const empty = (entry.inputs || []).filter(
+        (i) =>
+          i.required &&
+          !String((values || {})[i.key] ?? i.default ?? "").trim(),
+      );
+      if (empty.length) {
+        return { error: `Fill in ${empty.map((i) => i.label).join(", ")}.` };
+      }
       const body = stepFor(entry, values || {});
       if (!body) return { error: "Pick which bot judges it." };
       if (body.kind === "reviewer" && body.botId === bot.id) {
@@ -327,7 +335,11 @@ function createCheckLibraryController(bots, opts = {}) {
       };
       if (old) steps[at] = step;
       else steps.splice(at, 0, step);
-      bots.save({ id: bot.id, checks: { ...checks, steps } });
+      try {
+        bots.save({ id: bot.id, checks: { ...checks, steps } });
+      } catch (e) {
+        return { error: (e && e.message) || "It couldn't be put on the step." };
+      }
       changed();
       return { ok: true, step, index: at };
     },

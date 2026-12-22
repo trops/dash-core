@@ -1,12 +1,7 @@
 import React, { useState } from "react";
 import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
-import {
-  Button3,
-  ChatAvatar,
-  ConfirmationModal,
-  FontAwesomeIcon,
-} from "@trops/dash-react";
+import { Button3, ConfirmationModal, FontAwesomeIcon } from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
 import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
@@ -20,6 +15,7 @@ import { stepRun } from "./ModelInfo";
 import { workingLine } from "./workspaceBuild";
 import { LeadStart } from "./LeadStart";
 import { RAIL_STARTERS, initials } from "../PlannerRail/plannerRailView";
+import { BotFace } from "../Bots/BotFace";
 
 /**
  * LeadConversation — the conversation in the middle (split from
@@ -127,9 +123,10 @@ export const LeadConversation = ({ ws }) => {
           className="flex-shrink-0 flex flex-row items-center gap-2.5 px-4 pt-3 pb-2"
           data-testid="rail-lead-head"
         >
-          <ChatAvatar variant="soft" className="h-8 w-8 rounded-full text-xs">
-            {initials(contact ? contact.name : "Planner")}
-          </ChatAvatar>
+          <BotFace
+            bot={{ name: contact ? contact.name : "Planner", role: "lead" }}
+            size={28}
+          />
           <span className={`text-sm font-semibold truncate ${strong}`}>
             {contact ? contact.name : "Planner"}
           </span>

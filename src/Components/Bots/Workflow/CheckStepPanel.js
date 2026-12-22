@@ -42,8 +42,12 @@ export function CheckPicker({
   picked = null,
   values = {},
   justMade = null,
+  // A picked check that isn't on the step until its fields are filled in:
+  // the labels still empty ([] = ready), or null when it's saved.
+  missing = null,
   onPick,
   onValue,
+  onFilled = () => {},
 }) {
   const t = useDashTokens();
   const [query, setQuery] = useState("");
@@ -113,9 +117,18 @@ export function CheckPicker({
                     : i.default
                 }
                 onChange={(v) => onValue(i.key, v)}
+                onBlur={onFilled}
+                onKeyDown={(e) => e.key === "Enter" && onFilled()}
               />
             </div>
           ))}
+          {missing ? (
+            <span className={`text-xs ${t.text}`} role="status">
+              {missing.length
+                ? `Fill in ${missing.join(", ")} to add this check.`
+                : "Press Enter to add this check."}
+            </span>
+          ) : null}
         </div>
       ) : (
         <Caption block>
@@ -149,6 +162,8 @@ export function CheckStepPanel({
   picked = null,
   values = {},
   justMade = null,
+  missing = null,
+  onFilled,
   command = "",
   reviewBotId = "",
   reviewBots = [],
@@ -206,8 +221,10 @@ export function CheckStepPanel({
             picked={picked}
             values={values}
             justMade={justMade}
+            missing={missing}
             onPick={onPick}
             onValue={onValue}
+            onFilled={onFilled}
           />
         ) : null}
         {mode === "cmd" ? (

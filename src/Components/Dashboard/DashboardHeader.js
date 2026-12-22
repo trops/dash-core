@@ -29,6 +29,8 @@ import deepEqual from "deep-equal";
 const VIEW_NAMES = { bots: "Workflow", goals: "Jobs" };
 
 export const DashboardHeader = ({
+  // The team's Workflow and Jobs, first in the title row's buttons.
+  actions = null,
   workspace,
   preview,
   onClickEdit = null,
@@ -118,6 +120,7 @@ export const DashboardHeader = ({
             ) : null}
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
+            {onDashboard ? actions : null}
             {onDashboard && onPopout !== null ? (
               <ButtonIcon3
                 icon="arrow-up-right-from-square"

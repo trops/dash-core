@@ -76,7 +76,10 @@ describe("DashboardStage — full-screen edit shell", () => {
   });
 
   test("the header's cog opens Dashboard settings, which leaves edit mode only when editing", () => {
-    const header = source.match(/<DashboardHeader([\s\S]*?)\/>/);
+    // From its own props on: actions holds an element of its own.
+    const header = source.match(
+      /<DashboardHeader[\s\S]*?(workspace=\{workspaceSelected\}[\s\S]*?)\/>/,
+    );
     expect(header[1]).toMatch(
       /onOpenSettings=\{\s*popout \? null : \(\) => setIsConfigModalOpen\(true\)\s*\}/,
     );

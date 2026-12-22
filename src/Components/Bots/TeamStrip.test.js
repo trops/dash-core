@@ -83,12 +83,13 @@ describe("TeamStrip", () => {
     expect(screen.getByText("Workflow")).toBeInTheDocument();
   });
 
-  it("shows four faces (the lead first) and +N, every bot counted, its next run and On", () => {
+  it("names every bot on the team, counted, its next run and On", () => {
     setup();
     expect(screen.getByText("Code Factory team · 6 bots")).toBeInTheDocument();
     const faces = screen.getByTestId("team-faces");
-    expect(faces).toHaveTextContent("LePlTrCo+2");
-    expect(faces).toHaveAttribute("aria-hidden", "true");
+    ["Planner", "Triage", "Coder"].forEach((n) =>
+      expect(faces).toHaveTextContent(n),
+    );
     expect(screen.getByTestId("team-next-run")).toHaveTextContent(
       "Next run every weekday at 9:00 AM",
     );

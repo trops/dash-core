@@ -113,7 +113,7 @@ function newId(taken = new Set()) {
   return id;
 }
 
-/** A check's inputs, cleaned: [{ key, label, default }]. */
+/** A check's inputs, cleaned: [{ key, label, default, required? }]. */
 function cleanInputs(list) {
   const out = [];
   const keys = new Set();
@@ -132,6 +132,7 @@ function cleanInputs(list) {
             ? i.default.join(", ")
             : String(i.default).slice(0, 400),
       ...(i.secret === true ? { secret: true } : {}),
+      ...(i.required === true ? { required: true } : {}),
     });
     if (out.length >= MAX_INPUTS) break;
   }
@@ -370,6 +371,7 @@ function helperInputs(params) {
       key,
       label: (p && (p.label || p.description)) || key,
       default: p && p.default !== undefined ? p.default : "",
+      required: !!p && p.required === true,
     })),
   );
 }

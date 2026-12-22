@@ -13,13 +13,13 @@ import {
   ThemeContext,
   getStylesForItem,
   themeObjects,
-  useDashTokens,
   useSidebar,
   useStatusTokens,
 } from "@trops/dash-react";
 import { Popover, Transition } from "@headlessui/react";
 import { AppContext } from "../../Context/App/AppContext";
 import { ListGroupLabel } from "../AppPages/ManageLayout";
+import { WidthGrip, usePanelWidth } from "../Home/panelWidth";
 import {
   NOT_IN_A_FOLDER,
   dashboardsIn,
@@ -76,16 +76,7 @@ export function dashboardGroups(workspaces = [], menuItems = [], query = "") {
   return groups;
 }
 
-/** A dashboard's bullet: the accent when it's shown, quiet otherwise. */
-const Dot = ({ active }) => {
-  const t = useDashTokens();
-  return (
-    <FontAwesomeIcon
-      icon="circle"
-      className={`h-2 w-2 ${active ? t.accent : t.muted}`}
-    />
-  );
-};
+const SETTINGS_LOOK = "Something in Settings needs a look";
 
 // Arrow keys move between the nav's rows (the search box, then each
 // dashboard, + New dashboard, Settings).
@@ -138,6 +129,11 @@ export const DashSidebar = ({
   const { themeVariant, changeThemeVariant } = useContext(ThemeContext);
   const [query, setQuery] = useState("");
   const rootRef = useRef(null);
+  const [width, setWidth, range] = usePanelWidth("dash:nav-width", {
+    start: 272,
+    min: 200,
+    max: 480,
+  });
   const groups = dashboardGroups(workspaces, menuItems, query);
   const matches = groups.flatMap((g) => g.dashboards);
   const searching = query.trim() !== "";
@@ -181,110 +177,73 @@ export const DashSidebar = ({
   };
 
   return (
-    <Sidebar
-      collapsed={collapsed}
-      onCollapsedChange={onCollapsedChange}
-      width="w-52"
-      collapsedWidth="w-12"
-      // dr-rail: a raised region with a hairline edge (layout rule 1).
-      className="dr-rail"
+    <div
+      className="flex h-full flex-shrink-0"
+      style={{ "--rail-w": `${width}px` }}
     >
-      <div
-        ref={rootRef}
-        onKeyDown={onListKey}
-        className="flex flex-col flex-1 min-h-0"
-        data-testid="dash-nav"
+      <Sidebar
+        collapsed={collapsed}
+        onCollapsedChange={onCollapsedChange}
+        width="w-52"
+        collapsedWidth="w-12"
+        // dr-rail: a raised region with a hairline edge (layout rule 1).
+        className="dr-rail"
       >
-        <Sidebar.Header>
-          {/* The account menu and Collapse sidebar are in the footer,
+        <div
+          ref={rootRef}
+          onKeyDown={onListKey}
+          className="flex flex-col flex-1 min-h-0"
+          data-testid="dash-nav"
+        >
+          {collapsed ? null : (
+            <WidthGrip
+              label="Sidebar width"
+              side="right"
+              width={width}
+              range={range}
+              onChange={setWidth}
+            />
+          )}
+          <Sidebar.Header>
+            {/* The account menu and Collapse sidebar are in the footer,
               beside Settings (John, 2026-12-14; DASH-308 had them here). */}
-          <div className="relative flex items-center justify-between gap-2 px-2 pb-3">
+            <div className="relative flex items-center justify-between gap-2 px-2 pb-3">
+              <CollapsibleContent>
+                {/* The board's brand: "Dash" across the nav's width. */}
+                <div className="flex-1 min-w-0">
+                  <SubHeading3
+                    padding={false}
+                    title="Dash"
+                    className="font-bold w-full"
+                  />
+                </div>
+                {onCreate ? (
+                  <ButtonIcon3
+                    icon="plus"
+                    variant="outline"
+                    ariaLabel="Make something"
+                    tooltip="Make something: a dashboard, widget, bot, theme or skill"
+                    onClick={onCreate}
+                  />
+                ) : null}
+              </CollapsibleContent>
+            </div>
             <CollapsibleContent>
-              {/* The board's brand: "Dash" across the nav's width. */}
-              <div className="flex-1 min-w-0">
-                <SubHeading3
-                  padding={false}
-                  title="Dash"
-                  className="font-bold w-full"
-                />
-              </div>
-              {onCreate ? (
-                <ButtonIcon3
-                  icon="plus"
-                  variant="outline"
-                  ariaLabel="Make something"
-                  tooltip="Make something: a dashboard, widget, bot, theme or skill"
-                  onClick={onCreate}
-                />
-              ) : null}
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                placeholder="Search or run…"
+                ariaLabel="Search dashboards"
+                // The board's quiet "Search or run…" (DASH-308).
+                inputClassName="dr-role-faint"
+                onKeyDown={onSearchKey}
+              />
             </CollapsibleContent>
-          </div>
-          <CollapsibleContent>
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Search or run…"
-              ariaLabel="Search dashboards"
-              // The board's quiet "Search or run…" (DASH-308).
-              inputClassName="dr-role-faint"
-              onKeyDown={onSearchKey}
-            />
-          </CollapsibleContent>
-        </Sidebar.Header>
+          </Sidebar.Header>
 
-        {/* min-h-0: a long list scrolls instead of pushing Settings off. */}
-        <Sidebar.Content className="min-h-0 px-3 pt-0">
-          {collapsed ? (
-            <Sidebar.Item
-              className={NAV_ROW}
-              icon={
-                <FontAwesomeIcon
-                  icon="magnifying-glass"
-                  className="h-3.5 w-3.5"
-                />
-              }
-              onClick={searchAll}
-            >
-              Search
-            </Sidebar.Item>
-          ) : null}
-          {collapsed ? (
-            // Collapsed: one Dashboards icon that opens a menu beside the
-            // bar, as before DASH-292 (John, 2026-12-15: one dot per
-            // dashboard can't be read).
-            <DashboardsMenu
-              workspaces={workspaces}
-              menuItems={menuItems}
-              activeWorkspaceId={activeWorkspaceId}
-              attention={attention}
-              onOpen={open}
-              onOpenAll={() => onOpenSettings && onOpenSettings("dashboards")}
-            />
-          ) : null}
-          {(collapsed ? [] : groups).map((g) => (
-            <Sidebar.Group key={g.key} label={g.label}>
-              {g.dashboards.map((ws) => (
-                <Sidebar.Item
-                  key={ws.id}
-                  className={NAV_ROW}
-                  icon={<Dot active={ws.id === activeWorkspaceId} />}
-                  active={ws.id === activeWorkspaceId}
-                  badge={badge(ws)}
-                  onClick={() => {
-                    open(ws);
-                    setQuery("");
-                  }}
-                >
-                  {/* A long name wraps, as on the board (DASH-308). */}
-                  <span style={{ whiteSpace: "normal" }}>
-                    {ws.name || "Untitled"}
-                  </span>
-                </Sidebar.Item>
-              ))}
-            </Sidebar.Group>
-          ))}
-          {searching && !matches.length ? (
-            <Sidebar.Group label="Dashboards">
+          {/* min-h-0: a long list scrolls instead of pushing Settings off. */}
+          <Sidebar.Content className="min-h-0 px-3 pt-0">
+            {collapsed ? (
               <Sidebar.Item
                 className={NAV_ROW}
                 icon={
@@ -293,63 +252,133 @@ export const DashSidebar = ({
                     className="h-3.5 w-3.5"
                   />
                 }
-                badge="⌘K"
                 onClick={searchAll}
               >
-                Search everything
+                Search
               </Sidebar.Item>
-            </Sidebar.Group>
-          ) : null}
-          <Sidebar.Item
-            className={NAV_ROW}
-            icon={<FontAwesomeIcon icon="plus" className="h-3 w-3" />}
-            onClick={onNewDashboard}
-          >
-            New dashboard
-          </Sidebar.Item>
-        </Sidebar.Content>
+            ) : null}
+            {collapsed ? (
+              // Collapsed: one Dashboards icon that opens a menu beside the
+              // bar, as before DASH-292 (John, 2026-12-15: one dot per
+              // dashboard can't be read).
+              <DashboardsMenu
+                workspaces={workspaces}
+                menuItems={menuItems}
+                activeWorkspaceId={activeWorkspaceId}
+                attention={attention}
+                onOpen={open}
+                onOpenAll={() => onOpenSettings && onOpenSettings("dashboards")}
+              />
+            ) : null}
+            {(collapsed ? [] : groups).map((g) => (
+              <Sidebar.Group key={g.key} label={g.label}>
+                {g.dashboards.map((ws) => (
+                  <Sidebar.Item
+                    key={ws.id}
+                    className={NAV_ROW}
+                    active={ws.id === activeWorkspaceId}
+                    badge={badge(ws)}
+                    onClick={() => {
+                      open(ws);
+                      setQuery("");
+                    }}
+                  >
+                    {/* A long name wraps, as on the board (DASH-308). */}
+                    <span style={{ whiteSpace: "normal" }}>
+                      {ws.name || "Untitled"}
+                    </span>
+                  </Sidebar.Item>
+                ))}
+              </Sidebar.Group>
+            ))}
+            {searching && !matches.length ? (
+              <Sidebar.Group label="Dashboards">
+                <Sidebar.Item
+                  className={NAV_ROW}
+                  icon={
+                    <FontAwesomeIcon
+                      icon="magnifying-glass"
+                      className="h-3.5 w-3.5"
+                    />
+                  }
+                  badge="⌘K"
+                  onClick={searchAll}
+                >
+                  Search everything
+                </Sidebar.Item>
+              </Sidebar.Group>
+            ) : null}
+            <Sidebar.Item
+              className={NAV_ROW}
+              icon={<FontAwesomeIcon icon="plus" className="h-3 w-3" />}
+              onClick={onNewDashboard}
+            >
+              New dashboard
+            </Sidebar.Item>
+          </Sidebar.Content>
 
-        <Sidebar.Footer border={false}>
-          <div className="flex flex-row items-center gap-1">
-            <div className="flex-1 min-w-0">
-              <Sidebar.Item
-                className={NAV_ROW}
-                // The gear shows open or collapsed (the screen map's
-                // Settings row, DASH-329).
-                icon={<FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />}
-                attention={!!settingsAttention}
-                attentionLabel="Something in Settings needs a look"
-                onClick={() => onOpenSettings && onOpenSettings("general")}
-              >
-                Settings
-              </Sidebar.Item>
+          <Sidebar.Footer border={false}>
+            <div className="flex flex-row items-center gap-1">
+              <div className="flex-1 min-w-0">
+                <Sidebar.Item
+                  className={NAV_ROW}
+                  // The gear shows open or collapsed (the screen map's
+                  // Settings row, DASH-329).
+                  // Collapsed, its dot sits on the gear's corner, so the gear
+                  // stays centred with the icons above it (John, 2026-12-22).
+                  icon={
+                    <span className="relative flex">
+                      <FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />
+                      {collapsed && settingsAttention ? (
+                        <span
+                          role="img"
+                          aria-label={SETTINGS_LOOK}
+                          className="dr-sidebar-attention absolute rounded-full"
+                          style={{
+                            width: 6,
+                            height: 6,
+                            top: -3,
+                            right: -4,
+                            background: "var(--amber, #ffab40)",
+                          }}
+                        />
+                      ) : null}
+                    </span>
+                  }
+                  attention={!collapsed && !!settingsAttention}
+                  attentionLabel={SETTINGS_LOOK}
+                  onClick={() => onOpenSettings && onOpenSettings("general")}
+                >
+                  Settings
+                </Sidebar.Item>
+              </div>
             </div>
-          </div>
-          {/* Under Settings: the account menu, then Collapse sidebar at
+            {/* Under Settings: the account menu, then Collapse sidebar at
               the right (the screen map's footer, John 2026-12-14).
               Collapsed, only the expand button shows, as before. */}
-          <div
-            className={`flex flex-row items-center gap-1 pt-2 ${
-              collapsed ? "justify-center" : "justify-between"
-            }`}
-            data-testid="dash-nav-account-row"
-          >
-            {collapsed ? null : (
-              <FooterPopover
-                themeVariant={themeVariant}
-                changeThemeVariant={changeThemeVariant}
-                authStatus={authStatus}
-                authProfile={authProfile}
-                onOpenSettings={onOpenSettings}
-                onSignIn={onSignIn}
-                onSignOut={onSignOut}
-              />
-            )}
-            <Sidebar.Trigger />
-          </div>
-        </Sidebar.Footer>
-      </div>
-    </Sidebar>
+            <div
+              className={`flex flex-row items-center gap-1 pt-2 ${
+                collapsed ? "justify-center" : "justify-between"
+              }`}
+              data-testid="dash-nav-account-row"
+            >
+              {collapsed ? null : (
+                <FooterPopover
+                  themeVariant={themeVariant}
+                  changeThemeVariant={changeThemeVariant}
+                  authStatus={authStatus}
+                  authProfile={authProfile}
+                  onOpenSettings={onOpenSettings}
+                  onSignIn={onSignIn}
+                  onSignOut={onSignOut}
+                />
+              )}
+              <Sidebar.Trigger />
+            </div>
+          </Sidebar.Footer>
+        </div>
+      </Sidebar>
+    </div>
   );
 };
 

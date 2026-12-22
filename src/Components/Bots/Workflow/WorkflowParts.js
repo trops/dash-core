@@ -18,6 +18,8 @@ import { loopText } from "./workflowModel";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
+import { canDoView } from "../canDoView";
+import { prettyTool } from "../../Settings/details/botDetailOptions";
 
 // How it runs' words (the board, mark 57).
 
@@ -85,14 +87,19 @@ export function Block({
 }) {
   // The board's block (DASH-337): a bordered box; the row inside it (a
   // ListRow) is the button, with aria-current when it's picked.
+  // Each side on its own: mixing `border` with `borderLeft` loses the left
+  // edge when React updates one of them.
+  const edge = `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`;
   return (
     <div
       data-testid={testId}
       data-selected={selected ? "true" : undefined}
       className="block w-full overflow-hidden"
       style={{
-        border: `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`,
-        borderLeft: bar ? `3px solid ${bar}` : undefined,
+        borderTop: edge,
+        borderRight: edge,
+        borderBottom: edge,
+        borderLeft: bar ? `3px solid ${bar}` : edge,
         borderRadius: 10,
         boxShadow: selected ? "0 0 0 4px var(--accent-soft)" : undefined,
       }}
@@ -321,7 +328,7 @@ const namesOf = (list) =>
     )
     .filter(Boolean);
 
-/** A bot step's summary rows: SOUL.md, Skills, Tools, Model. */
+/** A bot's short summary rows: SOUL.md, Skills, Tools, Model. */
 export function botSummary(bot) {
   const soul = String((bot && bot.instructions) || "")
     .split("\n")
@@ -340,6 +347,43 @@ export function botSummary(bot) {
   ];
 }
 
+// How many of a service's tools the summary names before "and N more".
+const TOOLS_NAMED = 6;
+
+/** "Atlassian: search, get jira issue and 12 more", or every tool. */
+function toolsLine({ label, tools }) {
+  if (!tools) return `${label}: every tool`;
+  if (!tools.length) return `${label}: no tools ticked`;
+  const names = tools.map(prettyTool).sort((a, b) => a.localeCompare(b));
+  const more = names.length - TOOLS_NAMED;
+  return `${label}: ${names.slice(0, TOOLS_NAMED).join(", ")}${
+    more > 0 ? ` and ${more} more` : ""
+  }`;
+}
+
+/** The step panel's fuller rows, each [label, its lines]. */
+export function stepSummary(bot, team = null) {
+  const soul = String((bot && bot.instructions) || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const skills = [
+    ...namesOf(bot && bot.skills),
+    ...namesOf(bot && bot.alwaysSkills),
+  ];
+  const can = canDoView(bot, { team });
+  const { runs } = can.commands;
+  return [
+    ["SOUL.md", soul.length ? soul : ["—"]],
+    ["Skills", [skills.length ? skills.join(", ") : "None"]],
+    ["Tools", can.providers.length ? can.providers.map(toolsLine) : ["None"]],
+    ["Files", [[can.files, can.folders.join(", ")].filter(Boolean).join(" ")]],
+    ...(runs.length ? [["Commands", [runs.join(", ")]]] : []),
+    ["Asks before", [can.asks]],
+    ["Model", [(bot && bot.model) || "Recommended"]],
+  ];
+}
+
 /**
  * A bot step's panel (the Workflow Bot Step story, DASH-336): "Step N",
  * its name and **Edit bot** (its window over the workflow), a summary, and
@@ -349,6 +393,7 @@ export function botSummary(bot) {
  */
 export function BotStepPanel({
   bot,
+  team = null,
   n,
   canUp,
   canDown,
@@ -367,15 +412,31 @@ export function BotStepPanel({
       />
       <Card variant="outline" padding="px-3 py-3">
         <div
-          className="grid gap-x-3 gap-y-2 text-sm"
-          style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}
+          className="flex flex-col gap-3 text-sm"
           data-testid="workflow-bot-summary"
         >
-          {botSummary(bot).map(([k, v]) => (
-            <React.Fragment key={k}>
+          {stepSummary(bot, team).map(([k, v]) => (
+            <div key={k} className="flex flex-col gap-1 min-w-0">
               <span className={`text-xs ${t.muted}`}>{k}</span>
-              <span className={`min-w-0 truncate ${t.text}`}>{v}</span>
-            </React.Fragment>
+              <div
+                className={`min-w-0 break-words ${t.text}`}
+                // SOUL.md's first lines; Edit bot has all of it.
+                style={
+                  k === "SOUL.md"
+                    ? {
+                        display: "-webkit-box",
+                        WebkitBoxOrient: "vertical",
+                        WebkitLineClamp: 14,
+                        overflow: "hidden",
+                      }
+                    : undefined
+                }
+              >
+                {v.map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </Card>

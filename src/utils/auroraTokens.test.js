@@ -73,20 +73,20 @@ const PAL = {
 };
 const fillOf = (t) => t["--accent-grad"].match(/#[0-9a-f]{6}/i)[0];
 
-test("button fills always read white text at 4.5:1", () => {
+test("a button's text always reads on its fill at 4.5:1", () => {
   for (const name of Object.keys(PAL)) {
     for (const mode of ["dark", "light"]) {
       const t = auroraTokens({ primary: PAL[name] }, mode, "balanced");
-      expect(contrast(fillOf(t), "#ffffff")).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fillOf(t), t["--on-accent"])).toBeGreaterThanOrEqual(4.5);
     }
   }
-  // Teal and yellow move a step darker to get there.
+  // A bright accent stays bright, with dark text.
   expect(fillOf(auroraTokens({ primary: PAL.teal }, "dark", "balanced"))).toBe(
-    "#0f766e",
+    PAL.teal[400],
   );
   expect(
     fillOf(auroraTokens({ primary: PAL.yellow }, "dark", "balanced")),
-  ).toBe("#a16207");
+  ).toBe(PAL.yellow[400]);
 });
 
 // The tinted solid surface, as color-mix shows it.
@@ -166,7 +166,7 @@ test("no primary, no tokens; paletteOf needs a 500", () => {
   expect(pal[500]).toBe("#f43f5e");
 });
 
-test("dark base is the approved boards' flat look: no mesh, no glow", () => {
+test("dark base is the approved boards' surfaces, with the page's gradient and no glow", () => {
   const t = auroraTokens({ primary: PAL.indigo }, "dark", "subtle");
   // Surfaces mix toward the boards' values (dash-react designSystem.css).
   expect(t["--bg"]).toContain("#0d1017");
@@ -176,7 +176,7 @@ test("dark base is the approved boards' flat look: no mesh, no glow", () => {
   expect(t["--solid"]).toContain("#141824");
   expect(t["--hairline"]).toContain("#262c3d");
   expect(t["--hairline-strong"]).toContain("#2f3648");
-  expect(t["--mesh"]).toBe("none");
+  expect(t["--mesh"]).toContain("radial-gradient");
   expect(t["--accent-glow"]).toBe("none");
   // A ticked box takes the same fill as a primary button.
   expect(t["--accent-fill"]).toBe(fillOf(t));
