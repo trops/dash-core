@@ -4,6 +4,10 @@ import { connectionErrorText } from "../../../utils/connectionErrorText";
 import { reconnectProvider } from "../../Issues/issueActions";
 import { withoutProvidersPageTip } from "../../Issues/issueText";
 
+// Servers are kept apart by workspace (mcpServerKey): a test of unsaved
+// values has one of its own.
+const TEST_ONLY = "connection-test";
+
 /**
  * useProviderActions — what a provider's detail runs (moved from the old
  * ProviderDetail, DASH-298): Test connection (an MCP server, a WebSocket),
@@ -11,9 +15,12 @@ import { withoutProvidersPageTip } from "../../Issues/issueText";
  *
  * Test connection never stops a server your dashboards are using: if the
  * provider is already connected, it's reported as is. Only a server the
- * test itself started is stopped afterwards.
+ * test itself started is stopped afterwards. Unsaved values are always
+ * tried, on a connection of the test's own (TEST_ONLY), so what's running
+ * keeps running and can't answer for them. A test saves nothing.
  *
- * @returns {{ testing, testResult, tools, test(creds?), authorizing,
+ * @returns {{ testing, testResult, tools,
+ *   test(creds?, { mcpConfig?, wsConfig?, unsaved? }), authorizing,
  *   authResult, authorize(), reconnecting, reconnectNote, reconnect() }}
  *   `tools`: the tools the last good MCP test found (null until one).
  */
@@ -43,10 +50,11 @@ export function useProviderActions({
     setTesting(false);
   };
 
-  const startTestServer = (creds) =>
+  const startTestServer = (creds, { mcpConfig, unsaved } = {}) => {
+    const scope = unsaved ? [TEST_ONLY] : [];
     dashApi.mcpStartServer(
       providerName,
-      provider.mcpConfig,
+      mcpConfig || provider.mcpConfig,
       creds,
       (event, result) => {
         if (result.error) return failed(result.message);
@@ -57,18 +65,21 @@ export function useProviderActions({
           providerName,
           () => {},
           () => {},
+          ...scope,
         );
       },
       (event, err) => failed((err && err.message) || "Connection failed"),
+      ...scope,
     );
+  };
 
-  const testMcp = (creds) => {
+  const testMcp = (creds, options = {}) => {
     if (!dashApi || !provider || !provider.mcpConfig || !providerName) return;
     setTesting(true);
     setTestResult(null);
     const useCreds = creds || provider.credentials;
-    if (typeof dashApi.mcpGetServerStatus !== "function") {
-      startTestServer(useCreds);
+    if (options.unsaved || typeof dashApi.mcpGetServerStatus !== "function") {
+      startTestServer(useCreds, options);
       return;
     }
     dashApi.mcpGetServerStatus(
@@ -85,9 +96,9 @@ export function useProviderActions({
     );
   };
 
-  const testWs = async (creds) => {
+  const testWs = async (creds, { wsConfig } = {}) => {
     const wsApi = dashApi && dashApi.api && dashApi.api.webSocket;
-    const wc = (provider && provider.wsConfig) || {};
+    const wc = wsConfig || (provider && provider.wsConfig) || {};
     if (!wsApi || !wc.url || !providerName) return;
     setTesting(true);
     setTestResult(null);
@@ -121,8 +132,8 @@ export function useProviderActions({
     }
   };
 
-  const test = (creds) =>
-    cls === "websocket" ? testWs(creds) : testMcp(creds);
+  const test = (creds, options) =>
+    cls === "websocket" ? testWs(creds, options) : testMcp(creds, options);
 
   // `creds`: what's typed in the detail (else what's saved).
   const authorize = (creds) => {

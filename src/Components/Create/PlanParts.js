@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from "react";
 import {
   Button2,
-  ButtonIcon,
+  ButtonIcon3,
   Card2,
   FontAwesomeIcon,
   SectionLabel,
@@ -287,7 +287,7 @@ export const PlanPieces = ({
                         {single || botMode ? null : (
                           // A cell's plan is this one widget (a bot plan,
                           // this one bot): Swap, not remove.
-                          <ButtonIcon
+                          <ButtonIcon3
                             icon="xmark"
                             ariaLabel={`Remove ${p.name} from the plan`}
                             onClick={() =>

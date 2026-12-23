@@ -807,7 +807,7 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
     expect(dashApi.deleteProvider).not.toHaveBeenCalled();
   });
 
-  it("an MCP provider's missing key: Connect saves it with its config and restarts nothing that wasn't running", async () => {
+  it("an MCP provider's missing key: Test connection tries what's typed on its own and saves nothing; Save saves it with its config", async () => {
     const { dashApi } = setup();
     dashApi.mcpStopServer.mockImplementation((name, ok) => ok());
     dashApi.mcpStartServer.mockImplementation((n, c, cr, ok) =>
@@ -818,7 +818,22 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
     fireEvent.change(within(finish).getByLabelText("Token"), {
       target: { value: "fake-value" },
     });
-    fireEvent.click(within(finish).getByRole("button", { name: "Connect" }));
+    fireEvent.click(
+      within(detail()).getByRole("button", { name: "Test connection" }),
+    );
+    // Its own connection, never the one a dashboard may be using.
+    expect(dashApi.mcpStartServer).toHaveBeenCalledWith(
+      "GitHub",
+      providers.GitHub.mcpConfig,
+      { token: "fake-value" },
+      expect.any(Function),
+      expect.any(Function),
+      "connection-test",
+    );
+    expect(dashApi.mcpStopServer.mock.calls[0][0]).toBe("GitHub");
+    expect(dashApi.mcpStopServer.mock.calls[0][3]).toBe("connection-test");
+    expect(dashApi.saveProvider).not.toHaveBeenCalled();
+    fireEvent.click(within(detail()).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(dashApi.saveProvider).toHaveBeenCalledWith(
         "app",
@@ -833,7 +848,6 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
         expect.any(Function),
       ),
     );
-    expect(dashApi.mcpStopServer.mock.calls[0][0]).toBe("GitHub");
   });
 
   it("leaving unsaved edits asks first; Cancel stays, Discard leaves", () => {

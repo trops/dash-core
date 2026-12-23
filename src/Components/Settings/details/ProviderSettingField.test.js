@@ -87,13 +87,32 @@ describe("ProviderSettingField", () => {
         onChange={onChange}
       />,
     );
-    fireEvent.click(screen.getByText("Add"));
+    fireEvent.click(screen.getByText("+ Add"));
     const inputs = screen.getAllByPlaceholderText("cdn.example.com");
     expect(inputs).toHaveLength(2);
     fireEvent.change(inputs[1], { target: { value: "*.b.test" } });
     expect(onChange).toHaveBeenLastCalledWith("a.test,*.b.test");
     fireEvent.click(screen.getAllByLabelText("Remove")[0]);
     expect(onChange).toHaveBeenLastCalledWith("*.b.test");
+  });
+
+  it("text-list: goes back to the saved rows when its value does (Discard)", () => {
+    const field = (value) => (
+      <ProviderSettingField
+        field={listField}
+        value={value}
+        onChange={() => {}}
+      />
+    );
+    const { rerender } = render(field("a.test"));
+    fireEvent.change(screen.getByPlaceholderText("cdn.example.com"), {
+      target: { value: "typed.test" },
+    });
+    rerender(field("typed.test"));
+    rerender(field("a.test"));
+    expect(screen.getByPlaceholderText("cdn.example.com")).toHaveValue(
+      "a.test",
+    );
   });
 
   it("shows an error message", () => {

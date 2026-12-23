@@ -34,9 +34,11 @@ import {
 } from "./ProviderSections";
 import {
   KIND_LABEL,
+  applyConnection,
   badgeState,
   classOfProvider,
   connectionRows,
+  draftChanges,
   draftOf,
   isDirty,
   signInFields,
@@ -84,8 +86,8 @@ export const ProviderIcon = ({ name, large = false }) => (
  * one Save / Discard:
  *
  *   Finish setting it up  only while something's missing or it couldn't
- *                         start: what waits on it, the missing fields with
- *                         Connect, Allow, Sign in / Reconnect
+ *                         start: what waits on it, the missing fields,
+ *                         Allow, Sign in / Reconnect
  *   Sign-in               its credentials, secrets masked (Show / Hide);
  *                         Authorize when it has a sign-in command
  *   Tools it may use      the limit in words; Change… picks them
@@ -246,7 +248,7 @@ export const ProviderDetail = ({
     : [];
   // "Needs your key" with nothing named missing (a profile's provider whose
   // key is optional in the catalog): its empty secrets are what it waits
-  // on, so they go in Finish setting it up with Connect (the board's
+  // on, so they go in Finish setting it up (the board's
   // Algolia, DASH-342).
   const missingFields =
     named.length || !needsSetup || status.label !== "Needs your key"
@@ -268,11 +270,13 @@ export const ProviderDetail = ({
     ? connectorLabel(providerName, provider)
     : providerName;
 
-  // Connect: save what's typed, then test it with those values.
-  const connect = async () => {
-    const ok = await save();
-    if (ok && (isMcp || isWs)) actions.test(draft.credentials);
-  };
+  // Test connection tries what's typed here and saves nothing.
+  const changes = draftChanges(draft, baseline);
+  const test = () =>
+    actions.test(draft.credentials, {
+      ...applyConnection(provider, draft.connection),
+      unsaved: changes.credentials || changes.connection,
+    });
   const signInHere =
     isMcp &&
     !!authCommand &&
@@ -299,7 +303,7 @@ export const ProviderDetail = ({
     }));
   const changeTools = () => {
     if (choosingTools) return setChoosingTools(false);
-    if (isMcp && !actions.tools) actions.test(draft.credentials);
+    if (isMcp && !actions.tools) test();
     setChoosingTools(true);
   };
 
@@ -420,8 +424,7 @@ export const ProviderDetail = ({
             <Button2
               title={actions.testing ? "Testing…" : "Test connection"}
               disabled={actions.testing}
-              // What's typed, saved or not (DASH-298 review).
-              onClick={() => actions.test(draft.credentials)}
+              onClick={test}
             />
           ) : null}
           {headerIcons.map((b) => (
@@ -467,8 +470,6 @@ export const ProviderDetail = ({
             masked={masked}
             onReveal={reveal}
             onChange={setCredential}
-            onConnect={connect}
-            connecting={saving || actions.testing}
             approve={
               status.runApproval && onApproveRun
                 ? {

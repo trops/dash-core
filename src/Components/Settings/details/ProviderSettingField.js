@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  ButtonIcon,
+  Button2,
+  Button3,
+  ButtonIcon3,
   Caption2,
   FormLabel,
   InputText,
@@ -74,23 +76,25 @@ export function validateSettingField(field, value) {
  * comma-joined value passed to `onChange`.
  */
 const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
-  const initialRows = useMemo(() => {
-    const items = String(value || "")
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean);
+  const itemsOf = (list) => list.map((p) => p.trim()).filter(Boolean);
+  const rowsOf = (v) => {
+    const items = itemsOf(String(v || "").split(","));
     return items.length ? items : [""];
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rows, setRows] = useState(initialRows);
+  };
+  const [rows, setRows] = useState(() => rowsOf(value));
+  // Changed from outside (Discard): show that, not what was typed.
+  useEffect(() => {
+    setRows((now) =>
+      itemsOf(now).join(",") === itemsOf(rowsOf(value)).join(",")
+        ? now
+        : rowsOf(value),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   const update = (next) => {
     setRows(next);
-    onChange(
-      next
-        .map((p) => p.trim())
-        .filter(Boolean)
-        .join(","),
-    );
+    onChange(itemsOf(next).join(","));
   };
 
   return (
@@ -110,9 +114,8 @@ const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
             />
           </div>
           {chooseFolder && (
-            <ButtonIcon
-              icon="folder-open"
-              text="Choose folder…"
+            <Button2
+              title="Choose folder…"
               onClick={async () => {
                 const picked = await window.mainApi.dialog.chooseFile(
                   false,
@@ -127,7 +130,7 @@ const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
             />
           )}
           {rows.length > 1 && (
-            <ButtonIcon
+            <ButtonIcon3
               icon="xmark"
               ariaLabel="Remove"
               onClick={() => {
@@ -139,9 +142,9 @@ const ListRows = ({ value, onChange, placeholder, chooseFolder }) => {
         </div>
       ))}
       <div>
-        <ButtonIcon
-          icon="plus"
-          text="Add"
+        <Button3
+          title="+ Add"
+          size="sm"
           onClick={() => setRows([...rows, ""])}
         />
       </div>
@@ -256,9 +259,8 @@ export const ProviderSettingField = ({
           />
         </div>
         {field.type === "file" && (
-          <ButtonIcon
-            icon="file"
-            text="Browse"
+          <Button2
+            title="Browse"
             onClick={async () => {
               const filepath = await window.mainApi.dialog.chooseFile(true, [
                 "json",

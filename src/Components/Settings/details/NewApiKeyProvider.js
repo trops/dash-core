@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Button3,
-  ButtonIcon,
+  ButtonIcon3,
   InputText,
   SectionLabel,
   StatusBadge,
@@ -122,7 +122,7 @@ export const NewApiKeyProvider = ({
                   onChange={(v) => set(r.id, { value: v })}
                 />
               </div>
-              <ButtonIcon
+              <ButtonIcon3
                 icon="trash"
                 ariaLabel="Remove field"
                 onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}
