@@ -21,11 +21,24 @@ const NEEDS = [];
 jest.mock("../Bots/BotNotifications/useNeedsYou", () => ({
   useNeedsYou: () => ({
     needs: global.__NEEDS__ || [],
-    contacts: { approve: jest.fn(async () => ({})) },
-    bots: [],
+    contacts: {
+      approve: jest.fn(async () => ({})),
+      running: global.__RUNNING__ || [],
+    },
+    bots: [{ id: "b9", name: "Bookkeeper", workspaceId: "2" }],
     leads: [
-      { dashboardId: "1", botId: "lead1", leadName: "Code Factory lead" },
-      { dashboardId: "2", botId: "lead2", leadName: "Probe lead" },
+      {
+        dashboardId: "1",
+        dashboardName: "Code Factory",
+        botId: "lead1",
+        leadName: "Code Factory lead",
+      },
+      {
+        dashboardId: "2",
+        dashboardName: "Probe",
+        botId: "lead2",
+        leadName: "Pat",
+      },
     ],
     recentJobs: [],
   }),
@@ -124,6 +137,9 @@ function withApi() {
           (j) => !open || !["done", "failed", "stopped"].includes(j.status),
         ),
       ),
+      listDashTeam: jest.fn(async () => [
+        { id: "dl", name: "Dash Lead", role: "dashlead" },
+      ]),
       getJob: jest.fn(async (id) => JOBS.find((j) => j.id === id) || null),
       stopJob: jest.fn(async () => ({ ok: true })),
       getPauseState: jest.fn(async () => ({ global: false })),
@@ -149,6 +165,7 @@ beforeEach(() => {
 afterEach(() => {
   delete window.mainApi;
   delete global.__NEEDS__;
+  delete global.__RUNNING__;
 });
 
 const Rail = ({ ws = "1", ...props }) => (
@@ -172,7 +189,7 @@ const tab = (name) =>
     .find((b) => b.textContent.startsWith(name));
 const dock = () => screen.getByTestId("lead-dock");
 const openDock = () =>
-  fireEvent.click(within(dock()).getByRole("button", { name: /^Open / }));
+  fireEvent.click(within(dock()).getAllByRole("button")[0]);
 
 describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
   it("closed, the sidebar shows the lead's icon, its name and how many need you", async () => {
@@ -196,21 +213,16 @@ describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
     expect(rail()).toHaveClass("hidden");
     // The bottom-right launcher is gone (approved removal).
     expect(screen.queryByTestId("planner-launcher")).toBeNull();
-    expect(dock()).toHaveAttribute("aria-label", "Team lead");
-    expect(within(dock()).getByTestId("tooltip")).toHaveAttribute(
-      "title",
-      "Code Factory lead",
-    );
+    expect(dock()).toHaveAttribute("aria-label", "Team leads");
     expect(dock()).toHaveTextContent("CF");
     expect(screen.getByTestId("lead-dock-count")).toHaveTextContent("2");
     openDock();
     expect(rail()).not.toHaveClass("hidden");
     expect(window.localStorage.getItem("dash:plannerRail:open")).toBe("1");
-    // Open: the icon closes it, and the count gives way to the Inbox's.
-    expect(screen.queryByTestId("lead-dock-count")).toBeNull();
+    // Open: the icon closes it.
     expect(tab("Inbox")).toHaveTextContent("2");
     fireEvent.click(
-      within(dock()).getByRole("button", { name: "Close Code Factory lead" }),
+      within(dock()).getByRole("button", { name: /^Close Code Factory lead/ }),
     );
     expect(rail()).toHaveClass("hidden");
     expect(screen.getByTestId("lead-dock-count")).toHaveTextContent("2");
@@ -235,7 +247,7 @@ describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
 
   it("no dashboard shown: the Dash Lead's icon", () => {
     render(<Rail ws={null} />);
-    expect(within(dock()).getByTestId("tooltip")).toHaveAttribute(
+    expect(within(dock()).getAllByTestId("tooltip")[0]).toHaveAttribute(
       "title",
       "Dash Lead",
     );
@@ -248,7 +260,7 @@ describe("PlannerRail — the lead's sidebar (DASH-330)", () => {
     window.localStorage.setItem("dash:plannerRail:open", "1");
     render(<Rail ws="2" />);
     const tabs = within(
-      screen.getByRole("radiogroup", { name: "Probe lead views" }),
+      screen.getByRole("radiogroup", { name: "Pat views" }),
     ).getAllByRole("radio");
     expect(tabs.map((b) => b.textContent)).toEqual([
       "Lead",
@@ -537,9 +549,7 @@ describe("PlannerRail — review fixes", () => {
 
   it("the head names who the chat is with", () => {
     render(<Rail ws="2" request={{ key: "role:dashlead", seq: 4 }} />);
-    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
-      "Probe lead",
-    );
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent("Pat");
     fireEvent.click(screen.getByText("with Dash Lead"));
     expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
       "Dash Lead",
@@ -660,5 +670,95 @@ describe("a job's row in the board's words (DASH-330)", () => {
         steps: [{ botName: "Coder", status: "failed" }],
       }),
     ).toBe("Failed at Coder");
+  });
+});
+
+describe("PlannerRail — every team's lead in the right sidebar (Release 7c)", () => {
+  const names = () =>
+    within(dock())
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+  const key = () => screen.getByTestId("lead-stub").getAttribute("data-key");
+  const pick = (name) =>
+    fireEvent.click(within(dock()).getByRole("button", { name }));
+
+  it("the shown dashboard's lead is first; each says what goes on there", async () => {
+    global.__NEEDS__ = [
+      { id: "n1", kind: "plan", at: 5, title: "A plan", dashboard: "2" },
+      { id: "n2", kind: "plan", at: 5, title: "On no dashboard" },
+    ];
+    global.__RUNNING__ = [{ botId: "b9" }];
+    render(<Rail ws="2" />);
+    await waitFor(() =>
+      expect(names()).toEqual([
+        "Open Pat, Probe’s lead",
+        "Open Code Factory lead",
+        "Open Dash Lead",
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId("lead-dock-running")).toHaveLength(2),
+    );
+    expect(
+      screen.getAllByTestId("lead-dock-count").map((c) => c.textContent),
+    ).toEqual(["1", "1"]);
+  });
+
+  it("no dashboard shown: the Dash Lead, then every lead", async () => {
+    render(<Rail ws={null} />);
+    await waitFor(() =>
+      expect(names()).toEqual([
+        "Open Dash Lead",
+        "Open Code Factory lead",
+        "Open Pat, Probe’s lead",
+      ]),
+    );
+  });
+
+  it("another lead: its chat and jobs, the dashboard stays; the top one goes back", async () => {
+    render(<Rail ws="1" />);
+    await screen.findByTestId("lead-dock-running");
+    pick("Open Pat, Probe’s lead");
+    expect(key()).toBe("lead:lead2");
+    expect(screen.getByTestId("planner-rail-head")).toHaveTextContent(
+      "PatProbe",
+    );
+    expect(names()[1]).toBe("Close Pat, Probe’s lead");
+    expect(names()[0]).toMatch(/^Open Code Factory lead/);
+    // Running is Pat's: Code Factory's job isn't there.
+    fireEvent.click(tab("Running"));
+    expect(screen.queryByText(/formatCount/)).toBeNull();
+    pick(/^Open Code Factory lead/);
+    expect(key()).toBe("lead:lead1");
+    expect(screen.getByTestId("planner-rail-head")).not.toHaveTextContent(
+      "Probe",
+    );
+    pick(/^Close Code Factory lead/);
+    expect(rail()).toHaveClass("hidden");
+  });
+
+  it("another dashboard ends the pick: the panel is on its lead", () => {
+    const { rerender } = render(<Rail ws={null} />);
+    pick("Open Pat, Probe’s lead");
+    expect(key()).toBe("lead:lead2");
+    rerender(<Rail ws="1" />);
+    expect(key()).toBe("lead:lead1");
+  });
+
+  it("a picked lead wins over a conversation a door opened", () => {
+    render(<Rail ws="1" request={{ key: "role:dashlead", seq: 1 }} />);
+    expect(key()).toBe("role:dashlead");
+    fireEvent.click(screen.getByText("start conversation"));
+    pick(/^Open Pat/);
+    expect(key()).toBe("lead:lead2");
+  });
+
+  it("the Dash Lead is always there to talk to", () => {
+    render(<Rail ws="1" />);
+    pick("Open Dash Lead");
+    expect(key()).toBe("role:dashlead");
+    expect(names()[2]).toBe("Close Dash Lead");
+    pick(/^Open Code Factory lead/);
+    expect(key()).toBe("lead:lead1");
   });
 });

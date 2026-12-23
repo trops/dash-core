@@ -314,7 +314,13 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
 ### Nice-to-Have (P2)
 
 **NAV-013: Collapsible org sections** on Widgets when the list is long.
-**NAV-014: Bot avatars** chosen by the user (image or icon + colour) instead of the generic one.
+**NAV-014: Bot avatars** chosen by the user instead of the generic one. _(John, 2026-12-23: the [bot-avatars](https://libraries.dev/bots) characters, MIT; pinned version.)_
+
+- [x] AC1: Bot settings has **Avatar** under Name: 18 characters, or its initials; a character has its own color or one of nine. The picked one is highlighted; it's saved with Save.
+- [x] AC2: A new lead gets one no other bot has (while there are unused ones). A lead made before this gets one the same way, the next time Dash starts. It keeps it until you pick another.
+- [x] AC3: The avatar shows wherever that bot's face does. A bot that isn't a lead and has none picked keeps its initials.
+
+_Implementation (2026-12-23): the bot keeps `avatar` (a character's name or `initials`) and `avatarColor`. `electron/bots/leadAvatars.js` gives a lead its first one, in `ensureLead`. `BotCharacter.js` draws it for any place that knows the bot's id and falls back to what's there (initials, icon); `AvatarField.js` is the picker. The Dash Lead has one too (`ensureDashTeam`); the Dash team's other roles keep their icons. bot-avatars is pinned to 0.2.2: its code was read before it was added (it only draws: no network, storage or dependencies). Tests: `leadAvatars.test.js`, `BotCharacter.test.js`; dash-electron `botsettings.spec.js` BS1a._
 
 ---
 
@@ -342,7 +348,7 @@ As a user, I want Manage pages to use the whole main area in a consistent layout
 ### Open Questions
 
 1. Does "Use as app theme" replace the current theme picker in the user menu's Light/Dark toggle, or sit alongside it?
-2. Bot avatar storage (NAV-014): on the bot definition, or derived?
+2. ~~Bot avatar storage (NAV-014): on the bot definition, or derived?~~ On the bot (`avatar`).
 
 ### Decisions Made
 

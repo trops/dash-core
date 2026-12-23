@@ -124,7 +124,11 @@ export const LeadConversation = ({ ws }) => {
           data-testid="rail-lead-head"
         >
           <BotFace
-            bot={{ name: contact ? contact.name : "Planner", role: "lead" }}
+            bot={{
+              id: contact ? contact.botId : null,
+              name: contact ? contact.name : "Planner",
+              role: "lead",
+            }}
             size={28}
           />
           <span className={`text-sm font-semibold truncate ${strong}`}>

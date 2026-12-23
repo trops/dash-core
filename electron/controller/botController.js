@@ -283,6 +283,7 @@ const {
   mergeDashTeamSettings,
   tierModel,
 } = require("../bots/dashTeam");
+const { freeAvatar } = require("../bots/leadAvatars");
 const { userRunOptions } = require("../bots/userRun");
 const { captureMarks } = require("../bots/markedSpots");
 const {
@@ -1152,6 +1153,15 @@ const botController = {
       } catch (_e) {
         // A broken store shouldn't stop the app starting; the team is
         // retried on the next launch.
+      }
+    }
+    // The Dash Lead has an avatar, as every lead does (NAV-014).
+    const lead = dashTeamBot(this._store.list(), "dashlead");
+    if (lead && !lead.avatar) {
+      try {
+        this._store.update(lead.id, { avatar: freeAvatar(this._store.list()) });
+      } catch (_e) {
+        // Its initials show; tried again on the next launch.
       }
     }
     return created;

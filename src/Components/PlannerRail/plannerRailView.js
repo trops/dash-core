@@ -1,6 +1,9 @@
 /**
  * plannerRailView — the Planner rail in words (DASH-291). Pure.
  */
+import { isOnTeam } from "../Bots/teamUtils";
+import { dashboardGroups } from "../../utils/dashboardFolders";
+import { needsByDashboard } from "../Navigation/shownDashboard";
 import { jobNumberText, jobTitleText, shownStatus } from "../Jobs/jobText";
 
 export const RAIL_TABS = ["lead", "inbox", "running", "history"];
@@ -169,6 +172,109 @@ export function defaultLeadRequest(leads, current, latest = {}) {
   return recentId
     ? { key, recentId, seq: `auto:${key}:${recentId}`, auto: true }
     : { key, seq: `auto:${key}`, auto: true };
+}
+
+/** The dashboards where a bot is running now, in a job or on its own. */
+export function busyDashboards(running, bots, workspaces) {
+  const going = new Set((running || []).map((r) => r && r.botId));
+  const busy = (bots || []).filter((b) => b && going.has(b.id));
+  return (workspaces || [])
+    .filter((ws) => busy.some((b) => isOnTeam(b, ws.id)))
+    .map((ws) => String(ws.id));
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The right sidebar's leads (lead-workspace.md Release 7c): the shown
+ * dashboard's first (the Dash Lead without one), then the others in the left
+ * nav's order. Each says what's going on its dashboard.
+ * The Dash Lead is always there: last, or first where no dashboard's lead is.
+ * @param {string[]} [p.busy]  dashboards where a bot runs on its own
+ * @param {object} [p.dashLead]  the Dash Lead's bot
+ * @param {boolean} [p.dashLeadBusy]  it's running
+ * @returns {{ key, name, botId, dashboardId, dashboard, running, jobs, needs }[]}
+ */
+export function dockLeads({
+  leads = [],
+  workspaces = [],
+  folders = [],
+  current = null,
+  needs = [],
+  jobs = [],
+  busy = [],
+  dashLead = null,
+  dashLeadBusy = false,
+}) {
+  const byDashboard = needsByDashboard(needs);
+  const entry = (l) => {
+    const id = String(l.dashboardId);
+    const going = (jobs || []).filter(
+      (j) => j && j.status === "running" && String(j.workspaceId) === id,
+    ).length;
+    return {
+      key: `lead:${l.botId}`,
+      name: l.leadName || "Team lead",
+      botId: l.botId,
+      dashboardId: id,
+      dashboard: l.dashboardLabel || l.dashboardName || "",
+      jobs: going,
+      running: going > 0 || !!l.running || (busy || []).includes(id),
+      needs: byDashboard[id] || 0,
+    };
+  };
+  const find = (id) =>
+    (leads || []).find((l) => l && String(l.dashboardId) === String(id));
+  const own = current != null ? find(current) : null;
+  const dash = {
+    key: "role:dashlead",
+    name: (dashLead && dashLead.name) || "Dash Lead",
+    botId: (dashLead && dashLead.id) || null,
+    dashboardId: null,
+    dashboard: "",
+    jobs: 0,
+    running: !!dashLeadBusy,
+    needs: 0,
+  };
+  const others = dashboardGroups(workspaces, folders)
+    .flatMap((g) => g.dashboards)
+    .map((ws) => find(ws.id))
+    .filter((l) => l && l !== own)
+    .map(entry);
+  const teams = own ? [entry(own), ...others] : others;
+  // What needs you on no dashboard here is the Dash Lead's.
+  const told = teams.reduce((n, l) => n + l.needs, 0);
+  dash.needs = Math.max(0, (needs || []).length - told);
+  return own ? [...teams, dash] : [dash, ...teams];
+}
+
+/** Does a lead's name already say its dashboard ("Probe Lead" on Probe)? */
+const saysDashboard = (name, dashboard) =>
+  String(name || "")
+    .toLowerCase()
+    .startsWith(String(dashboard || "").toLowerCase());
+
+/** Whose lead it is, unless its name says so: "Code Factory", or "". */
+export function leadPlace(lead) {
+  const d = (lead && lead.dashboard) || "";
+  return d && !saysDashboard(lead.name, d) ? d : "";
+}
+
+/** "Planner, Code Factory’s lead"; "Probe Lead" says it already. */
+export function dockLeadName(lead) {
+  const place = leadPlace(lead);
+  return place ? `${lead.name}, ${place}’s lead` : lead.name;
+}
+
+/** "2 jobs running · 1 needs you"; "" when idle. */
+export function dockLeadState(lead) {
+  const going = lead.jobs
+    ? `${plural(lead.jobs, "job", "jobs")} running`
+    : lead.running
+      ? "Working now"
+      : "";
+  const waits = lead.needs ? plural(lead.needs, "needs you", "need you") : "";
+  return [going, waits].filter(Boolean).join(" · ");
 }
 
 /** Each lead's newest chat: { [leadKey]: id }, from leadChats(). */

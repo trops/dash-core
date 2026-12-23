@@ -1,6 +1,6 @@
 {
   "name": "@trops/dash-core",
-  "version": "0.1.1053",
+  "version": "0.1.1054",
   "description": "Core framework for Dash dashboard applications",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
@@ -78,6 +78,7 @@
     "acorn": "^8.16.0",
     "adm-zip": "^0.5.16",
     "algoliasearch": "^4.13.0",
+    "bot-avatars": "0.2.2",
     "clsx": "^2.1.1",
     "croner": "^10.0.1",
     "css": "^3.0.0",

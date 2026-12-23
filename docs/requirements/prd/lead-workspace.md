@@ -546,6 +546,25 @@ _(Built in DASH-330, 2026-12-15, to the screen map's stories Lead Open, New Dash
 
 **New dashboard (C11, John 2026-12-14):** the app nav's New dashboard keeps Create's ways (Describe it, a registry dashboard, a copy). The new dashboard's lead arrives the first time it opens; making it arrive when "Create team leads automatically" is off is DASH-341. _(DASH-341: the lead is made when the dashboard is first saved, and there's no switch; bot-teams TEAM-002 AC7–AC9.)_
 
+## Release 7c — Every lead in the right sidebar (John, 2026-12-23)
+
+_(John, 2026-12-23: "I do like the idea of having all of the leads in the right column, the lead for the current dashboard at the top, this way you could talk to any bot, so regardless if the bot is running you could see them in the list. If they are running or need you, the dot indicator would show." Board: "Every team's lead, always in the right column", approved the same day.)_
+
+- [x] AC1: The right sidebar shows **every team's lead**, on every screen: the shown dashboard's at the top, a hairline, then the others in the left nav's order, a hairline, then the **Dash Lead** (John, 2026-12-23: "are we going to allow the user to talk to the Dash lead as well"). The Dash Lead is at the top where no dashboard shows, or it has no lead. A dashboard without a lead has none here. A long list scrolls.
+- [x] AC2: Each lead shows its dashboard's state: a **blue dot** while work runs there (a job, or a bot on its own), an **amber number** for what needs you there, neither when idle. What needs you on no dashboard counts on the Dash Lead. Replaces 7b AC1's one count for everything.
+- [x] AC3: The tooltip is the lead's name and its dashboard ("Planner, Code Factory's lead"), then "2 jobs running · 1 needs you".
+- [x] AC4: Clicking a lead opens the panel on **its** chat; the dashboard shown stays. The lead you're talking to is highlighted, and the panel's head adds its dashboard's name when that isn't the one shown. Clicking the highlighted one closes the panel. Running and History are that lead's; the Inbox stays every dashboard's.
+- [x] AC5: Going to another dashboard puts its lead at the top and the panel on it (Decision 8); a door (Create, Build with AI…) opens its own conversation as before.
+- [x] AC6: **Avatars** (app-navigation NAV-014): a lead shows its avatar here, in the panel's head and wherever that bot shows. Here its dashboard's initials are under it.
+- [x] AC7: Here the avatars are alive _(John, 2026-12-23)_: an idle one looks at the cursor when it comes near; a working one looks around; one that needs you hops every few seconds. They stand still when the computer asks for reduced motion, and while another app is in front.
+
+### Release 7c — implementation (2026-12-23)
+
+- `plannerRailView.js` `dockLeads()` builds the list (order from `utils/dashboardFolders.js` `dashboardGroups()`, moved there from DashSidebar), `dockLeadName()` and `dockLeadState()` the tooltip; `LeadDock.js` draws it, 70px wide with 46px avatars. `PlannerRail.js` keeps the picked lead (`picked`), which another dashboard or a door ends.
+- The avatars move only when it's worth it: with five always moving, Dash used about 40% of a processor core. An idle one wakes while the cursor is within 280px of the sidebar (`useAwake`); working and needing-you ones move while Dash is the app in front.
+- Two dashboards can share initials (Code Factory and Code Factory (Dash widgets) are both CF).
+- Tests: `PlannerRail.test.js` "every team's lead in the right sidebar"; dash-electron `rail.spec.js` SM-L1, SM-L2, SM-L12.
+
 ### Decisions
 
 1. **Who the Lead talks to:** the newest door's request (Create, New dashboard, ⌘N, Build with AI, Change with AI, a page's New, Add bot's "Let Planner walk me through it", a notification's conversation); otherwise the shown dashboard's lead (the Dash Lead on a page). Switching dashboards follows the new dashboard's lead **unless a conversation is open** — then it stays (it's in Recents either way).

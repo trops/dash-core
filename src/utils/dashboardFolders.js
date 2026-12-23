@@ -66,3 +66,36 @@ export const withFolder = (ws, folder) => ({
   ...ws,
   menuId: folder ? folder.id : null,
 });
+
+/**
+ * The nav's dashboards, grouped by folder (DASH-292 keeps what the folders
+ * in the old nav did): one group per folder with dashboards in it, A–Z,
+ * then Not in a folder; newest changed first in each. With one group only
+ * it's just "Dashboards". `query` keeps the dashboards whose name has it.
+ */
+export function dashboardGroups(workspaces = [], menuItems = [], query = "") {
+  const q = String(query || "")
+    .trim()
+    .toLowerCase();
+  const keep = (list) =>
+    newestFirst(
+      q ? list.filter((ws) => (ws.name || "").toLowerCase().includes(q)) : list,
+    );
+  const groups = sortedFolders(menuItems)
+    .map((f) => ({
+      key: String(f.id),
+      label: f.name || "Untitled",
+      dashboards: keep(dashboardsIn(f.id, workspaces, menuItems)),
+    }))
+    .filter((g) => g.dashboards.length);
+  const loose = keep(dashboardsIn(NOT_IN_A_FOLDER, workspaces, menuItems));
+  if (loose.length) {
+    groups.push({
+      key: NOT_IN_A_FOLDER,
+      label: "Not in a folder",
+      dashboards: loose,
+    });
+  }
+  if (groups.length === 1) groups[0] = { ...groups[0], label: "Dashboards" };
+  return groups;
+}

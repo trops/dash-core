@@ -105,6 +105,8 @@ export const BotDetail = ({
   // user's own are optional.
   const hasBuiltin = isTeamRole || (!!bot && bot.role === "lead");
   const [name, setName] = useState(from?.name || "");
+  const [avatar, setAvatar] = useState(from?.avatar || null);
+  const [avatarColor, setAvatarColor] = useState(from?.avatarColor || null);
   const [instructions, setInstructions] = useState(from?.instructions || "");
   // A bot without its own AI model shows (and keeps) the default, Settings ›
   // AI's; a new bot starts on it too.
@@ -307,6 +309,8 @@ export const BotDetail = ({
   // last saved).
   const snapshot = JSON.stringify({
     name,
+    avatar,
+    avatarColor,
     instructions,
     provider,
     step,
@@ -719,6 +723,7 @@ export const BotDetail = ({
       // A copy keeps what the form doesn't show.
       ...(!bot && initial ? carried(initial) : {}),
       name: name.trim(),
+      ...(avatar ? { avatar, avatarColor } : {}),
       instructions: program ? "" : instructions.trim(),
       ...skillsDef, // its skills and Always load (DASH-274)
       provider: provider && !usesDefault && !program ? provider : null,
@@ -839,7 +844,8 @@ export const BotDetail = ({
     };
   const form = {
     ...{ bot, from, isCreating, hasBuiltin, isTeamRole, program, ai },
-    ...{ name, setName, instructions, setInstructions },
+    ...{ name, setName, avatar, setAvatar, avatarColor, setAvatarColor },
+    ...{ instructions, setInstructions },
     ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
     ...{ testRef, schedulePrompt, skillsState, team, setTeam },
     ...{ approvalPolicy, setApprovalPolicy, availableServers },

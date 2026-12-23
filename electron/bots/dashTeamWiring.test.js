@@ -519,7 +519,7 @@ describe("a lead follows its dashboard's name", () => {
     );
     assert.match(
       src,
-      /if \(plan\.lead && plan\.rename\) \{[\s\S]{0,120}this\._store\.update\(plan\.lead\.id, plan\.rename\)/,
+      /const patch = \{\s*\.\.\.plan\.rename,[\s\S]{0,260}this\._store\.update\(plan\.lead\.id, patch\)/,
     );
   });
 });

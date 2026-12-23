@@ -30,6 +30,7 @@ import { appendAnswerText } from "../../utils/answerText";
 import { runCostLabel } from "../../utils/runCostLabel";
 import { shortToolName } from "../../utils/toolNames";
 import { ToolApprovalCard } from "../Jobs/NeedsYouCards";
+import { BotFace } from "./BotFace";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 
 /**
@@ -426,6 +427,7 @@ export const BotChat = ({
             key={i}
             role="reply"
             label={bot.name}
+            avatar={<BotFace bot={bot} size={32} />}
             meta={t.pending ? null : runCostLabel(t) || null}
             streaming={!!t.pending}
             testId="answer-bubble"

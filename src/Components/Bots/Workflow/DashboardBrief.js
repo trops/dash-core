@@ -14,6 +14,7 @@ import {
   TextArea,
   useDashTokens,
 } from "@trops/dash-react";
+import { BotCharacter } from "../BotCharacter";
 import {
   briefChanged,
   briefMarkdown,
@@ -99,7 +100,11 @@ function BotPick({ bots, shown, workflowName, onPick }) {
         onClick={() => setOpen((v) => !v)}
         className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-sm ${t.hairline} ${t.surface}`}
       >
-        {cur ? <Face text={cur.av} /> : null}
+        {cur ? (
+          <BotCharacter bot={cur.bot} size={24}>
+            <Face text={cur.av} />
+          </BotCharacter>
+        ) : null}
         <span
           className="flex-1 min-w-0 truncate"
           data-testid="brief-bot-pick-line"
@@ -136,7 +141,11 @@ function BotPick({ bots, shown, workflowName, onPick }) {
                 key={b.id}
                 size="sm"
                 selected={b.id === shown}
-                icon={<Face text={b.av} />}
+                icon={
+                  <BotCharacter bot={b.bot} size={24}>
+                    <Face text={b.av} />
+                  </BotCharacter>
+                }
                 title={b.name}
                 onClick={() => {
                   onPick(b.id);

@@ -2,12 +2,8 @@ import React from "react";
 import { EmptyState, FontAwesomeIcon, Panel } from "@trops/dash-react";
 import { Widget } from "../../Widget";
 import { useTeamBots } from "../../Components/Bots/useTeamBots";
-import {
-  BotChip,
-  WidgetHead,
-  faceLetters,
-  useWidgetTokens,
-} from "./dashWidgetParts";
+import { BotFace } from "../../Components/Bots/BotFace";
+import { BotChip, WidgetHead, useWidgetTokens } from "./dashWidgetParts";
 
 /**
  * TeamContent — Team (DASH-314, the DashWidgets board): this dashboard's
@@ -15,7 +11,7 @@ import {
  * it waits on you, Paused, Failed), live from useTeamBots.
  */
 export const TeamContent = ({ team }) => {
-  const { strong, hairline, accentSoft } = useWidgetTokens();
+  const { strong, hairline } = useWidgetTokens();
   const bots = (team && team.bots) || [];
   return (
     <div className="flex flex-col gap-2.5 min-w-0">
@@ -29,12 +25,7 @@ export const TeamContent = ({ team }) => {
                 i ? `border-t ${hairline}` : ""
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full text-xs font-bold ${accentSoft}`}
-              >
-                {faceLetters(b.name)}
-              </span>
+              <BotFace bot={b} size={24} />
               <span className={`flex-1 min-w-0 truncate ${strong}`}>
                 {b.name}
               </span>

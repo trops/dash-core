@@ -12,6 +12,7 @@ import {
 } from "@trops/dash-react";
 import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions";
 import { TestResult } from "../TestResult";
+import { AvatarField } from "./AvatarField";
 import {
   BOT_TEMPLATES,
   editedSinceTemplate,
@@ -175,6 +176,10 @@ export const SoulPage = ({ form }) => {
     bot,
     name,
     setName,
+    avatar,
+    setAvatar,
+    avatarColor,
+    setAvatarColor,
     instructions,
     setInstructions,
     hasBuiltin,
@@ -229,6 +234,16 @@ export const SoulPage = ({ form }) => {
   return (
     <>
       {nameField}
+      {/* The Dash team's roles keep their icons; you talk to its lead. */}
+      {newBot || (isTeamRole && bot.role !== "dashlead") ? null : (
+        <AvatarField
+          name={name}
+          value={avatar}
+          color={avatarColor}
+          onChange={setAvatar}
+          onColor={setAvatarColor}
+        />
+      )}
       {hasBuiltin && !isTeamRole ? (
         // A lead, as the Lead Window board (DASH-340): Your instructions,
         // then the built-in instructions' button under them.

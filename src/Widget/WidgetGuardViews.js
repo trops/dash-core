@@ -212,7 +212,7 @@ export const WidgetPauseBanner = ({ dashboard }) => {
   const name =
     (dashboard && (dashboard.name || dashboard.label)) || "This dashboard";
   return (
-    <div className="px-4 pt-3" data-testid="widget-pause-banner">
+    <div className="px-4 py-3" data-testid="widget-pause-banner">
       <AlertBanner
         variant="warning"
         title={

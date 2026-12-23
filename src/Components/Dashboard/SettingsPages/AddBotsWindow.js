@@ -15,6 +15,7 @@ import {
   SettingsModal,
   useDashTokens,
 } from "@trops/dash-react";
+import { BotCharacter } from "../../Bots/BotCharacter";
 import { initialsOf } from "../../Bots/TeamStrip";
 import { isOnTeam } from "../../Bots/teamUtils";
 import { registryPageUrl } from "../../Create/createModel";
@@ -141,7 +142,9 @@ export const BotChoice = ({ bot, control }) => {
   return (
     <Card variant="outline" padding="p-3" testId="add-bot-choice">
       <div className="flex flex-row items-start gap-3">
-        <ChatAvatar size="md">{initialsOf(bot)}</ChatAvatar>
+        <BotCharacter bot={bot} size={32}>
+          <ChatAvatar size="md">{initialsOf(bot)}</ChatAvatar>
+        </BotCharacter>
         <div className="flex flex-col gap-1 flex-1 min-w-0">
           <span className={`text-sm font-semibold ${t.text}`}>{bot.name}</span>
           {bot.desc ? (
