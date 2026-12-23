@@ -94,7 +94,7 @@ export function Block({
     <div
       data-testid={testId}
       data-selected={selected ? "true" : undefined}
-      className="block w-full overflow-hidden"
+      className="block w-full shrink-0 overflow-hidden"
       style={{
         borderTop: edge,
         borderRight: edge,
@@ -115,7 +115,7 @@ export function Block({
  */
 export function Gap({ label, kinds = [], onAdd, plus = true }) {
   return (
-    <div className="relative" style={{ height: 44 }}>
+    <div className="relative shrink-0" style={{ height: 44 }}>
       <div
         className="absolute"
         style={{

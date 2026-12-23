@@ -619,7 +619,7 @@ export const WorkflowView = ({
         </div>
       ) : null}
       {/* As the board: the line and the details each scroll on their own,
-          and the line's blocks fit its height before it scrolls. */}
+          and the line's blocks keep their height however many there are. */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <section
           className="flex-1 min-w-0 min-h-0 flex flex-col px-6 py-4 overflow-y-auto"

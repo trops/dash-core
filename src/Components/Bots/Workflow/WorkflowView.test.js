@@ -150,6 +150,28 @@ it("draws the line: trigger, steps in order, end", async () => {
   );
 });
 
+// jsdom has no layout: what lets a long line scroll instead of squashing its
+// rows is that no block or gap in the flex column may shrink.
+it("a long line keeps every row's height: its blocks and gaps don't shrink", () => {
+  const checks = Array.from({ length: 24 }, (_, i) => ({
+    id: `step_many_${i}`,
+    kind: "check",
+    name: `Check ${i + 1}`,
+    check: { kind: "command", command: "true" },
+  }));
+  const many = [bot("coder", { checks: { steps: checks } })];
+  render(
+    <WorkflowView
+      workspace={{ id: 1, name: "Code Factory", layout: [] }}
+      team={{ ...team, bots: many, members: many }}
+    />,
+  );
+  expect(screen.getAllByTestId("workflow-step")).toHaveLength(25);
+  const line = screen.getByRole("region", { name: "Steps" });
+  expect(line).toHaveClass("overflow-y-auto");
+  Array.from(line.children).forEach((el) => expect(el).toHaveClass("shrink-0"));
+});
+
 it("a bot row shows its Step panel; Edit bot opens its window; a check or stop row its checks on that step", () => {
   draw();
   const rows = screen.getAllByTestId("workflow-step");
