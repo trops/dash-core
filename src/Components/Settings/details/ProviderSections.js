@@ -138,8 +138,9 @@ const RunApproval = ({ providerName, provider, onApprove, error }) => {
 
 /**
  * Finish setting it up — only while something's missing (or it couldn't
- * start): what waits on it, the program to allow, the missing fields with
- * Connect, Sign in / Reconnect, and their help.
+ * start): what waits on it, the program to allow, the missing fields,
+ * Sign in / Reconnect, and their help. The header's Test connection tries
+ * what's typed; the page's Save saves it.
  */
 export const FinishSetupSection = ({
   providerName,
@@ -151,8 +152,6 @@ export const FinishSetupSection = ({
   masked,
   onReveal,
   onChange,
-  onConnect,
-  connecting = false,
   approve = null,
   signIn = null,
   reconnect = null,
@@ -194,19 +193,6 @@ export const FinishSetupSection = ({
             onReveal={onReveal}
             onChange={onChange}
           />
-          {onConnect ? (
-            <div>
-              <Button
-                title={connecting ? "Connecting…" : "Connect"}
-                size="sm"
-                disabled={
-                  connecting ||
-                  missingFields.some((f) => !String(values[f.key] || "").trim())
-                }
-                onClick={onConnect}
-              />
-            </div>
-          ) : null}
         </div>
       ) : status && status.missing && status.missing.length ? (
         <span className={`text-sm ${muted}`}>

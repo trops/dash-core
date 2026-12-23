@@ -245,14 +245,14 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
     },
   };
 
-  it("shows what waits on it and the missing field; Connect saves it", async () => {
+  it("shows what waits on it and the missing field; Save saves it, with no Connect", async () => {
     const { onSave } = setup(needs);
     const finish = section("provider-finish-setup");
     expect(finish).toHaveTextContent("Finish setting it up");
     expect(finish).toHaveTextContent("Triage waits on this.");
     expect(
-      within(finish).getByRole("button", { name: "Connect" }),
-    ).toBeDisabled();
+      within(finish).queryByRole("button", { name: "Connect" }),
+    ).toBeNull();
     fireEvent.change(within(finish).getByLabelText("Token"), {
       target: { value: "fake-value" },
     });
@@ -261,7 +261,7 @@ describe("ProviderDetail — Finish setting it up (DASH-298)", () => {
       within(section("provider-sign-in")).queryByLabelText("Token"),
     ).toBeNull();
     await act(async () => {
-      fireEvent.click(within(finish).getByRole("button", { name: "Connect" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ credentials: { token: "fake-value" } }),
@@ -691,7 +691,7 @@ describe("ProviderDetail — its initials, as the board draws them (DASH-342)", 
 });
 
 describe("ProviderDetail — Needs your key with an optional key (DASH-342, the board's Algolia)", () => {
-  it("puts its empty secret in Finish setting it up with Connect", () => {
+  it("puts its empty secret in Finish setting it up", () => {
     setup({
       providerName: "Algolia",
       provider: {
@@ -712,9 +712,6 @@ describe("ProviderDetail — Needs your key with an optional key (DASH-342, the 
     });
     const finish = section("provider-finish-setup");
     expect(within(finish).getByLabelText("API Key")).toBeInTheDocument();
-    expect(
-      within(finish).getByRole("button", { name: "Connect" }),
-    ).toBeDisabled();
     expect(
       within(section("provider-sign-in")).queryByLabelText("API Key"),
     ).toBeNull();

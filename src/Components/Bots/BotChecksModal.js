@@ -3,7 +3,7 @@ import {
   AlertBanner,
   Button,
   Button3,
-  ButtonIcon,
+  ButtonIcon3,
   InputText,
   Modal,
   RadioGroup,
@@ -565,7 +565,7 @@ export const BotChecksModal = ({
               {`They prove ${bot.name}'s work is done, every time it runs. Top to bottom; the first that fails stops them.`}
             </span>
           </div>
-          <ButtonIcon
+          <ButtonIcon3
             icon="xmark"
             ariaLabel="Close"
             size="sm"
