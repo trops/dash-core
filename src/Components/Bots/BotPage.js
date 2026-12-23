@@ -16,6 +16,7 @@ import {
   useDashTokens,
   useStatusTokens,
 } from "@trops/dash-react";
+import { BotCharacter } from "./BotCharacter";
 import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
 import { BotDetail } from "../Settings/details/BotDetail";
@@ -445,9 +446,11 @@ export const BotPage = ({
           padding="px-5 py-4"
           closeIconSize="h-[13px] w-[13px]"
           avatar={
-            <ChatAvatar size="lg" color={avatarFamily(bot)}>
-              {initialsOf(bot.name)}
-            </ChatAvatar>
+            <BotCharacter bot={bot} size={40}>
+              <ChatAvatar size="lg" color={avatarFamily(bot)}>
+                {initialsOf(bot.name)}
+              </ChatAvatar>
+            </BotCharacter>
           }
           title={bot.name || "Untitled bot"}
           status={<span data-testid="bot-page-status">{statusLine}</span>}

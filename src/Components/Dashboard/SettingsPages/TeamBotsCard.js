@@ -9,6 +9,7 @@ import {
   SelectableCard,
   StatusBadge,
 } from "@trops/dash-react";
+import { BotCharacter } from "../../Bots/BotCharacter";
 import { initialsOf } from "../../Bots/TeamStrip";
 
 /**
@@ -21,10 +22,12 @@ import { initialsOf } from "../../Bots/TeamStrip";
 const TileAvatar = ({ bot, needs }) => {
   const why = needs ? `Needs something: ${needs}` : "Has what it needs";
   return (
-    <span className="relative inline-flex">
-      <ChatAvatar className="h-12 w-12 rounded-full text-sm">
-        {bot.initials || initialsOf(bot)}
-      </ChatAvatar>
+    <span className="relative inline-flex align-top">
+      <BotCharacter bot={bot} size={48}>
+        <ChatAvatar className="h-12 w-12 rounded-full text-sm">
+          {bot.initials || initialsOf(bot)}
+        </ChatAvatar>
+      </BotCharacter>
       <span
         role="img"
         aria-label={why}

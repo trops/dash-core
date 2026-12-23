@@ -3815,6 +3815,7 @@ const DashboardStageInner = ({
                 <PlannerRail
                   request={workspaceRequest}
                   editing={isEditingDashboard}
+                  folders={menuItems}
                   leadProps={{
                     onOpenPage: handleOpenPage,
                     onOpenDashboard: handleOpenBuiltDashboard,

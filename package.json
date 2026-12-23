@@ -78,6 +78,7 @@
     "acorn": "^8.16.0",
     "adm-zip": "^0.5.16",
     "algoliasearch": "^4.13.0",
+    "bot-avatars": "0.2.2",
     "clsx": "^2.1.1",
     "croner": "^10.0.1",
     "css": "^3.0.0",

@@ -61,9 +61,14 @@ module.exports = {
       // built-in instructions.
       if (plan.lead) this.layerInstructionsOnce();
       // Its dashboard was renamed: a lead with Dash's own name follows it.
-      if (plan.lead && plan.rename) {
+      // One from before avatars gets its character (NAV-014).
+      const patch = {
+        ...plan.rename,
+        ...(plan.avatar ? { avatar: plan.avatar } : {}),
+      };
+      if (plan.lead && Object.keys(patch).length) {
         try {
-          plan.lead = this._store.update(plan.lead.id, plan.rename);
+          plan.lead = this._store.update(plan.lead.id, patch);
         } catch (_e) {
           // Tried again the next time the dashboard opens or is saved.
         }

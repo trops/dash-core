@@ -38,8 +38,16 @@ import {
   useWindowWidth,
 } from "./usePlannerOpen";
 import { RailComposer } from "./RailComposer";
-import { initials, latestChats, railJobs, railLead } from "./plannerRailView";
+import {
+  busyDashboards,
+  dockLeads,
+  latestChats,
+  leadPlace,
+  railJobs,
+  railLead,
+} from "./plannerRailView";
 import { BotFace } from "../Bots/BotFace";
+import { useDashLead } from "./useDashLead";
 import { useLeadModel } from "./useLeadModel";
 import { WidthGrip, usePanelWidth } from "../Home/panelWidth";
 
@@ -52,7 +60,7 @@ const HEAD_CSS =
 /**
  * PlannerRail — the team lead's panel beside the screen (DASH-291; the
  * lead in the right sidebar, DASH-330, lead-workspace.md Release 7b): the
- * thin right sidebar with the lead's icon (LeadDock) on every screen, and
+ * thin right sidebar with every team's lead (LeadDock) on every screen, and
  * the panel it opens, titled with the lead's name, with the same four tabs
  * in every state: Lead / Inbox / Running / History.
  *
@@ -83,11 +91,13 @@ const HEAD_CSS =
  * @param {object|null} request  the newest door's request ({ seq, … })
  * @param {boolean} editing  the dashboard is being edited
  * @param {object} leadProps  LeadWorkspace's door callbacks
+ * @param {object[]} [folders]  the dashboards' folders (the left nav's order)
  */
 export const PlannerRail = ({
   request = null,
   editing = false,
   leadProps = {},
+  folders = EMPTY,
 }) => {
   const { workspaceData = null, workspaces = EMPTY } =
     useContext(WorkspaceContext) || {};
@@ -121,7 +131,17 @@ export const PlannerRail = ({
     leads,
   } = useNeedsYou({ current, dashboards, seenAt });
   const list = useNeedsList(allNeeds);
-  const dashboardLead = railLead(leads, current);
+  // A lead picked in the right sidebar (Release 7c): the panel is on it
+  // while the dashboard shown stays. Another dashboard, or a door, ends it.
+  const [picked, setPicked] = useState(null);
+  const about =
+    picked &&
+    (picked.dashboardId == null ||
+      (leads || []).some((l) => String(l.dashboardId) === picked.dashboardId))
+      ? picked.dashboardId
+      : current;
+  useEffect(() => setPicked(null), [current]);
+  const dashboardLead = railLead(leads, about);
   // The head and the message box name who the chat is really with: a
   // conversation a door opened (Create's, with the Dash Lead) may not be
   // with this dashboard's lead.
@@ -136,8 +156,8 @@ export const PlannerRail = ({
   const jobs = useMemo(
     // The panel is this dashboard's lead's: its jobs (every one's where no
     // dashboard shows, the Dash Lead's). Settings › Jobs lists them all.
-    () => railJobs({ open: openJobs, ended, current, scope: "here" }),
-    [openJobs, ended, current],
+    () => railJobs({ open: openJobs, ended, current: about, scope: "here" }),
+    [openJobs, ended, about],
   );
   // A past chat from History, open in a window over the app (DASH-308).
   const [past, setPast] = useState(null);
@@ -154,6 +174,7 @@ export const PlannerRail = ({
   useEffect(() => {
     if (seq == null) return;
     setOpen(true);
+    setPicked(null);
     setTab("lead");
     setFull(false);
     setAutoOff(false);
@@ -326,6 +347,55 @@ export const PlannerRail = ({
   }, [setOpen]);
   const railOpen = shown && !expanded;
   const pulse = useAttentionPulse(list.newestAt, !open);
+  // The right sidebar's leads, and which one the open panel is on (none for
+  // a door's conversation with a lead that isn't there).
+  const theDashLead = useDashLead();
+  const dock = useMemo(
+    () =>
+      dockLeads({
+        leads,
+        workspaces,
+        folders,
+        current,
+        needs: list.needs,
+        jobs: openJobs,
+        busy: busyDashboards(contacts.running, bots, workspaces),
+        dashLead: theDashLead,
+        dashLeadBusy: (contacts.running || []).some(
+          (r) => theDashLead && r.botId === theDashLead.id,
+        ),
+      }),
+    [
+      leads,
+      workspaces,
+      folders,
+      current,
+      list.needs,
+      openJobs,
+      contacts.running,
+      theDashLead,
+      bots,
+    ],
+  );
+  const inDock = dock.find((l) =>
+    l.key === "role:dashlead" && !lead.botId
+      ? lead.name === "Dash Lead"
+      : l.botId && l.botId === lead.botId,
+  );
+  const selected = shown && inDock ? inDock.key : null;
+  // Whose lead it is, when that isn't the dashboard shown.
+  const place = inDock && inDock !== dock[0] ? leadPlace(inDock) : "";
+  const pick = (l) => {
+    if (l.key === selected) {
+      close();
+      return;
+    }
+    setPicked({ dashboardId: l.dashboardId, seq: Date.now() });
+    setTab("lead");
+    setFull(false);
+    setAutoOff(false);
+    setOpen(true);
+  };
   return (
     <>
       {expanded ? (
@@ -384,8 +454,22 @@ export const PlannerRail = ({
               testId="planner-rail-head"
               title={
                 <span className="flex flex-row items-center gap-2 min-w-0">
-                  <BotFace bot={{ ...lead, role: "lead" }} size={28} />
+                  <BotFace
+                    bot={{
+                      id: inDock ? inDock.botId : lead.botId,
+                      name: lead.name,
+                    }}
+                    size={28}
+                  />
                   <span className="truncate">{lead.name}</span>
+                  {place ? (
+                    <span
+                      className="truncate text-xs"
+                      style={{ opacity: 0.75, fontWeight: 400 }}
+                    >
+                      {place}
+                    </span>
+                  ) : null}
                   {leadModel ? (
                     <span
                       className="truncate text-xs"
@@ -464,6 +548,7 @@ export const PlannerRail = ({
               <PlannerLead
                 request={request}
                 current={current}
+                picked={picked}
                 leads={leads}
                 hidden={tab !== "lead"}
                 expanded={expanded}
@@ -525,13 +610,12 @@ export const PlannerRail = ({
           )}
         </Panel>
       </aside>
-      {/* The thin right sidebar (L): the lead's icon on every screen. */}
+      {/* The thin right sidebar: every team's lead, on every screen. */}
       <LeadDock
-        name={dashboardLead.name}
-        open={shown}
-        count={count}
-        pulse={pulse}
-        onToggle={shown ? close : () => setOpen(true)}
+        leads={dock}
+        selected={selected}
+        pulse={pulse && !shown}
+        onPick={pick}
       />
       {past ? (
         <OpenJobContext.Provider value={openFromPast}>

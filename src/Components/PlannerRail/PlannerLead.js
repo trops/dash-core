@@ -19,6 +19,8 @@ import { defaultLeadRequest } from "./plannerRailView";
  *
  * @param {object|null} request  the newest door's request ({ seq, … })
  * @param {string|null} current  the dashboard shown
+ * @param {{ dashboardId, seq }|null} [picked]  the lead picked in the right
+ *   sidebar (Release 7c): the chat is with it, over what a door asked for
  * @param {object[]} leads  every team lead (listLeads)
  * @param {boolean} hidden
  * @param {boolean} expanded  the rail's full view
@@ -39,6 +41,7 @@ import { defaultLeadRequest } from "./plannerRailView";
 const PlannerLeadView = ({
   request = null,
   current = null,
+  picked = null,
   leads = [],
   hidden = false,
   expanded = false,
@@ -66,10 +69,18 @@ const PlannerLeadView = ({
     shown.current = current;
     if (!activeRef.current) setAsked(null);
   }, [current]);
+  const pickSeq = picked ? picked.seq : null;
+  useEffect(() => {
+    if (pickSeq != null) setAsked(null);
+  }, [pickSeq]);
   // An open conversation isn't started over when its lead's newest chat
   // changes (it became it): its request is kept while the lead is the same.
   const lastReq = useRef(null);
-  const auto = defaultLeadRequest(leads, current, latest || {});
+  const auto = defaultLeadRequest(
+    leads,
+    picked ? picked.dashboardId : current,
+    latest || {},
+  );
   const kept = active && lastReq.current;
   const req = asked || (kept && kept.key === auto.key ? kept : auto);
   lastReq.current = req;

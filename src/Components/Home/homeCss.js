@@ -37,6 +37,7 @@ ${H} .dr-sidebar-item .truncate{overflow:visible!important;white-space:normal!im
 
 ${H} .dr-rail [data-testid="dash-nav"]>div:nth-child(2)>div:first-child{padding-left:10px!important;padding-right:0!important}
 ${H} .dr-sidebar-footer{padding:8px 12px 12px!important}${H} [data-testid="dash-nav-account-row"] button[aria-label^="Account"]:not([data-icon-only]){padding-left:7px!important;gap:8px!important}${H} [data-testid="dash-nav-account-row"] .dr-chat-avatar{width:22px!important;height:22px!important;background:${ink(14)}!important;color:${ink(80)}!important}
+${H} [data-testid="lead-dock"] button{border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important}${H} [data-testid="lead-dock"] button:hover{background:${ink(9)}!important}
 ${H} .dr-header{padding:14px 28px 2px!important}
 ${H} .dr-header .dr-subheading{font-size:20px!important;line-height:28px!important;font-weight:600!important;letter-spacing:-.015em!important}
 ${H} :is(.dr-header,.dash-team-top) button:not(.dr-btn-primary){border:0!important;background:transparent!important;border-radius:8px!important;min-height:32px;color:${ink(75)}!important;font-size:14px!important;font-weight:450!important;box-shadow:none!important}
@@ -49,10 +50,10 @@ ${H} .dr-btn-secondary:not([aria-pressed="true"],.dr-btn-danger){background:${in
 ${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"],[data-danger="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
 ${H} .dr-badge[data-state="neutral"]{background:${ink(8)}!important;color:${ink(62)}!important}
 ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
-${H} [data-testid="lead-dock"] span[style]{box-shadow:none!important;border-color:transparent!important}
 ${H} .dr-grid{gap:0!important;padding:0!important}
 ${H} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
-${H} .dr-grid [data-testid="preview-empty-cell"]{margin:24px 28px;width:calc(100% - 56px)!important;height:calc(100% - 48px)!important}
+${H} .dr-grid [data-testid="preview-empty-cell"]{margin:12px 16px;width:calc(100% - 32px)!important;height:calc(100% - 24px)!important}
+${H} .dr-grid :is([data-testid="widget-paused"],[data-testid="widget-stopped"]).rounded-xl{border:0!important;border-radius:0!important;padding:24px 28px!important}
 ${H} .dr-grid .dr-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:24px 28px!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${H} .dr-grid .dr-role-muted.truncate::first-letter{text-transform:uppercase}
 ${H} .dr-list-row-title{white-space:normal!important;overflow:visible!important}

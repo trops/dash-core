@@ -12,6 +12,7 @@ import {
   StatusBadge,
   useDashTokens,
 } from "@trops/dash-react";
+import { BotCharacter } from "../Bots/BotCharacter";
 import { avatarFamily, initialsOf } from "./botSummary";
 import { botSummary } from "../Bots/Workflow/WorkflowParts";
 import { botRoles } from "../Dashboard/SettingsPages/TeamPage";
@@ -91,12 +92,14 @@ const DirectoryRow = ({ bot, workspaces, picked, onPick }) => (
   <ListRow
     testId="bots-directory-row"
     leading={
-      <ChatAvatar
-        size="md"
-        color={isBuiltIn(bot) ? "amber" : avatarFamily(bot)}
-      >
-        {initialsOf(bot.name)}
-      </ChatAvatar>
+      <BotCharacter bot={bot} size={32}>
+        <ChatAvatar
+          size="md"
+          color={isBuiltIn(bot) ? "amber" : avatarFamily(bot)}
+        >
+          {initialsOf(bot.name)}
+        </ChatAvatar>
+      </BotCharacter>
     }
     title={bot.name || "Untitled bot"}
     control={<Caption>{rowCaption(bot, workspaces)}</Caption>}
@@ -241,12 +244,14 @@ export const BotDirectorySummary = ({
         <div className="flex flex-col gap-3">
           <div className="flex flex-row items-center justify-between gap-3 min-w-0">
             <span className="flex flex-row items-center gap-3 min-w-0">
-              <ChatAvatar
-                size="md"
-                color={builtIn ? "amber" : avatarFamily(bot)}
-              >
-                {initialsOf(bot.name)}
-              </ChatAvatar>
+              <BotCharacter bot={bot} size={32}>
+                <ChatAvatar
+                  size="md"
+                  color={builtIn ? "amber" : avatarFamily(bot)}
+                >
+                  {initialsOf(bot.name)}
+                </ChatAvatar>
+              </BotCharacter>
               <h3
                 className={`text-sm font-semibold truncate ${t.text}`}
                 data-testid="bot-summary-name"

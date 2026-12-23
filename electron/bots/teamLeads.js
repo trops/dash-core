@@ -11,6 +11,7 @@
  */
 "use strict";
 
+const { freeAvatar } = require("./leadAvatars");
 const { normalizeWorkspaceId, isOnTeam } = require("./teams");
 
 // Bots whose `instructions` hold only the user's own words; their built-in
@@ -131,7 +132,7 @@ function leadInstructions(dashboardName) {
 }
 
 /** The definition of a new (idle) lead for a dashboard. */
-function leadDefinition({ workspaceId, dashboardName, provider }) {
+function leadDefinition({ workspaceId, dashboardName, provider, avatar }) {
   const name = dashboardName || "Dashboard";
   return {
     name: `${name} Lead`,
@@ -139,6 +140,7 @@ function leadDefinition({ workspaceId, dashboardName, provider }) {
     // only while it still has that name (leadRename).
     namedFor: name,
     role: "lead",
+    avatar: avatar || null,
     workspaceId: normalizeWorkspaceId(workspaceId),
     // Its built-in instructions are added at run time
     // (builtinInstructions.js); these are only the user's own.
@@ -188,7 +190,8 @@ function leadRename(lead, dashboardName) {
  * @returns {{ action: "create", definition } |
  *           { action: "restore", id, patch } |
  *           { action: "none", reason: string, lead?: object,
- *             rename?: { name?: string, namedFor: string } }}
+ *             rename?: { name?: string, namedFor: string },
+ *             avatar?: string }}
  */
 function planEnsureLead({
   bots,
@@ -219,6 +222,8 @@ function planEnsureLead({
       reason: "exists",
       lead,
       ...(rename ? { rename } : {}),
+      // One from before avatars (NAV-014) gets its character.
+      ...(lead.avatar ? {} : { avatar: freeAvatar(bots) }),
     };
   }
   if (!force && teamSettings && teamSettings.leadEnabled === false) {
@@ -234,6 +239,7 @@ function planEnsureLead({
       workspaceId,
       dashboardName,
       provider: defaultLeadProvider(providers),
+      avatar: freeAvatar(bots),
     }),
   };
 }
