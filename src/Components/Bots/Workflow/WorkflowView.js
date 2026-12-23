@@ -490,6 +490,7 @@ export const WorkflowView = ({
   const botStep = selBot ? (
     <BotStepPanel
       bot={selBot}
+      team={teamSettings}
       n={stepNumber(selBot.id)}
       canUp={selIdx > 0}
       canDown={selIdx >= 0 && selIdx < line.length - 1}

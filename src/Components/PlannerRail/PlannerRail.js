@@ -9,7 +9,6 @@ import React, {
 import {
   Button2,
   ButtonIcon3,
-  ChatAvatar,
   FontAwesomeIcon,
   Panel,
   PanelHeader,
@@ -40,8 +39,15 @@ import {
 } from "./usePlannerOpen";
 import { RailComposer } from "./RailComposer";
 import { initials, latestChats, railJobs, railLead } from "./plannerRailView";
+import { BotFace } from "../Bots/BotFace";
+import { useLeadModel } from "./useLeadModel";
+import { WidthGrip, usePanelWidth } from "../Home/panelWidth";
 
 const EMPTY = [];
+
+// The theme insets a panel's title 8px past the tabs and the chat under it.
+const HEAD_CSS =
+  "html .lead-head .dr-panel-head.dr-panel-head{padding-left:16px!important}";
 
 /**
  * PlannerRail — the team lead's panel beside the screen (DASH-291; the
@@ -99,7 +105,13 @@ export const PlannerRail = ({
   const [overEditor, setOverEditor] = useState(false);
   // A message from the composer under Inbox, Running or History.
   const [send, setSend] = useState(null);
-  const width = railWidth(useWindowWidth());
+  const windowWidth = useWindowWidth();
+  // Wide enough to read; its edge drags it up to 60% of the window.
+  const [width, setWidth, range] = usePanelWidth("dash:lead-width", {
+    start: Math.max(railWidth(windowWidth), Math.min(windowWidth * 0.3, 620)),
+    min: 340,
+    max: Math.max(400, Math.round(windowWidth * 0.6)),
+  });
 
   const seenAt = useSeenAt(!(open && tab === "inbox"));
   const {
@@ -115,6 +127,7 @@ export const PlannerRail = ({
   // with this dashboard's lead.
   const [chatWith, setChatWith] = useState(null);
   const lead = chatWith || dashboardLead;
+  const leadModel = useLeadModel(lead.botId || null, open);
   const { jobs: openJobs } = useJobs(null, { open: true });
   const { jobs: ended } = useJobs(null, {
     limit: 50,
@@ -265,7 +278,7 @@ export const PlannerRail = ({
   // so only an inline !important beats it (John, 2026-12-20).
   const asideRef = useRef(null);
   useEffect(() => {
-    const el = asideRef.current && asideRef.current.firstElementChild;
+    const el = asideRef.current && asideRef.current.querySelector(".dr-panel");
     if (!el) return;
     if (expanded) el.style.removeProperty("border-radius");
     else el.style.setProperty("border-radius", "0", "important");
@@ -344,6 +357,15 @@ export const PlannerRail = ({
             : { width }
         }
       >
+        {expanded ? null : (
+          <WidthGrip
+            label={`${lead.name} width`}
+            side="left"
+            width={width}
+            range={range}
+            onChange={setWidth}
+          />
+        )}
         <Panel
           padding={false}
           spacing="p-0"
@@ -356,13 +378,23 @@ export const PlannerRail = ({
               view. */}
           {/* Not the Panel's direct child: dash-react's aurora CSS sizes a
               direct child's title 16px; the board's is 14px (DASH-330). */}
-          <div className="flex-shrink-0">
+          <div className="lead-head flex-shrink-0">
+            <style>{HEAD_CSS}</style>
             <PanelHeader
               testId="planner-rail-head"
               title={
                 <span className="flex flex-row items-center gap-2 min-w-0">
-                  <ChatAvatar size="md">{initials(lead.name)}</ChatAvatar>
+                  <BotFace bot={{ ...lead, role: "lead" }} size={28} />
                   <span className="truncate">{lead.name}</span>
+                  {leadModel ? (
+                    <span
+                      className="truncate text-xs"
+                      title="The model it runs on"
+                      style={{ opacity: 0.6, fontWeight: 400 }}
+                    >
+                      {leadModel}
+                    </span>
+                  ) : null}
                 </span>
               }
               actions={
@@ -374,6 +406,7 @@ export const PlannerRail = ({
                       icon="compress"
                       ariaLabel="Back to the rail"
                       tooltip="Back to the rail"
+                      tooltipSide="bottom"
                       onClick={back}
                     />
                   ) : (
@@ -383,12 +416,14 @@ export const PlannerRail = ({
                       icon="expand"
                       ariaLabel="Open in a window"
                       tooltip="Open in a window"
+                      tooltipSide="bottom"
                       onClick={openFull}
                     />
                   )}
                   <ButtonIcon3
                     icon="xmark"
                     ariaLabel={`Close ${lead.name}`}
+                    tooltipSide="bottom"
                     onClick={close}
                   />
                 </>

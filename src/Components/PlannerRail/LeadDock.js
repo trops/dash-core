@@ -1,6 +1,7 @@
 import React from "react";
-import { Button3, ChatAvatar, StatusBadge, Tooltip } from "@trops/dash-react";
+import { Button3, StatusBadge, Tooltip } from "@trops/dash-react";
 import { initials } from "./plannerRailView";
+import { BotFace } from "../Bots/BotFace";
 
 /**
  * LeadDock — the thin right sidebar on every screen (lead-workspace.md
@@ -35,7 +36,7 @@ export const LeadDock = ({
       borderLeft: "1px solid var(--hairline)",
     }}
   >
-    <Tooltip content={name}>
+    <Tooltip content={name} side="left">
       <span
         className={`relative block ${pulse && !open ? "animate-pulse" : ""}`}
         data-pulse={pulse && !open ? "true" : "false"}
@@ -53,7 +54,7 @@ export const LeadDock = ({
                 : undefined,
             }}
           >
-            <ChatAvatar size="md">{initials(name)}</ChatAvatar>
+            <BotFace bot={{ name, role: "lead" }} size={32} />
           </span>
         </Button3>
         {count > 0 && !open ? (

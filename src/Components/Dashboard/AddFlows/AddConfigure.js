@@ -25,7 +25,6 @@ import {
   listenSuggestion,
   liveTitle,
   settingFields,
-  sizeOptions,
   slotMap,
   startSettings,
 } from "./addFlows";
@@ -99,15 +98,16 @@ const SettingField = ({ field, value, onChange }) => {
  * Choose › 2 Try with your data › 3 Place). Left: the widget running with
  * your data (its name and picked choices, Live while it runs), its
  * settings, and "Listen to <widget>?" when one on the dashboard sends what
- * it takes. Right: 3 · Where it goes (the dashboard's cells; pick an empty
- * one), Size (the empty cells it can span) and Add to <dashboard>.
+ * it takes. Opened from a cell, it goes there; else the right has 3 · Where
+ * it goes (the dashboard's cells; pick an empty one). Add to <dashboard> is
+ * at the bottom. It takes one cell: Edit layout makes it bigger.
  *
  * @param {object} dashboard
  * @param {object} page  the shown page as a workspace ({ ...dashboard,
  *   layout })
  * @param {{ widgetKey, cell?, settings? }} request
- * @param {(o) => void} onAdd  { widgetKey, config, cell, cols, rows,
- *   settings, listen } — the caller places and saves it
+ * @param {(o) => void} onAdd  { widgetKey, config, cell, settings,
+ *   listen } — the caller places and saves it
  * @param {() => void} onBack  All widgets
  * @param {() => void} onClose
  * @param {(type) => void} onConnect
@@ -136,9 +136,10 @@ export const AddConfigure = ({
   const [cell, setCell] = useState(() =>
     defaultCell(page, request.cell ? request.cell.cellNumber : null),
   );
-  const sizes = sizeOptions(page, cell);
-  const [size, setSize] = useState("1x1");
-  const picked = sizes.find((s) => s.value === size) || sizes[0];
+  // Opened from a cell: it goes there, so nothing asks where.
+  const [fromCell] = useState(
+    () => !!(request.cell && cell && request.cell.cellNumber === cell),
+  );
   const slots = slotMap(page, cell, name);
   const suggestion = useMemo(
     () => listenSuggestion(page, config),
@@ -194,8 +195,12 @@ export const AddConfigure = ({
               {step(1, "Choose", false)}
               <span aria-hidden="true">›</span>
               {step(2, "Try with your data", true)}
-              <span aria-hidden="true">›</span>
-              {step(3, "Place", false)}
+              {fromCell ? null : (
+                <>
+                  <span aria-hidden="true">›</span>
+                  {step(3, "Place", false)}
+                </>
+              )}
             </div>
           </div>
           <div className="flex flex-row flex-1 min-h-0">
@@ -274,71 +279,65 @@ export const AddConfigure = ({
                 </Card>
               ) : null}
             </section>
-            <aside
-              className={`flex-shrink-0 box-border flex flex-col gap-4 p-5 border-l ${t.hairline} ${t.surface}`}
-              aria-label="Where it goes"
-              // The board's 340px column (no fixed-width class in the app's CSS).
-              style={{ width: 340 }}
-            >
-              <h3 className={`dr-heading text-sm font-semibold ${t.text}`}>
-                3 · Where it goes
-              </h3>
-              {slots.length ? (
-                <div
-                  className="grid grid-cols-3 gap-1.5"
-                  data-testid="add-configure-map"
-                >
-                  {slots.map((s) => (
-                    <button
-                      key={s.cell}
-                      type="button"
-                      disabled={!s.empty}
-                      aria-pressed={s.picked ? "true" : "false"}
-                      className={`h-[46px] rounded-md text-[11px] text-center px-1 truncate ${
-                        s.picked
-                          ? `border-2 border-dashed ${currentTheme["border-primary-medium"] || ""} ${t.accentSoft} ${t.text}`
-                          : `border ${t.hairline} ${t.well} ${t.muted} ${s.empty ? "cursor-pointer" : "cursor-default"}`
-                      }`}
-                      onClick={() => {
-                        if (!s.empty) return;
-                        setCell(s.cell);
-                        setSize("1x1");
-                      }}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {!cell ? (
-                <span className={`text-xs ${t.muted}`}>
-                  No empty spot: it goes on a new row.
-                </span>
-              ) : null}
-              <SelectInput
-                label="Size"
-                value={picked.value}
-                onChange={(v) => setSize(v && v.target ? v.target.value : v)}
-                options={sizes.map((o) => ({ value: o.value, label: o.label }))}
-              />
-              <div className="mt-auto flex flex-col">
-                <Button
-                  block
-                  title={`Add to ${dashName}`}
-                  onClick={() =>
-                    onAdd({
-                      widgetKey: key,
-                      config,
-                      cell,
-                      cols: picked.cols,
-                      rows: picked.rows,
-                      settings,
-                      listen: listen === true ? suggestion : null,
-                    })
-                  }
-                />
-              </div>
-            </aside>
+            {fromCell ? null : (
+              <aside
+                className={`flex-shrink-0 box-border flex flex-col gap-4 p-5 border-l ${t.hairline} ${t.surface}`}
+                aria-label="Where it goes"
+                // The board's 340px column (no fixed-width class in the app's CSS).
+                style={{ width: 340 }}
+              >
+                <h3 className={`dr-heading text-sm font-semibold ${t.text}`}>
+                  3 · Where it goes
+                </h3>
+                {slots.length ? (
+                  <div
+                    className="grid grid-cols-3 gap-1.5"
+                    data-testid="add-configure-map"
+                  >
+                    {slots.map((s) => (
+                      <button
+                        key={s.cell}
+                        type="button"
+                        disabled={!s.empty}
+                        aria-pressed={s.picked ? "true" : "false"}
+                        className={`h-[46px] rounded-md text-[11px] text-center px-1 truncate ${
+                          s.picked
+                            ? `border-2 border-dashed ${currentTheme["border-primary-medium"] || ""} ${t.accentSoft} ${t.text}`
+                            : `border ${t.hairline} ${t.well} ${t.muted} ${s.empty ? "cursor-pointer" : "cursor-default"}`
+                        }`}
+                        onClick={() => {
+                          if (!s.empty) return;
+                          setCell(s.cell);
+                        }}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {!cell ? (
+                  <span className={`text-xs ${t.muted}`}>
+                    No empty spot: it goes on a new row.
+                  </span>
+                ) : null}
+              </aside>
+            )}
+          </div>
+          <div
+            className={`flex flex-row justify-end px-5 py-3.5 border-t ${t.hairline}`}
+          >
+            <Button
+              title={`Add to ${dashName}`}
+              onClick={() =>
+                onAdd({
+                  widgetKey: key,
+                  config,
+                  cell,
+                  settings,
+                  listen: listen === true ? suggestion : null,
+                })
+              }
+            />
           </div>
         </SettingsModal>
       </div>

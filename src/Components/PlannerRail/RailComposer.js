@@ -43,7 +43,7 @@ export const RailComposer = ({ name, onSend }) => {
       value={draft}
       onChange={setDraft}
       onSend={() => send(draft)}
-      placeholder={`Message ${name}`}
+      placeholder="Message the lead"
       sendLabel="Send"
       rows={1}
       hint={null}

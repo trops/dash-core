@@ -2,7 +2,7 @@
  * auroraTokens — the Aurora design tokens for a theme, at its strength.
  *
  * Aurora keeps its look (the approved boards' flat dark/light base, spacing,
- * text colours; no glass, glow or background mesh); a theme colours it
+ * text colours; no glass or glow; the page has its gradient); a theme colours it
  * within limits:
  *   - its accent (the first colourful channel) drives buttons, selected
  *     states, ticked boxes, focus rings and links, in shades picked to read
@@ -120,6 +120,9 @@ function mixHex(a, pct, b) {
   );
 }
 
+// Text on a bright accent.
+const INK = "#0d1017";
+
 const mix = (c, pct, base) => `color-mix(in srgb, ${c} ${pct}%, ${base})`;
 
 /** A channel's shades as hex: { 50: "#…", …, 950: "#…" } (missing → null). */
@@ -153,10 +156,18 @@ export function auroraTokens(pals, mode, strength) {
     [pals.secondary, pals.tertiary, pals.primary].find(
       (x) => x && x !== accentPal,
     ) || accentPal;
-  const fill = readable(accentPal, [600, 700, 800, 900], "#ffffff");
   const dark = m === "dark";
   const accent = dark ? accentPal[400] : accentPal[500];
   const accent2 = dark ? second[400] : second[500];
+  // A button's fill and its text: white on shade 600 where that reads; a
+  // bright accent (lime, yellow, teal) stays bright and takes dark text.
+  const bright =
+    accentPal[600] &&
+    contrast(accentPal[600], "#ffffff") < 4.5 &&
+    contrast(accent, INK) >= 4.5;
+  const fill = bright
+    ? accent
+    : readable(accentPal, [600, 700, 800, 900], "#ffffff");
   // Checked on the surfaces people actually see — tinted at this strength.
   const seen = [
     mixHex(dark ? p[900] : p[50], k.surface, base.solid),
@@ -166,6 +177,7 @@ export function auroraTokens(pals, mode, strength) {
   const accentText = dark
     ? readable(accentPal, [400, 300, 200, 100, 50], seen)
     : readable(accentPal, [600, 700, 800, 900, 950], seen);
+  const glow = dark ? [18, 13, 9] : [14, 10, 7];
   const tokens = {
     "--bg": mix(dark ? p[950] : p[100], k.bg, base.bg),
     "--chat-shell": mix(dark ? p[950] : p[100], k.chatShell, base.chatShell),
@@ -183,14 +195,18 @@ export function auroraTokens(pals, mode, strength) {
     "--accent-soft": mix(accent, dark ? 16 : 14, "transparent"),
     "--accent-grad": `linear-gradient(135deg, ${fill}, ${fill})`,
     "--accent-fill": fill,
+    "--on-accent": bright ? INK : "#ffffff",
     "--brand-grad": `linear-gradient(140deg, ${accent}, ${accent2})`,
-    // The boards have no glow and a flat page: dash-react paints none, and
-    // these stay "none" so a theme doesn't bring them back (the keys stay:
-    // readers use var(--mesh), var(--bg)).
+    // No glow on controls (the boards); the page keeps its gradient (John,
+    // 2026-12-22), painted by dash-electron's body.
     "--accent-glow": "none",
     "--focus-ring": accentText,
     "--accent-text": accentText,
-    "--mesh": "none",
+    "--mesh": [
+      `radial-gradient(520px 380px at 2% -12%, ${mix(accent, glow[0], "transparent")}, transparent 62%)`,
+      `radial-gradient(560px 400px at 98% 4%, ${mix(accent2, glow[1], "transparent")}, transparent 60%)`,
+      `radial-gradient(600px 520px at 60% 115%, ${mix(accent, glow[2], "transparent")}, transparent 60%)`,
+    ].join(", "),
   };
   return tokens;
 }

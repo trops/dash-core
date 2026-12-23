@@ -875,6 +875,16 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
       cost: "Free · waits for CI",
       used: [],
     },
+    {
+      id: "chk_files",
+      name: "These files didn't change",
+      what: "None of them changed.",
+      kind: "package",
+      source: "yours",
+      inputs: [{ key: "globs", label: "Files", default: "", required: true }],
+      cost: "Free · instant",
+      used: [],
+    },
   ];
   let put;
   let opened;
@@ -891,6 +901,30 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
   });
   afterEach(() => window.removeEventListener("dash:open-create", onOpen));
 
+  it("a check with a required field waits for it before it's put on the step", async () => {
+    draw();
+    pick(screen.getAllByTestId("workflow-step")[1]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "These files didn't change" }),
+    );
+    expect(put).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Fill in Files to add this check."),
+    ).toBeInTheDocument();
+    const field = screen.getByLabelText("Files");
+    fireEvent.change(field, { target: { value: "package.json" } });
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          libraryId: "chk_files",
+          values: { globs: "package.json" },
+        }),
+      ),
+    );
+  });
+
   it("a check row shows its panel: Pick a check lists the library by source", async () => {
     draw();
     pick(screen.getAllByTestId("workflow-step")[1]);
@@ -901,7 +935,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
         screen
           .getAllByTestId("check-picker-group")
           .map((g) => g.textContent.slice(0, 13)),
-      ).toEqual(["Your checks1T", "From packages", "Built in1The "]),
+      ).toEqual(["Your checks2T", "From packages", "Built in1The "]),
     );
     expect(screen.getByText("None yet.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
@@ -961,4 +995,32 @@ it("a check step's Send back To names another bot of the team (CHK-006)", async 
   });
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].checks.steps[0].backTo).toBe("coder");
+});
+
+// The card cut SOUL.md to a few words and named no tools (John, 2026-12-22).
+it("a step's card names its tools, its files and what it asks before", () => {
+  const { stepSummary } = require("./WorkflowParts");
+  const rows = Object.fromEntries(
+    stepSummary({
+      instructions: "# Reminder\n\nYou remind the user.\nBe short.",
+      mcpServers: ["Atlassian", "Slack"],
+      toolSelections: {
+        Atlassian: ["search", "fetch", "a", "b", "c", "d", "e", "f"],
+      },
+      builtinTools: "read-only",
+      projects: ["/Users/jo/notes"],
+    }),
+  );
+  expect(rows["SOUL.md"]).toEqual([
+    "# Reminder",
+    "You remind the user.",
+    "Be short.",
+  ]);
+  expect(rows.Tools).toEqual([
+    "Atlassian: A, B, C, D, E, F and 2 more",
+    "Slack: every tool",
+  ]);
+  expect(rows.Files).toEqual(["Read only, only in ~/notes"]);
+  expect(rows["Asks before"][0]).toMatch(/^Anything that sends/);
+  expect(rows.Commands).toBeUndefined();
 });

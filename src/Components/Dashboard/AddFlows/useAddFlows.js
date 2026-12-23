@@ -5,7 +5,7 @@ import { withPlaceLayout } from "../WidgetSheet";
 import { AddGallery } from "./AddGallery";
 import { AddConfigure } from "./AddConfigure";
 import { installedKeyFor, placeWidget, withListen } from "./addFlows";
-import { previewGhost, useOpenPicker } from "./addFlowStore";
+import { previewGhost } from "./addFlowStore";
 
 /** The shown page as a workspace, and where it lives on the dashboard. */
 export function pageOf(dashboard, pageId) {
@@ -30,8 +30,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * useAddFlows — the add flows for DashboardStage (DASH-315): the gallery
  * and the Try step, opened by `dash:add-widget` ({ workspaceId, open:
- * "gallery" | "configure" | "install", query?, tab?, cell?, widgetKey?,
- * settings?, registry? }) from an empty cell's picker, the lead's
+ * "gallery" | "configure" | "install", query?, cell?, widgetKey?,
+ * settings?, registry? }) from the lead's
  * suggestions and the gallery itself. Add places the widget on the shown
  * page and saves the dashboard straight away, as the widget menu's Remove
  * does.
@@ -46,11 +46,11 @@ export function useAddFlows({
   canSave,
   save,
   openProviders,
+  edit,
 }) {
   const [flow, setFlow] = useState(null);
-  const [, setOpenPicker] = useOpenPicker();
   const ref = useRef(null);
-  ref.current = { dashboard, enabled };
+  ref.current = { dashboard, enabled, edit };
   useEffect(() => {
     const on = (e) => {
       const d = (e && e.detail) || {};
@@ -62,7 +62,6 @@ export function useAddFlows({
         setFlow({
           kind: "gallery",
           query: d.query || "",
-          tab: d.tab || "widgets",
           cell: d.cell || null,
           seq: Date.now(),
         });
@@ -146,14 +145,12 @@ export function useAddFlows({
       ? withListen(placed.workspace, placed.item, o.listen)
       : placed.workspace;
     setFlow(null);
-    setOpenPicker(null);
     previewGhost.set(null);
     save(withPlaceLayout(dashboard, page.where, ws));
   };
 
   const close = () => {
     setFlow(null);
-    setOpenPicker(null);
   };
 
   let modals = null;
@@ -194,24 +191,6 @@ export function useAddFlows({
             }),
           );
         }}
-        onDescribeBot={() => {
-          close();
-          window.dispatchEvent(
-            new CustomEvent("dash:open-workspace", {
-              detail: {
-                key: "role:dashlead",
-                making: {
-                  kind: "bot",
-                  target: {
-                    id: String(dashboard.id),
-                    name: dashboard.name || "",
-                  },
-                },
-                way: "ai",
-              },
-            }),
-          );
-        }}
         onClose={close}
       />
     );
@@ -231,7 +210,7 @@ export function useAddFlows({
         onAdd={add}
         onBack={() =>
           setFlow({
-            ...(flow.from || { kind: "gallery", query: "", tab: "widgets" }),
+            ...(flow.from || { kind: "gallery", query: "" }),
             kind: "gallery",
             cell: flow.cell,
             seq: Date.now(),
@@ -245,7 +224,13 @@ export function useAddFlows({
 
   const addInPlace = useMemo(
     () =>
-      enabled && dashboard ? { workspaceId: dashboard.id, dashboard } : null,
+      enabled && dashboard
+        ? {
+            workspaceId: dashboard.id,
+            dashboard,
+            edit: () => ref.current.edit && ref.current.edit(),
+          }
+        : null,
     [enabled, dashboard],
   );
   return { addInPlace, modals };

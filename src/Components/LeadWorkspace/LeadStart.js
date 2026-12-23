@@ -245,7 +245,7 @@ export const LeadStart = ({ ws }) => {
           value={draft}
           onChange={(v) => setDraft(v)}
           onSend={() => ask()}
-          placeholder={railBox ? `Message ${name}` : "Reply"}
+          placeholder={railBox ? "Message the lead" : "Reply"}
           hint={null}
           sendLabel={railBox ? "Send" : "Ask"}
           above={

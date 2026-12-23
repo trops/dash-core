@@ -58,7 +58,10 @@ const AuroraPreview = ({ theme, variant, v, compact }) => {
         <span
           data-testid="preview-button"
           className="px-2 py-0.5 rounded text-xs font-semibold"
-          style={{ background: "var(--accent-grad)", color: "#ffffff" }}
+          style={{
+            background: "var(--accent-grad)",
+            color: "var(--on-accent, #ffffff)",
+          }}
         >
           Button
         </span>

@@ -613,6 +613,7 @@ export const WidgetSidebar = ({
       >
         <div className="flex flex-col gap-3 p-4">
           <SegmentedControl
+            block
             size="sm"
             ariaLabel="Widgets from"
             value={activeTab}
@@ -807,7 +808,7 @@ export const WidgetSidebar = ({
               {recent.length > 0 ? (
                 <Sidebar.Group label="Recently created">
                   <div
-                    className="flex flex-col gap-1"
+                    className="flex flex-col gap-2"
                     data-testid="recently-created"
                   >
                     {recent.map(({ key, widget }) => (
@@ -823,7 +824,7 @@ export const WidgetSidebar = ({
               ) : null}
               {authorNames.map((author) => (
                 <Sidebar.Group key={author} label={author}>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-2">
                     {filteredGrouped[author].map(({ key, widget }) => (
                       <DraggableWidgetItem
                         key={key}

@@ -461,6 +461,18 @@ describe("DashSidebar — collapsed: the Dashboards menu (John, 2026-12-15)", ()
   });
 });
 
+describe("DashSidebar — collapsed: the account", () => {
+  test("its icon stays, without its name, over the expand button", () => {
+    nav({ collapsed: true });
+    const row = screen.getByTestId("dash-nav-account-row");
+    const account = within(row).getByRole("button", { name: /^Account/ });
+    expect(account).not.toHaveTextContent("Account");
+    expect(
+      within(row).getByRole("button", { name: "collapse" }),
+    ).toBeInTheDocument();
+  });
+});
+
 // Screen map mark 64: the + beside Dash opens the Create window.
 describe("DashSidebar — the + beside Dash", () => {
   test("Make something is in the header beside Dash and calls onCreate", () => {

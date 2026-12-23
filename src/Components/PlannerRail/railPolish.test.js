@@ -177,7 +177,7 @@ describe("a new conversation in the rail (LeadStart)", () => {
   test("Message <lead>, Send, and chips that ask", () => {
     const w = ws();
     render(<LeadStart ws={w} />);
-    expect(screen.getByPlaceholderText("Message Probe Lead")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Message the lead")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "What's running right now?" }),

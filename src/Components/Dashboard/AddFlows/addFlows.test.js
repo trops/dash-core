@@ -15,12 +15,10 @@ import {
   listenSuggestion,
   liveTitle,
   matchWidgets,
-  pickerChoices,
   placeWidget,
   providerStatus,
   searchWords,
   settingFields,
-  sizeOptions,
   slotMap,
   startSettings,
   widgetsIn,
@@ -104,14 +102,14 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
     ]);
   });
 
-  test("categories come from providers, names and who made it", () => {
+  test("categories: Dash's own, and who made it", () => {
     const by = Object.fromEntries(
       rows().map((r) => [r.title, categoriesOf(r, { dashIds: DASH })]),
     );
     expect(by["Job run"]).toEqual(["dash"]);
-    expect(by["Pull requests"]).toEqual(["code"]);
-    expect(by["Ticket list"]).toEqual(["tickets"]);
-    expect(by["Runs this week"]).toEqual(["charts", "mine"]);
+    expect(by["Pull requests"]).toEqual([]);
+    expect(by["Ticket list"]).toEqual([]);
+    expect(by["Runs this week"]).toEqual(["mine"]);
     expect(isMadeByYou("trops.a.B", {}, "@trops")).toBe(true);
     expect(isMadeByYou("other.a.B", {}, "trops")).toBe(false);
   });
@@ -124,6 +122,12 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
         (r) => r.title,
       ),
     ).toEqual(["Job run", "Runs this week", "Ticket list", "Pull requests"]);
+    // All has it too.
+    expect(
+      widgetsIn("all", rows(), { onDashboard, appProviders }).map(
+        (r) => r.title,
+      ),
+    ).toContain("Talk to a bot");
     expect(
       widgetsIn("dash", rows(), { dashIds: DASH }).map((r) => r.title),
     ).toEqual(["Job run", "Talk to a bot"]);
@@ -170,25 +174,6 @@ describe("the gallery's widgets (DASH-315, the AddGallery board)", () => {
       sidebarLayout: [{ id: 3, component: "d.e.F" }],
     };
     expect([...keysOnDashboard(d)].sort()).toEqual(["a.b.C", "d.e.F"]);
-  });
-});
-
-describe("the in-place picker (DASH-315, the AddInPlace board)", () => {
-  test("two choices: installed matches, then the registry's", () => {
-    const registry = [
-      { key: "@x/review/ReviewQueue", name: "Review queue" },
-      { key: "@x/pr/PullRequests", name: "Pull requests" },
-    ];
-    const got = pickerChoices(rows(), registry, "pull requests review");
-    expect(got.map((c) => [c.title, c.registry])).toEqual([
-      ["Pull requests", false],
-      ["Review queue", true],
-    ]);
-    // Nothing typed: the first suggestions, no registry.
-    expect(pickerChoices(rows(), registry, "").map((c) => c.title)).toEqual([
-      "Job run",
-      "Talk to a bot",
-    ]);
   });
 });
 
@@ -249,21 +234,11 @@ describe("Try with your data (DASH-315, the AddConfigure board)", () => {
     expect(defaultCell(ws(), "1.1")).toBe("1.2");
   });
 
-  test("Size: blocks of empty cells from the picked one", () => {
-    expect(sizeOptions(ws(), "1.2").map((o) => o.label)).toEqual([
-      "1 column, 1 row",
-      "2 columns, 1 row",
-      "1 column, 2 rows",
-    ]);
-    expect(sizeOptions(ws(), null).map((o) => o.value)).toEqual(["1x1"]);
-  });
-
-  test("Add puts it in the cell with its settings, spanning what was picked", () => {
+  test("Add puts it in the cell with its settings", () => {
     const out = placeWidget(ws(), {
       widgetKey: "trops.github.PullRequests",
       config: cfg,
       cell: "1.2",
-      cols: 2,
       settings: { filter: "all" },
     });
     const g = out.workspace.layout.find((i) => i.id === 1).grid;
@@ -271,8 +246,7 @@ describe("Try with your data (DASH-315, the AddConfigure board)", () => {
     expect(out.item.component).toBe("trops.github.PullRequests");
     expect(out.item.userPrefs).toEqual({ filter: "all" });
     expect(g["1.2"].component).toBe(out.item.id);
-    expect(g["1.2"].span).toEqual({ row: 1, col: 2 });
-    expect(g["1.3"].hide).toBe(true);
+    expect(g["1.3"].hide).toBeFalsy();
   });
 
   test("a full grid gets a new row", () => {

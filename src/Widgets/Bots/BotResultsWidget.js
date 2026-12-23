@@ -30,6 +30,8 @@ import { ApprovalPreview } from "../../Components/Bots/ApprovalPreview";
 import { scheduleLabel } from "../../Components/Create/planChecklist";
 import { shortToolName } from "../../utils/toolNames";
 import { actionState, answerShape } from "./answerShape";
+import { BotFace } from "../../Components/Bots/BotFace";
+import { Brief, briefOf } from "./Brief";
 import { resultsBotOf } from "../../utils/resultsLink";
 
 function api() {
@@ -145,10 +147,13 @@ const Answer = ({
   strong,
   hairline,
   full,
+  brief = null,
   onMore = null,
 }) => {
   const statusTokens = useStatusTokens();
   const [whole, setWhole] = useState(false);
+  if (brief && !whole && !compact)
+    return <Brief brief={brief} onWhole={() => setWhole(true)} />;
   const wholeLink =
     !compact && (shape.paragraphs || []).length > 1 ? (
       <button
@@ -274,14 +279,16 @@ const Answer = ({
       data-testid="bot-results-answer"
     >
       {whole ? full : (shape.paragraphs || []).join("\n\n")}
-      {whole && shape.kind !== "text" ? (
+      {whole && (brief || shape.kind !== "text") ? (
         <div className="pt-2">
           <button
             type="button"
             className={`text-xs font-semibold underline ${muted}`}
             onClick={() => setWhole(false)}
           >
-            {shape.kind === "short" ? "Show less" : "Show it as a list"}
+            {brief || shape.kind === "short"
+              ? "Show less"
+              : "Show it as a list"}
           </button>
         </div>
       ) : null}
@@ -329,6 +336,7 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
     (bot && ((team.lastRunByBot || {})[bot.id] || {}).output) || null;
   const toEnd =
     !!lastOutput &&
+    !briefOf(lastOutput) &&
     answerShape(toPlainText(lastOutput)).kind === "text" &&
     !(bot && team.approvalsFor && team.approvalsFor(bot.id).length);
   useLayoutEffect(() => {
@@ -371,6 +379,7 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
   const failed = !running && run && run.status === "failed";
   const full = run && run.output ? toPlainText(run.output) : "";
   const shape = answerShape(full);
+  const brief = briefOf(run && run.output);
   // A bot with checks shows its last work that passed (bot-checks PRD).
   const at = run
     ? dayTime(
@@ -418,6 +427,7 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
           strong={strong}
           hairline={hairline}
           full={full}
+          brief={brief}
           onMore={() => openBotsView(dashboardId, bot.id, "conversation")}
         />
       </div>
@@ -425,16 +435,8 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
 
   return (
     <div ref={rootRef} className="flex flex-col h-full min-h-0">
-      <div
-        className={`flex flex-row items-center gap-3 pb-3 border-b ${hairline}`}
-      >
-        {compact ? null : (
-          <span
-            className={`dr-chat-card flex flex-shrink-0 items-center justify-center h-10 w-10 rounded-lg border ${hairline}`}
-          >
-            <FontAwesomeIcon icon="robot" className={`h-4 w-4 ${muted}`} />
-          </span>
-        )}
+      <div className="flex flex-row items-center gap-3 pb-2">
+        {compact ? null : <BotFace bot={bot} size={32} />}
         <span className="flex-1 min-w-0 flex flex-col gap-0.5">
           <span className={`text-sm font-semibold truncate ${strong}`}>
             {bot.name}
@@ -583,6 +585,7 @@ export const BotResultsContent = ({ botId, dashboardId, widgetId, team }) => {
                 strong={strong}
                 hairline={hairline}
                 full={full}
+                brief={brief}
                 onMore={() => openBotsView(dashboardId, bot.id, "conversation")}
               />
               {shape.kind === "short" && schedule && !compact ? (

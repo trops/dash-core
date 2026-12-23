@@ -90,7 +90,8 @@ import { MissingWidgetsModal } from "../../Widget/MissingWidgetsModal";
 import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { WorkflowView } from "../Bots/Workflow/WorkflowView";
-import { TeamStrip } from "../Bots/TeamStrip";
+import { TeamActions, TeamStrip } from "../Bots/TeamStrip";
+import { HOME_CSS } from "../Home/homeCss";
 import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
@@ -2476,6 +2477,7 @@ const DashboardStageInner = ({
     save: (next) =>
       saveRightAway(reconcileWorkspaceAfterLayoutChange(next), "widget"),
     openProviders: () => openAppSettings("providers"),
+    edit: () => previewMode && handleToggleEditMode(),
   });
 
   // Stable refs for tab/dashboard handlers so the open/close-dashboard
@@ -3348,7 +3350,8 @@ const DashboardStageInner = ({
       {/* ─── Main Content Area ──────────────────────── */}
       <DndProvider backend={HTML5Backend}>
         <EditSelectionContext.Provider value={editSelectionValue}>
-          <div className="flex flex-row flex-1 overflow-hidden">
+          <style>{HOME_CSS}</style>
+          <div className="dash-home flex flex-row flex-1 overflow-hidden">
             {!popout && !isEditingDashboard && (
               <DashSidebar
                 collapsed={sidebarCollapsed}
@@ -3380,11 +3383,24 @@ const DashboardStageInner = ({
             {/* Clip, not hidden (DASH-319): a hidden box can still be
                 scrolled by a focus or scrollIntoView inside a widget, which
                 slid the header and team strip off the top. */}
-            <div className="flex flex-col flex-1 min-w-0 overflow-clip">
+            <div
+              className="flex flex-col flex-1 min-w-0 overflow-clip"
+              style={{ containerType: "inline-size", containerName: "dash" }}
+            >
               {workspaceSelected !== null ? (
                 <>
                   {stageMode === "bots" || stageMode === "goals" ? null : (
                     <DashboardHeader
+                      actions={
+                        hasTeamStrip ? (
+                          <TeamActions
+                            jobsRunning={jobButtonCounts.running}
+                            jobsNeedYou={jobButtonCounts.needYou}
+                            onOpenWorkflow={() => setStageMode("bots")}
+                            onOpenJobs={() => setStageMode("goals")}
+                          />
+                        ) : null
+                      }
                       workspace={workspaceSelected}
                       preview={popout ? true : previewMode}
                       onClickEdit={
@@ -3560,14 +3576,11 @@ const DashboardStageInner = ({
                       <>
                         {/* The team, on the dashboard (DASH-290). */}
                         {hasTeamStrip ? (
-                          <div className="flex-shrink-0 px-7 pb-4">
+                          <div className="flex-shrink-0">
                             <TeamStrip
                               workspace={workspaceSelected}
                               team={team}
-                              jobsRunning={jobButtonCounts.running}
-                              jobsNeedYou={jobButtonCounts.needYou}
-                              onOpenWorkflow={() => setStageMode("bots")}
-                              onOpenJobs={() => setStageMode("goals")}
+                              actions={false}
                             />
                           </div>
                         ) : null}

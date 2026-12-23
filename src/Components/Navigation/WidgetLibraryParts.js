@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { useDrag } from "react-dnd";
-import { Button3, ListRow, SectionLabel, SelectInput } from "@trops/dash-react";
+import {
+  Button3,
+  FontAwesomeIcon,
+  ListRow,
+  SectionLabel,
+  SelectInput,
+  useDashTokens,
+} from "@trops/dash-react";
 import { SIDEBAR_WIDGET_TYPE } from "../../utils/dragTypes";
 import { getUserConfigurableProviders } from "../../utils/providerUtils";
 import { bareComponentName } from "../../utils/scopedComponentId";
@@ -61,8 +68,8 @@ export function widgetRowMeta(widgetKey, widget = {}) {
 }
 
 /**
- * A widget in the Add tab: the board's list row (DASH-331, dash-react
- * ListRow: its name, then its package). Drag it onto the dashboard, or —
+ * A widget in the Add tab: a box with a grip, so it reads as something to
+ * pick up (John, 2026-12-22), around its name and package. Drag it onto the dashboard, or —
  * with an empty cell picked — click it to place it there (phase 1d).
  */
 export const DraggableWidgetItem = ({ widgetKey, widget, onPick = null }) => {
@@ -74,16 +81,22 @@ export const DraggableWidgetItem = ({ widgetKey, widget, onPick = null }) => {
     }),
     [widgetKey],
   );
+  const t = useDashTokens();
   return (
     <div
       ref={drag}
-      className={`cursor-grab select-none ${isDragging ? "opacity-30" : ""}`}
+      className={`cursor-grab select-none rounded-lg border ${t.surface} ${t.hairline} ${isDragging ? "opacity-30" : ""}`}
       data-widget-key={widgetKey}
     >
       <ListRow
         title={widgetTitle(widgetKey, widget)}
         meta={widgetRowMeta(widgetKey, widget) || null}
         onClick={onPick ? () => onPick(widgetKey) : null}
+        control={
+          <span className={`pr-3 text-xs ${t.faint}`} aria-hidden="true">
+            <FontAwesomeIcon icon="grip-vertical" />
+          </span>
+        }
       />
     </div>
   );
@@ -105,7 +118,7 @@ export const WidgetGroup = ({
   const shown = all ? items : items.slice(0, GROUP_PREVIEW);
   const more = items.length - shown.length;
   return (
-    <div className="flex flex-col gap-1" data-testid={testId}>
+    <div className="flex flex-col gap-2" data-testid={testId}>
       <SectionLabel>{label}</SectionLabel>
       {shown.map(({ key, widget }) => (
         <DraggableWidgetItem

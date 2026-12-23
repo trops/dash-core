@@ -23,25 +23,16 @@ import { DASH_ORDER } from "./dashOrder";
 // The Dash widgets in the boards' order (DASH-314's rail, DASH-315's cards).
 export { DASH_ORDER };
 
-/** The gallery's categories, in the board's order. */
+/**
+ * The gallery's categories (John, 2026-12-22): none about a topic, so they
+ * make sense whatever your dashboards are for; the search finds topics.
+ */
 export const GALLERY_CATEGORIES = [
-  { key: "suggested", label: "Suggested for this dashboard" },
-  { key: "dash", label: "Dash: jobs, bots, chat" },
-  { key: "code", label: "Code & pull requests" },
-  { key: "tickets", label: "Tickets" },
-  { key: "charts", label: "Charts & numbers" },
+  { key: "all", label: "All" },
+  { key: "dash", label: "Dash" },
   { key: "mine", label: "Made by you" },
   { key: "registry", label: "Registry" },
 ];
-
-// What puts a widget under Code / Tickets / Charts: words in its provider
-// types, its package's category, its name or description.
-const CODE_WORDS =
-  /\b(github|gitlab|bitbucket|git|pull requests?|prs?|commits?|repos?|ci|code)\b/i;
-const TICKET_WORDS =
-  /\b(jira|linear|asana|trello|clickup|issues?|tickets?|tasks?)\b/i;
-const CHART_WORDS =
-  /\b(charts?|graphs?|metrics?|analytics|stats?|numbers?|counts?|trends?|kpis?)\b/i;
 
 const lc = (v) => String(v == null ? "" : v).toLowerCase();
 
@@ -69,14 +60,10 @@ export function isMadeByYou(key, widget = {}, username = "") {
   return pkg.startsWith(`@${me}/`) || scope === me;
 }
 
-/** The categories a widget row belongs to (not "suggested" / "registry"). */
+/** The categories a widget row belongs to (not "all" / "registry"). */
 export function categoriesOf(row, { dashIds, username = "" } = {}) {
   const out = [];
   if (dashIds && dashIds.has(row.key)) out.push("dash");
-  const words = widgetWords(row);
-  if (CODE_WORDS.test(words)) out.push("code");
-  if (TICKET_WORDS.test(words)) out.push("tickets");
-  if (CHART_WORDS.test(words)) out.push("charts");
   if (isMadeByYou(row.key, row.widget, username)) out.push("mine");
   return out;
 }
@@ -116,14 +103,15 @@ export function keysOnDashboard(dashboard) {
 }
 
 /**
- * A category's widgets. Suggested: what isn't on the dashboard yet, the
- * ones you can add now (their providers set up) before the ones that need
- * one.
+ * A category's widgets. All: every one. Suggested (the empty cell's
+ * picker): what isn't on the dashboard yet. Both list the ones you can add
+ * now (their providers set up) before the ones that need one.
  */
 export function widgetsIn(category, rows, ctx = {}) {
   const { onDashboard = new Set(), appProviders = {} } = ctx;
-  if (category === "suggested") {
-    const left = rows.filter((r) => !onDashboard.has(r.key));
+  if (category === "all" || category === "suggested") {
+    const left =
+      category === "all" ? rows : rows.filter((r) => !onDashboard.has(r.key));
     const ready = (r) => (providerStatus(r.widget, appProviders).ready ? 0 : 1);
     return left
       .map((r, i) => ({ r, i }))
@@ -294,61 +282,18 @@ export function defaultCell(pageWorkspace, wanted = null) {
 }
 
 /**
- * The sizes a widget can take from its cell: every block of empty cells
- * that starts there, up to 3 × 3 ("1 column, 1 row", "2 columns, 1 row" …).
- * Without a cell (the grid is full: it goes on a new row) only 1 × 1.
- */
-export function sizeOptions(pageWorkspace, cell) {
-  const one = [{ value: "1x1", cols: 1, rows: 1, label: "1 column, 1 row" }];
-  const grid = targetGrid(pageWorkspace);
-  if (!grid || !cell) return one;
-  const g = grid.grid;
-  const [r0, c0] = String(cell).split(".").map(Number);
-  const free = (r, c) => {
-    if (r > (g.rows || 0) || c > (g.cols || 0)) return false;
-    const x = g[cellKey(r, c)];
-    return !x || (!x.component && !x.hide);
-  };
-  const out = [];
-  for (let rows = 1; rows <= 3; rows++) {
-    for (let cols = 1; cols <= 3; cols++) {
-      let ok = true;
-      for (let r = r0; r < r0 + rows && ok; r++) {
-        for (let c = c0; c < c0 + cols && ok; c++) {
-          if (!free(r, c)) ok = false;
-        }
-      }
-      if (!ok) continue;
-      out.push({
-        value: `${cols}x${rows}`,
-        cols,
-        rows,
-        label: `${cols} ${cols === 1 ? "column" : "columns"}, ${rows} ${
-          rows === 1 ? "row" : "rows"
-        }`,
-      });
-    }
-  }
-  return out.length ? out : one;
-}
-
-/**
  * Put a widget on a page (the Add of the Try step): in `cell` (else the
- * first empty one, else a new row), spanning cols × rows of empty cells,
- * with its settings. Returns { workspace, item } or null.
+ * first empty one, else a new row), with its settings. Returns { workspace, item } or null.
  *
  * @param {object} pageWorkspace  the page as a workspace ({ ...dashboard,
  *   layout })
- * @param {{ widgetKey, config, cell?, cols?, rows?, settings?,
- *   dashboardId? }} what
+ * @param {{ widgetKey, config, cell?, settings?, dashboardId? }} what
  */
 export function placeWidget(pageWorkspace, what) {
   const {
     widgetKey,
     config,
     cell = null,
-    cols = 1,
-    rows = 1,
     settings = null,
     dashboardId = null,
   } = what || {};
@@ -385,15 +330,6 @@ export function placeWidget(pageWorkspace, what) {
   const g = layout.find((i) => i && i.id === grid.id);
   g.grid[at] = { ...(g.grid[at] || {}), component: item.id, hide: false };
   ws = { ...ws, layout };
-  if (cols > 1 || rows > 1) {
-    const [r0, c0] = at.split(".").map(Number);
-    const cells = [];
-    for (let r = r0; r < r0 + rows; r++) {
-      for (let c = c0; c < c0 + cols; c++) cells.push(cellKey(r, c));
-    }
-    const model = new DashboardModel(ws);
-    if (model.mergeGridCells(grid.id, cells, item.id)) ws = model.workspace();
-  }
   const placed = ws.layout.find((i) => i && i.id === item.id) || item;
   return { workspace: ws, item: placed, cell: at };
 }
@@ -442,30 +378,6 @@ export function withListen(pageWorkspace, item, suggestion) {
       },
     ],
   });
-}
-
-/**
- * The in-place picker's two choices for what's typed: the best installed
- * matches, then registry ones (not installed) — nothing typed, the first
- * suggestions. Each { key, title, registry, widget }.
- */
-export function pickerChoices(rows, registry = [], query = "", ctx = {}) {
-  const typed = searchWords(query).length > 0;
-  const mine = typed
-    ? matchWidgets(rows, query)
-    : widgetsIn("suggested", rows, ctx);
-  const have = new Set(rows.map((r) => lc(r.title)));
-  const reg = typed
-    ? registry
-        .filter((w) => w && !have.has(lc(w.name)))
-        .map((w) => ({
-          key: w.key,
-          title: w.name,
-          registry: true,
-          widget: w,
-        }))
-    : [];
-  return [...mine.map((r) => ({ ...r, registry: false })), ...reg].slice(0, 2);
 }
 
 /** The gallery's search box, as the board words it. */

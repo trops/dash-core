@@ -10,6 +10,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { Widget } from "../../Widget";
+import { BotFace } from "../../Components/Bots/BotFace";
 import { useJobs } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
 import { goalNeedsYou } from "../../Components/Jobs/NeedsYouCards";
@@ -63,7 +64,7 @@ export function stepNodeText(step) {
  * page, at that step) and Stop.
  */
 export const JobRunContent = ({ dashboardId }) => {
-  const { muted, strong, hairline, sunken } = useWidgetTokens();
+  const { muted } = useWidgetTokens();
   const status = useStatusTokens();
   const { jobs, refresh } = useJobs(dashboardId ?? null, {
     limit: 10,
@@ -113,17 +114,13 @@ export const JobRunContent = ({ dashboardId }) => {
         })
     : null;
 
-  const nodeClass = (s) => {
-    if (s.status === "done") return `${status.success.text || ""} ${hairline}`;
-    if (s.status === "needs-you")
-      return `${status.warning.text || ""} ${status.warning.border || ""}`;
-    if (s.status === "failed")
-      return `${status.error.text || ""} ${status.error.border || ""}`;
-    return `${strong} ${hairline}`;
+  const toneClass = (s) => {
+    const tone = { done: "success", "needs-you": "warning", failed: "error" };
+    return (tone[s.status] && status[tone[s.status]].text) || "";
   };
 
   return (
-    <div className="flex flex-col gap-2.5 min-w-0">
+    <div className="jobrun min-w-0">
       <WidgetHead
         title={jobRunTitle(job)}
         right={
@@ -145,59 +142,38 @@ export const JobRunContent = ({ dashboardId }) => {
         />
       ) : (
         <>
-          <div
-            className="flex flex-row flex-wrap items-center gap-1.5"
-            data-testid="job-run-pipe"
-          >
+          <span className="jobrun-title">
+            {step ? step.summary || needsYouText(step) : job.title || ""}
+          </span>
+          <div data-testid="job-run-pipe">
             {(job.steps || []).map((s, i) => (
-              <React.Fragment key={s.id || i}>
-                {i ? (
-                  <span className={muted} aria-hidden="true">
-                    →
-                  </span>
-                ) : null}
-                <span
-                  className={`px-2.5 py-1.5 rounded-lg border text-xs ${sunken} ${nodeClass(s)}`}
-                >
-                  {stepNodeText(s)}
-                </span>
-              </React.Fragment>
+              <div key={s.id || i} className="jobrun-step">
+                <BotFace bot={{ id: s.botId, name: s.botName }} size={28} />
+                <div className="min-w-0">
+                  <b className={toneClass(s)}>{stepNodeText(s)}</b>
+                  {s.summary ? <p>{s.summary}</p> : null}
+                </div>
+              </div>
             ))}
           </div>
-          <div
-            className={`flex flex-row flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 ${
-              step
-                ? `${status.warning.bg || ""} ${status.warning.border || ""}`
-                : hairline
-            }`}
-          >
-            <span className={`text-xs flex-1 min-w-0 ${strong}`}>
-              {step ? step.summary || needsYouText(step) : job.title || ""}
-            </span>
-            <span className="flex flex-row items-center gap-2">
-              {approve ? (
-                <Button
-                  title="Approve"
-                  size="sm"
-                  disabled={busy}
-                  onClick={approve}
-                />
-              ) : null}
-              <Button2
-                title="Open"
+          <span className="jobrun-act">
+            {approve ? (
+              <Button
+                title="Approve"
                 size="sm"
-                onClick={() => openJob(job.id, step ? step.id : null)}
+                disabled={busy}
+                onClick={approve}
               />
-              {stop ? (
-                <Button3
-                  title="Stop"
-                  size="sm"
-                  disabled={busy}
-                  onClick={stop}
-                />
-              ) : null}
-            </span>
-          </div>
+            ) : null}
+            <Button2
+              title="Open"
+              size="sm"
+              onClick={() => openJob(job.id, step ? step.id : null)}
+            />
+            {stop ? (
+              <Button3 title="Stop" size="sm" disabled={busy} onClick={stop} />
+            ) : null}
+          </span>
           {error ? (
             <span role="alert" className={`text-xs ${muted}`}>
               {error}

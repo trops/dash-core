@@ -122,6 +122,22 @@ describe("checkLibraryController", () => {
     assert.equal(lib.get(check.id).used.length, 1);
   });
 
+  it("says which required field is empty, and answers a refused save", () => {
+    const bots = fakeBots([{ id: "triage", name: "Triage", checks: null }]);
+    const lib = createCheckLibraryController(bots, { file });
+    const files = lib
+      .list()
+      .find((e) => e.name === "These files didn't change");
+    assert.ok(files.inputs.some((i) => i.required));
+    const at = { botId: "triage", insert: true, libraryId: files.id };
+    assert.match(lib.putOnStep(at).error, /^Fill in Globs/);
+    const values = { globs: "package.json" };
+    bots.save = () => {
+      throw new Error("Triage wasn't saved");
+    };
+    assert.match(lib.putOnStep({ ...at, values }).error, /wasn't saved/);
+  });
+
   it("a bot can't judge its own work", () => {
     const bots = fakeBots([{ id: "rev", name: "Reviewer", checks: null }]);
     const lib = createCheckLibraryController(bots, { file });

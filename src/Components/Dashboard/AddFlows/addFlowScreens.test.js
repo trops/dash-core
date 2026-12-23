@@ -3,7 +3,7 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 // The add flows' screens (DASH-315), drawn as the approved boards have
-// them: AddInPlace (the cell's picker), AddGallery, AddConfigure and the
+// them: the empty cell, AddGallery, AddConfigure and the
 // AddViaLead board's preview ghost.
 
 jest.mock("react-dnd", () => ({ useDrag: () => [{}, null] }), {
@@ -78,10 +78,9 @@ jest.mock("../../../Widgets/Bots", () => ({
 }));
 
 import { AppContext } from "../../../Context/App/AppContext";
-import { AddInPlaceTile } from "./AddInPlaceTile";
-import { AddGallery } from "./AddGallery";
+import { EmptyCell } from "./EmptyCell";
+import { AddGallery, aboutWidget } from "./AddGallery";
 import { AddConfigure } from "./AddConfigure";
-import { useOpenPicker } from "./addFlowStore";
 import { PreviewGhost } from "./PreviewGhost";
 
 const app = { providers: { "My Jira": { type: "jira" } } };
@@ -126,59 +125,14 @@ afterEach(() => {
   window.removeEventListener("dash:add-widget", on);
 });
 
-describe("AddInPlace board: the empty cell and its picker", () => {
-  const cell = { gridItemId: 1, cellNumber: "1.2", scope: "main" };
-  const Reset = () => {
-    const [, set] = useOpenPicker();
-    return <button onClick={() => set(null)}>reset</button>;
-  };
-  const tile = () =>
-    wrap(
-      <>
-        <Reset />
-        <AddInPlaceTile cell={cell} ctx={{ workspaceId: 7, dashboard: page }} />
-      </>,
+describe("an empty cell while viewing", () => {
+  test("blank but for a +, which opens the layout editor", () => {
+    const onEdit = jest.fn();
+    render(wrap(<EmptyCell cellNumber="1.2" onEdit={onEdit} />));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add to this empty cell" }),
     );
-
-  test("+ Add something here opens the picker; Cancel closes it", () => {
-    render(tile());
-    fireEvent.click(screen.getByText("+ Add something here"));
-    expect(screen.getByText("What should go here?")).toBeInTheDocument();
-    expect(screen.getByText("More choices…")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Cancel"));
-    expect(screen.getByText("+ Add something here")).toBeInTheDocument();
-  });
-
-  test("what's typed: two choices, Try and More choices…", () => {
-    render(tile());
-    fireEvent.click(screen.getByText("reset"));
-    fireEvent.click(screen.getByText("+ Add something here"));
-    fireEvent.change(screen.getByLabelText("What should go here?"), {
-      target: { value: "pull requests review" },
-    });
-    const rows = screen.getAllByTestId("add-in-place-choice");
-    expect(rows.map((r) => r.textContent)).toEqual([
-      "Pull requestsTry",
-      "Review queueRegistryTry",
-    ]);
-    fireEvent.click(screen.getAllByText("Try")[0]);
-    fireEvent.click(screen.getAllByText("Try")[1]);
-    fireEvent.click(screen.getByText("More choices…"));
-    expect(events).toEqual([
-      {
-        workspaceId: 7,
-        open: "configure",
-        widgetKey: "trops.github.PullRequests",
-        cell,
-      },
-      {
-        workspaceId: 7,
-        open: "install",
-        registry: expect.objectContaining({ name: "Review queue" }),
-        cell,
-      },
-      { workspaceId: 7, open: "gallery", query: "pull requests review", cell },
-    ]);
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -190,31 +144,22 @@ describe("AddGallery board", () => {
     onInstall: jest.fn(),
     onConnect: jest.fn(),
     onBuild: jest.fn(),
-    onDescribeBot: jest.fn(),
     onClose: jest.fn(),
   });
 
-  test("its header, categories and Suggested cards", () => {
+  test("its header, categories and All's cards", () => {
     const p = props();
     render(wrap(<AddGallery {...p} />));
     expect(screen.getByText("Add to Code Factory")).toBeInTheDocument();
-    for (const c of [
-      "Suggested for this dashboard",
-      "Dash: jobs, bots, chat",
-      "Code & pull requests",
-      "Tickets",
-      "Charts & numbers",
-      "Made by you",
-      "Registry",
-      "Clear",
-    ])
+    for (const c of ["All", "Dash", "Made by you", "Registry", "Clear"])
       expect(screen.getByText(c)).toBeInTheDocument();
-    // Ticket list is on the dashboard already: not suggested. Pull
-    // requests needs GitHub: Connect, then add.
+    // All of them, Ticket list (on the dashboard already) too. Pull requests
+    // needs GitHub: Connect, then add.
     const cards = screen.getAllByTestId("add-gallery-card");
     expect(cards.map((c) => c.textContent)).toEqual([
-      "Job runAdd",
-      "Pull requestsNeeds GitHubConnect, then add",
+      "Job runNo description yetAdd",
+      "Ticket listJira ✓No description yetAdd",
+      "Pull requestsNeeds GitHubNo description yetConnect, then add",
     ]);
     fireEvent.click(screen.getByLabelText("Add Job run"));
     expect(p.onAdd).toHaveBeenCalledWith("dash.bots.JobRun", null);
@@ -222,6 +167,17 @@ describe("AddGallery board", () => {
     expect(p.onConnect).toHaveBeenCalledWith("github");
     fireEvent.click(screen.getByText("← Code Factory"));
     expect(p.onClose).toHaveBeenCalled();
+  });
+
+  test("a card says what its widget does, else where it's from", () => {
+    expect(aboutWidget({ description: "Your open PRs" })).toBe("Your open PRs");
+    expect(aboutWidget({ packageDescription: "Weather" })).toBe("Weather");
+    expect(
+      aboutWidget({
+        description: "AI-generated widget: Notes",
+        _sourcePackage: "@ai-built/notes",
+      }),
+    ).toBe("No description yet · @ai-built/notes");
   });
 
   test("a search lists its matches, Install and try, Describe and build", () => {
@@ -238,7 +194,7 @@ describe("AddGallery board", () => {
     expect(p.onBuild).toHaveBeenCalledWith("tickets", null);
   });
 
-  test("no matches: Build it, and Or use a bot › See bots", () => {
+  test("no matches: Build it; Clear empties the search", () => {
     const p = props();
     render(
       wrap(
@@ -252,16 +208,17 @@ describe("AddGallery board", () => {
       screen.getByText('No matches for "release notes for this week"'),
     ).toBeInTheDocument();
     expect(screen.getByTestId("add-gallery-build")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("See bots"));
-    expect(screen.getByText("Your bots")).toBeInTheDocument();
-    expect(screen.getByText("New from a template")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Describe a bot"));
-    expect(p.onDescribeBot).toHaveBeenCalled();
+    // Widgets only: bots join from the team.
+    expect(screen.queryByText("Bots")).toBeNull();
+    expect(screen.queryByText("See bots")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled();
   });
 });
 
 describe("AddConfigure board", () => {
-  test("its steps, live title, settings, Where it goes, Size and Add", () => {
+  test("its steps, live title, settings, Where it goes and Add", () => {
     const onAdd = jest.fn();
     render(
       wrap(
@@ -296,11 +253,37 @@ describe("AddConfigure board", () => {
       expect.objectContaining({
         widgetKey: "trops.github.PullRequests",
         cell: "1.3",
-        cols: 1,
-        rows: 1,
         settings: { filter: "review" },
         listen: null,
       }),
+    );
+  });
+});
+
+describe("AddConfigure from a cell", () => {
+  test("it goes in that cell: nothing asks where or what size", () => {
+    const onAdd = jest.fn();
+    render(
+      wrap(
+        <AddConfigure
+          dashboard={page}
+          page={page}
+          request={{
+            widgetKey: "trops.github.PullRequests",
+            cell: { gridItemId: 1, cellNumber: "1.3" },
+          }}
+          onAdd={onAdd}
+          onBack={() => {}}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    expect(screen.queryByText("3 · Where it goes")).toBeNull();
+    expect(screen.queryByText("3 Place")).toBeNull();
+    expect(screen.queryByText("Size")).toBeNull();
+    fireEvent.click(screen.getByText("Add to Code Factory"));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ cell: "1.3" }),
     );
   });
 });
