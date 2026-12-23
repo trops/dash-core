@@ -5,7 +5,7 @@ import { startChoices, startedJob } from "./StartJobWidget";
 import { jobRunTitle, shownJob, stepNodeText } from "./JobRunWidget";
 import { talkTarget } from "./TalkToBotWidget";
 import { TeamContent } from "./TeamWidget";
-import { clockText, faceLetters } from "./dashWidgetParts";
+import { clockText } from "./dashWidgetParts";
 
 jest.mock("../../Widget", () => ({ Widget: ({ children }) => children }));
 jest.mock("../../Components/Bots/useTeamBots", () => ({
@@ -84,8 +84,7 @@ describe("the DashWidgets board's built-in widgets (DASH-314)", () => {
     expect(rows).toHaveTextContent("CoCoderBusy");
   });
 
-  test("faces and feed times", () => {
-    expect(faceLetters("Reviewer")).toBe("Re");
+  test("feed times", () => {
     expect(clockText("not a date")).toBe("");
     expect(clockText("2026-12-09T08:27:00")).toMatch(/^8:27$/);
   });

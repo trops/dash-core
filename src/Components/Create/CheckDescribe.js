@@ -10,6 +10,7 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { CreateScreen } from "./CreateScreens";
+import { useReplyFace } from "./useReplyFace";
 import {
   ForPill,
   Inputs,
@@ -50,6 +51,7 @@ export const CheckDescribe = ({
   saveNote = "Saved to Settings › Workflow checks.",
 }) => {
   const { muted, strong } = useConfigTokens();
+  const faceOf = useReplyFace(null);
   const [text, setText] = useState("");
   const [asked, setAsked] = useState([]);
   const [draft, setDraft] = useState(null);
@@ -205,7 +207,7 @@ export const CheckDescribe = ({
           {m}
         </ChatMessage>
       ))}
-      <ChatMessage role="reply" label="Dash Lead">
+      <ChatMessage role="reply" label="Dash Lead" avatar={faceOf("Dash Lead")}>
         {draft.says ||
           "Here's what it will run. Read it, then save it, or tell me what to change."}
       </ChatMessage>

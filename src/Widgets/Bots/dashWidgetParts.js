@@ -14,7 +14,6 @@ export function useWidgetTokens() {
     strong: `${currentTheme["text-neutral-light"] || ""} dr-role-text`,
     hairline: `${currentTheme["border-neutral-dark"] || ""} dr-role-hairline`,
     sunken: `${currentTheme["bg-neutral-very-dark"] || ""} dr-role-surface`,
-    accentSoft: `${currentTheme["bg-primary-very-dark"] || ""} ${currentTheme["text-primary-very-light"] || ""}`,
   };
 }
 
@@ -45,14 +44,6 @@ export const BotChip = ({ status }) => {
   const [state, label] = BOT_CHIP[status] || BOT_CHIP.Idle;
   return <StatusBadge dot={false} size="sm" state={state} label={label} />;
 };
-
-/** Two letters for a bot's face: "Tr" for Triage. */
-export function faceLetters(name) {
-  const two = String(name || "?")
-    .replace(/[^A-Za-z0-9]/g, "")
-    .slice(0, 2);
-  return two.charAt(0).toUpperCase() + two.slice(1).toLowerCase();
-}
 
 /** "8:27" — a feed row's time, in the user's clock. */
 export function clockText(iso) {

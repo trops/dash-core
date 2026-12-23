@@ -37,6 +37,7 @@ import {
 import { HandoffStep } from "../LeadWorkspace/HandoffStep";
 import { LeadLayoutContext } from "../LeadWorkspace/leadLayoutContext";
 import { RailSuggestions } from "../PlannerRail/RailComposer";
+import { useReplyFace } from "./useReplyFace";
 import { planWithDashTeam } from "../../utils/openCreate";
 import {
   questionRequest,
@@ -207,6 +208,11 @@ export const AskStep = ({
   const [savedLabel, setSavedLabel] = useState(null);
   const replyLabel = lead ? lead.leadName : roleName;
   const replyName = lead ? lead.leadName : `the ${roleName}`;
+  // The bot's own avatar beside its reply, the same one as everywhere else.
+  const faceOf = useReplyFace(lead);
+  const whoSaid = ({ by, who }) =>
+    by ||
+    (who === "lead" || who === "role" ? savedLabel || replyLabel : "Planner");
 
   // The conversation as it stands, for an answer that lands after this step
   // has closed (Phase 2a).
@@ -882,16 +888,13 @@ export const AskStep = ({
                   // The rail (DASH-291/292): full-width bubbles — no
                   // avatar, no name and model column; a name only when
                   // another bot answered.
-                  avatar={inRail ? false : null}
+                  avatar={inRail ? false : faceOf(whoSaid(m))}
                   label={
                     inRail
                       ? m.by && m.by !== replyLabel && m.by !== savedLabel
                         ? m.by
                         : null
-                      : m.by ||
-                        (m.who === "lead" || m.who === "role"
-                          ? savedLabel || replyLabel
-                          : "Planner")
+                      : whoSaid(m)
                   }
                   meta={inRail ? null : m.meta}
                   testId="ask-answer"
@@ -962,7 +965,7 @@ export const AskStep = ({
             <ChatMessage
               role="reply"
               label={inRail ? null : replyLabel}
-              avatar={inRail ? false : null}
+              avatar={inRail ? false : faceOf(replyLabel)}
               streaming
             >
               <span className="whitespace-pre-wrap">
