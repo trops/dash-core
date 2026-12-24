@@ -41,7 +41,7 @@ describe("DashboardStage — Create screen", () => {
     expect(source).toMatch(/const createWindow = createDoor\.render\(\{/);
     // Over Settings it is drawn inside Settings, so focus stays in it.
     expect(source).toMatch(
-      /overlay=\{isAppSettingsOpen \? createWindow : null\}/,
+      /overlay=\{isAppSettingsOpen \? <UnhostedCreate \/> : null\}/,
     );
   });
 
