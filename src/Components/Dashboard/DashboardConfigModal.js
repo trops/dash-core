@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useHostedCreate } from "../Create/createHost";
 import { useSettingsClosedSignal } from "./useSettingsClosedSignal";
 import {
   Button,
@@ -215,6 +216,8 @@ function DashboardSettingsWindow({
   scrollableEnabled,
   activePageId,
 }) {
+  // Create, opened from here (Team's + New skill, Make a new bot).
+  const createHere = useHostedCreate();
   const t = useDashTokens();
   const statusTokens = useStatusTokens();
   const { themeVariant } = useContext(ThemeContext) || {};
@@ -741,6 +744,7 @@ function DashboardSettingsWindow({
             <Button title="Save" disabled={!dirty} onClick={handleSave} />
           </SettingsModal.Footer>
         </SettingsModal>
+        {createHere}
         {/* Mounted only while asking: a dialog's layer is placed when it
             mounts, and one mounted with the window would sit beneath it. */}
         {leaveTo ? (

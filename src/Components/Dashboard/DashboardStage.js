@@ -102,6 +102,7 @@ import { NewBotModal } from "../Bots/NewBotModal";
 import { dashboardCopy } from "../../utils/dashboardCopy";
 import { PlannerRail } from "../PlannerRail/PlannerRail";
 import { useCreateDoor } from "../Create/useCreateDoor";
+import { CreateHostProvider, UnhostedCreate } from "../Create/createHost";
 import { isCreateRequest, openCreate } from "../../utils/openCreate";
 import { usePendingApprovalCount } from "../Bots/usePendingApprovalCount";
 import { useProvidersNeedingSetup } from "../AppPages/useProviderStatus";
@@ -3278,8 +3279,9 @@ const DashboardStageInner = ({
     }
   }
 
-  // The Create window: over Settings it's drawn inside it (overlay), so
-  // the two aren't rival dialogs fighting over focus.
+  // The Create window: over another window it's drawn inside it (a bot's or
+  // Dashboard settings by createHost, Settings by overlay), so the two
+  // aren't rival dialogs fighting over focus.
   const createWindow = createDoor.render({
     dashboards: workspaceConfig,
     menuId: menuItems && menuItems.length ? menuItems[0].id : 1,
@@ -3304,7 +3306,7 @@ const DashboardStageInner = ({
     },
   });
 
-  return (
+  const stage = (
     <LayoutContainer
       padding={false}
       space={false}
@@ -3859,7 +3861,7 @@ const DashboardStageInner = ({
             />
             <AppSettingsModal
               isOpen={isAppSettingsOpen}
-              overlay={isAppSettingsOpen ? createWindow : null}
+              overlay={isAppSettingsOpen ? <UnhostedCreate /> : null}
               setIsOpen={setIsAppSettingsOpen}
               initialSection={appSettingsInitialSection}
               openSeq={appSettingsSeq}
@@ -4107,7 +4109,7 @@ const DashboardStageInner = ({
                 handleOpenTabGuarded(ws);
               }}
             />
-            {isAppSettingsOpen ? null : createWindow}
+            {isAppSettingsOpen ? null : <UnhostedCreate />}
           </>
         )}
       </DndProvider>
@@ -4278,4 +4280,5 @@ const DashboardStageInner = ({
       <ProviderSetupHost />
     </LayoutContainer>
   );
+  return <CreateHostProvider node={createWindow}>{stage}</CreateHostProvider>;
 };

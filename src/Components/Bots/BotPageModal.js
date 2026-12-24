@@ -8,6 +8,7 @@ import {
 } from "@trops/dash-react";
 import { BotPage } from "./BotPage";
 import { DashTeamPage } from "./DashTeamPage";
+import { useHostedCreate } from "../Create/createHost";
 import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 const EMPTY = [];
@@ -65,6 +66,9 @@ export const BotPageModal = ({
   // Escape or a click outside with unsaved edits: asked, like ✕ (DASH-287).
   const [asksClose, setAsksClose] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const isShown = !!shown && !!(shown.botId || shown.dashTeam);
+  // Create, opened from here (Skills' + New skill).
+  const createHere = useHostedCreate(isShown);
 
   useEffect(() => {
     if (request === shown) return;
@@ -77,7 +81,7 @@ export const BotPageModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 
-  if (!shown || !(shown.botId || shown.dashTeam)) return null;
+  if (!isShown) return null;
 
   const clean = () => {
     setDirty(false);
@@ -161,6 +165,7 @@ export const BotPageModal = ({
             }}
           />
         )}
+        {createHere}
         {/* Mounted only while asking: a dialog's layer is placed when it
             mounts, and one mounted with this modal would sit beneath it. */}
         {pending ? (
