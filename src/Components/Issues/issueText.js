@@ -4,7 +4,7 @@
  * is. Pure: no React.
  */
 
-const KIND_LABEL = { widget: "Widget", bot: "Bot", provider: "Provider" };
+const KIND_LABEL = { widget: "Widget", bot: "Bot", provider: "Connection" };
 
 export const kindLabel = (kind) => KIND_LABEL[kind] || "Issue";
 
@@ -165,7 +165,7 @@ export function assetName(issue) {
 /** Where: "Life HQ", "Widget on Life HQ", or what it's used by. */
 export function whereText(issue, { long = false } = {}) {
   const a = (issue && issue.asset) || {};
-  if (a.kind === "provider") return issue.shown || (long ? "Provider" : "");
+  if (a.kind === "provider") return issue.shown || (long ? "Connection" : "");
   const dash = a.dashboardName || "";
   if (!long) return dash;
   const kind = kindLabel(a.kind);
@@ -232,7 +232,10 @@ export function quotedError(text, max = 400) {
  */
 export function withoutProvidersPageTip(text) {
   return String(text || "")
-    .replace(/\s*Check its settings on the Providers page\.?\s*$/i, "")
+    .replace(
+      /\s*Check its settings on the (?:Connections|Providers) page\.?\s*$/i,
+      "",
+    )
     .trim();
 }
 

@@ -8,7 +8,10 @@ import {
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { getWidgetPreviewRenderer } from "../../utils/widgetPreviewRenderer";
 import { resolveProviderName } from "../../utils/providerResolution";
-import { getUserConfigurableProviders } from "../../utils/providerUtils";
+import {
+  canUseProvider,
+  getUserConfigurableProviders,
+} from "../../utils/providerUtils";
 import { normalizeUserConfig } from "../../utils/userConfigFields";
 import { providerLabel } from "../Create/planChecklist";
 
@@ -31,15 +34,7 @@ export function previewProviders(widget, appProviders, chosen = {}) {
   for (const p of getUserConfigurableProviders(widget && widget.providers)) {
     if (!p || !p.type || needs.some((n) => n.type === p.type)) continue;
     const options = Object.entries(appProviders || {})
-      .filter(
-        ([, data]) =>
-          data &&
-          data.type === p.type &&
-          // Only providers of the class the widget declares (credentials
-          // vs MCP vs WebSocket); undeclared means any.
-          (!p.providerClass ||
-            (data.providerClass || "credential") === p.providerClass),
-      )
+      .filter(([, data]) => canUseProvider(p, data))
       .map(([n]) => n)
       .sort((x, y) => x.localeCompare(y));
     const byDefault = resolveProviderName({
@@ -243,7 +238,7 @@ export const WidgetPreview = ({
     body = (
       <div className="flex flex-row flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-amber-400">
-          {`Needs a ${missing.type} provider to show live data.`}
+          {`Needs a connection to ${missing.type} to show live data.`}
         </span>
         {onSetUpProvider ? (
           <Button3
@@ -264,9 +259,9 @@ export const WidgetPreview = ({
               .map((n) => (
                 <div key={n.type} className="w-64">
                   <SelectInput
-                    label={`${n.type} provider`}
+                    label={`${n.type} connection`}
                     value={n.selected || ""}
-                    placeholder="Choose a provider"
+                    placeholder="Choose a connection"
                     options={n.options.map((o) => ({ label: o, value: o }))}
                     onChange={(value) => {
                       // The same one again changes nothing.
@@ -282,7 +277,7 @@ export const WidgetPreview = ({
         ) : null}
         {unchosen ? (
           <span className="text-sm text-amber-400">
-            {`Choose a ${unchosen.type} provider to run the preview.`}
+            {`Choose a connection to ${unchosen.type} to run the preview.`}
           </span>
         ) : null}
         <div className="flex flex-row flex-wrap items-center justify-between gap-3">

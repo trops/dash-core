@@ -174,7 +174,7 @@ describe("signInProblem", () => {
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
         { hasToken: false },
       ),
-      /give this bot a GitHub provider/,
+      /give this bot a GitHub connection/,
     );
   });
   it("anything else: null", () => {

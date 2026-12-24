@@ -76,7 +76,7 @@ export function listingAccessLines(pkg) {
       ),
     ];
     for (const t of types)
-      lines.push(`${t}: uses this provider (tools not listed)`);
+      lines.push(`${t}: uses this connection (tools not listed)`);
   }
   return lines;
 }
@@ -170,7 +170,7 @@ export const InstallReviewDialog = ({ item, onApprove, onSkip, onClose }) => {
             ))
           ) : (
             <span className="text-sm">
-              Nothing — it doesn&apos;t use any of your providers.
+              Nothing — it doesn&apos;t use any of your connections.
             </span>
           )}
         </div>

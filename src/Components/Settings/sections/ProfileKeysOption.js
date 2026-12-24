@@ -18,7 +18,7 @@ const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 export function keysCountText(keys) {
   const k = keys || {};
   const parts = [];
-  if (k.providers) parts.push(plural(k.providers, "provider key"));
+  if (k.providers) parts.push(plural(k.providers, "connection key"));
   if (k.widgetSecrets) {
     parts.push(`${plural(k.widgetSecrets, "password")} typed into widgets`);
   }
@@ -68,7 +68,7 @@ export const ProfileKeysOption = ({
           <span className={`text-xs ${muted}`}>
             {v.on
               ? "Locked with a phrase only you know. Sign-ins (Google, Slack) stay on this Mac — you sign in again there."
-              : "Off: providers come along with their settings but not their keys — you add each key on the other Mac."}
+              : "Off: connections come along with their settings but not their keys — you add each key on the other Mac."}
           </span>
         </span>
         <Switch

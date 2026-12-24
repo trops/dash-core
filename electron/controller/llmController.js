@@ -174,7 +174,7 @@ const llmController = {
     try {
       if (!apiKey) {
         throw new Error(
-          "API key is required. Add an Anthropic provider in your dashboard settings.",
+          "API key is required. Add an Anthropic connection in your dashboard settings.",
         );
       }
 

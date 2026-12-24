@@ -886,7 +886,7 @@ export function botSummary(piece) {
     starts: starts.length
       ? `Starts ${starts.join(" or ")}`
       : "Starts when you run it",
-    uses: uses.length ? `Can use ${uses.join("; ")}` : "Uses no providers",
+    uses: uses.length ? `Can use ${uses.join("; ")}` : "Uses no connections",
     shows: results.length
       ? `Sends ${results.join(", ")}${piece.showResults ? " to a Bot results widget" : ""}`
       : piece.showResults
@@ -928,7 +928,7 @@ export function botDetails(piece, { connectors = null } = {}) {
       label: "Runs",
       value: starts.length ? cap(starts.join(" or ")) : "When you run it",
     },
-    { label: "Uses", value: uses.length ? uses.join("; ") : "No providers" },
+    { label: "Uses", value: uses.length ? uses.join("; ") : "No connections" },
   ];
   if (results.length || p.showResults) {
     rows.push({

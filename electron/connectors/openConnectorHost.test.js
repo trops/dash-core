@@ -194,6 +194,7 @@ describe("connectors ipc", () => {
       env: { DASH_EXPERIMENTAL_CONNECTORS: "1" },
     });
     assert.deepEqual(handled.sort(), [
+      "connectors:actions",
       "connectors:connect",
       "connectors:run-action",
       "connectors:start",

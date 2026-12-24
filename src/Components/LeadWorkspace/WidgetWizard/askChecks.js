@@ -153,7 +153,7 @@ export function boundProblem(value, b) {
 export function preflight(piece, providers, live) {
   const tools = liveList(live);
   if (!tools) return [];
-  const from = readsFromLabel(piece, providers) || "Its provider";
+  const from = readsFromLabel(piece, providers) || "Its connection";
   const out = [];
   const missing = missingReads(piece, providers, live);
   if (missing.length && missing.length === readTools(piece, providers).length) {
@@ -187,7 +187,7 @@ export function preflight(piece, providers, live) {
  * @returns {{ sub, rows: Array<{ ok, main, sub }> } | null}
  */
 export function askRows(stage, piece, providers, live) {
-  const from = readsFromLabel(piece, providers) || "Its provider";
+  const from = readsFromLabel(piece, providers) || "Its connection";
   if (!live || live.status === "none") return null;
   if (live.status === "reading") {
     return {

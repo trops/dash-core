@@ -7,6 +7,7 @@ import {
   canPick,
   connectorService,
   runsOnKey,
+  widgetOptions,
 } from "./connections";
 
 // The board's Code Factory (DashboardSettings.js, CONNECTIONS).
@@ -243,5 +244,44 @@ describe("Connections (DASH-335)", () => {
       accounts: { github: "trops-reviewer" },
     });
     expect(fixed[0].widgets[0].needs).toBe(false);
+  });
+
+  it("a widget is offered only the kind of account it was written for", () => {
+    const algolia = {
+      Key: { type: "algolia", providerClass: "credential" },
+      Tools: { type: "algolia", providerClass: "mcp" },
+    };
+    const row = (ownProviderName, accounts = {}) => {
+      const [svc] = buildConnections({
+        workspace,
+        bindings: [
+          {
+            widgetId: "w-3",
+            label: "Indices",
+            providerType: "algolia",
+            providerClass: "credential",
+            required: true,
+            ownProviderName,
+          },
+        ],
+        appProviders: algolia,
+        accounts,
+      });
+      return { svc, r: svc.widgets[0] };
+    };
+    const names = ({ svc, r }) => widgetOptions(svc, r).map((o) => o.label);
+    expect(names(row("Key"))).toEqual(["No account yet", "Key"]);
+    // Picked before: still shown, said plainly, and Required.
+    expect(names(row("Tools"))).toEqual([
+      "No account yet",
+      "Key",
+      "Tools (doesn't work with this widget)",
+    ]);
+    expect(row("Tools").r.needs).toBe(true);
+    // The dashboard's own account doesn't fit it either.
+    expect(row(null, { algolia: "Tools" }).r.needs).toBe(true);
+    expect(row(null, { algolia: "Key" }).r.needs).toBe(false);
+    // The dashboard can still take both.
+    expect(row("Key").svc.accounts).toHaveLength(2);
   });
 });

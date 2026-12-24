@@ -901,7 +901,7 @@ export function ChatCore({
             <AlertBanner
               variant="info"
               size="compact"
-              message="No MCP tools connected. Connect providers (GitHub, Slack, etc.) to enable tool-use."
+              message="No MCP tools connected. Add connections (GitHub, Slack, etc.) to enable tool-use."
             />
           </div>
         )}

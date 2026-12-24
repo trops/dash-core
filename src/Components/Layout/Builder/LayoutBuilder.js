@@ -40,6 +40,7 @@ import { ProviderSelector } from "../../Provider/ProviderSelector";
 import { alreadyThere, cellProblem, followNewWidget } from "./cellPlacement";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
 import { ownPrefs } from "../../../utils/defaultChanges";
+import { canUseProvider } from "../../../utils/providerUtils";
 
 // import LayoutBuilderEditItemModal from "./Modal/LayoutBuilderEditItemModal";
 // import LayoutBuilderEventModal from "./Modal/LayoutBuilderEventModal";
@@ -1069,6 +1070,7 @@ export const LayoutBuilder = ({
     setProviderModalConfig({
       widgetId,
       providerType,
+      providerClass: matchingReq?.providerClass,
       credentialSchema: schema,
     });
     setIsProviderModalOpen(true);
@@ -1878,7 +1880,15 @@ export const LayoutBuilder = ({
             isOpen={isProviderModalOpen}
             setIsOpen={setIsProviderModalOpen}
             providerType={providerModalConfig.providerType}
-            existingProviders={providers}
+            existingProviders={providers.filter((p) =>
+              canUseProvider(
+                {
+                  type: providerModalConfig.providerType,
+                  providerClass: providerModalConfig.providerClass,
+                },
+                p,
+              ),
+            )}
             credentialSchema={providerModalConfig.credentialSchema}
             onSelect={(providerId) => {
               handleSelectProvider(

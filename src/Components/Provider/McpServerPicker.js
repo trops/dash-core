@@ -191,7 +191,7 @@ export const McpServerPicker = ({
   const validateForm = () => {
     const errors = {};
     if (!providerName?.trim()) {
-      errors.providerName = "Provider name is required";
+      errors.providerName = "Connection name is required";
     }
     formFields.forEach((field) => {
       if (field.required && !credentialData[field.key]?.trim()) {
@@ -548,7 +548,7 @@ export const McpServerPicker = ({
 
                         {/* Provider Name */}
                         <div className="flex flex-col gap-2">
-                          <FormLabel label="Provider Name" required={true} />
+                          <FormLabel label="Connection Name" required={true} />
                           <p className="text-sm opacity-50">
                             A name to identify this MCP server instance (e.g.,
                             &quot;Algolia Production&quot;)
@@ -565,7 +565,7 @@ export const McpServerPicker = ({
                                 });
                               }
                             }}
-                            placeholder="Enter provider name"
+                            placeholder="Enter connection name"
                           />
                           {formErrors.providerName && (
                             <p className="text-sm text-red-400">

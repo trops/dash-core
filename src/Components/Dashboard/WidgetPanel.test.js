@@ -6,6 +6,7 @@ import {
   fireEvent,
   act,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { WidgetPanel } from "./WidgetPanel";
 import { __resetIssuesStore } from "../../hooks/useIssues";
@@ -313,6 +314,19 @@ describe("View code and Open larger (frames 4-5)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Open in the larger view.")).toBeInTheDocument();
     expect(screen.getByText("settings form")).toBeInTheDocument();
+    // Its menu: the same rows as Settings', going to the section picked.
+    const menu = within(screen.getByRole("navigation", { name: "Sections" }));
+    const rows = menu.getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Settings",
+      "Connections",
+      "Listens for",
+      "Advanced",
+    ]);
+    expect(rows[0]).toHaveAttribute("aria-current", "page");
+    fireEvent.click(rows[1]);
+    expect(rows[1]).toHaveAttribute("aria-current", "page");
+    expect(rows[0]).not.toHaveAttribute("aria-current");
   });
 });
 

@@ -52,32 +52,76 @@ const SetupSnippet = ({ title, note, text, testId }) => {
   );
 };
 
-// Connect Claude on this computer: the https address, with Dash's own
-// certificate trusted (it only speaks https).
-const ConnectClaude = ({ port, token, certPath }) => {
+// One thing an app needs to connect: its name, its value and Copy. `shown`
+// stands in for a value that isn't put on screen (the token).
+const ConnectValue = ({ label, value, shown = null, testId }) => {
+  const { muted, hairline } = useConfigTokens();
+  const [copied, copy] = useCopy(value);
+  return (
+    <div
+      className={`flex flex-row items-center gap-3 py-2 border-t first:border-t-0 ${hairline}`}
+      data-testid={testId}
+    >
+      <span className="text-sm w-40 flex-shrink-0">{label}</span>
+      <span className={`flex-1 min-w-0 text-xs font-mono break-all ${muted}`}>
+        {shown || value}
+      </span>
+      <Button2
+        title={copied ? "Copied!" : "Copy"}
+        ariaLabel={`Copy ${label.toLowerCase()}`}
+        onClick={copy}
+      />
+    </div>
+  );
+};
+
+// Connect any app on this computer that speaks MCP, whichever AI it runs on
+// (John, 2026-12-24): what it needs, a setup most apps take, and Claude
+// Code's command. Dash only speaks https, with its own certificate.
+const ConnectApp = ({ port, token, certPath }) => {
   const { muted } = useConfigTokens();
   const setup = mcpClientSetup({ port, token, certPath });
   return (
     <SettingsSection
-      title="Connect Claude"
-      help={`Dash's server is at ${setup.url}, over https with a certificate Dash makes itself — these trust it for you.`}
-      testId="mcp-connect-claude"
+      title="Connect an app"
+      help="Any app on this computer that speaks MCP can use Dash, whichever AI it runs on."
+      testId="mcp-connect-app"
     >
+      <div className="flex flex-col">
+        <ConnectValue
+          label="Address"
+          value={setup.url}
+          testId="mcp-connect-address"
+        />
+        <ConnectValue
+          label="Token"
+          value={setup.authorization}
+          shown={`Bearer ••••••••${String(token).slice(-4)}`}
+          testId="mcp-connect-token"
+        />
+        {certPath ? (
+          <ConnectValue
+            label="Certificate to trust"
+            value={certPath}
+            testId="mcp-connect-certificate"
+          />
+        ) : null}
+      </div>
+      <SetupSnippet
+        testId="mcp-setup-most-apps"
+        title="Most apps"
+        note="Paste this into the app's MCP settings file, then restart the app. In Claude Desktop that's Settings › Developer › Edit Config."
+        text={setup.config}
+      />
       <SetupSnippet
         testId="mcp-setup-claude-code"
         title="Claude Code"
-        note="Run this once in Terminal. It holds your token — don't share it."
+        note="Or run this once in Terminal. It holds your token — don't share it."
         text={setup.claudeCode}
       />
-      <SetupSnippet
-        testId="mcp-setup-claude-desktop"
-        title="Claude Desktop"
-        note="Add to claude_desktop_config.json (Settings › Developer › Edit Config), then restart Claude."
-        text={setup.claudeDesktop}
-      />
       <span className={`text-sm ${muted}`}>
-        Claude on the web (claude.ai connectors) can't reach Dash — it connects
-        from the internet, and Dash's server is only open to this computer.
+        Apps on the web can&apos;t reach Dash: its server is only open to this
+        computer.
       </span>
     </SettingsSection>
   );
@@ -97,7 +141,7 @@ const formatUptime = (seconds) => {
  * Settings › MCP Server (DASH-305): the hosted MCP Dash server as flat
  * sections — Server (start / stop, its port, its status), Authentication,
  * the task passphrase (bot-teams TEAM-016), the tools clients are offered
- * (DASH-37, saved with the page's Save) and how to connect Claude.
+ * (DASH-37, saved with the page's Save) and how to connect an app.
  *
  * @param {object[]} [workspaces]  dashboards (which teams take tasks)
  */
@@ -161,6 +205,7 @@ const McpServerBody = ({ workspaces }) => {
         <div className="flex flex-col">
           <SettingRow
             label="MCP server"
+            risk="careful"
             description="Gives MCP clients (Claude, other LLM apps) your dashboards, widgets and themes."
             extra={
               <span className="flex flex-row items-center gap-2 pt-1">
@@ -254,7 +299,7 @@ const McpServerBody = ({ workspaces }) => {
       <McpToolsSection workspaces={workspaces} />
 
       {running && token ? (
-        <ConnectClaude port={port} token={token} certPath={certPath} />
+        <ConnectApp port={port} token={token} certPath={certPath} />
       ) : null}
     </>
   );

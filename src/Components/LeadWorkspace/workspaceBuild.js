@@ -274,7 +274,7 @@ const ACTIVITY_WORDS = {
   build_widget: () => "Wrote the draft",
   check_widget: () => "Checked the draft",
   search_library: () => "Searched the widget library",
-  list_providers: () => "Looked at your providers",
+  list_providers: () => "Looked at your connections",
   see_marked_spots: () => "Looked at the spots you marked",
 };
 

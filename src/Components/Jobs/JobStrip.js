@@ -33,8 +33,16 @@ export function stepsLine(job) {
  * JobStrip — under a team lead's latest answer (DASH-31): the job that
  * answer set going, step by step, until it's done, with a way to the Jobs
  * page. Nothing when the conversation started no job.
+ *
+ * @param {boolean} [atAnswer]  it's under the lead's answer. Once the chat
+ *   has moved on (a fix sent to the Builder), a done job isn't shown: its
+ *   Done read as the newer step's (John, 2026-12-24)
  */
-export const JobStrip = ({ conversationId, workspaceId = null }) => {
+export const JobStrip = ({
+  conversationId,
+  workspaceId = null,
+  atAnswer = true,
+}) => {
   const { muted, strong, hairline } = useConfigTokens();
   // In the Planner rail, the job opens in its sheet (DASH-291).
   const openHere = useContext(OpenJobContext);
@@ -44,7 +52,7 @@ export const JobStrip = ({ conversationId, workspaceId = null }) => {
     skip: workspaceId == null,
   });
   const job = jobForConversation(jobs, conversationId);
-  if (!job) return null;
+  if (!job || (job.status === "done" && !atAnswer)) return null;
   return (
     <div
       data-testid="job-strip"

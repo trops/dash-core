@@ -71,6 +71,23 @@ function createOpenConnectorClient(host) {
       throw fail(res, what);
     },
 
+    /**
+     * A new key (and site, email…) for a connected account, in its place:
+     * its id stays. Checked with the service first; refused, the old one
+     * stays.
+     */
+    replaceApiKey: async (service, connectionId, apiKey, extra) => {
+      if (KEY_CHECKS[service]) {
+        const tried = await client.connectWithApiKey(service, apiKey, extra);
+        await client.disconnect(service, tried.alias).catch(() => {});
+      }
+      return admin(
+        `Couldn't change ${service}'s key`,
+        `/v1/connections/by-id/${seg(connectionId)}/connect/api-key`,
+        { method: "POST", body: { apiKey, ...filled(extra) } },
+      );
+    },
+
     listConnections: () => admin("Couldn't list accounts", "/v1/connections"),
 
     disconnect: async (service, connectionName) =>

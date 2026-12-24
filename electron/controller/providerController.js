@@ -174,6 +174,27 @@ const providerController = {
         isDefaultForType,
       });
     }
+    // A new key for one: checked first, then the rest is saved without it.
+    if (connectors.isKeyChange(mcpConfig, credentials)) {
+      return connectors
+        .replaceAccountKey(mcpConfig, credentials)
+        .then(() =>
+          providerController.saveProvider(
+            win,
+            appId,
+            providerName,
+            providerType,
+            {},
+            providerClass,
+            mcpConfig,
+            allowedTools,
+            wsConfig,
+            isDefaultForType,
+            renamedFrom,
+          ),
+        )
+        .catch((err) => ({ error: true, message: err.message }));
+    }
     try {
       // Build file path
       const filename = path.join(
@@ -362,7 +383,7 @@ const providerController = {
       ensureDirectoryExistence(filename);
       const providers = getFileContents(filename, {});
       if (!p || !p.name || !p.type) {
-        return { error: true, message: "A provider needs a name and type." };
+        return { error: true, message: "A connection needs a name and type." };
       }
       // Never one the app keeps for itself, and never over one this Mac
       // has (with a key, or only a sign-in).
@@ -499,7 +520,7 @@ const providerController = {
       );
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
-      if (!entry) return { error: true, message: "No such provider." };
+      if (!entry) return { error: true, message: "No such connection." };
       delete entry.needsRunApproval;
       entry.dateUpdated = new Date().toISOString();
       const fp = reachFingerprint(
@@ -541,7 +562,7 @@ const providerController = {
       );
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
-      if (!entry) return { error: true, message: "No such provider." };
+      if (!entry) return { error: true, message: "No such connection." };
       if (entry.needsSetup) {
         delete entry.needsSetup;
         delete entry.signIn;
@@ -819,7 +840,7 @@ const providerController = {
       // Find and decrypt the specific provider
       const providerData = providersData[providerName];
       if (!providerData) {
-        throw new Error(`Provider not found: ${providerName}`);
+        throw new Error(`Connection not found: ${providerName}`);
       }
 
       const credentialsBuffer = Buffer.from(providerData.credentials, "base64");
@@ -897,7 +918,7 @@ const providerController = {
 
       // Delete the provider
       if (!providers.hasOwnProperty(providerName)) {
-        throw new Error(`Provider not found: ${providerName}`);
+        throw new Error(`Connection not found: ${providerName}`);
       }
 
       const deleted = providers[providerName];

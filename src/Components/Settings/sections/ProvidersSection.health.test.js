@@ -94,7 +94,7 @@ const couldntStart = {
   cause: "start",
   title: "Notes MCP couldn't start",
   message:
-    "Notes MCP couldn't start: connect ECONNREFUSED 127.0.0.1:3845. Check its settings on the Providers page.",
+    "Notes MCP couldn't start: connect ECONNREFUSED 127.0.0.1:3845. Check its settings on the Connections page.",
   hint: "Notes MCP's server isn't answering — it may not be running.",
   lastAt: new Date().toISOString(),
   count: 1,
@@ -164,7 +164,7 @@ function setup(issues = [couldntStart, signInExpired, driveSignIn]) {
   return { dashApi };
 }
 
-const list = () => screen.getByRole("list", { name: "Providers" });
+const list = () => screen.getByRole("list", { name: "Connections" });
 // A card is one button, named "<name>: <status>".
 const buttonOf = (name) =>
   within(list())
@@ -194,7 +194,7 @@ describe("ProvidersSection — health from issues", () => {
     // Already on the Providers page: its "check the Providers page" tip goes.
     expect(rowOf("Notes MCP")).not.toHaveAttribute(
       "title",
-      expect.stringContaining("Providers page"),
+      expect.stringContaining("Connections page"),
     );
     expect(
       within(rowOf("Home Assistant MCP")).getByText("Sign-in expired"),

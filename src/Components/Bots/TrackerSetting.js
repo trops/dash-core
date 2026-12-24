@@ -251,7 +251,7 @@ export const TrackerSetting = ({
             </span>
             {found.length > 1 ? (
               <SelectInput
-                ariaLabel={`${label} provider`}
+                ariaLabel={`${label} connection`}
                 value={provider.name}
                 onChange={(name) => set({ provider: name })}
                 options={found.map((p) => ({ value: p.name, label: p.name }))}

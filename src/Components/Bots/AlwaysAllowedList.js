@@ -160,13 +160,13 @@ export const AlwaysAllowedList = ({ botId, providers = [] }) => {
       {notAll.length ? (
         <div className="flex flex-col gap-2" data-testid="bot-allow-ahead">
           <span className={`text-sm font-semibold ${strong}`}>
-            Allow a provider's tools ahead of time
+            Allow a connection's tools ahead of time
           </span>
           <span className={`text-xs ${muted}`}>
             For a bot that runs on its own: every tool it may use on that
-            provider runs without asking from its first run, anywhere in that
-            provider's files. That includes tools that delete or send, even when
-            its lead asks.
+            connection runs without asking from its first run, anywhere in that
+            connection's files. That includes tools that delete or send, even
+            when its lead asks.
           </span>
           <div className={`flex flex-col rounded-lg border ${hairline}`}>
             {notAll.map((p, i) => (

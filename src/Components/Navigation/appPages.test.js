@@ -22,7 +22,7 @@ describe("appPages (app-navigation NAV-001; in Settings, DASH-292)", () => {
   });
 
   it("knows its pages only", () => {
-    expect(getAppPage("providers").label).toBe("Providers");
+    expect(getAppPage("providers").label).toBe("Connections");
     expect(getAppPage("nope")).toBeNull();
   });
 

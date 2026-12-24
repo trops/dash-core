@@ -318,7 +318,7 @@ export const LoadProfileV2Modal = ({ appId, preview, onClose, onLoaded }) => {
         // Only Done or Later close it: a provider's setup opening in front
         // takes the focus, and that mustn't close the list underneath.
         setIsOpen={() => {}}
-        title={`Add keys for ${plural(added.length, "provider")}`}
+        title={`Add keys for ${plural(added.length, "connection")}`}
         confirmLabel="Done"
         cancelLabel="Later"
         onConfirm={finish}
@@ -364,7 +364,7 @@ export const LoadProfileV2Modal = ({ appId, preview, onClose, onLoaded }) => {
           </div>
           <span className={`${muted} max-w-prose`}>
             You can also add them later — each one shows what it needs on the
-            Providers page and on its widgets.
+            Connections page and on its widgets.
           </span>
         </div>
       </LoadDialog>
@@ -396,7 +396,7 @@ export const LoadProfileV2Modal = ({ appId, preview, onClose, onLoaded }) => {
   // "1 provider key and 2 passwords"
   const lockedWhat = [
     preview.lockedKeys?.providers
-      ? plural(preview.lockedKeys.providers, "provider key")
+      ? plural(preview.lockedKeys.providers, "connection key")
       : null,
     preview.lockedKeys?.widgetSecrets
       ? plural(preview.lockedKeys.widgetSecrets, "password")
@@ -468,7 +468,7 @@ export const LoadProfileV2Modal = ({ appId, preview, onClose, onLoaded }) => {
       if (p.status === "map") return `${kind} · not added`;
       if (p.status === "ready")
         return `${p.name} · on this Mac, its key isn't added`;
-      return `${kind} · not added — widgets that use it say "Needs a provider" until you pick one`;
+      return `${kind} · not added — widgets that use it say "Needs a connection" until you pick one`;
     }
     if (p.status === "ready") {
       return hasKey(p)
@@ -613,7 +613,7 @@ export const LoadProfileV2Modal = ({ appId, preview, onClose, onLoaded }) => {
             data-testid="load-v2-providers"
           >
             <span className="font-medium">
-              Providers
+              Connections
               {locked ? (
                 <span className={muted}>
                   {unlocked

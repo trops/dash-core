@@ -278,19 +278,19 @@ export const useMcpProvider = (providerType, options = {}) => {
     if (!dashApi || !provider) {
       setError(
         !provider
-          ? `No ${providerType} MCP provider selected for this widget`
+          ? `No ${providerType} MCP connection selected for this widget`
           : "Dashboard API not available",
       );
       return;
     }
 
     if (provider.providerClass !== "mcp") {
-      setError(`Provider "${selectedProviderName}" is not an MCP provider`);
+      setError(`Connection "${selectedProviderName}" is not an MCP connection`);
       return;
     }
 
     if (!provider.mcpConfig) {
-      setError(`Provider "${selectedProviderName}" has no MCP configuration`);
+      setError(`Connection "${selectedProviderName}" has no MCP configuration`);
       return;
     }
 
@@ -687,7 +687,7 @@ export const useMcpProvider = (providerType, options = {}) => {
         throw new Error(
           `Tool "${toolName}" is not allowed for this widget. Allowed tools: ${effectiveAllowedTools.join(
             ", ",
-          )}${isRequired ? `. Note: "${toolName}" is declared as a required tool by this widget — update the provider's allowed tools on the Providers page.` : ""}`,
+          )}${isRequired ? `. Note: "${toolName}" is declared as a required tool by this widget — update the connection's allowed tools on the Connections page.` : ""}`,
         );
       }
 

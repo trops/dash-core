@@ -189,7 +189,7 @@ describe("Providers list — search and class filter", () => {
     const source = readSection("ProvidersSection.js");
     // The chooser ("New Provider" header button) is the canonical add path.
     expect(source).not.toMatch(/Add MCP Server/);
-    expect(source).not.toMatch(/Add WebSocket Provider/);
+    expect(source).not.toMatch(/Add WebSocket Connection/);
   });
 });
 
@@ -201,7 +201,7 @@ describe("NewProviderPicker — the board's rows (DASH-342)", () => {
   test("Add a new provider, then a row per kind; a row picks its kind", () => {
     const onSelect = jest.fn();
     render(React.createElement(NewProviderPicker, { onSelect }));
-    expect(screen.getByText("Add a new provider")).toBeTruthy();
+    expect(screen.getByText("Add a new connection")).toBeTruthy();
     for (const [title, cls] of [
       ["Credential", "credential"],
       ["MCP", "mcp"],

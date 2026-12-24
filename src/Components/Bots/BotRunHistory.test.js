@@ -121,7 +121,7 @@ describe("BotRunHistory — details, next steps, live (TEAM-011 gaps)", () => {
     status: "failed",
     startedAt: "2026-10-02T11:00:00.000Z",
     error:
-      "Slack couldn't start: Authentication required. Check its settings on the Providers page.",
+      "Slack couldn't start: Authentication required. Check its settings on the Connections page.",
     prompt: "EVENT PROMPT",
     source: { eventType: "e", label: "Gmail › new email", chain: [] },
     approvals: [
@@ -176,7 +176,7 @@ describe("BotRunHistory — details, next steps, live (TEAM-011 gaps)", () => {
     await waitFor(() =>
       expect(api.run).toHaveBeenCalledWith("b1", "EVENT PROMPT", false),
     );
-    fireEvent.click(screen.getByText("Open Providers"));
+    fireEvent.click(screen.getByText("Open Connections"));
     expect(onOpenSettings).toHaveBeenCalledWith("providers");
   });
 
@@ -198,7 +198,7 @@ describe("BotRunHistory — details, next steps, live (TEAM-011 gaps)", () => {
     );
     expect(row).not.toHaveTextContent("invalid_request_error");
     fireEvent.click(row);
-    expect(screen.queryByText("Open Providers")).toBeNull();
+    expect(screen.queryByText("Open Connections")).toBeNull();
     fireEvent.click(screen.getByText("Change AI model"));
     expect(onChangeModel).toHaveBeenCalled();
   });

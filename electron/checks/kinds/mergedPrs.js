@@ -43,7 +43,7 @@ const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 /** What's wrong with its settings, or null. */
 function mergedPrsError(check) {
   const c = check || {};
-  if (!str(c.server)) return "name the tracker's provider in server";
+  if (!str(c.server)) return "name the tracker's connection in server";
   if (!str(c.jql))
     return 'give the search that finds the tickets in progress (jql), e.g. project = DASH AND status = "In Progress"';
   if (c.args !== undefined && !isObj(c.args))
@@ -140,7 +140,7 @@ async function readPr(url, deps) {
   );
   if (!res || !res.ok) {
     return {
-      error: `Can't read ${url} (HTTP ${(res && res.status) || "?"}): check the bot's GitHub provider`,
+      error: `Can't read ${url} (HTTP ${(res && res.status) || "?"}): check the bot's GitHub connection`,
     };
   }
   return { pr: await res.json() };

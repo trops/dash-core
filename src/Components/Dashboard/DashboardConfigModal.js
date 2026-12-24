@@ -669,7 +669,7 @@ function DashboardSettingsWindow({
                   data-testid="config-unresolved"
                   className={statusTokens.warning.text}
                 >
-                  {`${unresolvedCount} widget${unresolvedCount === 1 ? " needs" : "s need"} a provider`}
+                  {`${unresolvedCount} widget${unresolvedCount === 1 ? " needs" : "s need"} a connection`}
                 </span>
               ) : null
             }

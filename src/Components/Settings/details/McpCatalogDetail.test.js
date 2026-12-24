@@ -130,7 +130,7 @@ describe("McpCatalogDetail — the board's list and words (DASH-342)", () => {
     renderDetail({ initialSelectedId: "gmail" });
     await screen.findByText("Configure Gmail");
     expect(screen.queryByText(/A name to identify/)).toBeNull();
-    expect(screen.getByLabelText("Provider Name")).toHaveAttribute(
+    expect(screen.getByLabelText("Connection Name")).toHaveAttribute(
       "placeholder",
       "Gmail",
     );

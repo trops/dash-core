@@ -113,7 +113,7 @@ describe("step 1 · Reads from — found by the app, picked by the user", () => 
     );
     expect(step.none).toBe(true);
     expect(foundLine({ name: "Tickets" }, step)).toBe(
-      "none of your providers can do Tickets yet",
+      "none of your connections can do Tickets yet",
     );
   });
 

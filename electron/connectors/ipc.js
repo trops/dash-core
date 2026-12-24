@@ -1,8 +1,8 @@
 /**
  * ipc.js — spike-only IPC for the connector gateway (DASH-351).
  *
- * Registered only when DASH_EXPERIMENTAL_CONNECTORS=1. No screen calls
- * these: they're for the Dash Test DevTools console and the spike's demo
+ * Registered only when DASH_EXPERIMENTAL_CONNECTORS=1. Only `actions` has
+ * a screen (a connection's Tools it may use); the rest are for the Dash Test DevTools console and the spike's demo
  * script (docs/spikes/connector-gateway/demo.md). Nothing here returns a
  * token or key.
  *
@@ -14,6 +14,9 @@
  *                            OpenConnector and saves a Dash provider that
  *                            points at it. Without `allowedTools` the
  *                            provider may only read.
+ *   connectors:actions     → (service) { tools } everything the app can do,
+ *                            for choosing what a provider may use (its own
+ *                            server lists only what it's allowed)
  */
 "use strict";
 
@@ -29,6 +32,7 @@ const {
 } = require("./providerLink");
 const { readCatalogEntries } = require("./catalogEntries");
 const { openAccountId } = require("./connectorTokenPolicy");
+const { toolFor } = require("./actionToolsServer");
 const { createSecretBox } = require("../bots/secretBox");
 
 const CHANNELS = {
@@ -36,6 +40,7 @@ const CHANNELS = {
   START: "connectors:start",
   RUN_ACTION: "connectors:run-action",
   CONNECT: "connectors:connect",
+  ACTIONS: "connectors:actions",
 };
 
 /**
@@ -58,7 +63,7 @@ async function connectAccount(
     appId,
   );
   if (saved.some((p) => p.name === name)) {
-    throw new Error(`There's already a provider named "${name}".`);
+    throw new Error(`There's already a connection named "${name}".`);
   }
   const actions = await client.listActions(service);
   const allowed = Array.isArray(allowedTools)
@@ -183,6 +188,16 @@ function setupConnectorIpc({
     safe((input) =>
       connectAccount({ client, providers: saved(), entries }, input),
     ),
+  );
+
+  ipcMain.handle(
+    CHANNELS.ACTIONS,
+    safe(async (service) => {
+      if (typeof service !== "string" || !/^[a-z0-9_]+$/.test(service)) {
+        throw new Error("Not a service.");
+      }
+      return { tools: (await client.listActions(service)).map(toolFor) };
+    }),
   );
 
   app.on("before-quit", () => host.stop());

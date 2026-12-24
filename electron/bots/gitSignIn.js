@@ -108,8 +108,8 @@ function signInProblem(text, { hasToken }) {
   const s = String(text || "");
   if (!SIGN_IN_FAILED.some((re) => re.test(s))) return null;
   return hasToken
-    ? "GitHub refused the sign-in: check the token in this bot's GitHub provider (Settings → Providers). It may have expired, or not cover this repository."
-    : "GitHub needs a sign-in: give this bot a GitHub provider with a token (Settings → Providers), then run again.";
+    ? "GitHub refused the sign-in: check the token in this bot's GitHub connection (Settings → Connections). It may have expired, or not cover this repository."
+    : "GitHub needs a sign-in: give this bot a GitHub connection with a token (Settings → Connections), then run again.";
 }
 
 module.exports = {

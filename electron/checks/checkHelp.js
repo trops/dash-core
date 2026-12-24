@@ -32,13 +32,13 @@ const COMMON = {
     "On: when a file is in the plan, its own test file may change too.",
   newBeside:
     "On: new files may be added in the same folder as a file in the plan.",
-  provider: "Which of your providers the check looks things up with.",
-  tool: "The provider's tool that reads one ticket.",
-  searchTool: "The provider's tool that searches for tickets.",
+  provider: "Which of your connections the check looks things up with.",
+  tool: "The connection's tool that reads one ticket.",
+  searchTool: "The connection's tool that searches for tickets.",
   idArg: "What that tool calls the ticket's id.",
   id: "The ticket to look up. {item.id} is the job's own ticket.",
   cloudId:
-    "Which Atlassian site to ask. Atlassian needs it; leave it empty for other providers.",
+    "Which Atlassian site to ask. Atlassian needs it; leave it empty for other connections.",
   prKey: "The part of the handoff that has the pull request's address.",
 };
 

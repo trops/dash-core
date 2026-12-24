@@ -73,7 +73,7 @@ describe("BotDetail (create)", () => {
 
   it("does not label the AI dropdown 'Provider' (that word means Dash MCP providers)", () => {
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(screen.queryByLabelText("Provider")).toBeNull();
+    expect(screen.queryByLabelText("Connection")).toBeNull();
     expect(modelSource()).toBeInTheDocument();
   });
 
@@ -530,7 +530,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     fireEvent.click(await screen.findByLabelText("Use Notion"));
     fireEvent.click(screen.getByLabelText("Show Notion tools"));
     expect(
-      screen.getByText(/All tools this provider offers/i),
+      screen.getByText(/All tools this connection offers/i),
     ).toBeInTheDocument();
   });
 
@@ -558,7 +558,7 @@ describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
     listToolSources.mockResolvedValue([]);
     render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
     expect(await screen.findByLabelText("Find a service")).toBeInTheDocument();
-    expect(screen.queryByText(/the Providers page/)).toBeNull();
+    expect(screen.queryByText(/the Connections page/)).toBeNull();
   });
 
   // Remembered approvals ("Always allow") — visible + revocable per tool.

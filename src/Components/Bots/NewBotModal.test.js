@@ -529,7 +529,7 @@ describe("botTemplates", () => {
       builtinTools: "all",
       missing: [],
     });
-    expect(templateFill("ci", {}).missing).toEqual(["a GitHub provider"]);
+    expect(templateFill("ci", {}).missing).toEqual(["a GitHub connection"]);
     expect(templateFill(null)).toMatchObject({
       name: "",
       soul: "",

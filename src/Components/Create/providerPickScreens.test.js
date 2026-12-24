@@ -108,7 +108,7 @@ describe("the Planner's provider question", () => {
     asking(onAnswer);
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Show other compatible providers (1)",
+        name: "Show other compatible connections (1)",
       }),
     );
     fireEvent.click(boxFor("Web Fetch"));
@@ -122,7 +122,7 @@ describe("the Planner's provider question", () => {
     asking(jest.fn());
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Show other compatible providers (1)",
+        name: "Show other compatible connections (1)",
       }),
     );
     expect(screen.getByText("Web Fetch", { exact: true })).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("the Planner's provider question", () => {
     expect(screen.queryByText("Web Fetch", { exact: true })).toBeNull();
     expect(
       screen.getByRole("button", {
-        name: "Show other compatible providers (1)",
+        name: "Show other compatible connections (1)",
       }),
     ).toBeInTheDocument();
   });
@@ -227,7 +227,7 @@ describe("the plan names what a widget reads from (the plan sheet)", () => {
     expect(boxFor("Google Calendar")).toBeChecked();
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: /Show other compatible providers/,
+        name: /Show other compatible connections/,
       }),
     );
     fireEvent.click(boxFor("Home Assistant MCP"));

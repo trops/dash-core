@@ -451,7 +451,7 @@ describe("the team's own copy, and its PR", () => {
           fetch,
         })
       ).error,
-      /No GitHub provider/,
+      /No GitHub connection/,
     );
   });
 

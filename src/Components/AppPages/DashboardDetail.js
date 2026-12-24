@@ -34,7 +34,7 @@ const typeLabel = (t) =>
 export function widgetStatus(w) {
   if (!w.missing || !w.missing.length) return { text: "Ready", ok: true };
   return {
-    text: `Needs a ${w.missing.map(typeLabel).join(" and ")} provider`,
+    text: `Needs a ${w.missing.map(typeLabel).join(" and ")} connection`,
     ok: false,
   };
 }
@@ -47,7 +47,9 @@ export function notReadyLines(summary, approvals) {
       lines.push(
         `${w.name} has no ${w.missing
           .map(typeLabel)
-          .join(" or ")} provider. Set one in Dashboard settings and it loads.`,
+          .join(
+            " or ",
+          )} connection. Set one in Dashboard settings and it loads.`,
       );
     }
   }

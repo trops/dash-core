@@ -56,9 +56,15 @@ const LocalNetworkFix = ({ again }) => (
   </div>
 );
 
-/** The picked connection type's ring, in the theme's accent. */
+/** The picked connection type's ring, in the theme's accent: on the box's own
+ *  edge, so the scrolling form can't cut it off. */
 const pickedStyle = (on) =>
-  on ? { boxShadow: "0 0 0 2px var(--accent, currentColor)" } : undefined;
+  on
+    ? {
+        outline: "2px solid var(--accent, currentColor)",
+        outlineOffset: "-2px",
+      }
+    : undefined;
 
 /**
  * CustomMcpServerForm
@@ -364,7 +370,7 @@ export const CustomMcpServerForm = ({
   const validateForm = () => {
     const errors = {};
     if (!providerName?.trim()) {
-      errors.providerName = "Provider name is required";
+      errors.providerName = "Connection name is required";
     }
     if (transport === "stdio") {
       if (!command?.trim()) {
@@ -559,7 +565,7 @@ export const CustomMcpServerForm = ({
       }
       const name = (result.providerName || providerName || "").trim();
       if (!name) {
-        setJsonError("Provider name is required");
+        setJsonError("Connection name is required");
         return;
       }
       const config = buildMcpConfig(
@@ -644,7 +650,7 @@ export const CustomMcpServerForm = ({
               ) : null}
               {/* Provider Name */}
               <div className="flex flex-col gap-2">
-                <FormLabel title="Provider Name" required={true} />
+                <FormLabel title="Connection Name" required={true} />
                 <p className="text-sm opacity-50">
                   A name to identify this MCP server (e.g., &quot;My Custom
                   Server&quot;)
@@ -661,7 +667,7 @@ export const CustomMcpServerForm = ({
                       });
                     }
                   }}
-                  placeholder="Enter provider name"
+                  placeholder="Enter connection name"
                 />
                 {formErrors.providerName && (
                   <p className="text-sm text-red-400">

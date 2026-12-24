@@ -65,7 +65,7 @@ describe("ConnectorWhy", () => {
       "Your account has a connector called “Gmail New” — not “Gmail”",
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Use Gmail New for this provider" }),
+      screen.getByRole("button", { name: "Use Gmail New for this connection" }),
     );
     expect(onRebind).toHaveBeenCalledWith("claude.ai Gmail New");
     expect(screen.getAllByTestId("connector-fact")).toHaveLength(4);

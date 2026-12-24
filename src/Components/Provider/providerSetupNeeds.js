@@ -58,7 +58,7 @@ export function setupNeedText({ name, need }) {
   }
   return {
     title: `Needs a key for "${name}"`,
-    detail: "This provider came with your profile without its key.",
+    detail: "This connection came with your profile without its key.",
     action: "Add key",
   };
 }

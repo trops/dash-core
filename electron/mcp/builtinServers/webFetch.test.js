@@ -168,9 +168,9 @@ describe("Web Fetch tools", () => {
     assert.equal(r.isError, true);
     assert.match(
       r.content[0].text,
-      /Too large: 14 MB; this provider's limit is 10 MB/,
+      /Too large: 14 MB; this connection's limit is 10 MB/,
     );
-    assert.match(r.content[0].text, /\(Providers › Web Fetch/);
+    assert.match(r.content[0].text, /\(Connections › Web Fetch/);
   });
 
   it("shrinks an image over the model's limit when the setting is on", async () => {

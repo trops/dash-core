@@ -147,14 +147,14 @@ describe("TeamImportReview (TEAM-007 slice 1)", () => {
     ).toBeInTheDocument();
     const inbox = screen.getByTestId("team-member-Inbox");
     expect(
-      Array.from(within(inbox).getByLabelText("gmail provider").options).map(
+      Array.from(within(inbox).getByLabelText("gmail connection").options).map(
         (o) => o.value,
       ),
     ).toEqual(["Gmail 3", "Gmail Work"]);
     const writer = screen.getByTestId("team-member-Writer");
     expect(
       within(writer).getByText(
-        /filesystem: none set up — add one on the Providers page/,
+        /filesystem: none set up — add one on the Connections page/,
       ),
     ).toBeInTheDocument();
   });
@@ -175,7 +175,7 @@ describe("TeamImportReview (TEAM-007 slice 1)", () => {
 
   it("installs with the user's provider choices", () => {
     const { onInstall } = setup();
-    fireEvent.change(screen.getByLabelText("gmail provider"), {
+    fireEvent.change(screen.getByLabelText("gmail connection"), {
       target: { value: "Gmail Work" },
     });
     fireEvent.click(screen.getByText("Install team"));
@@ -344,14 +344,14 @@ describe("what an import won't carry, said on the review", () => {
       }),
     ).toEqual([
       {
-        text: "Setup › found: calls searchJiraIssuesUsingJql on your atlassian-official-mcp-v2 provider",
+        text: "Setup › found: calls searchJiraIssuesUsingJql on your atlassian-official-mcp-v2 connection",
       },
       {
         text: "Teardown › push: runs",
         command: "git push -u origin {workspace.branch}",
       },
       {
-        text: "Teardown › pr: calls create_pull_request on your github provider",
+        text: "Teardown › pr: calls create_pull_request on your github connection",
       },
     ]);
   });

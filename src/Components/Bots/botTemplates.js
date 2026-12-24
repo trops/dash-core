@@ -123,7 +123,7 @@ export function templateFill(key, { skills = [], servers = [] } = {}) {
       `${s.serverName} ${s.label || ""}`.toLowerCase().includes(w),
     );
     if (found.length) pickedServers.push(found[0].serverName);
-    else missing.push(`a ${SERVICE_NAMES[word] || word} provider`);
+    else missing.push(`a ${SERVICE_NAMES[word] || word} connection`);
   });
   return {
     name: t.name,

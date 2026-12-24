@@ -352,7 +352,7 @@ describe("DashboardsPage — dashboard detail", () => {
     pickDash("Kitchen Sink");
     const notReady = within(detail()).getByTestId("dashboard-not-ready");
     expect(notReady).toHaveTextContent("Not ready");
-    expect(notReady).toHaveTextContent("has no Gmail provider");
+    expect(notReady).toHaveTextContent("has no Gmail connection");
     expect(notReady).toHaveTextContent("1 bot needs your approval");
     // The text sends you to Dashboard settings: it's right there.
     fireEvent.click(
@@ -376,7 +376,7 @@ describe("DashboardsPage — dashboard detail", () => {
       .map((r) => r.textContent);
     expect(statuses).toHaveLength(3);
     expect(statuses.filter((t) => t.endsWith("Ready"))).toHaveLength(2);
-    expect(statuses.some((t) => t.endsWith("Needs a Gmail provider"))).toBe(
+    expect(statuses.some((t) => t.endsWith("Needs a Gmail connection"))).toBe(
       true,
     );
     expect(widgets).toHaveTextContent(

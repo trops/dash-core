@@ -326,3 +326,53 @@ describe("a change that shows what a bot sends (TD-009)", () => {
     assert.doesNotMatch(text, /bot_answers/);
   });
 });
+
+describe("the connection a change runs on is the one it's checked against", () => {
+  // Two connections to one service can have different tools (John,
+  // 2026-12-24): a draft was refused for a tool the other one lacks.
+  const heldFor = async (plan, edit, over = {}) => {
+    const d = deps(over);
+    const seen = [];
+    let now = null;
+    d.holdConnections = (picks) => {
+      now = picks;
+      return () => {
+        now = null;
+      };
+    };
+    const ask = d.askRole;
+    d.askRole = async (role, ...rest) => {
+      seen.push([role, now]);
+      return ask(role, ...rest);
+    };
+    await createPlanBuild(plan, d, { cell: true, edit }).run();
+    return { seen, now };
+  };
+
+  it("the cell's own connection, let go after each step", async () => {
+    const { seen, now } = await heldFor(updatePlan, update);
+    assert.deepEqual(seen, [
+      ["builder", { gmail: "Work Gmail" }],
+      ["checker", { gmail: "Work Gmail" }],
+    ]);
+    assert.equal(now, null);
+  });
+
+  it("the plan's pick wins", async () => {
+    const plan = {
+      ...updatePlan,
+      pieces: [{ ...updatePlan.pieces[0], provider: { gmail: "Home Gmail" } }],
+    };
+    const { seen } = await heldFor(plan, update);
+    assert.deepEqual(seen[0][1], { gmail: "Home Gmail" });
+  });
+
+  it("with neither, a placed copy's", async () => {
+    const { seen } = await heldFor(
+      updatePlan,
+      { ...update, providers: null, settings: null },
+      { copyInputs: async () => ({ providers: { gmail: "Copy Gmail" } }) },
+    );
+    assert.deepEqual(seen[1][1], { gmail: "Copy Gmail" });
+  });
+});

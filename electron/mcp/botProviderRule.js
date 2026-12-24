@@ -21,7 +21,7 @@ function oneTypeProblems(names, sources) {
   }
   return onePerType(names, list).skipped.map(
     (s) =>
-      `A bot uses one ${s.type} provider: pick ${s.using} or ${s.name}, not both.`,
+      `A bot uses one ${s.type} connection: pick ${s.using} or ${s.name}, not both.`,
   );
 }
 

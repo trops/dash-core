@@ -24,6 +24,7 @@ import { WHILE_PAUSED_OPTIONS } from "../../Settings/details/botDetailOptions";
 import { actionText, isHandOnSub } from "../triggerActionView";
 import { BotStepsSection } from "../BotStepsSection";
 import { BotOwnSettings } from "../BotSettings";
+import { RiskLabel } from "../../Settings/risk";
 import { SELECT_PAD, bold } from "./parts";
 
 /** A row list in a bordered box, rows split by hairlines. */
@@ -357,13 +358,13 @@ const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
 export function TeamTasksField({ tasks }) {
   const t = useDashTokens();
   const v = tasks.value;
-  const row = (key, label, hint, locked = false) => (
+  const row = (key, label, hint, risk, locked = false) => (
     <ListRow
       size="lg"
       className="rounded-none pr-4"
       title={
         <span className="flex flex-col">
-          {bold(label)}
+          <RiskLabel level={risk}>{bold(label)}</RiskLabel>
           <span className={`text-sm font-normal ${t.muted}`}>{hint}</span>
         </span>
       }
@@ -389,6 +390,7 @@ export function TeamTasksField({ tasks }) {
           : v.takes
             ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
             : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
+        "careful",
         !!tasks.allTeams,
       ),
     },
@@ -402,6 +404,7 @@ export function TeamTasksField({ tasks }) {
               v.asks
                 ? "A task waits until the app gives your passphrase from Settings › MCP Server."
                 : "Off: a task starts as soon as an app gives it.",
+              v.asks ? "safe" : "careful",
             ),
           },
           {

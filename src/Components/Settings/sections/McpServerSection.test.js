@@ -110,7 +110,7 @@ describe("McpServerSection", () => {
     expect(screen.getByRole("button", { name: "Copy" })).toBeEnabled();
   });
 
-  it("a running server: Stop server, its info and Connect Claude", async () => {
+  it("a running server: Stop server, its info and Connect an app", async () => {
     installApi(jest.fn());
     window.mainApi.mcpDashServer.getStatus.mockResolvedValue({
       ...stopped,
@@ -124,7 +124,16 @@ describe("McpServerSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop server" }));
     expect(window.mainApi.mcpDashServer.stopServer).toHaveBeenCalled();
     expect(
-      await screen.findByRole("region", { name: "Connect Claude" }),
+      await screen.findByRole("region", { name: "Connect an app" }),
     ).toBeInTheDocument();
+    // What any app needs, the token not put on screen here.
+    expect(
+      screen.getByRole("button", { name: "Copy address" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("mcp-connect-token")).toHaveTextContent(
+      /^TokenBearer •+tokCopy$/,
+    );
+    expect(screen.getByTestId("mcp-setup-most-apps")).toBeInTheDocument();
+    expect(screen.getByTestId("mcp-setup-claude-code")).toBeInTheDocument();
   });
 });

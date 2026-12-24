@@ -162,7 +162,7 @@ describe("planned bots (4d-2)", () => {
     });
     expect(botSummary({ name: "Bare" })).toEqual({
       starts: "Starts when you run it",
-      uses: "Uses no providers",
+      uses: "Uses no connections",
       shows: "",
     });
   });
@@ -177,7 +177,7 @@ describe("planned bots (4d-2)", () => {
     ]);
     expect(botDetails({ name: "Bare" })).toEqual([
       { label: "Runs", value: "When you run it" },
-      { label: "Uses", value: "No providers" },
+      { label: "Uses", value: "No connections" },
     ]);
   });
   test("schedules in words", () => {

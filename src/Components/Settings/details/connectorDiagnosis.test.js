@@ -63,7 +63,7 @@ describe("connectorDiagnosis", () => {
     );
     expect(d.cause.action).toEqual({
       kind: "rebind",
-      label: "Use Gmail New for this provider",
+      label: "Use Gmail New for this connection",
       arg: "claude.ai Gmail New",
     });
     expect(d.seen.find((c) => c.name === "Gmail New").isPick).toBe(true);

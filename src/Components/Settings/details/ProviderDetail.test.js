@@ -186,7 +186,7 @@ describe("ProviderDetail — edited in place (DASH-298)", () => {
   it("clicking the name renames it in place; Save sends it", async () => {
     const { onSave } = setup();
     startRename();
-    fireEvent.change(screen.getByLabelText("Provider name"), {
+    fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "Files" },
     });
     await act(async () => {
@@ -321,7 +321,7 @@ describe("ProviderDetail — every action is still reachable (DASH-298)", () => 
         name: "Edit how it connects",
       }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Delete provider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete connection" }));
     expect(onDelete).toHaveBeenCalledWith("Filesystem");
   });
 
@@ -609,7 +609,7 @@ describe("ProviderDetail — review fixes (DASH-298)", () => {
       "s3cret-saved-value",
     );
     startRename();
-    fireEvent.change(screen.getByLabelText("Provider name"), {
+    fireEvent.change(screen.getByLabelText("Connection name"), {
       target: { value: "F2" },
     });
     await act(async () => {
@@ -715,5 +715,112 @@ describe("ProviderDetail — Needs your key with an optional key (DASH-342, the 
     expect(
       within(section("provider-sign-in")).queryByLabelText("API Key"),
     ).toBeNull();
+  });
+});
+
+describe("an app connected through its API (OpenConnector)", () => {
+  const app = {
+    providerClass: "mcp",
+    type: "algolia",
+    mcpConfig: {
+      transport: "openconnector",
+      service: "algolia",
+      connectionId: "c1",
+      connectionName: "n1",
+    },
+    allowedTools: ["search_index_algolia"],
+    credentials: {},
+  };
+  const ALL = [
+    { name: "search_index_algolia" },
+    { name: "delete_records_by_filter_algolia" },
+  ];
+  const was = window.mainApi;
+  afterEach(() => {
+    window.mainApi = was;
+  });
+  const open = (answer, props = {}) => {
+    window.mainApi = {
+      ...was,
+      connectors: { actions: jest.fn().mockResolvedValue(answer) },
+    };
+    return setup({ providerName: "Algolia", provider: app, ...props });
+  };
+  const SCHEMA = {
+    apiKey: { displayName: "API Key", required: true, secret: true },
+    applicationId: {
+      displayName: "Application ID",
+      required: true,
+      secret: false,
+    },
+  };
+
+  it("says API, not MCP, and has no connection to edit", () => {
+    open({ ok: true, tools: ALL });
+    expect(screen.getByTestId("provider-header")).toHaveTextContent("API");
+    const page = screen.getByTestId("provider-settings");
+    expect(page).not.toHaveTextContent("MCP");
+    expect(page).not.toHaveTextContent("stdio");
+    expect(page).toHaveTextContent("Signed in with the key you gave it.");
+    expect(
+      screen.queryByRole("button", { name: "Edit how it connects" }),
+    ).toBeNull();
+  });
+
+  it("an unticked tool stays in the list and can be ticked again", async () => {
+    const { onSave, dashApi } = open({ ok: true, tools: ALL });
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    const gone = await screen.findByText("delete_records_by_filter_algolia");
+    expect(dashApi.mcpStartServer).not.toHaveBeenCalled();
+    expect(screen.getByTestId("provider-settings")).toHaveTextContent(
+      "1 of 2 tools allowed.",
+    );
+    fireEvent.click(gone);
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(JSON.stringify(onSave.mock.calls[0])).toContain(
+      "delete_records_by_filter_algolia",
+    );
+  });
+
+  it("says why when its tools can't be read", async () => {
+    open({ ok: false, error: "it isn't running" });
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    expect(
+      await screen.findByText("Couldn't read its tools: it isn't running"),
+    ).toBeInTheDocument();
+  });
+
+  it("changes the key and what else it asked for, all at once", async () => {
+    const onSave = jest
+      .fn()
+      .mockResolvedValueOnce({ error: "Algolia refused that key." })
+      .mockResolvedValueOnce(true);
+    open({ ok: true, tools: ALL }, { catalogCredentialSchema: SCHEMA, onSave });
+    const [key, id] = screen.getAllByPlaceholderText("Saved · type to replace");
+    expect(screen.queryByRole("button", { name: /Show API Key/ })).toBeNull();
+    fireEvent.change(key, { target: { value: "new-key" } });
+    const save = () => screen.getByRole("button", { name: /^Save/ });
+    expect(save()).toBeDisabled();
+    fireEvent.change(id, { target: { value: "APP2" } });
+    expect(save()).toBeEnabled();
+
+    fireEvent.click(save());
+    expect(
+      await screen.findByText("Algolia refused that key."),
+    ).toBeInTheDocument();
+    expect(key).toHaveValue("new-key");
+
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(
+        screen.getAllByPlaceholderText("Saved · type to replace"),
+      ).toHaveLength(2),
+    );
+    expect(onSave.mock.calls[1][0].credentials).toEqual({
+      apiKey: "new-key",
+      applicationId: "APP2",
+    });
+    expect(screen.queryByText("Algolia refused that key.")).toBeNull();
   });
 });

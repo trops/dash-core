@@ -100,7 +100,7 @@ export const MissingProviderPrompt = ({
             <p className="text-sm text-gray-700 mt-2">
               This widget requires{" "}
               <span className="font-semibold">{missingProviders.length}</span>{" "}
-              external provider
+              external connection
               {missingProviders.length !== 1 ? "s" : ""} to function.
             </p>
           </div>
@@ -109,7 +109,7 @@ export const MissingProviderPrompt = ({
         {/* Provider List */}
         <div className="mt-6 space-y-3">
           <p className="text-sm font-semibold text-gray-900">
-            Required Providers:
+            Required Connections:
           </p>
           {missingProviders.map((provider) => (
             <div
@@ -143,7 +143,7 @@ export const MissingProviderPrompt = ({
         <div className="mt-6 p-3 bg-blue-50 border border-blue-200 rounded">
           <p className="text-sm text-blue-900">
             💡 <span className="font-medium">Tip:</span> You can select an
-            existing provider or create a new one.
+            existing connection or create a new one.
           </p>
         </div>
       </Panel>

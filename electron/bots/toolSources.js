@@ -185,7 +185,7 @@ async function ensureBotServers({
           serverName,
           message:
             result.message ||
-            `Provider "${serverName}" was not found on the Providers page`,
+            `Connection "${serverName}" was not found on the Connections page`,
         });
         continue;
       }
@@ -199,7 +199,7 @@ async function ensureBotServers({
       ) {
         failed.push({
           serverName,
-          message: `Provider "${serverName}" was not found on the Providers page`,
+          message: `Connection "${serverName}" was not found on the Connections page`,
         });
         continue;
       }
@@ -212,7 +212,7 @@ async function ensureBotServers({
       if (res && res.error) {
         failed.push({
           serverName,
-          message: res.message || `Provider "${serverName}" failed to start`,
+          message: res.message || `Connection "${serverName}" failed to start`,
         });
       }
     } catch (err) {
@@ -338,7 +338,7 @@ function resolveBotConnectors({ bot, providers, connectors }) {
 function leftOutWarnings(skipped = [], clashes = []) {
   const out = skipped.map((s) => ({
     provider: s.name,
-    message: `${s.name} isn't used this run: a bot uses one provider of each type, and it already uses ${s.using}. Untick one in its Tools and permissions.`,
+    message: `${s.name} isn't used this run: a bot uses one connection of each type, and it already uses ${s.using}. Untick one in its Tools and permissions.`,
   }));
   const groups = new Map();
   for (const c of clashes) {
@@ -373,7 +373,7 @@ function checkToolCall(allowedMap, serverName, toolName) {
   ) {
     return {
       ok: false,
-      message: `Tool "${toolName}" is not available to this bot (provider "${serverName}" isn't one of its providers).`,
+      message: `Tool "${toolName}" is not available to this bot (connection "${serverName}" isn't one of its connections).`,
       notProvider: true,
     };
   }

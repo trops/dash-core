@@ -33,10 +33,11 @@ function allowedActionsOf(actions, allowedTools) {
  *   allowedTools?: string[]|null }} args  actions: all the service has
  */
 function tokenPolicyFor({ service, connectionId, actions, allowedTools }) {
-  if (!connectionId) throw new Error("This provider has no connected account.");
+  if (!connectionId)
+    throw new Error("This connection has no connected account.");
   const allowed = allowedActionsOf(actions, allowedTools);
   if (!allowed.length) {
-    throw new Error("This provider has no allowed actions.");
+    throw new Error("This connection has no allowed actions.");
   }
   const base = { allowedProxies: [], allowedConnections: [connectionId] };
   if (allowed.length <= MAX_RULES) {

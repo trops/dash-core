@@ -406,7 +406,7 @@ export const PlanChecklistRows = ({
                 if (p) onPickProvider(it, p);
               }}
               options={[
-                { value: "", label: "Pick a provider…" },
+                { value: "", label: "Pick a connection…" },
                 ...choices.map((p) => ({
                   value: p.name,
                   label: p.label,

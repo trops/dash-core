@@ -36,7 +36,7 @@ const BotEventPublisher = require("../bots/BotEventPublisher");
 const { createCheckJobs } = require("../bots/checkJobs");
 
 const MESSAGE =
-  "This check reads \"Atlassian MCP\", which is a Claude connector. Only a bot's AI can use a Claude connector; a check can't. Use one of your MCP providers instead.";
+  "This check reads \"Atlassian MCP\", which is a Claude connector. Only a bot's AI can use a Claude connector; a check can't. Use one of your MCP connections instead.";
 // A save's error names the check and the connector (DASH-223).
 const refusesConnector = (errors) =>
   errors.some((e) =>
@@ -251,7 +251,7 @@ describe("a check's tool call at run time (DASH-202)", () => {
     assert.equal(r.text, "GitHub failed to start");
     const gone = await h.callTool("Jira", "get_issue", {});
     assert.equal(gone.unreachable, true);
-    assert.match(gone.text, /^Jira isn't on the Providers page/);
+    assert.match(gone.text, /^Jira isn't on the Connections page/);
   });
 
   it("a provider it reaches answers as before", async () => {
@@ -447,7 +447,7 @@ describe("saving any check that names a provider (DASH-223)", () => {
       ctx,
     );
     assert.deepEqual(
-      r.errors.filter((x) => /provider|connector/i.test(x)),
+      r.errors.filter((x) => /connection|connector/i.test(x)),
       [],
     );
   });
@@ -459,14 +459,14 @@ describe("saving any check that names a provider (DASH-223)", () => {
     );
     assert.ok(
       missing.errors.some((x) =>
-        x.includes(`reads "Jira", which isn't on your Providers page`),
+        x.includes(`reads "Jira", which isn't on your Connections page`),
       ),
       missing.errors.join("; "),
     );
     const none = checkBot(ticketBot([helperStep({})]), ctx);
     assert.ok(
       none.errors.some((x) =>
-        x.includes("needs a provider to read the tracker"),
+        x.includes("needs a connection to read the tracker"),
       ),
       none.errors.join("; "),
     );
@@ -520,7 +520,7 @@ describe("a bot's fixed steps and Claude connectors", () => {
       connections,
     );
     assert.deepEqual(errs, [
-      'Setup step "found" calls "Atlassian MCP", which is a Claude connector. Only a bot\'s AI can use a Claude connector; a fixed step can\'t. Use one of your MCP providers instead: "Atlassian Official MCP V2", "GitHub".',
+      'Setup step "found" calls "Atlassian MCP", which is a Claude connector. Only a bot\'s AI can use a Claude connector; a fixed step can\'t. Use one of your MCP connections instead: "Atlassian Official MCP V2", "GitHub".',
     ]);
   });
   it("says when a step's provider isn't on the Providers page", () => {
@@ -533,7 +533,7 @@ describe("a bot's fixed steps and Claude connectors", () => {
     );
     assert.match(
       errs[0],
-      /^Always step "report" calls "Jira", which isn't on your Providers page/,
+      /^Always step "report" calls "Jira", which isn't on your Connections page/,
     );
   });
   it("leaves commands and a team file's @type refs alone", () => {

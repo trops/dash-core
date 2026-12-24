@@ -3489,7 +3489,7 @@ const DashboardStageInner = ({
                             <span className="flex-1 min-w-0">
                               {[
                                 unresolvedProvidersCount > 0 &&
-                                  `${unresolvedProvidersCount} widget${unresolvedProvidersCount === 1 ? "" : "s"} need${unresolvedProvidersCount === 1 ? "s" : ""} a provider`,
+                                  `${unresolvedProvidersCount} widget${unresolvedProvidersCount === 1 ? "" : "s"} need${unresolvedProvidersCount === 1 ? "s" : ""} a connection`,
                               ]
                                 .filter(Boolean)
                                 .join(" · ")}

@@ -1,6 +1,6 @@
 import React from "react";
 import { FontAwesomeIcon, ResizeHandle } from "@trops/dash-react";
-import { WIDE } from "./leadHelpers";
+import { expandedWidth } from "./leadHelpers";
 import { WorkspaceSide } from "./WorkspaceSide";
 import { askRows } from "./WidgetWizard/askChecks";
 
@@ -80,18 +80,10 @@ export const LeadOutputs = ({ ws }) => {
                 // only the window's close stays.
                 {}
               : {
-                  // Expanded (frame 37): 760 wide, and never more than half the
-                  // screen, so the conversation keeps room.
-                  width: wide
-                    ? Math.min(
-                        WIDE,
-                        Math.round(
-                          (typeof window !== "undefined"
-                            ? window.innerWidth
-                            : 1600) * 0.5,
-                        ),
-                      )
-                    : sideWidth,
+                  // Expanded: half the window, so the conversation keeps room,
+                  // and never narrower than the user dragged it (John,
+                  // 2026-12-24: at 760 a wide column shrank on Expand).
+                  width: wide ? expandedWidth(sideWidth) : sideWidth,
                 }
         }
       >

@@ -90,7 +90,7 @@ describe("PanelEditItemProviders — default-provider fallback awareness", () =>
   });
 
   test("surfaces the resolved default name to the user so they know what's wired", () => {
-    expect(source).toMatch(/Using global default/);
+    expect(source).toMatch(/Using your default/);
   });
 
   test("the select 'no selection' option shows the default name when applicable", () => {

@@ -505,7 +505,7 @@ function oauthProviderFor({ win, appId, serverName, mcpConfig, credentials }) {
   const { oauth, missing } = resolveOAuthConfig(mcpConfig.oauth, credentials);
   if (missing.length) {
     throw new Error(
-      `Sign-in needs this provider's ${missing.join(", ")}. Add it in the provider's settings and try again.`,
+      `Sign-in needs this connection's ${missing.join(", ")}. Add it in the connection's settings and try again.`,
     );
   }
   // A "Fetch Tools" server (`__test__<id>`) never reuses a sign-in made
@@ -681,7 +681,7 @@ const mcpController = {
         return {
           error: true,
           needsRunApproval: true,
-          message: `"${serverName}" came with a profile and runs a program on this Mac. Review it in Providers and allow it before it runs.`,
+          message: `"${serverName}" came with a profile and runs a program on this Mac. Review it in Connections and allow it before it runs.`,
         };
       }
     }

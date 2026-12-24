@@ -106,7 +106,7 @@ describe("botCopy", () => {
       { eventType: "schedule:tick", source: { kind: "time" } },
     ]);
     expect(note).toBe(
-      "Copied from Morning Inbox on Smart Home: instructions, model, providers and tools, schedule, approval policy. Not copied: its runs, approvals you said to always allow, and triggers from Smart Home's widgets and bots. Nothing is saved until you click Create.",
+      "Copied from Morning Inbox on Smart Home: instructions, model, connections and tools, schedule, approval policy. Not copied: its runs, approvals you said to always allow, and triggers from Smart Home's widgets and bots. Nothing is saved until you click Create.",
     );
   });
 
@@ -119,7 +119,7 @@ describe("botCopy", () => {
     expect(initial.name).toBe("Morning Inbox (copy)");
     expect(initial.subscriptions).toHaveLength(3);
     expect(note).toBe(
-      "Copied from Morning Inbox on Smart Home: instructions, model, providers and tools, schedule, approval policy, triggers. Not copied: its runs and approvals you said to always allow. Nothing is saved until you click Create.",
+      "Copied from Morning Inbox on Smart Home: instructions, model, connections and tools, schedule, approval policy, triggers. Not copied: its runs and approvals you said to always allow. Nothing is saved until you click Create.",
     );
   });
 
@@ -140,7 +140,7 @@ describe("botCopy", () => {
       dashboardName: "Life HQ",
     });
     expect(note).toBe(
-      "Copied from Morning Inbox: instructions, model, providers and tools, schedule, approval policy. Not copied: its runs, approvals you said to always allow, and triggers from other widgets and bots. Nothing is saved until you click Create.",
+      "Copied from Morning Inbox: instructions, model, connections and tools, schedule, approval policy. Not copied: its runs, approvals you said to always allow, and triggers from other widgets and bots. Nothing is saved until you click Create.",
     );
   });
 });

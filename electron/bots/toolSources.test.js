@@ -181,7 +181,7 @@ describe("ensureBotServers", () => {
       getProvider: async (name) =>
         name === "gmail"
           ? { provider: providers.find((p) => p.name === "gmail") }
-          : { error: true, message: "Provider not found: broken" },
+          : { error: true, message: "Connection not found: broken" },
       startServer: async (name, mcpConfig, credentials, workspaceId) => {
         calls.push({ name, workspaceId });
         return { success: true };
@@ -190,7 +190,7 @@ describe("ensureBotServers", () => {
     assert.deepEqual(calls, [{ name: "gmail", workspaceId: null }]);
     assert.deepEqual(
       res.failed.map((f) => [f.serverName, f.message]),
-      [["broken", "Provider not found: broken"]],
+      [["broken", "Connection not found: broken"]],
     );
   });
 
@@ -404,7 +404,7 @@ describe("checkToolCall — the last-line enforcement in botController._callTool
   it("rejects a provider that isn't one of the bot's (fails closed)", () => {
     const r = checkToolCall(allowedMap, "Slack", "post_message");
     assert.equal(r.ok, false);
-    assert.match(r.message, /isn't one of its providers/);
+    assert.match(r.message, /isn't one of its connections/);
   });
 
   it("rejects everything when the bot's tools were never resolved", () => {

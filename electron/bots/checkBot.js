@@ -74,7 +74,7 @@ function checkBot(def, ctx = {}) {
       if (!have.has(String(name))) {
         report(
           !had.has(String(name)),
-          `It uses the connection "${name}", which you don't have — connect it in Providers, or take it off the bot.`,
+          `It uses the connection "${name}", which you don't have — add it in Settings › Connections, or take it off the bot.`,
         );
       }
     }

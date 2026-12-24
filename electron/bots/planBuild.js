@@ -77,6 +77,7 @@ const {
   mismatchKey,
   cantOf,
 } = require("./specChecks");
+const { withPicked } = require("./pickedConnections");
 
 const AI_BUILT = /@ai-built\/[a-z0-9][a-z0-9-]*/gi;
 
@@ -87,11 +88,14 @@ const CANT_TELL_WHICH =
 
 // How much of the Builder's answer a failed build keeps.
 const ANSWER_KEPT = 1500;
+// The Checker's report says what failed first, and the Builder's fix is
+// written from it: kept whole up to here.
+const REPORT_KEPT = 6000;
 // The end of the Builder's answer, from a whole line (never mid-word).
-const answerTail = (text) => {
+const answerTail = (text, kept = ANSWER_KEPT) => {
   const all = String(text || "");
-  if (all.length <= ANSWER_KEPT) return all;
-  const tail = all.slice(-ANSWER_KEPT);
+  if (all.length <= kept) return all;
+  const tail = all.slice(-kept);
   const at = tail.indexOf("\n");
   return at === -1 ? tail : tail.slice(at + 1);
 };
@@ -2232,7 +2236,7 @@ function createPlanBuild(plan, deps, opts = {}) {
         if (record.status === "failed")
           throw notFixable(record.error || "the Checker failed");
         const verdict = verdictOf(record.output);
-        step.detail = record.output ? String(record.output).slice(-1500) : "";
+        step.detail = answerTail(record.output, REPORT_KEPT);
         if (verdict !== "PASSED") {
           throw new Error(
             verdict === "FAILED"
@@ -2631,7 +2635,9 @@ function createPlanBuild(plan, deps, opts = {}) {
       current = step;
       emit();
       try {
-        await runStep(step);
+        const piece = step.piece != null ? pieces[step.piece] : null;
+        const held = { step, piece, edit: opts.edit, deps };
+        await withPicked(held, () => runStep(step));
         step.status = STATUS.done;
       } catch (err) {
         if (err && err.needsYou && !stopping) {

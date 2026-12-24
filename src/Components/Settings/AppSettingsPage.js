@@ -10,6 +10,7 @@ import React, {
 import { SubHeading, Switch } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { DetailSection } from "../AppPages/ManageLayout";
+import { RiskLabel, RiskWhy } from "./risk";
 import { SettingsSaveBar } from "./SettingsSaveBar";
 import { useSettingsDirty } from "./settingsLeaveGuard";
 
@@ -129,6 +130,8 @@ export const SettingRow = ({
   label,
   description = null,
   extra = null,
+  risk = null,
+  riskWhy = "",
   testId,
   children,
 }) => {
@@ -136,10 +139,13 @@ export const SettingRow = ({
   return (
     <div className="flex flex-row items-center gap-4 py-2" data-testid={testId}>
       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-        <span className="text-sm">{label}</span>
+        <span className="text-sm">
+          {risk ? <RiskLabel level={risk}>{label}</RiskLabel> : label}
+        </span>
         {description ? (
           <span className={`text-sm ${muted}`}>{description}</span>
         ) : null}
+        <RiskWhy text={riskWhy} />
         {extra}
       </div>
       {children ? <div className="flex-shrink-0">{children}</div> : null}
@@ -154,9 +160,17 @@ export const SwitchRow = ({
   checked,
   onChange,
   disabled = false,
+  risk = null,
+  riskWhy = "",
   testId,
 }) => (
-  <SettingRow label={label} description={description} testId={testId}>
+  <SettingRow
+    label={label}
+    description={description}
+    risk={risk}
+    riskWhy={riskWhy}
+    testId={testId}
+  >
     <Switch
       checked={!!checked}
       onChange={onChange}

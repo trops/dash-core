@@ -243,7 +243,7 @@ describe("Adding an LLM connector (the board's step, DASH-342)", () => {
     expect(screen.getByLabelText("create_event")).not.toBeChecked();
     fireEvent.click(screen.getByText("Cancel"));
     expect(onBack).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText("Add provider"));
+    fireEvent.click(screen.getByText("Add connection"));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(["list_events"]));
   });
 });

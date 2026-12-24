@@ -696,7 +696,10 @@ describe("update_bot", () => {
       bot: "Writer",
       providers: [{ name: "Work" }, { name: "Home" }],
     });
-    assert.match(JSON.stringify(res), /one github provider: pick Work or Home/);
+    assert.match(
+      JSON.stringify(res),
+      /one github connection: pick Work or Home/,
+    );
     assert.equal(state.saves.length, 0);
   });
 

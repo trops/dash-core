@@ -193,7 +193,7 @@ function connectorNeedsSubscriptionMessage(connectors) {
   const list =
     names.length > 1
       ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-      : names[0] || "This provider";
+      : names[0] || "This connection";
   const one = names.length <= 1;
   return `${list} ${one ? "is a Claude connector" : "are Claude connectors"}, so ${one ? "it only works" : "they only work"} when this bot runs on your Claude subscription. Change Model source on this bot, or switch Settings › AI back to your subscription.`;
 }

@@ -131,7 +131,7 @@ export const WhatItCanDo = ({ bot, onEdit = null, team: given = null }) => {
           "can-do-commands",
         )}
         {item(
-          "Providers",
+          "Connections",
           v.providers.length ? (
             v.providers.map(provider)
           ) : (

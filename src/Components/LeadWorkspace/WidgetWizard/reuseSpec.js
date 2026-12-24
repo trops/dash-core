@@ -6,7 +6,10 @@
  */
 import { keepsConnection } from "../../Create/planChecklist";
 import { normalizeUserConfig } from "../../../utils/userConfigFields";
-import { getUserConfigurableProviders } from "../../../utils/providerUtils";
+import {
+  canUseProvider,
+  getUserConfigurableProviders,
+} from "../../../utils/providerUtils";
 
 /** The reuse steps, in order (the header's step bar). */
 export const REUSE_STEPS = [
@@ -182,12 +185,7 @@ export function readsFromNeeds(needs, providers, pins = {}) {
     if (!p.type || seen.has(p.type)) continue;
     seen.add(p.type);
     const options = mine
-      .filter(
-        (x) =>
-          x.type === p.type &&
-          (!p.providerClass ||
-            (x.providerClass || "credential") === p.providerClass),
-      )
+      .filter((x) => canUseProvider(p, x))
       .map((x) => x.name)
       .sort((a, b) => a.localeCompare(b));
     const pin = pins && pins[p.type];

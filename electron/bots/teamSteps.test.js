@@ -138,7 +138,7 @@ describe("a team file carries programs and steps (DASH-239)", () => {
       "GitHub Dash Test › create_pull_request";
     const r = validateTeamManifest(m);
     assert.equal(r.valid, false);
-    assert.match(r.errors.join(" "), /must name its provider by type/);
+    assert.match(r.errors.join(" "), /must name its connection by type/);
   });
 
   it("still needs instructions for a bot that isn't a program", () => {

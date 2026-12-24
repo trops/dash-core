@@ -58,7 +58,7 @@ export const AddProviderDialog = ({ request, onClose }) => {
       })
       .catch((err) =>
         setError(
-          `Couldn't save the provider: ${(err && err.message) || String(err)}`,
+          `Couldn't save the connection: ${(err && err.message) || String(err)}`,
         ),
       );
   };

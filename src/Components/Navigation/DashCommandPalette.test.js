@@ -127,7 +127,7 @@ describe("DashCommandPalette — the board's rows", () => {
     expect(r).not.toContain("Run Probe team now");
     expect(r).toContain("Job #12 · DASH-251 · formatCount");
     expect(r).toContain("Probe");
-    expect(r).toContain("Settings › Providers");
+    expect(r).toContain("Settings › Connections");
     // The dashboard shown isn't in Open.
     expect(r).not.toContain("Code Factory");
     expect(screen.getByText("Do it")).toBeInTheDocument();
@@ -317,14 +317,14 @@ describe("DashCommandPalette — kept commands", () => {
   it("Settings' pages open the chosen one", async () => {
     const onOpenPage = jest.fn();
     await open({ onOpenPage });
-    fireEvent.click(screen.getByText("Settings › Providers"));
+    fireEvent.click(screen.getByText("Settings › Connections"));
     expect(onOpenPage).toHaveBeenCalledWith("providers");
   });
 
   it("a provider opens on the Providers page (NAV-007 AC2)", async () => {
     const onOpenProviderDetail = jest.fn();
     await open({ providers: { Gong: { type: "gong" } }, onOpenProviderDetail });
-    fireEvent.click(screen.getByText("Settings › Providers › Gong"));
+    fireEvent.click(screen.getByText("Settings › Connections › Gong"));
     expect(onOpenProviderDetail).toHaveBeenCalledWith("Gong");
   });
 

@@ -29,7 +29,7 @@ export function saveMcpProvider({
   }
   return new Promise((resolve, reject) => {
     if (!dashApi || !appId) {
-      reject(new Error("Providers can't be saved here."));
+      reject(new Error("Connections can't be saved here."));
       return;
     }
     dashApi.saveProvider(

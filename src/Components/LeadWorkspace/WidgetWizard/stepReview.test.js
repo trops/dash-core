@@ -191,7 +191,7 @@ describe("Review & build's rows", () => {
     expect(rowOf(rows, "reads")).toMatchObject({
       set: false,
       change: "choose",
-      value: ["Choose — 1 of your providers can do this"],
+      value: ["Choose — 1 of your connections can do this"],
     });
     expect(total - setCount).toBe(1);
   });

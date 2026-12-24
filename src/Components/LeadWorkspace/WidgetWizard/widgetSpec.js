@@ -137,12 +137,12 @@ export function widgetLabel(piece) {
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
 }
 
-/** "found 3 providers for Today's Calendar" — the step line while the user picks. */
+/** "found 3 connections for Today's Calendar" — the step line while the user picks. */
 export function foundLine(piece, step) {
   const n = (step.usable || step.candidates).length;
   const what = widgetLabel(piece);
-  if (step.none) return `none of your providers can do ${what} yet`;
-  return `found ${n} ${n === 1 ? "provider" : "providers"} for ${what}`;
+  if (step.none) return `none of your connections can do ${what} yet`;
+  return `found ${n} ${n === 1 ? "connection" : "connections"} for ${what}`;
 }
 
 /**
@@ -364,8 +364,8 @@ export function reviewRows(
       label: "Reads from",
       value: [
         n
-          ? `Choose — ${n} of your providers can do this`
-          : "Choose — none of your providers can do this yet",
+          ? `Choose — ${n} of your connections can do this`
+          : "Choose — none of your connections can do this yet",
       ],
       sub: "",
       tag: "",
@@ -758,7 +758,7 @@ const eventWords = (name) => settingLabel(name);
  * @returns {Array<{ event, when, carries }>}
  */
 export function standardSends(readsFrom = "") {
-  const from = readsFrom || "its provider";
+  const from = readsFrom || "its connection";
   return [
     {
       event: RESERVED_WIDGET_EVENTS[0],
@@ -773,7 +773,7 @@ export function standardSends(readsFrom = "") {
     {
       event: RESERVED_WIDGET_EVENTS[2],
       when: "When it can't read",
-      carries: "what went wrong, and which provider",
+      carries: "what went wrong, and which connection",
     },
   ];
 }

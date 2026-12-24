@@ -311,7 +311,7 @@ export function useLeadWorkspace({
       return foundLine(wp.pick.piece || { name: wp.pick.name }, wp.pick.reads);
     }
     if (wp.pickStepId && s.id === wp.pickStepId && wp.picked.length) {
-      return `asked which provider to use · you picked ${wp.picked.join(" and ")}`;
+      return `asked which connection to use · you picked ${wp.picked.join(" and ")}`;
     }
     return null;
   };

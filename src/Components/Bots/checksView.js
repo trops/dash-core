@@ -82,7 +82,7 @@ export const TONE = {
  * read-only).
  */
 export const STEP_CHOICES = [
-  { value: "compare", label: "Compare with a provider" },
+  { value: "compare", label: "Compare with a connection" },
   { value: "rules", label: "A rule" },
   { value: "command", label: "A command or test" },
   { value: "repo", label: "A check in the repo" },
@@ -161,7 +161,7 @@ export const AUTO_KINDS = [
   },
   {
     value: "compare",
-    label: "Ask a provider",
+    label: "Ask a connection",
     hint: "Look up a fact, like the ticket's status, and check it. Read-only tools only.",
     start: "compare",
   },
@@ -315,7 +315,7 @@ export function newCheck(choice, { field = "input.answer" } = {}) {
     case "compare":
       return {
         kind: "check",
-        name: "Matches a provider",
+        name: "Matches a connection",
         check: {
           kind: "tool",
           server: "",
@@ -401,7 +401,7 @@ function stepWhat(step, nameOf) {
   if (c.kind === "tool") {
     return c.server && c.tool
       ? `Compare with ${c.server} · no AI`
-      : "Compare with a provider · pick one";
+      : "Compare with a connection · pick one";
   }
   if (c.kind === "script") return "Script · no AI";
   const n = (c.rules || []).filter((r) => r && r.on !== false).length;
@@ -543,7 +543,7 @@ export function draftError(draft, selfId) {
     }
     if (s.kind === "check" && s.check && s.check.kind === "tool") {
       if (!s.check.server || !s.check.tool) {
-        return `"${s.name || "Compare"}" needs a provider and a tool.`;
+        return `"${s.name || "Compare"}" needs a connection and a tool.`;
       }
     }
   }

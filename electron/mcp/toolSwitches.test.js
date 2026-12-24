@@ -12,6 +12,8 @@ const Module = require("module");
 const {
   isToolOn,
   listToolSwitches,
+  riskOf,
+  TOOL_GROUPS,
   withSwitch,
   groupOf,
   offMessage,
@@ -58,6 +60,19 @@ describe("tool switches", () => {
       ],
     );
     assert.equal(groupOf("give_task").label, "Teams and tasks");
+  });
+
+  it("each tool has a risk level; a risky one says what could go wrong", () => {
+    const at = (name) => riskOf(name).risk;
+    assert.equal(at("list_dashboards"), "safe");
+    assert.equal(at("update_bot"), "careful");
+    assert.equal(at("ha_call_service"), "careful", "not named: be careful");
+    assert.equal(at("constructor"), "careful");
+    for (const g of TOOL_GROUPS)
+      for (const name of g.tools)
+        assert.equal(at(name) === "risky", !!riskOf(name).riskWhy, name);
+    const [first] = listToolSwitches(tools, {});
+    assert.equal(first.risk, "safe");
   });
 
   it("only real switches can be set", () => {

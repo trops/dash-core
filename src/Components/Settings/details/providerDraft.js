@@ -23,6 +23,32 @@ export const KIND_LABEL = {
 export const classOfProvider = (provider) =>
   (provider && provider.providerClass) || "credential";
 
+/** An app connected through its API by OpenConnector (DASH-351). */
+export const isApiApp = (provider) =>
+  !!provider &&
+  !!provider.mcpConfig &&
+  provider.mcpConfig.transport === "openconnector";
+
+/** That app's row in the catalog: what connecting it asked for. */
+export const apiEntryFor = (catalog, provider) =>
+  (isApiApp(provider) &&
+    (catalog || []).find(
+      (e) =>
+        e &&
+        e.mcpConfig?.transport === "openconnector" &&
+        e.mcpConfig.service === provider.mcpConfig.service,
+    )) ||
+  null;
+
+/** Whether that app was connected with a key (some need none). */
+export const apiAppHasKey = (provider) =>
+  isApiApp(provider) &&
+  provider.mcpConfig.connectionId !== `${provider.mcpConfig.service}:default`;
+
+/** What the page calls a connection's kind, above its name. */
+export const kindLabelOf = (provider) =>
+  isApiApp(provider) ? "API" : KIND_LABEL[classOfProvider(provider)];
+
 // {{field}} placeholders in a WebSocket URL or header.
 const placeholders = (text) =>
   Array.from(String(text || "").matchAll(/\{\{(.+?)\}\}/g), (m) => m[1]);
@@ -41,6 +67,7 @@ export function signInFields(provider, credentialSchema = {}) {
   if (cls === "connector") return [];
   if (cls === "mcp") {
     if (!provider.mcpConfig) return [];
+    if (isApiApp(provider) && !apiAppHasKey(provider)) return [];
     return deriveFormFields(provider.mcpConfig, credentialSchema || {});
   }
   const keys = new Set(Object.keys(provider.credentials || {}));
@@ -133,6 +160,11 @@ export function connectionRows(provider, { connection = null } = {}) {
       add("Transport", "Built into Dash", false);
       return rows;
     }
+    if (isApiApp(provider)) {
+      add("Through", "The app's API, with OpenConnector", false);
+      if (apiAppHasKey(provider)) add("Key", "Kept on this Mac", false);
+      return rows;
+    }
     const transport = conn.transport
       ? transportOf(conn.transport, mc.transport)
       : mc.transport;
@@ -190,7 +222,7 @@ export function connectionDraftOf(provider) {
   const cls = classOfProvider(provider);
   if (cls === "mcp") {
     const mc = provider.mcpConfig || {};
-    if (isBuiltinMcpConfig(mc)) return null;
+    if (isBuiltinMcpConfig(mc) || isApiApp(provider)) return null;
     const headers = Object.entries(mc.headerTemplate || {});
     const oauth = mc.oauth || {};
     return {

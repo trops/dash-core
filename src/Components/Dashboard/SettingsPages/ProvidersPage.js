@@ -15,7 +15,7 @@ import {
   accountOptions,
   botOptions,
   canPick,
-  sameAsDashboard,
+  widgetOptions,
 } from "./connections";
 import { ConnectAccount } from "./ConnectAccount";
 
@@ -63,7 +63,7 @@ export function ProvidersPage({
   if (!type) {
     return (
       <span className={`text-sm ${t.muted}`} data-testid="providers-empty">
-        No widgets on this dashboard need a provider.
+        No widgets on this dashboard need a connection.
       </span>
     );
   }
@@ -101,7 +101,7 @@ export function ProvidersPage({
             singleLine
             value={r.value}
             onChange={(v) => onPerWidget(r.widgetId, type, v)}
-            options={[sameAsDashboard(svc), ...accountOptions(svc)]}
+            options={widgetOptions(svc, r)}
           />
         </div>
       }

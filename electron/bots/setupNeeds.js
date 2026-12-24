@@ -303,7 +303,7 @@ function setupNeeds({
           ? `${name} can read and move its tickets`
           : notConnected
             ? `Connect ${label} first`
-            : `${name} has no ${label} provider`,
+            : `${name} has no ${label} connection`,
         source: t.source,
         setting: t.name,
         ...(p
@@ -314,7 +314,7 @@ function setupNeeds({
                 : `grant:${bot.id}:${t.source}`,
               todo: notConnected
                 ? `connect ${label}`
-                : `give it a ${label} provider`,
+                : `give it a ${label} connection`,
             }
           : {}),
       });

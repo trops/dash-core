@@ -28,17 +28,17 @@ const quotedList = (names) =>
 function connectorCheckText(name, choices = []) {
   const instead =
     choices && choices.length
-      ? ` Use one of your MCP providers instead: ${quotedList(choices)}.`
-      : " Use one of your MCP providers instead.";
+      ? ` Use one of your MCP connections instead: ${quotedList(choices)}.`
+      : " Use one of your MCP connections instead.";
   return `This check reads "${name}", which is a Claude connector. Only a bot's AI can use a Claude connector; a check can't.${instead}`;
 }
 
 function notConnectedText(name) {
-  return `${name} isn't connected, so this check can't reach it. Check it on the Providers page, then run the check again.`;
+  return `${name} isn't connected, so this check can't reach it. Check it on the Connections page, then run the check again.`;
 }
 
 function missingText(name) {
-  return `${name} isn't on the Providers page, so this check can't reach it. Add it there, or pick a provider you have.`;
+  return `${name} isn't on the Connections page, so this check can't reach it. Add it there, or pick a connection you have.`;
 }
 
 /** The provider a check's settings name (`server`), or "". */
@@ -114,7 +114,7 @@ function connectorCheckErrors(checks, connectors, connections = null) {
       } else if (all && !all.includes(name)) {
         // DASH-223: a provider the user doesn't have can't be reached.
         push(
-          `${label} reads "${name}", which isn't on your Providers page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
+          `${label} reads "${name}", which isn't on your Connections page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
         );
       }
     }
@@ -123,7 +123,7 @@ function connectorCheckErrors(checks, connectors, connections = null) {
     for (const h of trackerHelpersOf(s.check)) {
       if (!str(h.with && h.with.provider)) {
         push(
-          `${label} uses ${str(h.use)}, which needs a provider to read the tracker: set its provider${choices.length ? ` to one of ${quotedList(choices)}` : ""}.`,
+          `${label} uses ${str(h.use)}, which needs a connection to read the tracker: set its connection${choices.length ? ` to one of ${quotedList(choices)}` : ""}.`,
         );
       }
     }
@@ -155,11 +155,11 @@ function connectorStepErrors(def, connectors, connections = null) {
       for (const name of providers) {
         if (names.has(name)) {
           out.push(
-            `${label} calls "${name}", which is a Claude connector. Only a bot's AI can use a Claude connector; a fixed step can't.${choices.length ? ` Use one of your MCP providers instead: ${quotedList(choices)}.` : " Use one of your MCP providers instead."}`,
+            `${label} calls "${name}", which is a Claude connector. Only a bot's AI can use a Claude connector; a fixed step can't.${choices.length ? ` Use one of your MCP connections instead: ${quotedList(choices)}.` : " Use one of your MCP connections instead."}`,
           );
         } else if (all && !all.includes(name) && !name.startsWith("@")) {
           out.push(
-            `${label} calls "${name}", which isn't on your Providers page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
+            `${label} calls "${name}", which isn't on your Connections page. ${choices.length ? `Use one you have: ${quotedList(choices)}.` : "Add it there first."}`,
           );
         }
       }

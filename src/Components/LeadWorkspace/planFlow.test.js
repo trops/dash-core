@@ -725,7 +725,7 @@ test("a widget only a provider the user hasn't got can serve: the plan waits and
   );
   expect(
     await screen.findByText(
-      "None of your providers can give Lights panel what it needs yet.",
+      "None of your connections can give Lights panel what it needs yet.",
     ),
   ).toBeInTheDocument();
   expect(within(side()).queryByTestId("workspace-before")).toBeNull();

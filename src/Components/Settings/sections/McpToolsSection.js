@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Button3, Checkbox, Switch, Tag } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
+import { RiskTag, RiskWhy } from "../risk";
 import { SettingsSection, useDraft, useDraftPart } from "../AppSettingsPage";
 
 /**
@@ -43,12 +44,16 @@ const ToolRow = ({ tool, on, onToggle }) => {
       data-testid={`mcp-tool-${tool.name}`}
     >
       <div className="flex flex-col min-w-0">
-        <span className={`text-sm font-medium font-mono ${strong}`}>
-          {tool.name}
+        <span className="flex flex-row flex-wrap items-center gap-2">
+          <span className={`text-sm font-medium font-mono ${strong}`}>
+            {tool.name}
+          </span>
+          <RiskTag level={tool.risk} />
         </span>
         <span className={`text-xs ${muted}`}>
           {firstSentence(tool.description)}
         </span>
+        <RiskWhy text={tool.riskWhy} />
       </div>
       <Switch
         checked={!!on}
@@ -221,14 +226,24 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                   className={`flex flex-row items-center justify-between gap-3 py-2 border-t ${hairline}`}
                 >
                   <div className="flex flex-col min-w-0">
-                    <span className={`text-sm font-medium ${strong}`}>
-                      Ask me before an app creates or changes a bot
+                    <span className="flex flex-row flex-wrap items-center gap-2">
+                      <span className={`text-sm font-medium ${strong}`}>
+                        Ask me before an app creates or changes a bot
+                      </span>
+                      <RiskTag level={v.asks ? "safe" : "risky"} />
                     </span>
                     <span className={`text-xs ${muted}`}>
                       It waits in Needs you until you confirm it there, or until
                       you say your task passphrase to the app. Off: it&apos;s
                       saved at once.
                     </span>
+                    <RiskWhy
+                      text={
+                        v.asks
+                          ? ""
+                          : "An app can give a bot more access without you seeing it first."
+                      }
+                    />
                   </div>
                   <Switch
                     checked={!!v.asks}
@@ -249,14 +264,18 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                   </span>
                   <div className="flex flex-row items-center justify-between gap-3 py-2">
                     <div className="flex flex-col min-w-0">
-                      <span className="text-sm">
-                        All teams, including new ones
+                      <span className="flex flex-row flex-wrap items-center gap-2">
+                        <span className="text-sm">
+                          All teams, including new ones
+                        </span>
+                        <RiskTag level="risky" />
                       </span>
                       <span className={`text-xs ${muted}`}>
                         Apps can reach every team, and give it tasks, as soon as
                         you add it. Off: you pick each team below, and turn on
                         tasks in each team&apos;s settings.
                       </span>
+                      <RiskWhy text="If a connected app is tricked or misused, it can start work on every team you have." />
                     </div>
                     <Switch
                       checked={!!v.allTeams}

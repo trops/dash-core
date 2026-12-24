@@ -53,7 +53,7 @@ const SECTION_WORDS = {
   commands: "Commands",
   folders: "Folders",
   tools: "Built-in tools",
-  providers: "Providers",
+  providers: "Connections",
 };
 
 /**
@@ -86,13 +86,13 @@ function makeRefusal(r = {}) {
       break;
     case "blocked-list":
       why = `it's on the bot's blocked commands ("${r.rule}")`;
-      fix = `Take "${r.rule}" off the bot's Commands, or give it a provider tool that does this.`;
+      fix = `Take "${r.rule}" off the bot's Commands, or give it a connection's tool that does this.`;
       section = "commands";
       break;
     case "not-allowed":
       why = "it isn't in the bot's allowed commands";
       fix =
-        "Add it on the bot's Commands, or give it a provider tool that does this.";
+        "Add it on the bot's Commands, or give it a connection's tool that does this.";
       section = "commands";
       break;
     case "chained":
@@ -124,36 +124,36 @@ function makeRefusal(r = {}) {
       break;
     case "no-builtins":
       why = "the bot has no built-in tools";
-      fix = "Turn on its Built-in tools, or give it a provider tool for this.";
+      fix =
+        "Turn on its Built-in tools, or give it a connection's tool for this.";
       section = "tools";
       break;
     case "read-only":
       why = "the bot's built-in tools only read";
-      fix =
-        'Set its Built-in tools to "All", or give it a provider tool for this.';
+      fix = `Set its Built-in tools to "All", or give it a connection's tool for this.`;
       section = "tools";
       break;
     case "not-available":
       why = "that built-in tool isn't available to bots";
-      fix = "Give it a provider tool for this.";
+      fix = "Give it a connection's tool for this.";
       section = "providers";
       break;
     case "not-its-tool":
       why = `it isn't one of the bot's tools${r.server ? ` on ${r.server}` : ""}`;
-      fix = `Add the tool to the bot's ${r.server || "provider"} tools, on its Providers.`;
+      fix = `Add the tool to the bot's ${r.server || "provider"} tools, on its Connections.`;
       section = "providers";
       break;
     case "not-its-provider":
-      why = `${r.server ? `${r.server} isn't` : "its provider isn't"} one of the bot's providers`;
-      fix = "Add the provider, with this tool, on the bot's Providers.";
+      why = `${r.server ? `${r.server} isn't` : "its connection isn't"} one of the bot's connections`;
+      fix = "Add the connection, with this tool, on the bot's Connections.";
       section = "providers";
       break;
     case "provider-missing":
       why = r.server
         ? `${r.server} isn't set up or signed in on this computer`
-        : "no provider on this computer has that tool";
+        : "no connection on this computer has that tool";
       fix =
-        "Add or sign in to the provider in Settings › Providers, then give it to the bot on its Providers.";
+        "Add or sign in to the connection in Settings › Connections, then give it to the bot on its Connections.";
       section = "providers";
       break;
     default:

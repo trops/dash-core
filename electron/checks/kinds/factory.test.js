@@ -316,7 +316,7 @@ describe("pr-ci", () => {
     });
     assert.equal(
       bad.reason,
-      "The GitHub provider's token can't read CI on trops/app (check runs: HTTP 403, Actions runs: HTTP 403). Give it read access to Checks or Actions.",
+      "The GitHub connection's token can't read CI on trops/app (check runs: HTTP 403, Actions runs: HTTP 403). Give it read access to Checks or Actions.",
     );
   });
 
@@ -329,7 +329,7 @@ describe("pr-ci", () => {
     });
     assert.equal(
       r1.reason,
-      "Can't read PR #12 on trops/app (HTTP 404): check the GitHub provider's token",
+      "Can't read PR #12 on trops/app (HTTP 404): check the GitHub connection's token",
     );
     const closed = fakeGitHub({
       "pulls/12": {

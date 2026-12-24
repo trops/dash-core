@@ -419,7 +419,7 @@ const SECTION_WORDS = {
   commands: "Commands",
   folders: "Folders",
   tools: "Built-in tools",
-  providers: "Providers",
+  providers: "Connections",
   instructions: "Instructions",
 };
 

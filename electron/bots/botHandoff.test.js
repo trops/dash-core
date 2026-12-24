@@ -845,7 +845,7 @@ describe("an ask about a refusal (DASH-115)", () => {
     });
     assert.equal(
       r.message,
-      "PR Bot can't run `git push https://•••@github.com/o/r feat/x`: it isn't in the bot's allowed commands. Add it on the bot's Commands, or give it a provider tool that does this.",
+      "PR Bot can't run `git push https://•••@github.com/o/r feat/x`: it isn't in the bot's allowed commands. Add it on the bot's Commands, or give it a connection's tool that does this.",
     );
   });
 });

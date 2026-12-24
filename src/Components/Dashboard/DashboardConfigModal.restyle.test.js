@@ -107,7 +107,7 @@ describe("Dashboard settings — window", () => {
     renderModal();
     expect(screen.getByText("Kitchen Sink settings")).toBeInTheDocument();
     expect(screen.getByTestId("config-unresolved")).toHaveTextContent(
-      "1 widget needs a provider",
+      "1 widget needs a connection",
     );
   });
 
@@ -341,7 +341,7 @@ describe("Dashboard settings — Connections page", () => {
     window.addEventListener("dash:open-settings-create-provider", on);
     renderModal();
     expect(screen.getByText("Services")).toBeInTheDocument();
-    expect(screen.queryByText("Provider types")).toBeNull();
+    expect(screen.queryByText("Connection types")).toBeNull();
     openSlack();
     fireEvent.click(
       screen.getByRole("button", { name: "+ Connect a Slack account" }),
@@ -391,7 +391,7 @@ describe("Dashboard settings — theme tokens", () => {
   it("page text is at least 14px (no text-xs)", () => {
     for (const name of [
       "General",
-      "Providers",
+      "Connections",
       "Listeners",
       "Notifications",
       "Dependencies",

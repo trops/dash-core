@@ -27,7 +27,12 @@ import {
 } from "../../AppPages/providerSummary";
 import { BoardPage } from "../../AppPages/ManageLayout";
 import { ProviderDetail } from "../details/ProviderDetail";
-import { KIND_LABEL, applyConnection } from "../details/providerDraft";
+import {
+  KIND_LABEL,
+  apiEntryFor,
+  applyConnection,
+  isApiApp,
+} from "../details/providerDraft";
 import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
 import { McpCatalogDetail } from "../details/McpCatalogDetail";
 import { CustomMcpServerForm } from "../details/CustomMcpServerForm";
@@ -328,7 +333,7 @@ export const ProvidersSection = ({
         // the old name (and its sign-in) if nothing was written.
         if (result?.error) {
           console.error("Save MCP provider error:", result.message);
-          done(false);
+          done(false, result.message);
           return;
         }
         if (renamed) {
@@ -348,7 +353,8 @@ export const ProvidersSection = ({
           dashApi.mcpStartServer(
             providerName,
             mcpConfig,
-            mcpCredentials,
+            // An API app's new key is saved by now: it starts with that.
+            isApiApp({ mcpConfig }) ? {} : mcpCredentials,
             (e, r) => {
               if (r?.error) {
                 console.warn(
@@ -425,7 +431,7 @@ export const ProvidersSection = ({
   /**
    * The detail's Save (DASH-298): its draft — name, type, credentials, tool
    * limit, its service's default (40) and How it connects' edited rows (41)
-   * — saved the way its kind saves. → Promise<boolean>.
+   * — saved the way its kind saves. → Promise<boolean | { error }>.
    */
   function saveDraft(from, draft) {
     const prov = providers[from];
@@ -449,7 +455,7 @@ export const ProvidersSection = ({
             draft.credentials,
             conn.mcpConfig || prov.mcpConfig,
             draft.allowedTools,
-            resolve,
+            (ok, why) => resolve(ok || !why ? ok : { error: why }),
             isDefaultForType,
           );
         } else if (cls === "websocket") {
@@ -986,7 +992,10 @@ export const ProvidersSection = ({
         usage={status.usageOf(shownName)}
         workspaces={workspaces}
         catalogAuthCommand={catalogEntry?.authCommand || null}
-        catalogCredentialSchema={catalogEntry?.credentialSchema || {}}
+        catalogCredentialSchema={
+          (catalogEntry || apiEntryFor(catalog, shownProvider))
+            ?.credentialSchema || {}
+        }
         onSave={(draft) => saveDraft(shownName, draft)}
         onDelete={(name) => setDeleteTarget(name)}
         onEditConnection={editConnection}
@@ -1086,7 +1095,7 @@ export const ProvidersSection = ({
           isOpen
           setIsOpen={() => setPendingLeave(null)}
           title="Discard unsaved changes?"
-          message="Your changes to this provider haven't been saved."
+          message="Your changes to this connection haven't been saved."
           confirmLabel="Discard"
           variant="danger"
           onConfirm={discardAndLeave}
@@ -1143,7 +1152,7 @@ export const ProvidersSection = ({
           setSelectedName(null);
         })
       }
-      detailLabel="Provider"
+      detailLabel="Connection"
       detailTestId="provider-detail"
       // The detail and the create / edit forms scroll inside themselves
       // (with their own footers), so this pane only clips.

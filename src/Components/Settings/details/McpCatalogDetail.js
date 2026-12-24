@@ -293,7 +293,7 @@ export const McpCatalogDetail = ({
   const validateForm = () => {
     const errors = {};
     if (!providerName?.trim()) {
-      errors.providerName = "Provider name is required";
+      errors.providerName = "Connection name is required";
     }
     formFields.forEach((field) => {
       const error = validateSettingField(field, credentialData[field.key]);
@@ -588,9 +588,9 @@ export const McpCatalogDetail = ({
 
                 {/* Provider Name */}
                 <div className="flex flex-col gap-2">
-                  <FormLabel title="Provider Name" required={true} />
+                  <FormLabel title="Connection Name" required={true} />
                   <InputText
-                    ariaLabel="Provider Name"
+                    ariaLabel="Connection Name"
                     value={providerName}
                     onChange={(value) => {
                       setProviderName(value);

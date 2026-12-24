@@ -126,7 +126,7 @@ function checkUrl(url, allowedSites) {
   if (net.isIP(host) && isBlockedAddress(host)) throw blockedError(host);
   if (!hostAllowed(host, allowedSites)) {
     throw new WebFetchError(
-      `Not in this provider's allowed sites: ${host}`,
+      `Not in this connection's allowed sites: ${host}`,
       "SITE_NOT_ALLOWED",
     );
   }

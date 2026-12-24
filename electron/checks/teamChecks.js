@@ -111,7 +111,7 @@ async function openFilesPr({
   if (!doFetch) return { error: "Dash can't reach GitHub from here" };
   if (!token)
     return {
-      error: "No GitHub provider is signed in: give a bot on the team one",
+      error: "No GitHub connection is signed in: give a bot on the team one",
     };
   const repo = await gh(doFetch, token, "GET", `repos/${slug}`);
   if (repo.code !== 200) {

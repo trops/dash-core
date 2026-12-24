@@ -8,7 +8,7 @@ describe("emptyProviderOption (QA §4.6)", () => {
   });
   test("no default: select one (required) or none", () => {
     expect(emptyProviderOption({ defaultName: null, required: true })).toBe(
-      "— select a provider —",
+      "— select a connection —",
     );
     expect(emptyProviderOption({ defaultName: null, required: false })).toBe(
       "— none —",

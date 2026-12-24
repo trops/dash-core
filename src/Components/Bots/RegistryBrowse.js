@@ -108,7 +108,7 @@ export const RegistryBrowse = ({ onPick, onClose, embedded = false }) => {
         ) : null}
         {results && !results.length && !error ? (
           <span className={`text-sm ${muted}`}>
-            No bots or teams found. Try a bot name, a provider (like
+            No bots or teams found. Try a bot name, a connection (like
             &quot;gmail&quot;), or a team member&apos;s name.
           </span>
         ) : null}

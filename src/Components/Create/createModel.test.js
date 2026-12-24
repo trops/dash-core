@@ -126,7 +126,7 @@ describe("createModel (the Create window, release 8)", () => {
     expect(s.map((x) => x[0])).toEqual([
       "Includes theme",
       "Required widgets",
-      "Required providers",
+      "Required connections",
       "Required tools",
       "Event wiring",
       "Bots (1)",
