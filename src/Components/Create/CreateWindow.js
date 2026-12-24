@@ -424,7 +424,7 @@ export const CreateWindow = ({
             name: check.name,
             title: `${check.name} is saved`,
             text: step
-              ? `It's on step ${step.n} of ${step.workflow || "the workflow"}, and in Settings › Workflow checks for any other workflow.`
+              ? `It's in ${step.botName || "the bot"}'s checks on ${step.workflow || "the workflow"}, and in Settings › Workflow checks for any other workflow.`
               : "It's in Settings › Workflow checks. Pick it on any workflow's check step.",
           });
         }}

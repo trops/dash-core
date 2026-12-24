@@ -78,14 +78,6 @@ describe("checkLibraryView (DASH-350)", () => {
 
   it("Used in: the dashboard, its workflow and the step's place", () => {
     const ws = { id: 7, name: "Code Factory" };
-    const bots = [
-      {
-        id: "triage",
-        name: "Triage",
-        workspaceId: 7,
-        checks: { steps: [{ id: "s1", kind: "check", name: "Size" }] },
-      },
-    ];
     const rows = usedRows(
       {
         used: [
@@ -98,12 +90,11 @@ describe("checkLibraryView (DASH-350)", () => {
           },
         ],
       },
-      bots,
       [ws],
     );
     expect(rows[0]).toMatchObject({
       title: "Code Factory · Fix DASH bugs",
-      note: "step 2, after Triage",
+      note: "checks Triage",
       workspace: ws,
     });
   });
@@ -114,10 +105,10 @@ describe("checkLibraryView (DASH-350)", () => {
     );
     expect(
       deleteMessage(mine, [
-        { title: "Code Factory · Fix DASH bugs", note: "step 2, after Triage" },
+        { title: "Code Factory · Fix DASH bugs", note: "checks Triage" },
       ]),
     ).toBe(
-      "It's on 1 workflow step: Code Factory · Fix DASH bugs, step 2, after Triage. Those steps will have no check until you pick another.",
+      "It's on 1 workflow step: Code Factory · Fix DASH bugs, checks Triage. Those steps will have no check until you pick another.",
     );
     expect(uninstallMessage("@r/x", [pkg, pkg], [])).toBe(
       "Its 2 checks leave your library. No workflow uses them.",
@@ -150,9 +141,9 @@ describe("checkLibraryView (DASH-350)", () => {
   });
 
   it("For: the step, or the check being changed", () => {
-    expect(forText({ step: { label: "Code Factory — Fix, step 4" } })).toBe(
-      "Code Factory — Fix, step 4",
-    );
+    expect(
+      forText({ step: { label: "Code Factory — Fix, Coder's checks" } }),
+    ).toBe("Code Factory — Fix, Coder's checks");
     expect(forText({ change: { name: "Lint passes" } })).toBe(
       'changing "Lint passes"',
     );

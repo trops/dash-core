@@ -2,15 +2,10 @@
  * checkLibraryView.js — what the workflow checks library shows (bot-checks
  * PRD CHK-007, DASH-350; screen map marks 90–98): its groups, a row's
  * words, a check's kicker, where it's used ("Code Factory · Fix DASH bugs,
- * step 2, after Triage"), and what a delete or uninstall asks.
+ * checks Triage"), and what a delete or uninstall asks.
  *
  * Pure: no React, no IPC.
  */
-import {
-  lineBots,
-  lineSteps,
-  storedFirst,
-} from "../Bots/Workflow/workflowModel";
 
 /** The engine's kinds, as the user sees them (CheckKindEditor KINDS). */
 export const CHECK_KIND = {
@@ -113,10 +108,9 @@ export function kindLabel(x) {
 
 /**
  * Where a check is used, as rows: { key, title: "<dashboard> · <workflow>",
- * note: "step N, after <bot>", workspace }. The step's number is its place
- * on its dashboard's Workflow (the line's steps), when the bot is on it.
+ * note: "checks <bot>", workspace }.
  */
-export function usedRows(x, bots = [], workspaces = []) {
+export function usedRows(x, workspaces = []) {
   return (x.used || []).map((u) => {
     const ws =
       (workspaces || []).find(
@@ -125,23 +119,11 @@ export function usedRows(x, bots = [], workspaces = []) {
       ) || null;
     const dash = (ws && ws.name) || u.dashboard || "No dashboard";
     const wfName = u.workflow || dash;
-    let n = null;
-    if (ws) {
-      const team = (bots || []).filter(
-        (b) => b && String(b.workspaceId) === String(ws.id),
-      );
-      const steps = lineSteps(lineBots(team, storedFirst(ws)));
-      const at = steps.findIndex(
-        (s) => s.botId === u.botId && s.k !== "bot" && s.index === u.index,
-      );
-      if (at >= 0) n = at + 1;
-    }
     return {
       key: `${u.botId}-${u.index}`,
       title: `${dash} · ${wfName}`,
-      note: n
-        ? `step ${n}, after ${u.botName || "its bot"}`
-        : `after ${u.botName || "its bot"}`,
+      // It's one of that bot's checks (only bots are numbered, TEAM-018).
+      note: `checks ${u.botName || "its bot"}`,
       workspace: ws,
       botId: u.botId,
     };
@@ -295,7 +277,7 @@ export function remixLine(x) {
   return `Remix of "${r.name}"${r.package ? ` from ${r.package}` : ""}`;
 }
 
-/** "For: Code Factory — Fix DASH bugs, step 4" (where a new check lands). */
+/** "For: Code Factory — Fix DASH bugs, Coder's checks" (where a new check lands). */
 export function forText(making) {
   if (!making) return null;
   if (making.change) return `changing "${making.change.name || making.change}"`;

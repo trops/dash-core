@@ -21,7 +21,10 @@ import { SetupPanel } from "./SetupPanel";
 import { useDryRun } from "./DryRunModal";
 import { useNewBotStep } from "./NewBotStep";
 import { useSetupCheck } from "./useSetupCheck";
-import { botsApi, useCheckStep } from "./useCheckStep";
+import { MAX_CHECKS } from "../checksView";
+import { BotStepPanel } from "./BotStepPanel";
+import { useBotEdits } from "./useBotEdits";
+import { botsApi, checkSel, useCheckStep } from "./useCheckStep";
 import {
   bannerText,
   checkedOf,
@@ -30,6 +33,8 @@ import {
   setupGroups,
 } from "./setupPanelView";
 import {
+  botNumber,
+  checksOf,
   firstToKeep,
   insertBot,
   insertStop,
@@ -38,11 +43,10 @@ import {
   lineSteps,
   lineWith,
   moveBot,
-  ownerAt,
+  movedCheck,
   plural,
   removeBot,
   restoreOf,
-  stepKey,
   storedFirst,
   triggerLine,
 } from "./workflowModel";
@@ -53,20 +57,13 @@ import {
   useOtherFlows,
 } from "./WorkflowStartsWhen";
 import { byHandOn } from "../../../utils/dashboardWorkflow";
+import { WorkflowLine } from "./WorkflowLine";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { teamsWithout } from "../teamUtils";
 import { DashboardBrief } from "./DashboardBrief";
 import { useTeamActions } from "./useTeamActions";
 import { useTeamRunControls } from "./useTeamRunControls";
-import {
-  BotStepPanel,
-  DetailHead,
-  EdgeRow,
-  Field,
-  Gap,
-  HowItRuns,
-  StepRow,
-} from "./WorkflowParts";
+import { DetailHead, EdgeRow, Field, HowItRuns } from "./WorkflowParts";
 
 /**
  * WorkflowView — a dashboard's Team view, drawn as the approved Workflow
@@ -75,7 +72,7 @@ import {
  * Lines / Diagram / List toggles and the legend).
  *
  * The workflow is the team (workflowModel.js): its bots in hand-on order,
- * each followed by its own checks and "you approve" stops; what starts a
+ * each with its own checks and "you approve" stops; what starts a
  * job is the first bot's schedule and triggers. Every change is saved on
  * the bots right away.
  *
@@ -90,13 +87,12 @@ import {
  *   opens the Setup panel (SetupPanel.js) over the right; while something
  *   fails, "This team can't take work yet" with Setup shows under the
  *   header, naming the first problem.
- * - The line: the trigger row, each step with a + before it (A bot does
- *   work / Check the work / Stop for my OK), a + after the last ("Add the
- *   first step" when there's none), then the end row. Clicking the picked
- *   block again picks nothing (How it runs).
- * - A bot row shows its Step panel (summary, Move up / down, Remove step)
- *   with Edit bot, its settings window over the workflow; a check or stop
- *   row opens the bot's checks editor on that step.
+ * - The line (WorkflowLine.js; TEAM-018 AC18): the trigger row, the bots
+ *   with a + before each and after the last, then the end row. Clicking the
+ *   picked block again picks nothing (How it runs).
+ * - A bot row shows its step panel (BotStepPanel.js): its summary with Edit
+ *   bot, its limits, and its checks and stops in the order they run. One of
+ *   those opens its settings in the same panel (useCheckStep.js).
  * - Right: How it runs when nothing is picked (call 1 B: the standard
  *   handoff, Budget… and Stop and ask me before), "What starts a job" (the trigger row), "When it
  *   ends" (the end row), the Step panel, or "Which bot" for a bot step
@@ -139,7 +135,18 @@ export const WorkflowView = ({
 }) => {
   const t = useDashTokens();
   const workspaceId = workspace ? workspace.id : null;
-  const bots = (team && team.bots) || EMPTY;
+  const savedBots = (team && team.bots) || EMPTY;
+  const teamRefresh = team && team.refresh;
+  const refresh = useCallback(
+    () => (teamRefresh ? teamRefresh() : undefined),
+    [teamRefresh],
+  );
+  const [note, setNote] = useState(null); // { text, details? }
+  const { bots, edit } = useBotEdits(
+    savedBots,
+    refresh,
+    useCallback((text) => setNote({ text: `Not saved: ${text}` }), []),
+  );
   const members = (team && team.members) || EMPTY;
 
   const kept = storedFirst(workspace);
@@ -178,21 +185,21 @@ export const WorkflowView = ({
   const wfName = teamSettings.workflowName || dashboardName;
 
   // ---- selection, windows, notes ----------------------------------------
-  // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step)
+  // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step) |
+  // "check:<id>:<index>" (one of its checks or stops) | "newcheck"
   // The boards open the Workflow with its start picked (What starts a job).
   const [sel, setSel] = useState("start");
   const [pending, setPending] = useState(null); // { at, before } a bot step being added
-  // Where it is now: before the step it was put before, whatever was added
-  // above it since (else where it was put).
+  // Where it is now among the line's bots: before the bot it was put before,
+  // whatever was added above it since (else where it was put).
   const pendingAt = !pending
     ? null
-    : pending.before && steps.some((x) => stepKey(x) === pending.before)
-      ? steps.findIndex((x) => stepKey(x) === pending.before)
-      : Math.min(pending.at, steps.length);
+    : pending.before && line.some((b) => b.id === pending.before)
+      ? line.findIndex((b) => b.id === pending.before)
+      : Math.min(pending.at, line.length);
   const [removed, setRemoved] = useState(null); // { text, undo: saves }
-  const [note, setNote] = useState(null); // { text, details? }
   const [botWin, setBotWin] = useState(null); // { botId, tab, seq }
-  const [checksWin, setChecksWin] = useState(null); // { botId, openAt?, addAt? }
+  const [checksWin, setChecksWin] = useState(null); // { botId }
   const [setupOpen, setSetupOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const seq = useRef(0);
@@ -212,7 +219,6 @@ export const WorkflowView = ({
   const cantWork =
     members.length > 0 && setupFails({ groups, check, status: setupStatus });
 
-  const refresh = () => team && team.refresh && team.refresh();
   const saveAll = async (saves) => {
     const b = botsApi();
     if (!b || !saves.length) return;
@@ -255,35 +261,51 @@ export const WorkflowView = ({
   }, [focus && focus.seq, focus && focus.botId, bots]);
 
   // ---- the line's changes -----------------------------------------------
-  const stepNumber = (botId, index = null) =>
-    steps.findIndex(
-      (s) =>
-        s.botId === botId &&
-        (index === null ? s.k === "bot" : s.index === index),
-    ) + 1;
+  // Only bots are numbered (AC18). Where the bot at `at` on the line is in
+  // `steps`, its checks counted (after the last bot: the end).
+  const stepsAt = (at) =>
+    at < line.length
+      ? steps.findIndex((x) => x.k === "bot" && x.botId === line[at].id)
+      : steps.length;
 
-  const addAt = async (at, kind) => {
+  // A check or a stop goes to the end of its bot's checks, and opens.
+  const addCheck = (bot, kind) => {
     setRemoved(null);
+    const n = checksOf(steps, bot.id).length;
+    if (n >= MAX_CHECKS) {
+      setNote({
+        text: `${bot.name || "It"} has ${n} checks and stops, the most a bot can have.`,
+      });
+      return;
+    }
+    // A check step starts on Pick a check (DASH-350, mark 95).
+    if (kind === "check") {
+      checkStep.add(bot);
+      return;
+    }
+    edit(bot.id, { checks: insertStop(bot, n).checks });
+    setSel(checkSel(bot.id, n));
+  };
+  // The + over the bot at `at` (or at the end).
+  const addAt = (at, kind) => {
     if (kind === "bot") {
-      // Kept before the step it was put before (pendingAt).
-      setPending({ at, before: steps[at] ? stepKey(steps[at]) : null });
+      setRemoved(null);
+      // Kept before the bot it was put before (pendingAt).
+      setPending({ at, before: line[at] ? line[at].id : null });
       setSel("new");
       return;
     }
-    const owner = ownerAt(steps, at);
-    if (!owner) return;
-    // A check step starts on Pick a check (DASH-350, mark 95).
-    if (kind === "check") return checkStep.add(at, owner);
-    await saveAll([insertStop(owner.bot, owner.index)]);
+    if (at > 0) addCheck(line[at - 1], kind);
   };
   const placeBot = async (bot, at) => {
-    const saves = insertBot(bots, line, steps, at, bot);
+    const i = stepsAt(at);
+    const saves = insertBot(bots, line, steps, i, bot);
     setPending(null);
     setSel(`bot:${bot.id}`);
-    await saveLine(saves, lineWith(line, steps, at, bot));
+    await saveLine(saves, lineWith(line, steps, i, bot));
   };
   const removeStep = async (botId) => {
-    const n = stepNumber(botId);
+    const n = botNumber(line, botId);
     const bot = bots.find((b) => b.id === botId);
     const r = removeBot(bots, line, botId);
     const undo = restoreOf(bots, r.saves);
@@ -322,9 +344,7 @@ export const WorkflowView = ({
     if (!b || !checksBot) throw new Error("bot not found");
     const before = (checksBot.checks && checksBot.checks.steps) || [];
     const after = new Set(((checks && checks.steps) || []).map((s) => s.id));
-    const gone = before
-      .map((s, index) => ({ s, index }))
-      .filter(({ s }) => !after.has(s.id));
+    const gone = before.map((s) => ({ s })).filter(({ s }) => !after.has(s.id));
     await b.save({ id: checksBot.id, checks });
     refresh();
     setChecksWin(null);
@@ -333,8 +353,8 @@ export const WorkflowView = ({
       setRemoved({
         text:
           gone.length === 1
-            ? `Removed step ${stepNumber(checksBot.id, first.index)}: ${first.s.name || "a check"}.`
-            : `Removed ${gone.length} steps from ${checksBot.name}.`,
+            ? `Removed ${checksBot.name}'s ${first.s.kind === "you" ? "stop" : "check"}: ${first.s.name || "a check"}.`
+            : `Removed ${gone.length} of ${checksBot.name}'s checks.`,
         undo: [{ id: checksBot.id, checks: checksBot.checks || null }],
       });
     }
@@ -342,8 +362,8 @@ export const WorkflowView = ({
 
   // ---- a check step (useCheckStep.js, DASH-350: marks 95, 96) -----------
   const checkStep = useCheckStep({
-    ...{ bots, steps, sel, setSel, refresh, setRemoved, dashboardName, wfName },
-    gap: (i) => ({ kinds: kindsAt(i), onAdd: (k) => addAt(i, k) }),
+    ...{ bots, steps, sel, setSel, refresh, edit },
+    ...{ setRemoved, dashboardName, wfName },
   });
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
@@ -391,27 +411,6 @@ export const WorkflowView = ({
     : "";
 
   // ---- bits of the screen ------------------------------------------------
-  const kindsAt = (at) =>
-    ownerAt(steps, at) ? ["bot", "check", "stop"] : ["bot"];
-  // The + over the new step adds before it (the board, DASH-337); what it
-  // adds lands above, and the new step stays before the step it was put
-  // before.
-  const pendingRow = (n) => (
-    <>
-      <Gap
-        label={`Add a step before step ${n}`}
-        kinds={kindsAt(pendingAt)}
-        onAdd={(k) => addAt(pendingAt, k)}
-      />
-      <StepRow
-        step={{ k: "bot", name: "New step" }}
-        n={n}
-        selected={sel === "new"}
-        onPick={() => setSel("new")}
-      />
-    </>
-  );
-
   const header = (
     <WorkflowHeader
       dashboardName={dashboardName}
@@ -464,7 +463,6 @@ export const WorkflowView = ({
     workspaces,
     bots,
     line,
-    steps,
     pending: pending && { ...pending, at: pendingAt },
     setPending,
     onRemove: () => {
@@ -484,17 +482,26 @@ export const WorkflowView = ({
     />
   );
   const selBotId =
-    typeof sel === "string" && sel.startsWith("bot:") ? sel.slice(4) : null;
+    typeof sel === "string" && sel.startsWith("bot:")
+      ? sel.slice(4)
+      : checkStep.ownerId;
   const selBot = selBotId ? line.find((b) => b.id === selBotId) : null;
   const selIdx = selBot ? line.findIndex((b) => b.id === selBot.id) : -1;
   const botStep = selBot ? (
     <BotStepPanel
       bot={selBot}
       team={teamSettings}
-      n={stepNumber(selBot.id)}
+      n={selIdx + 1}
+      steps={steps}
       canUp={selIdx > 0}
       canDown={selIdx >= 0 && selIdx < line.length - 1}
       onEdit={() => openBot(selBot.id, "settings")}
+      onChange={(patch) => edit(selBot.id, patch)}
+      onPickCheck={(i) => setSel(checkSel(selBot.id, i))}
+      onMoveCheck={(from, to) =>
+        edit(selBot.id, { checks: movedCheck(selBot.checks, from, to) })
+      }
+      onAddCheck={(kind) => addCheck(selBot, kind)}
       onUp={() => move(selBot.id, -1)}
       onDown={() => move(selBot.id, 1)}
       onRemove={() => removeStep(selBot.id)}
@@ -657,47 +664,15 @@ export const WorkflowView = ({
               </div>
             </Toast>
           ) : null}
-          {steps.map((s, i) => (
-            <React.Fragment key={stepKey(s)}>
-              {pendingAt === i ? pendingRow(i + 1) : null}
-              {checkStep.row(i, i + 1)}
-              <Gap
-                label={`Add a step before step ${i + 1 + checkStep.shift(i)}`}
-                kinds={kindsAt(i)}
-                onAdd={(k) => addAt(i, k)}
-              />
-              <StepRow
-                step={s}
-                n={
-                  i +
-                  1 +
-                  (pendingAt !== null && pendingAt <= i ? 1 : 0) +
-                  checkStep.shift(i)
-                }
-                selected={
-                  (s.k === "bot" && sel === `bot:${s.botId}`) ||
-                  checkStep.selected(s)
-                }
-                onPick={() =>
-                  s.k === "bot"
-                    ? toggle(`bot:${s.botId}`)
-                    : s.k === "check"
-                      ? checkStep.pick(s)
-                      : setChecksWin({ botId: s.botId, openAt: s.index })
-                }
-              />
-            </React.Fragment>
-          ))}
-          {pendingAt !== null && pendingAt >= steps.length
-            ? pendingRow(steps.length + 1)
-            : null}
-          {checkStep.row(steps.length, steps.length + 1)}
-          <Gap
-            label={
-              steps.length ? "Add a step at the end" : "Add the first step"
-            }
-            kinds={kindsAt(steps.length)}
-            onAdd={(k) => addAt(steps.length, k)}
+          <WorkflowLine
+            line={line}
+            steps={steps}
+            picked={selBotId}
+            newAt={pendingAt}
+            newPicked={sel === "new"}
+            onPick={(id) => toggle(`bot:${id}`)}
+            onPickNew={() => setSel("new")}
+            onAdd={addAt}
           />
           <EdgeRow
             icon="stop"
@@ -770,11 +745,9 @@ export const WorkflowView = ({
       />
       {checksBot ? (
         <BotChecksModal
-          key={`${checksBot.id}-${checksWin.openAt ?? ""}-${checksWin.addAt ?? ""}`}
+          key={checksBot.id}
           bot={checksBot}
           members={bots}
-          openAt={Number.isInteger(checksWin.openAt) ? checksWin.openAt : null}
-          addAt={Number.isInteger(checksWin.addAt) ? checksWin.addAt : null}
           onSave={saveChecks}
           onClose={() => setChecksWin(null)}
         />

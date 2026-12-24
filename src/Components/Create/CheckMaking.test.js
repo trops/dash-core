@@ -192,15 +192,14 @@ describe("Making a check", () => {
         kind: "check",
         from: "step",
         step: {
-          label: "Code Factory — Fix DASH bugs, step 4",
-          n: 4,
+          label: "Code Factory — Fix DASH bugs, Planner's checks",
           botId: "planner",
         },
       },
     });
     fireEvent.click(card("A bot's verdict"));
     expect(screen.getByTestId("check-for")).toHaveTextContent(
-      "Code Factory — Fix DASH bugs, step 4",
+      "Code Factory — Fix DASH bugs, Planner's checks",
     );
     await act(async () => {});
     const options = Array.from(
@@ -215,7 +214,12 @@ describe("Making a check", () => {
       making: {
         kind: "check",
         from: "step",
-        step: { label: "x", n: 4, workflow: "Fix DASH bugs", botId: "planner" },
+        step: {
+          label: "x",
+          workflow: "Fix DASH bugs",
+          botId: "planner",
+          botName: "Planner",
+        },
       },
       onCheckMade: (c) => heard.push(c),
     });
@@ -231,7 +235,7 @@ describe("Making a check", () => {
     expect(heard[0].id).toBe("chk_new");
     expect(
       screen.getByText(
-        "It's on step 4 of Fix DASH bugs, and in Settings › Workflow checks for any other workflow.",
+        "It's in Planner's checks on Fix DASH bugs, and in Settings › Workflow checks for any other workflow.",
       ),
     ).toBeInTheDocument();
   });

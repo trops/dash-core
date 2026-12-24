@@ -277,7 +277,7 @@ export const BotPage = ({
           : teamLead
             ? `you talk to it through ${teamLead.name}`
             : "its dashboard has no lead yet";
-  // The board's title status (DASH-338): its place ("Step 5 of Fix DASH
+  // The board's title status (DASH-338): its place ("Step 3 of Fix DASH
   // bugs", a lead's "Lead of <team>"), then how you talk to it. A run
   // state other than Idle (Running, Paused, Needs approval, Failed, Over
   // budget) is kept first; the board draws an idle bot.

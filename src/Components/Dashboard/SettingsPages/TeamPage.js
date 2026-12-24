@@ -25,8 +25,8 @@ import { useSpending } from "../../Bots/useSpending";
 import { money } from "../../Bots/spendingText";
 import { useTeamActions } from "../../Bots/Workflow/useTeamActions";
 import {
+  botNumber,
   lineBots,
-  lineSteps,
   storedFirst,
 } from "../../Bots/Workflow/workflowModel";
 import { useConfigTokens } from "../ConfigListRow";
@@ -87,17 +87,13 @@ const botsApi = () =>
 
 /** Where a bot works: "Lead", "Step N" in the workflow, or not in it. */
 export function botRoles(bots = [], workspace = null) {
-  const steps = lineSteps(lineBots(bots, storedFirst(workspace)));
+  const line = lineBots(bots, storedFirst(workspace));
   const out = {};
   for (const b of bots) {
     if (!b) continue;
-    const at = steps.findIndex((s) => s.k === "bot" && s.botId === b.id);
+    const n = botNumber(line, b.id);
     out[b.id] =
-      b.role === "lead"
-        ? "Lead"
-        : at >= 0
-          ? `Step ${at + 1}`
-          : "Not in the workflow";
+      b.role === "lead" ? "Lead" : n ? `Step ${n}` : "Not in the workflow";
   }
   return out;
 }

@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Button2,
-  Button3,
-  ButtonIcon3,
   Caption,
   Card,
   FontAwesomeIcon,
@@ -14,7 +12,7 @@ import {
   SelectInput,
   useDashTokens,
 } from "@trops/dash-react";
-import { DetailHead } from "./WorkflowParts";
+import { DetailHead, StepFooter } from "./WorkflowParts";
 import { KindLine } from "../../Checks/CheckParts";
 import {
   CHECK_KIND,
@@ -150,12 +148,12 @@ const FAILS = [
 
 /**
  * A check step's panel (bot-teams TEAM-018 AC15–AC16; screen map marks 95,
- * 96): "Step N" and its title with **+ New check** at the right (Create on
- * the check's ways, for this step), then **Pick a check** · **Run a
- * command** · **A bot's verdict**, **If it fails**, and ↑ ↓ / Remove step.
+ * 96, 99): "<bot> · check 2 of 8" and its title with **+ New check** at the
+ * right (Create on the check's ways, for this bot), then **Pick a check** · **Run a
+ * command** · **A bot's verdict**, **If it fails**, and ↑ ↓ / Remove check.
  */
 export function CheckStepPanel({
-  n,
+  place,
   title,
   mode: startMode = "lib",
   checks = [],
@@ -192,7 +190,7 @@ export function CheckStepPanel({
   return (
     <>
       <DetailHead
-        kicker={`Step ${n}`}
+        kicker={place}
         title={title}
         action={
           <Button2 size="sm" onClick={onNewCheck} ariaLabel="New check">
@@ -279,34 +277,14 @@ export function CheckStepPanel({
           </div>
         </Card>
       </div>
-      <div
-        className="flex items-center gap-2 pt-3"
-        style={{ borderTop: "1px solid var(--hairline)" }}
-      >
-        <ButtonIcon3
-          icon="arrow-up"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move up"
-          disabled={!canUp}
-          onClick={onUp}
-        />
-        <ButtonIcon3
-          icon="arrow-down"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move down"
-          disabled={!canDown}
-          onClick={onDown}
-        />
-        <div className="flex-1" />
-        <Button3
-          title="Remove step"
-          size="sm"
-          danger="text"
-          onClick={onRemove}
-        />
-      </div>
+      <StepFooter
+        canUp={canUp}
+        canDown={canDown}
+        onUp={onUp}
+        onDown={onDown}
+        onRemove={onRemove}
+        what="check"
+      />
     </>
   );
 }

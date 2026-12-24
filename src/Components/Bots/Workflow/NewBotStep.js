@@ -2,12 +2,11 @@ import React, { useState } from "react";
 import {
   Button2,
   Button3,
-  ButtonIcon3,
   Caption,
   Card,
   SectionLabel,
 } from "@trops/dash-react";
-import { DetailHead } from "./WorkflowParts";
+import { DetailHead, StepFooter } from "./WorkflowParts";
 import { outsideBots } from "./workflowModel";
 import {
   AddBotsWindow,
@@ -98,41 +97,20 @@ export function NewBotStep({
           </Card>
         )}
       </div>
-      <div
-        className="flex items-center gap-2 pt-3"
-        style={{ borderTop: "1px solid var(--hairline)" }}
-      >
-        <ButtonIcon3
-          icon="arrow-up"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move up"
-          disabled={!canUp}
-          onClick={onUp}
-        />
-        <ButtonIcon3
-          icon="arrow-down"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move down"
-          disabled={!canDown}
-          onClick={onDown}
-        />
-        <div className="flex-1" />
-        <Button3
-          title="Remove step"
-          size="sm"
-          danger="text"
-          onClick={onRemove}
-        />
-      </div>
+      <StepFooter
+        canUp={canUp}
+        canDown={canDown}
+        onUp={onUp}
+        onDown={onDown}
+        onRemove={onRemove}
+      />
     </>
   );
 }
 
 /**
  * The Workflow's new bot step: its panel and its Find a bot window.
- * `pending` is { at } (where the step goes in `steps`); `placeBot(bot,
+ * `pending` is { at } (its place among the line's bots); `placeBot(bot,
  * at)` puts a bot there; `addBot(opts)` opens Create (useTeamActions).
  * A bot of yours from another team (or none) joins this team first; a
  * registry bot is got through its review in Create, then placed.
@@ -143,7 +121,6 @@ export function useNewBotStep({
   workspaces,
   bots,
   line,
-  steps,
   pending,
   setPending,
   onRemove,
@@ -153,7 +130,7 @@ export function useNewBotStep({
   const [finding, setFinding] = useState(false);
   if (!pending) return { panel: null, finder: null };
   const workspaceId = workspace ? workspace.id : null;
-  const at = Math.min(pending.at, steps.length);
+  const at = Math.min(pending.at, line.length);
   const n = at + 1;
   const teamBots = outsideBots(bots, line).filter((b) => !isLead(b));
   const make = () => {
@@ -195,7 +172,7 @@ export function useNewBotStep({
         if (bot) placeBot(bot, at);
       }}
       canUp={at > 0}
-      canDown={at < steps.length}
+      canDown={at < line.length}
       onUp={() => setPending({ at: at - 1 })}
       onDown={() => setPending({ at: at + 1 })}
       onRemove={onRemove}

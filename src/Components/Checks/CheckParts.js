@@ -91,7 +91,7 @@ export const Inputs = ({ check }) => {
   );
 };
 
-/** "For: Code Factory — Fix DASH bugs, step 4" (where a new check lands). */
+/** "For: Code Factory — Fix DASH bugs, Coder's checks" (where a new check lands). */
 export const ForPill = ({ text }) => {
   const { muted, strong, hairline } = useConfigTokens();
   if (!text) return null;

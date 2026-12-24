@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Button,
   Caption,
@@ -28,10 +28,6 @@ import {
   usedRows,
   usedText,
 } from "../Checks/checkLibraryView";
-
-const botsApi = () =>
-  (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
-  null;
 
 const SAVE_NOTE = "Workflows use a saved change from their next job.";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -64,32 +60,12 @@ export function newCheck(extra = {}) {
 export const ChecksPage = ({ workspaces = [], onOpenBotsView = null }) => {
   const { muted } = useConfigTokens();
   const { checks, loaded, reload } = useCheckLibrary();
-  const [bots, setBots] = useState([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState(null);
   const [ask, setAsk] = useState(null);
   const [status, setStatus] = useState(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const b = botsApi();
-    if (!b || !b.list) return undefined;
-    let gone = false;
-    const load = () =>
-      Promise.resolve(b.list())
-        .then((l) => {
-          if (!gone) setBots(Array.isArray(l) ? l : []);
-        })
-        .catch(() => {});
-    load();
-    const id =
-      typeof b.onListChanged === "function" ? b.onListChanged(load) : null;
-    return () => {
-      gone = true;
-      if (id && typeof b.removeListener === "function") b.removeListener(id);
-    };
-  }, [checks]);
 
   const shown = useMemo(() => filterChecks(checks, query), [checks, query]);
   const groups = useMemo(() => groupChecks(shown), [shown]);
@@ -125,7 +101,7 @@ export const ChecksPage = ({ workspaces = [], onOpenBotsView = null }) => {
       setStatus(null);
     });
 
-  const rowsOf = (x) => usedRows(x, bots, workspaces);
+  const rowsOf = (x) => usedRows(x, workspaces);
   const pkgRows =
     current && current.pkg
       ? checks.filter((y) => y.pkg && y.pkg.id === current.pkg.id)

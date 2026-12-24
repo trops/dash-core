@@ -6,7 +6,7 @@ import {
   ListRow,
   useDashTokens,
 } from "@trops/dash-react";
-import { lineBots, lineSteps } from "../Workflow/workflowModel";
+import { botNumber, lineBots } from "../Workflow/workflowModel";
 import {
   TRACKER_INFO,
   TRACKER_TYPE,
@@ -69,14 +69,9 @@ export function usedIn(bot, bots = [], workspaces = [], names = {}) {
     };
     const workflow = (names && names[id]) || ws.name;
     const team = (bots || []).filter((b) => b && isOnTeam(b, id));
-    // Its row number on the Workflow, checks and stops counted ("step 5 of
-    // Fix DASH bugs", as the Workflow numbers it).
-    const at = isLead
-      ? -1
-      : lineSteps(lineBots(team)).findIndex(
-          (s) => s.k === "bot" && s.botId === bot.id,
-        );
-    const step = at < 0 ? null : at + 1;
+    // Its number on the Workflow, where only bots are numbered ("step 3 of
+    // Fix DASH bugs").
+    const step = isLead ? null : botNumber(lineBots(team), bot.id) || null;
     return {
       key: id,
       team: ws.name,

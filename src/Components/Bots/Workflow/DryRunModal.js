@@ -241,7 +241,8 @@ export function DryRunModal({
                   role="listitem"
                   data-testid={`dry-run-step-${r.id}`}
                   data-included={r.included ? "true" : "false"}
-                  className="flex flex-col gap-2 px-4 py-3"
+                  // A check or a stop sits under its bot, with no number (AC18).
+                  className={`flex flex-col gap-2 pr-4 ${r.n ? "pl-4 py-3" : "pl-10 py-2"}`}
                   style={{
                     borderTop: i ? "1px solid var(--hairline)" : undefined,
                   }}
@@ -251,13 +252,16 @@ export function DryRunModal({
                     style={{ opacity: r.included ? 1 : 0.55 }}
                   >
                     <Checkbox
-                      ariaLabel={`Run step ${r.n}: ${r.name}`}
+                      ariaLabel={
+                        r.n ? `Run step ${r.n}: ${r.name}` : `Run ${r.name}`
+                      }
                       checked={r.included}
                       disabled={r.locked}
                       onChange={(on) => toggle(r.id, !!on)}
                     />
                     <span className="text-sm font-semibold flex-1 min-w-0 truncate">
-                      {r.n}. {r.name}
+                      {r.n ? `${r.n}. ` : ""}
+                      {r.name}
                     </span>
                     <Caption>{KIND_WORDS[r.kind] || ""}</Caption>
                     {r.needsSetup ? (

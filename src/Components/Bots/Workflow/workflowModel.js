@@ -237,6 +237,36 @@ export function ownerAt(steps = [], at = 0) {
   return null;
 }
 
+/** A bot's checks and stops on the line, in the order they run (AC18). */
+export function checksOf(steps = [], botId) {
+  return steps.filter((s) => s.k !== "bot" && s.botId === botId);
+}
+
+/** A bot's number on the line: only bots are numbered (AC18). 0: not on it. */
+export function botNumber(line = [], botId) {
+  return list(line).findIndex((b) => b && b.id === botId) + 1;
+}
+
+/** "Coder · check 2 of 8", "Triage · stop for my OK": a check's place. */
+export function checkPlace(steps = [], botId, index) {
+  const mine = checksOf(steps, botId);
+  const at = mine.find((s) => s.index === index);
+  if (!at) return "";
+  if (at.k === "stop") return `${at.bot.name || "Bot"} · stop for my OK`;
+  const checks = mine.filter((s) => s.k === "check");
+  return `${at.bot.name || "Bot"} · check ${checks.indexOf(at) + 1} of ${checks.length}`;
+}
+
+/** A bot's checks with the one at `from` moved to `to` (a drag, or ↑ ↓). */
+export function movedCheck(checks, from, to) {
+  const steps = list(checks && checks.steps).slice();
+  if (from === to || !steps[from] || to < 0 || to >= steps.length)
+    return checks;
+  const [it] = steps.splice(from, 1);
+  steps.splice(to, 0, it);
+  return { ...checks, steps };
+}
+
 // ---- Schedules -------------------------------------------------------------
 
 /** The first bot's schedule: `{ index, cron, prompt }` or null. */
@@ -573,14 +603,19 @@ export function moveBot(bots, line, botId, d) {
   return next === line ? [] : rewire(bots, line, next);
 }
 
-/** A stop ("You approve") added to `owner`'s checks at `index`. */
-export function insertStop(owner, index) {
-  const steps = list(owner.checks && owner.checks.steps).slice();
+/** An id for a step added to a bot's checks, unused in them. */
+export function newStepId(steps = []) {
   const ids = new Set(steps.map((s) => s.id));
   let n = steps.length + 1;
   while (ids.has(`step_c${n}`)) n++;
+  return `step_c${n}`;
+}
+
+/** A stop ("You approve") added to `owner`'s checks at `index`. */
+export function insertStop(owner, index) {
+  const steps = list(owner.checks && owner.checks.steps).slice();
   steps.splice(Math.max(0, Math.min(index, steps.length)), 0, {
-    id: `step_c${n}`,
+    id: newStepId(steps),
     kind: "you",
     name: "You approve",
   });
@@ -607,6 +642,3 @@ export function restoreOf(bots = [], saves = []) {
 
 /** "1 step" / "2 steps". */
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-/** A step's key on the line (its bot, kind and place among its bot's). */
-export const stepKey = (s) => `${s.botId}-${s.k}-${s.index ?? "b"}`;

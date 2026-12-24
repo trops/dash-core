@@ -82,12 +82,12 @@ describe("briefModel", () => {
   it("the workflow's bots with their step numbers", () => {
     expect(briefBots(STEPS).map((b) => [b.name, b.step, b.av])).toEqual([
       ["Triage", 1, "Tr"],
-      ["Planner", 3, "Pl"],
-      ["Coder", 5, "Co"],
-      ["Reviewer", 7, "Re"],
+      ["Planner", 2, "Pl"],
+      ["Coder", 3, "Co"],
+      ["Reviewer", 4, "Re"],
     ]);
     const bots = briefBots(STEPS);
-    expect(stepText(bots[3], "Fix DASH bugs")).toBe("step 7 of Fix DASH bugs");
+    expect(stepText(bots[3], "Fix DASH bugs")).toBe("step 4 of Fix DASH bugs");
     expect(firstShown(bots)).toBe("r");
     expect(findBots(bots, "plan").map((b) => b.name)).toEqual(["Planner"]);
   });
@@ -207,9 +207,9 @@ describe("What a bot sees when a job starts (bot-menu)", () => {
     // (one span), ▾ inside the box after it.
     expect(pick.tagName).toBe("BUTTON");
     expect(screen.getByTestId("brief-bot-pick-line").textContent).toBe(
-      "Reviewer · step 7 of Fix DASH bugs",
+      "Reviewer · step 4 of Fix DASH bugs",
     );
-    expect(pick.textContent).toBe("ReReviewer · step 7 of Fix DASH bugs▾");
+    expect(pick.textContent).toBe("ReReviewer · step 4 of Fix DASH bugs▾");
     expect(pick.lastElementChild.textContent).toBe("▾");
     const layers = screen.getAllByTestId("brief-layer");
     expect(layers.map((l) => l.textContent)).toEqual([

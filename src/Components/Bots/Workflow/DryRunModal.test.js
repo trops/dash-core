@@ -137,7 +137,10 @@ const draw = (props = {}) => {
 };
 const row = (id) => screen.getByTestId(`dry-run-step-${id}`);
 const box = (n, name) =>
-  screen.getByRole("checkbox", { name: `Run step ${n}: ${name}` });
+  screen.getByRole("checkbox", {
+    // Only bots are numbered (AC18).
+    name: n ? `Run step ${n}: ${name}` : `Run ${name}`,
+  });
 const startBtn = () => screen.getByRole("button", { name: "Start dry run" });
 
 beforeEach(() => {
@@ -166,11 +169,11 @@ describe("the Dry run window (DASH-349)", () => {
       "dry-run-step-reviewer",
     ]);
     expect(box(1, "Triage")).toBeChecked();
-    expect(box(2, "Ticket has a size")).toBeChecked();
-    expect(box(4, "You approve the plan")).toBeChecked();
+    expect(box(null, "Ticket has a size")).toBeChecked();
+    expect(box(null, "You approve the plan")).toBeChecked();
     // Its bot needs setup a run can't give: it can't be included.
-    expect(box(5, "Reviewer")).not.toBeChecked();
-    expect(box(5, "Reviewer")).toBeDisabled();
+    expect(box(3, "Reviewer")).not.toBeChecked();
+    expect(box(3, "Reviewer")).toBeDisabled();
     expect(row("reviewer")).toHaveTextContent("Needs setup");
     // The first bot step: what it works on, a ticket since it has a source.
     const first = within(row("triage"));
@@ -204,7 +207,7 @@ describe("the Dry run window (DASH-349)", () => {
     expect(row("triage")).toHaveAttribute("data-included", "false");
     expect(row("triage")).toHaveTextContent("skipped");
     // Its check can't run without it.
-    expect(box(2, "Ticket has a size")).toBeDisabled();
+    expect(box(null, "Ticket has a size")).toBeDisabled();
     expect(row("triage:step_c1")).toHaveTextContent("skipped");
     // Coder now takes the input: no ticket source, so Link or Text.
     const first = within(row("coder"));
@@ -218,7 +221,7 @@ describe("the Dry run window (DASH-349)", () => {
     expect(
       screen.getByText("2 of 5 steps · your answers are kept for next time"),
     ).toBeInTheDocument();
-    fireEvent.click(box(4, "You approve the plan"));
+    fireEvent.click(box(null, "You approve the plan"));
     expect(row("coder:step_c1")).toHaveTextContent("skipped");
     fireEvent.click(box(1, "Triage"));
     expect(row("triage")).toHaveAttribute("data-included", "true");
@@ -236,7 +239,7 @@ describe("the Dry run window (DASH-349)", () => {
     expect(startBtn()).not.toBeDisabled();
     // With no bot step left, there's nothing to run.
     fireEvent.click(box(1, "Triage"));
-    fireEvent.click(box(3, "Coder"));
+    fireEvent.click(box(2, "Coder"));
     expect(startBtn()).toBeDisabled();
     expect(screen.getByText("Include a bot step.")).toBeInTheDocument();
   });
@@ -252,7 +255,7 @@ describe("the Dry run window (DASH-349)", () => {
         },
       },
     });
-    expect(box(4, "You approve the plan")).not.toBeChecked();
+    expect(box(null, "You approve the plan")).not.toBeChecked();
     expect(screen.getByLabelText("What it works on")).toHaveValue("link");
     expect(screen.getByLabelText("What should it work on?")).toHaveValue(
       "https://example.com/t/1",

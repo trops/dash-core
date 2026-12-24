@@ -263,15 +263,15 @@ describe("the pages' helpers", () => {
     ).toEqual(["Kitchen", "Probe"]);
     expect(inAnyWorkflow(usedIn(b, [a, b], ws))).toBe(true);
     expect(inAnyWorkflow(usedIn(off, [a, b, off], ws))).toBe(false);
-    // Checks and stops count, as the Workflow numbers its rows: A, its
-    // check, its stop, then B is step 4.
+    // Only bots are numbered, as on the Workflow: A with a check and a
+    // stop, then B is step 2.
     const ac = {
       ...a,
       checks: { steps: [{ kind: "command", name: "Lint" }, { kind: "you" }] },
     };
     expect(usedIn(b, [ac, b], ws)[0]).toMatchObject({
-      step: 4,
-      place: "step 4 of Kitchen",
+      step: 2,
+      place: "step 2 of Kitchen",
     });
   });
 

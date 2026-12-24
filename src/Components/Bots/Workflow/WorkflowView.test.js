@@ -31,11 +31,7 @@ jest.mock("../BotPageModal", () => ({
     ) : null,
 }));
 jest.mock("../BotChecksModal", () => ({
-  BotChecksModal: ({ bot, openAt, addAt }) => (
-    <div data-testid="checks-window">
-      {bot.id}:{String(openAt)}:{String(addAt)}
-    </div>
-  ),
+  BotChecksModal: ({ bot }) => <div data-testid="checks-window">{bot.id}</div>,
 }));
 jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
@@ -136,15 +132,30 @@ const draw = () =>
     />,
   );
 
-it("draws the line: trigger, steps in order, end", async () => {
+// A bot's row on the line, and one of its checks or stops in its panel.
+const row = (i) => screen.getAllByTestId("workflow-step")[i];
+const openCheck = (i, name) => {
+  pick(row(i));
+  openCheckIn(name);
+};
+const openCheckIn = (name) =>
+  fireEvent.click(within(checkList()).getByRole("button", { name }));
+const checkList = () => screen.getByRole("group", { name: "Checks" });
+const checkNames = () =>
+  within(checkList())
+    .queryAllByTestId("workflow-bot-check")
+    .map((x) => x.querySelector(".font-semibold").textContent);
+const SIZE = /^Ticket has a size/;
+const PLAN = /^You approve the plan/;
+
+it("draws the line: trigger, the bots in order with their checks, end", async () => {
   draw();
   expect(await screen.findByText("Fix DASH bugs")).toBeInTheDocument();
   const rows = screen.getAllByTestId("workflow-step").map((r) => r.textContent);
-  expect(rows[0]).toContain("Triage");
-  expect(rows[1]).toContain("Ticket has a size and a label");
-  expect(rows[1]).toContain("↺ Triage");
-  expect(rows[2]).toContain("Coder");
-  expect(rows[3]).toContain("You approve the plan");
+  // Only bots are on it (AC18).
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toMatch(/^Triage1 check$/);
+  expect(rows[1]).toMatch(/^Coder⏸ Your OK$/);
   expect(screen.getByTestId("workflow-start")).toHaveTextContent(
     "Weekdays at 09:00 · or when you ask",
   );
@@ -153,13 +164,9 @@ it("draws the line: trigger, steps in order, end", async () => {
 // jsdom has no layout: what lets a long line scroll instead of squashing its
 // rows is that no block or gap in the flex column may shrink.
 it("a long line keeps every row's height: its blocks and gaps don't shrink", () => {
-  const checks = Array.from({ length: 24 }, (_, i) => ({
-    id: `step_many_${i}`,
-    kind: "check",
-    name: `Check ${i + 1}`,
-    check: { kind: "command", command: "true" },
-  }));
-  const many = [bot("coder", { checks: { steps: checks } })];
+  const many = Array.from({ length: 25 }, (_, i) =>
+    bot(`bot${i}`, { subscriptions: i ? [after(`bot${i - 1}`)] : [] }),
+  );
   render(
     <WorkflowView
       workspace={{ id: 1, name: "Code Factory", layout: [] }}
@@ -172,19 +179,30 @@ it("a long line keeps every row's height: its blocks and gaps don't shrink", () 
   Array.from(line.children).forEach((el) => expect(el).toHaveClass("shrink-0"));
 });
 
-it("a bot row shows its Step panel; Edit bot opens its window; a check or stop row its checks on that step", () => {
+it("a bot row shows its step panel; Edit bot opens its window; a stop opens in the panel, with a way back", async () => {
   draw();
-  const rows = screen.getAllByTestId("workflow-step");
-  pick(rows[2]);
+  pick(row(1));
   expect(screen.queryByTestId("bot-window")).toBeNull();
-  expect(screen.getByText("Step 3")).toBeInTheDocument();
+  expect(screen.getByText("Step 2")).toBeInTheDocument();
   expect(screen.getByTestId("workflow-bot-summary")).toHaveTextContent(
     "SOUL.md",
   );
   fireEvent.click(screen.getByText("Edit bot"));
   expect(screen.getByTestId("bot-window")).toHaveTextContent("coder:settings");
-  pick(rows[3]);
-  expect(screen.getByTestId("checks-window")).toHaveTextContent("coder:0:null");
+  openCheckIn(PLAN);
+  expect(screen.queryByTestId("checks-window")).toBeNull();
+  expect(screen.getByText("Coder · stop for my OK")).toBeInTheDocument();
+  // Its name, which the job's approval shows.
+  const name = screen.getByLabelText("Name");
+  fireEvent.change(name, { target: { value: "Approve the plan" } });
+  fireEvent.blur(name);
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0].checks.steps[0]).toMatchObject({
+    kind: "you",
+    name: "Approve the plan",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Back to Coder" }));
+  expect(screen.getByText("Step 2")).toBeInTheDocument();
 });
 
 // The board (DASH-337): a new step has a + over it, and what that + adds
@@ -208,7 +226,7 @@ it("a new step has a + over it; a stop added there goes before it", async () => 
   expect(screen.getAllByText("New step").length).toBeGreaterThan(0);
 });
 
-it("+ adds a stop, opens the checks editor for a check, and asks which bot", async () => {
+it("+ adds a stop or a check to the bot above it, and asks which bot", async () => {
   draw();
   const plusAt = (label) => {
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -216,23 +234,26 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
   // After Coder's stop (the end): a stop goes into Coder's checks.
   plusAt("Add a step at the end");
   fireEvent.click(screen.getByRole("menuitem", { name: "Stop for my OK" }));
+  expect(screen.getByText("Coder · stop for my OK")).toBeInTheDocument();
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].id).toBe("coder");
   expect(saves[0].checks.steps.map((x) => x.name)).toEqual([
     "You approve the plan",
     "You approve",
   ]);
-  // A check after Triage (DASH-350, mark 95): a new check step that
-  // starts on Pick a check, with + New check in its header.
+  // A check after Triage (DASH-350, mark 95): it starts on Pick a check,
+  // with + New check in its header, at the end of Triage's checks.
   plusAt("Add a step before step 2");
   fireEvent.click(screen.getByRole("menuitem", { name: "Check the work" }));
   expect(screen.queryByTestId("checks-window")).toBeNull();
   expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
   expect(screen.getByTestId("check-picker")).toBeInTheDocument();
-  // The new row and the panel header's + New check.
-  expect(screen.getAllByRole("button", { name: "New check" })).toHaveLength(2);
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Remove step" }));
+  expect(screen.getByRole("button", { name: "New check" })).toBeInTheDocument();
+  expect(screen.getByText("Triage · check 2 of 2")).toBeInTheDocument();
+  // Nothing picked, nothing added: back on Triage.
+  fireEvent.click(screen.getByRole("button", { name: "Remove check" }));
+  expect(screen.getByText("Step 1")).toBeInTheDocument();
+  expect(checkNames()).toEqual(["Ticket has a size and a label"]);
   // Before the first bot only a bot can go.
   plusAt("Add a step before step 1");
   expect(screen.queryByRole("menuitem", { name: "Check the work" })).toBeNull();
@@ -255,10 +276,10 @@ it("+ adds a stop, opens the checks editor for a check, and asks which bot", asy
 
 it("Remove step in the Step panel takes it out; Undo puts it back", async () => {
   draw();
-  pick(screen.getAllByTestId("workflow-step")[2]);
+  pick(row(1));
   fireEvent.click(screen.getByText("Remove step"));
   expect(
-    await screen.findByText(/Removed step 3: Coder\./),
+    await screen.findByText(/Removed step 2: Coder\./),
   ).toBeInTheDocument();
   const removedCount = saves.length;
   fireEvent.click(screen.getByText("Undo"));
@@ -818,7 +839,7 @@ describe("the Workflow's Dry run (DASH-349)", () => {
     const row = await screen.findByTestId("dry-run-step-coder");
     expect(row).toHaveTextContent("Needs setup");
     expect(
-      screen.getByRole("checkbox", { name: "Run step 3: Coder" }),
+      screen.getByRole("checkbox", { name: "Run step 2: Coder" }),
     ).toBeDisabled();
   });
 
@@ -842,7 +863,7 @@ describe("the Workflow's Dry run (DASH-349)", () => {
       });
       fireEvent.click(
         screen.getByRole("checkbox", {
-          name: "Run step 4: You approve the plan",
+          name: "Run You approve the plan",
         }),
       );
       await act(async () => {
@@ -925,7 +946,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
 
   it("a check with a required field waits for it before it's put on the step", async () => {
     draw();
-    pick(screen.getAllByTestId("workflow-step")[1]);
+    openCheck(0, SIZE);
     fireEvent.click(
       await screen.findByRole("button", { name: "These files didn't change" }),
     );
@@ -949,7 +970,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
 
   it("a check row shows its panel: Pick a check lists the library by source", async () => {
     draw();
-    pick(screen.getAllByTestId("workflow-step")[1]);
+    openCheck(0, SIZE);
     expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
     expect(screen.queryByTestId("checks-window")).toBeNull();
     await waitFor(() =>
@@ -973,15 +994,18 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     );
   });
 
-  it("+ New check opens Create on the check's ways, for this step", async () => {
+  it("+ New check opens Create on the check's ways, for this bot's checks", async () => {
     draw();
     await screen.findByText("Fix DASH bugs");
-    pick(screen.getAllByTestId("workflow-step")[1]);
+    openCheck(0, SIZE);
     fireEvent.click(screen.getByRole("button", { name: "New check" }));
     expect(opened[0].making).toMatchObject({
       kind: "check",
       from: "step",
-      step: { label: "Code Factory — Fix DASH bugs, step 2", n: 2 },
+      step: {
+        label: "Code Factory — Fix DASH bugs, Triage's checks",
+        botName: "Triage",
+      },
     });
     // The check it makes lands on this step.
     opened[0].onCheckMade({ id: "chk_new" });
@@ -994,7 +1018,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
 
   it("If it fails › Stop the job, or Keep going, saves on the step", async () => {
     draw();
-    pick(screen.getAllByTestId("workflow-step")[1]);
+    openCheck(0, SIZE);
     fireEvent.click(screen.getByRole("radio", { name: "Stop the job" }));
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0].checks.steps[0].onFail).toBe("stop");
@@ -1011,12 +1035,181 @@ it("a check step's Send back To names another bot of the team (CHK-006)", async 
     onChanged: () => () => {},
   };
   draw();
-  pick(screen.getAllByTestId("workflow-step")[1]);
+  openCheck(0, SIZE);
   fireEvent.change(screen.getByLabelText("Send back to"), {
     target: { value: "coder" },
   });
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].checks.steps[0].backTo).toBe("coder");
+});
+
+// TEAM-018 AC18 (screen map mark 99): a bot's checks and its limits are in
+// its step panel.
+describe("a bot's step panel (AC18)", () => {
+  const rule = (id, name, extra = {}) => ({
+    id,
+    kind: "check",
+    name,
+    check: { kind: "rules", rules: [] },
+    ...extra,
+  });
+  const three = [
+    bot("coder", {
+      checks: {
+        steps: [
+          rule("a", "Lint"),
+          rule("b", "CI", { onFail: "stop" }),
+          rule("c", "Review", { held: true }),
+        ],
+        maxTries: 3,
+      },
+    }),
+    bot("reporter", { subscriptions: [after("coder")] }),
+  ];
+  const drawThree = (list = three) =>
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{ ...team, bots: list, members: list }}
+      />,
+    );
+  const orders = () => saves.map((x) => x.checks.steps.map((y) => y.name));
+
+  it("lists its checks as they run: cost, and where a failed one goes", () => {
+    drawThree();
+    pick(row(0));
+    const rows = within(checkList()).getAllByTestId("workflow-bot-check");
+    expect(rows[0]).toHaveTextContent(/Lint.*Free · instant rule.*↺ Coder/);
+    expect(rows[1]).toHaveTextContent(/CI.*✕ stop/);
+    expect(rows[2]).toHaveTextContent("Review (off)");
+    expect(screen.getByLabelText("Move Lint up")).toBeDisabled();
+    expect(screen.getByLabelText("Move Review down")).toBeDisabled();
+  });
+
+  it("↑ ↓ and a drag reorder them; quick clicks each build on the last", async () => {
+    drawThree();
+    pick(row(0));
+    fireEvent.click(screen.getByLabelText("Move Review up"));
+    fireEvent.click(screen.getByLabelText("Move Review up"));
+    expect(checkNames()).toEqual(["Review (off)", "Lint", "CI"]);
+    await waitFor(() => expect(saves).toHaveLength(2));
+    expect(orders()).toEqual([
+      ["Lint", "Review", "CI"],
+      ["Review", "Lint", "CI"],
+    ]);
+  });
+
+  it("a drag puts it where it's dropped", async () => {
+    drawThree();
+    pick(row(0));
+    const rows = within(checkList()).getAllByTestId("workflow-bot-check");
+    fireEvent.dragStart(rows[0]);
+    fireEvent.dragOver(rows[2]);
+    fireEvent.drop(rows[2]);
+    await waitFor(() => expect(orders()).toEqual([["CI", "Review", "Lint"]]));
+  });
+
+  it("a check opens here, says its place, and Remove check goes back, with Undo", async () => {
+    drawThree();
+    openCheck(0, /^CI/);
+    expect(screen.getByText("Coder · check 2 of 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove check" }));
+    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(await screen.findByText("Removed Coder's check: CI.")).toBeTruthy();
+    await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
+    fireEvent.click(screen.getByText("Undo"));
+    await waitFor(() => expect(orders()[1]).toEqual(["Lint", "CI", "Review"]));
+  });
+
+  it("no checks: it says so, tries is off; + Add a stop goes on the bot", async () => {
+    drawThree();
+    pick(row(1));
+    expect(
+      screen.getByText("No checks yet: Reporter's work goes straight on."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More tries" })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add a stop for my OK" }),
+    );
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({
+      id: "reporter",
+      checks: { steps: [{ kind: "you", name: "You approve" }] },
+    });
+  });
+
+  it("ten checks is the most: the buttons say so", () => {
+    const full = [
+      bot("coder", {
+        checks: {
+          steps: Array.from({ length: 10 }, (_, i) => rule(`s${i}`, `C${i}`)),
+        },
+      }),
+    ];
+    drawThree(full);
+    pick(row(0));
+    expect(screen.getByRole("button", { name: "Add a check" })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add a step at the end" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Check the work" }));
+    expect(
+      screen.getByText(
+        "Coder has 10 checks and stops, the most a bot can have.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("Number of tries saves on its checks; Max turns is its own, or the Dash default", async () => {
+    window.mainApi.bots.getSettings = jest.fn(async () => ({
+      aiResolved: { limits: { steps: 30 } },
+    }));
+    drawThree();
+    pick(row(0));
+    const limits = screen.getByRole("group", { name: "Limits" });
+    const turns = within(limits).getByRole("group", {
+      name: "Max turns per try",
+    });
+    await waitFor(() => expect(turns).toHaveTextContent("30"));
+    expect(limits).toHaveTextContent("Dash default");
+    fireEvent.click(screen.getByRole("button", { name: "More tries" }));
+    fireEvent.click(screen.getByRole("button", { name: "More turns" }));
+    fireEvent.click(screen.getByRole("button", { name: "More turns" }));
+    expect(turns).toHaveTextContent("40");
+    await waitFor(() => expect(saves).toHaveLength(3));
+    expect(saves[0].checks.maxTries).toBe(4);
+    expect(saves[0].checks.steps).toHaveLength(3);
+    expect(saves[2]).toEqual({ id: "coder", runLimits: { steps: 40 } });
+  });
+
+  it("Use Dash default takes its own max turns off, its other limits kept", async () => {
+    window.mainApi.bots.getSettings = jest.fn(async () => ({
+      aiResolved: { limits: { steps: 25 } },
+    }));
+    drawThree([bot("coder", { runLimits: { steps: 60, minutes: 10 } })]);
+    pick(row(0));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use Dash default (25)" }),
+    );
+    await waitFor(() =>
+      expect(saves).toEqual([{ id: "coder", runLimits: { minutes: 10 } }]),
+    );
+  });
+
+  it("a save that's refused says so and shows what's saved", async () => {
+    window.mainApi.bots.save = jest.fn(async () => {
+      throw new Error("the dashboard is being edited");
+    });
+    drawThree();
+    pick(row(0));
+    fireEvent.click(screen.getByLabelText("Move CI up"));
+    expect(
+      await screen.findByText("Not saved: the dashboard is being edited"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(checkNames()).toEqual(["Lint", "CI", "Review (off)"]),
+    );
+  });
 });
 
 // The card cut SOUL.md to a few words and named no tools (John, 2026-12-22).
