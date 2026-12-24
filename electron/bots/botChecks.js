@@ -84,7 +84,8 @@ function cleanCheckStep(s, i) {
       const values = {};
       for (const [k, v] of Object.entries(s.values).slice(0, 24)) {
         if (/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k) && v != null)
-          values[k] = String(v).slice(0, 400);
+          // Long enough for a command (CHK-007 AC11), never cut short.
+          values[k] = String(v).slice(0, 4000);
       }
       step.values = values;
     }

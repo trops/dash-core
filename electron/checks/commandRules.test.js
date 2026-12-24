@@ -16,6 +16,15 @@ describe("blockedBy", () => {
     "git push origin +feat/x",
     "git reset --hard HEAD~1",
     "rm -rf build",
+    // On a later line, or after a shell word (CHK-007 AC12).
+    "npm test\ngit push --force",
+    "npm test\r\nrm -rf build",
+    "git \\\npush --force",
+    "npm pub\\\nlish",
+    "if true; then rm -rf build; fi",
+    "if true\nthen\n  npm publish\nfi",
+    "(rm -rf build)",
+    "{ rm -rf build; }",
     "rm -fr /",
     "rm -r -f node_modules",
     "git push origin main",
@@ -36,6 +45,9 @@ describe("blockedBy", () => {
     it(`blocks ${c}`, () => assert.ok(blockedBy(c), c));
   }
   for (const c of [
+    "npm ci &&\nnpm test\nnpm run lint",
+    'git commit -m "one\nrm -rf is only text"',
+    "if true; then npm test; fi",
     "git push origin feat/DASH-12",
     "git push -u origin feat/maintenance",
     "rm build/x.js",

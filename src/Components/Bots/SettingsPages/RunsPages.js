@@ -357,7 +357,7 @@ const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
 export function TeamTasksField({ tasks }) {
   const t = useDashTokens();
   const v = tasks.value;
-  const row = (key, label, hint) => (
+  const row = (key, label, hint, locked = false) => (
     <ListRow
       size="lg"
       className="rounded-none pr-4"
@@ -372,6 +372,7 @@ export function TeamTasksField({ tasks }) {
           size="xs"
           ariaLabel={label}
           checked={!!v[key]}
+          disabled={locked}
           onChange={(on) => tasks.set(key, !!on)}
         />
       }
@@ -383,9 +384,12 @@ export function TeamTasksField({ tasks }) {
       node: row(
         "takes",
         "Takes tasks via MCP",
-        v.takes
-          ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
-          : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
+        tasks.allTeams
+          ? "It's on for all teams: change that in Settings › MCP Server. Its bots still ask you before they change anything."
+          : v.takes
+            ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
+            : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
+        !!tasks.allTeams,
       ),
     },
     ...(v.takes

@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { runCommand, proofLine } = require("./command");
+const { runCommand, proofLine, scriptOf } = require("./command");
 
 let dir;
 before(() => {
@@ -45,6 +45,48 @@ describe("runCommand", () => {
     assert.equal(r.reason, "fine");
     assert.deepEqual(r.details, { same: true });
     assert.equal(r.exitCode, 0);
+  });
+
+  const lines = (...all) =>
+    runCommand({ command: all.join("\n") }, {}, { cwd: dir });
+
+  it("several lines stop and fail at the first that fails (AC12)", async () => {
+    const r = await lines("echo one", "false", "echo two");
+    assert.equal(r.pass, false);
+    assert.equal(r.exitCode, 1);
+    assert.match(r.output, /one/);
+    assert.doesNotMatch(r.output, /two/);
+  });
+
+  it("several lines pass when each does, in one shell", async () => {
+    const r = await lines("cd /", "WHO=dash", "", "echo $WHO in $PWD", "");
+    assert.equal(r.pass, true);
+    assert.match(r.output, /dash in \//);
+  });
+
+  it("a line may be let fail, and a \\ or an if keeps a command whole", async () => {
+    const r = await lines(
+      "false || true",
+      "echo a \\",
+      "  b",
+      "if false; then",
+      "  echo no",
+      "fi",
+    );
+    assert.equal(r.pass, true);
+    assert.match(r.output, /a b/);
+  });
+
+  it("an always-blocked command on a later line never runs", async () => {
+    const r = await lines("echo first", "git push --force");
+    assert.equal(r.pass, false);
+    assert.match(r.reason, /always blocked/);
+    assert.equal(r.output, undefined);
+  });
+
+  it("one line runs as it's written", () => {
+    assert.equal(scriptOf("npm test"), "npm test");
+    assert.equal(scriptOf("a\nb", "win32"), "a\nb");
   });
 
   it("a non-zero exit fails, with its proof line", async () => {

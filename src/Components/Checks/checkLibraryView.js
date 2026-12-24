@@ -26,6 +26,44 @@ export const CHECK_KIND = {
   "merged-prs-done": "Merged PRs are done",
 };
 
+/** What a check uses (the library's `uses`): its icon and its word. */
+const USES = {
+  ai: ["robot", "A bot judges"],
+  provider: ["plug", "Your provider"],
+  command: ["terminal", "Command"],
+  github: ["code-pull-request", "GitHub"],
+  git: ["code-branch", "Git"],
+  files: ["file-lines", "Files"],
+  handoff: ["right-left", "Handoff"],
+  rules: ["list-check", "Rules"],
+  script: ["code", "Script"],
+};
+
+/** { icon, label, cost: "Free" | "AI" } for a check's row (CHK-007 AC14). */
+export function usesView(x) {
+  const u = (x && x.uses) || {};
+  const [icon, label] = USES[u.by] || ["circle-check", CHECK_KIND[x.kind]];
+  return {
+    icon,
+    label: u.name || label || x.kind,
+    cost: x.kind === "bot" ? "AI" : "Free",
+  };
+}
+
+/**
+ * One of Dash's own starter checks (Node tests pass): part of the app, with
+ * no @owner/name to install. It's listed as built in (John, 2026-12-24).
+ */
+export const isStarter = (x) =>
+  !!x &&
+  x.source === "package" &&
+  !!x.pkg &&
+  x.pkg.where === "Ships with Dash" &&
+  !String(x.pkg.id || "").startsWith("@");
+
+/** Which group a check is listed in. */
+const groupOf = (x) => (isStarter(x) ? "builtin" : x.source);
+
 /** The library's groups, in order. */
 export const GROUPS = [
   ["yours", "Your checks"],
@@ -69,13 +107,14 @@ export function groupChecks(checks = []) {
   return GROUPS.map(([key, label]) => ({
     key,
     label,
-    items: checks.filter((x) => x.source === key),
+    items: checks.filter((x) => groupOf(x) === key),
   }));
 }
 
 /** A row's second line: came with, its package, or its kind. */
 export function rowMeta(x) {
   if (x.came && x.came.workflow) return `came with ${x.came.workflow}`;
+  if (isStarter(x)) return usesView(x).label;
   if (x.source === "package") return (x.pkg && x.pkg.id) || "Check package";
   return CHECK_KIND[x.kind] || x.kind;
 }
@@ -89,7 +128,7 @@ export function usedText(x) {
 /** The detail's kicker. */
 export function kickerOf(x) {
   if (x.source === "yours") return "Your check";
-  if (x.source === "package")
+  if (x.source === "package" && !isStarter(x))
     return `From a package · ${(x.pkg && x.pkg.id) || ""}`;
   return "Built in · ships with Dash";
 }
@@ -166,7 +205,7 @@ export function shortDate(iso) {
 
 /** Why Edit and the trash are off for a package's or a built-in check. */
 export function lockedWhy(x) {
-  if (x.source === "package") {
+  if (x.source === "package" && !isStarter(x)) {
     return {
       edit: "It comes from a package, so it can't be changed. Duplicate makes your own copy.",
       trash: "Uninstall its package to remove it",
@@ -210,6 +249,8 @@ export function duplicateOf(x) {
       name: x.name,
       package: (x.pkg && x.pkg.id) || null,
       ...(x.pkg && x.pkg.version ? { version: x.pkg.version } : {}),
+      // Who published it, from the registry.
+      ...(x.pkg && x.pkg.by ? { by: x.pkg.by } : {}),
     };
     const made = `Duplicated from "${x.name}" (${remixedFrom.package}).`;
     if (x.helper) {
@@ -274,7 +315,9 @@ export function duplicateOf(x) {
 export function remixLine(x) {
   const r = x && x.remixedFrom;
   if (!r || !r.name) return null;
-  return `Remix of "${r.name}"${r.package ? ` from ${r.package}` : ""}`;
+  // Dash's own starters have no @owner/name to credit.
+  const from = String(r.package || "").startsWith("@") ? r.package : "Dash";
+  return `Remix of "${r.name}"${r.package ? ` from ${from}` : ""}${r.by ? ` by ${r.by}` : ""}`;
 }
 
 /** "For: Code Factory — Fix DASH bugs, Coder's checks" (where a new check lands). */

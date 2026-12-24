@@ -57,6 +57,9 @@ const BUILT_IN_KINDS = [
   "git-committed",
   "pr-ci",
 ];
+const { withHelp } = require("./checkHelp");
+const { usesOf } = require("./checkUses");
+
 const DASH_CHECK = "@trops/dash-check";
 
 // The built-ins as the library shows them (checksView's BUILT_IN_CHOICES).
@@ -133,6 +136,10 @@ function cleanInputs(list) {
             : String(i.default).slice(0, 400),
       ...(i.secret === true ? { secret: true } : {}),
       ...(i.required === true ? { required: true } : {}),
+      // What it means, for the "i" beside it.
+      ...(str(i.help || i.description, 400)
+        ? { help: str(i.help || i.description, 400) }
+        : {}),
     });
     if (out.length >= MAX_INPUTS) break;
   }
@@ -195,6 +202,7 @@ function cleanYourCheck(input) {
       ...(str(r.check, 200) ? { check: str(r.check, 200) } : {}),
       ...(str(r.package, 200) ? { package: str(r.package, 200) } : {}),
       ...(str(r.version, 40) ? { version: str(r.version, 40) } : {}),
+      ...(str(r.by, 120) ? { by: str(r.by, 120) } : {}),
     };
   }
   return { check: out };
@@ -210,6 +218,18 @@ function valuesFor(inputs, values) {
     }
   }
   return out;
+}
+
+/**
+ * A command check of yours, with this step's own command when it has one
+ * (CHK-007 AC11): `values.command`, unless the check has an input by that
+ * name, which is then just that input.
+ */
+function withOwnCommand(entry, values, keys) {
+  const own = isObj(values) ? String(values.command ?? "").trim() : "";
+  if (entry.kind !== "command" || !own || keys.has("command"))
+    return entry.check;
+  return { ...entry.check, command: own };
 }
 
 /** Every string in `v` with {key} filled in for the check's own inputs. */
@@ -263,7 +283,7 @@ function stepFor(entry, values = {}) {
       ...base,
       ...own,
       kind: "check",
-      check: fill(clone(entry.check), v, keys),
+      check: fill(clone(withOwnCommand(entry, values, keys)), v, keys),
     };
   }
   if (entry.source === "builtin") {
@@ -342,14 +362,21 @@ function runsOf(entry) {
 }
 
 /** What a run costs, in checkCost's words. */
-function costOf(entry) {
+function costOf(entry, uses = usesOf(entry)) {
   if (entry.kind === "bot") return "AI · ~$0.05 a run";
   if (entry.source === "builtin") {
     return (BUILT_IN_SHOWN[entry.builtin] || {}).cost || "Free · instant";
   }
-  if (entry.kind === "command" || entry.kind === "repo")
+  if (uses.by === "provider") return "No AI cost · asks your provider";
+  if (uses.by === "github") return "No AI cost · asks GitHub";
+  // A package's check that takes a command runs it, and so does a copy.
+  if (
+    entry.kind === "command" ||
+    entry.kind === "repo" ||
+    (["package", "helper"].includes(entry.kind) &&
+      (entry.inputs || []).some((i) => i.key === "command"))
+  )
     return "No AI cost · runs a command";
-  if (entry.kind === "tool") return "Free · read-only";
   if (entry.kind === "rules") return "Free · instant rule";
   return "Free · instant";
 }
@@ -372,6 +399,7 @@ function helperInputs(params) {
       label: (p && (p.label || p.description)) || key,
       default: p && p.default !== undefined ? p.default : "",
       required: !!p && p.required === true,
+      description: p && p.description,
     })),
   );
 }
@@ -468,11 +496,14 @@ function usageOf(bots = []) {
 }
 
 /** An entry as the UI sees it: with runs, cost and where it's used. */
-function shown(entry, usage) {
+function shown(entry, usage, known) {
+  const uses = usesOf(entry, known);
   return {
     ...entry,
+    inputs: withHelp(entry),
     runs: runsOf(entry),
-    cost: costOf(entry),
+    uses,
+    cost: costOf(entry, uses),
     used: (usage && usage[entry.id]) || [],
   };
 }
@@ -483,7 +514,7 @@ function shown(entry, usage) {
  */
 function listLibrary({ yours = [], bots = [], ...pk } = {}) {
   const usage = usageOf(bots);
-  return [...yours, ...packageEntries(pk)].map((e) => shown(e, usage));
+  return [...yours, ...packageEntries(pk)].map((e) => shown(e, usage, pk));
 }
 
 // ---- A bot's own checks, adopted (first load) ---------------------------
@@ -723,6 +754,7 @@ module.exports = {
   stepFor,
   runsOf,
   costOf,
+  usesOf,
   packageEntries,
   wordsOf,
   usageOf,

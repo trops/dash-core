@@ -234,7 +234,9 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   // After Coder's stop (the end): a stop goes into Coder's checks.
   plusAt("Add a step at the end");
   fireEvent.click(screen.getByRole("menuitem", { name: "Stop for my OK" }));
-  expect(screen.getByText("Coder · stop for my OK")).toBeInTheDocument();
+  // It's added at once, and Coder's list stays (TEAM-018 AC20).
+  expect(screen.queryByText("Coder · stop for my OK")).toBeNull();
+  expect(screen.getByText("Step 2")).toBeInTheDocument();
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].id).toBe("coder");
   expect(saves[0].checks.steps.map((x) => x.name)).toEqual([
@@ -249,9 +251,10 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
   expect(screen.getByTestId("check-picker")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "New check" })).toBeInTheDocument();
-  expect(screen.getByText("Triage · check 2 of 2")).toBeInTheDocument();
+  expect(screen.getByText("Triage · new check")).toBeInTheDocument();
   // Nothing picked, nothing added: back on Triage.
-  fireEvent.click(screen.getByRole("button", { name: "Remove check" }));
+  expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Back to Triage" }));
   expect(screen.getByText("Step 1")).toBeInTheDocument();
   expect(checkNames()).toEqual(["Ticket has a size and a label"]);
   // Before the first bot only a bot can go.
@@ -944,20 +947,90 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
   });
   afterEach(() => window.removeEventListener("dash:open-create", onOpen));
 
-  it("a check with a required field waits for it before it's put on the step", async () => {
+  // A new check on Triage: its list (AC22).
+  const openNew = async () => {
     draw();
-    openCheck(0, SIZE);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "These files didn't change" }),
+    await screen.findByText("Fix DASH bugs");
+    pick(row(0));
+    fireEvent.click(screen.getByRole("button", { name: "Add a check" }));
+  };
+  const addButton = () => screen.getByRole("button", { name: "Add check" });
+
+  it("Pick a check lists the library by source; a click opens its page and adds nothing", async () => {
+    await openNew();
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("check-picker-group")
+          .map((g) => g.textContent.slice(0, 13)),
+      ).toEqual(["Your checks2T", "From packages", "Built in1The "]),
     );
+    expect(screen.getByText("None yet.")).toBeInTheDocument();
+    expect(screen.queryByText("If it fails")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
+    expect(screen.queryByTestId("check-picker")).toBeNull();
+    expect(screen.getByText("CI passed.")).toBeInTheDocument();
+    expect(screen.getByText("If it fails")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
+    // All checks: back on the list. Cancel: back on the bot. Still nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Back to All checks" }));
+    expect(screen.getByTestId("check-picker")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Step 1")).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Fill in Files to add this check."),
-    ).toBeInTheDocument();
-    const field = screen.getByLabelText("Files");
-    fireEvent.change(field, { target: { value: "package.json" } });
+    expect(saves).toHaveLength(0);
+  });
+
+  it("Add check puts it on the bot with its If it fails, and goes back to the bot", async () => {
+    await openNew();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "The PR's CI passed" }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Keep going" }));
     expect(put).not.toHaveBeenCalled();
-    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(addButton());
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          botId: "triage",
+          index: 1,
+          insert: true,
+          libraryId: "builtin:pr-ci",
+          onFail: "keep",
+        }),
+      ),
+    );
+    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+  });
+
+  it("a check that couldn't be added says why and stays on its page", async () => {
+    put.mockResolvedValueOnce({ error: "That bot no longer exists." });
+    await openNew();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "The PR's CI passed" }),
+    );
+    fireEvent.click(addButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That bot no longer exists.",
+    );
+    expect(addButton()).toBeInTheDocument();
+  });
+
+  it("Add check waits for the required fields, and keeps them on the way back", async () => {
+    await openNew();
+    const files = { name: "These files didn't change" };
+    fireEvent.click(await screen.findByRole("button", files));
+    expect(addButton()).toBeDisabled();
+    expect(screen.getByText("Fill in Files.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Files"), {
+      target: { value: "package.json" },
+    });
+    expect(addButton()).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Back to All checks" }));
+    fireEvent.click(screen.getByRole("button", files));
+    expect(screen.getByLabelText("Files")).toHaveValue("package.json");
+    fireEvent.click(addButton());
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -968,36 +1041,122 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     );
   });
 
-  it("a check row shows its panel: Pick a check lists the library by source", async () => {
+  it("Run a command is added by Add check, with who it's sent back to", async () => {
+    await openNew();
+    fireEvent.click(screen.getByRole("radio", { name: "Run a command" }));
+    expect(addButton()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Command"), {
+      target: { value: "npm test" },
+    });
+    fireEvent.change(screen.getByLabelText("Send back to"), {
+      target: { value: "coder" },
+    });
+    expect(saves).toHaveLength(0);
+    fireEvent.click(addButton());
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0].checks.steps[1]).toMatchObject({
+      kind: "check",
+      backTo: "coder",
+      check: { kind: "command", command: "npm test" },
+    });
+    expect(screen.getByText("Step 1")).toBeInTheDocument();
+  });
+
+  it("a bot's own check opens on its page, without the list", async () => {
     draw();
     openCheck(0, SIZE);
-    expect(screen.getByTestId("workflow-check-step")).toBeInTheDocument();
-    expect(screen.queryByTestId("checks-window")).toBeNull();
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByTestId("check-picker-group")
-          .map((g) => g.textContent.slice(0, 13)),
-      ).toEqual(["Your checks2T", "From packages", "Built in1The "]),
-    );
-    expect(screen.getByText("None yet.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
+    expect(screen.getByTestId("workflow-check-page")).toBeInTheDocument();
+    expect(screen.queryByTestId("check-picker")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add check" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove check" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a command check of yours shows its command, which this bot can change", async () => {
+    window.mainApi.checkLibrary.list = jest.fn(async () => [
+      {
+        id: "chk_lint",
+        name: "Lint passes",
+        what: "",
+        kind: "command",
+        check: { kind: "command", command: "npm run lint" },
+        source: "yours",
+        inputs: [],
+        used: [],
+      },
+    ]);
+    await openNew();
+    fireEvent.click(await screen.findByRole("button", { name: "Lint passes" }));
+    const field = screen.getByLabelText("Command");
+    expect(field).toHaveValue("npm run lint");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(addButton()).toBeDisabled();
+    fireEvent.change(field, { target: { value: "npm run lint:ci" } });
+    expect(
+      screen.getByText(/^Runs the command below on the work/),
+    ).toBeInTheDocument();
+    fireEvent.click(addButton());
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
         expect.objectContaining({
-          botId: "triage",
-          index: 0,
-          insert: false,
-          libraryId: "builtin:pr-ci",
+          libraryId: "chk_lint",
+          values: { command: "npm run lint:ci" },
         }),
       ),
     );
   });
 
-  it("+ New check opens Create on the check's ways, for this bot's checks", async () => {
-    draw();
-    await screen.findByText("Fix DASH bugs");
-    openCheck(0, SIZE);
+  it("a command isn't shown as a removed check that had its id", async () => {
+    window.mainApi.checkLibrary.list = jest.fn(async () => [
+      {
+        ...lib[1],
+        used: [{ botId: "triage", stepId: "step_c2", stepName: "Old one" }],
+      },
+    ]);
+    const list = [
+      bot("triage", {
+        checks: {
+          steps: [
+            {
+              id: "step_c2",
+              kind: "check",
+              name: "Command passes",
+              check: { kind: "command", command: "npm test" },
+            },
+          ],
+        },
+      }),
+    ];
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{ ...team, bots: list, members: list }}
+      />,
+    );
+    openCheck(0, /^Command passes/);
+    await waitFor(() =>
+      expect(window.mainApi.checkLibrary.list).toHaveBeenCalled(),
+    );
+    expect(screen.getByLabelText("Command")).toHaveValue("npm test");
+    expect(screen.queryByText("CI passed.")).toBeNull();
+    expect(
+      screen.getByText(/^Runs the command below on the work/),
+    ).toBeInTheDocument();
+    const type = (value) =>
+      fireEvent.change(screen.getByLabelText("Command"), { target: { value } });
+    type("");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    type("npm run lint\nnpm test");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0].checks.steps[0].check.command).toBe(
+      "npm run lint\nnpm test",
+    );
+  });
+
+  it("+ New check opens Create for this bot; what it makes opens to be added", async () => {
+    await openNew();
     fireEvent.click(screen.getByRole("button", { name: "New check" }));
     expect(opened[0].making).toMatchObject({
       kind: "check",
@@ -1007,8 +1166,11 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
         botName: "Triage",
       },
     });
-    // The check it makes lands on this step.
-    opened[0].onCheckMade({ id: "chk_new" });
+    act(() =>
+      opened[0].onCheckMade({ id: "chk_new", name: "Mine", inputs: [] }),
+    );
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(addButton());
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
         expect.objectContaining({ libraryId: "chk_new", botId: "triage" }),
@@ -1016,15 +1178,316 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     );
   });
 
-  it("If it fails › Stop the job, or Keep going, saves on the step", async () => {
+  const button = (name) => screen.getByRole("button", { name });
+
+  it("a change to a bot's check waits for Save, then goes back to the bot (AC23)", async () => {
+    draw();
+    openCheck(0, SIZE);
+    expect(button("Save")).toBeDisabled();
+    expect(button("Discard")).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Stop the job" }));
+    fireEvent.click(button("Discard"));
+    expect(screen.getByRole("radio", { name: "Send back" })).toBeChecked();
+    expect(button("Save")).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Keep going" }));
+    expect(saves).toHaveLength(0);
+    fireEvent.click(button("Save"));
+    await waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0].checks.steps[0].onFail).toBe("keep");
+    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+    expect(screen.queryByTestId("confirmation-modal")).toBeNull();
+  });
+
+  it("leaving a check with unsaved changes asks first (AC23)", async () => {
     draw();
     openCheck(0, SIZE);
     fireEvent.click(screen.getByRole("radio", { name: "Stop the job" }));
-    await waitFor(() => expect(saves).toHaveLength(1));
-    expect(saves[0].checks.steps[0].onFail).toBe("stop");
-    fireEvent.click(screen.getByRole("radio", { name: "Keep going" }));
-    await waitFor(() => expect(saves).toHaveLength(2));
-    expect(saves[1].checks.steps[0].onFail).toBe("keep");
+    fireEvent.click(button("Back to Triage"));
+    const ask = within(screen.getByTestId("confirmation-modal"));
+    expect(ask.getByText("Discard unsaved changes?")).toBeInTheDocument();
+    fireEvent.click(ask.getByText("Cancel"));
+    expect(screen.getByRole("radio", { name: "Stop the job" })).toBeChecked();
+    pick(row(1));
+    fireEvent.click(
+      within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
+    );
+    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    openCheck(0, SIZE);
+    expect(screen.getByRole("radio", { name: "Send back" })).toBeChecked();
+    expect(saves).toHaveLength(0);
+  });
+
+  const pkgCheck = {
+    id: "pkg:@trops/dash-check/git.noNewMatches",
+    name: "No added line matches",
+    what: "No new TODO.",
+    kind: "package",
+    source: "package",
+    helper: "git.noNewMatches",
+    pkg: { id: "@trops/dash-check", version: "0.9.3" },
+    inputs: [
+      { key: "pattern", label: "Pattern", default: "", required: true },
+      { key: "base", label: "Base branch", default: "main" },
+      { key: "strict", label: "Strict", default: "false" },
+      { key: "command", label: "Command", default: "npm test" },
+    ],
+    used: [],
+  };
+  const withPackage = () => {
+    window.mainApi.checkLibrary.list = jest.fn(async () => [pkgCheck]);
+    window.mainApi.checkLibrary.save = jest.fn(async (def) => ({
+      check: { ...def, id: "chk_copy", source: "yours" },
+    }));
+  };
+
+  it("a package's check is read only but for what it needs; Duplicate makes one to change (AC24)", async () => {
+    withPackage();
+    await openNew();
+    fireEvent.click(await screen.findByRole("button", { name: pkgCheck.name }));
+    expect(screen.getByText(/^From a package: read only/)).toBeInTheDocument();
+    for (const label of ["Base branch", "Strict", "Command"])
+      expect(screen.queryByLabelText(label)).toBeNull();
+    expect(screen.getByText("npm test")).toBeInTheDocument();
+    expect(screen.getByText("Off")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Pattern"), {
+      target: { value: "TODO" },
+    });
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    fireEvent.click(button("Duplicate"));
+    expect(await screen.findByLabelText("Name")).toHaveValue(
+      "No added line matches (copy)",
+    );
+    expect(
+      screen.getByText(
+        'Remix of "No added line matches" from @trops/dash-check',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " " } });
+    expect(addButton()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "No TODOs" },
+    });
+    expect(screen.queryByText(/read only/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+    expect(screen.getByLabelText("Pattern")).toHaveValue("TODO");
+    fireEvent.change(screen.getByLabelText("Command"), {
+      target: { value: "npm run check" },
+    });
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(addButton());
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          insert: true,
+          libraryId: "chk_copy",
+          values: { pattern: "TODO", command: "npm run check" },
+        }),
+      ),
+    );
+    // Renamed before it goes on the bot, with its credit kept.
+    expect(window.mainApi.checkLibrary.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: "chk_copy",
+        name: "No TODOs",
+        remixedFrom: expect.objectContaining({ package: "@trops/dash-check" }),
+      }),
+    );
+  });
+
+  it("a tracker check from a package takes your provider, without duplicating it (AC26)", async () => {
+    withPackage();
+    window.mainApi.checkLibrary.list = jest.fn(async () => [
+      {
+        ...pkgCheck,
+        inputs: [
+          { key: "provider", label: "Provider", default: "jira" },
+          { key: "cloudId", label: "Cloud id", default: "" },
+          { key: "tool", label: "Tool", default: "getJiraIssue" },
+        ],
+      },
+    ]);
+    window.mainApi.bots.listToolSources = jest.fn(async () => [
+      { name: "Slack", type: "slack" },
+      { name: "Atlassian", type: "atlassian" },
+    ]);
+    await openNew();
+    fireEvent.click(await screen.findByRole("button", { name: pkgCheck.name }));
+    expect(screen.getByLabelText("Provider")).toHaveValue("Atlassian");
+    expect(screen.queryByLabelText("Tool")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cloud id"), {
+      target: { value: "abc" },
+    });
+    fireEvent.click(addButton());
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          libraryId: pkgCheck.id,
+          values: { provider: "Atlassian", cloudId: "abc" },
+        }),
+      ),
+    );
+  });
+
+  it("Pick a check says what each check uses, and Free or AI (CHK-007 AC14)", async () => {
+    window.mainApi.checkLibrary.list = jest.fn(async () => [
+      { ...pkgCheck, uses: { by: "provider", name: "Jira" } },
+      {
+        ...pkgCheck,
+        id: "pkg:node-tests-pass",
+        name: "Node tests pass",
+        pkg: { id: "node-tests-pass", where: "Ships with Dash" },
+        uses: { by: "script" },
+      },
+      {
+        id: "chk_j",
+        name: "Reads well",
+        source: "yours",
+        kind: "bot",
+        uses: { by: "ai" },
+        used: [],
+      },
+    ]);
+    await openNew();
+    const rowOf = async (name) =>
+      (await screen.findByRole("button", { name })).closest(
+        "[data-testid='check-picker-group'] > div",
+      );
+    expect(await rowOf(pkgCheck.name)).toHaveTextContent(
+      /Jira · @trops\/dash-check.*Free/,
+    );
+    // Dash's own starter is built in, not from a package.
+    const [, packages, builtIn] = screen.getAllByTestId("check-picker-group");
+    expect(within(packages).queryByText("Node tests pass")).toBeNull();
+    expect(within(builtIn).getByText("Node tests pass")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Node tests pass" }));
+    expect(screen.getByText(/^Built in: read only/)).toBeInTheDocument();
+    fireEvent.click(button("Back to All checks"));
+    expect(await rowOf("Reads well")).toHaveTextContent(/A bot judges.*AI/);
+  });
+
+  it("a setting's i says what it means, read only or not (CHK-007 AC15)", async () => {
+    withPackage();
+    window.mainApi.checkLibrary.list = jest.fn(async () => [
+      {
+        ...pkgCheck,
+        inputs: [
+          {
+            key: "strict",
+            label: "Strict",
+            default: "false",
+            help: "Off: no.",
+          },
+          { key: "other", label: "Other", default: "x" },
+        ],
+      },
+    ]);
+    await openNew();
+    fireEvent.click(await screen.findByRole("button", { name: pkgCheck.name }));
+    expect(screen.queryByRole("button", { name: "About Other" })).toBeNull();
+    fireEvent.click(button("About Strict"));
+    expect(screen.getByText("Off: no.")).toBeInTheDocument();
+  });
+
+  it("renaming one of yours saves, and says who else uses it (AC25)", async () => {
+    const mine = {
+      ...pkgCheck,
+      id: "chk_m1",
+      name: "Mine",
+      source: "yours",
+      kind: "helper",
+      check: { kind: "helper", use: "git.noNewMatches" },
+      inputs: [],
+      used: [
+        { botId: "triage", stepId: "step_c1", stepName: "Mine" },
+        { botId: "coder", stepId: "step_c9", stepName: "Mine" },
+      ],
+    };
+    withPackage();
+    window.mainApi.checkLibrary.list = jest.fn(async () => [mine]);
+    const list = [
+      bot("triage", {
+        checks: {
+          steps: [
+            {
+              id: "step_c1",
+              kind: "check",
+              name: "Mine",
+              libraryId: "chk_m1",
+              check: mine.check,
+            },
+          ],
+        },
+      }),
+    ];
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{ ...team, bots: list, members: list }}
+      />,
+    );
+    openCheck(0, /^Mine/);
+    const name = await screen.findByLabelText("Name");
+    expect(screen.queryByText(/other step/)).toBeNull();
+    fireEvent.change(name, { target: { value: "Better" } });
+    expect(
+      screen.getByText(
+        "1 other step uses this check: the name changes there too.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(button("Save"));
+    await waitFor(() =>
+      expect(window.mainApi.checkLibrary.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "chk_m1", name: "Better" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({ insert: false, libraryId: "chk_m1" }),
+      ),
+    );
+  });
+
+  it("Duplicate on a bot's package check: the copy takes its place on Save (AC24)", async () => {
+    withPackage();
+    const list = [
+      bot("triage", {
+        checks: {
+          steps: [
+            {
+              id: "step_c1",
+              kind: "check",
+              name: pkgCheck.name,
+              libraryId: pkgCheck.id,
+              values: { pattern: "TODO" },
+              check: { kind: "helper", use: "git.noNewMatches" },
+            },
+          ],
+        },
+      }),
+    ];
+    render(
+      <WorkflowView
+        workspace={{ id: 1, name: "Code Factory", layout: [] }}
+        team={{ ...team, bots: list, members: list }}
+      />,
+    );
+    openCheck(0, /^No added line/);
+    fireEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
+    expect(await screen.findByLabelText("Name")).toHaveValue(
+      "No added line matches (copy)",
+    );
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(button("Save"));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith(
+        expect.objectContaining({
+          index: 0,
+          insert: false,
+          libraryId: "chk_copy",
+          values: { pattern: "TODO" },
+        }),
+      ),
+    );
   });
 });
 
@@ -1039,6 +1502,7 @@ it("a check step's Send back To names another bot of the team (CHK-006)", async 
   fireEvent.change(screen.getByLabelText("Send back to"), {
     target: { value: "coder" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].checks.steps[0].backTo).toBe("coder");
 });
@@ -1136,6 +1600,21 @@ describe("a bot's step panel (AC18)", () => {
       id: "reporter",
       checks: { steps: [{ kind: "you", name: "You approve" }] },
     });
+    // The list stays, no message (AC20).
+    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.queryByText(/^Added/)).toBeNull();
+    expect(screen.queryByText("Undo")).toBeNull();
+  });
+
+  it("the trash on a row removes that check, with Undo; the list stays", async () => {
+    drawThree();
+    pick(row(0));
+    fireEvent.click(screen.getByRole("button", { name: "Remove CI" }));
+    await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
+    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Removed .*'s check: CI\.$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Undo"));
+    await waitFor(() => expect(orders()[1]).toEqual(["Lint", "CI", "Review"]));
   });
 
   it("ten checks is the most: the buttons say so", () => {

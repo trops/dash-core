@@ -185,6 +185,24 @@ test("the passphrase switch and Which teams save with Save", async () => {
   expect(bots.setAsksBotPassphrase).toHaveBeenCalledWith(false);
 });
 
+test("All teams, including new ones: ticks and locks every team, saved once", async () => {
+  const { bots } = installApi();
+  renderTools();
+  const all = await screen.findByRole("switch", {
+    name: "All teams, including new ones",
+  });
+  expect(all).not.toBeChecked();
+  fireEvent.click(all);
+  const ops = screen.getByRole("checkbox", { name: "Ops" });
+  expect(ops).toBeChecked();
+  expect(ops).toBeDisabled();
+  save();
+  await waitFor(() =>
+    expect(bots.setTakesMcpBots).toHaveBeenCalledWith("*", true),
+  );
+  expect(bots.setTakesMcpBots).toHaveBeenCalledTimes(1);
+});
+
 test("a switch that fails says so", async () => {
   const { mcp } = installApi();
   mcp.setToolOn.mockRejectedValueOnce(new Error("nope"));

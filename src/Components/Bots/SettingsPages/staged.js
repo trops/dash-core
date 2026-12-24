@@ -141,9 +141,15 @@ export function useTeamTasksDraft(workspaceId, enabled) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
   const [passphraseSet, setPassphraseSet] = useState(true);
+  // On for all teams in Settings: this team's own switch waits its turn.
+  const [allTeams, setAllTeams] = useState(false);
   const load = useCallback(async () => {
     const api = botsApi();
     if (!enabled || !api || workspaceId == null) return;
+    const mcp = api.getMcpBotSettings
+      ? await Promise.resolve(api.getMcpBotSettings()).catch(() => null)
+      : null;
+    setAllTeams(!!(mcp && mcp.allTeams));
     const s = api.getTeamSettings
       ? await Promise.resolve(api.getTeamSettings(workspaceId)).catch(
           () => null,
@@ -193,9 +199,11 @@ export function useTeamTasksDraft(workspaceId, enabled) {
     }
     setSaved(draft);
   };
+  const value = draft || { takes: false, asks: false, wait: WAIT_DEFAULT };
   return {
     loaded: !!draft,
-    value: draft || { takes: false, asks: false, wait: WAIT_DEFAULT },
+    value: allTeams ? { ...value, takes: true } : value,
+    allTeams,
     set: (k, v) => setDraft((d) => ({ ...(d || {}), [k]: v })),
     passphraseSet,
     // Back to what's saved (the window's Discard).

@@ -140,7 +140,7 @@ const plus = (words) => (
  * rough cost and time and where a failed one goes. Dragged by ⋮⋮ or moved
  * with ↑ ↓; a click opens its settings in this panel.
  */
-function BotChecks({ bot, steps, onPick, onMove, onAdd }) {
+function BotChecks({ bot, steps, added, onPick, onMove, onRemove, onAdd }) {
   const stats = useCheckStats(bot);
   const [from, setFrom] = useState(null);
   const own = checksOf(steps, bot.id);
@@ -170,7 +170,7 @@ function BotChecks({ bot, steps, onPick, onMove, onAdd }) {
           </Button2>
         </div>
       </div>
-      <Card variant="outline" padding="p-0">
+      <Card variant="outline" padding="p-0" className="overflow-hidden">
         {own.length ? (
           <div role="list" aria-label={`${name}'s checks`}>
             {own.map((s, at) => {
@@ -189,40 +189,42 @@ function BotChecks({ bot, steps, onPick, onMove, onAdd }) {
                     setFrom(null);
                   }}
                   onDragEnd={() => setFrom(null)}
-                  className="flex items-center gap-1 pl-3 pr-2"
                   style={{
                     opacity: from === s.index ? 0.5 : 1,
                     borderTop: at ? "1px solid var(--hairline)" : undefined,
                   }}
                 >
-                  <span
-                    title="Drag to reorder"
-                    aria-hidden="true"
-                    style={{ cursor: "grab" }}
-                  >
-                    <Caption>⋮⋮</Caption>
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <ListRow
-                      size="sm"
-                      className="rounded-none px-2"
-                      onClick={() => onPick(s.index)}
-                      icon={
-                        <FontAwesomeIcon
-                          icon={KINDS[s.k].icon}
-                          className="h-3 w-3"
-                          style={{ color: KINDS[s.k].ink }}
-                        />
-                      }
-                      title={
-                        <span className="text-xs font-semibold">
-                          {/* Came with a package: off until turned on. */}
-                          {`${s.name}${step.held ? " (off)" : ""}`}
-                        </span>
-                      }
-                      meta={checkCost(step, stats[step.id])}
-                      control={
-                        s.k === "check" ? (
+                  <ListRow
+                    size="sm"
+                    className="rounded-none pr-2"
+                    leading={
+                      <span
+                        title="Drag to reorder"
+                        aria-hidden="true"
+                        style={{ cursor: "grab" }}
+                      >
+                        <Caption>⋮⋮</Caption>
+                      </span>
+                    }
+                    selected={!!added && added.index === s.index}
+                    onClick={() => onPick(s.index)}
+                    icon={
+                      <FontAwesomeIcon
+                        icon={KINDS[s.k].icon}
+                        className="h-3 w-3"
+                        style={{ color: KINDS[s.k].ink }}
+                      />
+                    }
+                    title={
+                      <span className="text-xs font-semibold">
+                        {/* Came with a package: off until turned on. */}
+                        {`${s.name}${step.held ? " (off)" : ""}`}
+                      </span>
+                    }
+                    meta={checkCost(step, stats[step.id])}
+                    control={
+                      <div className="flex items-center gap-1">
+                        {s.k === "check" ? (
                           <Caption
                             className="font-mono whitespace-nowrap pr-2"
                             style={
@@ -233,23 +235,29 @@ function BotChecks({ bot, steps, onPick, onMove, onAdd }) {
                           >
                             {loopText(s)}
                           </Caption>
-                        ) : null
-                      }
-                    />
-                  </div>
-                  <ButtonIcon3
-                    icon="arrow-up"
-                    size="sm"
-                    ariaLabel={`Move ${s.name} up`}
-                    disabled={at === 0}
-                    onClick={() => onMove(s.index, s.index - 1)}
-                  />
-                  <ButtonIcon3
-                    icon="arrow-down"
-                    size="sm"
-                    ariaLabel={`Move ${s.name} down`}
-                    disabled={at === own.length - 1}
-                    onClick={() => onMove(s.index, s.index + 1)}
+                        ) : null}
+                        <ButtonIcon3
+                          icon="arrow-up"
+                          size="sm"
+                          ariaLabel={`Move ${s.name} up`}
+                          disabled={at === 0}
+                          onClick={() => onMove(s.index, s.index - 1)}
+                        />
+                        <ButtonIcon3
+                          icon="arrow-down"
+                          size="sm"
+                          ariaLabel={`Move ${s.name} down`}
+                          disabled={at === own.length - 1}
+                          onClick={() => onMove(s.index, s.index + 1)}
+                        />
+                        <ButtonIcon3
+                          icon="trash"
+                          size="sm"
+                          ariaLabel={`Remove ${s.name}`}
+                          onClick={() => onRemove(s.index)}
+                        />
+                      </div>
+                    }
                   />
                 </div>
               );
@@ -276,7 +284,9 @@ function BotChecks({ bot, steps, onPick, onMove, onAdd }) {
  * @param {(patch) => void} onChange saves some of the bot's settings
  * @param {(index) => void} onPickCheck
  * @param {(from, to) => void} onMoveCheck
+ * @param {(index) => void} onRemoveCheck
  * @param {(kind: "check"|"stop") => void} onAddCheck
+ * @param {{ index }} [added]  the stop just added
  */
 export function BotStepPanel({
   bot,
@@ -289,7 +299,9 @@ export function BotStepPanel({
   onChange,
   onPickCheck,
   onMoveCheck,
+  onRemoveCheck,
   onAddCheck,
+  added = null,
   onUp,
   onDown,
   onRemove,
@@ -338,8 +350,10 @@ export function BotStepPanel({
       <BotChecks
         bot={bot}
         steps={steps}
+        added={added}
         onPick={onPickCheck}
         onMove={onMoveCheck}
+        onRemove={onRemoveCheck}
         onAdd={onAddCheck}
       />
       <StepFooter

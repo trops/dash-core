@@ -541,12 +541,15 @@ const botApi = {
   removeTaskPassphrase: () => ipcRenderer.invoke(BOTS_TASK_PASSPHRASE_REMOVE),
   /** "Unlock now" after 5 wrong passphrases. */
   unlockMcpTasks: () => ipcRenderer.invoke(BOTS_UNLOCK_MCP_TASKS),
-  /** Bots via MCP (DASH-37): { asksPassphrase, teams: [workspaceId] }. */
+  /** Bots via MCP (DASH-37): { asksPassphrase, allTeams, teams: [workspaceId] }. */
   getMcpBotSettings: () => ipcRenderer.invoke(BOTS_MCP_BOT_SETTINGS),
   /** "Ask for the task passphrase to create or change a bot". */
   setAsksBotPassphrase: (on) =>
     ipcRenderer.invoke(BOTS_SET_ASKS_BOT_PASSPHRASE, { on }),
-  /** A team in "Which teams": MCP clients may list, create and change its bots. */
+  /**
+   * A team in "Which teams": MCP clients may list, create and change its
+   * bots. workspaceId "*": all teams, including new ones.
+   */
   setTakesMcpBots: (workspaceId, on) =>
     ipcRenderer.invoke(BOTS_SET_TAKES_MCP_BOTS, { workspaceId, on }),
   /** Bot changes over MCP waiting for the user (DASH-42). */

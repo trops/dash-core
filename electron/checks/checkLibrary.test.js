@@ -82,6 +82,16 @@ describe("stepFor", () => {
     });
     assert.equal(stepFor(e, {}).check.command, "npm test -- {item.id} S");
   });
+  it("a step's own command runs instead of the check's (AC11)", () => {
+    const e = mine({
+      check: { kind: "command", command: "npm run lint" },
+      kind: "command",
+    });
+    const own = stepFor(e, { command: "npm run lint -- {size}", size: "M" });
+    assert.equal(own.check.command, "npm run lint -- M");
+    assert.equal(stepFor(e, { command: " " }).check.command, "npm run lint");
+    assert.equal(e.check.command, "npm run lint");
+  });
   it("a bot's verdict is a reviewer step, the step's bot first", () => {
     const e = mine({
       kind: "bot",
@@ -366,6 +376,7 @@ describe("cleanYourCheck keeps a remix", () => {
         name: "Validate doesn't rewrite files",
         package: "@trops/dash-check",
         version: "1.2.0",
+        by: "Ann",
         check: "pkg:@trops/dash-check/validate-clean",
         extra: "dropped",
       },
@@ -377,6 +388,57 @@ describe("cleanYourCheck keeps a remix", () => {
       check: "pkg:@trops/dash-check/validate-clean",
       package: "@trops/dash-check",
       version: "1.2.0",
+      by: "Ann",
     });
+  });
+});
+
+describe("usesOf (CHK-007 AC14)", () => {
+  const { listLibrary: all, usesOf } = require("./checkLibrary");
+  const helpers = require("@trops/dash-check").listHelpers();
+  const by = (id) =>
+    all({ helpers }).find((e) => e.id === `pkg:@trops/dash-check/${id}`);
+
+  it("says what each package check uses, from what it reads", () => {
+    assert.deepEqual(by("tracker.sinceFiled").uses, {
+      by: "provider",
+      name: "Jira",
+    });
+    assert.equal(by("git.validateLeavesTreeClean").uses.by, "command");
+    assert.equal(by("git.changesMatchPlan").uses.by, "git");
+    assert.equal(by("files.contain").uses.by, "files");
+    assert.equal(by("node.testsPass").uses.by, "command");
+    assert.equal(by("node.testScriptIsReal").uses.by, "files");
+    assert.equal(by("handoff.has").uses.by, "handoff");
+    assert.equal(by("github.ciPassed").uses.by, "github");
+    for (const e of all({ helpers })) assert.ok(e.uses.by, e.id);
+  });
+  it("a copy says the same as its original", () => {
+    const copy = mine({
+      kind: "helper",
+      check: { kind: "helper", use: "tracker.sinceFiled" },
+      inputs: [{ key: "provider", label: "Provider", default: "jira" }],
+    });
+    assert.deepEqual(usesOf(copy, { helpers }), {
+      by: "provider",
+      name: "Jira",
+    });
+  });
+  it("yours: a tool call's provider by name, a bot is AI", () => {
+    assert.deepEqual(
+      usesOf(
+        mine({ kind: "tool", check: { kind: "tool", server: "Atlassian" } }),
+      ),
+      { by: "provider", name: "Atlassian" },
+    );
+    assert.equal(usesOf(mine({ kind: "bot" })).by, "ai");
+    assert.equal(usesOf(mine()).by, "rules");
+  });
+  it("one that asks a provider isn't called instant", () => {
+    assert.equal(
+      by("tracker.sinceFiled").cost,
+      "No AI cost · asks your provider",
+    );
+    assert.equal(by("git.changesMatchPlan").cost, "Free · instant");
   });
 });

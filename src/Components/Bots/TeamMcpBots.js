@@ -23,10 +23,16 @@ export const MCP_BOTS_TITLE = "MCP clients can manage this team's bots";
 /**
  * What the row says under its switch.
  * @param {{ on: boolean, running: boolean|null, botToolsOn: boolean|null,
- *   asksPassphrase: boolean }} s
+ *   asksPassphrase: boolean, allTeams?: boolean }} s
  * @returns {{ text: string, blocked: boolean }}
  */
-export function mcpBotsLine({ on, running, botToolsOn, asksPassphrase }) {
+export function mcpBotsLine({
+  on,
+  running,
+  botToolsOn,
+  asksPassphrase,
+  allTeams = false,
+}) {
   if (!on) {
     return {
       text: "Off: MCP clients like Claude Code can't see or change this team's bots.",
@@ -43,7 +49,7 @@ export function mcpBotsLine({ on, running, botToolsOn, asksPassphrase }) {
     };
   }
   return {
-    text: `MCP clients can list, create and change this team's bots${asksPassphrase ? ", each change asking for your passphrase" : ""}.`,
+    text: `MCP clients can list, create and change this team's bots${asksPassphrase ? ", each change asking for your passphrase" : ""}.${allTeams ? " It's on for all teams: change that in Settings › MCP Server." : ""}`,
     blocked: false,
   };
 }
@@ -78,7 +84,10 @@ export const TeamMcpBots = ({
         : [];
       if (current.current !== workspaceId) return;
       setState({
-        on: ((s && s.teams) || []).map(String).includes(String(workspaceId)),
+        allTeams: !!(s && s.allTeams),
+        on:
+          !!(s && s.allTeams) ||
+          ((s && s.teams) || []).map(String).includes(String(workspaceId)),
         asksPassphrase: !!(s && s.asksPassphrase),
         running: st ? !!st.running : null,
         botToolsOn: botTools.length ? botTools.some((t) => t.on) : null,
@@ -124,7 +133,7 @@ export const TeamMcpBots = ({
         >
           {line.text}
         </span>
-        {line.blocked && onOpenMcpSettings ? (
+        {(line.blocked || state.allTeams) && onOpenMcpSettings ? (
           <button
             type="button"
             className={`self-start text-xs underline ${muted}`}
@@ -137,7 +146,12 @@ export const TeamMcpBots = ({
           <span className={`text-xs ${status.error.text}`}>{error}</span>
         ) : null}
       </span>
-      <Switch checked={state.on} onChange={change} ariaLabel={MCP_BOTS_TITLE} />
+      <Switch
+        checked={state.on}
+        disabled={state.allTeams}
+        onChange={change}
+        ariaLabel={MCP_BOTS_TITLE}
+      />
     </div>
   );
 };

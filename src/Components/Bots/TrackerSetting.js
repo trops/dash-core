@@ -55,7 +55,7 @@ export const CONNECT_TYPE = {
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** The user's providers (bots.listToolSources), reloaded when one is added. */
-function useToolSources(workspaceId) {
+export function useToolSources(workspaceId) {
   const [sources, setSources] = useState(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {

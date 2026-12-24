@@ -340,7 +340,7 @@ function Services({ form }) {
     return (
       <ListRow
         testId={`service-${s.serverName}`}
-        className="rounded-none pr-4"
+        className="rounded-none"
         chosen={on}
         leading={
           <Checkbox
@@ -392,7 +392,7 @@ function Services({ form }) {
   const appRow = ({ app: a, key }) => (
     <ListRow
       testId={`service-app-${a.service}`}
-      className="rounded-none pr-4"
+      className="rounded-none"
       title={bold(a.name)}
       control={
         <Button2

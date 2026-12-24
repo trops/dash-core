@@ -425,6 +425,9 @@ export const ThemeWrapper = ({
     // keys off this today, so it's purely additive.
     const prevMode = root.getAttribute("data-mode");
     root.setAttribute("data-mode", themeVariant);
+    // The code editors (dash-react's CodeEditorInline) read this one; without
+    // it their text takes the computer's light or dark, not Dash's.
+    root.setAttribute("data-color-mode", themeVariant);
     return () => {
       window.removeEventListener("dash:theme-vars-restore", write);
       for (const name of written) {
@@ -435,6 +438,7 @@ export const ThemeWrapper = ({
       } else {
         root.setAttribute("data-mode", prevMode);
       }
+      root.removeAttribute("data-color-mode");
     };
   }, [chosenTheme, themeVariant]);
 

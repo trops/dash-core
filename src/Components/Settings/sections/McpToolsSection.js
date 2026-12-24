@@ -80,7 +80,7 @@ const GroupHeader = ({ label, list, badge = null, children = null }) => {
 export const McpToolsSection = ({ workspaces = [] }) => {
   const { muted, strong, hairline } = useConfigTokens();
   const [tools, setTools] = useState(null);
-  // Bot tools' settings: { asksPassphrase, teams: [ids] }.
+  // Bot tools' settings: { asksPassphrase, allTeams, teams: [ids] }.
   const [botSettings, setBotSettings] = useState(null);
   // They couldn't be read: said so, rather than leaving the switches out.
   const [botSettingsFailed, setBotSettingsFailed] = useState(false);
@@ -113,13 +113,14 @@ export const McpToolsSection = ({ workspaces = [] }) => {
     load();
   }, [load]);
 
-  // What's saved, flat: "tool:<name>", "asks", "team:<id>".
+  // What's saved, flat: "tool:<name>", "asks", "allTeams", "team:<id>".
   const saved = {};
   (tools || []).forEach((t) => {
     saved[`tool:${t.name}`] = !!t.on;
   });
   if (botSettings) {
     saved.asks = !!botSettings.asksPassphrase;
+    saved.allTeams = !!botSettings.allTeams;
     const chosen = new Set((botSettings.teams || []).map(String));
     workspaces.forEach((w) => {
       saved[`team:${w.id}`] = chosen.has(String(w.id));
@@ -148,6 +149,9 @@ export const McpToolsSection = ({ workspaces = [] }) => {
             }
           } else if (key === "asks") {
             const s = await bots.setAsksBotPassphrase(on);
+            if (s && typeof s === "object") setBotSettings(s);
+          } else if (key === "allTeams") {
+            const s = await bots.setTakesMcpBots("*", on);
             if (s && typeof s === "object") setBotSettings(s);
           } else if (key.startsWith("team:")) {
             const w = workspaces.find((x) => `team:${x.id}` === key);
@@ -243,12 +247,31 @@ export const McpToolsSection = ({ workspaces = [] }) => {
                     Only these teams&apos; bots can be listed, made or changed.
                     Dash team bots never can.
                   </span>
+                  <div className="flex flex-row items-center justify-between gap-3 py-2">
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-sm">
+                        All teams, including new ones
+                      </span>
+                      <span className={`text-xs ${muted}`}>
+                        Apps can reach every team, and give it tasks, as soon as
+                        you add it. Off: you pick each team below, and turn on
+                        tasks in each team&apos;s settings.
+                      </span>
+                    </div>
+                    <Switch
+                      checked={!!v.allTeams}
+                      onChange={(on) => draft.set("allTeams", on)}
+                      ariaLabel="All teams, including new ones"
+                    />
+                  </div>
                   {workspaces.length ? (
                     workspaces.map((w) => (
                       <Checkbox
                         key={w.id}
                         label={w.name || "Untitled"}
-                        checked={!!v[`team:${w.id}`]}
+                        checked={!!v.allTeams || !!v[`team:${w.id}`]}
+                        // Its own choice is kept for when it's off again.
+                        disabled={!!v.allTeams}
                         onChange={(on) => draft.set(`team:${w.id}`, on)}
                       />
                     ))
