@@ -29,7 +29,7 @@ export const CHECK_KIND = {
 /** What a check uses (the library's `uses`): its icon and its word. */
 const USES = {
   ai: ["robot", "A bot judges"],
-  provider: ["plug", "Your provider"],
+  provider: ["plug", "Your connection"],
   command: ["terminal", "Command"],
   github: ["code-pull-request", "GitHub"],
   git: ["code-branch", "Git"],

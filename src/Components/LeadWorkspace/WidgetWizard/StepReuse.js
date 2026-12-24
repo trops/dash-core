@@ -263,7 +263,7 @@ export const ReuseSettings = ({
         <AnswerPart
           first
           title="Reads from"
-          note="your providers of the kind it's built for"
+          note="your connections of the kind it's built for"
         >
           {readsFrom.map((n) => (
             <div

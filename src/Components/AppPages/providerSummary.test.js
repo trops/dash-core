@@ -329,7 +329,7 @@ describe("delete / rename confirm messages", () => {
         count: 3,
       }),
     ).toBe(
-      "Slack is used by D1, Bot1 and 1 more. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
+      "Slack is used by D1, Bot1 and 1 more. Once it's deleted, they need another connection picked before they work again. This can't be undone.",
     );
     expect(
       providerDeleteMessage("Slack", {
@@ -338,7 +338,7 @@ describe("delete / rename confirm messages", () => {
         count: 1,
       }),
     ).toBe(
-      "Slack is used by Bot1. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
+      "Slack is used by Bot1. Once it's deleted, they need another connection picked before they work again. This can't be undone.",
     );
   });
 
@@ -350,7 +350,7 @@ describe("delete / rename confirm messages", () => {
         { connector: true },
       ),
     ).toBe(
-      "Gmail (Claude) is used by Bot1. Once it's removed, they need another provider picked before they work again. It stays in your Claude account.",
+      "Gmail (Claude) is used by Bot1. Once it's removed, they need another connection picked before they work again. It stays in your Claude account.",
     );
     expect(
       providerDeleteMessage(
@@ -374,7 +374,7 @@ describe("delete / rename confirm messages", () => {
 
   it("doesn't claim nothing uses it when usage isn't known", () => {
     expect(providerDeleteMessage("Slack", null)).toBe(
-      "Widgets and bots that use Slack will need another provider picked before they work again. This can't be undone.",
+      "Widgets and bots that use Slack will need another connection picked before they work again. This can't be undone.",
     );
     expect(providerRenameMessage("Slack", "Slack 2", null)).toMatch(
       /^Widgets and bots find Slack by name/,
@@ -389,7 +389,7 @@ describe("delete / rename confirm messages", () => {
         count: 1,
       }),
     ).toBe(
-      "Slack is used by D1. They find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
+      "Slack is used by D1. They find connections by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
     );
     expect(
       providerRenameMessage("Slack", "Slack Work", {
@@ -398,7 +398,7 @@ describe("delete / rename confirm messages", () => {
         count: 2,
       }),
     ).toBe(
-      "Slack is used by D1 and Bot1. They find providers by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
+      "Slack is used by D1 and Bot1. They find connections by name, so after the rename to Slack Work they won't work until you pick Slack Work for them.",
     );
   });
 });
@@ -531,7 +531,7 @@ describe("providerHealth / providerStatus with an open issue (issues PRD)", () =
         cause: "start",
         title: "Slack couldn't start",
         message:
-          "Slack couldn't start: Authentication required. Check its settings on the Providers page.",
+          "Slack couldn't start: Authentication required. Check its settings on the Connections page.",
       }).detail,
     ).toBe("Slack couldn't start: Authentication required.");
   });

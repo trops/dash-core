@@ -84,16 +84,16 @@ export const ProviderSelector = ({
                   {providerType ? (
                     <>
                       Manage <span className="capitalize">{providerType}</span>{" "}
-                      Providers
+                      Connections
                     </>
                   ) : (
-                    "Select Provider"
+                    "Select Connection"
                   )}
                 </h2>
                 <p className="text-sm text-gray-400 mt-1">
                   {activeTab === "select"
-                    ? `Select an existing ${providerType} provider or create a new one`
-                    : `Create a new ${providerType} provider`}
+                    ? `Select an existing ${providerType} connection or create a new one`
+                    : `Create a new ${providerType} connection`}
                 </p>
               </div>
               <button
@@ -170,7 +170,7 @@ export const ProviderSelector = ({
                 ) : (
                   <div className="text-center py-12">
                     <SubHeading3 className="opacity-50">
-                      No {providerType} providers found
+                      No {providerType} connections found
                     </SubHeading3>
                     <Paragraph className="mt-2 opacity-70">
                       Create one using the "Create New" tab
@@ -184,7 +184,7 @@ export const ProviderSelector = ({
                 credentialSchema={credentialSchema}
                 onSubmit={handleCreateProvider}
                 onCancel={() => setIsOpen(false)}
-                submitLabel="Create Provider"
+                submitLabel="Create Connection"
                 providerType={providerType}
               />
             )}

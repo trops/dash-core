@@ -224,7 +224,7 @@ const WriteWay = ({ common, save, saving }) => {
     <WayScreen
       {...common}
       title="Write it yourself"
-      intro="Pick its kind and fill it in. Each runs without AI: rules pass or fail on their own, a script is a short function, and a tool call asks a provider a read-only question."
+      intro="Pick its kind and fill it in. Each runs without AI: rules pass or fail on their own, a script is a short function, and a tool call asks a connection a read-only question."
       testId="check-way-write"
       footer={
         <SaveButton

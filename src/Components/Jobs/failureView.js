@@ -166,12 +166,14 @@ function setupProblem(p) {
     };
   }
   if (kind === "provider") {
-    const m = msg.match(/^(.+?)'s provider (.+?) isn't working/);
+    const m = msg.match(/^(.+?)'s (?:connection|provider) (.+?) isn't working/);
     return {
       kind: "provider",
       botName,
       botId,
-      reason: m ? `its provider ${m[2]} isn't working` : lead(plainReason(msg)),
+      reason: m
+        ? `its connection ${m[2]} isn't working`
+        : lead(plainReason(msg)),
     };
   }
   return {
@@ -200,11 +202,12 @@ function problemsFromText(text) {
           : /runs? on .+, which /.test(message) ||
               /^Your default AI/.test(message)
             ? "ai-login"
-            : /'s provider .+ isn't working/.test(message)
+            : /'s (?:connection|provider) .+ isn't working/.test(message)
               ? "provider"
               : "setup",
-      bot: (message.match(/^(.+?)(?:'s provider| uses | runs? on |: )/) ||
-        [])[1],
+      bot: (message.match(
+        /^(.+?)(?:'s connection|'s provider| uses | runs? on |: )/,
+      ) || [])[1],
       message,
     }));
 }

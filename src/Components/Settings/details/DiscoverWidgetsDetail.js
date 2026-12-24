@@ -478,14 +478,14 @@ export const DiscoverWidgetsDetail = ({
         title="Tool Access Conflict"
         message={
           toolConflictWarning
-            ? `This widget requires tools that are blocked by your provider settings:\n\n${toolConflictWarning
+            ? `This widget requires tools that are blocked by your connection settings:\n\n${toolConflictWarning
                 .map(
                   (c) =>
                     `• ${c.widgetName} needs ${c.blockedTools.join(", ")} (blocked by "${c.providerName}")`,
                 )
                 .join(
                   "\n",
-                )}\n\nYou can update allowed tools on the Providers page after installing.`
+                )}\n\nYou can update allowed tools on the Connections page after installing.`
             : ""
         }
         confirmLabel="Install Anyway"

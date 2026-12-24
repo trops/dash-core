@@ -40,7 +40,7 @@ const OWN_HEADING = new Set([
 const CREATE_LABEL = {
   dashboards: "New Dashboard",
   bots: "New Bot",
-  providers: "New Provider",
+  providers: "New Connection",
   skills: "New Skill",
   widgets: "New Widget",
   themes: "New Theme",

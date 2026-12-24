@@ -58,7 +58,7 @@ test("ran or refused without asking", () => {
     "Refused send_email on Gmail for Writer — the bot is paused",
   );
   expect(auditSentence({ type: "refused-unconfigured", ...tool })).toMatch(
-    /isn't on one of the bot's providers$/,
+    /isn't on one of the bot's connections$/,
   );
 });
 

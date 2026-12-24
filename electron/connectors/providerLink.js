@@ -171,7 +171,7 @@ function createProviderLinks({ client, findProvider }) {
       run: async () => ({
         ok: false,
         status: 400,
-        body: { message: "Save the provider first." },
+        body: { message: "Save the connection first." },
       }),
     });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -179,7 +179,14 @@ function createProviderLinks({ client, findProvider }) {
     return clientSide;
   }
 
-  return { createTransport, createTestTransport, forget };
+  /** A new key for its account, as typed on the connection's page. */
+  async function replaceKey({ service, connectionId }, credentials) {
+    const { apiKey, ...extra } = credentials;
+    if (!apiKey) throw new Error("Type the key too.");
+    await client.replaceApiKey(service, connectionId, apiKey, extra);
+  }
+
+  return { createTransport, createTestTransport, forget, replaceKey };
 }
 
 // The one set setupConnectorIpc makes when the flag is on.
@@ -196,7 +203,8 @@ async function createConnectorTransport({
   credentials,
 }) {
   if (!links) throw new Error("Connectors are off in this version of Dash.");
-  if (isNewAccount(mcpConfig) && credentials && credentials.apiKey) {
+  // A key typed and not saved yet, for a new account or one's new key.
+  if (isConnectorTransport(mcpConfig) && credentials && credentials.apiKey) {
     return links.createTestTransport({
       serverName,
       service: mcpConfig.service,
@@ -209,6 +217,18 @@ async function createConnectorTransport({
 /** A connector config with no account yet: what the add form sends. */
 const isNewAccount = (mcpConfig) =>
   isConnectorTransport(mcpConfig) && !mcpConfig.connectionId;
+
+/** Saving a connected account with something typed in its Sign-in. */
+const isKeyChange = (mcpConfig, credentials) =>
+  isConnectorTransport(mcpConfig) &&
+  !!mcpConfig.connectionId &&
+  Object.values(credentials || {}).some(Boolean);
+
+/** Its new key goes to OpenConnector, never into providers.json. */
+const replaceAccountKey = async (mcpConfig, credentials) => {
+  if (!links) throw new Error("Connectors are off in this version of Dash.");
+  await links.replaceKey(mcpConfig, credentials);
+};
 
 /** The connectors as MCP catalog rows; [] when connectors are off. */
 const connectorCatalog = () => (links && links.entries) || [];
@@ -249,6 +269,8 @@ function forgetConnectedAccount(mcpConfig, remaining) {
 module.exports = {
   TRANSPORT,
   isNewAccount,
+  isKeyChange,
+  replaceAccountKey,
   connectorCatalog,
   saveNewAccount,
   forgetConnectedAccount,

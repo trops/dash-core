@@ -475,7 +475,7 @@ export const PackageDetail = ({
         </div>
       </DetailSection>
 
-      <DetailSection title="Needs providers" testId="needs-providers">
+      <DetailSection title="Needs connections" testId="needs-providers">
         {providers.length ? (
           <div className="flex flex-col">
             {providers.map(({ type, providerClass }, i) => {
@@ -545,9 +545,9 @@ export const PackageDetail = ({
           <span className="text-sm">
             {providers.length
               ? `Reaches ${providers.map((p) => p.type).join(", ")} through ${
-                  providers.length === 1 ? "its provider" : "its providers"
+                  providers.length === 1 ? "its connection" : "its connections"
                 }. What its widgets may use there is set in Permissions & approvals.`
-              : "It doesn't use any providers."}
+              : "It doesn't use any connections."}
           </span>
         </DetailSection>
       )}

@@ -32,6 +32,7 @@ import {
   subscribePictures,
 } from "../../Widget/pictureProblems";
 import { widgetKey } from "../../Widget/widgetGuard";
+import { WidgetSections } from "./WidgetSectionsNav";
 import { useConfigTokens } from "./ConfigListRow";
 import { ListensFor } from "./ListensFor";
 import { BrokenLinks, SendsTo } from "./SendsTo";
@@ -754,33 +755,17 @@ export const WidgetPanel = ({
             <Button2 title="View code" onClick={() => setCodeOpen(true)} />
             <Button2 title="Close" onClick={() => setLarger(false)} />
           </div>
-          <div className="flex flex-row flex-1 min-h-0">
-            <nav
-              aria-label="Sections"
-              className={`flex-shrink-0 w-44 flex flex-col gap-1 p-3 border-r ${hairline}`}
-            >
-              {modalNav.map(([key, label]) => (
-                <Button3
-                  key={key}
-                  title={label}
-                  size="sm"
-                  onClick={() => {
-                    if (key === "advanced") setRawOpen(true);
-                    const el = refs[key].current;
-                    if (el && typeof el.scrollIntoView === "function") {
-                      el.scrollIntoView({ block: "start" });
-                    }
-                  }}
-                />
-              ))}
-            </nav>
-            <div className="flex flex-col flex-1 min-h-0 overflow-y-auto gap-6 px-6 py-5">
-              {problemsLine}
-              {problemsSection}
-              {settingsSection}
-              {restSections}
-            </div>
-          </div>
+          <WidgetSections
+            items={modalNav}
+            refs={refs}
+            hairline={hairline}
+            onPick={(key) => key === "advanced" && setRawOpen(true)}
+          >
+            {problemsLine}
+            {problemsSection}
+            {settingsSection}
+            {restSections}
+          </WidgetSections>
           {saveBar}
         </div>
       </Modal>

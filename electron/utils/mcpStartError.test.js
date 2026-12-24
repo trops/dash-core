@@ -14,7 +14,7 @@ const {
 } = require("./mcpStartError");
 
 const CLOSED = "MCP error -32000: Connection closed";
-const NEXT = "Check its settings on the Providers page.";
+const NEXT = "Check its settings on the Connections page.";
 
 // What the Slack MCP server printed in the live repro.
 const SLACK_STDERR = [

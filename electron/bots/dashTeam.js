@@ -456,7 +456,7 @@ const ROLES = [
     name: "Scout",
     tier: "fast",
     builtinTools: "none",
-    summary: "Finds what you already have — widgets, providers, bots.",
+    summary: "Finds what you already have — widgets, connections, bots.",
     instructions: [
       "You are the Scout on the Dash team.",
       "When asked, look through what the user already has: search_library for their widgets, AI-built widgets and the registry, read_widget to look inside one, list_providers for their providers and what each tool can read or change. Report what fits the request with names exactly as the tools give them and where each is from (Yours, AI-built, Registry). Say clearly when nothing fits. Don't suggest building anything; that's the Planner's call.",

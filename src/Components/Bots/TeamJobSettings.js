@@ -46,7 +46,7 @@ export function selfTestLine(settings) {
 }
 
 export const SETUP_HELP =
-  "Dash checks that every provider starts, every setting has a value, each repo can be read (and pushed to) with the GitHub token, and every repo check is on its repo. It does this before each job, and a job with a bad setup doesn't start.";
+  "Dash checks that every connection starts, every setting has a value, each repo can be read (and pushed to) with the GitHub token, and every repo check is on its repo. It does this before each job, and a job with a bad setup doesn't start.";
 
 /** What a setup check's result says, as one line and its problems. */
 export function setupView(res) {

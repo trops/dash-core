@@ -294,6 +294,53 @@ describe("createOpenConnectorClient", () => {
   });
 });
 
+describe("changing a connected account's key", () => {
+  const { isKeyChange } = require("./providerLink");
+  const cfg = {
+    transport: "openconnector",
+    service: "github",
+    connectionId: "c1",
+    connectionName: "n1",
+  };
+
+  it("is only what's typed on a saved API connection", () => {
+    assert.equal(isKeyChange(cfg, { apiKey: "NEW" }), true);
+    assert.equal(isKeyChange(cfg, {}), false);
+    assert.equal(isKeyChange({ command: "npx" }, { apiKey: "NEW" }), false);
+    const { connectionId: _id, ...fresh } = cfg;
+    assert.equal(isKeyChange(fresh, { apiKey: "NEW" }), false);
+  });
+
+  it("replaces the key in its place, and passes a refusal on", async () => {
+    const sent = [];
+    let ok = true;
+    const client = createOpenConnectorClient({
+      ensureStarted: async () => {},
+      request: async (pathname, opts) => {
+        sent.push([pathname, opts.method, opts.body]);
+        return ok
+          ? { ok, status: 200, body: { success: true, data: {} } }
+          : { ok, status: 400, body: { message: "Invalid key" } };
+      },
+    });
+    const links = createProviderLinks({ client, findProvider: () => null });
+    await links.replaceKey(cfg, { apiKey: "NEW", site: "x" });
+    assert.deepEqual(sent, [
+      [
+        "/v1/connections/by-id/c1/connect/api-key",
+        "POST",
+        { apiKey: "NEW", extra: { site: "x" } },
+      ],
+    ]);
+    await assert.rejects(links.replaceKey(cfg, { site: "x" }), /key too/);
+    ok = false;
+    await assert.rejects(
+      links.replaceKey(cfg, { apiKey: "BAD" }),
+      /Invalid key/,
+    );
+  });
+});
+
 describe("connectAccount", () => {
   const input = {
     appId: "app",
@@ -333,7 +380,7 @@ describe("connectAccount", () => {
 
   it("never replaces a provider of that name", async () => {
     const d = deps({ existing: [{ name: "Work" }] });
-    await assert.rejects(connectAccount(d, input), /already a provider/);
+    await assert.rejects(connectAccount(d, input), /already a connection/);
     assert.equal(d.saved.length, 0);
   });
 

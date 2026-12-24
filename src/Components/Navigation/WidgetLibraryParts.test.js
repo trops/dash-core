@@ -84,7 +84,7 @@ describe("the filters", () => {
       });
     pick("Show", "mine");
     pick("Packages", "@trops/pack");
-    pick("Providers", "slack");
+    pick("Connections", "slack");
     pick("Events", "yes");
     pick("Handlers", "no");
     expect(set).toEqual({

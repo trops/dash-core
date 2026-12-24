@@ -163,7 +163,7 @@ export function commandList({
   if (on.newProvider)
     doIt.push({
       key: "new-provider",
-      label: "Create New Provider",
+      label: "Create New Connection",
       keywords: "connect",
       run: on.newProvider,
     });
@@ -233,7 +233,7 @@ export function commandList({
     for (const [pname, provider] of Object.entries(providers || {})) {
       open.push({
         key: `prov-${pname}`,
-        label: `Settings › Providers › ${pname}`,
+        label: `Settings › Connections › ${pname}`,
         keywords: (provider && provider.type) || "",
         run: () => on.openProvider(pname),
       });

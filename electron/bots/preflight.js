@@ -298,13 +298,13 @@ function trackerProblems(bot, trackerStatus) {
       out.push({
         ...base,
         reason: "not-connected",
-        message: `${bot.name}: ${label} isn't connected (${t.label}): add ${label} on the Providers page, or choose another source on its Settings tab`,
+        message: `${bot.name}: ${label} isn't connected (${t.label}): add ${label} on the Connections page, or choose another source on its Settings tab`,
       });
     } else if (st.granted === false) {
       out.push({
         ...base,
         reason: "not-granted",
-        message: `${bot.name}: ${t.label} is ${label}, but it has no ${label} provider: pick one under Providers on its Settings tab`,
+        message: `${bot.name}: ${t.label} is ${label}, but it has no ${label} connection: pick one under Connections on its Settings tab`,
       });
     }
   }
@@ -378,7 +378,7 @@ async function preflight(
       } catch (e) {
         failed = [
           {
-            serverName: "its providers",
+            serverName: "its connections",
             message: (e && e.message) || String(e),
           },
         ];
@@ -390,7 +390,7 @@ async function preflight(
           botId: bot.id,
           provider: f.serverName,
           detail: String(f.message || "it didn't start").slice(0, 300),
-          message: `${bot.name}'s provider ${f.serverName} isn't working (${String(f.message || "it didn't start").slice(0, 300)}): fix it on the Providers page`,
+          message: `${bot.name}'s connection ${f.serverName} isn't working (${String(f.message || "it didn't start").slice(0, 300)}): fix it on the Connections page`,
         });
       }
     }
@@ -461,8 +461,8 @@ async function preflight(
     }
     noToken = !token;
     const who = token
-      ? "The GitHub provider's token"
-      : "Dash (no bot on the team has a GitHub provider)";
+      ? "The GitHub connection's token"
+      : "Dash (no bot on the team has a GitHub connection)";
     const anyPush = list.some(pushes);
     // A check the team keeps its own copy of (DASH-110) runs from there.
     const teamCopies = (team && team.teamChecks) || {};
@@ -707,7 +707,7 @@ async function repoStates(team, home, gitStateOf) {
 function noGithubFix(list, pushes) {
   const pusher = (list || []).find((b) => b && pushes(b));
   const who = pusher ? pusher.name : (list && list[0] && list[0].name) || "";
-  return `if it's private, Dash reads it through a GitHub provider on one of the team's bots. Add one on the Providers page (a token with read access to this repo${pusher ? ", and write to push" : ""}), then tick it on ${who ? `${who}${pusher ? ", which pushes" : ""}` : "a bot on the team"}`;
+  return `if it's private, Dash reads it through a GitHub connection on one of the team's bots. Add one on the Connections page (a token with read access to this repo${pusher ? ", and write to push" : ""}), then tick it on ${who ? `${who}${pusher ? ", which pushes" : ""}` : "a bot on the team"}`;
 }
 
 /** Problems as the lines a failed job (or the Check setup button) shows. */

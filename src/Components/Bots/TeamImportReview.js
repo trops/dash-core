@@ -81,7 +81,7 @@ export function stepLines(member) {
       else if (st.tool) {
         const m = /^@?(.+?)\s*›\s*(.+)$/.exec(String(st.tool));
         out.push({
-          text: `${name}: calls ${m ? `${m[2]} on your ${m[1]} provider` : st.tool}`,
+          text: `${name}: calls ${m ? `${m[2]} on your ${m[1]} connection` : st.tool}`,
         });
       } else out.push({ text: `${name}: runs a check` });
     }
@@ -192,7 +192,7 @@ export const TeamImportReview = ({
     if (!need.options.length) {
       return (
         <span key={need.type} className={`text-xs ${status.error.icon}`}>
-          {`${need.type}: none set up — add one on the Providers page`}
+          {`${need.type}: none set up — add one on the Connections page`}
         </span>
       );
     }
@@ -208,10 +208,10 @@ export const TeamImportReview = ({
     return (
       <div key={need.type} className="max-w-sm flex flex-col gap-1">
         <SelectInput
-          label={`${need.type} provider`}
+          label={`${need.type} connection`}
           value={value}
           onChange={(v) => choose(role, need.type, v)}
-          placeholder="Choose a provider…"
+          placeholder="Choose a connection…"
           options={need.options.map((o) => ({ value: o, label: o }))}
         />
         {value ? null : (

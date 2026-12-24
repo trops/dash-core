@@ -33,7 +33,9 @@ import {
   UsedBySection,
 } from "./ProviderSections";
 import {
-  KIND_LABEL,
+  apiAppHasKey,
+  isApiApp,
+  kindLabelOf,
   applyConnection,
   badgeState,
   classOfProvider,
@@ -48,7 +50,7 @@ import {
 import { useProviderActions } from "./useProviderActions";
 
 const SAVE_NOTE =
-  "Edit any field in place. Save applies it: a running provider restarts with it.";
+  "Edit any field in place. Save applies it: a running connection restarts with it.";
 
 /**
  * A provider's initials as the board draws them (DASH-342): its words'
@@ -137,6 +139,7 @@ export const ProviderDetail = ({
   const { muted } = useConfigTokens();
   const cls = classOfProvider(provider);
   const isMcp = cls === "mcp";
+  const isApi = isApiApp(provider);
   const isWs = cls === "websocket";
   const isConnector = cls === "connector";
   const authCommand =
@@ -168,10 +171,34 @@ export const ProviderDetail = ({
   const secretKeys = new Set(fields.filter((f) => f.secret).map((f) => f.key));
   const [renaming, setRenaming] = useState(false);
   const [choosingTools, setChoosingTools] = useState(false);
+  // Everything an API app can do, read once Change… or a test asks for it.
+  const [apiTools, setApiTools] = useState(null);
+  const [apiToolsError, setApiToolsError] = useState(null);
+  const apiService = isApi ? provider.mcpConfig.service : null;
+  const wantsApiTools = isApi && (choosingTools || !!actions.tools);
+  useEffect(() => {
+    if (!wantsApiTools || apiTools) return undefined;
+    let off = false;
+    const failed = (why) =>
+      !off && setApiToolsError(`Couldn't read its tools: ${why}`);
+    setApiToolsError(null);
+    Promise.resolve()
+      .then(() => window.mainApi.connectors.actions(apiService))
+      .then((res) => {
+        if (!res || !res.ok) return failed((res && res.error) || "no answer");
+        return off ? undefined : setApiTools(res.tools || []);
+      })
+      .catch((err) => failed(err.message));
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsApiTools, apiService]);
   // How it connects' Edit… (41): its rows are fields until Done.
   const [editingConnection, setEditingConnection] = useState(false);
   const [saving, setSaving] = useState(false);
   const [approveError, setApproveError] = useState(null);
+  const [saveError, setSaveError] = useState(null);
   const dirty = isDirty(draft, baseline);
   const dirtyRef = useRef(onDirtyChange);
   dirtyRef.current = onDirtyChange;
@@ -204,14 +231,25 @@ export const ProviderDetail = ({
       credentials: { ...d.credentials, [key]: keep ? savedCreds[key] : value },
     }));
   };
+  // An API app's key is with OpenConnector, which never gives it back: what
+  // it asked for shows as saved, and a new key needs all of it again.
+  const apiFields = isApi ? fields : [];
+  const apiTyped = apiFields.some((f) => draft.credentials[f.key]);
+  const apiIncomplete =
+    apiTyped && apiFields.some((f) => f.required && !draft.credentials[f.key]);
   const reveal = (key) => setTouched((t) => new Set(t).add(key));
   const save = async () => {
     if (!onSave) return false;
     setSaving(true);
     try {
-      const ok = await onSave(draft);
+      setSaveError(null);
+      const res = await onSave(draft);
+      const ok = !!res && !res.error;
+      if (res && res.error) setSaveError(res.error);
       if (ok) {
-        setBaseline(draft);
+        const kept = isApi ? { ...draft, credentials: {} } : draft;
+        setDraft(kept);
+        setBaseline(kept);
         setTouched(new Set());
         setRenaming(false);
         setChoosingTools(false);
@@ -223,6 +261,7 @@ export const ProviderDetail = ({
     }
   };
   const discard = () => {
+    setSaveError(null);
     setDraft(baseline);
     setTouched(new Set());
     setRenaming(false);
@@ -236,7 +275,11 @@ export const ProviderDetail = ({
   // A saved secret not typed into or shown yet: an empty field.
   const masked = new Set(
     fields
-      .filter((f) => f.secret && hasSaved(f.key) && !touched.has(f.key))
+      .filter((f) =>
+        isApi
+          ? !draft.credentials[f.key]
+          : f.secret && hasSaved(f.key) && !touched.has(f.key),
+      )
       .map((f) => f.key),
   );
   const needsSetup = !!status && status.key === "needsSetup";
@@ -284,9 +327,13 @@ export const ProviderDetail = ({
       (needsSetup && status.label === "Sign in on this Mac"));
 
   // Tools: an MCP server's come from a test; a connector's from the account.
+  // An API app's own server lists only what it's allowed, so its come from
+  // everything the app can do: an unticked one can be ticked again.
   const knownTools = isConnector
     ? (connector && connector.tools) || null
-    : actions.tools;
+    : isApi
+      ? apiTools
+      : actions.tools;
   const toolNames = (knownTools || []).map((t) => t.name);
   const picked = Array.isArray(draft.allowedTools)
     ? draft.allowedTools
@@ -303,7 +350,7 @@ export const ProviderDetail = ({
     }));
   const changeTools = () => {
     if (choosingTools) return setChoosingTools(false);
-    if (isMcp && !actions.tools) test();
+    if (isMcp && !isApi && !actions.tools) test();
     setChoosingTools(true);
   };
 
@@ -323,7 +370,7 @@ export const ProviderDetail = ({
       : null,
     onDelete
       ? {
-          label: isConnector ? "Remove from Dash" : "Delete provider",
+          label: isConnector ? "Remove from Dash" : "Delete connection",
           icon: "trash",
           onClick: () => onDelete(providerName),
         }
@@ -347,7 +394,7 @@ export const ProviderDetail = ({
         const ws = wsById(r.workspaceId);
         return {
           ...r,
-          openTip: `${r.name} settings › Providers`,
+          openTip: `${r.name} settings › Connections`,
           onOpen:
             ws && onOpenDashboard
               ? () => onOpenDashboard(ws, provider.type)
@@ -374,14 +421,14 @@ export const ProviderDetail = ({
         >
           <ProviderIcon name={name} large />
           <div className="flex-1 min-w-0 flex flex-col">
-            <SectionLabel text={KIND_LABEL[cls]} />
+            <SectionLabel text={kindLabelOf(provider)} />
             {renaming ? (
               <div
                 className="flex flex-row gap-2"
                 data-testid="provider-rename"
               >
                 <InputText
-                  ariaLabel="Provider name"
+                  ariaLabel="Connection name"
                   value={draft.name}
                   autoFocus
                   onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
@@ -446,6 +493,11 @@ export const ProviderDetail = ({
               size="compact"
               message={result.message}
             />
+          </div>
+        ) : null}
+        {saveError ? (
+          <div className="pb-3">
+            <AlertBanner variant="error" size="compact" message={saveError} />
           </div>
         ) : null}
         {error ? (
@@ -526,7 +578,13 @@ export const ProviderDetail = ({
           fields={restFields}
           values={draft.credentials}
           masked={masked}
-          onReveal={reveal}
+          onReveal={isApi ? null : reveal}
+          canShow={!isApi || apiTyped}
+          help={
+            isApi
+              ? "Kept on this Mac. Dash can't show what's saved: to change any of it, fill in all of it again."
+              : undefined
+          }
           onChange={setCredential}
           authorize={
             isMcp && authCommand && !signInHere
@@ -546,7 +604,9 @@ export const ProviderDetail = ({
                       (provider.mcpConfig.auth === "oauth" ||
                         provider.mcpConfig.oauth))
                   ? "It signs in through its own sign-in page."
-                  : "Nothing to sign in to."
+                  : apiAppHasKey(provider)
+                    ? "Signed in with the key you gave it."
+                    : "Nothing to sign in to."
           }
         />
 
@@ -554,7 +614,10 @@ export const ProviderDetail = ({
           <ToolsSection
             summary={toolsText(draft.allowedTools, knownTools)}
             choosing={choosingTools}
-            busy={choosingTools && isMcp && actions.testing}
+            busy={
+              choosingTools &&
+              (isApi ? !apiTools && !apiToolsError : isMcp && actions.testing)
+            }
             // Its tools show once it's set up (the board: no Change… yet).
             onChange={needsSetup ? null : changeTools}
           >
@@ -562,9 +625,11 @@ export const ProviderDetail = ({
               <span className={`text-sm ${muted}`}>
                 {isConnector
                   ? "Its tools show here once it's connected in your Claude account."
-                  : actions.testing
-                    ? "Starting it to find its tools…"
-                    : "It didn't list any tools. Test connection says why."}
+                  : isApi && apiToolsError
+                    ? apiToolsError
+                    : actions.testing || (isApi && !apiTools)
+                      ? "Starting it to find its tools…"
+                      : "It didn't list any tools. Test connection says why."}
               </span>
             ) : isConnector ? (
               <ConnectorToolList
@@ -615,7 +680,7 @@ export const ProviderDetail = ({
         note={SAVE_NOTE}
         dirty={dirty}
         saving={saving}
-        canSave={!!draft.name.trim()}
+        canSave={!!draft.name.trim() && !apiIncomplete}
         onSave={save}
         onDiscard={discard}
         testId="provider-save-bar"

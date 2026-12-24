@@ -319,11 +319,11 @@ export const AddBotsWindow = ({
             <div className="grid grid-cols-2 gap-2">
               <SelectInput
                 size="sm"
-                ariaLabel="Providers"
+                ariaLabel="Connections"
                 value={provider}
                 onChange={setProvider}
                 options={[
-                  { value: "all", label: "All providers" },
+                  { value: "all", label: "All connections" },
                   ...providers.map((p) => ({ value: p, label: p })),
                 ]}
               />

@@ -16,6 +16,12 @@ import {
   Switch,
   useDashTokens,
 } from "@trops/dash-react";
+import {
+  APPROVAL_RISK,
+  BUILTIN_RISK,
+  RiskTag,
+  RiskWhy,
+} from "../../Settings/risk";
 import { AlwaysAllowedList } from "../AlwaysAllowedList";
 import { AddProviderDialog } from "../AddProviderDialog";
 import { AppContext } from "../../../Context/App/AppContext";
@@ -104,8 +110,8 @@ function ToolPicker({ s, form }) {
   if (!s.tools || !s.tools.length) {
     return (
       <span className={`text-sm ${t.muted}`}>
-        All tools this provider offers: it has no tool limit set on the
-        Providers page.
+        All tools this connection offers: it has no tool limit set on the
+        Connections page.
       </span>
     );
   }
@@ -244,7 +250,7 @@ function ToolPicker({ s, form }) {
             dot={false}
             variant="outline"
             state="error"
-            label={`Not a tool on this provider (it won't run): ${missing.join(", ")}`}
+            label={`Not a tool on this connection (it won't run): ${missing.join(", ")}`}
           />
           <Button3
             title="Remove"
@@ -376,9 +382,9 @@ function Services({ form }) {
           ) : (
             <span className={`text-sm ${t.muted}`}>
               {s.missing
-                ? "No longer set up on the Providers page."
+                ? "No longer set up on the Connections page."
                 : s.usesInstead
-                  ? `A bot uses one provider of each type. Untick ${s.usesInstead} to use ${s.label}.`
+                  ? `A bot uses one connection of each type. Untick ${s.usesInstead} to use ${s.label}.`
                   : `Tick it to let ${botName} use ${s.label}. ${s.status}.`}
             </span>
           )
@@ -670,7 +676,7 @@ export const ToolsPage = ({ form }) => {
         {/* The board's row of small buttons, the chosen one marked;
             Unattended (DASH-27) is kept as a fourth. */}
         <div
-          className="flex flex-row flex-wrap gap-2"
+          className="flex flex-row flex-wrap items-center gap-2"
           role="group"
           aria-label="Approval policy"
         >
@@ -686,7 +692,16 @@ export const ToolsPage = ({ form }) => {
               onClick={() => setApprovalPolicy(o.value)}
             />
           ))}
+          {/* The chosen one's level (John, 2026-12-24). */}
+          <RiskTag level={APPROVAL_RISK[approvalPolicy]} />
         </div>
+        <RiskWhy
+          text={
+            APPROVAL_RISK[approvalPolicy] === "risky"
+              ? "It can send, change or delete things without you seeing it first."
+              : ""
+          }
+        />
       </Field>
       <Services form={form} />
       {!hasBuiltin ? (
@@ -696,7 +711,7 @@ export const ToolsPage = ({ form }) => {
           hintBelow
           testId="bot-builtin-tools"
         >
-          <div className="flex">
+          <div className="flex flex-row flex-wrap items-center gap-2">
             <SegmentedControl
               size="compact"
               ariaLabel="Built-in tools"
@@ -704,6 +719,7 @@ export const ToolsPage = ({ form }) => {
               value={builtinTools}
               onChange={setBuiltinTools}
             />
+            <RiskTag level={BUILTIN_RISK[builtinTools]} />
           </div>
         </Field>
       ) : null}

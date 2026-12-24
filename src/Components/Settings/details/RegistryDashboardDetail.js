@@ -498,7 +498,7 @@ export const RegistryDashboardDetail = ({
         {providers.length > 0 && (
           <div>
             <span className="text-xs font-semibold opacity-50 mb-1 block">
-              REQUIRED PROVIDERS
+              REQUIRED CONNECTIONS
             </span>
             <div className="space-y-1">
               {providers.map((p, idx) => (

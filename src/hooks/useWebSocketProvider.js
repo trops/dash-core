@@ -142,7 +142,7 @@ export const useWebSocketProvider = (providerType, options = {}) => {
     if (!wsApi || !provider) {
       setError(
         !provider
-          ? `No ${providerType} WebSocket provider selected for this widget`
+          ? `No ${providerType} WebSocket connection selected for this widget`
           : "Dashboard API not available",
       );
       return;
@@ -150,14 +150,14 @@ export const useWebSocketProvider = (providerType, options = {}) => {
 
     if (provider.providerClass !== "websocket") {
       setError(
-        `Provider "${selectedProviderName}" is not a WebSocket provider`,
+        `Connection "${selectedProviderName}" is not a WebSocket connection`,
       );
       return;
     }
 
     if (!provider.wsConfig?.url) {
       setError(
-        `Provider "${selectedProviderName}" has no WebSocket URL configured`,
+        `Connection "${selectedProviderName}" has no WebSocket URL configured`,
       );
       return;
     }

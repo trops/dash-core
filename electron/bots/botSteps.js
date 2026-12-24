@@ -155,7 +155,7 @@ function stepsError(list, which) {
     }
     if (s.tool !== undefined) {
       if (!toolOf(s.tool)) {
-        return `${label} step "${name}": tool must be "<provider> › <tool name>"`;
+        return `${label} step "${name}": tool must be "<connection> › <tool name>"`;
       }
       if (s.args !== undefined && !isObj(s.args)) {
         return `${label} step "${name}": args must be an object`;

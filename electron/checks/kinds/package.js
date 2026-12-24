@@ -119,7 +119,7 @@ async function runPackageCheck(check, input, deps = {}) {
     if (!server) {
       return {
         pass: false,
-        reason: `${manifest.name} needs a ${type} provider: give the bot one`,
+        reason: `${manifest.name} needs a ${type} connection: give the bot one`,
       };
     }
     const res = await runToolCall(

@@ -81,7 +81,7 @@ async function apiKeyLogin(providerId, { apiKey, fetch, baseURL }) {
       fix:
         providerId === "anthropic"
           ? "add one in Settings › AI, or switch back to your Claude subscription"
-          : "add one on the Providers page",
+          : "add one on the Connections page",
     };
   }
   if (typeof fetch !== "function") return { ok: true, unknown: true };
@@ -112,7 +112,7 @@ async function apiKeyLogin(providerId, { apiKey, fetch, baseURL }) {
       fix:
         providerId === "anthropic"
           ? "replace the key in Settings › AI"
-          : "replace the key on the Providers page",
+          : "replace the key on the Connections page",
     };
   }
   return { ok: true };

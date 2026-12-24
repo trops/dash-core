@@ -184,7 +184,7 @@ describe("preflight", () => {
     assert.equal(res.problems.length, 1);
     assert.equal(
       res.problems[0].message,
-      "Ticket Bot's provider Atlassian MCP isn't working (401 Unauthorized): fix it on the Providers page",
+      "Ticket Bot's connection Atlassian MCP isn't working (401 Unauthorized): fix it on the Connections page",
     );
   });
 
@@ -275,8 +275,8 @@ describe("preflight", () => {
     const res = await preflight({ bots: [prBot], team: team() }, deps(gh));
     const msgs = res.problems.map((p) => p.message);
     assert.deepEqual(msgs, [
-      "The GitHub provider's token can't push to trops/sandbox: add the repo to the token with write access (Contents and Pull requests)",
-      "The GitHub provider's token can't read trops/sandbox-2 (HTTP 404): add the repo to the token, or check the Repos table's address",
+      "The GitHub connection's token can't push to trops/sandbox: add the repo to the token with write access (Contents and Pull requests)",
+      "The GitHub connection's token can't read trops/sandbox-2 (HTTP 404): add the repo to the token, or check the Repos table's address",
     ]);
     // Nobody pushes: read access is enough.
     const readOnly = await preflight(
@@ -295,7 +295,7 @@ describe("preflight", () => {
     );
     assert.match(
       res.problems[0].message,
-      /^Dash \(no bot on the team has a GitHub provider\) can't read trops\/sandbox-2 \(HTTP 404\): if it's private, Dash reads it through a GitHub provider on one of the team's bots\. Add one on the Providers page \(a token with read access to this repo.*\), then tick it on \S/,
+      /^Dash \(no bot on the team has a GitHub connection\) can't read trops\/sandbox-2 \(HTTP 404\): if it's private, Dash reads it through a GitHub connection on one of the team's bots\. Add one on the Connections page \(a token with read access to this repo.*\), then tick it on \S/,
     );
   });
 
@@ -481,7 +481,7 @@ describe("botController: the setup gate before a job (DASH-108)", () => {
         problems: [
           {
             message:
-              "The GitHub provider's token can't push to trops/sandbox-2: add the repo to the token",
+              "The GitHub connection's token can't push to trops/sandbox-2: add the repo to the token",
           },
         ],
       },

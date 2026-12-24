@@ -10,7 +10,7 @@
  * null-tolerance so that can't happen again.
  */
 
-import { getUserConfigurableProviders } from "./providerUtils";
+import { canUseProvider, getUserConfigurableProviders } from "./providerUtils";
 
 describe("getUserConfigurableProviders", () => {
   test("returns empty for null / undefined / non-array input", () => {
@@ -33,6 +33,21 @@ describe("getUserConfigurableProviders", () => {
     const result = getUserConfigurableProviders(providers);
     expect(result).toEqual([
       { type: "google-drive", providerClass: "credential" },
+    ]);
+  });
+
+  test("a class Dash doesn't know never hides the user's connections", () => {
+    expect(
+      getUserConfigurableProviders([
+        { type: "algolia", providerClass: "credentials", required: true },
+        { type: "slack", providerClass: "MCP" },
+        { type: "gmail", providerClass: "oauth" },
+        { type: "claude", providerClass: "api" },
+      ]),
+    ).toEqual([
+      { type: "algolia", providerClass: "credential", required: true },
+      { type: "slack", providerClass: "mcp" },
+      { type: "gmail" },
     ]);
   });
 
@@ -65,5 +80,30 @@ describe("getUserConfigurableProviders", () => {
     // `uniqueProviders` saw before the fix.
     const providers = [{ type: "claude", providerClass: "api" }, null];
     expect(getUserConfigurableProviders(providers)).toEqual([]);
+  });
+});
+
+describe("canUseProvider", () => {
+  const key = { type: "algolia", providerClass: "credential" };
+  const oldKey = { type: "algolia" };
+  const tools = { type: "algolia", providerClass: "mcp" };
+
+  test("a widget written for a key takes a key, one for tools takes tools", () => {
+    const wantsKey = { type: "algolia", providerClass: "credential" };
+    expect(canUseProvider(wantsKey, key)).toBe(true);
+    expect(canUseProvider(wantsKey, oldKey)).toBe(true);
+    expect(canUseProvider(wantsKey, tools)).toBe(false);
+    expect(canUseProvider({ type: "algolia", providerClass: "mcp" }, key)).toBe(
+      false,
+    );
+  });
+
+  test("the service must match; no kind, or one Dash doesn't know, is any", () => {
+    expect(canUseProvider({ type: "slack" }, tools)).toBe(false);
+    expect(canUseProvider({ type: "algolia" }, tools)).toBe(true);
+    expect(
+      canUseProvider({ type: "algolia", providerClass: "odd" }, tools),
+    ).toBe(true);
+    expect(canUseProvider(null, tools)).toBe(false);
   });
 });

@@ -367,7 +367,7 @@ function costOf(entry, uses = usesOf(entry)) {
   if (entry.source === "builtin") {
     return (BUILT_IN_SHOWN[entry.builtin] || {}).cost || "Free · instant";
   }
-  if (uses.by === "provider") return "No AI cost · asks your provider";
+  if (uses.by === "provider") return "No AI cost · asks your connection";
   if (uses.by === "github") return "No AI cost · asks GitHub";
   // A package's check that takes a command runs it, and so does a copy.
   if (

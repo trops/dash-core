@@ -417,7 +417,7 @@ describe("usesOf (CHK-007 AC14)", () => {
     const copy = mine({
       kind: "helper",
       check: { kind: "helper", use: "tracker.sinceFiled" },
-      inputs: [{ key: "provider", label: "Provider", default: "jira" }],
+      inputs: [{ key: "provider", label: "Connection", default: "jira" }],
     });
     assert.deepEqual(usesOf(copy, { helpers }), {
       by: "provider",
@@ -437,7 +437,7 @@ describe("usesOf (CHK-007 AC14)", () => {
   it("one that asks a provider isn't called instant", () => {
     assert.equal(
       by("tracker.sinceFiled").cost,
-      "No AI cost · asks your provider",
+      "No AI cost · asks your connection",
     );
     assert.equal(by("git.changesMatchPlan").cost, "Free · instant");
   });

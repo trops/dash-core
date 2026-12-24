@@ -54,7 +54,7 @@ function exportBotSteps(bot, typeOf, notIncluded = []) {
       if (moved) kept.push(moved);
       else {
         notIncluded.push(
-          `${bot.name}: the ${which} step "${s.name}" (its provider has no known type)`,
+          `${bot.name}: the ${which} step "${s.name}" (its connection has no known type)`,
         );
       }
     }
@@ -90,7 +90,7 @@ function importBotSteps(e, where) {
     );
     if (badRef) {
       errors.push(
-        `${where}: ${which} step "${badRef.name}" must name its provider by type ("@github › …")`,
+        `${where}: ${which} step "${badRef.name}" must name its connection by type ("@github › …")`,
       );
       continue;
     }

@@ -270,7 +270,7 @@ describe("LoadProfileV2Modal", () => {
       fireEvent.click(screen.getByRole("button", { name: "Load" }));
     });
     expect(onLoaded).not.toHaveBeenCalled();
-    expect(screen.getByText("Add keys for 3 providers")).toBeInTheDocument();
+    expect(screen.getByText("Add keys for 3 connections")).toBeInTheDocument();
     const rows = screen.getAllByTestId("load-v2-after-row");
     expect(rows[0]).toHaveTextContent("home-assistant · paste your key");
     expect(rows[1]).toHaveTextContent("sign in on this Mac");

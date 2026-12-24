@@ -68,7 +68,7 @@ export function botCopy(
   const what = [
     "instructions",
     "model",
-    "providers and tools",
+    "connections and tools",
     "schedule",
     "approval policy",
     ...(sameDashboard && subs.length ? ["triggers"] : []),

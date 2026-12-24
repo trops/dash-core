@@ -27,7 +27,7 @@ export const APP_PAGES = [
   },
   {
     key: "providers",
-    label: "Providers",
+    label: "Connections",
     icon: "plug",
     description: "Connections your widgets and bots use.",
     settingsSections: ["providers"],
@@ -60,7 +60,7 @@ export const APP_PAGES = [
     label: "Issues",
     icon: "triangle-exclamation",
     description:
-      "What went wrong in your widgets, bots and providers — newest first.",
+      "What went wrong in your widgets, bots and connections — newest first.",
     settingsSections: [],
   },
   {

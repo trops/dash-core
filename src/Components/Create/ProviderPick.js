@@ -158,7 +158,7 @@ export const ProviderPick = ({
           <div className="flex flex-col gap-2">
             <div className="flex flex-row items-center justify-between gap-2">
               <span className={`text-xs ${muted}`}>
-                Your other compatible providers — {othersNote}
+                Your other compatible connections — {othersNote}
               </span>
               <Button3
                 size="sm"
@@ -174,7 +174,7 @@ export const ProviderPick = ({
           <div>
             <Button3
               size="sm"
-              title={`Show other compatible providers (${others.length})`}
+              title={`Show other compatible connections (${others.length})`}
               onClick={() => setShowOthers(true)}
             />
           </div>
@@ -187,7 +187,7 @@ export const ProviderPick = ({
         </span>
       ) : null}
       <span className={`text-xs ${muted}`}>
-        Need one that isn&apos;t listed? Add it on the Providers page — this
+        Need one that isn&apos;t listed? Add it on the Connections page — this
         conversation keeps your place.
       </span>
       {readOnly ? null : (

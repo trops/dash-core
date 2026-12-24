@@ -456,9 +456,9 @@ export const WidgetsPage = ({
             { value: "all", label: "All Packages" },
             ...widgetGroups(entries).map((x) => ({ value: x, label: x })),
           ])}
-          {filterSelect("provider", "Providers", [
-            { value: "all", label: "All Providers" },
-            { value: "none", label: "No Providers" },
+          {filterSelect("provider", "Connections", [
+            { value: "all", label: "All Connections" },
+            { value: "none", label: "No Connections" },
             ...widgetProviderTypes(entries).map((x) => ({
               value: x,
               label: x,

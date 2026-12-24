@@ -4,7 +4,11 @@ import deepEqual from "deep-equal";
 import { AppContext } from "../../../../../Context";
 import { ComponentManager } from "../../../../../ComponentManager";
 import { replaceItemInLayout } from "../../../../../utils/layout";
-import { getUserConfigurableProviders } from "../../../../../utils/providerUtils";
+import {
+  canUseProvider,
+  getUserConfigurableProviders,
+  neededKind,
+} from "../../../../../utils/providerUtils";
 import { providerLabel } from "../../../../Create/planChecklist";
 import { emptyProviderOption } from "./emptyProviderOption";
 
@@ -120,9 +124,16 @@ export const PanelEditItemProviders = ({
           const type = req.type;
           const current = selectedProviders[type] || "";
           const options = Object.entries(appProviders)
-            .filter(([, p]) => p && p.type === type)
+            .filter(([, p]) => canUseProvider(req, p))
             .map(([name, p]) => ({ name, ...p }));
           const isConfigured = !!current;
+          // Picked before, but of a kind this widget can't use.
+          const cantUse =
+            !!appProviders[current] &&
+            !canUseProvider(req, appProviders[current]);
+          const hasOthers = Object.values(appProviders).some(
+            (p) => p && p.type === type,
+          );
           // Detect the global default for this type. If one exists,
           // the runtime resolution chain (widget → workspace → app
           // default → null, see useMcpProvider.js + providerResolution.js)
@@ -186,7 +197,7 @@ export const PanelEditItemProviders = ({
                 {isUsingDefault && (
                   <span
                     className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded font-semibold bg-emerald-800 text-emerald-100"
-                    title={`No per-widget override set — runtime resolves to the global default "${resolvedName}" (the Providers page).`}
+                    title={`This widget has no pick of its own, so it uses your default connection, "${resolvedName}".`}
                   >
                     using default
                   </span>
@@ -194,7 +205,7 @@ export const PanelEditItemProviders = ({
                 {isConfigured && (
                   <span
                     className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded font-semibold bg-indigo-900 text-indigo-200"
-                    title="A per-widget provider is set; overrides the global default."
+                    title="This widget uses its own pick, not your default connection."
                   >
                     override
                   </span>
@@ -205,9 +216,9 @@ export const PanelEditItemProviders = ({
               )}
               {isUsingDefault && (
                 <div className="mt-1 text-[11px] text-emerald-300">
-                  Using global default:{" "}
+                  Using your default:{" "}
                   <span className="font-mono">{resolvedName}</span>. Pick a
-                  specific provider below to override.
+                  connection below to use another.
                 </div>
               )}
               <div className="mt-2">
@@ -224,6 +235,11 @@ export const PanelEditItemProviders = ({
                       required: req.required,
                     })}
                   </option>
+                  {cantUse && (
+                    <option value={current}>
+                      {current} (doesn't work with this widget)
+                    </option>
+                  )}
                   {options.map((opt) => (
                     <option key={opt.name} value={opt.name}>
                       {opt.name}
@@ -233,8 +249,9 @@ export const PanelEditItemProviders = ({
                 </select>
                 {options.length === 0 && (
                   <div className="mt-1 text-[11px] text-amber-300">
-                    No {providerLabel(type)} providers configured. Add one in
-                    Settings &gt; Providers.
+                    {hasOthers
+                      ? `None of your ${providerLabel(type)} connections work with this widget: it needs ${neededKind(req)}.`
+                      : `No ${providerLabel(type)} connections yet. Add one in Settings › Connections.`}
                   </div>
                 )}
               </div>

@@ -72,7 +72,7 @@ const TOOL_GROUPS = [
   },
   {
     id: "providers",
-    label: "Providers",
+    label: "Connections",
     tools: [
       "list_providers",
       "add_provider",
@@ -98,6 +98,52 @@ const TOOL_GROUPS = [
 ];
 const OTHER = { id: "other", label: "Other" };
 
+// How risky each tool is, shown beside its switch (John, 2026-12-24): "safe"
+// only reads or changes how Dash looks, "careful" changes things or starts
+// work, "risky" can't be undone, runs new code or answers for the user (with
+// what could go wrong). A tool not named here is "careful".
+const SAFE_TOOLS = [
+  "list_bots",
+  "check_team_setup",
+  "list_teams",
+  "get_task_status",
+  "list_tasks",
+  "list_dashboards",
+  "get_dashboard",
+  "search_registry_dashboards",
+  "get_app_stats",
+  "list_widgets",
+  "search_widgets",
+  "list_providers",
+  "list_themes",
+  "get_theme",
+  "create_theme",
+  "apply_theme",
+  "search_registry_themes",
+  "get_setup_guide",
+  "list_check_helpers",
+];
+const RISKY_TOOLS = {
+  answer_approval:
+    "An app can allow what a bot is waiting to do, if it has your task passphrase.",
+  delete_dashboard: "An app can delete a dashboard, and it can't be undone.",
+  install_widget: "An app can put new code from the registry in Dash.",
+  add_provider:
+    "An app can connect Dash to a new service or server that your widgets and bots can use.",
+  remove_provider:
+    "An app can delete a connection and its saved keys, and it can't be undone.",
+  install_known_mcp_server:
+    "An app can install a program that runs on this computer. Dash asks you first.",
+};
+
+/** { risk, riskWhy }: a tool's level, and what could go wrong if risky. */
+function riskOf(name) {
+  if (Object.prototype.hasOwnProperty.call(RISKY_TOOLS, name)) {
+    return { risk: "risky", riskWhy: RISKY_TOOLS[name] };
+  }
+  return { risk: SAFE_TOOLS.includes(name) ? "safe" : "careful", riskWhy: "" };
+}
+
 function groupOf(name) {
   const g = TOOL_GROUPS.find((x) => x.tools.includes(name)) || OTHER;
   return { id: g.id, label: g.label };
@@ -121,7 +167,7 @@ const offMessage = (name) =>
 
 /**
  * Every tool with a switch, in group order (Settings' list):
- * [{ name, description, group, groupLabel, on, defaultOff }].
+ * [{ name, description, group, groupLabel, on, defaultOff, risk, riskWhy }].
  */
 function listToolSwitches(registered = [], switches = {}) {
   const order = (name) => {
@@ -141,6 +187,7 @@ function listToolSwitches(registered = [], switches = {}) {
         groupLabel: g.label,
         on: isToolOn(t.name, registered, switches),
         defaultOff: !!t.defaultOff,
+        ...riskOf(t.name),
       };
     });
 }
@@ -158,6 +205,7 @@ function withSwitch(registered = [], switches = {}, name, on) {
 module.exports = {
   TOOL_GROUPS,
   groupOf,
+  riskOf,
   isToolOn,
   offMessage,
   listToolSwitches,

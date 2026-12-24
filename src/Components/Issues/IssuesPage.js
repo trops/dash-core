@@ -27,7 +27,7 @@ const STATUSES = [
 const GROUPS = [
   { kind: "widget", label: "Widgets" },
   { kind: "bot", label: "Bots" },
-  { kind: "provider", label: "Providers" },
+  { kind: "provider", label: "Connections" },
 ];
 
 const FOOTER_NOTE = "Each issue says what broke and the quickest fix.";
@@ -140,7 +140,7 @@ export const IssuesPage = ({
   const nothing = query.trim()
     ? "No issues match."
     : status === "open"
-      ? "Nothing has gone wrong. Problems in your widgets, bots and providers show here."
+      ? "Nothing has gone wrong. Problems in your widgets, bots and connections show here."
       : status === "muted"
         ? "Nothing is muted. Mute an error that keeps coming back and doesn't matter, and it shows here instead."
         : "No resolved issues.";

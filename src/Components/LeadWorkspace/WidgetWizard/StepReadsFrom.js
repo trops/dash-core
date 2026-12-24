@@ -50,8 +50,8 @@ export const StepReadsFrom = ({
         <WizardAnswer>
           {reads.none ? (
             <span className={`text-sm ${muted}`}>
-              Add one on the Providers page, then ask again — this conversation
-              keeps your place.
+              Add one on the Connections page, then ask again — this
+              conversation keeps your place.
             </span>
           ) : (
             <ProviderPick rows={rows} onUse={onUse} readOnly={readOnly} />
@@ -62,15 +62,15 @@ export const StepReadsFrom = ({
       <StepQuestion
         question={
           reads.none
-            ? `None of your providers can give ${name} what it needs yet.`
+            ? `None of your connections can give ${name} what it needs yet.`
             : `Where should ${name} read from?`
         }
         why={
           reads.none
             ? null
             : n === 1
-              ? `One of your providers can do this. Should ${name} read from it?`
-              : `${n} of your providers can do this. Which should ${name} read from? Pick one, or more than one to see them together in one list.`
+              ? `One of your connections can do this. Should ${name} read from it?`
+              : `${n} of your connections can do this. Which should ${name} read from? Pick one, or more than one to see them together in one list.`
         }
       />
     </ChatMessage>

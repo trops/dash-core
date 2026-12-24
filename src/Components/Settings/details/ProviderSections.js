@@ -29,6 +29,8 @@ export const CredentialFields = ({
   onReveal = null,
   // One field to a row (Finish setting it up's key, the board).
   wide = false,
+  // False while there's nothing it could show.
+  canShow = true,
 }) => {
   const { strong } = useConfigTokens();
   // Secrets shown as text (the board's Show / Hide beside the field).
@@ -79,7 +81,7 @@ export const CredentialFields = ({
                   showLabel={false}
                 />
               </div>
-              {f.secret ? (
+              {f.secret && canShow ? (
                 <Button3
                   size="sm"
                   title={shown.has(f.key) ? "Hide" : "Show"}
@@ -237,6 +239,7 @@ export const SignInSection = ({
   onChange,
   authorize = null,
   empty = null,
+  canShow = true,
   help = "Secrets stay on this Mac, in the keychain.",
 }) => {
   const { muted } = useConfigTokens();
@@ -261,6 +264,7 @@ export const SignInSection = ({
           values={values}
           masked={masked}
           onReveal={onReveal}
+          canShow={canShow}
           onChange={onChange}
         />
       ) : (

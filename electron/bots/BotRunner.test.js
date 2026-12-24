@@ -1796,7 +1796,7 @@ describe("BotRunner — GitHub sign-in (DASH-55)", () => {
     assert.equal(warned.length, 1);
     assert.match(
       warned[0].message,
-      /check the token in this bot's GitHub provider/,
+      /check the token in this bot's GitHub connection/,
     );
   });
 
@@ -1904,7 +1904,7 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
     // The user's line keeps the fix.
     assert.equal(
       refusalsOf(record)[0].message,
-      "PR Bot can't run `git push -u origin feat/DASH-1`: it's on the bot's blocked commands (\"git push\"). Take \"git push\" off the bot's Commands, or give it a provider tool that does this.",
+      "PR Bot can't run `git push -u origin feat/DASH-1`: it's on the bot's blocked commands (\"git push\"). Take \"git push\" off the bot's Commands, or give it a connection's tool that does this.",
     );
     assert.equal(refusalsOf(record)[0].kind, "command");
     assert.equal(refusalsOf(record)[0].section, "commands");
@@ -1983,7 +1983,7 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
     );
     assert.equal(
       refusalsOf(record)[0].message,
-      "PR Bot can't use `merge_pull_request {\"number\":4}`: it isn't one of the bot's tools on github. Add the tool to the bot's github tools, on its Providers.",
+      "PR Bot can't use `merge_pull_request {\"number\":4}`: it isn't one of the bot's tools on github. Add the tool to the bot's github tools, on its Connections.",
     );
     assert.equal(refusalsOf(record)[0].section, "providers");
   });
@@ -2010,8 +2010,8 @@ describe("BotRunner.run — refusals (DASH-115)", () => {
     });
     assert.equal(record.status, "completed");
     const [r] = refusalsOf(record);
-    assert.match(r.message, /no provider on this computer has that tool/);
-    assert.match(r.message, /Settings › Providers/);
+    assert.match(r.message, /no connection on this computer has that tool/);
+    assert.match(r.message, /Settings › Connections/);
   });
 
   it("in a self-test, its own block isn't a failure: listed as skipped, and the bot carries on", async () => {
@@ -2201,7 +2201,7 @@ describe("BotRunner.run — a strict bot's refusal (DASH-116)", () => {
     assert.equal(record.status, "failed");
     assert.equal(
       record.error,
-      "PR Bot can't run `git push origin x`: it isn't in the bot's allowed commands. Add it on the bot's Commands, or give it a provider tool that does this.",
+      "PR Bot can't run `git push origin x`: it isn't in the bot's allowed commands. Add it on the bot's Commands, or give it a connection's tool that does this.",
     );
   });
 });

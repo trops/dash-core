@@ -38,7 +38,7 @@ export const ProviderForm = ({
   initialValues = {},
   onSubmit,
   onCancel,
-  submitLabel = "Create Provider",
+  submitLabel = "Create Connection",
   providerType = "",
   onTestConnection = null,
   isTesting = false,
@@ -114,7 +114,7 @@ export const ProviderForm = ({
 
     // Validate provider name
     if (!providerName?.trim()) {
-      newErrors.providerName = "Provider name is required";
+      newErrors.providerName = "Connection name is required";
     }
 
     // Validate credential fields
@@ -166,10 +166,10 @@ export const ProviderForm = ({
     <div className="flex flex-col gap-6 p-6 h-full">
       {/* Provider Name Field */}
       <div className="flex flex-col gap-2">
-        <FormLabel label="Provider Name" required={true} />
+        <FormLabel label="Connection Name" required={true} />
 
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Give this provider a descriptive name (e.g., "Algolia Production",
+          Give this connection a descriptive name (e.g., "Algolia Production",
           "Slack Dev")
         </p>
 
@@ -187,7 +187,7 @@ export const ProviderForm = ({
               });
             }
           }}
-          placeholder="Enter provider name"
+          placeholder="Enter connection name"
           className={errors.providerName ? "border-red-500" : ""}
         />
 

@@ -569,7 +569,7 @@ export const CellPreview = ({
             ))}
           {missing ? (
             <span className="text-sm" data-testid="cell-preview-missing">
-              {`It needs a ${missing.type} connection — set one up under Providers to preview it with real data.`}
+              {`It needs a ${missing.type} connection — set one up under Connections to preview it with real data.`}
             </span>
           ) : null}
           {unchosen ? (

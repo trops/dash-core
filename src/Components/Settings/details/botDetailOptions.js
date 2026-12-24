@@ -104,7 +104,7 @@ export const BUILTIN_OPTIONS = [
   { value: "all", label: "All" },
 ];
 export const BUILTIN_HINTS = {
-  none: "Uses only its providers' tools: no files, no shell commands, no web fetches.",
+  none: "Uses only its connections' tools: no files, no shell commands, no web fetches.",
   "read-only":
     "Can read and search files (Read, Glob, Grep). It can't write files or run shell commands.",
   all: "Can read, write and edit files, run shell commands and fetch web pages, as its approval policy allows.",

@@ -162,7 +162,7 @@ describe("WidgetPreview (NAV-011)", () => {
   it("a required provider with nothing set up: no run, a Set up link", () => {
     const { onSetUpProvider } = setup({ appProviders: {} });
     expect(
-      screen.getByText("Needs a slack provider to show live data."),
+      screen.getByText("Needs a connection to slack to show live data."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start preview" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
@@ -171,7 +171,7 @@ describe("WidgetPreview (NAV-011)", () => {
 
   it("picks the default for the type, and the provider can be changed", async () => {
     setup();
-    const picker = screen.getByLabelText("slack provider");
+    const picker = screen.getByLabelText("slack connection");
     expect(picker).toHaveValue("Slack Work");
     fireEvent.change(picker, { target: { value: "Other" } });
     expect(screen.getByText(/Uses Other/)).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("WidgetPreview (NAV-011)", () => {
         "Algolia MCP": { type: "algolia", providerClass: "mcp" },
       },
     });
-    const picker = screen.getByLabelText("algolia provider");
+    const picker = screen.getByLabelText("algolia connection");
     expect(
       Array.from(picker.querySelectorAll("option")).map((o) => o.textContent),
     ).toEqual(["Algolia Keys"]);
@@ -204,7 +204,7 @@ describe("WidgetPreview (NAV-011)", () => {
     setup({
       appProviders: { Other: { type: "slack", providerClass: "mcp" } },
     });
-    expect(screen.getByLabelText("slack provider")).toHaveValue("Other");
+    expect(screen.getByLabelText("slack connection")).toHaveValue("Other");
     expect(screen.getByRole("button", { name: "Start preview" })).toBeTruthy();
   });
 
@@ -216,10 +216,10 @@ describe("WidgetPreview (NAV-011)", () => {
       },
     });
     expect(
-      screen.getByText("Choose a slack provider to run the preview."),
+      screen.getByText("Choose a connection to slack to run the preview."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start preview" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("slack provider"), {
+    fireEvent.change(screen.getByLabelText("slack connection"), {
       target: { value: "B" },
     });
     expect(screen.getByRole("button", { name: "Start preview" })).toBeTruthy();
@@ -229,7 +229,7 @@ describe("WidgetPreview (NAV-011)", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Start preview" }));
     await screen.findByTestId("sandbox");
-    fireEvent.change(screen.getByLabelText("slack provider"), {
+    fireEvent.change(screen.getByLabelText("slack connection"), {
       target: { value: "Other" },
     });
     expect(screen.queryByTestId("sandbox")).toBeNull();
@@ -301,7 +301,7 @@ describe("WidgetPreview (NAV-011)", () => {
         },
       });
       expect(window.mainApi.widgets.readBundle).not.toHaveBeenCalled();
-      fireEvent.change(screen.getByLabelText("algolia provider"), {
+      fireEvent.change(screen.getByLabelText("algolia connection"), {
         target: { value: "B" },
       });
       expect(await screen.findByTestId("sandbox")).toBeInTheDocument();

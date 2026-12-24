@@ -238,14 +238,14 @@ describe("failureView", () => {
               botId: "r",
               provider: "Atlassian",
               message:
-                "Reporter's provider Atlassian isn't working (it didn't start): fix it on the Providers page",
+                "Reporter's connection Atlassian isn't working (it didn't start): fix it on the Connections page",
             },
           ],
         },
       ]),
     );
     expect(failureTitle(v)).toBe(
-      "Failed at Reporter: its provider Atlassian isn't working",
+      "Failed at Reporter: its connection Atlassian isn't working",
     );
     expect(v.action.type).toBe("check-setup");
   });

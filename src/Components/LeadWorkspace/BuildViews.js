@@ -948,7 +948,7 @@ const BuildChoices = ({ chat, state, build, actions }) => {
         />
         {actions.changePlan ? (
           <span className={`text-xs ${muted}`}>
-            Something bigger, like a different provider?{" "}
+            Something bigger, like a different connection?{" "}
             <TextLink
               title="Change the plan instead"
               onClick={actions.changePlan}

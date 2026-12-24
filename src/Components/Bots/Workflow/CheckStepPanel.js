@@ -312,7 +312,7 @@ function CheckSettings({
                 <SelectInput
                   ariaLabel={i.label}
                   value={lacksProvider(i, v, sources) ? "" : v}
-                  placeholder={sources ? "Choose a provider" : "Looking…"}
+                  placeholder={sources ? "Choose a connection" : "Looking…"}
                   options={(callable(sources) || []).map((s) => ({
                     value: s.name,
                     label: s.name,

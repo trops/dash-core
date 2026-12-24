@@ -25,6 +25,7 @@
  */
 import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { botsOnTeam } from "../../Bots/teamUtils";
+import { canUseProvider } from "../../../utils/providerUtils";
 import {
   CONNECTOR_PREFIX,
   botPicksOn,
@@ -157,11 +158,17 @@ export function buildConnections({
     const widgets = rows.map((b) => {
       const value = b.ownProviderName || "";
       const resolved = value ? (exists(value) ? value : "") : dashboard;
+      // A widget is offered only the kind of connection it was written for.
+      const usable = (name) =>
+        !byName[name] ||
+        canUseProvider({ type, providerClass: b.providerClass }, byName[name]);
       return {
         ...b,
         value,
+        cantUse: !!value && !usable(value),
+        names: list.filter((p) => usable(p.name)).map((p) => p.name),
         resolved,
-        needs: !!b.required && !resolved,
+        needs: !!b.required && (!resolved || !usable(resolved)),
       };
     });
     const botRows = [];
@@ -220,6 +227,24 @@ export function accountOptions(svc) {
     value: a.name,
     label: a.isDefaultForType ? `${a.name} (default)` : a.name,
   }));
+}
+
+/** A widget's picker: Same as dashboard, then the accounts it can use. */
+export function widgetOptions(svc, row) {
+  return [
+    sameAsDashboard(svc),
+    ...accountOptions(svc).filter(
+      (o) => !row.names || row.names.includes(o.value),
+    ),
+    ...(row.cantUse
+      ? [
+          {
+            value: row.value,
+            label: `${row.value} (doesn't work with this widget)`,
+          },
+        ]
+      : []),
+  ];
 }
 
 /** "Same as dashboard (trops)", or "No account yet" when it has none. */

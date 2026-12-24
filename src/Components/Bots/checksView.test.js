@@ -132,7 +132,7 @@ describe("checksView", () => {
       /needs a command/,
     );
     expect(draftError(draftOf({ steps: [newCheck("compare")] }), "b1")).toMatch(
-      /provider and a tool/,
+      /connection and a tool/,
     );
   });
 

@@ -132,7 +132,7 @@ export const WebSocketProviderForm = ({
 
   function validate() {
     const errs = {};
-    if (!name.trim()) errs.name = "Provider name is required";
+    if (!name.trim()) errs.name = "Connection name is required";
     if (!url.trim()) errs.url = "WebSocket URL is required";
     else if (!isValidWsUrl(url))
       errs.url = "URL must start with ws:// or wss://";
@@ -209,7 +209,7 @@ export const WebSocketProviderForm = ({
       .filter(Boolean);
 
     // Its own connection, so testing an edit never closes the live one.
-    const testName = `${name.trim() || "New provider"} (connection test)`;
+    const testName = `${name.trim() || "New connection"} (connection test)`;
     const startTime = Date.now();
 
     try {
@@ -262,7 +262,9 @@ export const WebSocketProviderForm = ({
         )}
         <SubHeading3
           title={
-            isEditMode ? "Edit WebSocket Provider" : "New WebSocket Provider"
+            isEditMode
+              ? "Edit WebSocket Connection"
+              : "New WebSocket Connection"
           }
           padding={false}
         />
@@ -270,7 +272,7 @@ export const WebSocketProviderForm = ({
         {/* Provider Name */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-medium text-gray-400">
-            Provider Name
+            Connection Name
           </label>
           <InputText
             value={name}

@@ -80,7 +80,7 @@ describe("checking a bot's steps when it's saved", () => {
     );
     assert.match(
       stepsError([{ name: "a", tool: "just_a_tool" }], "setup"),
-      /provider/,
+      /connection/,
     );
     assert.match(
       stepsError(

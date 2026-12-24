@@ -69,7 +69,7 @@ const botsApi = () =>
   null;
 
 export const CHECK_SETUP_HELP =
-  "Dash checks each bot's providers and AI login start, its required settings have values, and the repos it uses can be reached.";
+  "Dash checks each bot's connections and AI login start, its required settings have values, and the repos it uses can be reached.";
 export const REPO_CHECKS_HELP =
   "Each repo keeps the commands that prove a change works (set up, then validate) in .dash/checks.";
 export const SETTINGS_HELP =

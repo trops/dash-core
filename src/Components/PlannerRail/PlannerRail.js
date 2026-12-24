@@ -516,8 +516,16 @@ export const PlannerRail = ({
           </div>
           <div
             className="px-4 pt-1 flex-shrink-0"
-            // In the full view the tabs keep the rail's width.
-            style={expanded ? { maxWidth: 432 } : undefined}
+            // In the full view the tabs keep the rail's width; this box, and
+            // the line under it, run the whole window (John, 2026-12-24).
+            style={
+              expanded
+                ? {
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 406px)",
+                  }
+                : undefined
+            }
           >
             <SegmentedControl
               block

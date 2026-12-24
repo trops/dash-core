@@ -305,7 +305,7 @@ describe("errorNextSteps (TEAM-011 gaps)", () => {
 
   it("points provider problems at the Providers page", () => {
     for (const text of [
-      "Slack couldn't start: Authentication required: …. Check its settings on the Providers page.",
+      "Slack couldn't start: Authentication required: …. Check its settings on the Connections page.",
       "Token expired",
       "403 Forbidden",
     ]) {
@@ -314,7 +314,7 @@ describe("errorNextSteps (TEAM-011 gaps)", () => {
     expect(errorNextSteps("Token expired")[1]).toEqual({
       action: "open-settings",
       section: "providers",
-      label: "Open Providers",
+      label: "Open Connections",
     });
   });
 
@@ -530,8 +530,8 @@ describe("skipNotice (TEAM-015)", () => {
     expect(skipNotice("Inbox Watch", "a run is already in progress")).toBe(
       "Inbox Watch is busy with another run — send again when it finishes.",
     );
-    expect(skipNotice("Inbox Watch", "no AI provider")).toBe(
-      "Inbox Watch didn't run: no AI provider. Your message is still in the box.",
+    expect(skipNotice("Inbox Watch", "no AI connection")).toBe(
+      "Inbox Watch didn't run: no AI connection. Your message is still in the box.",
     );
     expect(skipNotice(null, null)).toBe(
       "This bot didn't run. Your message is still in the box.",

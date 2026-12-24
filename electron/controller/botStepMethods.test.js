@@ -225,7 +225,7 @@ describe("setup before the AI", () => {
     });
     assert.equal(calls.length, 0);
     assert.equal(out.status, "failed");
-    assert.match(out.error, /isn't one of Triage's providers/);
+    assert.match(out.error, /isn't one of Triage's connections/);
   });
 });
 

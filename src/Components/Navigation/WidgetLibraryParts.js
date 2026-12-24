@@ -184,12 +184,12 @@ export const WidgetFilterSelects = ({
       />
       <SelectInput
         size="sm"
-        ariaLabel="Providers"
+        ariaLabel="Connections"
         value={filters.provider}
         onChange={(v) => setFilter("provider")(value(v))}
         options={[
-          { value: "all", label: "All Providers" },
-          { value: "none", label: "No Providers" },
+          { value: "all", label: "All Connections" },
+          { value: "none", label: "No Connections" },
           ...providers.map((p) => ({ value: p, label: p })),
         ]}
       />

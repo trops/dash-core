@@ -74,7 +74,7 @@ ${R} .dr-chat-row-reply>*{max-width:100%!important}
 ${R} .dr-chat-you{background:${ink(9)}!important;color:${ink(94)}!important;border:0!important;border-radius:14px!important;padding:11px 16px!important;font-size:15px!important;line-height:1.55!important}
 ${R} .dr-chat-avatar{background:${ink(12)}!important;color:${ink(80)}!important}
 ${R} [data-testid="workspace-build-event"]{font-size:14px!important;gap:10px!important}${R} [data-testid="workspace-build-event"] span{font-family:${sans}!important;padding-top:0!important;padding-bottom:0!important;color:${ink(58)}!important}${R} [data-testid="workspace-build-event"] span+span{border:0!important;padding:0!important}
-${R} [data-testid="workspace-about"]{border:0!important;padding:0!important}${R} div:has(>[data-testid="workspace-about"]){border:0!important;padding:0 24px 8px!important}
+${R} [data-testid="workspace-about"]{border:0!important;padding:0!important}${R} div:has(>[data-testid="workspace-about"]){border:0!important;padding:12px 24px 8px!important}
 ${R} .dr-section-label{font:600 14px/1.4 ${sans}!important;letter-spacing:0!important;text-transform:none!important;color:${ink(92)}!important}
 ${R} :is(.dr-card,[data-testid="workspace-build-card"],[data-testid="workspace-plan-card"]>button){background:${ink(4)}!important;border:1px solid ${ink(9)}!important;border-radius:12px!important}
 ${R} .dr-chat-composer{border:0!important;padding:8px 24px 20px!important;max-width:760px;margin:0 auto}

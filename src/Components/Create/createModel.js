@@ -298,7 +298,7 @@ export function dashboardPackageSections(pkg, preview = null) {
     ...(v.providers || []).map((x) => (x && (x.type || x.name)) || null),
     ...(v.providerTypes || p.providerTypes || []),
   ]).map(providerLabel);
-  if (providers.length) out.push(["Required providers", providers]);
+  if (providers.length) out.push(["Required connections", providers]);
   const perms = v.permissions || p.permissions || null;
   if (perms && typeof perms === "object") {
     const tools = Object.entries(perms).map(([server, block]) =>
@@ -340,7 +340,7 @@ export function widgetPackageSections(pkg) {
       ((w && w.providers) || []).map((x) => x && x.type),
     ),
   ]).map(providerLabel);
-  if (providers.length) out.push(["Required providers", providers]);
+  if (providers.length) out.push(["Required connections", providers]);
   return out;
 }
 
@@ -374,7 +374,7 @@ export function botPackageSections(pkg, { defaultModel = "" } = {}) {
       members.filter(Boolean),
     ]);
   const providers = uniq(p.providerTypes || []).map(providerLabel);
-  if (providers.length) out.push(["Required providers", providers]);
+  if (providers.length) out.push(["Required connections", providers]);
   // "Claude Sonnet 5.5 · Your default for new bots" (the board's row).
   out.push([
     "Model",
@@ -477,7 +477,7 @@ export function dashboardCopySections(
       v && typeof v === "object" ? Object.values(v) : [v],
     ),
   ).map(String);
-  if (providers.length) out.push(["Providers it uses", providers]);
+  if (providers.length) out.push(["Connections it uses", providers]);
   return out;
 }
 

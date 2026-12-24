@@ -397,7 +397,7 @@ describe("WidgetsPage — one list of every widget (DASH-345)", () => {
     });
     expect(listRows()).toEqual(["Channel Messages", "Slack Channels"]);
     expect(count()).toHaveTextContent("2 of 5 widgets");
-    fireEvent.change(screen.getByLabelText("Providers"), {
+    fireEvent.change(screen.getByLabelText("Connections"), {
       target: { value: "slack" },
     });
     expect(listRows()).toEqual(["Slack Channels"]);
@@ -422,7 +422,7 @@ describe("WidgetsPage — one list of every widget (DASH-345)", () => {
       within(screen.getByRole("group", { name: "Filters" }))
         .getAllByRole("combobox")
         .map((c) => c.getAttribute("aria-label")),
-    ).toEqual(["Show", "Packages", "Providers", "Events", "Handlers"]);
+    ).toEqual(["Show", "Packages", "Connections", "Events", "Handlers"]);
   });
 
   it("nothing matches: says so, with Clear filters", () => {
@@ -673,7 +673,7 @@ describe("WidgetsPage package detail (DASH-300)", () => {
     );
     expect(onOpenAppSettings).toHaveBeenCalledWith("providers", "Slack Work");
     const perms = within(detail()).getByTestId("package-permissions");
-    expect(perms).toHaveTextContent("Reaches slack through its provider.");
+    expect(perms).toHaveTextContent("Reaches slack through its connection.");
     fireEvent.click(
       within(perms).getByRole("button", {
         name: "Manage in Permissions & approvals",

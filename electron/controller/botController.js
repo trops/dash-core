@@ -390,6 +390,7 @@ const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 // A team's repo copies, kept up to date before its jobs (DASH-204).
 const { repoCopiesBefore } = require("./repoCopyMethods");
 
+const { holdOn, onePerType } = require("../bots/pickedConnections");
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const connectionMethods = require("./botConnectionMethods"); // a run's connections
@@ -6121,7 +6122,7 @@ const botController = {
       return {
         error: "not_remote",
         message: builtin
-          ? "This is a built-in tool (not a provider's), so it can only be answered in Dash."
+          ? "This is a built-in tool (not a connection's), so it can only be answered in Dash."
           : "This approval isn't for a task given over MCP (it's work started in Dash, or a question asked with ask_team_lead), so it can only be answered in Dash.",
       };
     }
@@ -7771,6 +7772,8 @@ const botController = {
             if (this._builderHold === hold) this._builderHold = null;
           };
         },
+        // The connections a widget runs on, while it's built and checked.
+        holdConnections: (picks) => holdOn(this, picks),
         // Every dashboard, for an update's placed copies (DASH-252).
         workspaces: () => this._workspaces(),
         // A cell build's preview inputs: the draft's (or installed widget's)
@@ -9442,7 +9445,9 @@ const botController = {
    * description, inputSchema) — what a widget calling it must send. With
    * { folders: true } (the Builder's guide) a file provider also says which
    * folders it can use. → { [type]: { provider, tools, notes } }; a type
-   * with no running provider is left out.
+   * with no running provider is left out. Of several, the one the build uses
+   * (holdConnections), else the type's default, else the first: two
+   * connections to one service can have different tools.
    */
   async _liveToolsFor(types = [], { folders = false } = {}) {
     const want = new Set((Array.isArray(types) ? types : []).map(String));
@@ -9455,14 +9460,7 @@ const botController = {
     } catch (_e) {
       all = [];
     }
-    // The first of each type — the one a widget of that type gets.
-    const mine = [];
-    for (const p of all || []) {
-      if (!p || !p.name || p.providerClass !== "mcp" || !want.has(p.type)) {
-        continue;
-      }
-      if (!mine.some((m) => m.type === p.type)) mine.push(p);
-    }
+    const mine = onePerType(all, want, this._connectionHold);
     if (!mine.length) return {};
     if (this._mcp.startServer) {
       const started = ensureBotServers({
@@ -10014,7 +10012,7 @@ const botController = {
         `${names} couldn't be used: ${
           (listed && listed.message) ||
           "Dash couldn't read your Claude connectors."
-        } Check Providers › ${granted[0].name}.`,
+        } Check Connections › ${granted[0].name}.`,
       );
     }
     const all = listed.connectors || [];

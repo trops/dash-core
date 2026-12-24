@@ -145,7 +145,7 @@ function setup({ appProviders = providers, claudeConnectors, ...props } = {}) {
   return { ...utils, dashApi, onOpenDashboardConfig };
 }
 
-const list = () => screen.getByRole("list", { name: "Providers" });
+const list = () => screen.getByRole("list", { name: "Connections" });
 const detail = () => screen.getByTestId("provider-detail");
 // A card (Settings › Connections): one button with its app, name and status.
 const nameButtons = () => within(list()).queryAllByTestId("provider-row");
@@ -164,7 +164,7 @@ const renameAndSave = (from, to = `${from} Work`) => {
   fireEvent.click(
     within(detail()).getByRole("button", { name: `Rename ${from}` }),
   );
-  fireEvent.change(within(detail()).getByLabelText("Provider name"), {
+  fireEvent.change(within(detail()).getByLabelText("Connection name"), {
     target: { value: to },
   });
   fireEvent.click(within(detail()).getByRole("button", { name: "Save" }));
@@ -478,7 +478,7 @@ describe("ProvidersSection detail (NAV-007)", () => {
     fromMenu(/Delete/);
     expect(
       within(screen.getByTestId("confirmation-modal")).getByText(
-        "Slack is used by Kitchen Sink and Loose. Once it's deleted, they need another provider picked before they work again. This can't be undone.",
+        "Slack is used by Kitchen Sink and Loose. Once it's deleted, they need another connection picked before they work again. This can't be undone.",
       ),
     ).toBeInTheDocument();
   });
@@ -630,7 +630,7 @@ describe("ProvidersSection deep links (NAV-007 AC2)", () => {
 describe("ProvidersSection empty state (design audit)", () => {
   it("with no connections at all: the ways to add one", () => {
     setup({ appProviders: {} });
-    expect(screen.queryByRole("list", { name: "Providers" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Connections" })).toBeNull();
     expect(screen.queryByTestId("provider-detail")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "API key" }));
     // Its form opens in place.
@@ -661,7 +661,7 @@ describe("ProvidersSection — LLM connectors (38)", () => {
     // Nothing saved yet: its tools first.
     expect(utils.dashApi.saveProvider).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Name")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add connection" }));
     const [appId, name, data] = utils.dashApi.saveProvider.mock.calls[0];
     expect(appId).toBe("app");
     expect(name).toBe("Google Calendar (Claude)");
@@ -689,7 +689,9 @@ describe("ProvidersSection — LLM connectors (38)", () => {
     );
     // No tools ticked: nothing to add.
     fireEvent.click(screen.getByLabelText("list_events"));
-    expect(screen.getByRole("button", { name: "Add provider" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Add connection" }),
+    ).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
       await screen.findByRole("button", { name: "Add Google Calendar" }),
@@ -903,10 +905,10 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
     expect(
       within(fresh).getByRole("button", { name: "Create" }),
     ).toBeDisabled();
-    fireEvent.change(within(fresh).getByLabelText("Provider name"), {
+    fireEvent.change(within(fresh).getByLabelText("Connection name"), {
       target: { value: "OpenAI" },
     });
-    fireEvent.change(within(fresh).getByLabelText("Provider type"), {
+    fireEvent.change(within(fresh).getByLabelText("Connection type"), {
       target: { value: "openai" },
     });
     fireEvent.change(within(fresh).getByLabelText("apiKey value"), {
@@ -934,6 +936,6 @@ describe("ProvidersSection — edited in place (DASH-298)", () => {
       initialProviderClass: "credential",
       initialProviderType: "algolia",
     });
-    expect(screen.getByLabelText("Provider type")).toHaveValue("algolia");
+    expect(screen.getByLabelText("Connection type")).toHaveValue("algolia");
   });
 });

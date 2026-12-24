@@ -121,14 +121,14 @@ function createWebFetchServer(credentials, opts = {}) {
   const serverName = opts.serverName || "Web Fetch";
   const doFetch = opts.fetch || safeFetch;
   const shrink = opts.shrink || nativeShrink;
-  const where = (setting) => `(Providers › ${serverName} › ${setting})`;
+  const where = (setting) => `(Connections › ${serverName} › ${setting})`;
 
   // Plain-language errors that point at the setting involved (AC8).
   function explain(err) {
     const msg = (err && err.message) || String(err);
     if (!(err instanceof WebFetchError)) return msg;
     if (err.code === "TOO_LARGE") {
-      return `${msg.replace("; limit ", "; this provider's limit is ")} ${where("Max download size")}`;
+      return `${msg.replace("; limit ", "; this connection's limit is ")} ${where("Max download size")}`;
     }
     if (err.code === "SITE_NOT_ALLOWED")
       return `${msg} ${where("Allowed sites")}`;

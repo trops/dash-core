@@ -29,7 +29,11 @@ export function railChipsShown({
 export const TICK_MS = 60000;
 export const SIDE_MIN = 320;
 export const SIDE_MAX = 900;
-export const WIDE = 760;
+export const expandedWidth = (width) =>
+  Math.max(
+    Math.round((typeof window !== "undefined" ? window.innerWidth : 1600) / 2),
+    width,
+  );
 // Narrower than this (frames 35, 36): the left column folds to ☰ and
 // Outputs becomes a button that slides over the conversation.
 export const NARROW_AT = 1100;

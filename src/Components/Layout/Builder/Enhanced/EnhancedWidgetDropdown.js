@@ -42,7 +42,10 @@ import { AppContext } from "../../../../Context/App/AppContext";
 import { ProviderForm } from "../../../Provider/ProviderForm";
 import { ToolSelector } from "../../../Settings/details/ToolSelector";
 import { deriveFormFields } from "../../../../utils/mcpUtils";
-import { getUserConfigurableProviders } from "../../../../utils/providerUtils";
+import {
+  canUseProvider,
+  getUserConfigurableProviders,
+} from "../../../../utils/providerUtils";
 import { RegistryAuthModal } from "../../../Registry/RegistryAuthModal";
 import { InstallProgressModal } from "../../../Settings/details/InstallProgressModal";
 import { cleanIpcError } from "../../../../utils/errorUtils";
@@ -579,7 +582,7 @@ export const EnhancedWidgetDropdown = ({
           error,
         );
         setInlineCreateError(
-          `Failed to create provider: ${error?.message || "Unknown error"}`,
+          `Failed to create connection: ${error?.message || "Unknown error"}`,
         );
         setIsCreatingProvider(false);
       },
@@ -622,7 +625,7 @@ export const EnhancedWidgetDropdown = ({
   const inlineValidateForm = () => {
     const errors = {};
     if (!inlineProviderName?.trim()) {
-      errors.providerName = "Provider name is required";
+      errors.providerName = "Connection name is required";
     }
     inlineFormFields.forEach((field) => {
       if (field.required && !inlineCredentialData[field.key]?.trim()) {
@@ -788,7 +791,7 @@ export const EnhancedWidgetDropdown = ({
           error,
         );
         setInlineCreateError(
-          `Failed to create provider: ${error?.message || "Unknown error"}`,
+          `Failed to create connection: ${error?.message || "Unknown error"}`,
         );
         setIsCreatingProvider(false);
       },
@@ -1356,10 +1359,12 @@ export const EnhancedWidgetDropdown = ({
                           onChange={(e) => setSelectedProvider(e.target.value)}
                           className={`px-2 py-1 rounded text-xs bg-transparent border ${currentTheme["border-primary-medium"] || "border-gray-700"} ${currentTheme["text-primary-light"] || "text-gray-300"} focus:outline-none appearance-none cursor-pointer`}
                         >
-                          <option value="all">All Providers</option>
+                          <option value="all">All Connections</option>
                           {getUniqueProviders().map((provider) => (
                             <option key={provider} value={provider}>
-                              {provider === "none" ? "No Providers" : provider}
+                              {provider === "none"
+                                ? "No Connections"
+                                : provider}
                             </option>
                           ))}
                         </select>
@@ -1595,7 +1600,7 @@ export const EnhancedWidgetDropdown = ({
                                     padding={false}
                                     className="text-xs font-semibold text-gray-400 mb-2"
                                   >
-                                    REQUIRED PROVIDERS
+                                    REQUIRED CONNECTIONS
                                   </Paragraph>
                                   <div className="space-y-2">
                                     {getUserConfigurableProviders(
@@ -1604,8 +1609,8 @@ export const EnhancedWidgetDropdown = ({
                                       // Get available providers of this type
                                       const providersOfType = Object.values(
                                         availableProviders,
-                                      ).filter(
-                                        (p) => p.type === providerReq.type,
+                                      ).filter((p) =>
+                                        canUseProvider(providerReq, p),
                                       );
 
                                       return (
@@ -1633,7 +1638,7 @@ export const EnhancedWidgetDropdown = ({
                                             className={`w-full px-3 py-2 rounded text-sm ${currentTheme["bg-primary-medium"]} ${currentTheme["text-primary-light"]} ${currentTheme["border-primary-medium"]} border`}
                                           >
                                             <option value="">
-                                              -- Select Provider --
+                                              -- Select Connection --
                                             </option>
                                             {providersOfType.map((p) => (
                                               <option
@@ -1667,7 +1672,7 @@ export const EnhancedWidgetDropdown = ({
                                               <p className="text-xs font-semibold text-gray-400 mb-2">
                                                 CREATE NEW{" "}
                                                 {providerReq.type.toUpperCase()}{" "}
-                                                PROVIDER
+                                                CONNECTION
                                               </p>
 
                                               {inlineCreateError && (
@@ -1748,7 +1753,7 @@ export const EnhancedWidgetDropdown = ({
                                                         {/* Provider Name */}
                                                         <div className="flex flex-col gap-1">
                                                           <FormLabel
-                                                            label="Provider Name"
+                                                            label="Connection Name"
                                                             required={true}
                                                           />
                                                           <InputText
@@ -1777,7 +1782,7 @@ export const EnhancedWidgetDropdown = ({
                                                                 );
                                                               }
                                                             }}
-                                                            placeholder="Enter provider name"
+                                                            placeholder="Enter connection name"
                                                           />
                                                           {inlineFormErrors.providerName && (
                                                             <p className="text-xs text-red-400">
@@ -2121,7 +2126,7 @@ export const EnhancedWidgetDropdown = ({
                                                   submitLabel={
                                                     isCreatingProvider
                                                       ? "Creating..."
-                                                      : "Create Provider"
+                                                      : "Create Connection"
                                                   }
                                                   providerType={
                                                     providerReq.type

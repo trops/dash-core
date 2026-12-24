@@ -80,7 +80,7 @@ function readableError(error) {
 function suggestionHint(error, provider) {
   const { suggestion } = readableError(error);
   return suggestion
-    ? `${provider || "The provider"} suggests: ${suggestion}`
+    ? `${provider || "The connection"} suggests: ${suggestion}`
     : "";
 }
 
@@ -107,7 +107,7 @@ function pathOutside(error) {
 }
 
 /** The likely cause of an error, in plain words — or "". */
-function likelyCause(error, { provider = "its provider" } = {}) {
+function likelyCause(error, { provider = "its connection" } = {}) {
   const e = String(error || "");
   const outside = pathOutside(e);
   if (outside) {
@@ -133,7 +133,7 @@ function likelyCause(error, { provider = "its provider" } = {}) {
     return `${provider}'s sign-in has expired or was refused — sign in again.`;
   }
   if (/permission gate|not allowed|isn't allowed/i.test(e)) {
-    return `The widget isn't allowed to use that tool — check the provider's allowed tools.`;
+    return `The widget isn't allowed to use that tool — check the connection's allowed tools.`;
   }
   if (/\b403\b|forbidden|permission/i.test(e)) {
     return `${provider} refused it — the account may not have access.`;
@@ -268,7 +268,7 @@ function botRunIssues({ bot, run }) {
           }
         : null,
       hint: likelyCause(run.error || (badCall && badCall.error), {
-        provider: (badCall && badCall.provider) || "its provider",
+        provider: (badCall && badCall.provider) || "its connection",
       }),
     });
   }
@@ -288,7 +288,7 @@ function botRunIssues({ bot, run }) {
         asset,
         severity: "problem",
         cause: "sign-in",
-        title: `${provider || "A provider"} couldn't sign in`,
+        title: `${provider || "A connection"} couldn't sign in`,
         message: String(c.error),
         call: {
           provider,
@@ -297,7 +297,7 @@ function botRunIssues({ bot, run }) {
           error: c.error || "",
         },
         ...(provider ? { related: { provider } } : {}),
-        hint: likelyCause(c.error, { provider: provider || "its provider" }),
+        hint: likelyCause(c.error, { provider: provider || "its connection" }),
       });
     }
   }

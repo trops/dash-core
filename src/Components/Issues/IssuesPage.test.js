@@ -162,7 +162,7 @@ test("the list: Issues, search, Open / Muted / Resolved, grouped by kind", async
   ).toEqual(["Open", "Muted", "Resolved"]);
   expect(
     screen.getAllByTestId("issue-group").map((g) => g.textContent),
-  ).toEqual(["Widgets", "Bots", "Providers"]);
+  ).toEqual(["Widgets", "Bots", "Connections"]);
   // No add button.
   expect(screen.queryByRole("button", { name: /^\+/ })).toBeNull();
 });
@@ -178,7 +178,7 @@ test("a row: its dot, title, where, and ×N when it happened more than once", as
   expect(within(first).getByTestId("issue-row-count")).toHaveTextContent("×12");
   // Once: no count.
   expect(within(rows()[1]).queryByTestId("issue-row-count")).toBeNull();
-  expect(within(rows()[2]).getByText("provider")).toBeInTheDocument();
+  expect(within(rows()[2]).getByText("connection")).toBeInTheDocument();
 });
 
 test("search finds issues by title, name and dashboard", async () => {
@@ -267,7 +267,7 @@ test("a row opens its detail", async () => {
     "true",
   );
   expect(screen.getByTestId("issue-header")).toHaveTextContent(
-    "Issue · provider",
+    "Issue · connection",
   );
 });
 

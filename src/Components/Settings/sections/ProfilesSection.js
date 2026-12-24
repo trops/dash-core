@@ -441,8 +441,8 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
           <span className={`text-sm ${muted} max-w-prose`}>
             A profile is its own set of dashboards, bots, folders and themes. It
             starts empty — choose what it holds after you create it, or use
-            Duplicate on an existing profile to start from a copy. Providers and
-            their keys are shared by every profile.
+            Duplicate on an existing profile to start from a copy. Connections
+            and their keys are shared by every profile.
           </span>
           <div className="max-w-sm">
             <InputText
@@ -667,9 +667,9 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
                 parts.length ? ` · ${parts.join(", ")}` : ""
               }.${
                 (res.providersAdded || []).length
-                  ? ` ${plural(res.providersAdded.length, "provider")} added without ${
+                  ? ` ${plural(res.providersAdded.length, "connection")} added without ${
                       res.providersAdded.length === 1 ? "its key" : "their keys"
-                    } — Providers shows what each needs.`
+                    } — Connections shows what each needs.`
                   : ""
               }${
                 (res.secretsToEnter || []).length

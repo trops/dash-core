@@ -223,7 +223,7 @@ describe("running a package", () => {
     );
     assert.equal(
       noProvider.reason,
-      "github-issue-exists needs a github provider: give the bot one",
+      "github-issue-exists needs a github connection: give the bot one",
     );
     const noInput = await runPackageCheck(
       { kind: "package", package: "jira-ticket-exists" },

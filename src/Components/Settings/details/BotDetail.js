@@ -455,7 +455,7 @@ export const BotDetail = ({
     missing: !!s.missing,
     // The kind tag by the name says Claude connector; the status doesn't.
     status: s.missing
-      ? "No longer set up on the Providers page"
+      ? "No longer set up on the Connections page"
       : s.connector
         ? s.status === "connected"
           ? `Connected · ${s.toolCount ?? 0} tools`

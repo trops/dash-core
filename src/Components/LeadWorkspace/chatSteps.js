@@ -212,7 +212,7 @@ export function chatSteps(ctx) {
               : "Here's the whole widget — one part needs you.",
             why: reviewSet
               ? "I proposed what you didn't say. Check each part and change anything now — it's free until it's built."
-              : "Which provider it reads from. The rest I proposed — check it, change anything.",
+              : "Which connection it reads from. The rest I proposed — check it, change anything.",
           },
         };
     const answers = wizardOn ? stepAnswers(wp.wizard.piece, wp.providers) : {};
@@ -536,7 +536,7 @@ export function chatSteps(ctx) {
                               n.selected ||
                               (n.options.length
                                 ? `Choose which ${providerLabel(n.type)}`
-                                : `Needs a ${providerLabel(n.type)} provider`),
+                                : `Needs a ${providerLabel(n.type)} connection`),
                           )
                           .join(", ")
                       : "Nothing — it needs no connection",
@@ -570,7 +570,7 @@ export function chatSteps(ctx) {
                   reuseMissing
                     ? `${reuseName} reads from ${providerLabel(
                         reuseMissing.type,
-                      )}, and you don't have one yet. Add one on the Providers page, then come back — this conversation keeps your place.`
+                      )}, and you don't have one yet. Add one on the Connections page, then come back — this conversation keeps your place.`
                     : reuseUnpicked
                       ? `Choose which ${providerLabel(
                           reuseUnpicked.type,
@@ -753,6 +753,8 @@ export function chatSteps(ctx) {
           {before}
           <JobStrip
             conversationId={conversationId}
+            // A build under way (or failed) says how it went itself.
+            atAnswer={!!m && m.who === "lead" && !wp.build}
             workspaceId={
               contact && contact.recipient
                 ? contact.recipient.dashboardId

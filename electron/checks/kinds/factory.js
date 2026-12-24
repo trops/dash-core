@@ -441,8 +441,8 @@ async function prCi(check, input, deps) {
   const noChecks = ciSeconds(check.noChecksSec, DEFAULT_NO_CHECKS_SEC, limit);
   const slug = `${pr.owner}/${pr.repo}`;
   const who = token
-    ? "the GitHub provider's token"
-    : "Dash (no GitHub provider is signed in for this bot)";
+    ? "the GitHub connection's token"
+    : "Dash (no GitHub connection is signed in for this bot)";
   // The helper reads the PR from the handoff Dash found it in.
   const ctx = contextFor(
     { handoff: { prUrl: pr.url } },

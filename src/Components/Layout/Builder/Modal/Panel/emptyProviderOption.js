@@ -5,5 +5,5 @@
  */
 export function emptyProviderOption({ defaultName, required }) {
   if (defaultName) return `— use default (${defaultName}) —`;
-  return required ? "— select a provider —" : "— none —";
+  return required ? "— select a connection —" : "— none —";
 }

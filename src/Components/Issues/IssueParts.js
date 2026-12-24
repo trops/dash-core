@@ -137,7 +137,7 @@ export function callRows(issue, { withProvider = false, now } = {}) {
   const call = (issue && issue.call) || null;
   return [
     withProvider && call && call.provider
-      ? { label: "Provider", value: call.provider }
+      ? { label: "Connection", value: call.provider }
       : null,
     {
       label: "Call",

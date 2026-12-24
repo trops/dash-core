@@ -769,7 +769,7 @@ describe("SaveProfileModal — include keys and passwords", () => {
     expect(screen.queryByLabelText("Phrase to lock them")).toBeNull();
     fireEvent.click(sw);
     expect(
-      screen.getByText("8 provider keys · 3 passwords typed into widgets"),
+      screen.getByText("8 connection keys · 3 passwords typed into widgets"),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Phrase to lock them"), {
       target: { value: "purple otter river" },

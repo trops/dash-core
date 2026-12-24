@@ -723,7 +723,7 @@ export const ClaudeConnectorDetail = ({
           <>
             {onBack ? <Button title="Back" size="sm" onClick={onBack} /> : null}
             <Button
-              title={saving ? "Adding…" : "Add provider"}
+              title={saving ? "Adding…" : "Add connection"}
               size="sm"
               disabled={!picked.size || saving}
               onClick={save}

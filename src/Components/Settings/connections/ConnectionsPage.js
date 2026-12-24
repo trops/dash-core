@@ -178,7 +178,7 @@ export const ConnectionsPage = ({
       {mine.length ? (
         <>
           <h3>Connected</h3>
-          <div className="cx-mine" role="list" aria-label="Providers">
+          <div className="cx-mine" role="list" aria-label="Connections">
             {mine.map(({ name, label, service, provider }) => {
               const st = status.statusOf(name);
               const short = providerShort(st);

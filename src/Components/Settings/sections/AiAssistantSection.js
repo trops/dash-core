@@ -667,7 +667,7 @@ function ApiKeyField({ anthropic, appContext }) {
         </div>
         <span className={`text-xs ${muted}`} role="status">
           {note ||
-            `Saved as the "${name}" provider, encrypted on this computer. Manage it on the Providers page too.`}
+            `Saved as the "${name}" connection, encrypted on this computer. Manage it on the Connections page too.`}
         </span>
       </div>
     );

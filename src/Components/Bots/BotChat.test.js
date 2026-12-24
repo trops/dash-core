@@ -340,7 +340,7 @@ describe("BotChat — triggers and next steps (TEAM-011 gaps)", () => {
     await waitFor(() =>
       expect(api.run).toHaveBeenCalledWith("b1", "Check inbox", false),
     );
-    expect(screen.queryByText("Open Providers")).toBeNull();
+    expect(screen.queryByText("Open Connections")).toBeNull();
   });
 
   it("a provider problem also offers Open Providers", async () => {
@@ -352,7 +352,7 @@ describe("BotChat — triggers and next steps (TEAM-011 gaps)", () => {
         prompt: "x",
       },
     ]);
-    fireEvent.click(await screen.findByText("Open Providers"));
+    fireEvent.click(await screen.findByText("Open Connections"));
     expect(onOpenSettings).toHaveBeenCalledWith("providers");
   });
 
@@ -375,7 +375,7 @@ describe("BotChat — triggers and next steps (TEAM-011 gaps)", () => {
         "Your credit balance is too low to access the Anthropic API.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Open Providers")).toBeNull();
+    expect(screen.queryByText("Open Connections")).toBeNull();
     fireEvent.click(screen.getByText("Change AI model"));
     expect(onChangeModel).toHaveBeenCalled();
   });

@@ -393,13 +393,13 @@ export function providerDeleteMessage(name, usage, { connector = false } = {}) {
     ? " It stays in your Claude account."
     : " This can't be undone.";
   if (!usage) {
-    return `Widgets and bots that use ${name} will need another provider picked before they work again.${end}`;
+    return `Widgets and bots that use ${name} will need another connection picked before they work again.${end}`;
   }
   const usedBy = providerUsedByNames(usage);
   if (!usedBy) return `Nothing uses ${name}.${end}`;
   return `${name} is used by ${usedBy}. Once it's ${
     connector ? "removed" : "deleted"
-  }, they need another provider picked before they work again.${end}`;
+  }, they need another connection picked before they work again.${end}`;
 }
 
 /**
@@ -413,7 +413,7 @@ export function providerRenameMessage(from, to, usage) {
   }
   const usedBy = providerUsedByNames(usage);
   if (!usedBy) return null;
-  return `${from} is used by ${usedBy}. They find providers by name, so after the rename to ${to} they won't work until you pick ${to} for them.`;
+  return `${from} is used by ${usedBy}. They find connections by name, so after the rename to ${to} they won't work until you pick ${to} for them.`;
 }
 
 const GROUPS = [

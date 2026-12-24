@@ -397,6 +397,26 @@ describe("JobStrip", () => {
     window.removeEventListener("dash:open-page", onPage);
   });
 
+  it("once the chat has moved on, a done job goes; a running one stays", async () => {
+    withApi();
+    window.mainApi.bots.listJobs.mockResolvedValue([
+      { ...JOBS[0], id: "job_x", conversationId: "conv_x", status: "done" },
+      JOBS[0],
+    ]);
+    const { unmount } = render(
+      <JobStrip conversationId="conv_x" workspaceId="1" />,
+    );
+    expect(await screen.findByTestId("job-strip")).toHaveTextContent("Done");
+    unmount();
+    render(
+      <>
+        <JobStrip conversationId="conv_x" workspaceId="1" atAnswer={false} />
+        <JobStrip conversationId="conv_1" workspaceId="1" atAnswer={false} />
+      </>,
+    );
+    expect(await screen.findByTestId("job-strip")).toHaveTextContent("Running");
+  });
+
   it("nothing when the conversation started no job", async () => {
     withApi();
     const { container } = render(
@@ -998,7 +1018,7 @@ describe("a refused command or tool on the job page (DASH-115)", () => {
         kind: "command",
         what: "git push -u origin feat/DASH-1",
         why: "it's on the bot's blocked commands (\"git push\")",
-        fix: 'Take "git push" off the bot\'s Commands, or give it a provider tool that does this.',
+        fix: 'Take "git push" off the bot\'s Commands, or give it a connection tool that does this.',
         section: "commands",
         message: "PR Bot can't run `git push -u origin feat/DASH-1`: …",
       },
@@ -1011,24 +1031,24 @@ describe("a refused command or tool on the job page (DASH-115)", () => {
         kind: "tool",
         what: 'merge_pull_request {"number":4}',
         why: "it isn't one of the bot's tools on GitHub",
-        fix: "Add the tool to the bot's GitHub tools, on its Providers.",
+        fix: "Add the tool to the bot's GitHub tools, on its Connections.",
         section: "providers",
         message: "PR Bot can't use `merge_pull_request`: …",
       },
-      button: "Open PR Bot's Providers",
+      button: "Open PR Bot's Connections",
       focus: "providers",
     },
     {
-      name: "a missing provider",
+      name: "a missing connection",
       refusal: {
         kind: "tool",
         what: "create_issue",
-        why: "no provider on this computer has that tool",
-        fix: "Add or sign in to the provider in Settings › Providers, then give it to the bot on its Providers.",
+        why: "no connection on this computer has that tool",
+        fix: "Add or sign in to the connection in Settings › Connections, then give it to the bot on its Connections.",
         section: "providers",
         message: "PR Bot can't use `create_issue`: …",
       },
-      button: "Open PR Bot's Providers",
+      button: "Open PR Bot's Connections",
       focus: "providers",
     },
   ];

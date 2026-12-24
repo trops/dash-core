@@ -95,7 +95,7 @@ function sentence(entry) {
     case "ran-read-only":
       return `${botOf(e)} ran read-only ${toolOn(e)} without asking`;
     case "refused-unconfigured":
-      return `Refused ${e.tool || "a tool"} for ${botOf(e)} — it isn't on one of the bot's providers`;
+      return `Refused ${e.tool || "a tool"} for ${botOf(e)} — it isn't on one of the bot's connections`;
     case "refused-paused":
       return `Refused ${toolOn(e)} for ${botOf(e)} — the bot is paused`;
     case "grant-saved":

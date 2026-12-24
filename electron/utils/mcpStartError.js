@@ -11,7 +11,7 @@
  */
 "use strict";
 
-const NEXT_STEP = "Check its settings on the Providers page.";
+const NEXT_STEP = "Check its settings on the Connections page.";
 const MAX_REASON = 300;
 
 // SDK messages that say nothing about the cause.

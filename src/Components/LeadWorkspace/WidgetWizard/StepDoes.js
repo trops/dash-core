@@ -11,7 +11,7 @@ import { readsFromLabel, refreshChoices } from "./widgetSpec";
  * The Planner's question for step 2, for its chat bubble.
  */
 export const doesQuestion = (piece, providers = [], live = null) => {
-  const from = readsFromLabel(piece, providers) || "its provider";
+  const from = readsFromLabel(piece, providers) || "its connection";
   return offeredChanges(piece, providers, live).length
     ? {
         question: `Can it change anything on ${from}?`,
@@ -52,7 +52,7 @@ export const StepDoes = ({
   const [valid, setValid] = useState(true);
   const onValidity = useCallback((v) => setValid(v), []);
   const checking = !!live && live.status === "reading";
-  const from = readsFromLabel(piece, providers) || "Its provider";
+  const from = readsFromLabel(piece, providers) || "Its connection";
   const [ticked, setTicked] = useState(() =>
     (Array.isArray(piece.changes) ? piece.changes : []).filter((t) =>
       tools.some((x) => x.tool === t),

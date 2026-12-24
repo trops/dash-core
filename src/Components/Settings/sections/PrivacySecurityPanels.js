@@ -98,6 +98,12 @@ export const EnforcementSettings = ({ draft }) => {
           <SwitchRow
             label="Enforce widget MCP permissions"
             description="Every widget MCP tool call goes through the runtime gate; calls without a matching grant are denied. Off: widgets can call any MCP server (legacy behavior)."
+            risk={enforce ? "safe" : "risky"}
+            riskWhy={
+              enforce
+                ? ""
+                : "Any widget can use every service you've connected, without asking you."
+            }
             checked={enforce}
             onChange={(on) => toggle("enforce", on)}
           />

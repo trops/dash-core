@@ -62,7 +62,7 @@ export const ConnectorAddStep = ({
         )}
         <div className="flex flex-row items-center gap-2">
           <Button
-            title={saving ? "Adding…" : "Add provider"}
+            title={saving ? "Adding…" : "Add connection"}
             size="sm"
             disabled={!picked.size || saving}
             onClick={onSave}

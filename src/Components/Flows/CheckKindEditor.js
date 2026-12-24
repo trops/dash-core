@@ -39,7 +39,7 @@ export const KIND_INTRO = {
     "Run a command you already have. Its output is kept as proof; force push and publish stay blocked.",
   script:
     "Write a short function, or have AI write it once. You read it before it's saved; it runs without AI.",
-  tool: "Ask a provider for a fact and check the answer. Only tools that can't change anything are offered.",
+  tool: "Ask a connection for a fact and check the answer. Only tools that can't change anything are offered.",
   repo: "Run a check the repo keeps in .dash/checks, like CI. It's read from the base branch, so the work being checked can't change it.",
 };
 
@@ -51,7 +51,7 @@ Object.assign(KIND_INTRO, {
   "git-committed":
     "Built in: at least one commit past the base branch, and nothing uncommitted. No AI, no shell to write.",
   "pr-ci":
-    "Built in: the PR in the handoff (prUrl) has CI that passed. It waits for CI, using the bot's GitHub provider.",
+    "Built in: the PR in the handoff (prUrl) has CI that passed. It waits for CI, using the bot's GitHub connection.",
   "handoff-has":
     "Built in: the bot's handoff has each of these keys, not empty.",
   helper:
@@ -266,7 +266,7 @@ export const PackageCheckEditor = ({ check, patch, muted = "" }) => {
       />
       {pkg ? (
         <span className={`text-xs ${muted}`}>
-          {`${pkg.description || ""}${pkg.needs && pkg.needs.provider ? ` Needs a ${pkg.needs.provider} provider.` : ""}${pkg.needs && pkg.needs.commands ? ` Runs ${pkg.needs.commands.join(", ")}.` : ""}`}
+          {`${pkg.description || ""}${pkg.needs && pkg.needs.provider ? ` Needs a ${pkg.needs.provider} connection.` : ""}${pkg.needs && pkg.needs.commands ? ` Runs ${pkg.needs.commands.join(", ")}.` : ""}`}
         </span>
       ) : null}
       {pkg
@@ -836,9 +836,9 @@ export const CheckKindEditor = ({
           <div className="flex flex-row gap-2">
             <div className="flex-1">
               <SelectInput
-                label="Provider"
+                label="Connection"
                 value={check.server || ""}
-                placeholder={tools ? "Choose a provider" : "Looking…"}
+                placeholder={tools ? "Choose a connection" : "Looking…"}
                 options={(tools || []).map((s) => ({
                   value: s.server,
                   label: s.connected ? s.server : `${s.server} (not connected)`,

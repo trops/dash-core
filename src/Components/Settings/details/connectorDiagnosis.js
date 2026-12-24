@@ -396,10 +396,10 @@ export function connectorDiagnosis({
       badge: badge("warning", "Not found in your Claude account"),
       cause: {
         title: `Your account has a connector called “${other.name}” — not “${connectorName(server)}”`,
-        text: `This provider looks for a connector named ${connectorName(server)}. Your Claude account has one named ${other.name}${other.status === "connected" ? ", connected" : ""}. If it's the same ${name}, use it for this provider — your bots keep working.`,
+        text: `This connection looks for a connector named ${connectorName(server)}. Your Claude account has one named ${other.name}${other.status === "connected" ? ", connected" : ""}. If it's the same ${name}, use it for this connection — your bots keep working.`,
         action: {
           kind: "rebind",
-          label: `Use ${other.name} for this provider`,
+          label: `Use ${other.name} for this connection`,
           arg: other.server,
         },
       },

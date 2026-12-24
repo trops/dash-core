@@ -67,7 +67,7 @@ function readOnlyTool(deps = {}) {
   return async (provider, name, args = {}) => {
     const server = String(provider || "");
     const tool = String(name || "");
-    if (!server || !tool) throw new Error("Name the provider and the tool");
+    if (!server || !tool) throw new Error("Name the connection and the tool");
     const readOnly = deps.isReadOnly
       ? deps.isReadOnly(server, tool)
       : READ_NAME.test(tool);

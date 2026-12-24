@@ -130,7 +130,7 @@ async function runBotSteps(
       if (!(resolved.mcpServers || []).includes(provider)) {
         return {
           isError: true,
-          text: `"${provider}" isn't one of ${botName}'s providers: add it to the bot, or fix the step`,
+          text: `"${provider}" isn't one of ${botName}'s connections: add it to the bot, or fix the step`,
         };
       }
       // A self-test (DASH-109): a tool that could change something isn't

@@ -81,14 +81,14 @@ export const NewApiKeyProvider = ({
             <SectionLabel text="API key" />
             <div className="flex flex-row gap-2">
               <InputText
-                ariaLabel="Provider name"
+                ariaLabel="Connection name"
                 placeholder="Name it (e.g. OpenAI)"
                 value={name}
                 autoFocus
                 onChange={setName}
               />
               <InputText
-                ariaLabel="Provider type"
+                ariaLabel="Connection type"
                 placeholder="Type (e.g. algolia, openai)"
                 value={type}
                 onChange={setType}
@@ -145,7 +145,7 @@ export const NewApiKeyProvider = ({
         </DetailSection>
       </div>
       <SettingsSaveBar
-        note="A new provider. Create saves it; Discard drops it."
+        note="A new connection. Create saves it; Discard drops it."
         dirty={dirty}
         saving={saving}
         saveLabel="Create"

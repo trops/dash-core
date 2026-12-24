@@ -46,7 +46,7 @@ describe("withoutProvidersPageTip / firstLineClipped", () => {
   it("drops the trailing tip only", () => {
     expect(
       withoutProvidersPageTip(
-        "Slack couldn't start: x. Check its settings on the Providers page.",
+        "Slack couldn't start: x. Check its settings on the Connections page.",
       ),
     ).toBe("Slack couldn't start: x.");
     expect(withoutProvidersPageTip("plain")).toBe("plain");
@@ -128,7 +128,7 @@ describe("happenedText / whereKicker / whatHappenedLines (DASH-303)", () => {
       whereKicker({ asset: { kind: "widget", dashboardName: "Life HQ" } }),
     ).toBe("widget on Life HQ");
     expect(whereKicker({ asset: { kind: "bot" } })).toBe("bot");
-    expect(whereKicker({ asset: { kind: "provider" } })).toBe("provider");
+    expect(whereKicker({ asset: { kind: "provider" } })).toBe("connection");
   });
   it("a failed call with no likely cause says what it tried", () => {
     expect(
