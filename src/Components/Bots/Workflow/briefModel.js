@@ -16,25 +16,24 @@ const list = (v) => (Array.isArray(v) ? v : []);
 
 /**
  * The workflow's bots for the picker, in line order, each with its step
- * number in the line (checks and stops count as steps, as on the Workflow
- * screen): `{ id, name, av, step, bot }`.
+ * number in the line (only bots are numbered, as on the Workflow screen): `{ id, name, av, step, bot }`.
  */
 export function briefBots(steps = []) {
   const out = [];
-  list(steps).forEach((s, i) => {
+  list(steps).forEach((s) => {
     if (s && s.k === "bot" && s.bot)
       out.push({
         id: s.botId,
         name: s.name,
         av: initialsOf(s.bot),
-        step: i + 1,
+        step: out.length + 1,
         bot: s.bot,
       });
   });
   return out;
 }
 
-/** "Reviewer · step 7 of Fix DASH bugs" — the picker's words after the name. */
+/** "Reviewer · step 4 of Fix DASH bugs" — the picker's words after the name. */
 export function stepText(entry, workflowName) {
   if (!entry) return "";
   return workflowName

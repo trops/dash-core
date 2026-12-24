@@ -9,12 +9,13 @@ import {
   Card,
   FontAwesomeIcon,
   SectionLabel,
+  StatusBadge,
   SubHeading3,
   Switch,
   Tag,
   useDashTokens,
 } from "@trops/dash-react";
-import { loopText } from "./workflowModel";
+import { plural } from "./workflowModel";
 import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
@@ -55,7 +56,7 @@ export const KINDS = {
   },
 };
 
-const FAIL_INK = {
+export const FAIL_INK = {
   back: undefined,
   ask: "var(--amber)",
   stop: "var(--red)",
@@ -94,7 +95,7 @@ export function Block({
     <div
       data-testid={testId}
       data-selected={selected ? "true" : undefined}
-      className="block w-full overflow-hidden"
+      className="block w-full shrink-0 overflow-hidden"
       style={{
         borderTop: edge,
         borderRight: edge,
@@ -115,7 +116,7 @@ export function Block({
  */
 export function Gap({ label, kinds = [], onAdd, plus = true }) {
   return (
-    <div className="relative" style={{ height: 44 }}>
+    <div className="relative shrink-0" style={{ height: 44 }}>
       <div
         className="absolute"
         style={{
@@ -144,9 +145,16 @@ export function Gap({ label, kinds = [], onAdd, plus = true }) {
   );
 }
 
-/** A step in the line: its number, kind, name and (a check) where a fail goes. */
-export function StepRow({ step, n, selected = false, onPick }) {
-  const m = KINDS[step.k];
+/**
+ * A bot in the line (AC18: the line is its bots): its number, its name, and
+ * at the right how many checks it has, and **Your OK** when a stop of its
+ * waits for you there. No checks: nothing there. A new step not placed yet
+ * has no `checks`.
+ */
+export function StepRow({ name, n, checks = [], selected = false, onPick }) {
+  const m = KINDS.bot;
+  const stops = checks.filter((s) => s.k === "stop").length;
+  const many = checks.length - stops;
   return (
     <Block bar={m.bar} selected={selected} testId="workflow-step">
       <ListRow
@@ -167,21 +175,64 @@ export function StepRow({ step, n, selected = false, onPick }) {
             <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
           </span>
         }
-        title={<span className="text-xs font-semibold">{step.name}</span>}
+        title={<span className="text-xs font-semibold">{name}</span>}
         control={
-          step.k === "check" ? (
-            <Caption
-              className="font-mono whitespace-nowrap pr-2"
-              style={
-                FAIL_INK[step.fail] ? { color: FAIL_INK[step.fail] } : undefined
-              }
-            >
-              {loopText(step)}
-            </Caption>
+          checks.length ? (
+            <span className="flex items-center gap-3 pr-2">
+              {stops ? (
+                <StatusBadge dot={false} state="warning" label="⏸ Your OK" />
+              ) : null}
+              {many ? (
+                <Caption className="whitespace-nowrap">
+                  {plural(many, "check", "checks")}
+                </Caption>
+              ) : null}
+            </span>
           ) : null
         }
       />
     </Block>
+  );
+}
+
+/** A step panel's last row: ↑ ↓, and Remove `what` at the right. */
+export function StepFooter({
+  canUp = false,
+  canDown = false,
+  onUp,
+  onDown,
+  onRemove,
+  what = "step",
+}) {
+  return (
+    <div
+      className="flex items-center gap-2 pt-3"
+      style={{ borderTop: "1px solid var(--hairline)" }}
+    >
+      <ButtonIcon3
+        icon="arrow-up"
+        variant="outline"
+        size="sm"
+        ariaLabel="Move up"
+        disabled={!canUp}
+        onClick={onUp}
+      />
+      <ButtonIcon3
+        icon="arrow-down"
+        variant="outline"
+        size="sm"
+        ariaLabel="Move down"
+        disabled={!canDown}
+        onClick={onDown}
+      />
+      <div className="flex-1" />
+      <Button3
+        title={`Remove ${what}`}
+        size="sm"
+        danger="text"
+        onClick={onRemove}
+      />
+    </div>
   );
 }
 
@@ -382,94 +433,6 @@ export function stepSummary(bot, team = null) {
     ["Asks before", [can.asks]],
     ["Model", [(bot && bot.model) || "Recommended"]],
   ];
-}
-
-/**
- * A bot step's panel (the Workflow Bot Step story, DASH-336): "Step N",
- * its name and **Edit bot** (its window over the workflow), a summary, and
- * Move up / Move down / Remove step. The story's "Which bot" swap, Tries
- * and Max turns steppers and Repos list aren't here: nothing behind them
- * yet.
- */
-export function BotStepPanel({
-  bot,
-  team = null,
-  n,
-  canUp,
-  canDown,
-  onEdit,
-  onUp,
-  onDown,
-  onRemove,
-}) {
-  const t = useDashTokens();
-  return (
-    <>
-      <DetailHead
-        kicker={`Step ${n}`}
-        title={bot.name || "Bot"}
-        action={<Button2 title="Edit bot" size="sm" onClick={onEdit} />}
-      />
-      <Card variant="outline" padding="px-3 py-3">
-        <div
-          className="flex flex-col gap-3 text-sm"
-          data-testid="workflow-bot-summary"
-        >
-          {stepSummary(bot, team).map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1 min-w-0">
-              <span className={`text-xs ${t.muted}`}>{k}</span>
-              <div
-                className={`min-w-0 break-words ${t.text}`}
-                // SOUL.md's first lines; Edit bot has all of it.
-                style={
-                  k === "SOUL.md"
-                    ? {
-                        display: "-webkit-box",
-                        WebkitBoxOrient: "vertical",
-                        WebkitLineClamp: 14,
-                        overflow: "hidden",
-                      }
-                    : undefined
-                }
-              >
-                {v.map((line, i) => (
-                  <div key={i}>{line}</div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <div
-        className="flex items-center gap-2 pt-3"
-        style={{ borderTop: "1px solid var(--hairline)" }}
-      >
-        <ButtonIcon3
-          icon="arrow-up"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move up"
-          disabled={!canUp}
-          onClick={onUp}
-        />
-        <ButtonIcon3
-          icon="arrow-down"
-          variant="outline"
-          size="sm"
-          ariaLabel="Move down"
-          disabled={!canDown}
-          onClick={onDown}
-        />
-        <div className="flex-1" />
-        <Button3
-          title="Remove step"
-          size="sm"
-          danger="text"
-          onClick={onRemove}
-        />
-      </div>
-    </>
-  );
 }
 
 /**

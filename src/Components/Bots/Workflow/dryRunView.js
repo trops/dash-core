@@ -93,6 +93,7 @@ function optionsOf(bot, teamSettings) {
 /**
  * Every step in order: `{ id, step, n, kind, name, included, locked,
  * needsSetup, first, from, hasTicket, settings, options }`.
+ *   n          a bot's number on the line; null for a check or a stop
  *   included   it runs (its box is on and it can)
  *   locked     its box can't be changed (needs setup, or its bot is out)
  *   first      the first included bot step: "What should it work on?"
@@ -120,7 +121,8 @@ export function dryRunRows({
   const botIn = new Map();
   let firstDone = false;
   let lastBot = null;
-  return (steps || []).map((s, i) => {
+  let bots = 0;
+  return (steps || []).map((s) => {
     const id = stepIdOf(s);
     const g = byBot.get(String(s.botId)) || null;
     if (s.k === "bot") {
@@ -139,7 +141,7 @@ export function dryRunRows({
       const row = {
         id,
         step: s,
-        n: i + 1,
+        n: (bots += 1),
         kind: "bot",
         name: s.name,
         included,
@@ -171,7 +173,7 @@ export function dryRunRows({
     return {
       id,
       step: s,
-      n: i + 1,
+      n: null,
       kind: s.k,
       name: s.name,
       included: botOn && !off.has(id),
