@@ -174,3 +174,32 @@ describe("installManifestChecks", () => {
     assert.equal(relinkSteps(bot.checks, {}), bot.checks);
   });
 });
+
+describe("a copied check's credit", () => {
+  it("travels with the workflow, to whoever installs it (CHK-007 AC13)", () => {
+    const remixedFrom = {
+      kind: "check",
+      name: "Changelog has an entry",
+      package: "@ann/checks",
+      version: "1.2.0",
+      by: "Ann",
+    };
+    const { checks } = exportLibraryChecks(
+      [bot],
+      [{ ...library[0], remixedFrom }],
+    );
+    assert.deepEqual(checks[0].remixedFrom, remixedFrom);
+    const read = readManifestChecks({ checks });
+    assert.deepEqual(read.errors, []);
+    const saved = [];
+    installManifestChecks({
+      checks: read.checks,
+      workflow: "Release notes",
+      store: {
+        save: (c) => (saved.push(c), { check: { id: "chk_new" } }),
+        markPackageCame: () => {},
+      },
+    });
+    assert.deepEqual(saved[0].remixedFrom, remixedFrom);
+  });
+});

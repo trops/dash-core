@@ -33,6 +33,13 @@ function idsOf(bots) {
   return out;
 }
 
+/** An input's key and words: its label, and what it means. */
+const told = (i) => ({
+  key: i.key,
+  label: i.label,
+  ...(i.help ? { help: i.help } : {}),
+});
+
 /** A check of yours as it travels: no id's history, no secret defaults. */
 function travelling(entry) {
   return {
@@ -43,9 +50,11 @@ function travelling(entry) {
     check: JSON.parse(JSON.stringify(entry.check || {})),
     inputs: (entry.inputs || []).map((i) =>
       i.secret
-        ? { key: i.key, label: i.label, default: "", secret: true }
-        : { key: i.key, label: i.label, default: i.default },
+        ? { ...told(i), default: "", secret: true }
+        : { ...told(i), default: i.default },
     ),
+    // Whose check it was copied from: the credit travels with it.
+    ...(entry.remixedFrom ? { remixedFrom: { ...entry.remixedFrom } } : {}),
   };
 }
 

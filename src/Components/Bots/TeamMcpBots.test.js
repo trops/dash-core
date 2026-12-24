@@ -87,4 +87,21 @@ describe("TeamMcpBots", () => {
     fireEvent.click(screen.getByText("Open Settings › MCP Server"));
     expect(open).toHaveBeenCalled();
   });
+
+  it("on for all teams: on, locked, and says where to change it", async () => {
+    window.mainApi.bots.getMcpBotSettings = jest.fn(async () => ({
+      asksPassphrase: false,
+      allTeams: true,
+      teams: [],
+    }));
+    tools = [{ name: "create_bot", group: "bots", on: true }];
+    render(<TeamMcpBots workspaceId="new" onOpenMcpSettings={jest.fn()} />);
+    const sw = await screen.findByLabelText(MCP_BOTS_TITLE);
+    expect(sw).toBeChecked();
+    expect(sw).toBeDisabled();
+    expect(screen.getByTestId("team-mcp-bots-line")).toHaveTextContent(
+      "It's on for all teams",
+    );
+    expect(screen.getByText("Open Settings › MCP Server")).toBeInTheDocument();
+  });
 });

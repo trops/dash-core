@@ -9,6 +9,7 @@ import {
   SelectInput,
   TextArea,
 } from "@trops/dash-react";
+import { CodeEditorStyle, CommandEditor } from "../Checks/CommandEditor";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { PanelSection } from "./SidePanel";
 import { HelperCheckEditor } from "./HelperCheckEditor";
@@ -576,12 +577,13 @@ export const CheckKindEditor = ({
 
       {check.kind === "command" ? (
         <>
-          <InputText
-            label="Command"
-            value={check.command || ""}
-            inputClassName="font-mono"
-            onChange={(v) => patch({ command: v })}
-          />
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold">Command</span>
+            <CommandEditor
+              value={check.command || ""}
+              onChange={(v) => patch({ command: v })}
+            />
+          </div>
           <div className="flex flex-row gap-2">
             <div className="flex-1">
               <SelectInput
@@ -813,6 +815,7 @@ export const CheckKindEditor = ({
             </div>
           ) : null}
           <div className={`h-64 rounded-md overflow-hidden border ${hairline}`}>
+            <CodeEditorStyle />
             <CodeEditorInline
               code={check.script || ""}
               setCode={(v) => patch({ script: v })}

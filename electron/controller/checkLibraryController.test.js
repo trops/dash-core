@@ -138,6 +138,30 @@ describe("checkLibraryController", () => {
     assert.match(lib.putOnStep({ ...at, values }).error, /wasn't saved/);
   });
 
+  it("a bot's own command is kept whole, survives edits, and stays off", () => {
+    const bots = fakeBots([
+      {
+        id: "coder",
+        name: "Coder",
+        checks: { steps: [{ ...cmdStep, held: true }] },
+      },
+      { id: "other", name: "Other", checks: { steps: [cmdStep] } },
+    ]);
+    const lib = createCheckLibraryController(bots, { file });
+    const check = lib.list().find((c) => c.name === "Lint passes");
+    const command = `npm run lint -- ${"src/a.js ".repeat(80)}x`;
+    const at = { botId: "coder", libraryId: check.id };
+    assert.equal(lib.putOnStep({ ...at, values: { command } }).ok, true);
+    const step = () => bots._store.get("coder").checks.steps[0];
+    assert.equal(step().check.command, command);
+    assert.equal(step().held, true);
+    lib.save({ ...check, check: { ...check.check, command: "npm run l2" } });
+    assert.equal(step().check.command, command);
+    assert.equal(
+      bots._store.get("other").checks.steps[0].check.command,
+      "npm run l2",
+    );
+  });
   it("a bot can't judge its own work", () => {
     const bots = fakeBots([{ id: "rev", name: "Reviewer", checks: null }]);
     const lib = createCheckLibraryController(bots, { file });

@@ -85,6 +85,8 @@ const DECLARED = [
   { name: "mergeWhenGreen", label: "Merge when CI is green", type: "boolean" },
 ];
 
+let mockAllTeams = false;
+
 function setup({
   bots = [lead, ...allBots],
   running = [],
@@ -136,6 +138,10 @@ function setup({
     save: jest.fn(async (def) => def),
     // Team tasks via MCP (DASH-338: on this page now).
     getTeamSettings: jest.fn(async () => ({ takesMcpTasks: false })),
+    getMcpBotSettings: jest.fn(async () => ({
+      allTeams: mockAllTeams,
+      teams: [],
+    })),
     getApprovalWaitHours: jest.fn(async () => 4),
     setTakesMcpTasks: jest.fn(async () => ({})),
     setAsksTaskPassphrase: jest.fn(async () => ({})),
@@ -1086,6 +1092,25 @@ describe("SharedValueForm kinds (John, 2026-12-15)", () => {
 });
 
 describe("TeamPage — Team tasks (John, 2026-12-17, DASH-338)", () => {
+  afterEach(() => {
+    mockAllTeams = false;
+  });
+
+  it("on for all teams in Settings: on, locked, says where, nothing unsaved", async () => {
+    mockAllTeams = true;
+    const { onChangeCount } = setup();
+    const takes = await screen.findByRole("switch", {
+      name: "Takes tasks via MCP",
+    });
+    await waitFor(() => expect(takes).toBeChecked());
+    expect(takes).toBeDisabled();
+    expect(screen.getByTestId("mcp-task-settings")).toHaveTextContent(
+      "It's on for all teams: change that in Settings › MCP Server.",
+    );
+    expect(screen.getByText("Ask for a passphrase first")).toBeInTheDocument();
+    expect(onChangeCount.mock.calls.every(([n]) => !n)).toBe(true);
+  });
+
   it("sits under Export and Publish; a change waits for Save, then is set", async () => {
     const { api, saveRef, onChangeCount } = setup();
     const takes = await screen.findByRole("switch", {

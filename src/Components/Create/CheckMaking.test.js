@@ -235,7 +235,7 @@ describe("Making a check", () => {
     expect(heard[0].id).toBe("chk_new");
     expect(
       screen.getByText(
-        "It's in Planner's checks on Fix DASH bugs, and in Settings › Workflow checks for any other workflow.",
+        "Its page is open in Fix DASH bugs: click Add check there to put it on Planner. It's in Settings › Workflow checks too, for any other workflow.",
       ),
     ).toBeInTheDocument();
   });

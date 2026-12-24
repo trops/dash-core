@@ -223,6 +223,17 @@ describe("duplicateOf", () => {
     expect(remixLine(d)).toBe(
       'Remix of "Validate doesn\'t rewrite files" from @trops/dash-check',
     );
+    // From the registry: who published it too.
+    const theirs = duplicateOf({
+      id: "pkg:@ann/checks",
+      source: "package",
+      name: "Changelog",
+      pkg: { id: "@ann/checks", version: "2.0.0", by: "Ann" },
+    });
+    expect(theirs.remixedFrom.by).toBe("Ann");
+    expect(remixLine(theirs)).toBe(
+      'Remix of "Changelog" from @ann/checks by Ann',
+    );
   });
   it("makes a built-in check yours with its defaults written in", () => {
     const d = duplicateOf({
@@ -240,5 +251,28 @@ describe("duplicateOf", () => {
       timeoutSec: 1800,
     });
     expect(d.inputs).toEqual([]);
+  });
+});
+
+describe("Dash's own starter checks are built in (CHK-007 AC14)", () => {
+  const view = require("./checkLibraryView");
+  const starter = {
+    id: "pkg:node-tests-pass",
+    name: "Node tests pass",
+    kind: "package",
+    source: "package",
+    uses: { by: "script" },
+    pkg: { id: "node-tests-pass", where: "Ships with Dash" },
+  };
+  it("lists and names them so; a real package stays under From packages", () => {
+    const [, packages, builtIn] = view.groupChecks([starter, pkg]);
+    expect(packages.items).toEqual([pkg]);
+    expect(builtIn.items).toEqual([starter]);
+    expect(view.kickerOf(starter)).toBe("Built in · ships with Dash");
+    expect(view.rowMeta(starter)).toBe("Script");
+    expect(view.lockedWhy(starter).edit).toMatch(/^It ships with Dash/);
+    expect(view.remixLine(view.duplicateOf(starter))).toBe(
+      'Remix of "Node tests pass" from Dash',
+    );
   });
 });

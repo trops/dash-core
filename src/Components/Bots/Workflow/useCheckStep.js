@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { checkPlace, failOf, movedCheck, newStepId } from "./workflowModel";
 import { BackToBot, StopStepPanel } from "./BotStepPanel";
-import { CheckStepPanel } from "./CheckStepPanel";
+import { AddCheckPanel, CheckPage } from "./CheckStepPanel";
+import { duplicateOf, whatOf } from "../../Checks/checkLibraryView";
 import { checkLibraryApi, useCheckLibrary } from "../../Checks/CheckParts";
+import { useToolSources } from "../TrackerSetting";
+import { firstValues, lacksProvider } from "./checkProviders";
 import { openCreate } from "../../../utils/openCreate";
 
 export const botsApi = () =>
@@ -21,14 +24,6 @@ export function parseCheckSel(sel) {
   return m ? { botId: m[1], index: Number(m[2]) } : null;
 }
 
-/** Which tab a saved step opens on (Pick a check unless it's its own). */
-export function modeOf(step) {
-  if (!step || step.libraryId) return "lib";
-  if (step.kind === "reviewer") return "bot";
-  if (step.check && step.check.kind === "command") return "cmd";
-  return "lib";
-}
-
 /** A bot's checks with its steps swapped / changed / taken out. */
 export function withSteps(bot, steps) {
   const c = bot.checks || {};
@@ -43,21 +38,74 @@ export function withSteps(bot, steps) {
     : null;
 }
 
+const commandCheck = (command) => ({
+  kind: "command",
+  command,
+  timeoutSec: 600,
+  passWhen: { type: "exit0" },
+});
+
+/** The command a check runs, as a setting this bot can change. */
+const commandInput = (command) => ({
+  key: "command",
+  label: "Command",
+  default: command || "",
+  required: true,
+});
+
+/** A check's settings: its command when it's one of yours, and its inputs. */
+const settingsOf = (check) => {
+  const inputs = (check && check.inputs) || [];
+  return check &&
+    check.source !== "package" &&
+    check.kind === "command" &&
+    !inputs.some((i) => i.key === "command")
+    ? [commandInput((check.check || {}).command), ...inputs]
+    : inputs;
+};
+
+/** What it checks. A command is shown whole under Settings, not repeated. */
+const whatFor = (check) =>
+  !String(check.what || "").trim() && (check.check || {}).kind === "command"
+    ? "Runs the command below on the work. It stops and fails at the first line that fails."
+    : whatOf(check);
+
 /** The required fields of a library check still empty, by label. */
-const emptyFields = (check, values = {}) =>
-  ((check && check.inputs) || [])
-    .filter(
-      (i) => i.required && !String(values[i.key] ?? i.default ?? "").trim(),
-    )
+const emptyIn = (inputs, values = {}, sources = null) =>
+  inputs
+    .filter((i) => {
+      const v = String(values[i.key] ?? i.default ?? "").trim();
+      return (i.required && !v) || lacksProvider(i, v, sources);
+    })
     .map((i) => i.label);
+
+const emptyFields = (check, values, sources) =>
+  emptyIn(settingsOf(check), values, sources);
+
+/** Whether `name` is a new name for one of yours in the library. */
+const newName = (check, name) =>
+  !!check &&
+  check.source === "yours" &&
+  name !== undefined &&
+  name.trim() !== check.name;
+
+/** Renaming one other steps use renames it there too; else null. */
+const nameNoteOf = (check, name, here = 0) => {
+  const others = newName(check, name) ? (check.used || []).length - here : 0;
+  if (others < 1) return null;
+  return `${others} other ${others === 1 ? "step uses" : "steps use"} this check: the name changes there too.`;
+};
+
+/** A package's check is read only here, as in Settings (CHK-007). */
+const isFixed = (check) => !!check && check.source === "package";
 
 /**
  * useCheckStep — a bot's check or stop, open in the Workflow's panel
- * (bot-teams TEAM-018 AC15–AC16, AC18; screen map marks 95, 96, 99), with a
- * way back to its bot. Adding a check starts on Pick a check (it's saved on
- * its bot, at the end of its checks, once a check is picked; going back
- * first adds nothing); + New check opens Create on the check's ways, and the
- * check it makes lands on the bot.
+ * (bot-teams TEAM-018 AC15, AC16, AC18, AC22; screen map marks 95, 96, 99),
+ * with a way back to its bot. A new check is picked from a list, then its own
+ * page shows; it's on its bot, at the end of its checks, only on Add check.
+ * + New check opens Create on the check's ways, and the check it makes opens
+ * on its page to be added.
  *
  * @param {(id, patch) => Promise} edit  saves some of a bot (useBotEdits)
  * @returns {{ add(bot), panel, ownerId }}
@@ -72,14 +120,22 @@ export function useCheckStep({
   setRemoved,
   dashboardName = "Dashboard",
   wfName = "Workflow",
+  picked,
 }) {
   const { checks, reload } = useCheckLibrary();
   const [pending, setPending] = useState(null); // { botId, index }
   const [justMade, setJustMade] = useState(null);
+  // A new check's If it fails, and the bot it's sent back to.
   const [newFail, setNewFail] = useState("back");
+  const [newBackTo, setNewBackTo] = useState(null);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState(null);
-  // A picked check whose required fields aren't filled in yet: not saved.
-  const [draft, setDraft] = useState(null); // { sel, check, values }
+  // The check picked for a new one. Nothing is on the bot until Add check
+  // (AC22); `open`: its page shows, else the list.
+  const [draft, setDraft] = useState(null); // { check, values, open }
+
+  // Changes to a check that's on the bot, until Save (AC23).
+  const [edits, setEdits] = useState(null); // { id, values?, fail?, backTo?, judge? }
 
   const byId = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const at = parseCheckSel(sel);
@@ -89,81 +145,144 @@ export function useCheckStep({
   const index = isNew ? pending.index : at ? at.index : null;
   const ownSteps = (owner && owner.checks && owner.checks.steps) || [];
   const step = !isNew && owner ? ownSteps[index] || null : null;
-  const filling = draft && draft.sel === sel ? draft : null;
-
-  const ownChecks = ownSteps.filter((s) => s.kind !== "you").length;
   const ownerName = (owner && owner.name) || "Bot";
+  const sources = useToolSources(owner ? owner.workspaceId : null);
   const place = isNew
-    ? `${ownerName} · check ${ownChecks + 1} of ${ownChecks + 1}`
+    ? `${ownerName} · new check`
     : checkPlace(steps, ownerId, index);
 
   const saveBot = (bot, nextSteps) =>
     edit(bot.id, { checks: withSteps(bot, nextSteps) });
 
-  const put = async ({ botId, index: idx, insert, libraryId, values = {} }) => {
+  // The check or stop just added (AC20): its row is highlighted in the bot's list
+  // until something else is picked or its order changes.
+  const [added, setAdded] = useState(null); // { botId, index }
+  useEffect(() => {
+    setAdded((a) => (a && sel !== `bot:${a.botId}` ? null : a));
+    if (!parseCheckSel(sel)) setEdits(null);
+  }, [sel]);
+  const { setDirty, jump } = picked;
+  const showAdded = (botId, i) => {
+    setAdded({ botId, index: i });
+    setSel(`bot:${botId}`);
+  };
+
+  // A library check on the bot: added, or one of its own with new values.
+  const put = async ({ insert, libraryId, values = {}, onFail }) => {
     const api = checkLibraryApi();
     if (!api) return null;
     const r = (await api.putOnStep({
-      botId,
-      index: idx,
+      botId: ownerId,
+      index,
       insert,
       libraryId,
       values,
-      // A new step's If it fails, picked before its check.
-      ...(insert && newFail !== "back" ? { onFail: ON_FAIL[newFail] } : {}),
+      ...(onFail ? { onFail } : {}),
     })) || { error: "It couldn't be put on the step." };
-    if (r.error) {
-      setError(r.error);
-      return null;
-    }
-    setError(null);
-    setDraft(null);
-    setPending(null);
-    if (refresh) refresh();
+    setError(r.error || null);
+    if (r.error) return null;
+    if (refresh) await refresh();
     reload();
-    setSel(checkSel(botId, r.index));
     return r;
+  };
+
+  // If it fails, as a new check's step keeps it.
+  const newRules = () => ({
+    ...(newFail !== "back" ? { onFail: ON_FAIL[newFail] } : {}),
+    ...(newFail === "back" && newBackTo && newBackTo !== ownerId
+      ? { backTo: newBackTo }
+      : {}),
+  });
+  // Rename one of yours in the library. False: why not is shown.
+  const rename = async (check, name) => {
+    const api = checkLibraryApi();
+    const r = api ? await api.save({ ...check, name: name.trim() }) : null;
+    if (r && !r.error) return true;
+    setError((r && r.error) || "It couldn't be renamed.");
+    return false;
+  };
+
+  const addPicked = async () => {
+    const { backTo, onFail } = newRules();
+    if (
+      newName(draft.check, draft.name) &&
+      !(await rename(draft.check, draft.name))
+    )
+      return;
+    const r = await put({
+      insert: true,
+      libraryId: draft.check.id,
+      values: draft.values,
+      onFail,
+    });
+    if (!r) return;
+    if (backTo) {
+      const fresh = (await botsApi().get(ownerId)) || owner;
+      await saveBot(
+        fresh,
+        fresh.checks.steps.map((s, i) =>
+          i === r.index ? { ...s, backTo } : s,
+        ),
+      );
+    }
+    showAdded(ownerId, r.index);
+  };
+  const addOwn = (s) => {
+    const next = ownSteps.slice();
+    next.splice(index, 0, { id: newStepId(ownSteps), ...s, ...newRules() });
+    showAdded(ownerId, index);
+    return saveBot(owner, next);
   };
 
   const add = (bot) => {
     const n = ((bot.checks && bot.checks.steps) || []).length;
     setPending({ botId: bot.id, index: n });
     setNewFail("back");
+    setNewBackTo(null);
+    setQuery("");
     setError(null);
     setDraft(null);
     setSel("newcheck");
   };
 
   const back = () => {
-    setPending(null);
-    setDraft(null);
+    if (isNew) {
+      setPending(null);
+      setDraft(null);
+    }
+    setError(null);
     setSel(`bot:${ownerId}`);
   };
   const moveTo = (to) => {
     edit(owner.id, { checks: movedCheck(owner.checks, index, to) });
-    setSel(checkSel(ownerId, to));
+    // Its unsaved changes go with it.
+    jump(checkSel(ownerId, to));
   };
-  const remove = () => {
-    if (isNew) return back();
-    const was = owner.checks || null;
-    const what = step.kind === "you" ? "stop" : "check";
-    setSel(`bot:${ownerId}`);
+  // From its own panel, or the trash on its row in the bot's list.
+  const removeAt = (bot, i) => {
+    const own = (bot.checks && bot.checks.steps) || [];
+    const s = own[i];
+    if (!s) return null;
+    const what = s.kind === "you" ? "stop" : "check";
+    setAdded(null);
+    setDirty(false);
+    setSel(`bot:${bot.id}`);
     if (setRemoved)
       setRemoved({
-        text: `Removed ${ownerName}'s ${what}: ${step.name || `a ${what}`}.`,
-        undo: [{ id: owner.id, checks: was }],
+        text: `Removed ${bot.name || "Bot"}'s ${what}: ${s.name || `a ${what}`}.`,
+        undo: [{ id: bot.id, checks: bot.checks || null }],
       });
     return saveBot(
-      owner,
-      ownSteps.filter((_s, i) => i !== index),
+      bot,
+      own.filter((_s, x) => x !== i),
     );
   };
   const footer = {
-    canUp: !isNew && index > 0,
-    canDown: !isNew && index < ownSteps.length - 1,
+    canUp: index > 0,
+    canDown: index < ownSteps.length - 1,
     onUp: () => moveTo(index - 1),
     onDown: () => moveTo(index + 1),
-    onRemove: remove,
+    onRemove: () => removeAt(owner, index),
   };
 
   const stopPanel =
@@ -184,163 +303,290 @@ export function useCheckStep({
       </>
     ) : null;
 
-  const checkPanel =
-    owner && (isNew || (step && !stopPanel)) ? (
+  // The check on the bot, with its unsaved changes over what's saved.
+  const own = !!step && step.kind !== "you";
+  const isCommand =
+    own && !step.libraryId && !!step.check && step.check.kind === "command";
+  const now = own && edits && edits.id === `${ownerId}:${step.id}` ? edits : {};
+  // By name too: the library may still say a removed step's id is used.
+  const usedHere = (u) =>
+    u.botId === ownerId && u.stepId === step.id && u.stepName === step.name;
+  const entry = now.copy
+    ? now.copy
+    : own && !isCommand
+      ? (checks || []).find((c) =>
+          step.libraryId
+            ? c.id === step.libraryId
+            : (c.used || []).some(usedHere),
+        ) || null
+      : null;
+  const ownInputs = isCommand
+    ? [commandInput(step.check.command)]
+    : settingsOf(entry);
+  const saved = own
+    ? {
+        fail: failOf(step, owner.checks),
+        backTo: step.backTo || ownerId,
+        judge: step.botId || "",
+        values: Object.fromEntries(
+          ownInputs.map((i) => [
+            i.key,
+            String((step.values || {})[i.key] ?? i.default ?? ""),
+          ]),
+        ),
+      }
+    : null;
+  const shown = saved && {
+    ...saved,
+    ...now,
+    values: { ...saved.values, ...now.values },
+  };
+  const isChanged = (k) => shown[k] !== saved[k];
+  const newValues =
+    own && ownInputs.some((i) => shown.values[i.key] !== saved.values[i.key]);
+  const renamed = own && newName(entry, now.name);
+  const dirty =
+    own &&
+    (!!now.copy ||
+      renamed ||
+      newValues ||
+      ["fail", "backTo", "judge"].some(isChanged));
+  useEffect(() => setDirty(dirty), [dirty, setDirty]);
+  const patchOwn = (p) =>
+    setEdits({
+      ...now,
+      ...p,
+      id: `${ownerId}:${step.id}`,
+      values: { ...now.values, ...p.values },
+    });
+
+  // A copy of yours in the library, or null with why not (as in Settings).
+  const duplicate = async (check) => {
+    const api = checkLibraryApi();
+    const r = api ? await api.save(duplicateOf(check)) : null;
+    if (!r || r.error || !r.check) {
+      setError((r && r.error) || "It couldn't be duplicated.");
+      return null;
+    }
+    setError(null);
+    setJustMade(r.check.id);
+    reload();
+    return r.check;
+  };
+
+  const saveOwn = async () => {
+    let bot = owner;
+    if (renamed && !(await rename(entry, now.name))) return;
+    if ((newValues || renamed || now.copy) && !isCommand) {
+      const changed = ownInputs.filter(
+        (i) => shown.values[i.key] !== saved.values[i.key],
+      );
+      const r = await put({
+        insert: false,
+        libraryId: now.copy ? now.copy.id : step.libraryId || entry.id,
+        values: {
+          ...(step.values || {}),
+          ...Object.fromEntries(
+            changed.map((i) => [i.key, shown.values[i.key]]),
+          ),
+        },
+      });
+      if (!r) return;
+      bot = (await botsApi().get(ownerId)) || owner;
+    }
+    const patch = {
+      ...(isChanged("fail") ? { onFail: ON_FAIL[shown.fail] } : {}),
+      ...(isChanged("backTo")
+        ? { backTo: shown.backTo === ownerId ? undefined : shown.backTo }
+        : {}),
+      ...(isChanged("judge") ? { botId: shown.judge } : {}),
+      ...(isCommand && newValues
+        ? { check: { ...step.check, command: shown.values.command.trim() } }
+        : {}),
+    };
+    if (Object.keys(patch).length)
+      await saveBot(
+        bot,
+        bot.checks.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+      );
+    setEdits(null);
+    setDirty(false);
+    showAdded(ownerId, index);
+  };
+
+  const judges = bots.filter((b) => b.id !== ownerId && !isLead(b));
+  const failProps = owner && {
+    fail: shown ? shown.fail : newFail,
+    onFail: shown ? (fail) => patchOwn({ fail }) : setNewFail,
+    backTo: shown ? shown.backTo : newBackTo || ownerId,
+    backOptions: [owner, ...judges].map((b) => ({
+      value: b.id,
+      label: b.name || b.id,
+    })),
+    onBackTo: shown
+      ? (id) => patchOwn({ backTo: id || ownerId })
+      : setNewBackTo,
+  };
+
+  const pick = (check) =>
+    setDraft((d) => ({
+      check,
+      values:
+        d && d.check.id === check.id ? d.values : firstValues(check, sources),
+      open: true,
+    }));
+  const newCheck = () =>
+    openCreate({
+      making: {
+        kind: "check",
+        from: "step",
+        step: {
+          label: `${dashboardName} — ${wfName}, ${ownerName}'s checks`,
+          workflow: wfName,
+          botId: ownerId,
+          botName: ownerName,
+        },
+      },
+      // Its page, to add it from.
+      onCheckMade: (check) => {
+        setJustMade(check.id);
+        reload();
+        pick(check);
+      },
+    });
+
+  const errorLine = error ? (
+    <span className="text-xs" role="alert">
+      {error}
+    </span>
+  ) : null;
+
+  const addPanel =
+    owner && isNew ? (
+      draft && draft.open ? (
+        <>
+          <BackToBot
+            name="All checks"
+            onBack={() => {
+              setError(null);
+              setDraft({ ...draft, open: false });
+            }}
+          />
+          <CheckPage
+            key={draft.check.id}
+            place={place}
+            title={draft.name ?? (draft.check.name || "Check")}
+            onName={
+              draft.check.source === "yours"
+                ? (name) => setDraft((d) => ({ ...d, name }))
+                : null
+            }
+            nameNote={nameNoteOf(draft.check, draft.name)}
+            check={draft.check}
+            what={whatFor(draft.check)}
+            inputs={settingsOf(draft.check)}
+            readOnly={isFixed(draft.check)}
+            onDuplicate={async () => {
+              const check = await duplicate(draft.check);
+              // Its page, with what was filled in, to add it from.
+              if (check) setDraft({ ...draft, check, name: undefined });
+            }}
+            sources={sources}
+            values={draft.values}
+            missing={emptyFields(draft.check, draft.values, sources)}
+            failProps={failProps}
+            onValue={(key, v) =>
+              setDraft((d) => ({ ...d, values: { ...d.values, [key]: v } }))
+            }
+            onAdd={addPicked}
+            onCancel={back}
+          />
+          {errorLine}
+        </>
+      ) : (
+        <>
+          <BackToBot name={ownerName} onBack={back} />
+          <AddCheckPanel
+            botName={ownerName}
+            checks={checks}
+            seen={draft ? draft.check.id : null}
+            justMade={justMade}
+            query={query}
+            onQuery={setQuery}
+            reviewBots={judges}
+            failProps={failProps}
+            onNewCheck={newCheck}
+            onPick={pick}
+            onCancel={back}
+            onAddCommand={(command) =>
+              addOwn({
+                kind: "check",
+                name: "Command passes",
+                check: commandCheck(command),
+              })
+            }
+            onAddReviewer={(botId) =>
+              addOwn({ kind: "reviewer", name: "Review approved", botId })
+            }
+          />
+        </>
+      )
+    ) : null;
+
+  // One of the bot's: from the library (by its id, or where it's used), a
+  // command, or a bot's verdict.
+  const ownMissing = own ? emptyIn(ownInputs, shown.values, sources) : [];
+  const ownPanel =
+    owner && own ? (
       <>
         <BackToBot name={ownerName} onBack={back} />
-        <CheckStepPanel
-          key={isNew ? "new" : `${ownerId}-${index}`}
-          {...footer}
+        <CheckPage
+          key={`${ownerId}-${step.id}`}
           place={place}
-          title={isNew ? "New check" : (step && step.name) || "Check"}
-          mode={modeOf(step)}
-          checks={checks}
-          picked={
-            filling ? filling.check.id : step ? step.libraryId || null : null
+          title={now.name ?? ((now.copy || step).name || "Check")}
+          onName={
+            entry && entry.source === "yours"
+              ? (name) => patchOwn({ name })
+              : null
           }
-          values={filling ? filling.values : (step && step.values) || {}}
-          missing={filling ? emptyFields(filling.check, filling.values) : null}
-          onFilled={() => {
-            if (!filling || emptyFields(filling.check, filling.values).length)
-              return;
-            put({
-              botId: ownerId,
-              index,
-              insert: isNew,
-              libraryId: filling.check.id,
-              values: filling.values,
-            });
+          nameNote={nameNoteOf(entry, now.name, now.copy ? 0 : 1)}
+          check={entry}
+          what={whatFor(entry || { check: step.check })}
+          readOnly={isFixed(entry)}
+          onDuplicate={async () => {
+            const copy = await duplicate(entry);
+            // In this one's place, from Save.
+            if (copy) patchOwn({ copy, name: undefined });
           }}
-          justMade={justMade}
-          command={
-            step && step.check && step.check.kind === "command"
-              ? step.check.command || ""
-              : ""
-          }
-          reviewBotId={step && step.kind === "reviewer" ? step.botId : ""}
-          reviewBots={bots.filter((b) => b.id !== ownerId && !isLead(b))}
-          fail={isNew ? newFail : step ? failOf(step, owner.checks) : "back"}
-          backTo={owner.name || "the bot before it"}
-          backOptions={[
-            owner,
-            ...bots.filter((b) => b.id !== ownerId && !isLead(b)),
-          ].map((b) => ({ value: b.id, label: b.name || b.id }))}
-          backValue={(step && step.backTo) || ownerId}
-          onBackTo={async (id) => {
-            if (isNew || !step) return;
-            const next = ownSteps.slice();
-            const { backTo: _b, ...rest } = step;
-            next[index] = id && id !== ownerId ? { ...rest, backTo: id } : rest;
-            await saveBot(owner, next);
-          }}
-          onNewCheck={() => {
-            const where = { botId: ownerId, index, insert: isNew };
-            openCreate({
-              making: {
-                kind: "check",
-                from: "step",
-                step: {
-                  label: `${dashboardName} — ${wfName}, ${ownerName}'s checks`,
-                  workflow: wfName,
-                  botId: ownerId,
-                  botName: ownerName,
-                },
-              },
-              onCheckMade: (check) => {
-                setJustMade(check.id);
-                put({ ...where, libraryId: check.id });
-              },
-            });
-          }}
-          onPick={(x) => {
-            const values =
-              (step && step.libraryId === x.id && step.values) || {};
+          inputs={ownInputs}
+          sources={sources}
+          values={shown.values}
+          missing={ownMissing}
+          failProps={failProps}
+          reviewBotId={step.kind === "reviewer" ? shown.judge : null}
+          reviewBots={judges}
+          onReviewer={(id) => id && patchOwn({ judge: id })}
+          onValue={(key, v) => patchOwn({ values: { [key]: v } })}
+          dirty={dirty}
+          onDiscard={() => {
+            setEdits(null);
             setError(null);
-            if (emptyFields(x, values).length) {
-              setDraft({ sel, check: x, values });
-              return;
-            }
-            setDraft(null);
-            put({
-              botId: ownerId,
-              index,
-              insert: isNew,
-              libraryId: x.id,
-              values,
-            });
           }}
-          onValue={(key, v) => {
-            if (filling) {
-              setDraft({ ...filling, values: { ...filling.values, [key]: v } });
-              return null;
-            }
-            return step && step.libraryId
-              ? put({
-                  botId: ownerId,
-                  index,
-                  insert: false,
-                  libraryId: step.libraryId,
-                  values: { ...(step.values || {}), [key]: v },
-                })
-              : null;
-          }}
-          onCommand={async (command) => {
-            const s = {
-              ...(step || {}),
-              id: step ? step.id : newStepId(ownSteps),
-              kind: "check",
-              name: step && !step.libraryId ? step.name : "Command passes",
-              check: {
-                kind: "command",
-                command,
-                timeoutSec: 600,
-                passWhen: { type: "exit0" },
-              },
-            };
-            delete s.libraryId;
-            delete s.values;
-            delete s.botId;
-            const next = ownSteps.slice();
-            if (isNew) next.splice(index, 0, s);
-            else next[index] = s;
-            setPending(null);
-            await saveBot(owner, next);
-            setSel(checkSel(ownerId, index));
-          }}
-          onReviewer={async (botId) => {
-            const s = {
-              id: step ? step.id : newStepId(ownSteps),
-              kind: "reviewer",
-              name: "Review approved",
-              botId,
-              ...(step && step.onFail ? { onFail: step.onFail } : {}),
-            };
-            const next = ownSteps.slice();
-            if (isNew) next.splice(index, 0, s);
-            else next[index] = s;
-            setPending(null);
-            await saveBot(owner, next);
-            setSel(checkSel(ownerId, index));
-          }}
-          onFail={async (f) => {
-            if (isNew) {
-              setNewFail(f);
-              return;
-            }
-            if (!ON_FAIL[f] || !step) return;
-            const next = ownSteps.slice();
-            next[index] = { ...step, onFail: ON_FAIL[f] };
-            await saveBot(owner, next);
-          }}
+          onSave={saveOwn}
+          {...footer}
         />
-        {error ? (
-          <span className="text-xs" role="alert">
-            {error}
-          </span>
-        ) : null}
+        {errorLine}
       </>
     ) : null;
 
   // The bot its panel belongs to: that bot's row shows as picked.
-  return { add, panel: stopPanel || checkPanel, ownerId };
+  return {
+    add,
+    panel: addPanel || stopPanel || ownPanel,
+    ownerId,
+    removeAt,
+    showAdded,
+    added,
+    clearAdded: () => setAdded(null),
+  };
 }

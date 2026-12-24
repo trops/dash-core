@@ -8,6 +8,7 @@ import {
   Caption,
   Card,
   FontAwesomeIcon,
+  InputText,
   SectionLabel,
   StatusBadge,
   SubHeading3,
@@ -36,21 +37,18 @@ export const KINDS = {
   bot: {
     icon: "diamond",
     label: "A bot does work",
-    bar: "var(--accent)",
     tile: "var(--accent-soft)",
     ink: "var(--accent-text)",
   },
   check: {
     icon: "check",
     label: "Check the work",
-    bar: "var(--green)",
     tile: "var(--green-soft)",
     ink: "var(--green)",
   },
   stop: {
     icon: "pause",
     label: "Stop for my OK",
-    bar: "var(--amber)",
     tile: "var(--amber-soft)",
     ink: "var(--amber)",
   },
@@ -79,17 +77,10 @@ export function KindIcon({ icon, tile, ink }) {
  * One block in the line (`.blk`): a bordered box that is one button (the
  * whole row is clicked, as on the board), laid out by a ListRow inside it.
  */
-export function Block({
-  bar = null,
-  dashed = false,
-  selected,
-  testId,
-  children,
-}) {
+export function Block({ dashed = false, selected, testId, children }) {
   // The board's block (DASH-337): a bordered box; the row inside it (a
   // ListRow) is the button, with aria-current when it's picked.
-  // Each side on its own: mixing `border` with `borderLeft` loses the left
-  // edge when React updates one of them.
+  // Picked: its outline in the accent, and nothing else (AC27).
   const edge = `1px ${dashed ? "dashed" : "solid"} ${selected ? "var(--accent)" : "var(--hairline-strong)"}`;
   return (
     <div
@@ -97,12 +88,8 @@ export function Block({
       data-selected={selected ? "true" : undefined}
       className="block w-full shrink-0 overflow-hidden"
       style={{
-        borderTop: edge,
-        borderRight: edge,
-        borderBottom: edge,
-        borderLeft: bar ? `3px solid ${bar}` : edge,
+        border: edge,
         borderRadius: 10,
-        boxShadow: selected ? "0 0 0 4px var(--accent-soft)" : undefined,
       }}
     >
       {children}
@@ -156,7 +143,7 @@ export function StepRow({ name, n, checks = [], selected = false, onPick }) {
   const stops = checks.filter((s) => s.k === "stop").length;
   const many = checks.length - stops;
   return (
-    <Block bar={m.bar} selected={selected} testId="workflow-step">
+    <Block selected={selected} testId="workflow-step">
       <ListRow
         className="rounded-none px-2 py-1"
         onClick={onPick}
@@ -175,7 +162,11 @@ export function StepRow({ name, n, checks = [], selected = false, onPick }) {
             <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
           </span>
         }
-        title={<span className="text-xs font-semibold">{name}</span>}
+        title={
+          <span className="font-semibold" style={{ fontSize: 14 }}>
+            {name}
+          </span>
+        }
         control={
           checks.length ? (
             <span className="flex items-center gap-3 pr-2">
@@ -203,11 +194,14 @@ export function StepFooter({
   onDown,
   onRemove,
   what = "step",
+  // Its Discard and Save, at the right; Remove then goes beside ↑ ↓.
+  children = null,
 }) {
   return (
     <div
       className="flex items-center gap-2 pt-3"
-      style={{ borderTop: "1px solid var(--hairline)" }}
+      // At the bottom of the full-height panel (AC19).
+      style={{ borderTop: "1px solid var(--hairline)", marginTop: "auto" }}
     >
       <ButtonIcon3
         icon="arrow-up"
@@ -225,13 +219,15 @@ export function StepFooter({
         disabled={!canDown}
         onClick={onDown}
       />
-      <div className="flex-1" />
+      {children ? null : <div className="flex-1" />}
       <Button3
         title={`Remove ${what}`}
         size="sm"
         danger="text"
         onClick={onRemove}
       />
+      {children ? <div className="flex-1" /> : null}
+      {children}
     </div>
   );
 }
@@ -269,15 +265,20 @@ export function Field({ label, children }) {
 }
 
 /** Heading of the detail panel: kind label, title, optional action. */
-export function DetailHead({ kicker, title, action = null }) {
+export function DetailHead({ kicker, title, action = null, onTitle = null }) {
   return (
     <div className="flex items-end justify-between gap-3">
       {/* As the board: the heading hugs its words. */}
-      <div className="flex flex-col min-w-0">
+      <div className={`flex flex-col min-w-0 ${onTitle ? "flex-1 gap-1" : ""}`}>
         <SectionLabel variant="sans" weight="regular" className="pt-1">
           {kicker}
         </SectionLabel>
-        <SubHeading3 as="h2" padding={false} title={title} />
+        {/* Its name to change, as in Settings (a check of yours). */}
+        {onTitle ? (
+          <InputText ariaLabel="Name" value={title} onChange={onTitle} />
+        ) : (
+          <SubHeading3 as="h2" padding={false} title={title} />
+        )}
       </div>
       {action}
     </div>

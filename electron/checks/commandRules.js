@@ -154,11 +154,34 @@ function partBlocked(part) {
   return null;
 }
 
-/** The always-blocked rule a command breaks, or null. */
+/**
+ * A command's lines, each its own command: one ending in \\ goes on to the
+ * next, and a new line in quotes doesn't split it.
+ */
+function linesOf(command) {
+  const s = String(command || "").replace(/\\\r?\n/g, "");
+  const m = masked(s);
+  const out = [];
+  let last = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (m[i] !== "\n") continue;
+    out.push(s.slice(last, i));
+    last = i + 1;
+  }
+  out.push(s.slice(last));
+  return out;
+}
+
+// Shell words before the command itself: `then rm -rf x`, `{ rm -rf x`.
+const LEAD = /^(?:(?:if|then|elif|else|while|until|do|!|\{)\s+|\(\s*)+/;
+
+/** The always-blocked rule a command breaks, on any of its lines, or null. */
 function blockedBy(command) {
-  for (const part of partsOf(command)) {
-    const b = partBlocked(part);
-    if (b) return b;
+  for (const line of linesOf(command)) {
+    for (const part of partsOf(line)) {
+      const b = partBlocked(part.replace(LEAD, ""));
+      if (b) return b;
+    }
   }
   return null;
 }

@@ -8,6 +8,7 @@ import {
   SectionLabel,
   TextArea,
 } from "@trops/dash-react";
+import { CommandEditor } from "./CommandEditor";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { DetailSection } from "../AppPages/ManageLayout";
 import { CheckKindEditor } from "../Flows/CheckKindEditor";
@@ -17,6 +18,7 @@ import {
   cameText,
   kickerOf,
   lockedWhy,
+  isStarter,
   remixLine,
   usedText,
   whatOf,
@@ -38,11 +40,9 @@ function RunsEditor({ draft, onChange }) {
   }
   if (draft.kind === "command") {
     return (
-      <InputText
-        ariaLabel="Command"
+      <CommandEditor
         value={c.command || ""}
         onChange={(v) => patch({ command: v })}
-        inputClassName="font-mono"
       />
     );
   }
@@ -117,9 +117,11 @@ export const CheckDetail = ({
           )}
           {mine ? null : (
             <span className={`text-xs ${muted}`} data-testid="check-readonly">
-              {check.source === "package"
-                ? "From a package: read only. Use it on any step and fill in its inputs there, or Duplicate it to change it."
-                : "Built in: read only. Use it on any step and fill in its inputs there, or Duplicate it to change it."}
+              {isStarter(check)
+                ? "Built in: read only. Use it on any step as it is, or Duplicate it to change it."
+                : check.source === "package"
+                  ? "From a package: read only. Use it on any step as it is, or Duplicate it to change it."
+                  : "Built in: read only. Use it on any step and fill in its inputs there, or Duplicate it to change it."}
             </span>
           )}
         </div>

@@ -6,6 +6,8 @@
  * what was set. Anything it prints as {"reason", "details"} on its last
  * line becomes the proof; its output is kept either way.
  *
+ * With several lines, it stops and fails at the first line that fails.
+ *
  * Commands that are always blocked (commandRules.js) never run. A time
  * limit stops one that hangs.
  */
@@ -26,6 +28,17 @@ function timeoutOf(check) {
   const n = Math.floor(Number(check && check.timeoutSec));
   if (!Number.isFinite(n) || n < 1) return DEFAULT_TIMEOUT_SEC;
   return Math.min(n, MAX_TIMEOUT_SEC);
+}
+
+/**
+ * What the shell runs. A list of commands stops at the first one that fails
+ * (CHK-007 AC12); without this the shell carries on and only the last one
+ * counts. (Windows' shell has no such switch.)
+ */
+function scriptOf(command, platform = process.platform) {
+  return platform !== "win32" && command.includes("\n")
+    ? `set -e\n${command}`
+    : command;
 }
 
 /** Its last line, when that's {"reason", "details"} JSON. */
@@ -122,7 +135,7 @@ function runCommand(check, input, opts = {}) {
     };
     let child;
     try {
-      child = spawn(command, {
+      child = spawn(scriptOf(command), {
         cwd,
         shell: true,
         // The user's PATH, not the Mac app's bare one (DASH-53).
@@ -196,4 +209,4 @@ function runCommand(check, input, opts = {}) {
   });
 }
 
-module.exports = { runCommand, proofLine, DEFAULT_TIMEOUT_SEC };
+module.exports = { runCommand, scriptOf, proofLine, DEFAULT_TIMEOUT_SEC };

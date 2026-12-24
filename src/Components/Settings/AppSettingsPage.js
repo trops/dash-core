@@ -72,12 +72,58 @@ export const AppSettingsPage = ({
  */
 export const EmbeddedPage = createContext(false);
 
-/** A flat section: a thin line above, its heading, then its rows. */
-export const SettingsSection = DetailSection;
+/**
+ * A section: its heading, then its rows. On Account & app, a long page, its
+ * rows sit in a bordered box under the heading, with no lines between the
+ * sections (John, 2026-12-24); elsewhere it's flat with a thin line above.
+ */
+export const SettingsSection = (props) =>
+  useContext(EmbeddedPage) ? (
+    <BoxedSection {...props} />
+  ) : (
+    <DetailSection {...props} />
+  );
+
+const BoxedSection = ({
+  title,
+  help = null,
+  action = null,
+  testId,
+  label,
+  children,
+}) => {
+  const { muted } = useConfigTokens();
+  return (
+    <section
+      aria-label={label || (typeof title === "string" ? title : undefined)}
+      data-testid={testId}
+      className="flex flex-col gap-2 pt-2 pb-4 min-w-0"
+    >
+      <div className="flex flex-col gap-0.5">
+        <div className="flex flex-row items-center justify-between gap-3 min-w-0">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {action}
+        </div>
+        {help ? <span className={`text-xs ${muted}`}>{help}</span> : null}
+      </div>
+      {/* A border and no fill, as the check list's (bot-checks AC14). */}
+      <div
+        className="flex flex-col gap-3 px-4 py-3 min-w-0"
+        style={{
+          border: "1px solid var(--hairline-strong)",
+          borderRadius: "var(--r-lg)",
+        }}
+      >
+        {children}
+      </div>
+    </section>
+  );
+};
 
 /**
  * A row: the label and a one-line explanation on the left, the control
- * (a switch, a button) on the right, a thin line under it.
+ * (a switch, a button) on the right. Space sets rows apart; only sections
+ * have a line (John, 2026-12-24).
  */
 export const SettingRow = ({
   label,
@@ -86,12 +132,9 @@ export const SettingRow = ({
   testId,
   children,
 }) => {
-  const { muted, hairline } = useConfigTokens();
+  const { muted } = useConfigTokens();
   return (
-    <div
-      className={`flex flex-row items-center gap-4 py-2 border-b last:border-b-0 ${hairline}`}
-      data-testid={testId}
-    >
+    <div className="flex flex-row items-center gap-4 py-2" data-testid={testId}>
       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
         <span className="text-sm">{label}</span>
         {description ? (

@@ -25,6 +25,7 @@ import { MAX_CHECKS } from "../checksView";
 import { BotStepPanel } from "./BotStepPanel";
 import { useBotEdits } from "./useBotEdits";
 import { botsApi, checkSel, useCheckStep } from "./useCheckStep";
+import { useGuardedPick } from "./useGuardedPick";
 import {
   bannerText,
   checkedOf,
@@ -188,7 +189,8 @@ export const WorkflowView = ({
   // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step) |
   // "check:<id>:<index>" (one of its checks or stops) | "newcheck"
   // The boards open the Workflow with its start picked (What starts a job).
-  const [sel, setSel] = useState("start");
+  const picked = useGuardedPick("start", onDirtyChange);
+  const { sel, setSel } = picked;
   const [pending, setPending] = useState(null); // { at, before } a bot step being added
   // Where it is now among the line's bots: before the bot it was put before,
   // whatever was added above it since (else where it was put).
@@ -268,7 +270,8 @@ export const WorkflowView = ({
       ? steps.findIndex((x) => x.k === "bot" && x.botId === line[at].id)
       : steps.length;
 
-  // A check or a stop goes to the end of its bot's checks, and opens.
+  // A check or a stop goes to the end of its bot's checks. A check opens to
+  // be picked; a stop needs nothing, so the bot's list stays (AC20).
   const addCheck = (bot, kind) => {
     setRemoved(null);
     const n = checksOf(steps, bot.id).length;
@@ -284,7 +287,7 @@ export const WorkflowView = ({
       return;
     }
     edit(bot.id, { checks: insertStop(bot, n).checks });
-    setSel(checkSel(bot.id, n));
+    checkStep.showAdded(bot.id, n);
   };
   // The + over the bot at `at` (or at the end).
   const addAt = (at, kind) => {
@@ -363,7 +366,7 @@ export const WorkflowView = ({
   // ---- a check step (useCheckStep.js, DASH-350: marks 95, 96) -----------
   const checkStep = useCheckStep({
     ...{ bots, steps, sel, setSel, refresh, edit },
-    ...{ setRemoved, dashboardName, wfName },
+    ...{ setRemoved, dashboardName, wfName, picked },
   });
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
@@ -498,9 +501,12 @@ export const WorkflowView = ({
       onEdit={() => openBot(selBot.id, "settings")}
       onChange={(patch) => edit(selBot.id, patch)}
       onPickCheck={(i) => setSel(checkSel(selBot.id, i))}
-      onMoveCheck={(from, to) =>
-        edit(selBot.id, { checks: movedCheck(selBot.checks, from, to) })
-      }
+      onMoveCheck={(from, to) => {
+        checkStep.clearAdded();
+        edit(selBot.id, { checks: movedCheck(selBot.checks, from, to) });
+      }}
+      onRemoveCheck={(i) => checkStep.removeAt(selBot, i)}
+      added={checkStep.added}
       onAddCheck={(kind) => addCheck(selBot, kind)}
       onUp={() => move(selBot.id, -1)}
       onDown={() => move(selBot.id, 1)}
@@ -683,25 +689,28 @@ export const WorkflowView = ({
           />
         </section>
         <aside
-          className="flex-1 min-w-0 min-h-0 overflow-y-auto"
-          style={{ borderLeft: "1px solid var(--hairline)" }}
+          className="flex-1 min-w-0 min-h-0 overflow-hidden"
+          style={{
+            borderLeft: "1px solid var(--hairline)",
+            padding: "16px 24px",
+          }}
           aria-label="Details"
         >
-          <div style={{ position: "sticky", top: 0, padding: "16px 24px" }}>
-            <Panel2 height="" scrollable={false} defaultPadding="p-4">
-              <div className="flex flex-col gap-3">
-                {checkStep.panel
-                  ? checkStep.panel
-                  : sel === "end"
-                    ? whenItEnds
-                    : sel === "new" && pending
-                      ? newStep.panel
-                      : sel === "start"
-                        ? startsWhen
-                        : botStep || howItRuns}
-              </div>
-            </Panel2>
-          </div>
+          {/* Always the full height, whatever is in it (AC19): it scrolls
+              when what's in it is taller. */}
+          <Panel2 height="h-full" scrollable defaultPadding="p-4">
+            <div className="flex flex-col gap-3" style={{ flex: "1 0 auto" }}>
+              {checkStep.panel
+                ? checkStep.panel
+                : sel === "end"
+                  ? whenItEnds
+                  : sel === "new" && pending
+                    ? newStep.panel
+                    : sel === "start"
+                      ? startsWhen
+                      : botStep || howItRuns}
+            </div>
+          </Panel2>
         </aside>
       </div>
       {/* Over the whole screen's right, header and banner too (the board). */}
@@ -764,6 +773,7 @@ export const WorkflowView = ({
         />
       ) : null}
       {actions.dialogs}
+      {picked.dialog}
     </div>
   );
 };

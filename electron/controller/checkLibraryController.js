@@ -324,6 +324,9 @@ function createCheckLibraryController(bots, opts = {}) {
             ...(old.maxTries ? { maxTries: old.maxTries } : {}),
             ...(old.when ? { when: old.when } : {}),
             ...(old.backTo ? { backTo: old.backTo } : {}),
+            // Off until you turn it on: new values, or a copy of it in its
+            // place, don't turn it on.
+            ...(old.held ? { held: true } : {}),
           }
         : { id: `step_c${n}` };
       const step = {
