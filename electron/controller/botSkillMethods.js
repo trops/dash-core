@@ -15,6 +15,7 @@
  */
 "use strict";
 
+const { setupOf } = require("../bots/setupChanges");
 const os = require("os");
 const path = require("path");
 const {
@@ -142,14 +143,26 @@ const methods = {
         message: `The skill "${name}" isn't in your skills (or has a problem), so this run goes without it. Check Settings › Skills.`,
       });
     }
+    // What this run has, so a conversation can be told what changed.
+    const setup = setupOf({
+      tools: base.tools || [],
+      resolveServer: base.resolveServer,
+      connectors: base.connectors || [],
+      names: bot.mcpServers || [],
+      providers: this._providerList ? this._providerList() : [],
+      skills: run.skills,
+    });
+    const preloaded = run.preloaded.map((s) => s.name);
     if (!run.tools.length) {
       this._skillsByBot.delete(bot.id);
-      return base;
+      return { ...base, setup, preloaded };
     }
     this._skillsByBot.set(bot.id, run.names);
     const resolveServer = base.resolveServer || (() => null);
     return {
       ...base,
+      setup,
+      preloaded,
       tools: [...(base.tools || []), ...run.tools],
       resolveServer: (toolName) =>
         run.tools.some((t) => t.name === toolName)

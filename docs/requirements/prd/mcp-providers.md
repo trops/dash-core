@@ -682,6 +682,14 @@ When multiple widgets on the same dashboard use the same MCP provider (e.g., 4 w
 - Close one widget while others remain → server stays running (`consumerCount > 0`)
 - Switch workspace tabs → one stop on leave, one start on return
 
+### A Changed Connection Reaches Everything Running (2026-12-24)
+
+A server runs once per dashboard and once shared, each started with the key of that moment. Settings used to restart only the shared one, so a dashboard's bots kept the old key, even in a new conversation, until Dash restarted.
+
+- Saving a new key or settings, renaming or deleting a connection is announced in the main process (`electron/utils/providerChanges.js`); every running copy is replaced (`electron/mcp/refreshServers.js`). A call that's going finishes first (up to 60 seconds); a call made during the restart waits for it.
+- Saving only the allowed tools or the default flag restarts nothing: they're read for every run.
+- A continued conversation is told what changed in its bot's connections, tools and skills since its last message (`electron/bots/setupChanges.js`). The note goes to the bot only; the user's message is kept as they wrote it.
+
 ### McpTest Reference Widget
 
 The `McpTest` widget (`src/Widgets/McpTest/`) serves as a **reference implementation** and debugging tool for MCP connectivity. It provides:

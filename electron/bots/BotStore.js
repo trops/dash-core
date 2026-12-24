@@ -286,13 +286,21 @@ class BotStore {
    * { engine, state } so a provider/engine change can detect a mismatch.
    * `slot` "chat" keeps the user's conversation (chatSession) apart from the
    * bot's scheduled and event runs (session), so neither overwrites the other.
+   * `setup`: the connections and skills it had then (setupChanges.js).
    */
-  saveSession(id, engineId, state, slot = "job", workspaceId = null) {
+  saveSession(
+    id,
+    engineId,
+    state,
+    slot = "job",
+    workspaceId = null,
+    setup = null,
+  ) {
     const data = this._load();
     const bot = data.bots[id];
     if (!bot) throw new Error(`BotStore.saveSession: no bot "${id}"`);
     const key = slot === "chat" ? "chatSession" : "session";
-    const value = { engine: engineId, state };
+    const value = { engine: engineId, state, ...(setup ? { setup } : {}) };
     // A run for another of its teams keeps that team's session (DASH-347).
     const ws = normalizeWorkspaceId(workspaceId);
     const teams = teamIdsOf(bot);

@@ -399,15 +399,16 @@ describe("ProvidersSection detail (NAV-007)", () => {
     return dashApi;
   }
 
-  it("saving an edit stops a server that wasn't running and doesn't start it", async () => {
-    const dashApi = await saveGitHubEdit("disconnected");
-    expect(dashApi.mcpStopServer).toHaveBeenCalledWith(
-      "GitHub",
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(dashApi.mcpStartServer).not.toHaveBeenCalled();
-  });
+  // Each dashboard runs its own copy, which only the main process sees: it
+  // restarts them all on save (electron/mcp/refreshServers.js).
+  it.each(["connected", "disconnected"])(
+    "saving an edit leaves restarting a %s server to the main process",
+    async (status) => {
+      const dashApi = await saveGitHubEdit(status);
+      expect(dashApi.mcpStopServer).not.toHaveBeenCalled();
+      expect(dashApi.mcpStartServer).not.toHaveBeenCalled();
+    },
+  );
 
   it("a rename whose save fails keeps the old name", async () => {
     const { dashApi } = setup();
@@ -444,18 +445,6 @@ describe("ProvidersSection detail (NAV-007)", () => {
     );
     expect(dashApi.saveProvider.mock.invocationCallOrder[0]).toBeLessThan(
       dashApi.deleteProvider.mock.invocationCallOrder[0],
-    );
-  });
-
-  it("saving an edit restarts a running server with the new config", async () => {
-    const dashApi = await saveGitHubEdit("connected");
-    expect(dashApi.mcpStopServer.mock.calls[0][0]).toBe("GitHub");
-    expect(dashApi.mcpStartServer).toHaveBeenCalledWith(
-      "GitHub Work",
-      { transport: "stdio", envMapping: { T: "token" } },
-      { token: "" },
-      expect.any(Function),
-      expect.any(Function),
     );
   });
 

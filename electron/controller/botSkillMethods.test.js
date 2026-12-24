@@ -54,7 +54,11 @@ describe("botSkillMethods", () => {
   it("a bot with no skills gets its tools exactly as before", async () => {
     const bots = { b1: { id: "b1", workspaceId: "ws1" } };
     const { ctl, base } = makeCtl(lib, bots);
-    assert.equal(await ctl._resolveTools(bots.b1, {}), base);
+    const { setup, preloaded, ...rest } = await ctl._resolveTools(bots.b1, {});
+    assert.deepEqual(rest, base);
+    // Only what a conversation compares later (setupChanges.js).
+    assert.deepEqual(setup, { connections: {}, skills: {} });
+    assert.deepEqual(preloaded, []);
   });
 
   it("adds the skill tools, routes them to bot-skills and lists the skills in the notes", async () => {
