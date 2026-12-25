@@ -10,6 +10,7 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { getWidgetPreviewRenderer } from "../../../utils/widgetPreviewRenderer";
+import { ConnectionNote } from "../../Connections/ConnectionNote";
 import { providerLabel } from "../../Create/planChecklist";
 import { TextLink } from "./TextLink";
 import { AnswerPart, WizardAnswer } from "./WizardAnswer";
@@ -288,13 +289,21 @@ export const ReuseSettings = ({
                   <SelectInput
                     label={`Which ${providerLabel(n.type)}`}
                     value={reads[n.type] || ""}
-                    options={n.options.map((o) => ({ value: o, label: o }))}
+                    options={
+                      n.choices ||
+                      n.options.map((o) => ({ value: o, label: o }))
+                    }
                     onChange={(v) =>
                       !readOnly && setReads((cur) => ({ ...cur, [n.type]: v }))
                     }
                   />
                 </div>
               )}
+              {n.need ? (
+                <div className="w-full empty:hidden">
+                  <ConnectionNote need={n.need} name={reads[n.type]} />
+                </div>
+              ) : null}
             </div>
           ))}
           {unpicked ? (

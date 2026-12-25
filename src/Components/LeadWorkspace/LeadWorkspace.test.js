@@ -3538,7 +3538,7 @@ describe("an empty cell (release 6c, frames 38, 39)", () => {
       c.unmount();
       c = step();
       expect(c.container).toHaveTextContent(
-        "Calendar Today reads from Google Calendar, and you don't have one yet.",
+        "Calendar Today reads from Google Calendar, and you don't have one it can use yet.",
       );
       expect(
         within(c.container).queryByRole("button", { name: "Yes, preview it" }),

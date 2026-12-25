@@ -9,6 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 const { TRANSPORT } = require("./providerLink");
+const { actionToolName } = require("./connectorTokenPolicy");
 
 const ID_PREFIX = "connector-";
 
@@ -45,6 +46,10 @@ function entryFor(app) {
     tags: ["connector", app.service, ...(app.categories || [])],
     mcpConfig: { transport: TRANSPORT, service: app.service },
     credentialSchema,
+    // Everything it can do, whatever a connection allows.
+    toolNames: (app.actions || [])
+      .filter((a) => a && a.name)
+      .map((a) => actionToolName(a, app.service)),
   };
 }
 

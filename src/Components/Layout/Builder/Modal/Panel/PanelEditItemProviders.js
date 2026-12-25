@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { deepCopy } from "@trops/dash-react";
+import { SelectInput, deepCopy } from "@trops/dash-react";
 import deepEqual from "deep-equal";
 import { AppContext } from "../../../../../Context";
 import { ComponentManager } from "../../../../../ComponentManager";
@@ -7,8 +7,12 @@ import { replaceItemInLayout } from "../../../../../utils/layout";
 import {
   canUseProvider,
   getUserConfigurableProviders,
-  neededKind,
 } from "../../../../../utils/providerUtils";
+import { connectionOption } from "../../../../../utils/connectionFit";
+import {
+  ConnectionNote,
+  NeededConnector,
+} from "../../../../Connections/ConnectionNote";
 import { providerLabel } from "../../../../Create/planChecklist";
 import { emptyProviderOption } from "./emptyProviderOption";
 
@@ -17,8 +21,8 @@ import { emptyProviderOption } from "./emptyProviderOption";
  *
  * Provider editing for a single widget instance. Renders a row per
  * user-configurable provider declared by the widget's `.dash.js`
- * config, with a `<select>` listing every provider of the matching
- * type that's currently configured at the app level.
+ * config, with a picker listing the user's connections that can do what
+ * the widget needs (canUseProvider).
  *
  * This replaces the inline provider dropdowns that used to live in
  * the widget card header's overflow menu — pulling them into the
@@ -131,9 +135,6 @@ export const PanelEditItemProviders = ({
           const cantUse =
             !!appProviders[current] &&
             !canUseProvider(req, appProviders[current]);
-          const hasOthers = Object.values(appProviders).some(
-            (p) => p && p.type === type,
-          );
           // Detect the global default for this type. If one exists,
           // the runtime resolution chain (widget → workspace → app
           // default → null, see useMcpProvider.js + providerResolution.js)
@@ -211,6 +212,7 @@ export const PanelEditItemProviders = ({
                   </span>
                 )}
               </div>
+              <NeededConnector need={req} />
               {req.description && (
                 <div className="text-xs opacity-60 mt-1">{req.description}</div>
               )}
@@ -222,38 +224,45 @@ export const PanelEditItemProviders = ({
                 </div>
               )}
               <div className="mt-2">
-                <select
+                <SelectInput
+                  ariaLabel={`${providerLabel(type)} connection`}
+                  size="sm"
+                  singleLine
                   value={current}
-                  onChange={(e) => handleProviderChange(type, e.target.value)}
-                  className={`w-full bg-gray-900 border rounded px-2 py-1.5 text-sm ${
-                    isMissing ? "border-red-500" : "border-gray-700"
-                  }`}
-                >
-                  <option value="">
-                    {emptyProviderOption({
-                      defaultName: defaultOption && defaultOption.name,
-                      required: req.required,
-                    })}
-                  </option>
-                  {cantUse && (
-                    <option value={current}>
-                      {current} (doesn't work with this widget)
-                    </option>
-                  )}
-                  {options.map((opt) => (
-                    <option key={opt.name} value={opt.name}>
-                      {opt.name}
-                      {opt.isDefaultForType ? "  (default)" : ""}
-                    </option>
-                  ))}
-                </select>
-                {options.length === 0 && (
-                  <div className="mt-1 text-[11px] text-amber-300">
-                    {hasOthers
-                      ? `None of your ${providerLabel(type)} connections work with this widget: it needs ${neededKind(req)}.`
-                      : `No ${providerLabel(type)} connections yet. Add one in Settings › Connections.`}
-                  </div>
-                )}
+                  onChange={(name) => handleProviderChange(type, name)}
+                  options={[
+                    {
+                      value: "",
+                      label: emptyProviderOption({
+                        defaultName: defaultOption && defaultOption.name,
+                        required: req.required,
+                      }),
+                    },
+                    ...(cantUse
+                      ? [
+                          {
+                            value: current,
+                            label: current,
+                            description: "Doesn't work with this widget",
+                          },
+                        ]
+                      : []),
+                    ...options.map((opt) =>
+                      connectionOption(
+                        req,
+                        opt,
+                        `${opt.name}${opt.isDefaultForType ? "  (default)" : ""}`,
+                      ),
+                    ),
+                  ]}
+                />
+                <div className="mt-2 empty:hidden">
+                  <ConnectionNote
+                    need={req}
+                    name={resolvedName}
+                    onAdded={(name) => handleProviderChange(type, name)}
+                  />
+                </div>
               </div>
             </div>
           );

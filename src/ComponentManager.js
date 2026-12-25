@@ -2,6 +2,7 @@ import { deepCopy } from "@trops/dash-react";
 import { ComponentConfigModel } from "./Models";
 import { resolveComponentKey } from "./utils/resolveComponentKey";
 import { makeScopedComponentId } from "./utils/scopedComponentId";
+import { withNeeds } from "./utils/widgetNeeds";
 
 export { resolveComponentKey };
 
@@ -175,7 +176,9 @@ export const ComponentManager = {
     const config = widgetConfig.default || widgetConfig;
     const id = canonicalScopedId(config, widgetKey);
     config.id = id;
-    tempComponentMap[id] = ComponentConfigModel(config);
+    const model = ComponentConfigModel(config);
+    model.providers = withNeeds(id, model.providers);
+    tempComponentMap[id] = model;
     this.setComponentMap(tempComponentMap);
   },
 

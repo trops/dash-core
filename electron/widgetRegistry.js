@@ -2425,6 +2425,12 @@ function setupWidgetRegistryHandlers() {
     }
   });
 
+  ipcMain.handle("widget:connection-needs", () =>
+    require("./bots/widgetConnectors").connectionNeeds(
+      getWidgetRegistry().getWidgets(),
+    ),
+  );
+
   ipcMain.handle("widget:read-bundle", async (event, widgetName) => {
     try {
       const registry = getWidgetRegistry();

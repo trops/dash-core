@@ -51,6 +51,8 @@ import { InstallProgressModal } from "../../../Settings/details/InstallProgressM
 import { cleanIpcError } from "../../../../utils/errorUtils";
 import { isRegistryAuthError } from "../../../../hooks/useRegistryAuthGate";
 import { useWidgetRegistryVersion } from "../../../../hooks/useWidgetRegistryVersion";
+import { TOOL_OFF, fitOf } from "../../../../utils/connectionFit";
+import { ConnectionNote } from "../../../Connections/ConnectionNote";
 import { isDraftPackage } from "../../../../utils/draftPackage";
 
 export const EnhancedWidgetDropdown = ({
@@ -1646,6 +1648,9 @@ export const EnhancedWidgetDropdown = ({
                                                 value={p.name}
                                               >
                                                 {p.name}
+                                                {fitOf(providerReq, p) === "off"
+                                                  ? ` (${TOOL_OFF.toLowerCase()})`
+                                                  : ""}
                                               </option>
                                             ))}
                                             <option value="__create_new__">
@@ -1663,6 +1668,14 @@ export const EnhancedWidgetDropdown = ({
                                               </p>
                                             )}
 
+                                          <ConnectionNote
+                                            need={providerReq}
+                                            name={
+                                              selectedProviders[
+                                                providerReq.type
+                                              ]
+                                            }
+                                          />
                                           {/* Inline Provider Creation Form */}
                                           {inlineCreateType ===
                                             providerReq.type && (

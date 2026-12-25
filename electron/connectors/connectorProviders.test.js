@@ -272,6 +272,13 @@ describe("createOpenConnectorClient", () => {
     assert.deepEqual(list, [
       { id: "todoist.create_task", name: "create_task_todoist" },
     ]);
+    // The catalog names them the same, for the connection pickers.
+    const { toolNames } = require("./catalogEntries").entryFor({
+      service: "todoist",
+      auth: [{ type: "no_auth" }],
+      actions: [{ name: "create_task" }],
+    });
+    assert.deepEqual(toolNames, ["create_task_todoist"]);
   });
 
   it("only cleans up Dash's own tokens", async () => {

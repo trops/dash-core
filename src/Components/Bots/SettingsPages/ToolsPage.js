@@ -26,12 +26,11 @@ import { AlwaysAllowedList } from "../AlwaysAllowedList";
 import { AddProviderDialog } from "../AddProviderDialog";
 import { AppContext } from "../../../Context/App/AppContext";
 import { connectWith } from "../../../utils/connectMcpServer";
-import { useKnownServers, useMcpCatalog } from "../../AppPages/mcpCatalog";
 import { ConnectApp } from "../../Settings/connections/ConnectApp";
 import { CSS as CONNECT_CSS } from "../../Settings/connections/connectionsCss";
+import { useApps } from "../../Settings/connections/useApps";
 import {
   WAY_NAMES,
-  appsFrom,
   byWays,
   flip,
   howOf,
@@ -283,14 +282,6 @@ function toolCount(s, on, form) {
 export function signInText(app) {
   const how = howOf(app.mcp || app.api);
   return { "Sign in": "In your browser", "No key": "None" }[how] || how;
-}
-
-/** Every app Settings › Connections lists, once each. */
-function useApps() {
-  const { dashApi } = useContext(AppContext) || {};
-  const catalog = useMcpCatalog(dashApi);
-  const known = useKnownServers(dashApi);
-  return useMemo(() => appsFrom(catalog, known), [catalog, known]);
 }
 
 // An open row's details line up with its title, inside the list's edge.

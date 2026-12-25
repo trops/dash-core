@@ -1,3 +1,5 @@
+import { fitOf } from "./connectionFit";
+
 /**
  * Return the subset of provider declarations that are user-configurable
  * (anything except `providerClass: "api"`, which is satisfied by the
@@ -35,13 +37,17 @@ export const getUserConfigurableProviders = (providers) => {
  * Whether a widget that declares `need` ({ type, providerClass }) can use
  * this provider: the same service, and the kind it was written for. One
  * written for a key can't use a connection that only gives tools, nor the
- * other way round. No (known) kind declared: any.
+ * other way round. No (known) kind declared: any. And it's the connector the
+ * widget was built with, with its tools, as far as both are known (a tool
+ * that's only turned off is `fitOf`'s "off").
  */
 export const canUseProvider = (need, provider) => {
   if (!need || !provider || provider.type !== need.type) return false;
   const { providerClass } = withKnownClass(need);
   return (
-    !providerClass || (provider.providerClass || "credential") === providerClass
+    (!providerClass ||
+      (provider.providerClass || "credential") === providerClass) &&
+    fitOf(need, provider) !== "no"
   );
 };
 

@@ -269,13 +269,18 @@ describe("Connections (DASH-335)", () => {
       });
       return { svc, r: svc.widgets[0] };
     };
-    const names = ({ svc, r }) => widgetOptions(svc, r).map((o) => o.label);
+    const names = ({ svc, r }) =>
+      widgetOptions(svc, r).map((o) =>
+        /work with/.test(o.description || "")
+          ? `${o.label}: ${o.description}`
+          : o.label,
+      );
     expect(names(row("Key"))).toEqual(["No account yet", "Key"]);
     // Picked before: still shown, said plainly, and Required.
     expect(names(row("Tools"))).toEqual([
       "No account yet",
       "Key",
-      "Tools (doesn't work with this widget)",
+      "Tools: Doesn't work with this widget",
     ]);
     expect(row("Tools").r.needs).toBe(true);
     // The dashboard's own account doesn't fit it either.

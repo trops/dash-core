@@ -331,6 +331,10 @@ const widgetApi = {
     });
   },
 
+  /** What each installed widget needs from its connections:
+   * { [component id]: { [service]: { tools, connector? } } } */
+  connectionNeeds: () => ipcRenderer.invoke("widget:connection-needs"),
+
   /**
    * Listen for widget uninstallation events
    * Useful for cleaning up ComponentManager entries and refreshing UI

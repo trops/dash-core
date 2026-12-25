@@ -391,6 +391,7 @@ const { gitTokenFor, gitSignInEnv } = require("../bots/gitSignIn");
 const { repoCopiesBefore } = require("./repoCopyMethods");
 
 const { holdOn, onePerType } = require("../bots/pickedConnections");
+const { withConnectors, connectorDeps } = require("../bots/widgetConnectors");
 const stepMethods = require("./botStepMethods"); // setup, teardown, always (DASH-221)
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const connectionMethods = require("./botConnectionMethods"); // a run's connections
@@ -668,7 +669,7 @@ const botController = {
       // dash-electron teamWidgetTools.cjs). Optional.
       widgetTools = null,
     } = deps;
-    this._widgetTools = widgetTools;
+    this._widgetTools = withConnectors(widgetTools, connectorDeps(this, appId));
     // The host checks a widget's provider calls against the user's live
     // tools (what each takes) — it asks here for them.
     if (widgetTools && typeof widgetTools.useLiveTools === "function") {

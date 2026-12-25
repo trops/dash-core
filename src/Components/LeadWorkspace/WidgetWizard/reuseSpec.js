@@ -4,6 +4,7 @@
  * Settings, Review. Nothing is built; the user picks which of the package's
  * widgets and how it's set — the Planner only suggests. Pure.
  */
+import { connectionOption } from "../../../utils/connectionFit";
 import { keepsConnection } from "../../Create/planChecklist";
 import { normalizeUserConfig } from "../../../utils/userConfigFields";
 import {
@@ -184,16 +185,18 @@ export function readsFromNeeds(needs, providers, pins = {}) {
   )) {
     if (!p.type || seen.has(p.type)) continue;
     seen.add(p.type);
-    const options = mine
+    const usable = mine
       .filter((x) => canUseProvider(p, x))
-      .map((x) => x.name)
-      .sort((a, b) => a.localeCompare(b));
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const options = usable.map((x) => x.name);
     const pin = pins && pins[p.type];
     out.push({
       type: p.type,
       providerClass: p.providerClass || null,
       required: p.required !== false,
       options,
+      need: p,
+      choices: usable.map((x) => connectionOption(p, x)),
       selected:
         (pin && options.includes(pin) && pin) ||
         (options.length === 1 ? options[0] : null),
@@ -201,3 +204,7 @@ export function readsFromNeeds(needs, providers, pins = {}) {
   }
   return out;
 }
+
+/** Asked about: several to choose from, or the only one needs a tool on. */
+export const needsAsking = (n) =>
+  n.options.length > 1 || (n.choices || []).some((c) => c.muted);

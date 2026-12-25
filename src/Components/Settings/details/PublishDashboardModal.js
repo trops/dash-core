@@ -613,6 +613,8 @@ export const PublishDashboardModal = ({
             // published, not the AI Widget Builder's "AI Assistant"
             // placeholder.
             authorName: authorName.trim() || undefined,
+            // Said on its step below, never a stop halfway through.
+            confirmOwnServers: true,
             // Per-widget, per-field userConfig defaults the publisher
             // verified on the Defaults step. Absent keys preserve the
             // existing defaultValue; explicit empty string blanks it.
@@ -665,11 +667,15 @@ export const PublishDashboardModal = ({
           }
           updateStep(i, {
             status: "complete",
-            message: res.skipped
-              ? `v${v} is already in the registry — kept`
-              : res.versionTaken
-                ? `v${v} (v${res.versionTaken} was taken)`
-                : `v${v}`,
+            message:
+              (res.skipped
+                ? `v${v} is already in the registry — kept`
+                : res.versionTaken
+                  ? `v${v} (v${res.versionTaken} was taken)`
+                  : `v${v}`) +
+              (res.ownServers
+                ? `. Only works with your own ${res.ownServers.join(", ")} server`
+                : ""),
           });
         } else if (step.kind === "theme") {
           const res = await window.mainApi.themes.publishTheme(

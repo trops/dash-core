@@ -169,6 +169,11 @@ describe("readsFromNeeds — what a widget you have reads from", () => {
         required: true,
         options: ["Google Calendar", "Work Calendar"],
         selected: null,
+        need: cal[0],
+        choices: [
+          { value: "Google Calendar", label: "Google Calendar" },
+          { value: "Work Calendar", label: "Work Calendar" },
+        ],
       },
     ]);
   });

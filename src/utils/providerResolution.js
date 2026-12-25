@@ -312,6 +312,9 @@ export function getAllProviderBindings({
         widgetRef: pickWidgetRef(item),
         providerType: req.type,
         providerClass: req.providerClass || null,
+        // What it calls and was built with (connectionFit.js).
+        tools: req.tools,
+        connector: req.connector,
         required: req.required !== false,
         resolvedProviderName: name,
         // The widget's own pick (layers 1–2), or null when it follows

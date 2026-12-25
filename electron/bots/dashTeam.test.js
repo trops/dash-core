@@ -998,3 +998,13 @@ describe("Dash team instructions (Review & build)", () => {
     assert.doesNotMatch(last, /"whenEmpty"/);
   });
 });
+
+describe("Dash team instructions (connections)", () => {
+  it("the Planner and the Builder call a provider a connection to the user", () => {
+    for (const id of ["planner", "builder"]) {
+      const { instructions } = ROLES.find((r) => r.role === id);
+      assert.match(instructions, /a provider is a connection/, id);
+      assert.match(instructions, /never MCP-style/, id);
+    }
+  });
+});

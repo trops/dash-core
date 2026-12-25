@@ -19,6 +19,7 @@ import { getUserConfigurableProviders } from "../../utils/providerUtils";
 import { previewProviders, defaultProps } from "../AppPages/WidgetPreview";
 import { lineDiff } from "./editCreate";
 import { normalizeUserConfig } from "../../utils/userConfigFields";
+import { ConnectionNote, NeededConnector } from "../Connections/ConnectionNote";
 import { MarkSpots, MAX_SPOTS } from "./MarkSpots";
 
 /**
@@ -558,13 +559,15 @@ export const CellPreview = ({
                   label={`${n.type} connection`}
                   value={n.selected || ""}
                   placeholder="Choose a connection"
-                  options={n.options.map((o) => ({ label: o, value: o }))}
+                  options={n.choices}
                   onChange={(value) => {
                     setChosen((prev) => ({ ...prev, [n.type]: value }));
                     setRun("idle");
                     setBundle(null);
                   }}
                 />
+                <NeededConnector need={n.need} />
+                <ConnectionNote need={n.need} name={n.selected} />
               </div>
             ))}
           {missing ? (

@@ -3,6 +3,7 @@ import { AppContext } from "./AppContext";
 import { SettingsModel } from "../../Models";
 import { deepCopy } from "@trops/dash-react";
 import { useInstalledWidgets } from "../../hooks/useInstalledWidgets";
+import { useWidgetNeeds } from "../../hooks/useWidgetNeeds";
 import { useAppUpdates } from "../../hooks/useAppUpdates";
 import { AppUpdatesModal } from "../../Components/AppUpdatesModal";
 import { openProfileSync } from "../../Components/Settings/sections/profileIntent";
@@ -63,6 +64,7 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
   // route through `triggerAppUpdatesCheck` exposed on AppContext.
   const { widgets: installedWidgets, refresh: refreshInstalledWidgets } =
     useInstalledWidgets();
+  const widgetNeeds = useWidgetNeeds();
   const appUpdates = useAppUpdates({
     appId: creds?.appId,
     installedWidgets,
@@ -244,6 +246,12 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashApi, credentials]);
 
+  // A connection started and Dash learned its tools: the pickers go by them.
+  useEffect(() => {
+    const api = window.mainApi?.providers;
+    return api?.onToolsNoted ? api.onToolsNoted(loadProviders) : undefined;
+  }, [loadProviders]);
+
   function handleGetProvidersComplete(e, message) {
     console.log("loaded providers ", message);
     if ("providers" in message) {
@@ -323,6 +331,8 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
         providers: providers,
         isLoadingProviders: isLoadingProviders,
         providersLoaded,
+        // Goes up when the widgets' connection needs were read again.
+        widgetNeeds,
         refreshProviders: loadProviders,
         changeSearchClient,
         changeCreds,
@@ -349,6 +359,7 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
     providers,
     isLoadingProviders,
     providersLoaded,
+    widgetNeeds,
     loadProviders,
     changeSearchClient,
     changeCreds,

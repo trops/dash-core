@@ -18,6 +18,7 @@ import {
   defaultAccountNote,
   providerUsedByRows,
 } from "../../AppPages/providerSummary";
+import { WhereFromSection } from "./WhereFromSection";
 import { SettingsSaveBar } from "../SettingsSaveBar";
 import { ToolSelector } from "./ToolSelector";
 import {
@@ -646,6 +647,8 @@ export const ProviderDetail = ({
             )}
           </ToolsSection>
         ) : null}
+
+        <WhereFromSection provider={provider} />
 
         <UsedBySection
           rows={usedByRows}
