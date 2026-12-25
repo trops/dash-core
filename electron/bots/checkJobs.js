@@ -121,6 +121,18 @@ function createCheckJobs(deps) {
     return { goal, task };
   }
 
+  /** The id of the check or stop a job is at, or null. */
+  function stepWaiting(goalId) {
+    const job = jobOf(goalId);
+    return (job && job.task && job.task.stepId) || null;
+  }
+
+  /** The bot whose work a goal's checks try, or null. */
+  function workerOf(goalId) {
+    const job = jobOf(goalId);
+    return (job && job.goal.flow.botId) || null;
+  }
+
   /** Where a job is, in a word, with what the lead or a widget needs. */
   function stateOf(goalId) {
     const job = jobOf(goalId);
@@ -671,7 +683,11 @@ function createCheckJobs(deps) {
     });
   }
 
-  return { afterRun, onChange, waitFor, stateOf, holdsRun, checkingFor };
+  return {
+    ...{ afterRun, onChange, waitFor, stateOf, holdsRun, checkingFor },
+    stepWaiting,
+    workerOf,
+  };
 }
 
 module.exports = {

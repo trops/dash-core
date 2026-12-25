@@ -100,6 +100,9 @@ function withDefaults(def = {}) {
     setup: null,
     teardown: null,
     always: null,
+    // What its step does once it passed or failed (TEAM-018 AC30):
+    // { pass: [{ do: "message"|"lead", ways? }], fail: [] }.
+    after: null,
     whilePaused: "queue",
     workspaceId: null,
     session: null,

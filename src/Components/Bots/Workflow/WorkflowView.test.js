@@ -183,7 +183,7 @@ it("a bot row shows its step panel; Edit bot opens its window; a stop opens in t
   draw();
   pick(row(1));
   expect(screen.queryByTestId("bot-window")).toBeNull();
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
   expect(screen.getByTestId("workflow-bot-summary")).toHaveTextContent(
     "SOUL.md",
   );
@@ -202,7 +202,7 @@ it("a bot row shows its step panel; Edit bot opens its window; a stop opens in t
     name: "Approve the plan",
   });
   fireEvent.click(screen.getByRole("button", { name: "Back to Coder" }));
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
 });
 
 // The board (DASH-337): a new step has a + over it, and what that + adds
@@ -236,7 +236,7 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   fireEvent.click(screen.getByRole("menuitem", { name: "Stop for my OK" }));
   // It's added at once, and Coder's list stays (TEAM-018 AC20).
   expect(screen.queryByText("Coder · stop for my OK")).toBeNull();
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].id).toBe("coder");
   expect(saves[0].checks.steps.map((x) => x.name)).toEqual([
@@ -255,7 +255,7 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   // Nothing picked, nothing added: back on Triage.
   expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to Triage" }));
-  expect(screen.getByText("Step 1")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
   expect(checkNames()).toEqual(["Ticket has a size and a label"]);
   // Before the first bot only a bot can go.
   plusAt("Add a step before step 1");
@@ -966,18 +966,22 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
       ).toEqual(["Your checks2T", "From packages", "Built in1The "]),
     );
     expect(screen.getByText("None yet.")).toBeInTheDocument();
-    expect(screen.queryByText("If it fails")).toBeNull();
+    expect(
+      within(screen.getByLabelText("Details")).queryByText("If it fails"),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
     expect(screen.queryByTestId("check-picker")).toBeNull();
     expect(screen.getByText("CI passed.")).toBeInTheDocument();
-    expect(screen.getByText("If it fails")).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Details")).getByText("If it fails"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
     // All checks: back on the list. Cancel: back on the bot. Still nothing.
     fireEvent.click(screen.getByRole("button", { name: "Back to All checks" }));
     expect(screen.getByTestId("check-picker")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
     expect(saves).toHaveLength(0);
   });
@@ -1001,7 +1005,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 1 of/)).toBeInTheDocument();
   });
 
   it("a check that couldn't be added says why and stays on its page", async () => {
@@ -1059,7 +1063,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
       backTo: "coder",
       check: { kind: "command", command: "npm test" },
     });
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
   });
 
   it("a bot's own check opens on its page, without the list", async () => {
@@ -1194,7 +1198,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     fireEvent.click(button("Save"));
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0].checks.steps[0].onFail).toBe("keep");
-    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 1 of/)).toBeInTheDocument();
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
   });
 
@@ -1211,7 +1215,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
     );
-    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
     openCheck(0, SIZE);
     expect(screen.getByRole("radio", { name: "Send back" })).toBeChecked();
     expect(saves).toHaveLength(0);
@@ -1578,7 +1582,7 @@ describe("a bot's step panel (AC18)", () => {
     openCheck(0, /^CI/);
     expect(screen.getByText("Coder · check 2 of 3")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove check" }));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(await screen.findByText("Removed Coder's check: CI.")).toBeTruthy();
     await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
     fireEvent.click(screen.getByText("Undo"));
@@ -1601,7 +1605,7 @@ describe("a bot's step panel (AC18)", () => {
       checks: { steps: [{ kind: "you", name: "You approve" }] },
     });
     // The list stays, no message (AC20).
-    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
     expect(screen.queryByText(/^Added/)).toBeNull();
     expect(screen.queryByText("Undo")).toBeNull();
   });
@@ -1611,7 +1615,7 @@ describe("a bot's step panel (AC18)", () => {
     pick(row(0));
     fireEvent.click(screen.getByRole("button", { name: "Remove CI" }));
     await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(screen.getByText(/^Removed .*'s check: CI\.$/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Undo"));
     await waitFor(() => expect(orders()[1]).toEqual(["Lint", "CI", "Review"]));

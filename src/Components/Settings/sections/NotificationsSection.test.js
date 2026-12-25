@@ -175,3 +175,84 @@ test("no widgets with notifications: says so", async () => {
     await screen.findByText(/No widgets with notifications yet/),
   ).toBeInTheDocument();
 });
+
+describe("where, what and when (app-navigation AC22)", () => {
+  const WAYS = [
+    { id: "mac", kind: "mac", name: "This Mac" },
+    {
+      id: "way_t",
+      kind: "connection",
+      name: "Telegram",
+      to: { chat: { type: "string", value: "John" } },
+    },
+  ];
+  const withWays = (more = {}) =>
+    window.mainApi.notifications.getPreferences.mockResolvedValue({
+      ways: WAYS,
+      defaultWay: "way_t",
+      when: { approval: true, failed: true, finished: false, budget: true },
+      ...more,
+    });
+  const save = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const saved = () => window.mainApi.notifications.setGlobal;
+
+  test("nothing added: this Mac is the default and can't be removed", async () => {
+    renderPage();
+    const ways = await screen.findByTestId("message-ways");
+    expect(ways).toHaveTextContent("This Mac");
+    expect(ways).toHaveTextContent("Default");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(sw("A bot needs my OK")).toBeChecked();
+    expect(sw("A job fails")).toBeChecked();
+    expect(sw("A job finishes")).not.toBeChecked();
+  });
+
+  test("Make default, Tell me when and the hours wait for Save", async () => {
+    withWays();
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Make This Mac the default" }),
+    );
+    fireEvent.click(sw("A job finishes"));
+    fireEvent.click(sw("Only during set hours"));
+    expect(
+      screen.getByText(/comes as one message at 9:00 AM/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Days" }), {
+      target: { value: "every" },
+    });
+    expect(saved()).not.toHaveBeenCalled();
+    save();
+    await waitFor(() =>
+      expect(saved()).toHaveBeenCalledWith({
+        defaultWay: "mac",
+        when: { approval: true, failed: true, finished: true, budget: true },
+        hours: { on: true, days: "every", from: "09:00", to: "17:00" },
+      }),
+    );
+  });
+
+  test("removing the default makes this Mac the default", async () => {
+    withWays();
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove Telegram" }),
+    );
+    save();
+    await waitFor(() =>
+      expect(saved()).toHaveBeenCalledWith({
+        ways: [WAYS[0]],
+        defaultWay: "mac",
+      }),
+    );
+  });
+
+  test("one that didn't take the last message says so", async () => {
+    withWays({ problems: { way_t: { at: "x", error: "chat not found" } } });
+    renderPage();
+    expect(
+      await screen.findByText(/It showed on this Mac instead/),
+    ).toHaveTextContent("chat not found");
+  });
+});

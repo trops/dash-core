@@ -27,7 +27,7 @@ const BotScheduler = require("../bots/BotScheduler");
 const BudgetController = require("../bots/BudgetController");
 const PauseController = require("../bots/PauseController");
 const { createAuditLog, fromGateEntry } = require("../bots/AuditLog");
-const { failureNotice, budgetNotice } = require("../bots/botNotices");
+const { budgetNotice } = require("../bots/botNotices");
 const { BotMemory } = require("../bots/BotMemory");
 const {
   MEMORY_SERVER,
@@ -398,6 +398,7 @@ const connectionMethods = require("./botConnectionMethods"); // a run's connecti
 const leadMethods = require("./botLeadMethods"); // dashboards' leads (DASH-341)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
+const messageMethods = require("./messageMethods");
 const stopNotes = require("./stopNoteMethods"); // the lead's note (DASH-330)
 /** A job's first run waits for its repo copies (DASH-204), or null. */
 function repoCopiesFirst(ctl, jobId, bot, willStart, opts) {
@@ -639,6 +640,7 @@ const botController = {
   ...ledgerMethods, // the job ledger (DASH-229): reading it, the start gate, what a step was given
   ...skillMethods,
   ...connectionMethods,
+  ...messageMethods.methods, // messages to the user (TEAM-018 AC30)
   ...leadMethods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
@@ -920,6 +922,7 @@ const botController = {
           workspaceId: job.workspaceId,
           status: job.status,
         });
+        this._jobMoved(job);
       },
     });
     // Logs of jobs deleted before their logs went with them (DASH-179).
@@ -929,6 +932,7 @@ const botController = {
       // Kept until the next start.
     }
     this._jobs.interruptLeftovers();
+    this._initMessages(deps.messageSettings);
     // And the ones ended jobs left open before this was done: a moment
     // after start, once the goals ledger is open with the app's own key.
     const sweep = setTimeout(() => {
@@ -1264,6 +1268,7 @@ const botController = {
   handleEvent(event) {
     if (!this._ready || !event || !event.eventType) return;
     require("../bots/sendBack").sendBack(this, event); // a check's Send back (DASH-337)
+    this._afterStep(event); // what its step does when it passes or fails
     // Each matching subscription's action (DASH-187): hand-ons below, as
     // before; run fresh, pause, turn on and notify by _triggerAction. A
     // subscription's "only when" must hold for either.
@@ -4688,7 +4693,7 @@ const botController = {
     // A task (give_task), not a quick question (ask_team_lead): quick
     // questions would crowd the user's own conversations out of Recent.
     const kept =
-      /^mcp-task(:|$)/.test(via || "") && !conversationId
+      /^(mcp-task|step)(:|$)/.test(via || "") && !conversationId
         ? this._keepBackgroundConversation(bot, shown || question, from)
         : null;
     const start = () =>
@@ -7090,8 +7095,9 @@ const botController = {
         this._noteHead(jobId, jobStep.id);
       }
       if (reusedRun) return;
-      // A failed run notifies (US-018 AC5).
-      this._sendNotice(failureNotice(this._store.get(botId), record));
+      // The user is told how it ended (US-018 AC5); a job tells its own
+      // (_jobMoved).
+      if (!jobId) this._endedAlone({ botId, opts, record, held });
       // What went wrong goes in Issues; a clean run resolves the bot's.
       this._recordRunIssues(this._store.get(botId), record);
     };
@@ -7176,12 +7182,7 @@ const botController = {
 
   /** Hand a bot notice to the host to send as an OS notification. */
   _sendNotice(notice) {
-    if (!notice || !this._notify) return;
-    try {
-      this._notify(notice);
-    } catch (err) {
-      console.error("[botController] notification failed:", err);
-    }
+    this._tellUser(notice);
   },
 
   /** A dashboard's name by id, or null. */

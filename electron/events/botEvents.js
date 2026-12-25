@@ -89,6 +89,10 @@ const BOTS_SET_ONE_JOB_AT_A_TIME = "bots-set-one-job-at-a-time";
 const BOTS_SET_WORKFLOW_NAME = "bots-set-workflow-name";
 // The Workflow's Dry run (DASH-349).
 const BOTS_DRY_RUN = "bots-dry-run";
+// Messages to the user (TEAM-018 AC31, AC33).
+const BOTS_DESCRIBE_MESSAGE_WAY = "bots-describe-message-way";
+const BOTS_ADD_MESSAGE_WAY = "bots-add-message-way";
+const BOTS_SET_END_MESSAGE = "bots-set-end-message";
 // A job waiting for a folder another team's job works in (DASH-330, W3):
 // Wait for it, or Start anyway.
 const BOTS_WAIT_FOR_FOLDER = "bots-wait-for-folder";
@@ -254,6 +258,9 @@ module.exports = {
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
   BOTS_DRY_RUN,
+  BOTS_DESCRIBE_MESSAGE_WAY,
+  BOTS_ADD_MESSAGE_WAY,
+  BOTS_SET_END_MESSAGE,
   BOTS_WAIT_FOR_FOLDER,
   BOTS_START_ANYWAY,
   BOTS_SET_USES_HANDOFFS,

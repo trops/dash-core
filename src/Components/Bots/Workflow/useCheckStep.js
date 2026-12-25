@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { checkPlace, failOf, movedCheck, newStepId } from "./workflowModel";
+import {
+  checkPlace,
+  checksOf,
+  failOf,
+  movedCheck,
+  newStepId,
+} from "./workflowModel";
+import { triesOf } from "./stepFlowModel";
 import { BackToBot, StopStepPanel } from "./BotStepPanel";
 import { AddCheckPanel, CheckPage } from "./CheckStepPanel";
 import { duplicateOf, whatOf } from "../../Checks/checkLibraryView";
@@ -121,6 +128,7 @@ export function useCheckStep({
   dashboardName = "Dashboard",
   wfName = "Workflow",
   picked,
+  addBot = null,
 }) {
   const { checks, reload } = useCheckLibrary();
   const [pending, setPending] = useState(null); // { botId, index }
@@ -128,6 +136,7 @@ export function useCheckStep({
   // A new check's If it fails, and the bot it's sent back to.
   const [newFail, setNewFail] = useState("back");
   const [newBackTo, setNewBackTo] = useState(null);
+  const [newAskIn, setNewAskIn] = useState(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState(null);
   // The check picked for a new one. Nothing is on the bot until Add check
@@ -192,6 +201,7 @@ export function useCheckStep({
     ...(newFail === "back" && newBackTo && newBackTo !== ownerId
       ? { backTo: newBackTo }
       : {}),
+    ...(newFail === "ask" && newAskIn ? { askIn: newAskIn } : {}),
   });
   // Rename one of yours in the library. False: why not is shown.
   const rename = async (check, name) => {
@@ -203,7 +213,7 @@ export function useCheckStep({
   };
 
   const addPicked = async () => {
-    const { backTo, onFail } = newRules();
+    const { onFail, ...more } = newRules();
     if (
       newName(draft.check, draft.name) &&
       !(await rename(draft.check, draft.name))
@@ -216,12 +226,12 @@ export function useCheckStep({
       onFail,
     });
     if (!r) return;
-    if (backTo) {
+    if (Object.keys(more).length) {
       const fresh = (await botsApi().get(ownerId)) || owner;
       await saveBot(
         fresh,
         fresh.checks.steps.map((s, i) =>
-          i === r.index ? { ...s, backTo } : s,
+          i === r.index ? { ...s, ...more } : s,
         ),
       );
     }
@@ -239,6 +249,7 @@ export function useCheckStep({
     setPending({ botId: bot.id, index: n });
     setNewFail("back");
     setNewBackTo(null);
+    setNewAskIn(null);
     setQuery("");
     setError(null);
     setDraft(null);
@@ -298,6 +309,12 @@ export function useCheckStep({
             next[index] = { ...step, name };
             return saveBot(owner, next);
           }}
+          askIn={step.askIn || null}
+          onAskIn={(askIn) => {
+            const next = ownSteps.slice();
+            next[index] = { ...step, askIn: askIn || undefined };
+            return saveBot(owner, next);
+          }}
           {...footer}
         />
       </>
@@ -328,6 +345,7 @@ export function useCheckStep({
         fail: failOf(step, owner.checks),
         backTo: step.backTo || ownerId,
         judge: step.botId || "",
+        askIn: step.askIn || null,
         values: Object.fromEntries(
           ownInputs.map((i) => [
             i.key,
@@ -341,7 +359,8 @@ export function useCheckStep({
     ...now,
     values: { ...saved.values, ...now.values },
   };
-  const isChanged = (k) => shown[k] !== saved[k];
+  const isChanged = (k) =>
+    JSON.stringify(shown[k]) !== JSON.stringify(saved[k]);
   const newValues =
     own && ownInputs.some((i) => shown.values[i.key] !== saved.values[i.key]);
   const renamed = own && newName(entry, now.name);
@@ -350,7 +369,7 @@ export function useCheckStep({
     (!!now.copy ||
       renamed ||
       newValues ||
-      ["fail", "backTo", "judge"].some(isChanged));
+      ["fail", "backTo", "judge", "askIn"].some(isChanged));
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
   const patchOwn = (p) =>
     setEdits({
@@ -400,6 +419,7 @@ export function useCheckStep({
         ? { backTo: shown.backTo === ownerId ? undefined : shown.backTo }
         : {}),
       ...(isChanged("judge") ? { botId: shown.judge } : {}),
+      ...(isChanged("askIn") ? { askIn: shown.askIn || undefined } : {}),
       ...(isCommand && newValues
         ? { check: { ...step.check, command: shown.values.command.trim() } }
         : {}),
@@ -415,7 +435,18 @@ export function useCheckStep({
   };
 
   const judges = bots.filter((b) => b.id !== ownerId && !isLead(b));
+  const names = steps.filter((s) => s.k === "bot");
+  const nextBot = names[names.findIndex((s) => s.botId === ownerId) + 1];
+  const nextCheck = checksOf(steps, ownerId).find((s) => s.index > index);
   const failProps = owner && {
+    about: {
+      name: ownerName,
+      tries: triesOf(owner),
+      nextCheck: nextCheck ? nextCheck.name : null,
+      nextBot: nextBot ? nextBot.name : null,
+    },
+    askIn: shown ? shown.askIn : newAskIn,
+    onAskIn: shown ? (askIn) => patchOwn({ askIn }) : setNewAskIn,
     fail: shown ? shown.fail : newFail,
     onFail: shown ? (fail) => patchOwn({ fail }) : setNewFail,
     backTo: shown ? shown.backTo : newBackTo || ownerId,
@@ -435,6 +466,16 @@ export function useCheckStep({
         d && d.check.id === check.id ? d.values : firstValues(check, sources),
       open: true,
     }));
+  // A bot's verdict › + Make a new bot: Create, then it's the one picked.
+  const newJudge = addBot
+    ? (pickIt) =>
+        addBot({
+          onMade: async (bot) => {
+            if (refresh) await refresh();
+            if (bot) pickIt(bot.id);
+          },
+        })
+    : null;
   const newCheck = () =>
     openCreate({
       making: {
@@ -516,6 +557,7 @@ export function useCheckStep({
             reviewBots={judges}
             failProps={failProps}
             onNewCheck={newCheck}
+            onNewBot={newJudge}
             onPick={pick}
             onCancel={back}
             onAddCommand={(command) =>
@@ -566,6 +608,7 @@ export function useCheckStep({
           reviewBotId={step.kind === "reviewer" ? shown.judge : null}
           reviewBots={judges}
           onReviewer={(id) => id && patchOwn({ judge: id })}
+          onNewBot={newJudge}
           onValue={(key, v) => patchOwn({ values: { [key]: v } })}
           dirty={dirty}
           onDiscard={() => {

@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { endAlso } from "./EndMessage";
 import {
   AlertBanner,
   Button2,
@@ -24,7 +25,7 @@ import { useSetupCheck } from "./useSetupCheck";
 import { MAX_CHECKS } from "../checksView";
 import { BotStepPanel } from "./BotStepPanel";
 import { useBotEdits } from "./useBotEdits";
-import { botsApi, checkSel, useCheckStep } from "./useCheckStep";
+import { botsApi, checkSel, parseCheckSel, useCheckStep } from "./useCheckStep";
 import { useGuardedPick } from "./useGuardedPick";
 import {
   bannerText,
@@ -54,11 +55,13 @@ import {
 import {
   StartsWhen,
   WhenItEnds,
+  hasActivity,
   resultWidgetOf,
   useOtherFlows,
 } from "./WorkflowStartsWhen";
 import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowLine } from "./WorkflowLine";
+import { useOpenStep } from "./useOpenStep";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { teamsWithout } from "../teamUtils";
 import { DashboardBrief } from "./DashboardBrief";
@@ -95,25 +98,20 @@ import { DetailHead, EdgeRow, Field, HowItRuns } from "./WorkflowParts";
  *   bot, its limits, and its checks and stops in the order they run. One of
  *   those opens its settings in the same panel (useCheckStep.js).
  * - Right: How it runs when nothing is picked (call 1 B: the standard
- *   handoff, Budget… and Stop and ask me before), "What starts a job" (the trigger row), "When it
- *   ends" (the end row), the Step panel, or "Which bot" for a bot step
- *   being added.
+ *   handoff, Budget… and Stop and ask me before), "What starts a job", "When
+ *   it ends", the Step panel, or "Which bot" for a bot step being added.
  *
  * @param {object} workspace   the dashboard
  * @param {object[]} workspaces every dashboard (the bot window, other workflows)
  * @param {object} team        useTeamBots(workspace.id)
  * @param {() => void} onBack  back to the dashboard
- * @param {{ botId, tab?, seq }} [focus]  open a bot (Open in Bots view); tab
- *   "checks" opens its checks
+ * @param {{ botId, tab?, seq }} [focus]  open a bot (tab "checks": its checks)
  * @param {(dirty: boolean) => void} [onDirtyChange]  unsaved bot settings
  * @param {(section: string) => void} [onOpenSettings]
- * @param {(brief) => Promise<{error?}>} [onSaveBrief]  saves the dashboard
- *   brief on the dashboard (DASH-316); without it there's no brief link
- * @param {({ first }) => void} [onSaveWorkflow]  keeps the workflow's first
- *   bot on the dashboard (DASH-321): a line of one bot has no hand-ons
+ * @param {(brief) => Promise<{error?}>} [onSaveBrief]  saves the brief
+ * @param {({ first }) => void} [onSaveWorkflow]  keeps its first bot (DASH-321)
  * @param {() => void} [onOpenJobs]  this dashboard's Jobs
- * @param {(page: string) => void} [onOpenDashboardSettings]  Dashboard
- *   settings on a page (the Setup panel's fix for a shared value: Team)
+ * @param {(page: string) => void} [onOpenDashboardSettings]  on a page
  * @param {{ running, needYou }} [jobCounts]  the Jobs button's counts
  * @param {number} [jobsRunning]  its jobs being worked on (Stop)
  */
@@ -363,10 +361,15 @@ export const WorkflowView = ({
     }
   };
 
+  // ---- the team's kept actions (useTeamActions.js) ----------------------
+  const actions = useTeamActions({ workspace, refresh, setNote });
+  const { showOnDashboard, openPublish } = actions;
+
   // ---- a check step (useCheckStep.js, DASH-350: marks 95, 96) -----------
   const checkStep = useCheckStep({
     ...{ bots, steps, sel, setSel, refresh, edit },
     ...{ setRemoved, dashboardName, wfName, picked },
+    addBot: actions.addBot,
   });
 
   // ---- the run controls (useTeamRunControls.js) -------------------------
@@ -376,10 +379,6 @@ export const WorkflowView = ({
     jobsRunning,
     onSetup: () => setSetupOpen(true),
   });
-
-  // ---- the team's kept actions (useTeamActions.js) ----------------------
-  const actions = useTeamActions({ workspace, refresh, setNote });
-  const { showOnDashboard, openPublish } = actions;
 
   // ---- what starts a job (WorkflowStartsWhen.js) ------------------------
   const otherFlows = useOtherFlows(allBots, workspaces, workspaceId);
@@ -409,9 +408,7 @@ export const WorkflowView = ({
     () => resultWidgetOf(workspace, lastBot),
     [workspace, lastBot],
   );
-  const resultText = shownIn
-    ? ` · show the result in the ${shownIn} widget`
-    : "";
+  const resultText = endAlso(shownIn, teamSettings.endMessage);
 
   // ---- bits of the screen ------------------------------------------------
   const header = (
@@ -455,7 +452,19 @@ export const WorkflowView = ({
     <WhenItEnds
       workspace={workspace}
       lastBot={lastBot}
+      message={teamSettings.endMessage}
+      onMessage={async (message) => {
+        const b = botsApi();
+        if (!b || !b.setEndMessage) return;
+        setTeamSettings((s) => ({ ...s, endMessage: message }));
+        await b.setEndMessage(workspaceId, message);
+        loadSettings();
+      }}
+      onOpenNotifications={
+        onOpenSettings ? () => onOpenSettings("notifications") : null
+      }
       onAddActivity={() => showOnDashboard("activity")}
+      onAddResults={() => showOnDashboard("results", lastBot.id)}
       onOpenBrief={onSaveBrief ? () => setBriefOpen(true) : null}
     />
   );
@@ -490,11 +499,17 @@ export const WorkflowView = ({
       : checkStep.ownerId;
   const selBot = selBotId ? line.find((b) => b.id === selBotId) : null;
   const selIdx = selBot ? line.findIndex((b) => b.id === selBot.id) : -1;
+  const open = useOpenStep({ workspace, line, steps, sel, setSel, selBotId });
   const botStep = selBot ? (
     <BotStepPanel
       bot={selBot}
       team={teamSettings}
       n={selIdx + 1}
+      {...open.panel}
+      onAddWidget={(id) => showOnDashboard("results", id)}
+      onAddActivity={
+        hasActivity(workspace) ? null : () => showOnDashboard("activity")
+      }
       steps={steps}
       canUp={selIdx > 0}
       canDown={selIdx >= 0 && selIdx < line.length - 1}
@@ -635,6 +650,7 @@ export const WorkflowView = ({
           and the line's blocks keep their height however many there are. */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <section
+          ref={open.list}
           className="flex-1 min-w-0 min-h-0 flex flex-col px-6 py-4 overflow-y-auto"
           aria-label="Steps"
         >
@@ -676,9 +692,10 @@ export const WorkflowView = ({
             picked={selBotId}
             newAt={pendingAt}
             newPicked={sel === "new"}
-            onPick={(id) => toggle(`bot:${id}`)}
+            onPick={open.pick}
             onPickNew={() => setSel("new")}
             onAdd={addAt}
+            flowOf={open.flowOf}
           />
           <EdgeRow
             icon="stop"
@@ -687,6 +704,7 @@ export const WorkflowView = ({
             selected={sel === "end"}
             onPick={() => toggle("end")}
           />
+          <div ref={open.spacer} className="shrink-0" aria-hidden="true" />
         </section>
         <aside
           className="flex-1 min-w-0 min-h-0 overflow-hidden"

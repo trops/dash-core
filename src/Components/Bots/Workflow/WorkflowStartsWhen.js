@@ -33,6 +33,7 @@ import {
   withSchedule,
 } from "./workflowModel";
 import { DetailHead, Field, ServiceCard, TriggerRow } from "./WorkflowParts";
+import { EndMessage } from "./EndMessage";
 
 /**
  * Other dashboards' workflows, for "After another workflow finishes": each
@@ -361,6 +362,20 @@ export function resultWidgetOf(workspace, bot) {
   return o ? o.widget.label : null;
 }
 
+const ADD_WIDGET = "+";
+
+/** Whether the dashboard has the team's Bot activity widget. */
+export function hasActivity(workspace) {
+  const pages = (workspace && workspace.pages) || [];
+  const layouts = [
+    ...((workspace && workspace.layout) || []),
+    ...pages.flatMap((p) => p.layout || []),
+  ];
+  return layouts.some(
+    (c) => c && /BotActivity$/.test(String(c.component || "")),
+  );
+}
+
 /**
  * "When it ends" (the board's card for the end row): how you're told, and
  * where the result shows — **Show the result in** lists this dashboard's
@@ -369,25 +384,20 @@ export function resultWidgetOf(workspace, bot) {
  * it replaces the old diagram's drag). The team's Bot activity widget is
  * added in one click when the dashboard doesn't have it. Then the
  * dashboard brief's done checks with "Change in the brief" (DASH-316).
- * Clean up, Slack and "only if it failed" aren't here: the engine has none
- * of them yet (DASH-307 can't-do list).
+ * **Send me a message** is the workflow's own (EndMessage, TEAM-018 AC33).
+ * Clean up isn't here: the engine doesn't have it yet (DASH-307).
  */
 export function WhenItEnds({
   workspace,
   lastBot = null,
+  message = null,
+  onMessage,
+  onOpenNotifications = null,
   onAddActivity,
+  onAddResults = null,
   onOpenBrief = null,
 }) {
-  const has = useMemo(() => {
-    const pages = (workspace && workspace.pages) || [];
-    const layouts = [
-      ...((workspace && workspace.layout) || []),
-      ...pages.flatMap((p) => p.layout || []),
-    ];
-    return layouts.some(
-      (c) => c && /BotActivity$/.test(String(c.component || "")),
-    );
-  }, [workspace]);
+  const has = useMemo(() => hasActivity(workspace), [workspace]);
   const [note, setNote] = useState(null);
   const doneChecks = checksOn(workspace && workspace.brief);
   const choices = useMemo(
@@ -399,7 +409,12 @@ export function WhenItEnds({
     [workspace, lastBot],
   );
   // The same wire as Dashboard settings › Wiring (DashboardStage writes it).
-  const showIn = (value) => {
+  const showIn = async (value) => {
+    if (value === ADD_WIDGET) {
+      const r = await onAddResults();
+      setNote((r && r.error) || "Added to this dashboard.");
+      return;
+    }
     const o = choices.find((x) => x.value === value);
     // A Bot results widget showing this bot already shows its result.
     if (!o || o.shows || !lastBot || !workspace) return;
@@ -428,11 +443,10 @@ export function WhenItEnds({
         title="After the last step, pass or fail"
       />
       <Field label="Tell me how it went">
-        <SelectInput
-          size="sm"
-          ariaLabel="Tell me how it went"
-          value="rail"
-          options={[{ value: "rail", label: "In the lead's panel" }]}
+        <EndMessage
+          message={message}
+          onChange={onMessage}
+          onOpenNotifications={onOpenNotifications}
         />
       </Field>
       <Field label="Show the result in">
@@ -443,13 +457,18 @@ export function WhenItEnds({
           placeholder={
             !lastBot
               ? "Add a step first"
-              : choices.length
+              : choices.length || onAddResults
                 ? "Pick a widget"
                 : "No widget here takes a bot's result"
           }
           onChange={showIn}
-          disabled={!lastBot || !choices.length}
-          options={choices.map((o) => ({ value: o.value, label: o.label }))}
+          disabled={!lastBot || !(choices.length || onAddResults)}
+          options={[
+            ...choices.map((o) => ({ value: o.value, label: o.label })),
+            ...(onAddResults
+              ? [{ value: ADD_WIDGET, label: "+ Add a Bot results widget" }]
+              : []),
+          ]}
         />
         {/* Its result already shows in a widget: nothing to add (the
             board, DASH-337). */}

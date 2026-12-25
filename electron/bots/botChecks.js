@@ -32,6 +32,7 @@ const { packageCheckError } = require("../checks/kinds/package");
 const { recipeCheckError } = require("../checks/kinds/recipe");
 const { helperCheckError } = require("../checks/kinds/helper");
 // What a check that came with a package would run (DASH-125).
+const { cleanPicked } = require("./messageWays");
 const { offCommandOf } = require("../../src/utils/offCommands");
 
 const CHECKS_FLOW_KIND = "bot-checks";
@@ -75,6 +76,9 @@ function cleanCheckStep(s, i) {
   // Only makes sense right after its bot runs (DASH-185): a rerun runs
   // the bot for real rather than reuse its earlier work.
   if (s.once === true) step.once = true;
+  // Where you're asked (TEAM-018 AC31); none: the default way.
+  const askIn = cleanPicked(s.askIn);
+  if (askIn) step.askIn = askIn;
   // A check from the library (DASH-350): its id there and this step's own
   // input values. The step still keeps what it runs (below).
   const libraryId = str(s.libraryId, 120);

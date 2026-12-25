@@ -92,6 +92,7 @@ function fakeController(appId) {
     _logAudit: () => {},
     _notifyListChanged: () => {},
     _runEvent: (bot) => ran.push(bot.id),
+    _afterStep: () => {},
     _botCheckContext: () => ({}),
     // Every dashboard's lead (DASH-341): not what these tests are about.
     ensureEveryLead: () => 0,
