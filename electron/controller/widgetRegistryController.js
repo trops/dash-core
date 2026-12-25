@@ -21,6 +21,7 @@ const {
   getRegistryProfile,
 } = require("./registryAuthController");
 const widgetRegistryModule = require("../widgetRegistry");
+const { noteConnectorsForPublish } = require("../bots/widgetConnectors");
 const { remixOrigin, checkRemix } = require("../registry/remix");
 const { dynamicWidgetLoader } = require("../dynamicWidgetLoader");
 const { findWidgetsDir, compileWidget } = require("../widgetCompiler");
