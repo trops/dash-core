@@ -60,3 +60,11 @@ test("an entry names the job its run was part of (DASH-170)", () => {
   expect(byText.Posted).toEqual({ id: "job_42", number: 42 });
   expect(byText.Alone).toBeNull();
 });
+
+test("a lead's reply buttons and hand-off never show as code", () => {
+  const only = '<replies>["Yes, build it", "Change something"]</replies>';
+  expect(row({ output: `${only}\nWant me to build it?` }).text).toBe(
+    "Want me to build it?",
+  );
+  expect(row({ output: only }).text).toBe("ran");
+});

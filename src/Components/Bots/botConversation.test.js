@@ -44,6 +44,15 @@ test("toPlainText drops a lead's hand-off marker (2c-2)", () => {
   ).toBe("Sure.");
 });
 
+test("toPlainText drops a lead's reply buttons and job offer", () => {
+  expect(
+    toPlainText(
+      'Want me to build it?\n<replies>["Yes, build it", "Change something"]</replies>',
+    ),
+  ).toBe("Want me to build it?");
+  expect(toPlainText('On it.\n<job>{"title":"x"}</job>')).toBe("On it.");
+});
+
 test("toPlainText drops Markdown markers, quote marks too", () => {
   expect(
     toPlainText('## Today\n> "Keep going."\n> — Someone\n**Done** `now`'),

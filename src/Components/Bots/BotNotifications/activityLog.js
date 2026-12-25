@@ -4,6 +4,7 @@
  * newest first, from this dashboard's bots or from every dashboard (each
  * tagged). A lead's run opens its conversation. Pure.
  */
+import { toPlainText } from "../botConversation";
 import { errorLine, whenText } from "./needsYou";
 
 const ms = (t) => (typeof t === "number" ? t : Date.parse(t) || 0);
@@ -23,7 +24,7 @@ function runLine(run) {
     return `failed — ${errorLine(r.error, 80) || "no details"}`;
   if (r.status === "stopped") return "was stopped";
   if (r.status === "interrupted") return "was interrupted when Dash closed";
-  const said = firstLine(r.output);
+  const said = firstLine(toPlainText(r.output));
   return said || "ran";
 }
 
