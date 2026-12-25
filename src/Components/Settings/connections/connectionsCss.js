@@ -14,6 +14,7 @@ export const CSS = `
 .cx-mine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 44px}
 .cx-card{border-radius:12px;padding:20px;text-align:left;background:${mix(5)};transition:background .15s}.cx-card:hover{background:${mix(9)}}
 .cx-r{display:flex;align-items:center;gap:14px;min-width:0}.cx-r>span:last-child{min-width:0}.cx-card b{display:block;font-weight:600;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cx-dim{opacity:.65;font-size:13px}
+.cx-from{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;min-width:0;font-size:12.5px}.cx-from code{font-family:ui-monospace,Menlo,monospace;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cx-from em{flex:none;font-style:normal;font-size:11.5px;padding:1px 8px;border-radius:99px;background:${mix(10)}}.cx-from em.ok{background:color-mix(in srgb,#3ddc97 22%,transparent)}
 .cx-f{display:flex;align-items:center;margin-top:22px;font-size:13px;gap:8px;height:28px}
 .cx-dot{width:8px;height:8px;border-radius:9px;background:#3ddc97;box-shadow:none;flex:none}.cx-dot.warning{background:#ffb545;box-shadow:none}.cx-dot.error{background:#ff5d5d;box-shadow:none}.cx-dot.muted{background:${mix(40)};box-shadow:none}
 .cx-av{margin-left:auto;display:flex}.cx-av>span{margin-left:-6px}.cx-fix{margin-left:auto;background:#ffb545;color:#1b1200;font-weight:650;border-radius:9px;padding:5px 12px}

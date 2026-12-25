@@ -191,6 +191,12 @@ const PLANNER_BEFORE_SKILLS = [
   SHARED_RULES,
 ].join("\n\n");
 
+// How to talk about a connection (docs/requirements/prd/mcp-providers.md):
+// the user has connections, on Settings › Connections; "provider" is the
+// code's word, and an AI company's.
+const CONNECTION_WORDS =
+  'To the user, a provider is a connection: in all they read, plans too, say "connection" and "uses the connection\'s tools", never MCP-style or provider type.';
+
 /**
  * The roles. `instructions` is each role's built-in text, added at run time
  * (builtinInstructions.js); `history` keeps earlier versions so the copies
@@ -231,6 +237,7 @@ const ROLES = [
       NEW_THEMES,
       BOT_SETTINGS,
       BOT_PLACEMENT,
+      CONNECTION_WORDS,
       SHARED_RULES,
     ].join("\n\n"),
     history: [
@@ -483,6 +490,7 @@ const ROLES = [
       "Build every widget's UI from @trops/dash-react — it's what makes a widget follow the user's theme, light or dark. Start from its components, not HTML:\n- frame: Panel (or Card)\n- text: Heading, SubHeading, Paragraph, Caption\n- actions: Button (main), Button2 (secondary), Button3 (quiet), ButtonIcon (icon only); a whole-tile control is a Button with block and children\n- input: InputText, SearchInput, TextArea, SelectInput, Checkbox, Switch, Toggle, Slider, RadioGroup\n- lists and status: DataList, Tag, StatusBadge, ProgressBar, Tabs, Menu and MenuItem\n- states: Skeleton while loading, AlertBanner for an error, EmptyState when there's nothing to show\n- icons: FontAwesomeIcon\nNever a raw <button>, <input>, <select> or <textarea>, and no colors of your own — take them from useDashTokens. Plain <div>s only lay things out. If dash-react has nothing for a piece, say so when you finish. widget_guide lists each component with its props; build_widget refuses raw controls.",
       "You build widgets. Bots in a plan are saved by Dash itself, exactly as the Planner planned them — if you're asked to make a bot, say so instead of making one.",
       "You can read files to learn how things work, but you only create or change things through your Dash tools, never the shell. When something can't be built, say what and why instead of building something else. Finish with what you made — the widget's draft (e.g. draft:GmailUnreadCount) so the Checker can check it.",
+      CONNECTION_WORDS,
       SHARED_RULES,
     ].join("\n\n"),
     history: [

@@ -43,7 +43,7 @@ import {
   stepAnswers,
 } from "./WidgetWizard/widgetSpec";
 import { providerLabel } from "../Create/planChecklist";
-import { settingsLine } from "./WidgetWizard/reuseSpec";
+import { needsAsking, settingsLine } from "./WidgetWizard/reuseSpec";
 import { widgetChangeDetail } from "./planChanges";
 
 // The wizard's steps after Reads from, in the order they're asked.
@@ -452,7 +452,7 @@ export function chatSteps(ctx) {
               <ReuseSettings
                 key={`settings:${reviewKey}:${reuseComponent || ""}`}
                 fields={reuseFields}
-                readsFrom={reuseNeeds.filter((n) => n.options.length > 1)}
+                readsFrom={reuseNeeds.filter(needsAsking)}
                 readOnly={answering}
                 onBack={
                   reuseIds.length > 1 ? () => wp.setWizardStage("which") : null
@@ -570,7 +570,7 @@ export function chatSteps(ctx) {
                   reuseMissing
                     ? `${reuseName} reads from ${providerLabel(
                         reuseMissing.type,
-                      )}, and you don't have one yet. Add one on the Connections page, then come back — this conversation keeps your place.`
+                      )}, and you don't have one it can use yet. Add one on the Connections page, then come back — this conversation keeps your place.`
                     : reuseUnpicked
                       ? `Choose which ${providerLabel(
                           reuseUnpicked.type,

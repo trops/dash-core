@@ -18,6 +18,8 @@ const {
   signInFingerprint,
 } = require("../utils/providerChanges");
 
+const { connectorOf } = require("../mcp/connectorIdentity");
+const { connectionToolsReader } = require("../mcp/connectionTools");
 const appName = "Dashboard";
 const configFilename = "providers.json";
 // What came with a loaded profile and waits for the user's OK, kept by what
@@ -704,6 +706,7 @@ const providerController = {
       }
 
       const holds = readHolds(appId);
+      const toolNamesOf = connectionToolsReader(path.dirname(filename));
 
       // Decrypt all credentials
       const decryptedProviders = [];
@@ -750,6 +753,9 @@ const providerController = {
           }
 
           provider.setupChangedAt = data.setupChangedAt;
+          // What it really is, and every tool it has (null: not known).
+          provider.connector = connectorOf(provider);
+          provider.toolNames = toolNamesOf(name, data, credentials);
 
           // Include wsConfig for WebSocket providers
           if (data.wsConfig) {

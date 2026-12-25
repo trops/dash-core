@@ -29,6 +29,7 @@ const {
 } = require("../mcp/catalogReadOnly");
 const { serverKey, parseServerKey } = require("../utils/mcpServerKey");
 const { followChanges, countCall } = require("../mcp/refreshServers");
+const { noteConnectionTools } = require("../mcp/connectionTools");
 const {
   describeStartFailure,
   describeNetworkFailure,
@@ -957,6 +958,9 @@ const mcpController = {
         } catch (resourcesError) {
           // Resources are optional, many servers don't support them
         }
+
+        const seen = { appId, name: serverName, mcpConfig, credentials, tools };
+        noteConnectionTools(seen);
 
         // Store the active connection
         activeServers.set(key, {

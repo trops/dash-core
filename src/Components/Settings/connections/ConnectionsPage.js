@@ -17,6 +17,7 @@ import {
   publicApp,
 } from "./apps";
 import { CSS } from "./connectionsCss";
+import { OWN } from "../../../utils/connectionFit";
 
 const CATEGORIES = [
   "Code",
@@ -213,6 +214,22 @@ export const ConnectionsPage = ({
                       </span>
                     </span>
                   </span>
+                  {provider.connector ? (
+                    <span className="cx-from" data-testid="provider-row-from">
+                      {provider.connector.id === OWN ? null : (
+                        <code title={provider.connector.id}>
+                          {provider.connector.id}
+                        </code>
+                      )}
+                      <em
+                        className={
+                          provider.connector.label === "Official" ? "ok" : ""
+                        }
+                      >
+                        {provider.connector.label}
+                      </em>
+                    </span>
+                  ) : null}
                   <span className="cx-f">
                     <span className={`cx-dot ${bad ? short.tone : ""}`} />
                     <span data-testid="provider-row-status">

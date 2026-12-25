@@ -103,8 +103,10 @@ export const ConnectApp = ({
   connect,
   onClose,
   forBot = null,
+  // "mcp" or "api": the way a widget was built for.
+  startWith = null,
 }) => {
-  const [via, setVia] = useState(app.mcp ? "mcp" : "api");
+  const [via, setVia] = useState(startWith || (app.mcp ? "mcp" : "api"));
   const server = app[via];
   const fields = fieldsOf(server);
   const signIn = isSignIn(server);

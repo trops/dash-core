@@ -690,6 +690,25 @@ A server runs once per dashboard and once shared, each started with the key of t
 - Saving only the allowed tools or the default flag restarts nothing: they're read for every run.
 - A continued conversation is told what changed in its bot's connections, tools and skills since its last message (`electron/bots/setupChanges.js`). The note goes to the bot only; the user's message is kept as they wrote it.
 
+### Which Connector a Connection Is, and Which a Widget Needs (2026-12-24)
+
+A connection's name is whatever the user typed. What it really is (its **connector**) has its own ID, worked out from its saved config, never typed:
+
+| Connection | Connector ID |
+| --- | --- |
+| Runs an npm or PyPI package | the package, no version (`slack-mcp-server`) |
+| An app's API, through OpenConnector | `@oomol-lab/open-connector/<app>` |
+| A company's hosted server Dash lists, or one from the public MCP list | its host (`mcp.atlassian.com`) |
+| Through the user's Claude account | `claude/<connector>` |
+| Built into Dash | `@trops/dash-core/<name>` |
+| An address or script the user entered | `own`: no ID that means anything on another computer |
+
+- **Shown as** Official, Community or Your own. Official only when Dash's list says the company makes it, or it's that company's own listed address; a package's name proves nothing. Settings › Connections shows the ID and the label on each card, and "Where it's from" (connector, maker, source) on its page.
+- **A widget records its connector** in `package.json` (`dash.connectors`, by widget and service) when the Dash team installs one it built, or it is published: the connection it was built with, else the one connector whose connections have its tools. Several possible: left out. A registry install keeps what its publisher recorded. A user's own server is recorded as `own`, never by its address.
+- **A connection fits a widget** when the service, the kind and (when recorded) the connector match and it has every tool the widget calls, by exact name. A tool that's there but turned off: the connection is offered, greyed, with the reason; picking it offers **Turn it on**, which allows the tool on the connection at once, for everything that uses it. Without the tool: not offered. A pick made earlier stays, marked as not working.
+- **Not known stays allowed**: a widget with no recorded tools, or a connection whose tools Dash hasn't seen. Dash keeps the names each time a connection starts (`connection-tools.json`, names only), and forgets them when its key or settings change.
+- **Publishing** a widget that only works with the user's own server warns first (publishing a whole dashboard says so on that widget's step). A widget that names no kind of connection is published without one (it was recorded as `mcp`).
+
 ### McpTest Reference Widget
 
 The `McpTest` widget (`src/Widgets/McpTest/`) serves as a **reference implementation** and debugging tool for MCP connectivity. It provides:
@@ -757,6 +776,7 @@ interactive OAuth 2.0 via the SDK's native `OAuthClientProvider`.
 | 1.4.3   | 2026-11-13 | Product Team | Phase 7: a Claude connector Dash can't use says why (approved mockup "A connector Dash can't find says why"): the likely cause and its one fix (another connector's name → use it; still connecting → Reconnect and wait longer; another Claude Code → use that one, saved for every run; sign-in turned down → Reconnect on claude.ai), Reconnect (SDK reconnectMcpServer, a fresh check, 45 s), what Dash checked (Claude Code path + version, account + plan, others found, wait), every connector in the account, Copy details. A finished run whose call couldn't sign in records a sign-in Issue. Every fix tried and still failing: Dash stops trying for an hour (runs leave it out and say so), then reconnects once by itself — never a loop. |
 | 1.4.4   | 2026-12-15 | Product Team | Phase 7 AC11: the API key dialog names the bots that use an LLM connector (DASH-343).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 1.4.5   | 2026-12-17 | Product Team | DASH-335: a dashboard's account per service (`serviceAccounts`) joins the lookup chain after the widget's own pick; bots pick LLM connectors (Phase 7's Claude connectors) per dashboard in Connections (app-navigation AC-C).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 1.5.0   | 2026-12-24 | Product Team | Connectors have IDs: shown in Settings › Connections, recorded in widgets, and matched, with the tools a widget calls, by every connection picker. |
 
 ---
 

@@ -18,6 +18,10 @@ import {
   widgetOptions,
 } from "./connections";
 import { ConnectAccount } from "./ConnectAccount";
+import {
+  ConnectionNote,
+  NeededConnector,
+} from "../../Connections/ConnectionNote";
 
 // The ⓘ beside "This dashboard uses" (John, 2026-12-20).
 export const DASHBOARD_ACCOUNT_HELP =
@@ -85,27 +89,38 @@ export function ProvidersPage({
   );
 
   const widgetRow = (r) => (
-    <ListRow
-      key={`${r.widgetId}:${r.providerType}`}
-      testId="provider-row"
-      className={userRow}
-      title={r.label || r.component || "widget"}
-      meta="Widget"
-      control={
-        <div className="flex items-center gap-3">
-          {r.needs ? badge("Required") : null}
-          <SelectInput
-            className="w-64"
-            ariaLabel={`${r.label || r.component} ${svc.label} account`}
-            size="sm"
-            singleLine
-            value={r.value}
-            onChange={(v) => onPerWidget(r.widgetId, type, v)}
-            options={widgetOptions(svc, r)}
+    <div key={`${r.widgetId}:${r.providerType}`} className="contents">
+      <ListRow
+        testId="provider-row"
+        className={userRow}
+        title={r.label || r.component || "widget"}
+        meta="Widget"
+        control={
+          <div className="flex items-center gap-3">
+            {r.needs ? badge("Required") : null}
+            <SelectInput
+              className="w-64"
+              ariaLabel={`${r.label || r.component} ${svc.label} account`}
+              size="sm"
+              singleLine
+              value={r.value}
+              onChange={(v) => onPerWidget(r.widgetId, type, v)}
+              options={widgetOptions(svc, r)}
+            />
+          </div>
+        }
+      />
+      {r.need ? (
+        <div className="px-3 pb-3 empty:hidden flex flex-col gap-2">
+          <NeededConnector need={r.need} />
+          <ConnectionNote
+            need={r.need}
+            name={r.resolved}
+            onAdded={(name) => onPerWidget(r.widgetId, type, name)}
           />
         </div>
-      }
-    />
+      ) : null}
+    </div>
   );
 
   const botRow = (r) => (

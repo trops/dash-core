@@ -12,6 +12,8 @@ import {
   canUseProvider,
   getUserConfigurableProviders,
 } from "../../utils/providerUtils";
+import { connectionOption } from "../../utils/connectionFit";
+import { ConnectionNote, NeededConnector } from "../Connections/ConnectionNote";
 import { normalizeUserConfig } from "../../utils/userConfigFields";
 import { providerLabel } from "../Create/planChecklist";
 
@@ -52,10 +54,18 @@ export function previewProviders(widget, appProviders, chosen = {}) {
       required,
       options,
       selected: pick,
+      need: p,
+      choices: options.map((n) =>
+        connectionOption(p, { ...appProviders[n], name: n }),
+      ),
     });
     if (pick) selected[p.type] = pick;
     else if (required && !options.length && !missing) {
-      missing = { type: p.type, providerClass: p.providerClass || null };
+      missing = {
+        type: p.type,
+        providerClass: p.providerClass || null,
+        need: p,
+      };
     } else if (required && options.length && !unchosen) {
       unchosen = { type: p.type };
     }
@@ -237,10 +247,18 @@ export const WidgetPreview = ({
   } else if (missing) {
     body = (
       <div className="flex flex-row flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-amber-400">
-          {`Needs a connection to ${missing.type} to show live data.`}
-        </span>
-        {onSetUpProvider ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm text-amber-400">
+            {`Needs a connection to ${missing.type} to show live data.`}
+          </span>
+          {missing.need.connector || missing.need.tools ? (
+            <>
+              <NeededConnector need={missing.need} />
+              <ConnectionNote need={missing.need} />
+            </>
+          ) : null}
+        </div>
+        {onSetUpProvider && !missing.need.connector ? (
           <Button3
             title="Set up"
             size="xs"
@@ -262,7 +280,7 @@ export const WidgetPreview = ({
                     label={`${n.type} connection`}
                     value={n.selected || ""}
                     placeholder="Choose a connection"
-                    options={n.options.map((o) => ({ label: o, value: o }))}
+                    options={n.choices}
                     onChange={(value) => {
                       // The same one again changes nothing.
                       if (value === n.selected) return;
@@ -271,6 +289,8 @@ export const WidgetPreview = ({
                       stop();
                     }}
                   />
+                  <NeededConnector need={n.need} />
+                  <ConnectionNote need={n.need} name={n.selected} />
                 </div>
               ))}
           </div>

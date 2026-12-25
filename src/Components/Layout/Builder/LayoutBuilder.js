@@ -1071,6 +1071,7 @@ export const LayoutBuilder = ({
       widgetId,
       providerType,
       providerClass: matchingReq?.providerClass,
+      need: matchingReq,
       credentialSchema: schema,
     });
     setIsProviderModalOpen(true);
@@ -1883,6 +1884,7 @@ export const LayoutBuilder = ({
             existingProviders={providers.filter((p) =>
               canUseProvider(
                 {
+                  ...providerModalConfig.need,
                   type: providerModalConfig.providerType,
                   providerClass: providerModalConfig.providerClass,
                 },

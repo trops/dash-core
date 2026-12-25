@@ -109,6 +109,13 @@ const providerApi = {
   markSetUp: (appId, providerName) =>
     ipcRenderer.invoke(PROVIDER_MARK_SET_UP, { appId, providerName }),
 
+  /** Dash learned which tools a connection has: list them again. */
+  onToolsNoted: (callback) => {
+    const heard = () => callback();
+    ipcRenderer.on("provider:tools-noted", heard);
+    return () => ipcRenderer.removeListener("provider:tools-noted", heard);
+  },
+
   /**
    * listProvidersForApplication
    * Get list of all available providers with decrypted credentials

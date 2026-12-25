@@ -18,6 +18,12 @@ const MAX_RULES = 128;
 const openAccountId = (service) => `${service}:default`;
 
 /**
+ * An action as a tool: its name says its app ("create_task_todoist"). Many
+ * apps share names, and a bot gets only one tool of a name.
+ */
+const actionToolName = (action, service) => `${action.name}_${service}`;
+
+/**
  * The actions a provider may use: its `allowedTools` (action names), or all
  * of the service's when it has no limit (null), as for any MCP provider.
  */
@@ -62,6 +68,7 @@ function tokenPolicyFor({ service, connectionId, actions, allowedTools }) {
 }
 
 module.exports = {
+  actionToolName,
   tokenPolicyFor,
   allowedActionsOf,
   openAccountId,

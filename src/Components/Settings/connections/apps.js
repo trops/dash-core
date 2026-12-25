@@ -325,7 +325,14 @@ export function publicApp(server) {
     category: "",
     about: server.description,
     look: lookOf(product, server.name),
-    mcp: { ...server, credentialSchema, type: null },
+    mcp: {
+      ...server,
+      // Anyone can add the same one, so it's named by its address
+      // (connectorIdentity.js).
+      mcpConfig: { ...server.mcpConfig, publicId: server.id },
+      credentialSchema,
+      type: null,
+    },
     api: null,
   };
 }
@@ -372,11 +379,12 @@ export function appsFrom(catalog, external) {
 }
 
 // The npm or PyPI package a server runs, without its version.
-const packageOf = (c) =>
+export const packageOf = (c) =>
   ((c.args || []).find((a) => /^@?[a-z0-9]/i.test(a)) || "")
     .replace(/(.)(@|==).*$/, "$1")
     .toLowerCase();
-const hostOf = (c) => (/^https?:\/\/([^/{?]+)/.exec(c.url || "") || [])[1];
+export const hostOf = (c) =>
+  (/^https?:\/\/([^/{?]+)/.exec(c.url || "") || [])[1];
 
 /** Public servers without the ones Dash's own list already has. */
 export function notListed(servers, apps) {

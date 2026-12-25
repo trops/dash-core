@@ -25,6 +25,7 @@
  */
 import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { botsOnTeam } from "../../Bots/teamUtils";
+import { connectionOption } from "../../../utils/connectionFit";
 import { canUseProvider } from "../../../utils/providerUtils";
 import {
   CONNECTOR_PREFIX,
@@ -158,15 +159,24 @@ export function buildConnections({
     const widgets = rows.map((b) => {
       const value = b.ownProviderName || "";
       const resolved = value ? (exists(value) ? value : "") : dashboard;
-      // A widget is offered only the kind of connection it was written for.
+      // A widget is offered only connections it can work with.
+      const need = {
+        type,
+        providerClass: b.providerClass,
+        required: b.required,
+        tools: b.tools,
+        connector: b.connector,
+      };
       const usable = (name) =>
-        !byName[name] ||
-        canUseProvider({ type, providerClass: b.providerClass }, byName[name]);
+        !byName[name] || canUseProvider(need, byName[name]);
       return {
         ...b,
+        need,
         value,
         cantUse: !!value && !usable(value),
-        names: list.filter((p) => usable(p.name)).map((p) => p.name),
+        options: list
+          .filter((p) => usable(p.name))
+          .map((p) => connectionOption(need, p, accountLabel(p))),
         resolved,
         needs: !!b.required && (!resolved || !usable(resolved)),
       };
@@ -221,11 +231,14 @@ export function buildConnections({
   return list.sort((x, y) => x.label.localeCompare(y.label));
 }
 
+const accountLabel = (a) =>
+  a.isDefaultForType ? `${a.name} (default)` : a.name;
+
 /** The account options: "trops (default)" for the app default. */
 export function accountOptions(svc) {
   return svc.accounts.map((a) => ({
     value: a.name,
-    label: a.isDefaultForType ? `${a.name} (default)` : a.name,
+    label: accountLabel(a),
   }));
 }
 
@@ -233,14 +246,13 @@ export function accountOptions(svc) {
 export function widgetOptions(svc, row) {
   return [
     sameAsDashboard(svc),
-    ...accountOptions(svc).filter(
-      (o) => !row.names || row.names.includes(o.value),
-    ),
+    ...(row.options || accountOptions(svc)),
     ...(row.cantUse
       ? [
           {
             value: row.value,
-            label: `${row.value} (doesn't work with this widget)`,
+            label: row.value,
+            description: "Doesn't work with this widget",
           },
         ]
       : []),

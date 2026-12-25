@@ -722,6 +722,19 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       // Non-fatal — runtime gate is still in place.
     }
 
+    // 3.4 Which connector each widget needs. One that only works with the
+    //     user's own server asks first (mcp-providers PRD, 2026-12-24).
+    const own = noteConnectorsForPublish(widget.path, appId);
+    if (own.length && !options.confirmOwnServers) {
+      return {
+        success: false,
+        needsConfirmation: true,
+        reason: "own-server",
+        ownServers: own,
+      };
+    }
+    if (fs.existsSync(pkgJsonPath)) pkgJson = readPkgJson();
+
     // 3.5 Pre-zip privacy scan. Flag any personal filesystem paths baked
     //     into shipped source (e.g. someone edited a `.dash.js`'s
     //     `defaultValue` from `~/Library/...` to `/Users/me/...` to skip
@@ -1006,6 +1019,7 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       previousVersion,
       newVersion,
       ...(versionTaken ? { versionTaken } : {}),
+      ...(own.length ? { ownServers: own } : {}),
       ...(warnings ? { warnings } : {}),
     };
   } catch (error) {

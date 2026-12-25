@@ -65,13 +65,14 @@ function generateWidgetRegistryManifest(
   const providers = [];
   for (const cfg of widgetConfigs || []) {
     for (const p of sanitizeProviderList(cfg.providers)) {
-      const key = `${p.type}:${p.providerClass || "mcp"}`;
+      const key = `${p.type}:${p.providerClass || ""}`;
       if (providerKeys.has(key)) continue;
       providerKeys.add(key);
       providers.push({
         type: p.type,
         required: p.required !== false,
-        providerClass: p.providerClass || "mcp",
+        // Names no kind: any will do, as the app reads it.
+        ...(p.providerClass ? { providerClass: p.providerClass } : {}),
       });
     }
   }
@@ -84,7 +85,8 @@ function generateWidgetRegistryManifest(
     providers: sanitizeProviderList(cfg.providers).map((p) => ({
       type: p.type,
       required: p.required !== false,
-      providerClass: p.providerClass || "mcp",
+      // Names no kind: any will do, as the app reads it.
+      ...(p.providerClass ? { providerClass: p.providerClass } : {}),
     })),
   }));
 
@@ -119,6 +121,9 @@ function generateWidgetRegistryManifest(
     packageJson?.dash?.permissions?.mcp,
   );
   if (sanitizedPermissions) manifest.permissions = sanitizedPermissions;
+  // Which connector each widget was built with, by service.
+  const connectors = packageJson?.dash?.connectors;
+  if (connectors) manifest.connectors = connectors;
 
   return manifest;
 }

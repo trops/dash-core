@@ -194,7 +194,7 @@ describe("botController — build and check (CRE-011, slice 3b-1)", () => {
   it("takes the host's widget tools at init", () => {
     assert.match(
       ctrl,
-      /widgetTools = null,\s*\} = deps;\s*this\._widgetTools = widgetTools;/,
+      /widgetTools = null,\s*\} = deps;\s*this\._widgetTools = withConnectors\(\s*widgetTools,/,
     );
   });
 

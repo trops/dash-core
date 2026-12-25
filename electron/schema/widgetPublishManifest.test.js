@@ -8,6 +8,26 @@ const {
   generateWidgetRegistryManifest,
 } = require("./widgetPublishManifest");
 
+describe("connections in the manifest", () => {
+  const manifest = generateWidgetRegistryManifest(
+    {
+      name: "@me/rules",
+      version: "1.0.0",
+      dash: { connectors: { Rules: { algolia: "own" } } },
+    },
+    [{ name: "Rules", providers: [{ type: "algolia" }] }],
+    { scope: "me", version: "1.0.0" },
+  );
+  it("a widget that names no kind is published without one", () => {
+    const need = { type: "algolia", required: true };
+    assert.deepEqual(manifest.providers, [need]);
+    assert.deepEqual(manifest.widgets[0].providers, [need]);
+  });
+  it("says which connector it was built with", () => {
+    assert.deepEqual(manifest.connectors, { Rules: { algolia: "own" } });
+  });
+});
+
 describe("bumpVersion", () => {
   it("bumps patch", () => {
     assert.equal(bumpVersion("1.2.3", "patch"), "1.2.4");

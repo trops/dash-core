@@ -9,6 +9,8 @@
  */
 "use strict";
 
+const { actionToolName } = require("./connectorTokenPolicy");
+
 const TOKEN_PREFIX = "dash:";
 
 // OpenConnector saves these without trying the key: a read that tries it.
@@ -100,9 +102,7 @@ function createOpenConnectorClient(host) {
         },
       ),
 
-    // The catalog answers to the runtime token, not the admin one. An
-    // action's name says its app ("create_task_todoist"): many apps share
-    // names, and a bot gets only one tool of a name.
+    // The catalog answers to the runtime token, not the admin one.
     listActions: async (service) => {
       const list = await call(
         `Couldn't read ${service}'s actions`,
@@ -110,7 +110,7 @@ function createOpenConnectorClient(host) {
       );
       return (Array.isArray(list) ? list : []).map((a) => ({
         ...a,
-        name: `${a.name}_${service}`,
+        name: actionToolName(a, service),
       }));
     },
 

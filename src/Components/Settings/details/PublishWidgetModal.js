@@ -8,6 +8,7 @@ import {
   Button3,
   getStylesForItem,
   themeObjects,
+  useStatusTokens,
 } from "@trops/dash-react";
 import { useRegistryAuthGate } from "../../../hooks/useRegistryAuthGate";
 
@@ -74,6 +75,9 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
   // findings and surface a confirm-or-cancel panel; "Publish anyway"
   // retries with `confirmPersonalPaths: true`.
   const [personalPathFindings, setPersonalPathFindings] = useState(null);
+  // It only works with the user's own server ("own-server"): the services.
+  const [ownServers, setOwnServers] = useState(null);
+  const warning = useStatusTokens().warning;
   // Publisher signing key state. `null` while we're loading the
   // describe() response; the result object once known. When the
   // user has no key yet (no row in electron-store), we render a
@@ -95,6 +99,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
     setResult(null);
     setPackageInfo(null);
     setPersonalPathFindings(null);
+    setOwnServers(null);
     setPublisherKey(null);
     setPublisherKeyLoading(true);
     setKeygenError(null);
@@ -227,7 +232,10 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
     }
   }
 
-  async function handlePublish({ confirmPersonalPaths = false } = {}) {
+  async function handlePublish({
+    confirmPersonalPaths = false,
+    confirmOwnServers = false,
+  } = {}) {
     if (!widget) return;
     if (
       !(await ensureAuthed({
@@ -244,6 +252,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
         ...allowRemixOption(allowRemix),
         ...(bump && bump !== "none" ? { bump } : {}),
         ...(confirmPersonalPaths ? { confirmPersonalPaths: true } : {}),
+        ...(confirmOwnServers ? { confirmOwnServers: true } : {}),
       };
       const packageId = widget.packageId || widget.name;
       const res = await window.mainApi.registry.publishWidget(
@@ -256,6 +265,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
       // don't mark as a completed result.
       if (res?.needsConfirmation && res?.reason === "personal-paths") {
         setPersonalPathFindings(res.personalPathFindings || []);
+      } else if (res?.needsConfirmation && res?.reason === "own-server") {
+        setOwnServers(res.ownServers || []);
       } else {
         setResult(res);
       }
@@ -274,7 +285,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
   }
 
   function handleConfirmPersonalPathsAndPublish() {
-    handlePublish({ confirmPersonalPaths: true });
+    // The own-server question comes first, so it's been answered.
+    handlePublish({ confirmPersonalPaths: true, confirmOwnServers: true });
   }
 
   if (!widget) return null;
@@ -333,6 +345,26 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
                 )}
               </div>
             )}
+
+            {authStatus === "authenticated" &&
+              ownServers &&
+              !personalPathFindings &&
+              !result && (
+                <div
+                  className={`p-3 border rounded text-sm ${warning.bg} ${warning.border} ${warning.text}`}
+                >
+                  <div className="font-semibold mb-1">
+                    This widget only works with your own {ownServers.join(", ")}{" "}
+                    server
+                  </div>
+                  <div className="text-xs opacity-90">
+                    It was built with a connection to an address or script only
+                    you have. People who install it need a server of their own
+                    with the same tools. Your server&apos;s address isn&apos;t
+                    published.
+                  </div>
+                </div>
+              )}
 
             {/* Privacy warning: personal filesystem paths detected in source */}
             {authStatus === "authenticated" &&
@@ -447,6 +479,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
             {authStatus === "authenticated" &&
               !result &&
               !personalPathFindings &&
+              !ownServers &&
               publisherKey && (
                 <>
                   {/* Package summary */}
@@ -665,7 +698,16 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
 
           {/* Footer */}
           <div className="flex-shrink-0 flex flex-row justify-end gap-2 p-4 border-t border-white/10">
-            {personalPathFindings ? (
+            {ownServers && !personalPathFindings && !result ? (
+              <>
+                <Button3 title="Go back" onClick={() => setOwnServers(null)} />
+                <Button2
+                  title={isPublishing ? "Publishing…" : "Publish anyway"}
+                  onClick={() => handlePublish({ confirmOwnServers: true })}
+                  disabled={isPublishing}
+                />
+              </>
+            ) : personalPathFindings ? (
               <>
                 <Button3
                   title="Go back"
