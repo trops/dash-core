@@ -24,6 +24,7 @@
  *   makeRequestPermission? / gate?  — test seams (default: real PermissionGate)
  */
 "use strict";
+const { changesNote } = require("./setupChanges");
 const {
   withTestBlocks,
   TEST_BLOCKED,
@@ -603,6 +604,10 @@ class BotRunner {
         leftOut = [],
         // Its GitHub provider's token, for git and gh (DASH-55).
         gitToken: resolvedGitToken = null,
+        // Its connections and skills now (setupChanges.js), and the skills
+        // already in its instructions.
+        setup = null,
+        preloaded = [],
       } = await this._resolveTools(bot, { ...opts, emit });
       gitToken = resolvedGitToken;
       providerOf = (name) => {
@@ -733,6 +738,12 @@ class BotRunner {
           ? stored.state
           : null;
 
+      // A continued conversation is told what changed in its connections
+      // and skills since its last message; it goes by the old ones if not.
+      const setupBefore = session ? stored.setup || null : null;
+      const setupNow = setup || setupBefore;
+      const changed = changesNote(setupBefore, setup, { preloaded });
+
       // A strict bot (DASH-116): only what its setup lists, said up front.
       const strict = this._isStrict(bot);
       const canDo = strict
@@ -755,7 +766,7 @@ class BotRunner {
 
       const ctx = {
         botId,
-        prompt: opts.prompt,
+        prompt: changed ? `${changed}\n\n${opts.prompt || ""}` : opts.prompt,
         // A bot that runs a program (DASH-221): the program and its settings
         // (team values filled in), and the job it was handed as data.
         ...(bot.step
@@ -993,6 +1004,7 @@ class BotRunner {
               event.session,
               chat ? "chat" : "job",
               runTeam,
+              setupNow,
             );
           } else if (event.type === "done") {
             usage = sumUsage(usage, event.usage);

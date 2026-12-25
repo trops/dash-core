@@ -543,6 +543,63 @@ describe("BotRunner.run — session resume gating", () => {
   });
 });
 
+describe("BotRunner.run — a conversation hears what changed", () => {
+  // John, 2026-12-24: a skill and a connection's token were changed, and the
+  // bot in an open conversation went on with the old ones.
+  const setup = (hash) => ({ connections: {}, skills: { digest: hash } });
+  const go = async (opts, now) => {
+    const engine = mockEngine([
+      { type: "session", session: { messages: ["new"] } },
+      { type: "done" },
+    ]);
+    const kept = [];
+    const bot = {
+      id: "bot_1",
+      instructions: "do it",
+      session: {
+        engine: "tool-loop",
+        state: { messages: ["prev"] },
+        setup: setup("h1"),
+      },
+    };
+    const { runner } = makeRunner(engine, {
+      deps: {
+        store: {
+          get: () => bot,
+          saveSession: (...args) => kept.push(args[5]),
+          appendRun: (id, run) => run,
+        },
+        resolveTools: async () => ({
+          tools: [],
+          resolveServer: () => null,
+          ...(now ? { setup: now } : {}),
+        }),
+      },
+    });
+    const run = await runner.run("bot_1", { prompt: "go on", ...opts });
+    return { prompt: engine.lastCtx.prompt, run, kept };
+  };
+
+  it("tells the bot, not the user's own message, and keeps the new setup", async () => {
+    const r = await go({ continueSession: true }, setup("h2"));
+    assert.match(r.prompt, /skill "digest" was changed[\s\S]*go on$/);
+    assert.equal(r.run.prompt, "go on");
+    assert.deepEqual(r.kept, [setup("h2")]);
+  });
+
+  it("says nothing when nothing changed, or in a new conversation", async () => {
+    const same = await go({ continueSession: true }, setup("h1"));
+    assert.equal(same.prompt, "go on");
+    assert.equal((await go({}, setup("h2"))).prompt, "go on");
+  });
+
+  it("a run with no tools keeps what was known", async () => {
+    const r = await go({ continueSession: true }, null);
+    assert.equal(r.prompt, "go on");
+    assert.deepEqual(r.kept, [setup("h1")]);
+  });
+});
+
 describe("BotRunner.run — the user's chat keeps its own session", () => {
   // QA 2026-10-28: a scheduled run between two messages took over the
   // conversation — the reply continued the scheduled run instead.

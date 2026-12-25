@@ -28,6 +28,7 @@ const {
   markReadOnlyTools,
 } = require("../mcp/catalogReadOnly");
 const { serverKey, parseServerKey } = require("../utils/mcpServerKey");
+const { followChanges, countCall } = require("../mcp/refreshServers");
 const {
   describeStartFailure,
   describeNetworkFailure,
@@ -969,6 +970,8 @@ const mcpController = {
           serverName,
           // Signs in with OAuth: a 401 from it is about that sign-in.
           usesOAuth: !!oauthProvider,
+          // To start it again when its connection changes.
+          start: { win, pathScope, appId },
         });
 
         console.log(
@@ -1232,7 +1235,8 @@ const mcpController = {
         }
       }
 
-      activeServers.delete(key);
+      // Unless a new one took its place while this one closed.
+      if (activeServers.get(key) === server) activeServers.delete(key);
 
       console.log(`[mcpController] Server stopped: ${key}`);
 
@@ -1314,6 +1318,11 @@ const mcpController = {
       }
 
       server = activeServers.get(key);
+      // Restarting (its connection was just changed): the call waits for it.
+      if ((!server || !server.client) && pendingStarts.has(key)) {
+        await pendingStarts.get(key);
+        server = activeServers.get(key);
+      }
       if (!server || !server.client) {
         throw new Error(`Server not connected: ${key}`);
       }
@@ -1359,10 +1368,12 @@ const mcpController = {
 
       const doCall = async () => {
         console.log(`[mcpController] Calling tool: ${key}/${toolName}`);
-        const result = await server.client.callTool({
-          name: toolName,
-          arguments: args || {},
-        });
+        const result = await countCall(server, () =>
+          server.client.callTool({
+            name: toolName,
+            arguments: args || {},
+          }),
+        );
         return {
           success: true,
           result,
@@ -1835,4 +1846,7 @@ const mcpController = {
 
 module.exports = mcpController;
 module.exports._screenStopDelay = () => SCREEN_STOP_DELAY_MS;
+// A connection was saved or deleted: its running copies follow.
+followChanges({ activeServers, pendingStarts, mcpController, responseCache });
+
 module.exports.refreshGoogleOAuthToken = refreshGoogleOAuthToken;

@@ -31,7 +31,6 @@ import {
   KIND_LABEL,
   apiEntryFor,
   applyConnection,
-  isApiApp,
 } from "../details/providerDraft";
 import { NewApiKeyProvider } from "../details/NewApiKeyProvider";
 import { McpCatalogDetail } from "../details/McpCatalogDetail";
@@ -348,42 +347,8 @@ export const ProvidersSection = ({
         setIsEditingMcp(false);
         refreshProviders && refreshProviders();
         done(true);
-        const bounceName = originalName || providerName;
-        const restart = () =>
-          dashApi.mcpStartServer(
-            providerName,
-            mcpConfig,
-            // An API app's new key is saved by now: it starts with that.
-            isApiApp({ mcpConfig }) ? {} : mcpCredentials,
-            (e, r) => {
-              if (r?.error) {
-                console.warn(
-                  `[ProvidersSection] mcpStartServer after save failed for ${providerName}:`,
-                  r.message,
-                );
-              }
-            },
-            (e, err) =>
-              console.warn(
-                `[ProvidersSection] mcpStartServer after save errored for ${providerName}:`,
-                err?.message,
-              ),
-          );
-        const stop = (wasRunning) =>
-          dashApi.mcpStopServer(
-            bounceName,
-            () => wasRunning && restart(),
-            (e, err) =>
-              console.warn(
-                `[ProvidersSection] mcpStopServer after save failed for ${bounceName}:`,
-                err?.message,
-              ),
-          );
-        dashApi.mcpGetServerStatus(
-          bounceName,
-          (e, st) => stop(st?.status === "connected"),
-          () => stop(false),
-        );
+        // Its running copies restart in the main process (refreshServers):
+        // each dashboard has its own, not only the shared one.
       },
       (e, err) => {
         console.error("Save MCP provider error:", err);

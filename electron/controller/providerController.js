@@ -12,6 +12,11 @@ const {
   getFileContents,
   writeToFile,
 } = require("../utils/file");
+const {
+  providerChanged,
+  noteSetupChange,
+  signInFingerprint,
+} = require("../utils/providerChanges");
 
 const appName = "Dashboard";
 const configFilename = "providers.json";
@@ -82,28 +87,6 @@ const TEST_PREFIX = "__test__";
 // How long a "Fetch Tools" sign-in can be kept for the provider being added.
 const TEST_SIGN_IN_TTL_MS = 30 * 60 * 1000;
 
-/**
- * What a sign-in was made for: the server config and the provider's fields
- * (URL, client id, …). A "Fetch Tools" sign-in only goes to a provider saved
- * with exactly these — never to another server or account.
- */
-function signInFingerprint(mcpConfig, credentials) {
-  const stable = (v) =>
-    Array.isArray(v)
-      ? v.map(stable)
-      : v && typeof v === "object"
-        ? Object.fromEntries(
-            Object.keys(v)
-              .sort()
-              .map((k) => [k, stable(v[k])]),
-          )
-        : v;
-  return require("crypto")
-    .createHash("sha256")
-    .update(JSON.stringify(stable({ mcpConfig, credentials })))
-    .digest("hex");
-}
-
 function encryptText(text) {
   return safeStorage.encryptString(text).toString("base64");
 }
@@ -161,6 +144,8 @@ const providerController = {
     // The provider's old name when this save renames it: its sign-in
     // (OAuth state) moves to the new name.
     renamedFrom = null,
+    // A connected account's new key was just accepted (below).
+    keyChanged = false,
   ) => {
     // A new connected account (DASH-351): its key goes to OpenConnector.
     const connectors = require("../connectors/providerLink");
@@ -191,6 +176,7 @@ const providerController = {
             wsConfig,
             isDefaultForType,
             renamedFrom,
+            true,
           ),
         )
         .catch((err) => ({ error: true, message: err.message }));
@@ -330,6 +316,13 @@ const providerController = {
         }
       }
 
+      const announce = noteSetupChange(providerEntry, was, {
+        change: { appId, name: providerName },
+        was: was !== prev0 ? renamedFrom : null,
+        credentials,
+        keyChanged,
+        decryptText,
+      });
       providers[providerName] = providerEntry;
 
       // Save to file with restrictive permissions (owner read/write only)
@@ -344,6 +337,7 @@ const providerController = {
       // Invalidate any cached client so the next getClient() call uses fresh credentials
       const clientCache = require("../utils/clientCache");
       clientCache.invalidate(appId, providerName);
+      announce();
 
       // Return the data for ipcMain.handle() - modern promise-based approach
       return {
@@ -755,6 +749,8 @@ const providerController = {
             provider.allowedTools = data.allowedTools;
           }
 
+          provider.setupChangedAt = data.setupChangedAt;
+
           // Include wsConfig for WebSocket providers
           if (data.wsConfig) {
             provider.wsConfig = data.wsConfig;
@@ -941,6 +937,7 @@ const providerController = {
       // Invalidate any cached client for the deleted provider
       const clientCache = require("../utils/clientCache");
       clientCache.invalidate(appId, providerName);
+      providerChanged({ appId, name: providerName, removed: true });
 
       // Return the data for ipcMain.handle() - modern promise-based approach
       return {
