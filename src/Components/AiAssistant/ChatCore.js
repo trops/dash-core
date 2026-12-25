@@ -34,7 +34,7 @@ import {
   hasLeadSession,
 } from "./leadMessages";
 import { appendAnswerText } from "../../utils/answerText";
-import { withoutHandoff } from "../../utils/handoff";
+import { leadText } from "../../utils/leadReplies";
 import { readableError } from "../Bots/botConversation";
 import { skipReason } from "../../utils/leadAsk";
 
@@ -434,7 +434,7 @@ export function ChatCore({
             if (event.type === "text" && event.text) {
               streamed = appendAnswerText(streamed, event.text, { afterTool });
               afterTool = false;
-              const now = withoutHandoff(streamed);
+              const now = leadText(streamed);
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === placeholderId ? { ...m, content: now } : m,
@@ -482,8 +482,8 @@ export function ChatCore({
             });
           } else {
             finishLeadRun(placeholderId, {
-              // A lead's hand-off marker isn't shown (2c-2).
-              content: withoutHandoff(record?.output || streamed),
+              // A lead's markers (hand-off, job, replies) aren't shown (2c-2).
+              content: leadText(record?.output || streamed),
             });
           }
         })
@@ -503,7 +503,7 @@ export function ChatCore({
     const run = leadRunRef.current;
     if (!run) return false;
     mainApi?.bots?.stop?.(run.botId);
-    const partial = run.streamed();
+    const partial = leadText(run.streamed());
     finishLeadRun(run.placeholderId, {
       content: partial ? `${partial}\n\n(stopped)` : "(stopped)",
     });

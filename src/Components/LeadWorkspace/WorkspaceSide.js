@@ -9,6 +9,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { toPlainText } from "../Bots/botConversation";
 import { readableRequest } from "./handoffSteps";
 import { OutputCard, PlanOutput } from "./PlanViews";
 import { BuildLogOutput, CheckReportOutput, PreviewOutput } from "./BuildViews";
@@ -554,7 +555,7 @@ export const WorkspaceSide = ({
                   </span>
                   {r.output ? (
                     <span className={`text-xs truncate ${muted}`}>
-                      {String(r.output).split("\n")[0]}
+                      {toPlainText(r.output).split("\n")[0]}
                     </span>
                   ) : null}
                 </div>

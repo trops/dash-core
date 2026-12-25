@@ -1,4 +1,4 @@
-import { withoutHandoff } from "../../utils/handoff";
+import { leadText } from "../../utils/leadReplies";
 
 /**
  * botConversation.js
@@ -343,7 +343,8 @@ export function botStatus({ botId, running, paused, approvals, lastRun }) {
  */
 export function toPlainText(text) {
   return (
-    withoutHandoff(text)
+    // A lead's hand-off, job offer and reply buttons are for Dash to draw.
+    leadText(text)
       // The Dash Lead's pick for a task via MCP (TEAM-016) is for Dash, not
       // the reader — its sentence says the same.
       .replace(/\s*<route>[\s\S]*?<\/route>/gi, "")

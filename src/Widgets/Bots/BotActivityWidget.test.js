@@ -20,7 +20,8 @@ const runs = [
       trigger: "event",
       endedAt: "2026-10-05T14:33:00.000Z",
       output:
-        "I'll load the tools I need.\n\nMorning brief saved.\nTop priority: check the AWS alarm",
+        // A lead ends with its reply buttons: never the line shown.
+        'I\'ll load the tools I need.\n\nMorning brief saved.\nTop priority: check the AWS alarm\n<replies>["Yes", "No"]</replies>',
       source: { label: "Inbox › Completed", chain: ["bot_i", "bot_w"] },
     },
   },
