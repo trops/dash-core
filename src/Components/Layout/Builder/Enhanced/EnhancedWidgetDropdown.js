@@ -236,7 +236,9 @@ export const EnhancedWidgetDropdown = ({
     setIsLoadingRegistry(true);
     setRegistryError(null);
     try {
-      const result = await window.mainApi.registry.search(searchQuery, {});
+      const result = await window.mainApi.registry.search(searchQuery, {
+        type: "widget",
+      });
       setRegistryPackages(result.packages || []);
 
       // Flatten all widgets from all packages for the widget list

@@ -427,6 +427,7 @@ Dashboard shareable flag set to false.
 -   [x] AC4: Search works across dashboard name, description, tags, and included widget names _(Built: `searchRegistry` matches name, description, author, tags and widget names)_
 -   [ ] AC5: Filter option: "Compatible with my installed widgets" shows dashboards whose required widgets are all already installed _(Open, 2026-10-22: `searchRegistry` takes `compatibleWidgets`, but the browser doesn't offer the filter)_
 -   [x] AC6: Clicking a dashboard entry shows a detail view with full description, widget list, provider requirements, and event wiring summary _(Built: `RegistryDashboardDetail` — widgets with compatibility, providers, event wiring)_
+-   [x] AC7 (2026-12-26): The widget lists (Browse registry, Add widget, missing widgets) never show dashboards or themes, though a dashboard lists the widgets it uses; installing one as widgets is refused, saying where to add it
 
 **Edge Cases:**
 

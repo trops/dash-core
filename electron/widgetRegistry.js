@@ -20,6 +20,7 @@ const { fileURLToPath } = require("url");
 const { app, ipcMain, BrowserWindow } = require("electron");
 const { dynamicWidgetLoader } = require("./dynamicWidgetLoader");
 const { compileWidget, findWidgetsDir } = require("./widgetCompiler");
+const { refuseNonWidgets } = require("./utils/refuseNonWidgets");
 const { toPackageId, parsePackageId } = require("./utils/packageId");
 const {
   registryDownloadFetch,
@@ -1611,6 +1612,7 @@ class WidgetRegistry {
         (staged) => {
           validateZipEntries(zip, staged);
           zip.extractAllTo(staged, true);
+          refuseNonWidgets(staged);
         },
         { rebuild: true },
       );

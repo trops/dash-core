@@ -46,7 +46,9 @@ export const WidgetNotFound = ({ component }) => {
 
       // Fallback: search by widget name, find package containing it
       if (!pkg) {
-        const result = await window.mainApi.registry.search(widgetName);
+        const result = await window.mainApi.registry.search(widgetName, {
+          type: "widget",
+        });
         pkg = (result.packages || []).find((p) =>
           (p.widgets || []).some((w) => w.name === widgetName),
         );

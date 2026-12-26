@@ -69,7 +69,7 @@ async function searchRegistry(kind, query) {
   }
   if (kind === "widget") {
     if (!m.registry || !m.registry.search) return null;
-    const r = await m.registry.search(q, {});
+    const r = await m.registry.search(q, { type: "widget" });
     return ((r && r.packages) || [])
       .filter((p) => p && p.widgets && p.widgets.length)
       .map((p) => ({

@@ -33,6 +33,8 @@ export const GROUPS = [
   {
     label: "What you build",
     items: [
+      // First: dashboards are what Dash is for (John, 2026-12-26; was More).
+      page("dashboards", "Dashboards", "folders"),
       page("bots", "Bots & teams", "bots teams leads"),
       // Bots & teams' Spending and Activity log views, indented under it as
       // the board draws them (DASH-343). They open that page on its view.
@@ -67,7 +69,6 @@ export const GROUPS = [
     // Kept: worked-on pages the board has no spot for.
     label: "More",
     items: [
-      page("dashboards", "Dashboards", "folders"),
       page("jobs", "Jobs", "runs"),
       page("issues", "Issues", "problems errors"),
       {

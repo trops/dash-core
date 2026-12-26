@@ -81,7 +81,8 @@ export const useRegistrySearch = ({ filterByCapabilities = true } = {}) => {
       setIsLoading(true);
       setError(null);
       try {
-        const filters = {};
+        // Not dashboards: they list the widgets they use.
+        const filters = { type: "widget" };
         if (
           filterByCapabilities &&
           !showAllPackages &&

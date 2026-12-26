@@ -74,7 +74,9 @@ export const MissingWidgetsModal = ({
 
           // Fallback: search by widget name
           if (!pkg) {
-            const result = await window.mainApi.registry.search(widgetName);
+            const result = await window.mainApi.registry.search(widgetName, {
+              type: "widget",
+            });
             pkg = (result.packages || []).find((p) =>
               (p.widgets || []).some((w) => w.name === widgetName),
             );

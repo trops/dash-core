@@ -93,6 +93,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
     const groups = {
       Capabilities: ["Connections", "AI models", "Skills"],
       "What you build": [
+        "Dashboards",
         "Bots & teams",
         "Spending",
         "Activity log",
@@ -104,7 +105,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
         "Notifications",
         "Account & app",
       ],
-      More: ["Dashboards", "Jobs", "Issues", "Profiles"],
+      More: ["Jobs", "Issues", "Profiles"],
     };
     for (const [group, labels] of Object.entries(groups)) {
       const g = screen.getByRole("group", { name: group });
