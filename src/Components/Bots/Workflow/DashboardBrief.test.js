@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { DashboardBrief } from "./DashboardBrief";
-import { WhenItEnds } from "./WorkflowStartsWhen";
+import { WorkflowComplete } from "./WorkflowComplete";
 import {
   briefBots,
   findBots,
@@ -243,11 +243,11 @@ describe("What a bot sees when a job starts (bot-menu)", () => {
   });
 });
 
-describe("Workflow › When it ends: the brief's done checks", () => {
+describe("Workflow › Workflow complete: the brief's done checks", () => {
   it("lists the checks that are on, with Change in the brief", () => {
     const onOpenBrief = jest.fn();
     render(
-      <WhenItEnds
+      <WorkflowComplete
         workspace={WS}
         onAddActivity={() => {}}
         onOpenBrief={onOpenBrief}
@@ -263,7 +263,7 @@ describe("Workflow › When it ends: the brief's done checks", () => {
     expect(onOpenBrief).toHaveBeenCalled();
   });
   it("no brief link where the brief can't be saved", () => {
-    render(<WhenItEnds workspace={WS} onAddActivity={() => {}} />);
+    render(<WorkflowComplete workspace={WS} onAddActivity={() => {}} />);
     expect(screen.queryByText("Change in the brief")).toBeNull();
   });
 });

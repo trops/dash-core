@@ -475,9 +475,9 @@ describe("the Workflow screen (DASH-336)", () => {
   });
 });
 
-// C8: When it ends › Show the result in wires the last bot's result to a
+// C8: Workflow complete › Show the result in a widget wires the last bot's result to a
 // widget, the same listener Dashboard settings › Wiring writes.
-it("When it ends › Show the result in wires the last bot's result to a widget", () => {
+it("Workflow complete › Show the result in a widget wires the last bot's result to a widget", () => {
   const widget = {
     id: "w1",
     component: "Tickets",
@@ -491,7 +491,11 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
   const ws = { id: 1, name: "Code Factory", layout: [widget] };
   const { rerender } = render(<WorkflowView workspace={ws} team={team} />);
   pick(screen.getByTestId("workflow-end"));
-  fireEvent.change(screen.getByLabelText("Show the result in"), {
+  fireEvent.click(screen.getByRole("button", { name: "Add to On success" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Show the result in a widget/ }),
+  );
+  fireEvent.change(screen.getByLabelText("Widget"), {
     target: { value: "w1|showTicket" },
   });
   window.removeEventListener("dash:wire-bot-to-widget", on);
@@ -522,13 +526,11 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
       team={team}
     />,
   );
-  expect(screen.getByTestId("workflow-end")).toHaveTextContent(
-    /show the result in the /,
-  );
+  expect(screen.getByTestId("workflow-end")).toHaveTextContent("Shows in ");
 });
 
 // DASH-337: Dash's Bot results widget set to show the last bot already
-// shows its result: the end row says so, and Show the result in has it.
+// shows its result: the end row says so, and On success has it.
 it("a Bot results widget showing the last bot is where its result shows", () => {
   const ws = {
     id: 1,
@@ -544,12 +546,10 @@ it("a Bot results widget showing the last bot is where its result shows", () => 
   };
   render(<WorkflowView workspace={ws} team={team} />);
   expect(screen.getByTestId("workflow-end")).toHaveTextContent(
-    /show the result in the Open tickets widget/,
+    "Shows in Open tickets",
   );
   pick(screen.getByTestId("workflow-end"));
-  expect(screen.getByLabelText("Show the result in")).toHaveValue("r1|results");
-  // It shows there already: no Bot activity widget to add.
-  expect(screen.queryByText("Add it here")).toBeNull();
+  expect(screen.getByLabelText("Widget")).toHaveValue("r1|results");
 });
 
 // DASH-337 (screen map marks 57, 61, 62, 81; the owner's call, 2026-12-15):

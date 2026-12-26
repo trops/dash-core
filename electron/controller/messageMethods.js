@@ -8,7 +8,7 @@
  *   message, Tell the lead. (Show it in a widget is the dashboard's own
  *   wiring.)
  * - a job that waits for the user (a stop, a check that asks, a paused bot)
- * - a job that ends, as its workflow says (team setting `endMessage`), else
+ * - a job that ends, as its workflow says (team setting `endActions`), else
  *   as Settings › Notifications says.
  * - the same for a bot that runs on its own, with no job: a workflow of one
  *   step. A chat with a bot isn't a job ending.
@@ -32,7 +32,6 @@ const { normalizeMcpResult } = require("../bots/mcpResult");
 const { eventName } = require("../bots/triggerActions");
 
 const AFTER_ACTIONS = ["message", "lead"];
-const END_WHEN = ["same", "every", "never"];
 const MAX_TEXT = 600;
 const MAX_LEAD_TEXT = 4000;
 const CODE = /```[\s\S]*?```/g;
@@ -71,11 +70,12 @@ function cleanAfter(after) {
   return pass.length || fail.length ? { pass, fail } : null;
 }
 
-/** A workflow's "Send me a message" when a job ends. */
-function cleanEndMessage(m) {
-  const when = m && END_WHEN.includes(m.when) ? m.when : "same";
-  const ways = when === "every" ? cleanPicked(m.ways) : null;
-  return { when, ...(ways ? { ways } : {}) };
+/** A workflow's own actions when a job ends: only a message, each side. */
+function cleanEndActions(actions) {
+  const a = cleanAfter(actions);
+  if (!a) return null;
+  const side = (list) => list.filter((x) => x.do === "message");
+  return cleanAfter({ pass: side(a.pass), fail: side(a.fail) });
 }
 
 /** The saved check step a job's step waits at, or null. */
@@ -399,16 +399,11 @@ const methods = {
       const ended = `${job.id}|${job.try || 1}|${job.endedAt}`;
       if (this._endsTold.has(ended)) return;
       this._endsTold.add(ended);
-      const set = cleanEndMessage(
-        (this._store.getTeamSettings(job.workspaceId) || {}).endMessage,
-      );
-      // Its workflow says never. Work you asked the lead for in Dash was
-      // answered there.
-      if (set.when === "never") return;
-      const steps = job.steps || [];
-      if (set.when === "same" && steps.every((s) => s.botId === job.leadId))
-        return;
       const failed = job.status === "failed";
+      const own = this._endMessage(job.workspaceId, failed);
+      const steps = job.steps || [];
+      // Work you asked the lead for in Dash was answered there.
+      if (!own && steps.every((s) => s.botId === job.leadId)) return;
       const last = failed
         ? steps.find((s) => s.status === "failed")
         : [...steps].reverse().find((s) => s.status === "done");
@@ -432,7 +427,7 @@ const methods = {
           // Its last step may have told you already.
           about: `${job.id}|${job.try || 1}|${failed ? "failed" : last ? last.botId : "done"}`,
         },
-        { ways: set.ways || null, always: set.when === "every" },
+        { ways: (own && own.ways) || null, always: !!own },
       );
     } catch (err) {
       console.error("[botController] a job's message:", err);
@@ -524,12 +519,9 @@ const methods = {
   },
 
   _tellAloneEnd(bot, { failed, said }) {
-    const set = cleanEndMessage(
-      (this._store.getTeamSettings(bot.workspaceId) || {}).endMessage,
-    );
+    const own = this._endMessage(bot.workspaceId, failed);
     const about = this._aloneAbout(bot.id);
     this._aloneRuns.set(bot.id, (this._aloneRuns.get(bot.id) || 0) + 1);
-    if (set.when === "never") return;
     this._tellUser(
       {
         kind: failed ? "failed" : "finished",
@@ -541,8 +533,16 @@ const methods = {
         body: clip(said || (failed ? "It didn't say why." : ""), MAX_TEXT),
         about,
       },
-      { ways: set.ways || null, always: set.when === "every" },
+      { ways: (own && own.ways) || null, always: !!own },
     );
+  },
+
+  /** The message this workflow sends when a job ends that way, or null. */
+  _endMessage(workspaceId, failed) {
+    const a = cleanEndActions(
+      (this._store.getTeamSettings(workspaceId) || {}).endActions,
+    );
+    return (a && a[failed ? "fail" : "pass"][0]) || null;
   },
 
   _teamTitle(bot, what) {
@@ -550,9 +550,9 @@ const methods = {
     return `${team ? `${team} · ` : ""}${what}`;
   },
 
-  setEndMessage(workspaceId, message) {
+  setEndActions(workspaceId, actions) {
     return this._store.setTeamSettings(workspaceId, {
-      endMessage: cleanEndMessage(message),
+      endActions: cleanEndActions(actions),
     });
   },
 };
@@ -562,14 +562,14 @@ function registerMessageHandlers(handle, ctl) {
   const {
     BOTS_DESCRIBE_MESSAGE_WAY,
     BOTS_ADD_MESSAGE_WAY,
-    BOTS_SET_END_MESSAGE,
+    BOTS_SET_END_ACTIONS,
   } = require("../events/botEvents");
   handle(BOTS_DESCRIBE_MESSAGE_WAY, (_e, msg) =>
     ctl.describeMessageWay(msg && msg.connection),
   );
   handle(BOTS_ADD_MESSAGE_WAY, (_e, msg) => ctl.addMessageWay(msg || {}));
-  handle(BOTS_SET_END_MESSAGE, (_e, msg) =>
-    ctl.setEndMessage(msg && msg.workspaceId, msg && msg.message),
+  handle(BOTS_SET_END_ACTIONS, (_e, msg) =>
+    ctl.setEndActions(msg && msg.workspaceId, msg && msg.actions),
   );
 }
 
@@ -577,6 +577,6 @@ module.exports = {
   methods,
   registerMessageHandlers,
   cleanAfter,
-  cleanEndMessage,
+  cleanEndActions,
   saidBy,
 };

@@ -288,7 +288,14 @@ export function StepFooter({
 }
 
 /** The trigger row and the end row: dashed, selectable. */
-export function EdgeRow({ icon, title, selected, onPick, testId }) {
+export function EdgeRow({
+  icon,
+  title,
+  meta = null,
+  selected,
+  onPick,
+  testId,
+}) {
   return (
     <Block dashed selected={selected} testId={testId}>
       <ListRow
@@ -303,6 +310,7 @@ export function EdgeRow({ icon, title, selected, onPick, testId }) {
           />
         }
         title={title}
+        meta={meta}
       />
     </Block>
   );

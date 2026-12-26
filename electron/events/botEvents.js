@@ -92,7 +92,7 @@ const BOTS_DRY_RUN = "bots-dry-run";
 // Messages to the user (TEAM-018 AC31, AC33).
 const BOTS_DESCRIBE_MESSAGE_WAY = "bots-describe-message-way";
 const BOTS_ADD_MESSAGE_WAY = "bots-add-message-way";
-const BOTS_SET_END_MESSAGE = "bots-set-end-message";
+const BOTS_SET_END_ACTIONS = "bots-set-end-actions";
 // A job waiting for a folder another team's job works in (DASH-330, W3):
 // Wait for it, or Start anyway.
 const BOTS_WAIT_FOR_FOLDER = "bots-wait-for-folder";
@@ -260,7 +260,7 @@ module.exports = {
   BOTS_DRY_RUN,
   BOTS_DESCRIBE_MESSAGE_WAY,
   BOTS_ADD_MESSAGE_WAY,
-  BOTS_SET_END_MESSAGE,
+  BOTS_SET_END_ACTIONS,
   BOTS_WAIT_FOR_FOLDER,
   BOTS_START_ANYWAY,
   BOTS_SET_USES_HANDOFFS,

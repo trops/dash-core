@@ -11,7 +11,7 @@ import {
   wayNames,
 } from "../../Messages/messageWays";
 import { KINDS } from "./WorkflowParts";
-import { actionRows } from "./stepActions";
+import { OUTCOME, actionRows } from "./stepActions";
 import { checksOf, plural } from "./workflowModel";
 import { failSays, passSays, triesOf } from "./stepFlowModel";
 
@@ -160,7 +160,7 @@ export function StepFlow({
       <Line
         icon="check"
         ink="var(--green)"
-        title="Step passes"
+        title={OUTCOME.pass}
         says={passSays(nextBot)}
         on={at === "pass"}
         onClick={() => onOpen("pass")}
@@ -169,7 +169,7 @@ export function StepFlow({
       <Line
         icon="xmark"
         ink="var(--red)"
-        title="Step fails"
+        title={OUTCOME.fail}
         says="Stops the job"
         on={at === "fail"}
         onClick={() => onOpen("fail")}

@@ -9,7 +9,7 @@ const assert = require("node:assert/strict");
 const {
   methods,
   cleanAfter,
-  cleanEndMessage,
+  cleanEndActions,
   saidBy,
 } = require("./messageMethods");
 
@@ -68,11 +68,13 @@ describe("what's saved", () => {
       { pass: [{ do: "message" }], fail: [] },
     );
   });
-  it("ways only with Every time", () => {
-    assert.deepEqual(cleanEndMessage(null), { when: "same" });
-    assert.deepEqual(cleanEndMessage({ when: "never", ways: ["mac"] }), {
-      when: "never",
-    });
+  it("a workflow's end only messages", () => {
+    assert.equal(cleanEndActions(null), null);
+    assert.equal(cleanEndActions({ pass: [{ do: "lead" }] }), null);
+    assert.deepEqual(
+      cleanEndActions({ fail: [{ do: "message", ways: ["mac"] }] }),
+      { pass: [], fail: [{ do: "message", ways: ["mac"] }] },
+    );
   });
   it("an answer's words, without its handoff's code", () => {
     assert.equal(saidBy('Done.\n```json\n{"a":1}\n```'), "Done.");
@@ -156,20 +158,22 @@ describe("a job that moves", () => {
     assert.match(sent[1][0].body, /2 tests fail The job stopped\./);
   });
 
-  it("its workflow decides: never, or every time and where", () => {
-    const end = job({
-      status: "done",
-      endedAt: "t",
-      steps: [step({ status: "done", summary: "All good" })],
-    });
-    const never = rig({ team: { endMessage: { when: "never" } } });
-    never.ctl._jobMoved(end);
-    assert.equal(never.sent.length, 0);
-    const every = rig({
-      team: { endMessage: { when: "every", ways: ["mac"] } },
-    });
-    every.ctl._jobMoved(end);
-    assert.deepEqual(every.sent[0][1], { ways: ["mac"], always: true });
+  it("its workflow's own message, only for the end it's on; else the settings'", () => {
+    const end = (status) =>
+      job({
+        status,
+        endedAt: "t",
+        steps: [step({ status, summary: "All good" })],
+      });
+    const team = {
+      endActions: { pass: [{ do: "message", ways: ["mac"] }], fail: [] },
+    };
+    const own = rig({ team });
+    own.ctl._jobMoved(end("done"));
+    assert.deepEqual(own.sent[0][1], { ways: ["mac"], always: true });
+    const other = rig({ team });
+    other.ctl._jobMoved(end("failed"));
+    assert.deepEqual(other.sent[0][1], { ways: null, always: false });
   });
 });
 
@@ -184,7 +188,7 @@ describe("a bot on its own, no job", () => {
     };
     return r;
   };
-  const every = { endMessage: { when: "every", ways: ["way_a"] } };
+  const every = { endActions: { pass: [{ do: "message", ways: ["way_a"] }] } };
 
   it("waits: told once, in the check's own ways", () => {
     const state = { now: { state: "waiting" } };
@@ -218,7 +222,7 @@ describe("a bot on its own, no job", () => {
     ctl._endedAlone({ botId: "c", record: { status: "failed", error: "x" } });
     assert.notEqual(sent[2][0].about, sent[1][0].about);
   });
-  it("Run now follows When it ends; a chat only says it failed", () => {
+  it("Run now follows Workflow complete; a chat only says it failed", () => {
     const { ctl, sent } = alone({ now: { state: "passed" } }, every);
     const record = { status: "completed", output: "All good." };
     ctl._endedAlone({ botId: "c", opts: {}, record });
@@ -242,13 +246,5 @@ describe("a bot on its own, no job", () => {
     });
     ctl._aloneMoved("g");
     assert.equal(sent.length, 1);
-  });
-  it("never: nothing, a failure too", () => {
-    const { ctl, sent } = alone(
-      { now: { state: "stopped" } },
-      { endMessage: { when: "never" } },
-    );
-    ctl._aloneMoved("g");
-    assert.equal(sent.length, 0);
   });
 });

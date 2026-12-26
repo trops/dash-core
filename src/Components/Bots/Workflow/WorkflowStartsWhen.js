@@ -9,7 +9,6 @@ import {
   StatusBadge,
   SubHeading3,
 } from "@trops/dash-react";
-import { checksOn } from "../../../utils/dashboardBrief";
 import { ComponentManager } from "../../../ComponentManager";
 import {
   buildWidgetEventCatalog,
@@ -33,7 +32,6 @@ import {
   withSchedule,
 } from "./workflowModel";
 import { DetailHead, Field, ServiceCard, TriggerRow } from "./WorkflowParts";
-import { EndMessage } from "./EndMessage";
 
 /**
  * Other dashboards' workflows, for "After another workflow finishes": each
@@ -339,31 +337,6 @@ export function resultWidgets(workspace, bot = null) {
   return out;
 }
 
-/** The widget/handler `bot`'s result (its "completed") goes to, or null. */
-export function resultChoiceOf(workspace, bot) {
-  if (!bot) return null;
-  return (
-    resultWidgets(workspace, bot).find(
-      (o) =>
-        o.shows ||
-        o.widget.listens.some(
-          (l) =>
-            l.botId === String(bot.id) &&
-            l.event === "completed" &&
-            l.handlerName === o.handlerName,
-        ),
-    ) || null
-  );
-}
-
-/** The name of the widget `bot`'s result shows in, or null. */
-export function resultWidgetOf(workspace, bot) {
-  const o = resultChoiceOf(workspace, bot);
-  return o ? o.widget.label : null;
-}
-
-const ADD_WIDGET = "+";
-
 /** Whether the dashboard has the team's Bot activity widget. */
 export function hasActivity(workspace) {
   const pages = (workspace && workspace.pages) || [];
@@ -373,144 +346,5 @@ export function hasActivity(workspace) {
   ];
   return layouts.some(
     (c) => c && /BotActivity$/.test(String(c.component || "")),
-  );
-}
-
-/**
- * "When it ends" (the board's card for the end row): how you're told, and
- * where the result shows — **Show the result in** lists this dashboard's
- * widgets that take a bot's result; picking one wires the last bot's
- * result to it, the same listener Dashboard settings › Wiring writes (C8:
- * it replaces the old diagram's drag). The team's Bot activity widget is
- * added in one click when the dashboard doesn't have it. Then the
- * dashboard brief's done checks with "Change in the brief" (DASH-316).
- * **Send me a message** is the workflow's own (EndMessage, TEAM-018 AC33).
- * Clean up isn't here: the engine doesn't have it yet (DASH-307).
- */
-export function WhenItEnds({
-  workspace,
-  lastBot = null,
-  message = null,
-  onMessage,
-  onOpenNotifications = null,
-  onAddActivity,
-  onAddResults = null,
-  onOpenBrief = null,
-}) {
-  const has = useMemo(() => hasActivity(workspace), [workspace]);
-  const [note, setNote] = useState(null);
-  const doneChecks = checksOn(workspace && workspace.brief);
-  const choices = useMemo(
-    () => resultWidgets(workspace, lastBot),
-    [workspace, lastBot],
-  );
-  const current = useMemo(
-    () => resultChoiceOf(workspace, lastBot),
-    [workspace, lastBot],
-  );
-  // The same wire as Dashboard settings › Wiring (DashboardStage writes it).
-  const showIn = async (value) => {
-    if (value === ADD_WIDGET) {
-      const r = await onAddResults();
-      setNote((r && r.error) || "Added to this dashboard.");
-      return;
-    }
-    const o = choices.find((x) => x.value === value);
-    // A Bot results widget showing this bot already shows its result.
-    if (!o || o.shows || !lastBot || !workspace) return;
-    window.dispatchEvent(
-      new CustomEvent("dash:wire-bot-to-widget", {
-        detail: {
-          workspaceId: workspace.id,
-          itemId: o.itemId,
-          botId: lastBot.id,
-          ref: botRefOf(lastBot),
-          event: "completed",
-          handlerName: o.handlerName,
-          botName: lastBot.name || "",
-        },
-      }),
-    );
-  };
-  const add = async () => {
-    const r = await onAddActivity();
-    if (r) setNote(r.error || "Added to this dashboard.");
-  };
-  return (
-    <>
-      <DetailHead
-        kicker="When it ends"
-        title="After the last step, pass or fail"
-      />
-      <Field label="Tell me how it went">
-        <EndMessage
-          message={message}
-          onChange={onMessage}
-          onOpenNotifications={onOpenNotifications}
-        />
-      </Field>
-      <Field label="Show the result in">
-        <SelectInput
-          size="sm"
-          ariaLabel="Show the result in"
-          value={current ? current.value : ""}
-          placeholder={
-            !lastBot
-              ? "Add a step first"
-              : choices.length || onAddResults
-                ? "Pick a widget"
-                : "No widget here takes a bot's result"
-          }
-          onChange={showIn}
-          disabled={!lastBot || !(choices.length || onAddResults)}
-          options={[
-            ...choices.map((o) => ({ value: o.value, label: o.label })),
-            ...(onAddResults
-              ? [{ value: ADD_WIDGET, label: "+ Add a Bot results widget" }]
-              : []),
-          ]}
-        />
-        {/* Its result already shows in a widget: nothing to add (the
-            board, DASH-337). */}
-        {current && !note ? null : has || note ? (
-          <Caption>{note || "It's on this dashboard."}</Caption>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Caption>
-              The Bot activity widget isn&apos;t on this dashboard yet.
-            </Caption>
-            <Button2 title="Add it here" size="sm" onClick={add} />
-          </div>
-        )}
-      </Field>
-      {/* The board's order: how you're told, where it shows, then the
-          brief's done checks (DASH-337). */}
-      {onOpenBrief ? (
-        <Field label="Done when these pass">
-          <Caption>
-            Set in the dashboard brief. Every bot reads them with the brief.
-          </Caption>
-          {doneChecks.length ? (
-            <div className="flex flex-wrap gap-2" data-testid="workflow-done">
-              {doneChecks.map((c) => (
-                <StatusBadge
-                  dot={false}
-                  key={c.id}
-                  state="success"
-                  label={c.label}
-                />
-              ))}
-            </div>
-          ) : null}
-          <div>
-            <Button2
-              title="Change in the brief"
-              size="sm"
-              onClick={onOpenBrief}
-            />
-          </div>
-        </Field>
-      ) : null}
-    </>
   );
 }

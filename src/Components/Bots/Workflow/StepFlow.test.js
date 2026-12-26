@@ -109,8 +109,8 @@ beforeEach(() => {
       get: jest.fn(async (id) => bots.find((b) => b.id === id)),
       list: jest.fn(async () => bots),
       getTeamSettings: jest.fn(async () => settings),
-      setEndMessage: jest.fn(async (_id, m) => {
-        settings = { ...settings, endMessage: m };
+      setEndActions: jest.fn(async (_id, a) => {
+        settings = { ...settings, endActions: a };
       }),
       checkSetup: jest.fn(async () => ({ ok: true, problems: [], off: [] })),
       listToolSources: jest.fn(async () => [
@@ -171,7 +171,7 @@ describe("an open step (AC28, AC29)", () => {
     await within(flow()).findByText("asks me (Telegram)");
     const said = flow().textContent;
     expect(said).toMatch(
-      /Does the work.*up to 3 tries.*Plan names the files.*If it fails.*back to Planner.*Plan is short.*asks me \(Telegram\).*Approve the plan.*waits for my OK \(Telegram\).*Then.*Step passes.*Goes on to Coder.*Step fails.*Stops the job/,
+      /Does the work.*up to 3 tries.*Plan names the files.*If it fails.*back to Planner.*Plan is short.*asks me \(Telegram\).*Approve the plan.*waits for my OK \(Telegram\).*Then.*On success.*Goes on to Coder.*On failure.*Stops the job/,
     );
     open(1);
     expect(screen.getAllByTestId("workflow-step-flow")).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("an open step (AC28, AC29)", () => {
   it("a line opens a check's settings, or marks its part of the panel", () => {
     draw();
     open(0);
-    fireEvent.click(line(/^Step fails/));
+    fireEvent.click(line(/^On failure/));
     expect(card("fail")).toHaveAttribute("data-on", "true");
     expect(card("pass")).not.toHaveAttribute("data-on");
     fireEvent.click(line(/^Plan names the files/));
@@ -215,10 +215,10 @@ describe("an open step (AC28, AC29)", () => {
   });
 });
 
-describe("when the step passes, when it fails (AC30)", () => {
+describe("on success, on failure (AC30)", () => {
   const add = (side, name) => {
     fireEvent.click(
-      within(card(side)).getByRole("button", { name: /^Add to When/ }),
+      within(card(side)).getByRole("button", { name: /^Add to On/ }),
     );
     fireEvent.click(within(card(side)).getByRole("button", { name }));
   };
@@ -271,7 +271,7 @@ describe("when the step passes, when it fails (AC30)", () => {
     );
     expect(flow()).toHaveTextContent("Tells the lead");
     fireEvent.click(
-      within(card("pass")).getByRole("button", { name: /^Add to When/ }),
+      within(card("pass")).getByRole("button", { name: /^Add to On/ }),
     );
     expect(within(card("pass")).getByText("Already added")).toBeInTheDocument();
   });
@@ -480,51 +480,91 @@ describe("+ Add new where you'd be stuck", () => {
     await act(() => mockAddBot.mock.calls[0][0].onMade(bots[3]));
     expect(screen.getByRole("combobox", { name: "Bot" })).toHaveValue("judge");
   });
-
-  it("When it ends › Show the result in adds a widget", async () => {
-    draw({ layout: [] });
-    fireEvent.click(
-      within(screen.getByTestId("workflow-end")).getAllByRole("button")[0],
-    );
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Show the result in" }),
-      { target: { value: "+" } },
-    );
-    await screen.findByText("Added to this dashboard.");
-    expect(mockShow).toHaveBeenCalledWith("results", "tester");
-  });
 });
 
-describe("When it ends › Send me a message (AC33)", () => {
-  it("follows the settings, or every time (picked where), or never", async () => {
+describe("Workflow complete (AC33)", () => {
+  const end = () => screen.getByTestId("workflow-end");
+  const side = (s) => screen.getByTestId(`workflow-end-${s}`);
+  const openEnd = () =>
+    fireEvent.click(within(end()).getAllByRole("button")[0]);
+  const add = (s, name) => {
+    fireEvent.click(
+      within(side(s)).getByRole("button", { name: /^Add to On/ }),
+    );
+    fireEvent.click(within(side(s)).getByRole("button", { name }));
+  };
+
+  it("nothing is set until it's added; what's added shows in the line", async () => {
+    draw({ layout: [] });
+    expect(end()).toHaveTextContent("Workflow completeNo actions");
+    openEnd();
+    expect(side("pass")).toHaveTextContent("No actions");
+    expect(side("fail")).toHaveTextContent("No actions");
+    expect(screen.queryByText("Send me a message")).toBeNull();
+    const sent = window.mainApi.bots.setEndActions;
+    add("fail", /^Send me a message/);
+    await waitFor(() =>
+      expect(sent).toHaveBeenLastCalledWith(1, {
+        pass: [],
+        fail: [{ do: "message" }],
+      }),
+    );
+    expect(end()).toHaveTextContent("Messages me on failure");
+    fireEvent.click(
+      await within(side("fail")).findByRole("button", { name: "Slack" }),
+    );
+    await waitFor(() =>
+      expect(sent.mock.calls.pop()[1].fail).toEqual([
+        { do: "message", ways: ["way_t", "way_s"] },
+      ]),
+    );
+    add("pass", /^Send me a message/);
+    await waitFor(() => expect(end()).toHaveTextContent(/Messages me$/));
+    fireEvent.click(
+      within(side("fail")).getByRole("button", {
+        name: "Remove Send me a message",
+      }),
+    );
+    await waitFor(() =>
+      expect(end()).toHaveTextContent("Messages me on success"),
+    );
+  });
+
+  it("On success can show the result in a widget, On failure can't", async () => {
+    draw({ layout: [] });
+    openEnd();
+    fireEvent.click(
+      within(side("fail")).getByRole("button", { name: /^Add to On/ }),
+    );
+    expect(within(side("fail")).queryByText(/in a widget/)).toBeNull();
+    add("pass", /^Show the result in a widget/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Widget" }), {
+      target: { value: "+" },
+    });
+    await screen.findByText("Added to this dashboard.");
+    expect(mockShow).toHaveBeenLastCalledWith("results", "tester");
+    add("pass", /^Show the result in a widget/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Widget" }), {
+      target: { value: "+activity" },
+    });
+    await screen.findByText(/It shows all this team's work/);
+    expect(mockShow).toHaveBeenLastCalledWith("activity");
+  });
+
+  it("says what Settings › Notifications sends, and opens it", async () => {
     const onOpenSettings = jest.fn();
     draw({ onOpenSettings });
-    fireEvent.click(
-      within(screen.getByTestId("workflow-end")).getAllByRole("button")[0],
-    );
+    openEnd();
     await screen.findByText(
-      "Your settings now: jobs that fail, not ones that finish, in Telegram.",
+      "Your notifications also tell you about every job that fails (Telegram).",
     );
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(onOpenSettings).toHaveBeenCalledWith("notifications");
-    const pick = () =>
-      screen.getByRole("combobox", { name: "Send me a message" });
-    const sent = window.mainApi.bots.setEndMessage;
-    fireEvent.change(pick(), { target: { value: "every" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Slack" }));
+    // Its own message is sent instead, so there's nothing more to say.
+    add("fail", /^Send me a message/);
     await waitFor(() =>
-      expect(sent).toHaveBeenLastCalledWith(1, {
-        when: "every",
-        ways: ["way_t", "way_s"],
-      }),
+      expect(screen.queryByText(/^Your notifications/)).toBeNull(),
     );
-    fireEvent.change(pick(), { target: { value: "never" } });
-    await waitFor(() =>
-      expect(sent).toHaveBeenLastCalledWith(1, { when: "never" }),
-    );
-    expect(
-      screen.getByText(/^No message when a job from this workflow ends/),
-    ).toBeInTheDocument();
   });
 });
 

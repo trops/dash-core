@@ -82,7 +82,7 @@ const {
   BOTS_DRY_RUN,
   BOTS_DESCRIBE_MESSAGE_WAY,
   BOTS_ADD_MESSAGE_WAY,
-  BOTS_SET_END_MESSAGE,
+  BOTS_SET_END_ACTIONS,
   BOTS_WAIT_FOR_FOLDER,
   BOTS_START_ANYWAY,
   BOTS_SET_USES_HANDOFFS,
@@ -505,9 +505,9 @@ const botApi = {
   /** Send a test there and keep it: { way, ways } or { error }. */
   addMessageWay: (connection, to = {}) =>
     ipcRenderer.invoke(BOTS_ADD_MESSAGE_WAY, { connection, to }),
-  /** A workflow's message when a job ends: { when, ways? }. */
-  setEndMessage: (workspaceId, message) =>
-    ipcRenderer.invoke(BOTS_SET_END_MESSAGE, { workspaceId, message }),
+  /** What a workflow does when a job ends: { pass, fail }. */
+  setEndActions: (workspaceId, actions) =>
+    ipcRenderer.invoke(BOTS_SET_END_ACTIONS, { workspaceId, actions }),
   /**
    * A job waiting for a folder another team's job works in (DASH-330, W3):
    * Wait for it (it starts when that job ends) or Start anyway (now).

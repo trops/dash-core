@@ -11,6 +11,21 @@ import { resultWidgets } from "./WorkflowStartsWhen";
 
 export const EVENT = { pass: "completed", fail: "failed" };
 
+/** What a step's, and the workflow's, two ends are called. */
+export const OUTCOME = { pass: "On success", fail: "On failure" };
+
+// Dash's own widgets, put on the dashboard from a widget list.
+export const ADD_RESULTS = {
+  value: "+",
+  label: "+ Add a Bot results widget",
+  note: "Added to this dashboard.",
+};
+export const ADD_ACTIVITY = {
+  value: "+activity",
+  label: "+ Add a Bot activity widget",
+  note: "Added to this dashboard. It shows every step that fails.",
+};
+
 export const ACTIONS = {
   message: {
     icon: "envelope",

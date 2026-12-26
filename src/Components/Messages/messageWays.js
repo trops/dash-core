@@ -94,15 +94,18 @@ export function wayNames(picked, settings) {
   );
 }
 
-/** What "Same as my Notifications settings" means now. */
+/** What Settings › Notifications says of every workflow's jobs. */
 export function endsSay(settings) {
   const { failed, finished } = settings.when;
-  const where = `in ${wayNames(null, settings)}`;
-  if (failed && finished)
-    return `Your settings now: every job that ends, ${where}.`;
-  if (failed)
-    return `Your settings now: jobs that fail, not ones that finish, ${where}.`;
-  if (finished)
-    return `Your settings now: jobs that finish, not ones that fail, ${where}.`;
-  return "Your settings now: no messages when jobs end.";
+  const what =
+    failed && finished
+      ? "every job that ends"
+      : failed
+        ? "every job that fails"
+        : finished
+          ? "every job that finishes"
+          : null;
+  return what
+    ? `Your notifications also tell you about ${what} (${wayNames(null, settings)}).`
+    : "Your notifications are off for jobs that end.";
 }

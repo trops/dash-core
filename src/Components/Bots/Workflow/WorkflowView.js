@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { endAlso } from "./EndMessage";
+import { WorkflowComplete, endSays } from "./WorkflowComplete";
 import {
   AlertBanner,
   Button2,
@@ -52,13 +52,7 @@ import {
   storedFirst,
   triggerLine,
 } from "./workflowModel";
-import {
-  StartsWhen,
-  WhenItEnds,
-  hasActivity,
-  resultWidgetOf,
-  useOtherFlows,
-} from "./WorkflowStartsWhen";
+import { StartsWhen, hasActivity, useOtherFlows } from "./WorkflowStartsWhen";
 import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowLine } from "./WorkflowLine";
 import { useOpenStep } from "./useOpenStep";
@@ -400,15 +394,7 @@ export const WorkflowView = ({
     Array.isArray(lastBot.always) &&
     lastBot.always.length
   );
-  const endText = cleansUp
-    ? "Clean up the workspace · tell me how it went"
-    : "Tell me how it went";
-  // Where the last bot's result shows (When it ends › Show the result in).
-  const shownIn = useMemo(
-    () => resultWidgetOf(workspace, lastBot),
-    [workspace, lastBot],
-  );
-  const resultText = endAlso(shownIn, teamSettings.endMessage);
+  const endText = `${cleansUp ? "Cleans up the workspace · " : ""}${endSays(workspace, lastBot, teamSettings.endActions)}`;
 
   // ---- bits of the screen ------------------------------------------------
   const header = (
@@ -449,15 +435,15 @@ export const WorkflowView = ({
     />
   );
   const whenItEnds = (
-    <WhenItEnds
+    <WorkflowComplete
       workspace={workspace}
       lastBot={lastBot}
-      message={teamSettings.endMessage}
-      onMessage={async (message) => {
+      actions={teamSettings.endActions}
+      onChange={async (endActions) => {
         const b = botsApi();
-        if (!b || !b.setEndMessage) return;
-        setTeamSettings((s) => ({ ...s, endMessage: message }));
-        await b.setEndMessage(workspaceId, message);
+        if (!b || !b.setEndActions) return;
+        setTeamSettings((s) => ({ ...s, endActions }));
+        await b.setEndActions(workspaceId, endActions);
         loadSettings();
       }}
       onOpenNotifications={
@@ -699,7 +685,8 @@ export const WorkflowView = ({
           />
           <EdgeRow
             icon="stop"
-            title={endText + resultText}
+            title="Workflow complete"
+            meta={endText}
             testId="workflow-end"
             selected={sel === "end"}
             onPick={() => toggle("end")}
