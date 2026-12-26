@@ -199,7 +199,7 @@ export function readsFromNeeds(needs, providers, pins = {}) {
       choices: usable.map((x) => connectionOption(p, x)),
       selected:
         (pin && options.includes(pin) && pin) ||
-        (options.length === 1 ? options[0] : null),
+        (options.length === 1 && !p.ask ? options[0] : null),
     });
   }
   return out;
@@ -207,4 +207,6 @@ export function readsFromNeeds(needs, providers, pins = {}) {
 
 /** Asked about: several to choose from, or the only one needs a tool on. */
 export const needsAsking = (n) =>
-  n.options.length > 1 || (n.choices || []).some((c) => c.muted);
+  n.options.length > 1 ||
+  (n.need && n.need.ask) ||
+  (n.choices || []).some((c) => c.muted);

@@ -168,18 +168,18 @@ export const ConnectionNote = ({ need, name = null, onAdded = null }) => {
   }
 
   if (all.some((p) => canUseProvider(need, p))) return null;
-  const mine = all.filter((p) => p.type === need.type);
+  const mine = all.filter((p) => p.type === (need.service || need.type));
   // Right kind and connector, so it's the tool that's missing.
   const { tools, ...anyTools } = need;
   const lacksTool =
-    !!tools && mine.some((p) => canUseProvider({ ...anyTools }, p));
+    !!tools && all.some((p) => canUseProvider({ ...anyTools }, p));
   return (
     <div
       className="flex flex-col items-start gap-1.5 text-sm"
       data-testid="connection-none"
     >
       <span className={warning}>
-        {!mine.length
+        {!mine.length && !lacksTool
           ? `No ${service} connections yet.${need.connector ? "" : " Add one in Settings › Connections."}`
           : lacksTool
             ? `None of your ${service} connections have the ${tools.length > 1 ? "tools" : "tool"} this widget needs:`

@@ -948,9 +948,10 @@ export const LayoutGridContainer = memo(
             {}
           ).providers || []
         ).filter((p) => p && p.type),
-        (providerType) =>
+        (providerType, need) =>
           resolveProviderName({
             providerType,
+            need,
             layoutItem: cellComponent,
             widgetId: cellComponent.id,
             workspace,
@@ -1212,6 +1213,7 @@ export const LayoutGridContainer = memo(
                 }
               : {}
           }
+          serviceAccounts={workspace?.serviceAccounts}
           isSelected={isCellSelected}
           isSelectable={isCellSelectable}
           onToggleSelect={() => handleToggleCellSelection(cellNumber)}

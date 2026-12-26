@@ -694,20 +694,45 @@ A server runs once per dashboard and once shared, each started with the key of t
 
 A connection's name is whatever the user typed. What it really is (its **connector**) has its own ID, worked out from its saved config, never typed:
 
-| Connection | Connector ID |
-| --- | --- |
-| Runs an npm or PyPI package | the package, no version (`slack-mcp-server`) |
-| An app's API, through OpenConnector | `@oomol-lab/open-connector/<app>` |
-| A company's hosted server Dash lists, or one from the public MCP list | its host (`mcp.atlassian.com`) |
-| Through the user's Claude account | `claude/<connector>` |
-| Built into Dash | `@trops/dash-core/<name>` |
-| An address or script the user entered | `own`: no ID that means anything on another computer |
+| Connection                                                            | Connector ID                                         |
+| --------------------------------------------------------------------- | ---------------------------------------------------- |
+| Runs an npm or PyPI package                                           | the package, no version (`slack-mcp-server`)         |
+| An app's API, through OpenConnector                                   | `@oomol-lab/open-connector/<app>`                    |
+| A company's hosted server Dash lists, or one from the public MCP list | its host (`mcp.atlassian.com`)                       |
+| Through the user's Claude account                                     | `claude/<connector>`                                 |
+| Built into Dash                                                       | `@trops/dash-core/<name>`                            |
+| An address or script the user entered                                 | `own`: no ID that means anything on another computer |
 
 - **Shown as** Official, Community or Your own. Official only when Dash's list says the company makes it, or it's that company's own listed address; a package's name proves nothing. Settings › Connections shows the ID and the label on each card, and "Where it's from" (connector, maker, source) on its page.
 - **A widget records its connector** in `package.json` (`dash.connectors`, by widget and service) when the Dash team installs one it built, or it is published: the connection it was built with, else the one connector whose connections have its tools. Several possible: left out. A registry install keeps what its publisher recorded. A user's own server is recorded as `own`, never by its address.
 - **A connection fits a widget** when the service, the kind and (when recorded) the connector match and it has every tool the widget calls, by exact name. A tool that's there but turned off: the connection is offered, greyed, with the reason; picking it offers **Turn it on**, which allows the tool on the connection at once, for everything that uses it. Without the tool: not offered. A pick made earlier stays, marked as not working.
 - **Not known stays allowed**: a widget with no recorded tools, or a connection whose tools Dash hasn't seen. Dash keeps the names each time a connection starts (`connection-tools.json`, names only), and forgets them when its key or settings change.
 - **Publishing** a widget that only works with the user's own server warns first (publishing a whole dashboard says so on that widget's step). A widget that names no kind of connection is published without one (it was recorded as `mcp`).
+
+### A Widget Names Its Connections (2026-12-26)
+
+John's direction: a widget names the exact connection it was built with. "MCP" says only how Dash talks to a service, not what comes back, so one connection can't stand in for another.
+
+```js
+connections: [
+  { id: "@cocal/google-calendar-mcp", required: true },
+  { id: "slack-mcp-server", required: false },
+  { id: "own/home-assistant", required: true },
+];
+```
+
+```js
+const calendar = useConnection("@cocal/google-calendar-mcp");
+```
+
+- **`id`** is the connector ID above. No `type`, `providerClass` or version. `own/<word>` is a server the user runs: the user says which of theirs it is.
+- **`providers` still works**, with `useMcpProvider`. Dash turns `connections` into its `providers` form where a config is read (`src/utils/widgetConnections.js`): `type` is then the service, worked out from the ID, so picks, permissions and dashboard settings stay kept by service. Several of one service in a widget are each kept by ID and name instead.
+- **The same connection more than once** (two Slack accounts): listed once for each, with a `name` (`{ id: "slack-mcp-server", name: "Work" }`), and read with `useConnection("slack-mcp-server", "Work")`. The user sets each one ("Slack · Work"); Dash never fills them in, or all would get the same account.
+- **What decides a fit:** the ID when the widget names one, whatever kind it says. Else, when its code calls tools, a tool connection of the service, whatever kind its config says (an older widget said `credential` and called tools). Else the kind in its config.
+- **Which one it uses:** the widget's own pick; the dashboard's; the default; the only one that fits. The last three only when they fit: a dashboard's or default connection that isn't the one named is passed over. The only one that fits is used by itself for tool connections alone (their permissions ask first); a raw key always needs a pick or a default.
+- **Several connections in one widget:** each tool is credited to the connection it's called on. Where the code doesn't show which, no connection is ruled out by its tools.
+- **The version** a connection reports is recorded when the widget is built or published (`dash.connectorVersions`). It never decides a fit. A failed call names both versions when they differ.
+- **Publishing** warns when a named connection isn't one Dash can set up for others.
 
 ### McpTest Reference Widget
 
@@ -776,7 +801,8 @@ interactive OAuth 2.0 via the SDK's native `OAuthClientProvider`.
 | 1.4.3   | 2026-11-13 | Product Team | Phase 7: a Claude connector Dash can't use says why (approved mockup "A connector Dash can't find says why"): the likely cause and its one fix (another connector's name → use it; still connecting → Reconnect and wait longer; another Claude Code → use that one, saved for every run; sign-in turned down → Reconnect on claude.ai), Reconnect (SDK reconnectMcpServer, a fresh check, 45 s), what Dash checked (Claude Code path + version, account + plan, others found, wait), every connector in the account, Copy details. A finished run whose call couldn't sign in records a sign-in Issue. Every fix tried and still failing: Dash stops trying for an hour (runs leave it out and say so), then reconnects once by itself — never a loop. |
 | 1.4.4   | 2026-12-15 | Product Team | Phase 7 AC11: the API key dialog names the bots that use an LLM connector (DASH-343).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 1.4.5   | 2026-12-17 | Product Team | DASH-335: a dashboard's account per service (`serviceAccounts`) joins the lookup chain after the widget's own pick; bots pick LLM connectors (Phase 7's Claude connectors) per dashboard in Connections (app-navigation AC-C).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| 1.5.0   | 2026-12-24 | Product Team | Connectors have IDs: shown in Settings › Connections, recorded in widgets, and matched, with the tools a widget calls, by every connection picker. |
+| 1.5.0   | 2026-12-24 | Product Team | Connectors have IDs: shown in Settings › Connections, recorded in widgets, and matched, with the tools a widget calls, by every connection picker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 1.6.0   | 2026-12-26 | Product Team | A widget names its connections (`connections`, `useConnection`); what its code does decides the kind; the only connection that fits is used by itself.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ---
 

@@ -18,6 +18,7 @@ import {
   DAYS_OF_WEEK,
   DAYS_OF_MONTH,
 } from "../Settings/details/cronBuilder";
+import { partsOfKey } from "../../utils/widgetConnections";
 
 // The Planner's names for provider types → the type ids Dash uses.
 const ALIASES = {
@@ -528,6 +529,12 @@ export function answerLines(questions, picks = {}, own = "") {
 
 /** "gmail" / "Google Calendar" / "github" → "Gmail" / "Google Calendar" / "GitHub". */
 export function providerLabel(name) {
+  // One of several of a service in a widget: "Slack · Work".
+  const parts = partsOfKey(name);
+  if (parts) {
+    const { service, named, slot } = parts;
+    return `${providerLabel(service)} · ${slot || named}`;
+  }
   const type = normalizeType(name);
   return PROVIDER_NAMES[type] || titleCase(type);
 }

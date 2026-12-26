@@ -1,3 +1,5 @@
+import { serviceOfConnection } from "./widgetConnections";
+
 /**
  * normalizeGrantsByProviderType
  *
@@ -33,19 +35,24 @@
 export function normalizeGrantsByProviderType(rows, providersByLabel) {
   if (!Array.isArray(rows)) return [];
   const labelToType = new Map();
+  const labelToService = new Map();
   if (providersByLabel && typeof providersByLabel === "object") {
     for (const [label, provider] of Object.entries(providersByLabel)) {
       const type =
         provider && typeof provider === "object" ? provider.type : null;
       if (typeof type === "string" && type) {
         labelToType.set(label, type);
+        // A connection a widget names can be saved under another service.
+        const id = provider.connector && provider.connector.id;
+        if (id) labelToService.set(label, serviceOfConnection(id));
       }
     }
   }
-  return rows.map((row) => normalizeRow(row, labelToType));
+  return rows.map((row) => normalizeRow(row, labelToType, labelToService));
 }
 
-function normalizeRow(row, labelToType) {
+function normalizeRow(row, labelToType, labelToService) {
+  const asked = (row && row.declared && row.declared.servers) || {};
   if (!row || !row.granted || !row.granted.servers) return row;
   const labels = Object.keys(row.granted.servers);
   const anyTranslated = labels.some((l) => labelToType.has(l));
@@ -53,7 +60,9 @@ function normalizeRow(row, labelToType) {
 
   const newServers = {};
   for (const [label, perms] of Object.entries(row.granted.servers)) {
-    const type = labelToType.get(label);
+    const service = labelToService.get(label);
+    const saved = labelToType.get(label);
+    const type = !asked[saved] && asked[service] ? service : saved;
     const targetKey = type || label;
     // Track the original instance labels so the renderer can show
     // "filesystem (Filesystem, Filesystem_pipeline)" — otherwise the

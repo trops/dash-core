@@ -16,6 +16,17 @@ import { connectionOption } from "../../utils/connectionFit";
 import { ConnectionNote, NeededConnector } from "../Connections/ConnectionNote";
 import { normalizeUserConfig } from "../../utils/userConfigFields";
 import { providerLabel } from "../Create/planChecklist";
+import { connectionName } from "../../utils/widgetConnections";
+
+/** The services a preview may use: each pick's, and what the pick is kept by. */
+export const selectedTypes = (selected, appProviders) => [
+  ...new Set(
+    Object.entries(selected).flatMap(([type, name]) => [
+      type,
+      (appProviders?.[name] || {}).type || type,
+    ]),
+  ),
+];
 
 /**
  * The providers a preview runs with: for each type the widget needs, the one
@@ -41,12 +52,13 @@ export function previewProviders(widget, appProviders, chosen = {}) {
       .sort((x, y) => x.localeCompare(y));
     const byDefault = resolveProviderName({
       providerType: p.type,
+      need: p,
       appProviders,
     });
     const pick =
       (chosen[p.type] && options.includes(chosen[p.type]) && chosen[p.type]) ||
       (options.includes(byDefault) ? byDefault : null) ||
-      (options.length === 1 ? options[0] : null);
+      (options.length === 1 && !p.ask ? options[0] : null);
     const required = p.required !== false;
     needs.push({
       type: p.type,
@@ -219,7 +231,7 @@ export const WidgetPreview = ({
   // What the sandbox may use: the provider types, plus its "mcp" namespace
   // when a chosen provider is an MCP server (the sandbox's mainApi gate
   // blocks undeclared credentialed namespaces).
-  const declared = Object.keys(selected);
+  const declared = selectedTypes(selected, appProviders);
   if (server && !declared.includes("mcp")) declared.push("mcp");
   const serverTypes = needs
     .filter(
@@ -249,7 +261,7 @@ export const WidgetPreview = ({
       <div className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1.5">
           <span className="text-sm text-amber-400">
-            {`Needs a connection to ${missing.type} to show live data.`}
+            {`Needs a connection to ${connectionName(missing.type)} to show live data.`}
           </span>
           {missing.need.connector || missing.need.tools ? (
             <>
@@ -277,7 +289,7 @@ export const WidgetPreview = ({
               .map((n) => (
                 <div key={n.type} className="w-64">
                   <SelectInput
-                    label={`${n.type} connection`}
+                    label={`${connectionName(n.type)} connection`}
                     value={n.selected || ""}
                     placeholder="Choose a connection"
                     options={n.choices}
@@ -297,7 +309,7 @@ export const WidgetPreview = ({
         ) : null}
         {unchosen ? (
           <span className="text-sm text-amber-400">
-            {`Choose a connection to ${unchosen.type} to run the preview.`}
+            {`Choose a connection to ${connectionName(unchosen.type)} to run the preview.`}
           </span>
         ) : null}
         <div className="flex flex-row flex-wrap items-center justify-between gap-3">

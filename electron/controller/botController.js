@@ -9500,6 +9500,7 @@ const botController = {
       if (!live || !Array.isArray(live.tools) || !live.tools.length) continue;
       const entry = {
         provider: p.name,
+        connection: require("../mcp/connectorIdentity").nameInConfig(p),
         tools: live.tools.map((t) => ({
           name: t.name,
           description: t.description || "",

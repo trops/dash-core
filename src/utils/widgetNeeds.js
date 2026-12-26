@@ -6,17 +6,24 @@
  */
 let needs = {};
 
-const plain = ({ tools: _tools, connector: _connector, ...rest }) => rest;
+const plain = ({
+  tools: _tools,
+  connector,
+  usesTools: _usesTools,
+  builtWith: _builtWith,
+  ...rest
+}) => (rest.named ? { ...rest, connector } : rest);
 
 /** A widget's declared providers, with what's known about each. */
 export function withNeeds(id, providers) {
   if (!Array.isArray(providers)) return providers;
   const mine = needs[id] || {};
-  return providers.map((p) =>
-    p && typeof p === "object" && p.type
-      ? { ...plain(p), ...(mine[p.type] || {}) }
-      : p,
-  );
+  return providers.map((p) => {
+    if (!p || typeof p !== "object" || !p.type) return p;
+    const known = { ...mine[p.service], ...mine[p.type] };
+    // The connection it names stands, whatever was recorded before.
+    return { ...plain(p), ...known, ...(p.named ? plain(p) : {}) };
+  });
 }
 
 /** Read them again, and put them on everything registered. */

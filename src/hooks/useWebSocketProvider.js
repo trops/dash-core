@@ -2,6 +2,7 @@ import { useContext, useState, useCallback, useEffect, useRef } from "react";
 import { AppContext } from "../Context/App/AppContext";
 import { WorkspaceContext } from "../Context/WorkspaceContext";
 import { WidgetContext } from "../Context/WidgetContext";
+import { resolveProviderName } from "../utils/providerResolution";
 
 /**
  * Module-level shared state for WebSocket connections.
@@ -88,31 +89,14 @@ export const useWebSocketProvider = (providerType, options = {}) => {
   // instances) silently miss workspace-level bindings written by
   // the dashboard config bulk edit modal.
   const widgetId = widgetData?.uuidString || widgetData?.uuid || widgetData?.id;
-  const selectedProviderName = (() => {
-    if (widgetData?.selectedProviders?.[providerType]) {
-      return widgetData.selectedProviders[providerType];
-    }
-    if (
-      widgetId &&
-      workspace?.workspaceData?.selectedProviders?.[widgetId]?.[providerType]
-    ) {
-      return workspace.workspaceData.selectedProviders[widgetId][providerType];
-    }
-    // The dashboard's account for the type (Dashboard settings ›
-    // Connections, "This dashboard uses", DASH-335).
-    if (workspace?.workspaceData?.serviceAccounts?.[providerType]) {
-      return workspace.workspaceData.serviceAccounts[providerType];
-    }
-    const appProviders = app?.providers;
-    if (appProviders && typeof appProviders === "object") {
-      for (const [name, data] of Object.entries(appProviders)) {
-        if (data?.type === providerType && data?.isDefaultForType === true) {
-          return name;
-        }
-      }
-    }
-    return null;
-  })();
+  const selectedProviderName = resolveProviderName({
+    providerType,
+    need: { type: providerType, providerClass: "websocket" },
+    layoutItem: widgetData,
+    widgetId,
+    workspace: workspace?.workspaceData,
+    appProviders: app?.providers,
+  });
 
   // Get the provider data (including credentials)
   // Read from AppContext.providers (not DashboardContext)

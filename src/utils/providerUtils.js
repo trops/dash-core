@@ -34,19 +34,27 @@ export const getUserConfigurableProviders = (providers) => {
 };
 
 /**
- * Whether a widget that declares `need` ({ type, providerClass }) can use
- * this provider: the same service, and the kind it was written for. One
- * written for a key can't use a connection that only gives tools, nor the
- * other way round. No (known) kind declared: any. And it's the connector the
- * widget was built with, with its tools, as far as both are known (a tool
- * that's only turned off is `fitOf`'s "off").
+ * The kind of connection a widget needs. What its code does counts before
+ * what its config says: one that calls tools needs a tool connection, even
+ * if it declares a key (mcp-providers PRD, 2026-12-26).
+ */
+export const kindNeeded = (need) =>
+  need && (need.usesTools || need.connector)
+    ? "mcp"
+    : withKnownClass(need || {}).providerClass;
+
+/**
+ * Whether a widget that declares `need` can use this provider. One it names:
+ * that connector. Else the same service, the kind it needs (none known: any)
+ * and the connector it was built with, as far as known. Either way with its
+ * tools (one that's only turned off is `fitOf`'s "off").
  */
 export const canUseProvider = (need, provider) => {
-  if (!need || !provider || provider.type !== need.type) return false;
-  const { providerClass } = withKnownClass(need);
+  if (!need || !provider) return false;
+  if (!need.named && provider.type !== need.type) return false;
+  const kind = kindNeeded(need);
   return (
-    (!providerClass ||
-      (provider.providerClass || "credential") === providerClass) &&
+    (!kind || (provider.providerClass || "credential") === kind) &&
     fitOf(need, provider) !== "no"
   );
 };
@@ -57,4 +65,4 @@ export const neededKind = (need) =>
     credential: "one that holds the API key itself",
     mcp: "one that gives it tools",
     websocket: "a live data one",
-  })[withKnownClass(need || {}).providerClass] || "another one";
+  })[kindNeeded(need)] || "another one";

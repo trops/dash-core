@@ -40,6 +40,10 @@ const {
   isToolPattern,
   toolListAllows,
 } = require("../mcp/toolPattern");
+const {
+  declaredProviders,
+  serviceOfConnection,
+} = require("../../src/utils/widgetConnections");
 
 const SOURCE_EXTS = new Set([".js", ".jsx", ".ts", ".tsx"]);
 const SKIP_DIRS = new Set([
@@ -63,29 +67,79 @@ function _captureAll(code, pattern) {
   return out;
 }
 
+const HOOK = /use(McpProvider|Connection)\s*\(\s*["'`]([^"'`]+)["'`]/g;
+const serverOf = (hook, id) =>
+  hook === "Connection" ? serviceOfConnection(id) : id;
+
+/** Every literal tool name `caller` (none: any callTool) is called with. */
+function _toolsCalledBy(code, caller = null) {
+  // Group 2 is the literal; group 3 is set when the literal is followed by
+  // `.concat(` — the compiled form of a template (`"a_".concat(x)`).
+  const pattern = new RegExp(
+    `${caller ? `(?<![\\w$.])${caller}` : "callTool"}\\s*\\(\\s*(["'\`])([^"'\`]+)\\1(\\s*\\.concat\\s*\\()?`,
+    "g",
+  );
+  const tools = [];
+  for (const m of code.matchAll(pattern)) {
+    // Template names (`algolia_search_${index}`) become wildcard patterns
+    // (`algolia_search_*`); ones too vague to pattern are dropped.
+    const tool = toolPatternFromTemplate(m[3] ? m[2] + "${}" : m[2]);
+    if (tool) tools.push(tool);
+  }
+  return tools;
+}
+
+/**
+ * Which tools each connection in a file is called with, where the code shows
+ * it: `const slack = useConnection("…")` then `slack.callTool("x")`, or
+ * `const { callTool: ask } = …` then `ask("x")`. Null when a connection's
+ * calls can't be told apart from another's.
+ * @returns {null | { [server]: string[] }}
+ */
+function toolsByServer(code) {
+  const plain = _stripLineComments(String(code || ""));
+  const binding =
+    /(?:const|let|var)\s+(\{[^{}]*\}|[\w$]+)\s*=\s*use(McpProvider|Connection)\s*\(\s*["'`]([^"'`]+)["'`]/g;
+  const out = {};
+  let bound = 0;
+  const callers = new Set();
+  for (const [, left, hook, id] of plain.matchAll(binding)) {
+    bound += 1;
+    const alias = /\bcallTool\s*(?::\s*([\w$]+))?/.exec(left);
+    const caller = left.startsWith("{")
+      ? alias && (alias[1] || "callTool")
+      : `${left}.callTool`;
+    if (!caller || callers.has(caller)) return null;
+    callers.add(caller);
+    const escaped = caller.replace(/[$.]/g, "\\$&");
+    const server = serverOf(hook, id);
+    out[server] = [
+      ...new Set([...(out[server] || []), ..._toolsCalledBy(plain, escaped)]),
+    ].sort();
+  }
+  return bound && bound === [...plain.matchAll(HOOK)].length ? out : null;
+}
+
 /**
  * Scan a single file's contents and return any detected MCP usage.
  * @param {string} code
- * @returns {{providers: string[], tools: string[]}}
+ * @returns {{providers: string[], tools: string[],
+ *   byServer: null | { [server]: string[] }}}
  */
 function scanFileForMcpUsage(code) {
-  if (typeof code !== "string" || !code) return { providers: [], tools: [] };
-  const stripped = _stripLineComments(code);
-  const providerPattern = /useMcpProvider\s*\(\s*["'`]([^"'`]+)["'`]/g;
-  // Group 2 is the literal; group 3 is set when the literal is followed by
-  // `.concat(` — the compiled form of a template (`"a_".concat(x)`).
-  const callPattern = /callTool\s*\(\s*(["'`])([^"'`]+)\1(\s*\.concat\s*\()?/g;
-  const tools = [];
-  for (const m of stripped.matchAll(callPattern)) {
-    // Template names (`algolia_search_${index}`) become wildcard patterns
-    // (`algolia_search_*`); ones too vague to pattern are dropped.
-    const raw = m[3] ? m[2] + "${}" : m[2];
-    const tool = toolPatternFromTemplate(raw);
-    if (tool) tools.push(tool);
+  if (typeof code !== "string" || !code) {
+    return { providers: [], tools: [], byServer: null };
   }
+  const stripped = _stripLineComments(code);
+  const byServer = toolsByServer(code);
+  const found = [..._toolsCalledBy(stripped)];
+  for (const tools of Object.values(byServer || {})) found.push(...tools);
   return {
-    providers: Array.from(new Set(_captureAll(stripped, providerPattern))),
-    tools: Array.from(new Set(tools)),
+    providers: [
+      ...new Set([...stripped.matchAll(HOOK)].map((m) => serverOf(m[1], m[2]))),
+    ],
+    tools: [...new Set(found)],
+    byServer,
   };
 }
 
@@ -176,11 +230,9 @@ function _findComponentFiles(packageDir) {
  * cross-pollination because each file's tools attach only to that
  * file's providers.
  *
- * Files containing multiple providers (a widget that orchestrates two
- * MCP servers in the same component) attribute their tools to each
- * provider in that file — an acceptable over-grant within the single
- * widget's own scope, and a rare-enough case that we don't try to
- * parse expression scoping. Tools called in files with NO provider
+ * In a file with several providers each tool goes to the one it's called on
+ * (`toolsByServer`); where the code doesn't show that, to each of them,
+ * marked `shared`. Tools called in files with NO provider
  * hook (e.g. a helper module called from a parent widget) are ignored
  * — a runtime hint without static evidence of which provider it
  * targets falls through to the gate's JIT consent.
@@ -196,7 +248,7 @@ function scanWidgetPackagePermissions(packageDir) {
     } catch (_) {
       continue;
     }
-    const { providers, tools } = scanFileForMcpUsage(code);
+    const { providers, tools, byServer } = scanFileForMcpUsage(code);
     // No provider in this file → tools have no statically-known
     // server to attach to. Skip rather than cross-pollinate.
     if (providers.length === 0) continue;
@@ -207,7 +259,7 @@ function scanWidgetPackagePermissions(packageDir) {
     for (const p of providers) {
       if (!providerToTools.has(p)) providerToTools.set(p, new Set());
       const bucket = providerToTools.get(p);
-      for (const t of tools) bucket.add(t);
+      for (const t of byServer ? byServer[p] : tools) bucket.add(t);
     }
   }
 
@@ -258,16 +310,21 @@ function scanWidgetPackagePermissionsByComponent(packageDir) {
     } catch (_) {
       continue;
     }
-    const { providers, tools } = scanFileForMcpUsage(code);
+    const { providers, tools, byServer } = scanFileForMcpUsage(code);
     if (providers.length === 0) continue;
     // Pair this file's providers with this file's tools — same
     // per-file logic as `scanWidgetPackagePermissions`, scoped to
     // a single widget's component file.
     const servers = {};
     for (const provider of providers) {
-      const sorted = Array.from(new Set(tools)).sort();
+      const mine = byServer ? byServer[provider] : tools;
+      const sorted = Array.from(new Set(mine)).sort();
       if (sorted.length === 0) continue;
-      servers[provider] = { tools: sorted };
+      servers[provider] = {
+        tools: sorted,
+        // The code doesn't show which connection has which tool.
+        ...(!byServer && providers.length > 1 ? { shared: true } : {}),
+      };
     }
     if (Object.keys(servers).length > 0) {
       out[componentName] = { servers };
@@ -422,4 +479,7 @@ module.exports = {
   applyScanToPackageJson,
   backfillPackagePermissions,
   toolListAllows,
+  // For dash-electron's scripts, which can't load all of dash-core.
+  declaredProviders,
+  serviceOfConnection,
 };

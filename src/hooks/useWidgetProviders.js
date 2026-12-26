@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { AppContext } from "../Context/App/AppContext";
 import { WorkspaceContext } from "../Context/WorkspaceContext";
 import { WidgetContext } from "../Context/WidgetContext";
+import { resolveProviderName } from "../utils/providerResolution";
 
 /**
  * useWidgetProviders Hook
@@ -68,36 +69,16 @@ export const useWidgetProviders = () => {
   for (const decl of providerDeclarations) {
     const providerType = decl.type;
 
-    // 1. Widget-level (set by handleSelectProvider on the layout item)
-    let providerName = widgetData?.selectedProviders?.[providerType] || null;
-
-    // 2. Workspace-level fallback
-    if (!providerName && widgetId) {
-      providerName =
-        workspace?.workspaceData?.selectedProviders?.[widgetId]?.[
-          providerType
-        ] || null;
-    }
-
-    // 2b. The dashboard's account for the type (Connections, DASH-335)
-    if (!providerName) {
-      providerName =
-        workspace?.workspaceData?.serviceAccounts?.[providerType] || null;
-    }
-
-    // 3. App-default fallback — only kicks in for widgets with no explicit
-    //    per-widget or per-workspace binding. Walking the map is O(N)
-    //    in the provider count, which is small (typically <20 even for
-    //    heavy users); the cost is bounded and the lookup runs once per
-    //    declared provider type per render.
-    if (!providerName && app?.providers && typeof app.providers === "object") {
-      for (const [name, data] of Object.entries(app.providers)) {
-        if (data?.type === providerType && data?.isDefaultForType === true) {
-          providerName = name;
-          break;
-        }
-      }
-    }
+    const providerName = resolveProviderName({
+      providerType,
+      need: decl,
+      // It hands the widget the connection's own details, keys included.
+      automatic: false,
+      layoutItem: widgetData,
+      widgetId,
+      workspace: workspace?.workspaceData,
+      appProviders: app?.providers,
+    });
 
     // Look up from AppContext.providers (not DashboardContext)
     if (providerName) {

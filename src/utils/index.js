@@ -14,6 +14,7 @@ export * from "./validation";
 export * from "./mcpUtils";
 export * from "./providerUtils";
 export * from "./normalizeGrantsByProviderType";
+export { declaredProviders, serviceOfConnection } from "./widgetConnections";
 export * from "./scopedComponentId";
 export * from "./themeGenerator";
 export * from "./markdownFormParser";

@@ -10,6 +10,7 @@ const {
   recordConnectors,
   connectionNeeds,
   ownServers,
+  unknownConnections,
   withConnectors,
 } = require("./widgetConnectors");
 
@@ -80,7 +81,11 @@ describe("connectionNeeds", () => {
       connectionNeeds([{ name: "@me/rules", path: dir }, { name: "x" }]),
       {
         "me.rules.Rules": {
-          algolia: { tools: ["search_rules"], connector: OC },
+          algolia: {
+            usesTools: true,
+            tools: ["search_rules"],
+            connector: OC,
+          },
         },
       },
     );
@@ -89,8 +94,50 @@ describe("connectionNeeds", () => {
   it("nothing for tools it can't name", () => {
     assert.deepEqual(
       connectionNeeds([{ name: "@me/rules", path: folder(["*"]) }]),
-      {},
+      { "me.rules.Rules": { algolia: { usesTools: true } } },
     );
+  });
+});
+
+describe("a config that names its connections", () => {
+  const SLACK = "slack-mcp-server";
+  const named = (connections, code = "") => {
+    const dir = folder();
+    fs.mkdirSync(path.join(dir, "widgets"));
+    fs.writeFileSync(
+      path.join(dir, "widgets", "Rules.dash.js"),
+      `export default { component: Rules, connections: ${JSON.stringify(connections)} };`,
+    );
+    fs.writeFileSync(path.join(dir, "widgets", "Rules.js"), code);
+    return dir;
+  };
+
+  it("keeps the ID, and the version it reported, whatever is set up here", () => {
+    const dir = named([
+      { id: SLACK, name: "Work" },
+      { id: SLACK, name: "Me" },
+    ]);
+    recordConnectors(dir, [{ ...conn("S", SLACK, []), version: "1.2.0" }]);
+    assert.deepEqual(kept(dir).Rules, {
+      [`${SLACK}#Work`]: SLACK,
+      [`${SLACK}#Me`]: SLACK,
+    });
+    recordConnectors(dir, []);
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json")));
+    assert.deepEqual(pkg.dash.connectorVersions, { [SLACK]: "1.2.0" });
+  });
+
+  it("says which ones Dash can't set up for others", () => {
+    const dir = named([{ id: SLACK }, { id: "slak-mcp" }, { id: "own/home" }]);
+    assert.deepEqual(unknownConnections(dir, []), ["slak-mcp"]);
+    assert.deepEqual(unknownConnections(dir, [conn("S", "slak-mcp", [])]), []);
+    assert.deepEqual(ownServers(recordConnectors(dir, [])), ["home"]);
+  });
+
+  it("a widget that reads a key too isn't called a tool one", () => {
+    const dir = named([], "useWidgetProviders()");
+    const needs = connectionNeeds([{ name: "@me/rules", path: dir }]);
+    assert.equal(needs["me.rules.Rules"].algolia.usesTools, undefined);
   });
 });
 

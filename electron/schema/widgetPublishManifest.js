@@ -61,19 +61,24 @@ function generateWidgetRegistryManifest(
   const sanitizeProviderList = (list) =>
     Array.isArray(list) ? list.filter((p) => p && typeof p === "object") : [];
 
+  const providerEntry = (p) => ({
+    // A connection the widget names, under its service.
+    type: p.service || p.type,
+    required: p.required !== false,
+    // Names no kind: any will do, as the app reads it.
+    ...(p.providerClass ? { providerClass: p.providerClass } : {}),
+    ...(p.named ? { connection: p.named } : {}),
+    ...(p.slot ? { name: p.slot } : {}),
+  });
+
   const providerKeys = new Set();
   const providers = [];
   for (const cfg of widgetConfigs || []) {
     for (const p of sanitizeProviderList(cfg.providers)) {
-      const key = `${p.type}:${p.providerClass || ""}`;
+      const key = `${p.type}:${p.providerClass || ""}:${p.named || ""}`;
       if (providerKeys.has(key)) continue;
       providerKeys.add(key);
-      providers.push({
-        type: p.type,
-        required: p.required !== false,
-        // Names no kind: any will do, as the app reads it.
-        ...(p.providerClass ? { providerClass: p.providerClass } : {}),
-      });
+      providers.push(providerEntry(p));
     }
   }
 
@@ -82,12 +87,7 @@ function generateWidgetRegistryManifest(
     displayName: cfg.name || cfg.component,
     description: cfg.description || "",
     icon: cfg.icon || "square",
-    providers: sanitizeProviderList(cfg.providers).map((p) => ({
-      type: p.type,
-      required: p.required !== false,
-      // Names no kind: any will do, as the app reads it.
-      ...(p.providerClass ? { providerClass: p.providerClass } : {}),
-    })),
+    providers: sanitizeProviderList(cfg.providers).map(providerEntry),
   }));
 
   const manifest = {

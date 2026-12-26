@@ -54,6 +54,7 @@ import { useWidgetRegistryVersion } from "../../../../hooks/useWidgetRegistryVer
 import { TOOL_OFF, fitOf } from "../../../../utils/connectionFit";
 import { ConnectionNote } from "../../../Connections/ConnectionNote";
 import { isDraftPackage } from "../../../../utils/draftPackage";
+import { connectionName } from "../../../../utils/widgetConnections";
 
 export const EnhancedWidgetDropdown = ({
   isOpen,
@@ -1052,7 +1053,7 @@ export const EnhancedWidgetDropdown = ({
                                   key={p.type}
                                   className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300"
                                 >
-                                  {p.type}
+                                  {connectionName(p.type)}
                                 </span>
                               ),
                             )}
@@ -1105,7 +1106,7 @@ export const EnhancedWidgetDropdown = ({
                           key={p.type}
                           className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300"
                         >
-                          {p.type}
+                          {connectionName(p.type)}
                         </span>
                       ))}
                     </div>
@@ -1219,7 +1220,7 @@ export const EnhancedWidgetDropdown = ({
                           key={pidx}
                           className="text-xs px-1.5 py-0.5 rounded bg-blue-900/30 text-blue-400"
                         >
-                          {p.type}
+                          {connectionName(p.type)}
                           {p.required ? " *" : ""}
                         </span>
                       ),
@@ -1511,7 +1512,7 @@ export const EnhancedWidgetDropdown = ({
                                                     key={p.type}
                                                     className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300"
                                                   >
-                                                    {p.type}
+                                                    {connectionName(p.type)}
                                                   </span>
                                                 ))}
                                               </div>
@@ -1618,7 +1619,7 @@ export const EnhancedWidgetDropdown = ({
                                       return (
                                         <div key={idx} className="space-y-1">
                                           <label className="text-sm font-medium">
-                                            {providerReq.type}
+                                            {connectionName(providerReq.type)}
                                             {providerReq.required && (
                                               <span className="text-red-400 ml-1">
                                                 *
@@ -1654,7 +1655,8 @@ export const EnhancedWidgetDropdown = ({
                                               </option>
                                             ))}
                                             <option value="__create_new__">
-                                              + Create New {providerReq.type}
+                                              + Create New{" "}
+                                              {connectionName(providerReq.type)}
                                             </option>
                                           </select>
                                           {providerReq.required &&

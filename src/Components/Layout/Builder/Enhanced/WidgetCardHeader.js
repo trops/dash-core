@@ -25,7 +25,7 @@ import {
   pickWidgetDisplayName,
   widgetPackageLabel,
 } from "../../../../utils/widgetIdentity";
-import { providerExists } from "../../../../utils/providerResolution";
+import { resolveProviderName } from "../../../../utils/providerResolution";
 import { AppContext } from "../../../../Context";
 import { cardFixPill } from "../../../Dashboard/widgetPanelText";
 import { providerLabel } from "../../../Create/planChecklist";
@@ -50,6 +50,7 @@ export const WidgetCardHeader = ({
   cellNumber = null, // Shown as label when no widget
   providers = [],
   selectedProviders = {},
+  serviceAccounts = null,
   onProviderChange,
   onConfigure,
   onDelete, // Handler for delete
@@ -144,41 +145,18 @@ export const WidgetCardHeader = ({
 
   const providerRequirements = getProviderRequirements();
 
-  // App providers — needed to detect when a global default
-  // (`isDefaultForType: true`) exists for a required provider type.
-  // The runtime resolution chain in useMcpProvider / useWebSocketProvider
-  // falls through to the default when no per-instance pick is set, so
-  // the amber-dot indicator should respect that fallback: a widget
-  // whose required type has a default ISN'T actually unresolved.
-  // Without this, the dot fires on every widget the user hasn't
-  // explicitly bound, even though the runtime is happy.
+  // What the widget will run with, by the rule its hooks use
+  // (utils/providerResolution.js), so the pill agrees with what runs.
   const appCtx = useContext(AppContext);
-  const appProviders = appCtx?.providers || {};
-
-  // Check if a required provider has a resolved provider for it —
-  // either a per-instance pick OR a global `isDefaultForType: true`
-  // provider of the matching type. Mirrors the resolution chain in
-  // `utils/providerResolution.js` so the indicator agrees with what
-  // the runtime hook actually does.
-  const isProviderResolved = (providerType) => {
-    // A pick of a since-deleted provider isn't resolved: the runtime
-    // binds to it and fails.
-    if (selectedProviders[providerType] != null) {
-      return providerExists(
-        appProviders,
-        selectedProviders[providerType],
-        appCtx?.providersLoaded,
-      );
-    }
-    // Walk appProviders looking for a default of this type.
-    const entries =
-      appProviders && typeof appProviders === "object"
-        ? Object.values(appProviders)
-        : [];
-    return entries.some(
-      (p) => p && p.type === providerType && p.isDefaultForType === true,
-    );
-  };
+  const isProviderResolved = (req) =>
+    !!resolveProviderName({
+      providerType: req.type,
+      need: req,
+      layoutItem: { selectedProviders },
+      workspace: { serviceAccounts },
+      appProviders: appCtx?.providers,
+      providersLoaded: appCtx?.providersLoaded,
+    });
 
   // True when any required provider has neither a per-instance pick
   // nor a global default — drives the amber dot on the overflow
@@ -188,7 +166,7 @@ export const WidgetCardHeader = ({
   const missingConnections = [
     ...new Set(
       providerRequirements
-        .filter((req) => req.required && !isProviderResolved(req.type))
+        .filter((req) => req.required && !isProviderResolved(req))
         .map((req) => req.type),
     ),
   ];

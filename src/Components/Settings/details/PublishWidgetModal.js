@@ -77,6 +77,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
   const [personalPathFindings, setPersonalPathFindings] = useState(null);
   // It only works with the user's own server ("own-server"): the services.
   const [ownServers, setOwnServers] = useState(null);
+  // Connections it names that Dash can't set up for others.
+  const [unknownConnections, setUnknownConnections] = useState([]);
   const warning = useStatusTokens().warning;
   // Publisher signing key state. `null` while we're loading the
   // describe() response; the result object once known. When the
@@ -267,6 +269,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
         setPersonalPathFindings(res.personalPathFindings || []);
       } else if (res?.needsConfirmation && res?.reason === "own-server") {
         setOwnServers(res.ownServers || []);
+        setUnknownConnections(res.unknownConnections || []);
       } else {
         setResult(res);
       }
@@ -353,16 +356,33 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
                 <div
                   className={`p-3 border rounded text-sm ${warning.bg} ${warning.border} ${warning.text}`}
                 >
-                  <div className="font-semibold mb-1">
-                    This widget only works with your own {ownServers.join(", ")}{" "}
-                    server
-                  </div>
-                  <div className="text-xs opacity-90">
-                    It was built with a connection to an address or script only
-                    you have. People who install it need a server of their own
-                    with the same tools. Your server&apos;s address isn&apos;t
-                    published.
-                  </div>
+                  {ownServers.length ? (
+                    <>
+                      <div className="font-semibold mb-1">
+                        This widget only works with your own{" "}
+                        {ownServers.join(", ")} server
+                      </div>
+                      <div className="text-xs opacity-90">
+                        It was built with a connection to an address or script
+                        only you have. People who install it need a server of
+                        their own with the same tools. Your server&apos;s
+                        address isn&apos;t published.
+                      </div>
+                    </>
+                  ) : null}
+                  {unknownConnections.length ? (
+                    <>
+                      <div className="font-semibold mb-1">
+                        Dash can&apos;t set up {unknownConnections.join(", ")}{" "}
+                        for other people
+                      </div>
+                      <div className="text-xs opacity-90">
+                        It isn&apos;t one of the connections Dash knows, and
+                        none of yours is it. Check the name in the widget&apos;s
+                        config.
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               )}
 

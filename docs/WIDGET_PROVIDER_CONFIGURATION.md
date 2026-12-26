@@ -6,7 +6,51 @@ Guide for configuring provider requirements in widget `.dash.js` files.
 
 Providers supply external service credentials (API keys, tokens) or MCP server connections to widgets. Widget configuration files declare what providers a widget needs, and the framework handles prompting users to configure them.
 
-## Basic Concepts
+## Naming a connection
+
+A widget names the exact connections it was built with. Dash asks the user to set up the ones they don't have, and uses the ones they do.
+
+```javascript
+// MyWidget.dash.js
+connections: [
+    { id: "@cocal/google-calendar-mcp", required: true },
+    { id: "slack-mcp-server", required: false },
+],
+```
+
+```javascript
+// MyWidget.js
+import { useConnection } from "@trops/dash-core";
+
+const calendar = useConnection("@cocal/google-calendar-mcp");
+// { isConnected, isConnecting, error, tools, resources, callTool, … }
+useEffect(() => {
+  if (!calendar.isConnected || calendar.tools.length === 0) return;
+  calendar.callTool("list-events", { calendarId: "primary" }).then(show);
+}, [calendar.isConnected, calendar.tools.length]);
+```
+
+- **`id`** is the connection's own ID, shown on its card in Settings › Connections. It isn't the name a user gave theirs.
+- **Two accounts of one connection:** list it once for each, with a `name`, and read each with `useConnection(id, name)`. The user sets each one.
+
+  ```javascript
+  connections: [
+      { id: "slack-mcp-server", name: "Work" },
+      { id: "slack-mcp-server", name: "Personal" },
+  ],
+  // useConnection("slack-mcp-server", "Work")
+  ```
+
+- **A server you run yourself:** `{ id: "own/home-assistant" }`. Whoever installs the widget picks which of their own servers it is.
+- **No type and no version.** Dash records the version you built with and names both versions when a call fails on another one.
+- **Needs a Dash with `useConnection`.** An older Dash can't run a widget that uses it.
+- **An API key or a live data connection** has no ID: use `providers`, below.
+
+## `providers`: API keys, and older widgets
+
+Widgets written with `providers` and `useMcpProvider` keep working.
+
+### Basic concepts
 
 ### What is a Provider?
 
@@ -28,24 +72,25 @@ In your widget's `.dash.js` file:
 
 ```javascript
 export default {
-    component: MyWidget,
-    type: "widget",
-    // ...
-    providers: [
-        {
-            type: "slack",               // Provider type identifier
-            providerClass: "credential", // "credential" or "mcp"
-            required: true,              // Whether widget requires this provider
-            credentialSchema: {          // Define credential fields
-                token: {
-                    type: "password",
-                    required: true,
-                    displayName: "Bot Token",
-                    instructions: "Create a Slack app and copy the Bot User OAuth Token",
-                },
-            },
+  component: MyWidget,
+  type: "widget",
+  // ...
+  providers: [
+    {
+      type: "slack", // Provider type identifier
+      providerClass: "credential", // "credential" or "mcp"
+      required: true, // Whether widget requires this provider
+      credentialSchema: {
+        // Define credential fields
+        token: {
+          type: "password",
+          required: true,
+          displayName: "Bot Token",
+          instructions: "Create a Slack app and copy the Bot User OAuth Token",
         },
-    ],
+      },
+    },
+  ],
 };
 ```
 
@@ -53,23 +98,23 @@ export default {
 
 ### Field Properties
 
-| Property | Type | Required | Description |
-|---|---|---|---|
-| `type` | string | Yes | Input type: `"text"`, `"password"`, `"number"`, `"url"` |
-| `required` | boolean | No | Whether field is required (default: false) |
-| `displayName` | string | No | Label shown in the provider form |
-| `instructions` | string | No | Help text below the field |
-| `defaultValue` | any | No | Pre-filled value |
-| `placeholder` | string | No | Placeholder text |
+| Property       | Type    | Required | Description                                             |
+| -------------- | ------- | -------- | ------------------------------------------------------- |
+| `type`         | string  | Yes      | Input type: `"text"`, `"password"`, `"number"`, `"url"` |
+| `required`     | boolean | No       | Whether field is required (default: false)              |
+| `displayName`  | string  | No       | Label shown in the provider form                        |
+| `instructions` | string  | No       | Help text below the field                               |
+| `defaultValue` | any     | No       | Pre-filled value                                        |
+| `placeholder`  | string  | No       | Placeholder text                                        |
 
 ### Input Types
 
-| Type | Rendered As | Use Case |
-|---|---|---|
-| `"text"` | Text input | API IDs, usernames, public keys |
-| `"password"` | Masked input | API keys, tokens, secrets |
-| `"number"` | Numeric input | Port numbers, limits |
-| `"url"` | URL input | Endpoint URLs, webhook URLs |
+| Type         | Rendered As   | Use Case                        |
+| ------------ | ------------- | ------------------------------- |
+| `"text"`     | Text input    | API IDs, usernames, public keys |
+| `"password"` | Masked input  | API keys, tokens, secrets       |
+| `"number"`   | Numeric input | Port numbers, limits            |
+| `"url"`      | URL input     | Endpoint URLs, webhook URLs     |
 
 ## Examples
 
@@ -225,15 +270,15 @@ MCP providers connect to MCP servers defined in `electron/mcp/mcpServerCatalog.j
 import { useWidgetProviders } from "@trops/dash-core";
 
 export const MyWidget = (props) => {
-    const { providers, loading } = useWidgetProviders();
+  const { providers, loading } = useWidgetProviders();
 
-    if (loading) return <div>Loading providers...</div>;
+  if (loading) return <div>Loading providers...</div>;
 
-    const slackToken = providers?.slack?.credentials?.token;
-    if (!slackToken) return <div>Please configure Slack provider</div>;
+  const slackToken = providers?.slack?.credentials?.token;
+  if (!slackToken) return <div>Please configure Slack provider</div>;
 
-    // Use slackToken to call Slack API
-    return <div>Connected to Slack</div>;
+  // Use slackToken to call Slack API
+  return <div>Connected to Slack</div>;
 };
 ```
 
@@ -243,25 +288,25 @@ export const MyWidget = (props) => {
 import { useMcpProvider } from "@trops/dash-core";
 
 export const MyMcpWidget = (props) => {
-    const { tools, callTool, loading, error } = useMcpProvider("slack");
+  const { tools, callTool, loading, error } = useMcpProvider("slack");
 
-    const handleSend = async () => {
-        const result = await callTool("send_message", {
-            channel: "#general",
-            text: "Hello from Dash!",
-        });
-        console.log("Result:", result);
-    };
+  const handleSend = async () => {
+    const result = await callTool("send_message", {
+      channel: "#general",
+      text: "Hello from Dash!",
+    });
+    console.log("Result:", result);
+  };
 
-    if (loading) return <div>Connecting to MCP server...</div>;
-    if (error) return <div>Error: {error.message}</div>;
+  if (loading) return <div>Connecting to MCP server...</div>;
+  if (error) return <div>Error: {error.message}</div>;
 
-    return (
-        <div>
-            <p>Available tools: {tools.map((t) => t.name).join(", ")}</p>
-            <button onClick={handleSend}>Send Message</button>
-        </div>
-    );
+  return (
+    <div>
+      <p>Available tools: {tools.map((t) => t.name).join(", ")}</p>
+      <button onClick={handleSend}>Send Message</button>
+    </div>
+  );
 };
 ```
 

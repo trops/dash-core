@@ -1,9 +1,17 @@
 /**
  * The picker's empty option. Choosing it means "no pick for this widget",
- * which resolves to the type's default when there is one — so it names the
- * default even while another provider is picked (QA §4.6).
+ * which resolves to the dashboard's, the default or the only one that fits —
+ * so it names that one even while another is picked (QA §4.6).
  */
-export function emptyProviderOption({ defaultName, required }) {
-  if (defaultName) return `— use default (${defaultName}) —`;
+export function emptyProviderOption({
+  defaultName,
+  isDefault = true,
+  required,
+}) {
+  if (defaultName) {
+    return isDefault
+      ? `— use default (${defaultName}) —`
+      : `— use ${defaultName} —`;
+  }
   return required ? "— select a connection —" : "— none —";
 }

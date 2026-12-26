@@ -174,7 +174,7 @@ function specCheck(piece, code = {}, { events = [], live = null } = {}) {
   const pinned = p.provider && typeof p.provider === "object" ? p.provider : {};
   if (kinds.length && config) {
     const declared = (Array.isArray(config.providers) ? config.providers : [])
-      .map((x) => kindKey(isStr(x) ? x : x && x.type))
+      .map((x) => kindKey(isStr(x) ? x : x && (x.service || x.type)))
       .filter(Boolean);
     for (const k of kinds) {
       const name = pinned[k] || k;
@@ -187,7 +187,7 @@ function specCheck(piece, code = {}, { events = [], live = null } = {}) {
       } else {
         row(false, `Reads from ${name}`, "isn't set up to use your connection");
         off(
-          `It isn't set up to use your ${name} connection (its .dash.js providers don't list ${k})`,
+          `It isn't set up to use your ${name} connection (its .dash.js connections don't list ${k})`,
           `it reads from ${name}`,
         );
       }

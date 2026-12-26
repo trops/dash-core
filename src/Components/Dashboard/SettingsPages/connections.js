@@ -27,6 +27,7 @@ import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { botsOnTeam } from "../../Bots/teamUtils";
 import { connectionOption } from "../../../utils/connectionFit";
 import { canUseProvider } from "../../../utils/providerUtils";
+import { sharedConnection } from "../../../utils/providerResolution";
 import {
   CONNECTOR_PREFIX,
   botPicksOn,
@@ -132,7 +133,7 @@ export function buildConnections({
   const add = (t) => {
     if (t && !types.includes(t)) types.push(t);
   };
-  for (const b of bindings) add(b.providerType);
+  for (const b of bindings) add(b.service || b.providerType);
   // Every bot on this dashboard's team, its first or another (DASH-347).
   const team = workspace
     ? botsOnTeam(bots || [], workspace.id).filter(listedBot)
@@ -155,27 +156,34 @@ export function buildConnections({
     const saved = savedDashboardAccount(workspace, type, providers);
     const dashboard =
       accounts[type] !== undefined ? accounts[type] || "" : saved;
-    const rows = bindings.filter((b) => b.providerType === type);
+    const rows = bindings.filter((b) => (b.service || b.providerType) === type);
     const widgets = rows.map((b) => {
       const value = b.ownProviderName || "";
-      const resolved = value ? (exists(value) ? value : "") : dashboard;
       // A widget is offered only connections it can work with.
       const need = {
         type,
         providerClass: b.providerClass,
+        ...b.need,
         required: b.required,
-        tools: b.tools,
-        connector: b.connector,
       };
+      const shared =
+        sharedConnection({
+          providerType: b.providerType,
+          need,
+          dashboard,
+          appProviders,
+        }) || "";
+      const resolved = value ? (exists(value) ? value : "") : shared;
       const usable = (name) =>
         !byName[name] || canUseProvider(need, byName[name]);
       return {
         ...b,
         need,
         value,
+        shared,
         cantUse: !!value && !usable(value),
-        options: list
-          .filter((p) => usable(p.name))
+        options: providers
+          .filter((p) => !isConnector(p) && usable(p.name))
           .map((p) => connectionOption(need, p, accountLabel(p))),
         resolved,
         needs: !!b.required && (!resolved || !usable(resolved)),
@@ -245,7 +253,9 @@ export function accountOptions(svc) {
 /** A widget's picker: Same as dashboard, then the accounts it can use. */
 export function widgetOptions(svc, row) {
   return [
-    sameAsDashboard(svc),
+    row.shared === undefined || row.shared === svc.dashboard
+      ? sameAsDashboard(svc)
+      : { value: "", label: row.shared || "Choose a connection" },
     ...(row.options || accountOptions(svc)),
     ...(row.cantUse
       ? [
