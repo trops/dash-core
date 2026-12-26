@@ -24,6 +24,8 @@ import { WidgetCard } from "./Enhanced/WidgetCard";
 import { widgetItemId } from "../../../utils/issues";
 import { renderComponent } from "../../../utils/layout";
 import { ProviderNeedsSetupNotice } from "../../Provider/ProviderNeedsSetupNotice";
+import { ConnectionGate } from "../../Connections/ConnectionList";
+import { connectionRows } from "../../../utils/connectionRows";
 import { providerSetupNeeds } from "../../Provider/providerSetupNeeds";
 import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
@@ -941,34 +943,43 @@ export const LayoutGridContainer = memo(
       // A provider it uses came with a loaded profile and still needs its
       // key, a sign-in or the user's OK (dash-profiles): say which, in place
       // of a widget that would only fail.
-      const setupNeeds = providerSetupNeeds(
-        (
-          (
-            ComponentManager.config(cellComponent.component, cellComponent) ||
-            {}
-          ).providers || []
-        ).filter((p) => p && p.type),
-        (providerType, need) =>
-          resolveProviderName({
-            providerType,
-            need,
-            layoutItem: cellComponent,
-            widgetId: cellComponent.id,
-            workspace,
-            appProviders: providersObj,
-            providersLoaded: appCtx?.providersLoaded,
-          }),
-        availableProviders,
-      );
+      const declared = (
+        (ComponentManager.config(cellComponent.component, cellComponent) || {})
+          .providers || []
+      ).filter((p) => p && p.type);
+      const uses = (providerType, need) =>
+        resolveProviderName({
+          providerType,
+          need,
+          layoutItem: cellComponent,
+          widgetId: cellComponent.id,
+          workspace,
+          appProviders: providersObj,
+          providersLoaded: appCtx?.providersLoaded,
+        });
+      const setupNeeds = providerSetupNeeds(declared, uses, availableProviders);
       const rendered = setupNeeds.length ? (
         <ProviderNeedsSetupNotice needs={setupNeeds} />
       ) : (
-        renderComponent(
-          cellComponent.component,
-          cellComponent.id,
-          cellComponent,
-          null,
-        )
+        <ConnectionGate
+          // Not known yet: the widget, rather than a flash of this.
+          rows={
+            appCtx?.providersLoaded === true
+              ? connectionRows(declared, uses, providersObj)
+              : []
+          }
+          onPick={(type, name) =>
+            onProviderSelect &&
+            onProviderSelect(widgetItemId(cellComponent), type, name)
+          }
+        >
+          {renderComponent(
+            cellComponent.component,
+            cellComponent.id,
+            cellComponent,
+            null,
+          )}
+        </ConnectionGate>
       );
 
       // Prefer uuid over id — uuid is `${dashboardId}-${component}-${id}`
@@ -1128,11 +1139,16 @@ export const LayoutGridContainer = memo(
       if (cellDef.component && layout) {
         cellComponent = layout.find((c) => c.id === cellDef.component);
         if (cellComponent) {
-          renderedWidget = renderComponent(
-            cellComponent.component,
-            cellComponent.id,
-            cellComponent,
-            null,
+          // In the same place in the tree as view mode, so it stays mounted.
+          renderedWidget = (
+            <ConnectionGate rows={[]}>
+              {renderComponent(
+                cellComponent.component,
+                cellComponent.id,
+                cellComponent,
+                null,
+              )}
+            </ConnectionGate>
           );
         }
       }

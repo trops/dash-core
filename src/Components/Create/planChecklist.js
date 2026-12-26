@@ -119,6 +119,7 @@ const PROVIDER_NAMES = {
   github: "GitHub",
   gitlab: "GitLab",
   hubspot: "HubSpot",
+  openai: "OpenAI",
   websocket: "WebSocket",
 };
 

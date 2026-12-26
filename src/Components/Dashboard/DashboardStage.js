@@ -2090,7 +2090,12 @@ const DashboardStageInner = ({
     }
   }
 
-  function handleProviderSelect(event) {
+  function handleProviderSelect(event, providerType, providerName) {
+    // Picked or set up in the widget itself (ConnectionGate).
+    if (providerType && previewModeRef.current) {
+      const pick = { widgetId: event, providerType, providerName };
+      return handleBulkProviderBindings([pick]);
+    }
     /**
      * Callback from ProviderErrorBoundary when user selects a provider
      * event: { widgetId, selectedProviders: { "algolia": "Provider Name", ... } }

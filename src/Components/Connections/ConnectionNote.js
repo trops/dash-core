@@ -1,14 +1,10 @@
 import React, { useContext, useState } from "react";
 import { Button2, useDashTokens, useStatusTokens } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
-import { OWN, appFor, fitOf, toolsOff } from "../../utils/connectionFit";
+import { OWN, fitOf, toolsOff } from "../../utils/connectionFit";
 import { canUseProvider, neededKind } from "../../utils/providerUtils";
-import { connectWith } from "../../utils/connectMcpServer";
 import { providerLabel } from "../Create/planChecklist";
-import { ConnectApp } from "../Settings/connections/ConnectApp";
-import { CSS as CONNECT_CSS } from "../Settings/connections/connectionsCss";
-import { hostOf, needsSetup, packageOf } from "../Settings/connections/apps";
-import { useApps } from "../Settings/connections/useApps";
+import { useConnectionSetup } from "./connectionSetup";
 
 const Tools = ({ names }) => (
   <span className="font-mono text-xs break-all">{names.join(", ")}</span>
@@ -31,48 +27,21 @@ export const NeededConnector = ({ need }) => {
 };
 
 /** Opens the connector's own connect window, over where the user is. */
-const AddConnector = ({ need, onAdded }) => {
-  const app = useContext(AppContext) || {};
-  const [open, setOpen] = useState(false);
-  const found = appFor(need.connector, useApps(), {
-    packageOf,
-    hostOf,
-    needsSetup,
-  });
+const SetUpConnector = ({ need, onAdded }) => {
+  const setup = useConnectionSetup((_type, name) => onAdded && onAdded(name));
   if (!need.connector || need.connector === OWN) return null;
-  if (!found) {
+  const [way] = setup.ways(need);
+  if (!way) {
     return <span className="text-xs">Add one in Settings › Connections.</span>;
   }
-  const providers = app.providers || {};
   return (
     <div>
       <Button2
         size="sm"
-        title={`Add ${found.app.name}`}
-        onClick={() => setOpen(true)}
+        title={`Set up ${way.app.name}`}
+        onClick={() => setup.setUp(need, way)}
       />
-      {open ? (
-        <>
-          <style>{CONNECT_CSS}</style>
-          <ConnectApp
-            app={found.app}
-            startWith={found.via}
-            takenNames={Object.keys(providers)}
-            typeOf={(name) => (providers[name] || {}).type}
-            connect={connectWith({
-              dashApi: app.dashApi,
-              appId: app.credentials && app.credentials.appId,
-              providers,
-            })}
-            onClose={(connected, name) => {
-              setOpen(false);
-              if (!connected) return;
-              if (app.refreshProviders) app.refreshProviders();
-              if (name && onAdded) onAdded(name);
-            }}
-          />
-        </>
-      ) : null}
+      {setup.window}
     </div>
   );
 };
@@ -86,8 +55,14 @@ const AddConnector = ({ need, onAdded }) => {
  * @param {object} need  the widget's declared provider, with its needs
  * @param {string} [name]  the connection it runs on
  * @param {(name: string) => void} [onAdded]  a new one was connected
+ * @param {boolean} [bare]  only the reason: the row it's under has the button
  */
-export const ConnectionNote = ({ need, name = null, onAdded = null }) => {
+export const ConnectionNote = ({
+  need,
+  name = null,
+  onAdded = null,
+  bare = false,
+}) => {
   const app = useContext(AppContext) || {};
   const t = useDashTokens();
   const warning = useStatusTokens().warning.text;
@@ -173,6 +148,7 @@ export const ConnectionNote = ({ need, name = null, onAdded = null }) => {
   const { tools, ...anyTools } = need;
   const lacksTool =
     !!tools && all.some((p) => canUseProvider({ ...anyTools }, p));
+  if (bare && !mine.length && !lacksTool) return null;
   return (
     <div
       className="flex flex-col items-start gap-1.5 text-sm"
@@ -188,7 +164,7 @@ export const ConnectionNote = ({ need, name = null, onAdded = null }) => {
               : `None of your ${service} connections work with this widget: it needs ${neededKind(need)}.`}
       </span>
       {lacksTool ? <Tools names={tools} /> : null}
-      <AddConnector need={need} onAdded={onAdded} />
+      {bare ? null : <SetUpConnector need={need} onAdded={onAdded} />}
     </div>
   );
 };

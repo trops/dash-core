@@ -11,6 +11,7 @@ import {
 import { SIDEBAR_WIDGET_TYPE } from "../../utils/dragTypes";
 import { getUserConfigurableProviders } from "../../utils/providerUtils";
 import { bareComponentName } from "../../utils/scopedComponentId";
+import { connectionName } from "../../utils/widgetConnections";
 import { widgetPackageLabel } from "../../utils/widgetIdentity";
 
 /**
@@ -190,7 +191,7 @@ export const WidgetFilterSelects = ({
         options={[
           { value: "all", label: "All Connections" },
           { value: "none", label: "No Connections" },
-          ...providers.map((p) => ({ value: p, label: p })),
+          ...providers.map((p) => ({ value: p, label: connectionName(p) })),
         ]}
       />
       <SelectInput

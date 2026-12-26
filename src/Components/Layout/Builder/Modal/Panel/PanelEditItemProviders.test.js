@@ -19,6 +19,20 @@
  * propagation pattern. Extracts just the handleProviderChange block
  * so the assertions can't accidentally match a sibling helper.
  */
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { AppContext } from "../../../../../Context/App/AppContext";
+import { PanelEditItemProviders } from "./PanelEditItemProviders";
+
+let mockConfig = {};
+jest.mock("../../../../../ComponentManager", () => ({
+  ComponentManager: { config: () => mockConfig },
+}));
+jest.mock("../../../../../utils/layout", () => ({
+  replaceItemInLayout: (layout, id, item) =>
+    layout.map((x) => (x.id === id ? item : x)),
+}));
+
 const fs = require("fs");
 const path = require("path");
 
@@ -52,55 +66,82 @@ describe("PanelEditItemProviders.handleProviderChange — both-layer write-throu
   });
 });
 
-describe("PanelEditItemProviders — default-provider fallback awareness", () => {
-  // The widget-instance provider panel used to mark any required
-  // provider with no per-instance pick as "REQUIRED" in red, even
-  // when a global default (provider.isDefaultForType === true) would
-  // be used at runtime. The runtime resolution chain (see
-  // resolveProviderName in utils/providerResolution.js) already
-  // falls through to the default, so the UI flagging "missing" was
-  // a divergence between displayed and actual state — the user
-  // would see red on a widget that was actually working. These
-  // tests pin the three-state rendering: overridden /
-  // using-default / missing.
-  const panelPath = path.join(__dirname, "PanelEditItemProviders.js");
-  const source = fs.readFileSync(panelPath, "utf8");
+const FILES = "@modelcontextprotocol/server-filesystem";
+const named = (name) => ({
+  type: `${FILES}#${name}`,
+  service: "filesystem",
+  providerClass: "mcp",
+  named: FILES,
+  connector: FILES,
+  slot: name,
+  required: true,
+  ask: true,
+});
+const folder = (more) => ({
+  type: "filesystem",
+  providerClass: "mcp",
+  connector: { id: FILES },
+  ...more,
+});
 
-  test("detects the global default by the rule its hooks use (providerResolution)", () => {
-    expect(source).toMatch(
-      /sharedName = sharedConnection\([\s\S]*options\.find\(\(o\) => o\.name === sharedName\)/,
+function open(providers, declared, item = {}) {
+  mockConfig = { providers: declared };
+  const onUpdate = jest.fn();
+  const placed = { id: 2, uuid: "u2", component: "a.b.W", ...item };
+  render(
+    <AppContext.Provider value={{ providers, providersLoaded: true }}>
+      <PanelEditItemProviders
+        workspace={{ id: 1, layout: [placed] }}
+        item={placed}
+        onUpdate={onUpdate}
+      />
+    </AppContext.Provider>,
+  );
+  return onUpdate;
+}
+
+describe("PanelEditItemProviders — its rows", () => {
+  test("two accounts of one connection are two rows, each picked on its own", () => {
+    const onUpdate = open({ A: folder(), B: folder() }, [
+      named("Work"),
+      named("Personal"),
+    ]);
+    expect(screen.getAllByTestId("connection-row")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Filesystem · Work connection"), {
+      target: { value: "B" },
+    });
+    const [item, workspace] = onUpdate.mock.calls[0];
+    expect(item.selectedProviders).toEqual({ [`${FILES}#Work`]: "B" });
+    expect(workspace.selectedProviders.u2).toEqual({ [`${FILES}#Work`]: "B" });
+  });
+
+  test("none yet: Set up in place of the picker, and no old tags", () => {
+    open({}, [
+      { type: "slack", connector: "slack-mcp-server", required: true },
+    ]);
+    expect(screen.getByLabelText("Set up Slack")).toBeTruthy();
+    expect(screen.queryByLabelText("Slack connection")).toBeNull();
+    expect(
+      screen.queryByText(/^(required|override|using default)$/i),
+    ).toBeNull();
+  });
+
+  test("with no pick it names the default it runs on", () => {
+    open({ Mine: folder({ isDefaultForType: true }) }, [
+      { type: "filesystem", providerClass: "mcp", required: true },
+    ]);
+    expect(screen.getByText("— use default (Mine) —")).toBeTruthy();
+  });
+
+  test("a pick that can't work stays, and says so", () => {
+    open(
+      { Old: folder({ connector: { id: "own" } }) },
+      [{ type: "filesystem", connector: FILES, required: true }],
+      { selectedProviders: { filesystem: "Old" } },
     );
-  });
-
-  test("derives isUsingDefault from 'per-instance empty AND default exists'", () => {
-    expect(source).toMatch(
-      /isUsingDefault\s*=\s*!isConfigured\s*&&\s*!!defaultOption/,
+    expect(screen.getByLabelText("Filesystem connection").value).toBe("Old");
+    expect(screen.getByTestId("connection-none").textContent).toMatch(
+      /the one this widget was built for/,
     );
-  });
-
-  test("isMissing now requires NO default to exist (not just NO per-instance pick)", () => {
-    // The bug fix: missing must be `required && !configured && !defaultOption`.
-    // The old form `required && !configured` would trigger red even
-    // when a default existed.
-    expect(source).toMatch(
-      /isMissing\s*=\s*req\.required\s*&&\s*!isConfigured\s*&&\s*!defaultOption/,
-    );
-  });
-
-  test("renders a 'using default' badge when isUsingDefault is true", () => {
-    expect(source).toMatch(/isUsingDefault\s*&&[\s\S]+?using default/i);
-  });
-
-  test("surfaces the resolved default name to the user so they know what's wired", () => {
-    expect(source).toMatch(/Using your default/);
-  });
-
-  test("the select 'no selection' option shows the default name when applicable", () => {
-    expect(source).toMatch(/emptyProviderOption\(\{/);
-    expect(source).toMatch(/defaultName: defaultOption && defaultOption\.name/);
-  });
-
-  test("options dropdown annotates the default entry with (default)", () => {
-    expect(source).toMatch(/isDefaultForType\s*\?\s*["'`].*default/);
   });
 });
