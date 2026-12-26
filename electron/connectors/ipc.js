@@ -1,9 +1,7 @@
 /**
- * ipc.js — spike-only IPC for the connector gateway (DASH-351).
- *
- * Registered only when DASH_EXPERIMENTAL_CONNECTORS=1. Only `actions` has
- * a screen (a connection's Tools it may use); the rest are for the Dash Test DevTools console and the spike's demo
- * script (docs/spikes/connector-gateway/demo.md). Nothing here returns a
+ * ipc.js — IPC for the connector gateway (DASH-351). Only `actions` has a
+ * screen (a connection's Tools it may use); the rest are for the DevTools
+ * console and docs/spikes/connector-gateway/demo.md. Nothing here returns a
  * token or key.
  *
  *   connectors:status      → { running, port, pid, memoryMB, timings, … }
@@ -21,7 +19,6 @@
 "use strict";
 
 const path = require("path");
-const { connectorsEnabled } = require("./flag");
 const { loadOrCreateKeys } = require("./openConnectorKeys");
 const { createOpenConnectorHost } = require("./openConnectorHost");
 const { createOpenConnectorClient } = require("./openConnectorClient");
@@ -62,7 +59,9 @@ async function connectAccount(
     null,
     appId,
   );
-  if (saved.some((p) => p.name === name)) {
+  // One a loaded profile brought, waiting for its key: this is its key.
+  const waiting = (p) => p.waitingForKey && p.type === service;
+  if (saved.some((p) => p.name === name && !waiting(p))) {
     throw new Error(`There's already a connection named "${name}".`);
   }
   const actions = await client.listActions(service);
@@ -107,9 +106,9 @@ async function connectAccount(
 /**
  * @param {{ ipcMain: object, app: object, safeStorage: object,
  *           scriptPath?: string, binaryPath?: string,
- *           env?: NodeJS.ProcessEnv, providers?: object }} deps
+ *           providers?: object }} deps
  *   providers: providerController
- * @returns {object|null} the host, or null when the flag is off
+ * @returns {object} the host
  */
 function setupConnectorIpc({
   ipcMain,
@@ -117,10 +116,8 @@ function setupConnectorIpc({
   safeStorage,
   scriptPath,
   binaryPath,
-  env,
   providers = null,
 }) {
-  if (!connectorsEnabled(env)) return null;
   const dir = path.join(app.getPath("userData"), "connectors");
   const host = createOpenConnectorHost({
     scriptPath,

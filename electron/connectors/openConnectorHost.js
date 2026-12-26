@@ -1,10 +1,9 @@
 /**
- * openConnectorHost.js — starts and talks to the OpenConnector sidecar
- * (DASH-351 spike, behind DASH_EXPERIMENTAL_CONNECTORS).
+ * openConnectorHost.js — starts and talks to the OpenConnector helper
+ * (DASH-351).
  *
- * The sidecar is a helper program bundled in Dash.app (built by
- * dash-electron `scripts/build-open-connector.mjs`). It runs on its own Bun
- * runtime because Electron 39's Node is older than OpenConnector needs.
+ * A helper program in every Dash build (dash-electron
+ * `scripts/build-open-connector-node.mjs`), run on Dash's own binary as Node.
  *
  * - Starts on first use, never at app launch (like MCP servers).
  * - Listens on 127.0.0.1 only. The port is a preferred fixed one when free
@@ -170,6 +169,9 @@ function createOpenConnectorHost({
     if (!health.ok) throw new Error("The connector helper isn't healthy.");
     timings.spawnToHealthMs = now() - t0;
     lastError = null;
+    // Only failures in a row count: one that ran for days and stopped may
+    // start again.
+    restarts = 0;
     if (log.info) {
       log.info(
         `[openConnector] ready on ${HOST}:${port} in ${timings.spawnToHealthMs} ms`,

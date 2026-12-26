@@ -168,31 +168,31 @@ describe("openConnectorHost", () => {
     await assert.rejects(host.ensureStarted(), /stopped|keeps stopping/);
     assert.equal(s.calls.length, 3);
   });
+
+  it("starts again after it stops by itself, however often", async () => {
+    const { host, s } = makeHost();
+    for (let i = 1; i <= 5; i += 1) {
+      await host.ensureStarted();
+      assert.equal(s.calls.length, i);
+      s.calls.at(-1).proc.emit("exit", 1);
+      assert.equal(host.status().running, false);
+    }
+    await host.ensureStarted();
+    assert.equal(host.status().running, true);
+    assert.equal(host.status().restarts, 0);
+  });
 });
 
 describe("connectors ipc", () => {
-  it("registers nothing and returns null when the flag is off", () => {
+  it("is always there, starting nothing by itself", () => {
     const handled = [];
     const host = setupConnectorIpc({
       ipcMain: { handle: (ch) => handled.push(ch) },
       app: { getPath: () => "/tmp", on: () => {} },
       safeStorage: null,
       binaryPath: "/x",
-      env: {},
     });
-    assert.equal(host, null);
-    assert.deepEqual(handled, []);
-  });
-
-  it("registers its channels when the flag is on", () => {
-    const handled = [];
-    setupConnectorIpc({
-      ipcMain: { handle: (ch) => handled.push(ch) },
-      app: { getPath: () => "/tmp", on: () => {} },
-      safeStorage: null,
-      binaryPath: "/x",
-      env: { DASH_EXPERIMENTAL_CONNECTORS: "1" },
-    });
+    assert.equal(host.status().running, false);
     assert.deepEqual(handled.sort(), [
       "connectors:actions",
       "connectors:connect",

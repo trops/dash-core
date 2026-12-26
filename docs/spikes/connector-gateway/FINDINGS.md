@@ -159,22 +159,29 @@ Dash's real provider, MCP, tool-selection and permission code, and the real Open
 ### Gaps the real build must close
 
 1. **One bot with two accounts of the same service.** Both accounts offer the same tool names. The Claude engine's tool bridge refuses duplicate names and Dash hides that error, so **the bot loses all its Dash tools** (checked 2026-12-21). A program bot's call goes to the last account instead, whichever one it named. **This is in Dash today** for any two MCP providers that share a tool name; connectors would make it common. **Closed 2026-12-22:** a bot can hold only one provider of each service (DASH-353), and connector tools carry their app's name (`create_task_todoist`), so tools of different apps no longer clash.
-2. **Profiles.** A saved profile keeps the provider's name but drops `service`, and its type `github` matches Dash's own GitHub MCP server in the catalog, so on another Mac it loads as that server. No key travels, and it is listed as needing one, but it comes back as the wrong kind. It needs its own type or a kept `service`, plus a "connect" step instead of key fields.
+2. **Profiles.** Fixed 2026-12-26: a connection comes back as the same app, waiting for its key.
 
 ### Not done
 
 - A real key for a paid service. Every one of the 38 services that take a key was tried with a made-up key; none accepts it.
 - An OAuth action (needs a test OAuth app; moves to E3).
-- Long sessions, sleep/wake, and a crash in the middle of a run.
 
 ## Built since (2026-12-22)
 
-- **Settings › Connections** replaces Providers & tools: what is connected, then every app, with a connect window for each. The apps show only with the flag on.
+- **Settings › Connections** replaces Providers & tools: what is connected, then every app, with a connect window for each.
 - **39 services** in the bundle that can be connected (38 with a key, Hacker News with none). Jira is in the bundle but offers sign-in only, so it isn't shown.
 - **Home-network addresses** are allowed (`network.allowPrivateNetwork`), because Home Assistant is nearly always on one. This Mac itself, link-local, metadata and IPv6 addresses stay blocked. The setting is for the whole helper, so any self-hosted service it supports can be reached on the home network, not only Home Assistant.
 - **Home Assistant's key** is not checked by OpenConnector, so Dash tries it with one read (`get_config`) and drops the account if it is refused.
 
 Checked in Dash Test through the screens, with real Claude runs: Hacker News (real service) and a stand-in Home Assistant connected; still there after a restart; one bot used both in one run; a wrong key refused; a change waited for approval and ran only after Allow once; a second account of the same app greyed out for that bot; delete.
+
+## On for everyone (2026-12-26)
+
+The flag is gone and every packaged app has the helper. Checked with the real helper, through Dash's own host and links, against Hacker News:
+
+- **Killed five times in a row:** the next call started it again and answered in about 0.3 s, on the same connection. Before, three failures in a whole session turned it off until Dash restarted; now only three failed starts in a row do.
+- **Killed in the middle of a call:** that one call fails with an error; the next works. Dash doesn't repeat it by itself, since a change (a new issue, a message) might already have gone through.
+- **Frozen for 45 s and woken,** a stand-in for sleep: the next call works. A real night of sleep hasn't been tried.
 
 ## E3: One-click OAuth table
 

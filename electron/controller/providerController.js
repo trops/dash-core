@@ -152,40 +152,22 @@ const providerController = {
     // A connected account's new key was just accepted (below).
     keyChanged = false,
   ) => {
-    // A new connected account (DASH-351): its key goes to OpenConnector.
-    const connectors = require("../connectors/providerLink");
-    if (connectors.isNewAccount(mcpConfig)) {
-      return connectors.saveNewAccount({
-        appId,
-        name: providerName,
-        mcpConfig,
-        credentials,
-        allowedTools,
-        isDefaultForType,
-      });
-    }
-    // A new key for one: checked first, then the rest is saved without it.
-    if (connectors.isKeyChange(mcpConfig, credentials)) {
-      return connectors
-        .replaceAccountKey(mcpConfig, credentials)
-        .then(() =>
-          providerController.saveProvider(
-            win,
-            appId,
-            providerName,
-            providerType,
-            {},
-            providerClass,
-            mcpConfig,
-            allowedTools,
-            wsConfig,
-            isDefaultForType,
-            renamedFrom,
-            true,
-          ),
-        )
-        .catch((err) => ({ error: true, message: err.message }));
-    }
+    // An app connected through OpenConnector: its key goes there (DASH-351).
+    const connectorSave = require("../connectors/connectorSave");
+    const sent = connectorSave.saveKey(providerController, [
+      win,
+      appId,
+      providerName,
+      providerType,
+      credentials,
+      providerClass,
+      mcpConfig,
+      allowedTools,
+      wsConfig,
+      isDefaultForType,
+      renamedFrom,
+    ]);
+    if (sent) return sent;
     try {
       // Build file path
       const filename = path.join(
@@ -252,7 +234,7 @@ const providerController = {
       const hasKey = Object.values(credentials || {}).some(
         (v) => v !== "" && v !== null && v !== undefined,
       );
-      if (was.needsSetup && !hasKey) {
+      if (was.needsSetup && !hasKey && !connectorSave.isConnected(mcpConfig)) {
         providerEntry.needsSetup = true;
         if (was.signIn) providerEntry.signIn = true;
       }
@@ -389,9 +371,16 @@ const providerController = {
       if (String(p.name).startsWith("__test__")) {
         return { error: true, message: "That name is kept for Dash itself." };
       }
-      // Its key, when the profile's locked keys were unlocked here.
+      const byConnector =
+        require("../connectors/providerLink").isConnectorTransport(p.mcpConfig);
+      // Its key, when the profile's locked keys were unlocked here (never
+      // one that belongs in OpenConnector).
       const given = Object.create(null);
-      if (opts.credentials && typeof opts.credentials === "object") {
+      if (
+        !byConnector &&
+        opts.credentials &&
+        typeof opts.credentials === "object"
+      ) {
         for (const [k, v] of Object.entries(opts.credentials)) {
           if (UNSAFE_KEY.has(k) || typeof v !== "string") continue;
           given[k] = v;
@@ -462,7 +451,9 @@ const providerController = {
       // A Claude connector has no key: the user's Claude account signs in.
       const isConnector = p.providerClass === "connector";
       const ready =
-        isConnector || (hasKey && !opts.signIn && keyComplete(given, draft));
+        isConnector ||
+        require("../connectors/connectorSave").isConnected(p.mcpConfig) ||
+        (hasKey && !opts.signIn && keyComplete(given, draft));
       const entry = {
         type: p.type,
         providerClass: p.providerClass || "credential",
@@ -661,6 +652,9 @@ const providerController = {
           providerClass: p.providerClass || "credential",
           allowedTools: Array.isArray(p.allowedTools) ? p.allowedTools : null,
           isDefaultForType: p.isDefaultForType === true,
+          ...(require("../connectors/connectorSave").isWaiting(p)
+            ? { waitingForKey: true }
+            : {}),
           mcpConfig:
             p.mcpConfig && p.mcpConfig.server
               ? { server: p.mcpConfig.server }

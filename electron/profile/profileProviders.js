@@ -27,6 +27,11 @@
 "use strict";
 
 const { stripProviderCredentials } = require("../controller/exportController");
+const {
+  TRANSPORT,
+  isConnectorTransport,
+} = require("../connectors/providerLink");
+const { openAccountId } = require("../connectors/connectorTokenPolicy");
 
 // Provider names the app keeps for itself (a "Fetch Tools" test's entry).
 const RESERVED_PREFIX = "__test__";
@@ -92,6 +97,30 @@ function reachOf(p) {
 }
 
 /**
+ * An app connected through OpenConnector: the same app here, waiting for its
+ * key (a new account) — or ready, when the app needs none.
+ */
+function connectorProvider(p, catalog) {
+  const named = String(p.mcpConfig.service || "");
+  const service = /^[a-z0-9_]+$/.test(named) ? named : p.type;
+  const entry = (catalog || []).find(
+    (e) => isConnectorTransport(e.mcpConfig) && e.mcpConfig.service === service,
+  );
+  const keys = Object.keys((entry && entry.credentialSchema) || {});
+  return {
+    ...p,
+    mcpConfig: {
+      transport: TRANSPORT,
+      service,
+      ...(entry && !keys.includes("apiKey")
+        ? { connectionId: openAccountId(service) }
+        : {}),
+    },
+    credentialKeys: keys,
+  };
+}
+
+/**
  * A profile's provider made ready to add here, and what it still needs.
  * @param {object} p  safeProfileProvider(...)
  * @param {object[]} catalog  the MCP server catalog's servers
@@ -102,6 +131,14 @@ function reachOf(p) {
 function prepareProfileProvider(p, catalog = []) {
   if (!p || !p.name || String(p.name).startsWith(RESERVED_PREFIX)) {
     return { provider: null, signIn: false, needsRun: false, reach: null };
+  }
+  if (p.providerClass === "mcp" && isConnectorTransport(p.mcpConfig)) {
+    return {
+      provider: connectorProvider(p, catalog),
+      signIn: false,
+      needsRun: false,
+      reach: null,
+    };
   }
   const entry = catalogEntryFor(p.type, catalog);
   const provider = { ...p };
