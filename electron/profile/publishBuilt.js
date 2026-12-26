@@ -36,6 +36,13 @@ function defaultDeps() {
         authFailuresUnreachable: true,
       }),
     planPublish: (...a) => require("./profilePublish").planPublish(...a),
+    // The connections only the user has, which go out with it.
+    preview: (appId, pkg) =>
+      require("../controller/widgetRegistryController").prepareWidgetForPublish(
+        appId,
+        pkg,
+        { preview: true },
+      ),
     publishWidget: (...a) => require("./profilePublish").publishWidget(...a),
   };
 }
@@ -44,9 +51,10 @@ function defaultDeps() {
  * What publishing `packageName` would do.
  *
  * @returns {Promise<object>} { success, signInRequired?, publishable,
- *   package, publishAs, version, exists, visibility, reason }
+ *   package, publishAs, version, exists, visibility, reason, connections? }
+ *   `connections` (with an `appId`): the user's own that go out with it
  */
-async function planBuiltPublish(packageName, deps = {}) {
+async function planBuiltPublish(packageName, deps = {}, appId = null) {
   const d = { ...defaultDeps(), ...deps };
   const user = await d.username();
   if (!user) {
@@ -73,8 +81,20 @@ async function planBuiltPublish(packageName, deps = {}) {
     d.lookup,
   );
   if (!row) return { success: false, error: "Couldn't plan the publish." };
+  const out =
+    appId && row.publishable ? await d.preview(appId, packageName) : null;
+  if (out && (out.connectionProblems || []).length) {
+    return {
+      success: true,
+      package: packageName,
+      publishable: false,
+      why: "connection",
+      reason: out.connectionProblems.map((p) => p.text).join(" "),
+    };
+  }
   return {
     success: true,
+    ...(out && out.connections ? { connections: out.connections } : {}),
     package: packageName,
     publishable: !!row.publishable,
     publishAs: row.publishAs || null,

@@ -66,7 +66,18 @@ const methods = {
   /** A team's manifest, its steps' library checks with it. */
   _teamManifest(opts) {
     const { buildTeamManifest } = require("../bots/teamManifest");
-    return buildTeamManifest({ ...opts, library: this._libraryEntries() });
+    const {
+      withCarried,
+      problemsOf,
+    } = require("../registry/carriedConnections");
+    return {
+      ...buildTeamManifest({
+        ...opts,
+        providers: withCarried(opts.providers),
+        library: this._libraryEntries(),
+      }),
+      connectionProblems: problemsOf(opts.bots, opts.providers),
+    };
   },
 
   /** The library's entries once its IPC is set up; [] before (tests). */

@@ -21,7 +21,8 @@ export function toolsOff(need, connection) {
 /** "yes", "off" (it has the tools, but some are turned off) or "no". */
 export function fitOf(need, connection) {
   const id = connection.connector && connection.connector.id;
-  if (need.connector && id && need.connector !== id) return "no";
+  const also = connection.connector && connection.connector.published;
+  if (need.connector && id && ![id, also].includes(need.connector)) return "no";
   // Named by the widget: only that one will do.
   if (need.named && !id) return "no";
   const off = toolsOff(need, connection);

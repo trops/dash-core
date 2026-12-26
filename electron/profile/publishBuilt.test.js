@@ -89,6 +89,30 @@ describe("planBuiltPublish", () => {
   });
 });
 
+describe("connections only the user has", () => {
+  const orders = { id: "@trops/orders", name: "Orders" };
+  const planned = (preview) =>
+    planBuiltPublish(
+      "@ai-built/smart-lights",
+      { ...deps().d, preview: async () => preview },
+      "app",
+    );
+
+  it("are named before it's published", async () => {
+    const plan = await planned({ success: true, connections: [orders] });
+    assert.equal(plan.publishable, true);
+    assert.deepEqual(plan.connections, [orders]);
+  });
+
+  it("stop it when nobody else could use one", async () => {
+    const plan = await planned({
+      connectionProblems: [{ name: "Stock", text: "Only your Mac has it." }],
+    });
+    assert.equal(plan.publishable, false);
+    assert.equal(plan.reason, "Only your Mac has it.");
+  });
+});
+
 describe("why it can't publish now, in the Builder's words", () => {
   it("the name is another kind of package of theirs, or the account is out of reach", async () => {
     const { d } = deps({

@@ -82,3 +82,20 @@ test("a widget's needs go on its declared providers, and off again", async () =>
   expect(map["me.a.B"].providers).toEqual([{ type: "algolia" }]);
   delete window.mainApi;
 });
+
+describe("a connection of the user's own", () => {
+  const own = (type, more) => ({
+    type,
+    providerClass: "mcp",
+    connector: { id: "own", ...more },
+  });
+  const orders = { type: "orders", service: "orders", named: "own/orders" };
+
+  it("is also the one that was published from it", () => {
+    const need = { ...orders, connector: "@trops/orders" };
+    expect(fitOf(need, own("orders"))).toBe("no");
+    expect(fitOf(need, own("orders", { published: "@trops/orders" }))).not.toBe(
+      "no",
+    );
+  });
+});

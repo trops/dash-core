@@ -13,6 +13,8 @@ import { StarRating } from "../Settings/details/StarRating";
 import { PublishDashboardModal } from "../Settings/details/PublishDashboardModal";
 import { SettingsSaveBar } from "../Settings/SettingsSaveBar";
 import { exportedText } from "./exportedText";
+import { useRegistryAuthGate } from "../../hooks/useRegistryAuthGate";
+import { CantPublishModal } from "../Settings/details/OwnConnections";
 import { DASHBOARDS_NOTE, HeaderIcon, NameInPlace } from "./FolderDetail";
 import { folderOf, sameId } from "../../utils/dashboardFolders";
 
@@ -121,6 +123,10 @@ export const DashboardDetail = ({
   const [saving, setSaving] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [exportStatus, setExportStatus] = useState(null);
+  // Something here uses a connection nobody else could run.
+  const [connectionProblems, setConnectionProblems] = useState(null);
+  // What goes out of Dash carries the user's registry name.
+  const { ensureAuthed, authGate, isAuthGateOpen } = useRegistryAuthGate();
   const dirty =
     draft.name !== baseline.name ||
     draft.folderId !== baseline.folderId ||
@@ -173,6 +179,8 @@ export const DashboardDetail = ({
   // the imported dashboard's widgets.
   async function exportZip(includeBots = true) {
     if (!appId) return;
+    if (!(await ensureAuthed({ message: "Sign in to export this dashboard." })))
+      return;
     setExportStatus("Exporting…");
     try {
       const result = await window.mainApi.dashboardConfig.exportDashboardConfig(
@@ -180,7 +188,8 @@ export const DashboardDetail = ({
         ws.id,
         { includeBots },
       );
-      setExportStatus(exportedText(result));
+      setConnectionProblems(result?.connectionProblems || null);
+      setExportStatus(result?.connectionProblems ? null : exportedText(result));
     } catch (err) {
       setExportStatus(err.message || "Export failed.");
     }
@@ -426,6 +435,17 @@ export const DashboardDetail = ({
         workspaceId={ws.id}
         workspaceName={ws.name}
       />
+      {connectionProblems ? (
+        <CantPublishModal
+          isOpen
+          what="dashboard"
+          verb="exported"
+          problems={connectionProblems}
+          onBack={() => setConnectionProblems(null)}
+          onOpenConnections={() => setConnectionProblems(null)}
+        />
+      ) : null}
+      {isAuthGateOpen ? authGate : null}
     </div>
   );
 };

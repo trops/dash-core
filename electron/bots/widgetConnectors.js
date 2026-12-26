@@ -13,7 +13,12 @@
 
 const fs = require("fs");
 const path = require("path");
-const { OWN, isKnownConnector } = require("../mcp/connectorIdentity");
+const {
+  OWN,
+  connectorOf,
+  isKnownConnector,
+} = require("../mcp/connectorIdentity");
+const { setupOf } = require("../mcp/connectionRecipe");
 const { scopedId } = require("./widgetComponent");
 const { parseDashConfig } = require("../utils/dashConfigParser");
 
@@ -155,8 +160,17 @@ function readsKeys(dir, component) {
   }
 }
 
-/** What each installed widget needs, for the pickers:
- * { [component id]: { [type]: { usesTools?, tools?, connector?, builtWith? } } }
+/** How to set up a connection its maker published with it. Someone else's
+ * is only read from the registry: anyone could write a recipe in its name. */
+function setupFor(widget, connector, recipes) {
+  const scopeOf = (id) => String(id).split("/")[0].toLowerCase();
+  const recipe = connector && recipes && recipes[connector];
+  if (!recipe || scopeOf(connector) !== scopeOf(widget)) return null;
+  return setupOf(connector, recipe);
+}
+
+/** What each installed widget needs, for the pickers: { [component id]:
+ * { [type]: { usesTools?, tools?, connector?, builtWith?, setup? } } }
  * usesTools: its code calls a tool connection's tools, whatever its config
  * says it needs (not when it reads a key too). */
 function connectionNeeds(widgets) {
@@ -181,11 +195,13 @@ function connectionNeeds(widgets) {
         const tools = known[component]?.[type];
         const connector = connectors[component]?.[type];
         const builtWith = pkg.dash.connectorVersions?.[connector];
+        const setup = setupFor(w.name, connector, pkg.dash.connectionRecipes);
         needs[type] = {
           ...(byTools && calls.includes(type) ? { usesTools: true } : {}),
           ...(tools ? { tools } : {}),
           ...(connector ? { connector } : {}),
           ...(builtWith ? { builtWith } : {}),
+          ...(setup ? { setup } : {}),
         };
       }
       out[scopedId(w.name, component)] = needs;
@@ -194,48 +210,20 @@ function connectionNeeds(widgets) {
   return out;
 }
 
-/** The services a package only reaches through the user's own server. */
-function ownServers(connectors) {
-  const types = Object.values(connectors || {}).flatMap((c) =>
-    Object.keys(c).filter((t) => c[t] === OWN),
-  );
-  return [...new Set(types)];
-}
-
-/** The connections its configs name that Dash doesn't know how to set up. */
-function unknownConnections(dir, providers) {
+/** Every Dash can set this connection up: it's in its lists. */
+function anyoneCanSetUp(id) {
   const { connectorCatalog } = require("../connectors/providerLink");
   const openConnector = connectorCatalog().map((e) => e.mcpConfig.service);
-  const named = Object.values(namedByComponent(dir)).flat();
+  if (isKnownConnector(id, { openConnector })) return true;
   return [
-    ...new Set(
-      named
-        .filter(
-          (n) =>
-            n.connector !== OWN &&
-            !isKnownConnector(n.connector, { providers, openConnector }),
-        )
-        .map((n) => n.named),
+    require("../mcp/mcpServerCatalog.json"),
+    require("../mcp/knownExternalMcpServers.json"),
+  ].some((list) =>
+    (list.servers || []).some(
+      ({ id: type, mcpConfig }) =>
+        connectorOf({ type, providerClass: "mcp", mcpConfig })?.id === id,
     ),
-  ];
-}
-
-/** Before a publish: keep the connectors.
- * @returns {{ own: string[], unknown: string[] }} the services on the user's
- *   own servers, and the connections others can't set up in Dash */
-function noteConnectorsForPublish(dir, appId) {
-  try {
-    const { providers = [] } =
-      require("../controller/providerController").listProviders(null, appId) ||
-      {};
-    return {
-      own: ownServers(recordConnectors(dir, providers)),
-      unknown: unknownConnections(dir, providers),
-    };
-  } catch (err) {
-    console.warn("[widgetConnectors] not kept:", err.message);
-    return { own: [], unknown: [] };
-  }
+  );
 }
 
 /**
@@ -288,8 +276,7 @@ module.exports = {
   connectorFor,
   recordConnectors,
   connectionNeeds,
-  ownServers,
-  unknownConnections,
-  noteConnectorsForPublish,
+  namedByComponent,
+  anyoneCanSetUp,
   withConnectors,
 };

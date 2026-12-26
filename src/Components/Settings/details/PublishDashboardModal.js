@@ -20,6 +20,7 @@ import {
   getStylesForItem,
   themeObjects,
 } from "@trops/dash-react";
+import { CantPublishModal, connectionProblemsOf } from "./OwnConnections";
 import { ComponentManager } from "../../../ComponentManager";
 import { useRegistryAuthGate } from "../../../hooks/useRegistryAuthGate";
 import { IconPicker } from "./IconPicker";
@@ -240,6 +241,8 @@ export const PublishDashboardModal = ({
   const { ensureAuthed, authGate } = useRegistryAuthGate();
   // Stepper state
   const [step, setStep] = useState(0);
+  // A widget here uses a connection nobody else could run.
+  const [connectionProblems, setConnectionProblems] = useState(null);
 
   // Step 0: Account / Auth
   const [authStatus, setAuthStatus] = useState("loading"); // "loading" | "authenticated" | "unauthenticated"
@@ -544,6 +547,17 @@ export const PublishDashboardModal = ({
       label: `Publish dashboard`,
     });
 
+    const stops = await connectionProblemsOf(
+      appId,
+      steps.filter((s) => s.kind === "widget").map((s) => s.packageId),
+      includeBots ? preview?.connectionProblems : [],
+    ).catch(() => []);
+    if (stops.length) {
+      setConnectionProblems(stops);
+      setIsPublishing(false);
+      return;
+    }
+
     // Initialize progress state (pending for all)
     setPublishSteps(
       steps.map((s) => ({ ...s, status: "pending", message: null })),
@@ -613,8 +627,6 @@ export const PublishDashboardModal = ({
             // published, not the AI Widget Builder's "AI Assistant"
             // placeholder.
             authorName: authorName.trim() || undefined,
-            // Said on its step below, never a stop halfway through.
-            confirmOwnServers: true,
             // Per-widget, per-field userConfig defaults the publisher
             // verified on the Defaults step. Absent keys preserve the
             // existing defaultValue; explicit empty string blanks it.
@@ -673,11 +685,8 @@ export const PublishDashboardModal = ({
                 : res.versionTaken
                   ? `v${v} (v${res.versionTaken} was taken)`
                   : `v${v}`) +
-              (res.ownServers
-                ? `. Only works with your own ${res.ownServers.join(", ")} server`
-                : "") +
-              (res.unknownConnections
-                ? `. Dash can't set up ${res.unknownConnections.join(", ")} for other people`
+              (res.connections
+                ? `, with your ${res.connections.map((c) => c.id).join(", ")}`
                 : ""),
           });
         } else if (step.kind === "theme") {
@@ -826,6 +835,18 @@ export const PublishDashboardModal = ({
             : step === 5
               ? !defaultsLoading
               : true;
+
+  if (connectionProblems) {
+    return (
+      <CantPublishModal
+        isOpen={isOpen}
+        what="dashboard"
+        problems={connectionProblems}
+        onBack={() => setConnectionProblems(null)}
+        onOpenConnections={handleClose}
+      />
+    );
+  }
 
   return (
     <>
