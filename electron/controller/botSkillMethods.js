@@ -251,6 +251,11 @@ function setupSkillIpc(ctl) {
     (channel, fn) => ipcMain.handle(channel, fn),
     ctl,
   );
+  // Messages to the user (TEAM-018 AC31, AC33): here too.
+  require("./messageMethods").registerMessageHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
+  );
   // The Workflow's Dry run (DASH-349): here too.
   const { BOTS_DRY_RUN } = require("../events/botEvents");
   ipcMain.handle(BOTS_DRY_RUN, (_e, msg) =>

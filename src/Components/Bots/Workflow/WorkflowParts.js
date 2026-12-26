@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActionMenu,
   ListRow,
@@ -136,53 +136,108 @@ export function Gap({ label, kinds = [], onAdd, plus = true }) {
  * A bot in the line (AC18: the line is its bots): its number, its name, and
  * at the right how many checks it has, and **Your OK** when a stop of its
  * waits for you there. No checks: nothing there. A new step not placed yet
- * has no `checks`.
+ * has no `checks`. ▸ / ▾ says it opens, with `flow` under it.
  */
-export function StepRow({ name, n, checks = [], selected = false, onPick }) {
+export function StepRow({
+  name,
+  n,
+  checks = [],
+  selected = false,
+  onPick,
+  // What happens in it, shown under it while it's open (AC28).
+  flow = null,
+}) {
   const m = KINDS.bot;
   const stops = checks.filter((s) => s.k === "stop").length;
   const many = checks.length - stops;
   return (
-    <Block selected={selected} testId="workflow-step">
-      <ListRow
-        className="rounded-none px-2 py-1"
-        onClick={onPick}
-        ariaCurrent={!!selected}
-        icon={
-          <span className="flex items-center gap-3">
-            <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
-              <Tag
-                rounded="rounded-full"
-                padding="p-0"
-                className="w-full h-full justify-center"
-              >
-                {n}
-              </Tag>
+    <Block selected={selected} testId="workflow-step-block">
+      <div data-testid="workflow-step" data-selected={selected || undefined}>
+        <ListRow
+          className="rounded-none px-2 py-1"
+          onClick={onPick}
+          ariaCurrent={!!selected}
+          {...(flow
+            ? {
+                expanded: selected,
+                onToggle: onPick,
+                expandLabel: `What ${name} does`,
+              }
+            : {})}
+          icon={
+            <span className="flex items-center gap-3">
+              <span className="flex shrink-0" style={{ width: 22, height: 22 }}>
+                <Tag
+                  rounded="rounded-full"
+                  padding="p-0"
+                  className="w-full h-full justify-center"
+                >
+                  {n}
+                </Tag>
+              </span>
+              <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
             </span>
-            <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
-          </span>
-        }
-        title={
-          <span className="font-semibold" style={{ fontSize: 14 }}>
-            {name}
-          </span>
-        }
-        control={
-          checks.length ? (
-            <span className="flex items-center gap-3 pr-2">
-              {stops ? (
-                <StatusBadge dot={false} state="warning" label="⏸ Your OK" />
-              ) : null}
-              {many ? (
-                <Caption className="whitespace-nowrap">
-                  {plural(many, "check", "checks")}
-                </Caption>
-              ) : null}
+          }
+          title={
+            <span className="font-semibold" style={{ fontSize: 14 }}>
+              {name}
             </span>
-          ) : null
-        }
-      />
+          }
+          control={
+            checks.length ? (
+              <span className="flex items-center gap-3 pr-2">
+                {stops ? (
+                  <StatusBadge dot={false} state="warning" label="⏸ Your OK" />
+                ) : null}
+                {many ? (
+                  <Caption className="whitespace-nowrap">
+                    {plural(many, "check", "checks")}
+                  </Caption>
+                ) : null}
+              </span>
+            ) : null
+          }
+        />
+      </div>
+      {selected ? flow : null}
     </Block>
+  );
+}
+
+/**
+ * A part of a step's panel that a line of the open step goes to (AC28):
+ * it scrolls into view with a grey outline when its line is picked.
+ */
+export function Section({
+  at,
+  on = false,
+  // Something opened in it, which may be below the screen.
+  grown = false,
+  label,
+  testId,
+  children,
+}) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if ((on || grown) && ref.current && ref.current.scrollIntoView)
+      ref.current.scrollIntoView({ block: "nearest" });
+  }, [on, grown]);
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={label}
+      data-testid={testId}
+      data-section={at}
+      data-on={on ? "true" : undefined}
+      className="shrink-0"
+      style={{
+        borderRadius: 10,
+        boxShadow: on ? "0 0 0 1px var(--text-3)" : undefined,
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -233,7 +288,14 @@ export function StepFooter({
 }
 
 /** The trigger row and the end row: dashed, selectable. */
-export function EdgeRow({ icon, title, selected, onPick, testId }) {
+export function EdgeRow({
+  icon,
+  title,
+  meta = null,
+  selected,
+  onPick,
+  testId,
+}) {
   return (
     <Block dashed selected={selected} testId={testId}>
       <ListRow
@@ -248,6 +310,7 @@ export function EdgeRow({ icon, title, selected, onPick, testId }) {
           />
         }
         title={title}
+        meta={meta}
       />
     </Block>
   );

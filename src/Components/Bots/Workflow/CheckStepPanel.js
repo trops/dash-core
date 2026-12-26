@@ -35,6 +35,9 @@ import {
   usesView,
   whatOf,
 } from "../../Checks/checkLibraryView";
+import { ConnectionsWindow } from "../../Messages/ConnectionsWindow";
+import { WaysPicker } from "../../Messages/WaysPicker";
+import { whatItDoes } from "./stepFlowModel";
 
 /**
  * A bot's check in the Workflow's details panel (bot-teams TEAM-018 AC15,
@@ -192,8 +195,22 @@ const FAILS = [
   { value: "stop", label: "Stop the job" },
 ];
 
-/** If it fails, and Send back's To (CHK-006): its own bot, or another. */
-function IfItFails({ fail, onFail, backTo, backOptions, onBackTo }) {
+/**
+ * If it fails: what it does in a sentence (AC32), Send back's To (CHK-006:
+ * its own bot, or another) and where Ask me asks (AC31).
+ */
+function IfItFails({
+  fail,
+  onFail,
+  backTo,
+  backOptions,
+  onBackTo,
+  askIn = null,
+  onAskIn,
+  // The bot's name and tries, and what runs after this check.
+  about,
+}) {
+  const to = backOptions.find((o) => o.value === backTo);
   return (
     <Card variant="outline" title="If it fails" padding="px-4 pt-2 pb-4">
       <div className="flex flex-col gap-3">
@@ -204,6 +221,17 @@ function IfItFails({ fail, onFail, backTo, backOptions, onBackTo }) {
           onChange={onFail}
           options={FAILS}
         />
+        <Caption block>
+          {whatItDoes(fail, { ...about, to: to ? to.label : null })}
+        </Caption>
+        {fail === "ask" ? (
+          <WaysPicker
+            asking
+            label="Ask me in"
+            value={askIn}
+            onChange={onAskIn}
+          />
+        ) : null}
         {fail === "back" ? (
           <div className="flex flex-col gap-1">
             <span className="text-xs font-semibold">To</span>
@@ -223,6 +251,9 @@ function IfItFails({ fail, onFail, backTo, backOptions, onBackTo }) {
 
 /** One the check leaves blank and needs: always this bot's to fill in. */
 const mustFill = (i) => !!i.required && !String(i.default || "").trim();
+
+// The last line of a list: adds what isn't in it yet, and picks it.
+const ADD_NEW = "+";
 
 const isOnOff = (i) => /^(true|false)$/.test(String(i.default));
 
@@ -266,6 +297,7 @@ function CheckSettings({
   sources,
   onValue,
 }) {
+  const [connecting, setConnecting] = useState(false);
   if (!inputs.length) return null;
   return (
     <div role="group" aria-label="Settings" className="flex flex-col gap-2">
@@ -313,11 +345,18 @@ function CheckSettings({
                   ariaLabel={i.label}
                   value={lacksProvider(i, v, sources) ? "" : v}
                   placeholder={sources ? "Choose a connection" : "Looking…"}
-                  options={(callable(sources) || []).map((s) => ({
-                    value: s.name,
-                    label: s.name,
-                  }))}
-                  onChange={(name) => name && onValue(i.key, name)}
+                  options={[
+                    ...(callable(sources) || []).map((s) => ({
+                      value: s.name,
+                      label: s.name,
+                    })),
+                    { value: ADD_NEW, label: "+ Connect an app" },
+                  ]}
+                  onChange={(name) =>
+                    name === ADD_NEW
+                      ? setConnecting(true)
+                      : name && onValue(i.key, name)
+                  }
                 />
               ) : isOnOff(i) ? (
                 <div className="flex justify-end">
@@ -338,6 +377,9 @@ function CheckSettings({
           );
         })}
       </Card>
+      {connecting ? (
+        <ConnectionsWindow onClose={() => setConnecting(false)} />
+      ) : null}
     </div>
   );
 }
@@ -361,7 +403,7 @@ function AddFooter({ why = null, onCancel, onAdd }) {
   );
 }
 
-function BotVerdict({ value, bots, onChange }) {
+function BotVerdict({ value, bots, onChange, onNewBot = null }) {
   return (
     <div className="flex items-center gap-2">
       <SelectInput
@@ -369,8 +411,11 @@ function BotVerdict({ value, bots, onChange }) {
         ariaLabel="Bot"
         value={value}
         placeholder="Pick a bot"
-        options={bots.map((b) => ({ value: b.id, label: b.name }))}
-        onChange={onChange}
+        options={[
+          ...bots.map((b) => ({ value: b.id, label: b.name })),
+          ...(onNewBot ? [{ value: ADD_NEW, label: "+ Make a new bot" }] : []),
+        ]}
+        onChange={(id) => (id === ADD_NEW ? onNewBot(onChange) : onChange(id))}
       />
       <Caption>passes when it approves</Caption>
     </div>
@@ -396,6 +441,7 @@ export function AddCheckPanel({
   onCancel,
   onAddCommand,
   onAddReviewer,
+  onNewBot = null,
 }) {
   const [mode, setMode] = useState("lib");
   const [cmd, setCmd] = useState("");
@@ -444,7 +490,12 @@ export function AddCheckPanel({
           <CommandEditor value={cmd} onChange={setCmd} />
         ) : null}
         {mode === "bot" ? (
-          <BotVerdict value={judge} bots={reviewBots} onChange={setJudge} />
+          <BotVerdict
+            onNewBot={onNewBot}
+            value={judge}
+            bots={reviewBots}
+            onChange={setJudge}
+          />
         ) : null}
         {mode !== "lib" ? <IfItFails {...failProps} /> : null}
       </div>
@@ -487,6 +538,7 @@ export function CheckPage({
   reviewBotId = null,
   reviewBots = [],
   onReviewer,
+  onNewBot = null,
   onValue,
   onAdd = null,
   onCancel,
@@ -552,6 +604,7 @@ export function CheckPage({
         ) : null}
         {reviewBotId !== null ? (
           <BotVerdict
+            onNewBot={onNewBot}
             value={reviewBotId}
             bots={reviewBots}
             onChange={onReviewer}

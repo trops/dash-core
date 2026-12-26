@@ -391,15 +391,12 @@ describe("botController — bot notifications (US-019 AC3, US-018 AC5)", () => {
   it("a failed run notifies when it ends", () => {
     assert.match(
       ctrl,
-      /this\._sendNotice\(failureNotice\(this\._store\.get\(botId\), record\)\);/,
+      /if \(!jobId\) this\._endedAlone\(\{ botId, opts, record, held \}\);/,
     );
   });
 
   it("a notify failure never breaks the run", () => {
-    assert.match(
-      ctrl,
-      /_sendNotice\(notice\) \{\s+if \(!notice \|\| !this\._notify\) return;\s+try \{/,
-    );
+    assert.match(ctrl, /_sendNotice\(notice\) \{\s+this\._tellUser\(notice\);/);
   });
 });
 

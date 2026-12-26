@@ -124,13 +124,14 @@ export const BotsCard = ({
           return (
             <div
               key={b.id}
-              // The lead's tile is the others' size (John, 2026-12-20).
-              className="flex flex-col gap-1"
+              // Turn off lead sits inside the tile, so the lead's is the
+              // others' size (John, 2026-12-20, 2026-12-25).
+              className="relative grid"
               data-testid="team-lead-tile"
             >
-              <div className="flex-1 min-h-0 grid">{tile}</div>
+              {React.cloneElement(tile, { className: "pb-11" })}
               <Button3
-                className="self-center"
+                className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap"
                 title="Turn off lead"
                 size="sm"
                 onClick={() => onTurnOffLead(b)}

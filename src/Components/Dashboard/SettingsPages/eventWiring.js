@@ -111,6 +111,7 @@ export function listEvents({
         itemId: e.itemId,
         eventName,
         sender: e.label,
+        label: (e.eventLabels || {})[eventName] || null,
         removed: why.get(key) || null,
         reserved:
           !isBotSource(e.component) &&
@@ -156,6 +157,8 @@ export function listEvents({
 /** "Open tickets was removed, so nothing sends this." */
 export function removedText(event) {
   if (!event || !event.removed) return null;
+  if (event.removed === "lead-silent")
+    return `${event.sender} is the lead. It answers you in its panel and doesn't send results to this widget. Pick another bot's event.`;
   if (event.removed === "event-not-emitted")
     return `${event.sender} no longer sends this.`;
   if (event.removed === "source-component-mismatch")
@@ -302,3 +305,76 @@ export function sendersText(emitters = []) {
  * listener on it whose widget dropped the handler. */
 export const needsLook = (e) =>
   !!e && ((!!e.removed && e.count > 0) || e.staleListeners > 0);
+
+const sentence = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+/** An event as the list says it: "Completed", "Index selected". */
+export const eventTitle = (e) =>
+  sentence(e.label || humanizeName(e.eventName)) || e.eventName;
+
+/** A widget's handler as it reads: "showResult" → "Show result". */
+export const handlerTitle = (name) =>
+  sentence(humanizeName(name, { handler: true })) || name;
+
+/** A sender without its " (bot)": its group says that. */
+export const senderName = (e) => String(e.sender || "").replace(" (bot)", "");
+
+const NOT_SENT = ["event-not-emitted", "lead-silent"];
+/** What's wrong with an event that nothing sends, beside its name. */
+export const goneText = (e) =>
+  !e.removed ? "" : NOT_SENT.includes(e.removed) ? "no longer sent" : "removed";
+
+/** "When Merchandiser completes" / "When Index Search sends Hit clicked". */
+export function whenText(e) {
+  if (!e) return "";
+  const who = senderName(e);
+  if (isBotSource(e.component) && e.eventName === "completed")
+    return `When ${who} completes`;
+  if (isBotSource(e.component) && e.eventName === "failed")
+    return `When ${who} fails`;
+  return `When ${who} sends "${eventTitle(e)}"`;
+}
+
+/** Does an event match what's typed: its name (either way) or its sender? */
+export function matchesQuery(e, q) {
+  return [e.eventName, eventTitle(e), e.sender].some((v) =>
+    String(v || "")
+      .toLowerCase()
+      .includes(q),
+  );
+}
+
+/**
+ * The events by who sends them (John, 2026-12-25: "organize/group by
+ * widget/bot"): bots, then widgets, each by name, each with its events in
+ * listEvents' order.
+ *
+ * @returns {Array<{ kind: "bots"|"widgets", title, senders: Array<{ key,
+ *   name, events, wired, look, gone }> }>}
+ */
+export function groupBySender(events) {
+  const senders = new Map();
+  for (const e of events) {
+    const key = `${e.component}|${e.itemId}`;
+    if (!senders.has(key))
+      senders.set(key, {
+        key,
+        name: senderName(e),
+        bot: isBotSource(e.component),
+        events: [],
+      });
+    senders.get(key).events.push(e);
+  }
+  const all = [...senders.values()]
+    .map((s) => ({
+      ...s,
+      wired: s.events.reduce((n, e) => n + e.count, 0),
+      look: s.events.some(needsLook),
+      gone: s.events.every((e) => goneText(e) === "removed"),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return [
+    { kind: "bots", title: "Bots", senders: all.filter((s) => s.bot) },
+    { kind: "widgets", title: "Widgets", senders: all.filter((s) => !s.bot) },
+  ].filter((g) => g.senders.length);
+}

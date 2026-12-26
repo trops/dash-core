@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button3,
   FontAwesomeIcon,
@@ -16,12 +16,19 @@ import {
   useDraft,
   useDraftPart,
 } from "../AppSettingsPage";
+import { readSettings, waysChanged } from "../../Messages/messageWays";
+import {
+  AllNotifications,
+  flatMessages,
+  isMessageKey,
+  messagePatch,
+} from "./AllNotifications";
 
 /**
  * Settings › Notifications (DASH-305): a list page — every placed widget
  * that sends notifications, searchable and filtered by dashboard and
- * package, with "All notifications" (the master switch and Do Not
- * Disturb) pinned first. The picked one's switches are on the right, flat.
+ * package, with "All notifications" (where Dash reaches you, what it tells
+ * you and when: AllNotifications.js) pinned first. The picked one's switches are on the right, flat.
  * Every switch waits for the page's one Save.
  *
  * `mainApi.notifications.getPreferences/setPreferences/setGlobal` own the
@@ -50,24 +57,26 @@ const NotificationsBody = ({ workspaces }) => {
   const api =
     typeof window !== "undefined" ? window.mainApi?.notifications : null;
 
-  // Load preferences on mount.
-  useEffect(() => {
-    if (!api?.getPreferences) {
-      setSaved({ globalEnabled: true, doNotDisturb: false, instances: {} });
-      return;
-    }
-    Promise.resolve(api.getPreferences())
-      .then((prefs) =>
-        setSaved({
-          globalEnabled: prefs?.globalEnabled !== false,
-          doNotDisturb: !!prefs?.doNotDisturb,
-          instances: prefs?.instances || {},
+  // Load preferences on mount, and again once a way is added.
+  const load = useCallback(
+    () =>
+      Promise.resolve(api?.getPreferences?.())
+        .catch(() => null)
+        .then((prefs) => {
+          const next = {
+            globalEnabled: prefs?.globalEnabled !== false,
+            doNotDisturb: !!prefs?.doNotDisturb,
+            instances: prefs?.instances || {},
+            messages: readSettings(prefs),
+          };
+          setSaved(next);
+          return next;
         }),
-      )
-      .catch(() =>
-        setSaved({ globalEnabled: true, doNotDisturb: false, instances: {} }),
-      );
-  }, [api]);
+    [api],
+  );
+  useEffect(() => {
+    load();
+  }, [load]);
 
   // Every widget instance with notifications, alphabetized by title.
   // ComponentManager.resolve finds the scoped form of a legacy bare name.
@@ -139,6 +148,7 @@ const NotificationsBody = ({ workspaces }) => {
     const flat = {
       globalEnabled: saved.globalEnabled,
       doNotDisturb: saved.doNotDisturb,
+      ...flatMessages(saved.messages),
     };
     widgetInstances.forEach((wi) => {
       wi.notifications.forEach((n) => {
@@ -166,9 +176,15 @@ const NotificationsBody = ({ workspaces }) => {
           global[k] = changes[k];
           return;
         }
+        if (isMessageKey(k)) return;
         const [uuid, key] = k.split("\u0000");
         perWidget[uuid] = { ...(perWidget[uuid] || {}), [key]: changes[k] };
       });
+      if (Object.keys(changes).some(isMessageKey)) {
+        // The ways as they are now: one may have been added elsewhere.
+        const { messages } = await load();
+        Object.assign(global, messagePatch(changes, v, messages.ways));
+      }
       if (Object.keys(global).length) await api?.setGlobal?.(global);
       for (const uuid of Object.keys(perWidget)) {
         await api?.setPreferences?.(uuid, perWidget[uuid]);
@@ -178,8 +194,14 @@ const NotificationsBody = ({ workspaces }) => {
         Object.keys(perWidget).forEach((uuid) => {
           instances[uuid] = { ...(instances[uuid] || {}), ...perWidget[uuid] };
         });
-        return { ...prev, ...global, instances };
+        return {
+          ...prev,
+          ...global,
+          instances,
+          messages: { ...prev.messages, ...global },
+        };
       });
+      waysChanged();
       draft.reset();
     },
   });
@@ -207,7 +229,7 @@ const NotificationsBody = ({ workspaces }) => {
           />
         }
         title="All notifications"
-        meta="Master switch · Do Not Disturb"
+        meta="Where, what and when"
         selected={selectedKey === GLOBAL_KEY}
         onClick={() => setSelectedKey(GLOBAL_KEY)}
         testId="notifications-row-global"
@@ -285,27 +307,11 @@ const NotificationsBody = ({ workspaces }) => {
       : widgetInstances.find((w) => w.uuid === selectedKey);
   const detail =
     selectedKey === GLOBAL_KEY || !wi ? (
-      <>
-        <h1 className={`text-xl font-semibold pb-4 ${strong}`}>
-          All notifications
-        </h1>
-        <SettingsSection title="Every widget">
-          <div className="flex flex-col">
-            <SwitchRow
-              label="Notifications enabled"
-              description="The master switch for all notifications."
-              checked={v.globalEnabled}
-              onChange={(on) => draft.set("globalEnabled", on)}
-            />
-            <SwitchRow
-              label="Do Not Disturb"
-              description="Silences every notification for now."
-              checked={v.doNotDisturb}
-              onChange={(on) => draft.set("doNotDisturb", on)}
-            />
-          </div>
-        </SettingsSection>
-      </>
+      <AllNotifications
+        settings={saved.messages}
+        draft={draft}
+        onAdded={load}
+      />
     ) : (
       <>
         <div className="flex flex-col gap-0.5 pb-4">

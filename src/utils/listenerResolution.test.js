@@ -543,6 +543,36 @@ describe("bots as listener sources (TEAM-012)", () => {
     ]);
   });
 
+  // John 2026-12-25: "Algolia merchandising lead (bot) was removed" while
+  // the lead was right there and Bot results showed its answer.
+  it("a lead isn't gone: Bot results shows it, other widgets don't hear it", () => {
+    const from = "bot:local/lead[bot_l].completed";
+    const board = {
+      id: 7,
+      layout: [
+        {
+          id: 1,
+          component: "dash.bots.BotResults",
+          dashboardId: 7,
+          listeners: { showResult: [from] },
+        },
+        {
+          id: 2,
+          component: "Table",
+          dashboardId: 7,
+          listeners: { refresh: [from] },
+        },
+      ],
+    };
+    const leads = [{ component: "bot:local/lead", itemId: "bot_l" }];
+    const why = (l) =>
+      getOrphanedListeners(board, cfg, botEmitters, l)
+        .filter((o) => o.reason !== "handler-not-declared")
+        .map((o) => `${o.receiverItemId}|${o.reason}`);
+    expect(why(leads)).toEqual(["2|lead-silent"]);
+    expect(why([])).toEqual(["1|bot-missing", "2|bot-missing"]);
+  });
+
   it("doesn't judge bot sources before the bots have loaded", () => {
     expect(getOrphanedListeners(ws, cfg)).toEqual([]);
   });

@@ -3,8 +3,8 @@ import { ConfirmationModal } from "@trops/dash-react";
 
 /**
  * useGuardedPick — what's picked in the Workflow, asking "Discard unsaved
- * changes?" before it leaves a check with unsaved changes (bot-teams
- * TEAM-018 AC23). Leaving the Workflow itself is the host's to ask
+ * changes?" before it leaves a check or the brief with unsaved changes
+ * (bot-teams TEAM-018 AC23, AC34). Leaving the Workflow itself is the host's to ask
  * (`onDirtyChange`).
  *
  * @returns {{ sel, setSel, setDirty(dirty), jump(sel), dialog }}
@@ -42,7 +42,7 @@ export function useGuardedPick(first, onDirtyChange = null) {
       isOpen
       setIsOpen={() => setAsked(null)}
       title="Discard unsaved changes?"
-      message="Your changes to this check haven't been saved."
+      message="Your changes here haven't been saved."
       confirmLabel="Discard"
       variant="danger"
       onConfirm={() => {

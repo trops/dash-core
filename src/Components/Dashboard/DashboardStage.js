@@ -2263,27 +2263,30 @@ const DashboardStageInner = ({
   // listener goes in now. While the dashboard is being edited (a copy was
   // put in the widget's place) it waits for the edit's Save; otherwise it's
   // saved right away. detail: { workspaceId, itemId, botId, ref, event,
-  // handlerName, botName }
+  // handlerName, botName, was? } — `was` ({ itemId, handlerName }): the
+  // widget it showed in till now; no itemId: it only stops there.
   const wireRef = useRef(null);
   wireRef.current = (d) => {
-    if (!d || d.itemId == null || !d.handlerName || !d.botId || !d.event) {
-      return;
-    }
+    if (!d || !d.botId || !d.event) return;
+    const wires = [d.was, d].map((x) =>
+      x && x.itemId != null && x.handlerName
+        ? [
+            {
+              receiverItemId: String(x.itemId),
+              handlerName: x.handlerName,
+              sourceComponent: `bot:${d.ref}`,
+              sourceItemId: d.botId,
+              eventName: d.event,
+            },
+          ]
+        : [],
+    );
+    if (!wires.flat().length) return;
     const ws = (workspaceConfig || []).find(
       (w) => w && String(w.id) === String(d.workspaceId),
     );
     if (!ws || !dashApi || !credentials?.appId) return;
-    const change = {
-      adds: [
-        {
-          receiverItemId: String(d.itemId),
-          handlerName: d.handlerName,
-          sourceComponent: `bot:${d.ref}`,
-          sourceItemId: d.botId,
-          eventName: d.event,
-        },
-      ],
-    };
+    const change = { removes: wires[0], adds: wires[1] };
     const here =
       workspaceSelected && String(workspaceSelected.id) === String(ws.id);
     if (here) {

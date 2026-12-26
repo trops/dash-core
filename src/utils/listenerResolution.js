@@ -107,6 +107,11 @@ function labelFor(item, getWidgetConfig) {
   return pickWidgetDisplayName(item, getWidgetConfig?.(item.component));
 }
 
+// The Bot results widget and its handler (resultsLink.js, which imports from
+// here).
+const BOT_RESULTS = "dash.bots.BotResults";
+const SHOW_RESULT = "showResult";
+
 /**
  * Read the events/eventHandlers metadata for a widget. Items can carry
  * the arrays inline (older pattern where they got cached onto the
@@ -243,6 +248,7 @@ export function getOrphanedListeners(
   workspace,
   getWidgetConfig,
   botEmitters = null,
+  leads = [],
 ) {
   const wiring = getCurrentWiring(workspace);
   if (wiring.length === 0) return [];
@@ -283,8 +289,19 @@ export function getOrphanedListeners(
           b.component === w.sourceComponent &&
           String(b.itemId) === String(w.sourceItemId),
       );
-      if (!bot) orphans.push({ ...w, reason: "bot-missing" });
-      else if (!bot.events.includes(w.eventName)) {
+      if (!bot) {
+        // The lead is there. A Bot results widget shows its last answer;
+        // nothing else hears from it.
+        const lead = leads.some(
+          (b) =>
+            b.component === w.sourceComponent &&
+            String(b.itemId) === String(w.sourceItemId),
+        );
+        const shows =
+          w.receiverComponent === BOT_RESULTS && w.handlerName === SHOW_RESULT;
+        if (!lead) orphans.push({ ...w, reason: "bot-missing" });
+        else if (!shows) orphans.push({ ...w, reason: "lead-silent" });
+      } else if (!bot.events.includes(w.eventName)) {
         orphans.push({ ...w, reason: "event-not-emitted" });
       }
       continue;

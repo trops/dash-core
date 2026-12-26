@@ -9,13 +9,9 @@ jest.mock("../ComponentManager", () => ({
   },
 }));
 
-// The dashboard brief (DASH-316) lives on the dashboard: it survives
-// loading (WorkspaceModel) and an edit's save (DashboardModel).
-const BRIEF = {
-  goal: "Ship Dash bug fixes.",
-  rules: "One ticket per pull request.",
-  checks: [{ id: "ci.green", label: "CI is green", on: true }],
-};
+// The brief (TEAM-018 AC34) lives on the dashboard: it survives loading
+// (WorkspaceModel) and an edit's save (DashboardModel).
+const BRIEF = { goal: "Check my email for important messages." };
 
 describe("the dashboard brief on a dashboard", () => {
   it("WorkspaceModel keeps it, cleaned", () => {

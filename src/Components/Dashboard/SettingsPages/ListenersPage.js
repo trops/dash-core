@@ -2,33 +2,44 @@ import React, { useMemo, useState } from "react";
 import {
   AlertBanner,
   Button2,
-  Button3,
   Caption,
   Card,
   Checkbox,
+  FontAwesomeIcon,
   ListRow,
   SearchInput,
+  SectionLabel,
   StatusBadge,
   useDashTokens,
 } from "@trops/dash-react";
 import {
+  eventTitle,
+  goneText,
+  groupBySender,
+  handlerTitle,
   listEvents,
   listenersFor,
+  matchesQuery,
   needsLook,
   removedText,
   sendersText,
+  whenText,
 } from "./eventWiring";
 import { SEARCH } from "../../Bots/SettingsPages/parts";
 
-// Rows shown before "Show N more" (no scroll inside the page's scroll).
-export const LISTENERS_SHOWN = 10;
-const VIEW = { picked: null, query: "", allEvents: false, allListeners: false };
+// A search shows once there are more events than this.
+const SEARCH_FROM = 10;
+// `open`: the sender whose events show; null: the picked event's.
+const VIEW = { picked: null, query: "", open: null };
+const senderKey = (e) => (e ? `${e.component}|${e.itemId}` : null);
+const wiredText = (n) => (n ? `${n} wired` : "");
 
 /**
  * Dashboard settings › Wiring (was Listeners; DASH-289, restyled to the
- * screen map's Wiring by DASH-333): by event. "When this happens" lists
- * the events widgets and bots send, each "from <sender>"; "Tell these"
- * lists the picked event's listeners, ticked when wired. Ticking stages an add, unticking a remove (onAdd /
+ * screen map's Wiring by DASH-333; grouped by sender 2026-12-25). "When this
+ * happens" lists the bots, then the widgets; a click opens one to its
+ * events. "Tell these" lists the picked event's listeners (the workflow,
+ * then the widgets), ticked when wired. Ticking stages an add, unticking a remove (onAdd /
  * onRemove: the window's staged { adds, removes }, saved by its footer). An
  * event whose sender was removed says so, with "Unwire all".
  *
@@ -51,7 +62,7 @@ export function ListenersPage({
   orphans = [],
   onAdd,
   onRemove,
-  // The picked event, search and "Show more": the window keeps them so a
+  // The picked event, search and open sender: the window keeps them so a
   // page switch doesn't lose them (DASH-289 review). Kept here without.
   view = null,
   onViewChange = null,
@@ -68,26 +79,21 @@ export function ListenersPage({
     onViewChange
       ? onViewChange(patch)
       : setOwnView((prev) => ({ ...prev, ...patch }));
-  const { picked, query, allEvents, allListeners } = v;
+  const { picked, query } = v;
   const setPicked = (key) => setView({ picked: key });
+
   const setQuery = (next) => setView({ query: next });
 
   const q = query.trim().toLowerCase();
-  const matching = q
-    ? events.filter(
-        (e) =>
-          e.eventName.toLowerCase().includes(q) ||
-          String(e.sender || "")
-            .toLowerCase()
-            .includes(q),
-      )
-    : events;
+  const matching = q ? events.filter((e) => matchesQuery(e, q)) : events;
+  const groups = groupBySender(matching);
   const event =
     events.find((e) => e.key === picked) ||
     // An event that needs a look (nothing sends it, or a listener on it
     // lost its handler) comes first.
     events.find(needsLook) ||
-    events[0] ||
+    (groupBySender(events)[0] || { senders: [{ events: [] }] }).senders[0]
+      .events[0] ||
     null;
   const listeners = useMemo(
     () => listenersFor(event, { receivers, wiring, persisted, emitters }),
@@ -96,7 +102,8 @@ export function ListenersPage({
 
   const offers = (e) => !!(workflow && e && workflow.offers(e));
   if (receivers.length === 0 && wiring.length === 0 && !events.some(offers)) {
-    const senders = sendersText(emitters);
+    const sending = emitters.filter((e) => !e.lead);
+    const senders = sendersText(sending);
     return (
       <div
         className={`flex flex-col gap-2 text-sm ${t.muted}`}
@@ -105,7 +112,7 @@ export function ListenersPage({
         <span>No widget on this dashboard can listen for events yet.</span>
         {senders ? (
           <span>
-            {`${senders} ${emitters.length === 1 ? "sends" : "send"} events. Add a widget that listens to use them.`}
+            {`${senders} ${sending.length === 1 ? "sends" : "send"} events. Add a widget that listens to use them.`}
           </span>
         ) : null}
       </div>
@@ -119,21 +126,8 @@ export function ListenersPage({
     );
   }
 
-  const shownEvents =
-    allEvents || q
-      ? matching
-      : matching.slice(
-          0,
-          Math.max(LISTENERS_SHOWN, matching.indexOf(event) + 1),
-        );
-  const hiddenEvents = matching.length - shownEvents.length;
-  const shownListeners = allListeners
-    ? listeners
-    : listeners.slice(
-        0,
-        Math.max(LISTENERS_SHOWN, listeners.filter((l) => l.entry).length),
-      );
-  const hiddenListeners = listeners.length - shownListeners.length;
+  const open =
+    v.open === null || v.open === undefined ? senderKey(event) : v.open;
   const banner = event && event.count > 0 ? removedText(event) : null;
 
   // Acting on the auto-picked event pins it, so the list doesn't jump to
@@ -164,10 +158,75 @@ export function ListenersPage({
       )
       .forEach((w) => onRemove(w));
   };
+  // Opening a sender picks its first event, so the right side is always
+  // about what's open.
+  const toggle = (sender) => {
+    if (open === sender.key) setView({ open: "" });
+    else setView({ open: sender.key, picked: sender.events[0].key });
+  };
+  const eventRow = (e) => (
+    <ListRow
+      key={e.key}
+      testId={`event-${e.key}`}
+      selected={!!event && e.key === event.key}
+      onClick={() => setView({ picked: e.key, open: senderKey(e) })}
+      // The bolt sits under the sender's name; the highlight runs full width.
+      icon={<FontAwesomeIcon icon="bolt" className="ml-6 h-3 w-3" />}
+      title={eventTitle(e)}
+      control={
+        <div className="flex items-center gap-2.5 pr-3">
+          {needsLook(e) ? <StatusBadge compact state="warning" /> : null}
+          <Caption>
+            {[goneText(e), wiredText(e.count)].filter(Boolean).join(" · ")}
+          </Caption>
+        </div>
+      }
+    />
+  );
+  const senderRow = (kind) => (sender) => {
+    const isOpen = !!q || open === sender.key;
+    return (
+      <div key={sender.key} className="flex flex-col gap-1">
+        <ListRow
+          testId={`sender-${sender.key}`}
+          icon={kind === "bots" ? "robot" : "puzzle-piece"}
+          className="rounded-lg border"
+          title={sender.name}
+          expanded={isOpen}
+          onToggle={() => toggle(sender)}
+          expandLabel={`${isOpen ? "Hide" : "Show"} events from ${sender.name}`}
+          control={
+            <div className="flex items-center gap-2.5">
+              {sender.look ? <StatusBadge compact state="warning" /> : null}
+              <Caption>
+                {[sender.gone ? "removed" : "", wiredText(sender.wired)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Caption>
+            </div>
+          }
+        />
+        {isOpen ? (
+          <div className="flex flex-col gap-0.5">
+            {sender.events.map(eventRow)}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+  const group = (title, children) => (
+    <div key={title} className="flex flex-col gap-1.5">
+      <SectionLabel variant="sans" className="px-1">
+        {title}
+      </SectionLabel>
+      {children}
+    </div>
+  );
   const listenerRow = (l) => (
     <ListRow
       key={l.key}
       testId={`listener-${l.key}`}
+      className="rounded-lg border"
       leading={
         <Checkbox
           checked={!!l.entry}
@@ -177,27 +236,16 @@ export function ListenersPage({
       }
       title={l.label}
       control={
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 pr-3">
           {l.stale ? <StatusBadge compact state="warning" /> : null}
-          <Caption className="font-mono">{l.handlerName}</Caption>
+          <Caption>{handlerTitle(l.handlerName)}</Caption>
         </div>
       }
     />
   );
-  const more = (n, onClick, testId) => (
-    <div className="px-2 py-1.5">
-      <Button3
-        title={`Show ${n} more`}
-        size="sm"
-        testId={testId}
-        onClick={onClick}
-      />
-    </div>
-  );
-
   return (
     <div className="flex flex-col gap-3" data-testid="listeners-page">
-      {events.length > LISTENERS_SHOWN ? (
+      {events.length > SEARCH_FROM ? (
         <SearchInput
           value={query}
           onChange={setQuery}
@@ -206,108 +254,73 @@ export function ListenersPage({
           inputClassName={SEARCH}
         />
       ) : null}
-      {/* The screen map's Wiring (DASH-333, mark 15): two outline cards
-          side by side. The "Tell these" card stays pinned while the page
-          scrolls past a long list of events. */}
+      {/* Two outline cards side by side (DASH-333). "Tell these" stays
+          pinned while the page scrolls past an open sender. */}
       <div className="grid grid-cols-2 items-start gap-4">
         <Card
           variant="outline"
           title="When this happens"
-          padding="p-2"
+          padding="px-4 py-3"
           testId="listeners-events"
         >
-          {shownEvents.map((e) => (
-            <ListRow
-              key={e.key}
-              testId={`event-${e.key}`}
-              chosen={!!event && e.key === event.key}
-              ariaCurrent={!!event && e.key === event.key}
-              onClick={() => {
-                setView({ picked: e.key, allListeners: false });
-              }}
-              title={e.eventName}
-              meta={
-                !e.removed
-                  ? `from ${e.sender}`
-                  : e.removed === "event-not-emitted"
-                    ? `from ${e.sender} (no longer sent)`
-                    : `from ${e.sender} (removed)`
-              }
-              control={
-                <div className="flex items-center gap-2.5">
-                  {needsLook(e) ? (
-                    <StatusBadge compact state="warning" />
-                  ) : null}
-                  <Caption>{e.count || ""}</Caption>
-                </div>
-              }
-            />
-          ))}
-          {matching.length === 0 ? (
-            <Caption className="p-3">No event matches.</Caption>
-          ) : null}
-          {hiddenEvents > 0
-            ? more(
-                hiddenEvents,
-                () => setView({ allEvents: true }),
-                "events-more",
-              )
-            : null}
+          <div className="flex flex-col gap-4">
+            {groups.map((g) =>
+              group(g.title, g.senders.map(senderRow(g.kind))),
+            )}
+            {groups.length === 0 ? <Caption>No event matches.</Caption> : null}
+          </div>
         </Card>
         <div className="sticky top-0 min-w-0">
           <Card
             variant="outline"
             title="Tell these"
-            padding="p-2"
+            padding="px-4 py-3"
             testId="listeners-detail"
           >
-            {banner ? (
-              <AlertBanner
-                variant="error"
-                quiet
-                showIcon={false}
-                animate={false}
-                className="mx-1.5 mb-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span>{banner}</span>
-                  <Button2 title="Unwire all" size="sm" onClick={unwireAll} />
-                </div>
-              </AlertBanner>
-            ) : null}
-            {/* The screen map's Tell these (mark 15): what's wired as
-                saved first, then the workflow, then the rest. Only the
-                checkbox ticks: the row is its label. */}
-            {shownListeners.filter((l) => l.saved).map(listenerRow)}
-            {offers(event) ? (
-              <ListRow
-                testId="listener-workflow"
-                leading={
-                  <Checkbox
-                    checked={workflow.isOn(event)}
-                    onChange={() => {
-                      setPicked(event.key);
-                      workflow.flip(event);
-                    }}
-                    ariaLabel={`${workflow.name} starts on ${event.eventName}`}
-                  />
-                }
-                title={`${workflow.name} (starts a job)`}
-              />
-            ) : null}
-            {shownListeners.filter((l) => !l.saved).map(listenerRow)}
-            {listeners.length === 0 && !offers(event) ? (
-              <Caption className="p-3">
-                Nothing on this dashboard handles this event.
-              </Caption>
-            ) : null}
-            {hiddenListeners > 0
-              ? more(
-                  hiddenListeners,
-                  () => setView({ allListeners: true }),
-                  "listeners-more",
-                )
-              : null}
+            <div className="flex flex-col gap-4">
+              {banner ? (
+                <AlertBanner
+                  variant="error"
+                  quiet
+                  showIcon={false}
+                  animate={false}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{banner}</span>
+                    <Button2 title="Unwire all" size="sm" onClick={unwireAll} />
+                  </div>
+                </AlertBanner>
+              ) : (
+                <Caption>{whenText(event)}</Caption>
+              )}
+              {offers(event)
+                ? group(
+                    "Workflow",
+                    <ListRow
+                      testId="listener-workflow"
+                      className="rounded-lg border"
+                      leading={
+                        <Checkbox
+                          checked={workflow.isOn(event)}
+                          onChange={() => {
+                            setPicked(event.key);
+                            workflow.flip(event);
+                          }}
+                          ariaLabel={`${workflow.name} starts on ${event.eventName}`}
+                        />
+                      }
+                      title={`Start a job in ${workflow.name}`}
+                    />,
+                  )
+                : null}
+              {/* Only the checkbox ticks: the row is its label. */}
+              {listeners.length
+                ? group("Widgets", listeners.map(listenerRow))
+                : null}
+              {listeners.length === 0 && !offers(event) ? (
+                <Caption>Nothing on this dashboard handles this event.</Caption>
+              ) : null}
+            </div>
           </Card>
         </div>
       </div>

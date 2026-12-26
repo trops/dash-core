@@ -183,7 +183,7 @@ it("a bot row shows its step panel; Edit bot opens its window; a stop opens in t
   draw();
   pick(row(1));
   expect(screen.queryByTestId("bot-window")).toBeNull();
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
   expect(screen.getByTestId("workflow-bot-summary")).toHaveTextContent(
     "SOUL.md",
   );
@@ -202,7 +202,7 @@ it("a bot row shows its step panel; Edit bot opens its window; a stop opens in t
     name: "Approve the plan",
   });
   fireEvent.click(screen.getByRole("button", { name: "Back to Coder" }));
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
 });
 
 // The board (DASH-337): a new step has a + over it, and what that + adds
@@ -236,7 +236,7 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   fireEvent.click(screen.getByRole("menuitem", { name: "Stop for my OK" }));
   // It's added at once, and Coder's list stays (TEAM-018 AC20).
   expect(screen.queryByText("Coder · stop for my OK")).toBeNull();
-  expect(screen.getByText("Step 2")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
   await waitFor(() => expect(saves).toHaveLength(1));
   expect(saves[0].id).toBe("coder");
   expect(saves[0].checks.steps.map((x) => x.name)).toEqual([
@@ -255,7 +255,7 @@ it("+ adds a stop or a check to the bot above it, and asks which bot", async () 
   // Nothing picked, nothing added: back on Triage.
   expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to Triage" }));
-  expect(screen.getByText("Step 1")).toBeInTheDocument();
+  expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
   expect(checkNames()).toEqual(["Ticket has a size and a label"]);
   // Before the first bot only a bot can go.
   plusAt("Add a step before step 1");
@@ -475,9 +475,9 @@ describe("the Workflow screen (DASH-336)", () => {
   });
 });
 
-// C8: When it ends › Show the result in wires the last bot's result to a
+// C8: Workflow complete › Show the result in a widget wires the last bot's result to a
 // widget, the same listener Dashboard settings › Wiring writes.
-it("When it ends › Show the result in wires the last bot's result to a widget", () => {
+it("Workflow complete › Show the result in a widget wires the last bot's result to a widget", () => {
   const widget = {
     id: "w1",
     component: "Tickets",
@@ -491,7 +491,11 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
   const ws = { id: 1, name: "Code Factory", layout: [widget] };
   const { rerender } = render(<WorkflowView workspace={ws} team={team} />);
   pick(screen.getByTestId("workflow-end"));
-  fireEvent.change(screen.getByLabelText("Show the result in"), {
+  fireEvent.click(screen.getByRole("button", { name: "Add to On success" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Show the result in a widget/ }),
+  );
+  fireEvent.change(screen.getByLabelText("Widget"), {
     target: { value: "w1|showTicket" },
   });
   window.removeEventListener("dash:wire-bot-to-widget", on);
@@ -522,13 +526,11 @@ it("When it ends › Show the result in wires the last bot's result to a widget"
       team={team}
     />,
   );
-  expect(screen.getByTestId("workflow-end")).toHaveTextContent(
-    /show the result in the /,
-  );
+  expect(screen.getByTestId("workflow-end")).toHaveTextContent("Shows in ");
 });
 
 // DASH-337: Dash's Bot results widget set to show the last bot already
-// shows its result: the end row says so, and Show the result in has it.
+// shows its result: the end row says so, and On success has it.
 it("a Bot results widget showing the last bot is where its result shows", () => {
   const ws = {
     id: 1,
@@ -544,12 +546,10 @@ it("a Bot results widget showing the last bot is where its result shows", () => 
   };
   render(<WorkflowView workspace={ws} team={team} />);
   expect(screen.getByTestId("workflow-end")).toHaveTextContent(
-    /show the result in the Open tickets widget/,
+    "Shows in Open tickets",
   );
   pick(screen.getByTestId("workflow-end"));
-  expect(screen.getByLabelText("Show the result in")).toHaveValue("r1|results");
-  // It shows there already: no Bot activity widget to add.
-  expect(screen.queryByText("Add it here")).toBeNull();
+  expect(screen.getByLabelText("Widget")).toHaveValue("r1|results");
 });
 
 // DASH-337 (screen map marks 57, 61, 62, 81; the owner's call, 2026-12-15):
@@ -966,18 +966,22 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
       ).toEqual(["Your checks2T", "From packages", "Built in1The "]),
     );
     expect(screen.getByText("None yet.")).toBeInTheDocument();
-    expect(screen.queryByText("If it fails")).toBeNull();
+    expect(
+      within(screen.getByLabelText("Details")).queryByText("If it fails"),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
     expect(screen.queryByTestId("check-picker")).toBeNull();
     expect(screen.getByText("CI passed.")).toBeInTheDocument();
-    expect(screen.getByText("If it fails")).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Details")).getByText("If it fails"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove check" })).toBeNull();
     // All checks: back on the list. Cancel: back on the bot. Still nothing.
     fireEvent.click(screen.getByRole("button", { name: "Back to All checks" }));
     expect(screen.getByTestId("check-picker")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "The PR's CI passed" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
     expect(saves).toHaveLength(0);
   });
@@ -1001,7 +1005,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 1 of/)).toBeInTheDocument();
   });
 
   it("a check that couldn't be added says why and stays on its page", async () => {
@@ -1059,7 +1063,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
       backTo: "coder",
       check: { kind: "command", command: "npm test" },
     });
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
   });
 
   it("a bot's own check opens on its page, without the list", async () => {
@@ -1194,7 +1198,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     fireEvent.click(button("Save"));
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0].checks.steps[0].onFail).toBe("keep");
-    expect(await screen.findByText("Step 1")).toBeInTheDocument();
+    expect(await screen.findByText(/^Step 1 of/)).toBeInTheDocument();
     expect(screen.queryByTestId("confirmation-modal")).toBeNull();
   });
 
@@ -1211,7 +1215,7 @@ describe("a check step (DASH-350, marks 95, 96)", () => {
     fireEvent.click(
       within(screen.getByTestId("confirmation-modal")).getByText("Discard"),
     );
-    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
     openCheck(0, SIZE);
     expect(screen.getByRole("radio", { name: "Send back" })).toBeChecked();
     expect(saves).toHaveLength(0);
@@ -1578,7 +1582,7 @@ describe("a bot's step panel (AC18)", () => {
     openCheck(0, /^CI/);
     expect(screen.getByText("Coder · check 2 of 3")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove check" }));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(await screen.findByText("Removed Coder's check: CI.")).toBeTruthy();
     await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
     fireEvent.click(screen.getByText("Undo"));
@@ -1601,7 +1605,7 @@ describe("a bot's step panel (AC18)", () => {
       checks: { steps: [{ kind: "you", name: "You approve" }] },
     });
     // The list stays, no message (AC20).
-    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 2 of/)).toBeInTheDocument();
     expect(screen.queryByText(/^Added/)).toBeNull();
     expect(screen.queryByText("Undo")).toBeNull();
   });
@@ -1611,7 +1615,7 @@ describe("a bot's step panel (AC18)", () => {
     pick(row(0));
     fireEvent.click(screen.getByRole("button", { name: "Remove CI" }));
     await waitFor(() => expect(orders()).toEqual([["Lint", "Review"]]));
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Step 1 of/)).toBeInTheDocument();
     expect(screen.getByText(/^Removed .*'s check: CI\.$/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Undo"));
     await waitFor(() => expect(orders()[1]).toEqual(["Lint", "CI", "Review"]));
@@ -1717,4 +1721,33 @@ it("a step's card names its tools, its files and what it asks before", () => {
   expect(rows.Files).toEqual(["Read only, only in ~/notes"]);
   expect(rows["Asks before"][0]).toMatch(/^Anything that sends/);
   expect(rows.Commands).toBeUndefined();
+});
+
+// TEAM-018 AC34 (John 2026-12-25): the brief is the line's first row.
+it("Read the brief is above What starts a job; unsaved words ask first", async () => {
+  const onSaveBrief = jest.fn(async () => ({}));
+  render(
+    <WorkflowView
+      workspace={{ id: 1, name: "Code Factory", brief: { goal: "Ship fixes" } }}
+      team={team}
+      onSaveBrief={onSaveBrief}
+    />,
+  );
+  const row = screen.getByTestId("workflow-brief-row");
+  expect(row).toHaveTextContent("Read the briefShip fixes");
+  expect(
+    row.compareDocumentPosition(screen.getByTestId("workflow-start")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  pick(row);
+  fireEvent.change(screen.getByLabelText(/^What do you want/), {
+    target: { value: "New" },
+  });
+  pick(screen.getByTestId("workflow-start"));
+  expect(screen.getByText("Discard unsaved changes?")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^What do you want/)).toHaveValue("New");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(onSaveBrief).toHaveBeenCalledWith({ goal: "New" }),
+  );
 });

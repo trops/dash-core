@@ -22,9 +22,12 @@ import {
   FAIL_INK,
   Field,
   KINDS,
+  Section,
   StepFooter,
   stepSummary,
 } from "./WorkflowParts";
+import { StepOutcome } from "./StepOutcome";
+import { WaysPicker } from "../../Messages/WaysPicker";
 
 /**
  * A bot step's panel (bot-teams TEAM-018 AC18; screen map mark 99): "Step
@@ -79,7 +82,7 @@ function LimitRow({ label, first = false, children }) {
  * checks' tries: nothing to try again without a check) and Max turns per
  * try (Edit bot › Model's own; the Dash default until it has one).
  */
-function BotLimits({ bot, onEdit }) {
+function BotLimits({ bot, on, onEdit }) {
   const defaultTurns = useDefaultTurns();
   const checks = bot.checks || null;
   const hasChecks = !!(checks && (checks.steps || []).length);
@@ -87,7 +90,7 @@ function BotLimits({ bot, onEdit }) {
   const turns = turnsState(own.steps, defaultTurns);
   const byDefault = turnsState(undefined, defaultTurns).value;
   return (
-    <div role="group" aria-label="Limits" data-testid="workflow-bot-limits">
+    <Section at="work" on={on} label="Limits" testId="workflow-bot-limits">
       <Card variant="outline" padding="p-0">
         <LimitRow first label="Number of tries">
           <NumberStepper
@@ -124,7 +127,7 @@ function BotLimits({ bot, onEdit }) {
           />
         </LimitRow>
       </Card>
-    </div>
+    </Section>
   );
 }
 
@@ -279,6 +282,14 @@ function BotChecks({ bot, steps, added, onPick, onMove, onRemove, onAdd }) {
  * @param {object} bot
  * @param {object} [team]    the team's settings (what its bots may do)
  * @param {number} n         its number on the line (only bots are numbered)
+ * @param {number} of        how many bots the line has
+ * @param {object} workspace the dashboard (its widgets show results)
+ * @param {string} [nextBot] the name of the bot after it
+ * @param {string} [prevBot] the name of the bot before it
+ * @param {string} [at]      the part its picked line shows (AC28)
+ * @param {(d: -1|1) => void} onGo  ‹ ›: the step before or after (AC29)
+ * @param {(botId) => Promise} [onAddWidget]  a Bot results widget for it
+ * @param {() => Promise} [onAddActivity]  the team's Bot activity widget
  * @param {object[]} steps   workflowModel.lineSteps
  * @param {() => void} onEdit        Edit bot
  * @param {(patch) => void} onChange saves some of the bot's settings
@@ -292,6 +303,14 @@ export function BotStepPanel({
   bot,
   team = null,
   n,
+  of = n,
+  workspace = null,
+  nextBot = null,
+  prevBot = null,
+  at = null,
+  onGo,
+  onAddWidget = null,
+  onAddActivity = null,
   steps = [],
   canUp,
   canDown,
@@ -310,9 +329,35 @@ export function BotStepPanel({
   return (
     <>
       <DetailHead
-        kicker={`Step ${n}`}
+        kicker={`Step ${n} of ${of}`}
         title={bot.name || "Bot"}
-        action={<Button2 title="Edit bot" size="sm" onClick={onEdit} />}
+        action={
+          <div className="flex items-center gap-1.5">
+            <ButtonIcon3
+              icon="chevron-left"
+              variant="outline"
+              size="sm"
+              ariaLabel="Previous step"
+              tooltip={
+                prevBot ? `Previous step: ${prevBot}` : "This is the first step"
+              }
+              disabled={!prevBot}
+              onClick={() => onGo(-1)}
+            />
+            <ButtonIcon3
+              icon="chevron-right"
+              variant="outline"
+              size="sm"
+              ariaLabel="Next step"
+              tooltip={
+                nextBot ? `Next step: ${nextBot}` : "This is the last step"
+              }
+              disabled={!nextBot}
+              onClick={() => onGo(1)}
+            />
+            <Button2 title="Edit bot" size="sm" onClick={onEdit} />
+          </div>
+        }
       />
       <Card variant="outline" padding="px-3 py-3">
         <div
@@ -346,7 +391,7 @@ export function BotStepPanel({
           ))}
         </div>
       </Card>
-      <BotLimits bot={bot} onEdit={onChange} />
+      <BotLimits bot={bot} on={at === "work"} onEdit={onChange} />
       <BotChecks
         bot={bot}
         steps={steps}
@@ -356,6 +401,18 @@ export function BotStepPanel({
         onRemove={onRemoveCheck}
         onAdd={onAddCheck}
       />
+      {["pass", "fail"].map((side) => (
+        <StepOutcome
+          key={`${bot.id}-${side}`}
+          side={side}
+          bot={bot}
+          workspace={workspace}
+          nextBot={nextBot}
+          on={at === side}
+          onChange={onChange}
+          onAddWidget={side === "pass" ? onAddWidget : onAddActivity}
+        />
+      ))}
       <StepFooter
         canUp={canUp}
         canDown={canDown}
@@ -383,9 +440,16 @@ export function BackToBot({ name, onBack }) {
 
 /**
  * A stop's panel: "<bot> · stop for my OK" and its name, which the job's
- * approval card shows; ↑ ↓ among its bot's checks, and Remove stop.
+ * approval card shows, and where it asks you (AC31); ↑ ↓ among its bot's checks, and Remove stop.
  */
-export function StopStepPanel({ place, name, onName, ...footer }) {
+export function StopStepPanel({
+  place,
+  name,
+  onName,
+  askIn = null,
+  onAskIn,
+  ...footer
+}) {
   const [text, setText] = useState(name);
   useEffect(() => setText(name), [name]);
   const save = () => {
@@ -407,6 +471,7 @@ export function StopStepPanel({ place, name, onName, ...footer }) {
           />
         </Field>
       </div>
+      <WaysPicker asking label="Ask me in" value={askIn} onChange={onAskIn} />
       <StepFooter {...footer} what="stop" />
     </>
   );

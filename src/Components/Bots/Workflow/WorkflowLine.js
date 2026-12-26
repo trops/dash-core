@@ -20,6 +20,7 @@ const kindsAt = (at) => (at > 0 ? ["bot", "check", "stop"] : ["bot"]);
  * @param {(botId) => void} onPick
  * @param {() => void} onPickNew
  * @param {(at, kind) => void} onAdd  the + over the bot at `at`
+ * @param {(bot, i) => ReactNode} [flowOf]  what happens in a bot's step (AC28)
  */
 export function WorkflowLine({
   line = [],
@@ -30,6 +31,7 @@ export function WorkflowLine({
   onPick,
   onPickNew,
   onAdd,
+  flowOf = () => null,
 }) {
   const adding = newAt !== null;
   const gap = (at, label) => (
@@ -63,6 +65,7 @@ export function WorkflowLine({
               checks={checksOf(steps, b.id)}
               selected={picked === b.id}
               onPick={() => onPick(b.id)}
+              flow={flowOf(b, i)}
             />
           </React.Fragment>
         );

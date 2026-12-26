@@ -8,7 +8,27 @@
 const { Notification } = require("electron");
 const Store = require("electron-store");
 
+const { cleanHours, cleanWays, MAC } = require("../bots/messageWays");
+const { cleanWhen } = require("../bots/messenger");
+
 const store = new Store({ name: "dash-notifications" });
+
+/**
+ * Where Dash reaches you, when, and about what (app-navigation AC22). `held`
+ * and `problems` are messenger.js's own.
+ */
+function messagePreferences() {
+  const ways = cleanWays(store.get("ways", []));
+  const def = store.get("defaultWay", MAC);
+  return {
+    ways,
+    defaultWay: ways.some((w) => w.id === def) ? def : MAC,
+    when: cleanWhen(store.get("when", null)),
+    hours: cleanHours(store.get("hours", null)),
+    problems: store.get("problems", {}),
+    held: store.get("held", []),
+  };
+}
 
 // --- Rate limiting ---
 // Sliding window: max 10 notifications per 60s per widget
@@ -183,6 +203,7 @@ const notificationController = {
         globalEnabled: store.get("globalEnabled", true),
         doNotDisturb: store.get("doNotDisturb", false),
         instances: store.get("instances", {}),
+        ...messagePreferences(),
       };
     } catch (error) {
       console.error(
@@ -230,6 +251,7 @@ const notificationController = {
    * @param {Object} settings
    * @param {boolean} [settings.globalEnabled]
    * @param {boolean} [settings.doNotDisturb]
+   * @param {object[]} [settings.ways]  and defaultWay, when, hours
    * @returns {{ success: boolean }}
    */
   setGlobal: (settings) => {
@@ -240,9 +262,17 @@ const notificationController = {
       if (typeof settings.doNotDisturb === "boolean") {
         store.set("doNotDisturb", settings.doNotDisturb);
       }
+      if (Array.isArray(settings.ways))
+        store.set("ways", cleanWays(settings.ways));
+      if (typeof settings.defaultWay === "string")
+        store.set("defaultWay", settings.defaultWay);
+      if (settings.when) store.set("when", cleanWhen(settings.when));
+      if (settings.hours) store.set("hours", cleanHours(settings.hours));
+      if (settings.problems) store.set("problems", settings.problems);
+      if (Array.isArray(settings.held)) store.set("held", settings.held);
       console.log(
         "[notificationController] Global settings updated:",
-        settings,
+        Object.keys(settings).join(", "),
       );
       return { success: true };
     } catch (error) {

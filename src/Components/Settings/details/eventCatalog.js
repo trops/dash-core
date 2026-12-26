@@ -338,3 +338,28 @@ export function getBotEmitters(bots, toolSources, workspaceId) {
     ),
   }));
 }
+
+/**
+ * The dashboard's lead(s), named like getBotEmitters' entries. A lead's
+ * answers never go on the event bus, so it isn't a source to pick, but it
+ * is there: Wiring must not call it removed, and a Bot results widget shows
+ * its last answer (it reads it from the lead's runs, not the event).
+ */
+export function getLeadSources(bots, workspaceId) {
+  return (Array.isArray(bots) ? bots : [])
+    .filter(
+      (b) =>
+        b &&
+        b.role === "lead" &&
+        b.workspaceId !== null &&
+        b.workspaceId !== undefined &&
+        isOnTeam(b, workspaceId),
+    )
+    .map((b) => ({
+      component: `bot:${b.ref}`,
+      itemId: b.id,
+      label: `${b.name} (bot)`,
+      events: [],
+      lead: true,
+    }));
+}
