@@ -93,6 +93,12 @@ function ownPickOf(bot, workspace, type, s, saved, byName) {
   return s.value === saved ? "" : s.value;
 }
 
+/** What a bot came with to set up a service Dash doesn't list. */
+const setupFor = (rows, type) =>
+  rows
+    .flatMap((r) => r.bot.providers || [])
+    .find((p) => p && p.type === type && p.setup)?.setup || null;
+
 /** The dashboard's saved account for a type: its own, else the app default. */
 export function savedDashboardAccount(workspace, type, providers) {
   const own = workspace && workspace.serviceAccounts?.[type];
@@ -221,6 +227,8 @@ export function buildConnections({
       type,
       label: prettyServer(type),
       providerClass,
+      // It came with a bot here: how its maker's connection is set up.
+      setup: setupFor(botRows, type),
       accounts: list.map((p) => ({
         name: p.name,
         isDefaultForType: !!p.isDefaultForType,

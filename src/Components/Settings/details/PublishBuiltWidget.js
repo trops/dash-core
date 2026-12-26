@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { ConnectionsPublished, PublishedConnections } from "./OwnConnections";
 import {
   AlertBanner,
   Button,
@@ -132,6 +133,7 @@ export const PublishBuiltWidget = ({ appId, packageName, onPublished }) => {
       {result ? (
         <span data-testid="publish-built-done">
           {publishedText(result, packageName)}
+          <ConnectionsPublished connections={plan && plan.connections} />
         </span>
       ) : (
         <>
@@ -185,6 +187,7 @@ export const PublishBuiltWidget = ({ appId, packageName, onPublished }) => {
                   {`Publishes as a new version of ${plan.publishAs}, already in your account.`}
                 </span>
               ) : null}
+              <PublishedConnections connections={plan.connections} />
               {findings ? (
                 <div
                   className="flex flex-col gap-1"

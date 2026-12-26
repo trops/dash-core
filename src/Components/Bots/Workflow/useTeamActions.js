@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { PublishBotDialog } from "../PublishBotDialog";
 import { useRegistryAuthGate } from "../../../hooks/useRegistryAuthGate";
+import { CantPublishModal } from "../../Settings/details/OwnConnections";
 import { openCreate } from "../../../utils/openCreate";
 
 function botsApi() {
@@ -24,6 +25,8 @@ export function useTeamActions({ workspace, refresh, setNote }) {
   const { ensureAuthed, authGate, isAuthGateOpen } = useRegistryAuthGate();
   const [publish, setPublish] = useState(null); // { target, preview, result, error }
   const [publishing, setPublishing] = useState(false);
+  // It uses a connection nobody else could run: { problems, what?, verb? }.
+  const [stopped, setStopped] = useState(null);
 
   // `onMade(bot)`: called with the bot once it's made (a step's "make a
   // new one" puts it in the line there, DASH-321). It opens the Create
@@ -56,6 +59,8 @@ export function useTeamActions({ workspace, refresh, setNote }) {
   const exportTeam = async () => {
     const b = botsApi();
     if (!b || !b.exportTeam || !workspace) return;
+    if (!(await ensureAuthed({ message: "Sign in to export this team." })))
+      return;
     const r =
       (await b.exportTeam(workspace.id, { name: workspace.name })) || {};
     if (r.saved) {
@@ -66,6 +71,8 @@ export function useTeamActions({ workspace, refresh, setNote }) {
         text: `Saved ${file} (${plural(r.members, "bot", "bots")}).`,
         details: r.notIncluded || [],
       });
+    } else if (r.connectionProblems) {
+      setStopped({ problems: r.connectionProblems, verb: "exported" });
     } else if (r.error) setNote({ text: r.error });
   };
 
@@ -83,6 +90,13 @@ export function useTeamActions({ workspace, refresh, setNote }) {
       name: workspace.name,
     };
     const preview = (await b.previewPublish(target)) || {};
+    if (preview.connectionProblems) {
+      setStopped({
+        what: kind === "team" ? "team" : "bot",
+        problems: preview.connectionProblems,
+      });
+      return;
+    }
     if (preview.error) {
       setNote({ text: preview.error });
       return;
@@ -123,6 +137,15 @@ export function useTeamActions({ workspace, refresh, setNote }) {
 
   const dialogs = (
     <>
+      {stopped ? (
+        <CantPublishModal
+          isOpen
+          what="team"
+          {...stopped}
+          onBack={() => setStopped(null)}
+          onOpenConnections={() => setStopped(null)}
+        />
+      ) : null}
       {publish ? (
         <PublishBotDialog
           open

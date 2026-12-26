@@ -10,10 +10,12 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
-const ctrl = fs.readFileSync(
-  path.join(__dirname, "..", "controller", "botController.js"),
-  "utf8",
-);
+// What leaves Dash (export, publish) sits beside the controller it's part of.
+const ctrl = ["botController.js", "botShareMethods.js"]
+  .map((f) =>
+    fs.readFileSync(path.join(__dirname, "..", "controller", f), "utf8"),
+  )
+  .join("\n");
 const api = fs.readFileSync(
   path.join(__dirname, "..", "api", "botApi.js"),
   "utf8",

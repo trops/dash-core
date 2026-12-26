@@ -818,7 +818,7 @@ const profileController = {
   async planBuiltPublish(appId, packageName) {
     try {
       const { planBuiltPublish } = require("../profile/publishBuilt");
-      return await planBuiltPublish(String(packageName || ""));
+      return await planBuiltPublish(String(packageName || ""), {}, appId);
     } catch (e) {
       return fail(e);
     }

@@ -297,6 +297,16 @@ async function searchRegistry(query = "", filters = {}) {
  * @returns {Promise<Object|null>} Package data or null if not found
  */
 async function getPackage(packageName) {
+  const pkg = await findPackage(packageName);
+  if (!pkg || pkg.type !== "connection") return pkg;
+  const { setupOf } = require("../mcp/connectionRecipe");
+  const scope = String(pkg.scope || "").replace(/^@/, "");
+  const recipe = { ...pkg.connection, name: pkg.displayName };
+  const id = `@${scope}/${pkg.name}`.toLowerCase();
+  return { ...pkg, setup: setupOf(id, recipe) };
+}
+
+async function findPackage(packageName) {
   if (!packageName) return null;
 
   const index = await fetchRegistryIndex();

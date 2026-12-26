@@ -1,7 +1,8 @@
 /**
  * widgetNeeds.js — what each installed widget needs from its connections
  * beyond what its config declares: the tools it calls and the connector it
- * was built with, kept in its package.json. Read once from the main process
+ * was built with (and how to set up one its maker published), kept in its
+ * package.json. Read once from the main process
  * and put on the registered config's `providers`, where every picker looks.
  */
 let needs = {};
@@ -11,6 +12,7 @@ const plain = ({
   connector,
   usesTools: _usesTools,
   builtWith: _builtWith,
+  setup: _setup,
   ...rest
 }) => (rest.named ? { ...rest, connector } : rest);
 

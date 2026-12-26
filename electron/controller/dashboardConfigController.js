@@ -108,6 +108,16 @@ async function exportDashboardConfig(
         ? { team: null, workspace, notIncluded: [] }
         : teamForExport(workspace, options);
 
+    const problems = connectionProblemsOf(
+      appId,
+      workspace,
+      widgetRegistry,
+      teamExport,
+    );
+    if (problems.length) {
+      return { success: false, connectionProblems: problems };
+    }
+
     // Strip publisher-specific personalization (userPrefs,
     // selectedProviders) so the exported file carries a clean
     // template, not one pre-filled with the publisher's paths.
@@ -1021,6 +1031,19 @@ async function processDashboardConfig(
       bots: botsSummary,
     },
   };
+}
+
+/** Its connections only this Mac can run: they'd work for nobody else. */
+function connectionProblemsOf(appId, workspace, widgetRegistry, teamExport) {
+  const { problemsIn } = require("../registry/carriedConnections");
+  const names = new Set(collectComponentNamesFromWorkspace(workspace));
+  const dirs = (widgetRegistry ? widgetRegistry.getWidgets() : [])
+    .filter((w) => (w.componentNames || []).some((n) => names.has(n)))
+    .map((w) => w.path)
+    .filter(Boolean);
+  const { providers = [] } =
+    require("./providerController").listProviders(null, appId) || {};
+  return problemsIn(dirs, providers, teamExport.connectionProblems);
 }
 
 /** The dashboard's team for export, via the bot controller (when it runs). */
@@ -2524,6 +2547,7 @@ function getDashboardPublishPreview(appId, workspaceId, widgetRegistry = null) {
       componentNames: [...componentNames],
       bots: teamExport.team ? describeTeam(teamExport.team) : [],
       botsNotIncluded: teamExport.notIncluded || [],
+      connectionProblems: teamExport.connectionProblems || [],
     };
   } catch (error) {
     console.error(

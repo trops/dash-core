@@ -377,7 +377,8 @@ export const ConnectApp = ({
               <div className="cx-warn">
                 This is a{" "}
                 {server.mcpConfig.transport === "stdio" ? "program" : "server"}{" "}
-                made by <b>{app.maker}</b>
+                {/* Whoever shared it may not have written it. */}
+                {app.shared ? "shared" : "made"} by <b>{app.maker}</b>
                 {app.notBy
                   ? `, not by ${app.notBy}. `
                   : ". Dash hasn't checked it. "}

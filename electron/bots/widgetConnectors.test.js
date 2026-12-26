@@ -9,8 +9,7 @@ const path = require("path");
 const {
   recordConnectors,
   connectionNeeds,
-  ownServers,
-  unknownConnections,
+  anyoneCanSetUp,
   withConnectors,
 } = require("./widgetConnectors");
 
@@ -70,7 +69,6 @@ describe("recordConnectors", () => {
     const dir = folder(["algolia_search_rules"], { Rules: { algolia: OC } });
     recordConnectors(dir, [api, mine]);
     assert.deepEqual(kept(dir), { Rules: { algolia: "own" } });
-    assert.deepEqual(ownServers(kept(dir)), ["algolia"]);
   });
 });
 
@@ -127,11 +125,10 @@ describe("a config that names its connections", () => {
     assert.deepEqual(pkg.dash.connectorVersions, { [SLACK]: "1.2.0" });
   });
 
-  it("says which ones Dash can't set up for others", () => {
-    const dir = named([{ id: SLACK }, { id: "slak-mcp" }, { id: "own/home" }]);
-    assert.deepEqual(unknownConnections(dir, []), ["slak-mcp"]);
-    assert.deepEqual(unknownConnections(dir, [conn("S", "slak-mcp", [])]), []);
-    assert.deepEqual(ownServers(recordConnectors(dir, [])), ["home"]);
+  it("says which ones every Dash can set up", () => {
+    assert.equal(anyoneCanSetUp(SLACK), true);
+    assert.equal(anyoneCanSetUp("mcp.linear.app"), true);
+    assert.equal(anyoneCanSetUp("slak-mcp"), false);
   });
 
   it("a widget that reads a key too isn't called a tool one", () => {

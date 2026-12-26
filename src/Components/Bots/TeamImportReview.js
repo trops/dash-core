@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   AlertBanner,
   Button,
+  Button2,
   Button3,
   Checkbox,
   SectionLabel,
@@ -9,6 +10,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { useConnectionSetup } from "../Connections/connectionSetup";
 import { TeamSettingsForm } from "./TeamSettingsForm";
 import {
   BotSettingsInstall,
@@ -140,6 +142,11 @@ export const TeamImportReview = ({
 
   const { manifest, plan, fileName, source } = preview || {};
   const [choices, setChoices] = useState({});
+  // Connections set up from here, with what came in the file: { [type]: name }.
+  const [added, setAdded] = useState({});
+  const setup = useConnectionSetup((type, name) =>
+    setAdded((prev) => ({ ...prev, [type]: name })),
+  );
   // Its settings (DASH-57): filled in here, used by its bots as {name}.
   const [values, setValues] = useState({});
   // Each bot's own settings (DASH-136): { [role]: { [name]: value } }.
@@ -188,7 +195,25 @@ export const TeamImportReview = ({
       [role]: { ...(prev[role] || {}), [type]: name },
     }));
 
-  const providerLine = (role, need) => {
+  const providerLine = (role, planned) => {
+    const made = added[planned.type];
+    const need = made ? { ...planned, options: [made] } : planned;
+    if (!need.options.length && need.setup) {
+      const { id, name } = need.setup;
+      return (
+        <div key={need.type} className="flex items-center gap-3">
+          <span className={`text-xs ${muted}`}>
+            {`${need.type}: `}
+            <span className="font-mono">{id}</span>
+          </span>
+          <Button2
+            size="sm"
+            title={`Set up ${name}`}
+            onClick={() => setup.setUp({ ...need, connector: id })}
+          />
+        </div>
+      );
+    }
     if (!need.options.length) {
       return (
         <span key={need.type} className={`text-xs ${status.error.icon}`}>
@@ -467,6 +492,7 @@ export const TeamImportReview = ({
           />
         </div>
       </div>
+      {setup.window}
     </section>
   );
 };

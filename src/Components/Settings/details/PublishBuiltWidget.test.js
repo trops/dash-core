@@ -62,6 +62,26 @@ describe("PublishBuiltWidget", () => {
     expect(box.className).toMatch(/\btext-gray-200\b/);
   });
 
+  test("says which connection of yours goes out with it", async () => {
+    const connections = [
+      {
+        id: "@trops/orders",
+        name: "Orders",
+        runs: "npx x",
+        asks: [],
+        tools: 0,
+      },
+    ];
+    mount({
+      planBuiltPublish: jest.fn().mockResolvedValue({ ...plan, connections }),
+    });
+    expect(await screen.findByTestId("own-connections")).toHaveTextContent(
+      "@trops/orders",
+    );
+    fireEvent.click(screen.getByText("Publish to my account"));
+    expect(await screen.findByText(/Published your connection/)).toBeVisible();
+  });
+
   test("private by default, and publishes with that", async () => {
     const { onPublished } = mount();
     const priv = await screen.findByLabelText("Private — only you");

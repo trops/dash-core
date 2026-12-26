@@ -40,6 +40,7 @@
 
 const { RESULT_NAME_RE } = require("./botSchema");
 const accounts = require("../../src/utils/serviceAccounts"); // DASH-335
+const carried = require("../registry/carriedConnections");
 const { STYLES } = require("./aiDefaults");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
@@ -184,11 +185,9 @@ function buildTeamManifest({
   );
   const declared = cleanSettings(settings).settings;
   const settingNames = declared.map((d) => d.name);
-  const typeOf = new Map(
-    (Array.isArray(providers) ? providers : [])
-      .filter((p) => p && p.name)
-      .map((p) => [p.name, p.type || null]),
-  );
+  const named = (providers || []).filter((p) => p && p.name);
+  const typeOf = new Map(named.map((p) => [p.name, p.type || null]));
+  const carries = new Map(named.map((p) => [p.name, p.carries]));
   const notIncluded = [];
 
   // Unique roles from member names.
@@ -214,7 +213,9 @@ function buildTeamManifest({
         continue;
       }
       const sel = selections[providerName];
-      providersOut.push({ type, tools: Array.isArray(sel) ? [...sel] : null });
+      const connection = carries.get(providerName);
+      const tools = Array.isArray(sel) ? [...sel] : null;
+      providersOut.push({ type, tools, ...(connection && { connection }) });
     }
     // Its own settings (DASH-136): declared, never their values.
     const ownSettings = cleanSettings(bot.settings, { of: "a bot" }).settings;
@@ -699,10 +700,7 @@ function validateTeamManifest(input) {
             cron: s && s.cron,
             prompt: (s && s.prompt) || "",
           })),
-          providers: provs.map((p) => ({
-            type: p && p.type,
-            tools: p && Array.isArray(p.tools) ? [...p.tools] : null,
-          })),
+          providers: provs.map(carried.readProvider),
           publishes: pubs.map((p) => ({
             name: p && p.name,
             label: (p && p.label) || "",
@@ -909,7 +907,8 @@ function planTeamInstall(
           : options.length === 1
             ? options[0]
             : null;
-        needs.push({ type: p.type, options, chosen });
+        const { setup } = options.length ? {} : carried.setupFrom(p.connection);
+        needs.push({ type: p.type, options, chosen, ...(setup && { setup }) });
         if (chosen && !mcpServers.includes(chosen)) {
           mcpServers.push(chosen);
           if (Array.isArray(p.tools)) toolSelections[chosen] = [...p.tools];
@@ -938,7 +937,7 @@ function planTeamInstall(
           workspaceId,
           mcpServers,
           toolSelections,
-          providers: accounts.declaredServices(e).map((type) => ({ type })),
+          providers: accounts.declaredServices(e).map(carried.declaredBy(e)),
           schedules: e.schedules.map((s) => ({
             cron: s.cron,
             prompt: s.prompt,

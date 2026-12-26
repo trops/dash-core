@@ -160,6 +160,9 @@ export function declaredServices(bot) {
 export function withDeclared(providers, bot) {
   const out = [...(providers || [])];
   for (const type of declaredServices(bot))
-    if (!out.some((p) => p.type === type)) out.push({ type, tools: null });
+    if (!out.some((p) => p.type === type)) {
+      const { connection } = bot.providers.find((p) => p?.type === type);
+      out.push({ type, tools: null, ...(connection ? { connection } : {}) });
+    }
   return out;
 }

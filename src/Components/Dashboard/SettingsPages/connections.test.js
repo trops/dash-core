@@ -290,3 +290,21 @@ describe("Connections (DASH-335)", () => {
     expect(row("Key").svc.accounts).toHaveLength(2);
   });
 });
+
+it("a bot's service knows how the connection it came with is set up", () => {
+  const setup = { id: "@trops/orders", name: "Orders" };
+  const [svc] = buildConnections({
+    workspace: { id: 1 },
+    bots: [
+      {
+        id: "b1",
+        name: "Clerk",
+        workspaceId: 1,
+        mcpServers: [],
+        providers: [{ type: "orders", setup }],
+      },
+    ],
+    appProviders: {},
+  });
+  expect(svc).toMatchObject({ type: "orders", missing: true, setup });
+});

@@ -102,6 +102,9 @@ const HOSTS = {
   "mcp.exa.ai": "Exa",
 };
 
+// "@<username>/<name>", as the Dash registry names a package.
+const REGISTRY_ID = /^@[a-z0-9][\w.-]*\/[a-z0-9][a-z0-9-]*$/i;
+
 const own = () => ({ id: OWN, label: "Your own" });
 const base = (cmd) =>
   String(cmd || "")
@@ -109,7 +112,9 @@ const base = (cmd) =>
     .pop()
     .replace(/\.(cmd|exe)$/i, "");
 
-/** The npm or PyPI package a runner command starts, without its version. */
+/** The npm or PyPI package a runner command starts, without its version:
+ * { name, npm, spec, flagged, rest }. spec has its version; flagged: a flag
+ * named it, so the program to run comes first in rest. */
 function packageRun(command, args) {
   const runner = base(command);
   const npm = ["npx", "bunx", "pnpx"].includes(runner);
@@ -119,13 +124,16 @@ function packageRun(command, args) {
   const list = (args || []).map(String);
   let i = 0;
   while (["-y", "--yes", "-q", "--quiet", "run"].includes(list[i])) i += 1;
-  if (["-p", "--package", "--from", "--spec"].includes(list[i])) i += 1;
+  const flagged = ["-p", "--package", "--from", "--spec"].includes(list[i]);
+  if (flagged) i += 1;
   const spec = list[i];
   // A path, a git address or a placeholder isn't a published package.
   const m = /^((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*)(?:(?:@|==).*)?$/i.exec(
     spec || "",
   );
-  return m ? { name: m[1].toLowerCase(), npm } : null;
+  return m
+    ? { name: m[1].toLowerCase(), npm, spec, flagged, rest: list.slice(i + 1) }
+    : null;
 }
 
 function hostOf(url) {
@@ -138,11 +146,19 @@ function hostOf(url) {
  * @param {object} p  a saved provider ({ type, providerClass, mcpConfig })
  * @returns {null | { id: string, label: "Official"|"Community"|"Your own"|
  *   "Built into Dash"|"Through Claude", maker?: string, notBy?: string,
- *   source?: string }}  null: a key or a live data connection
+ *   source?: string, published?: string }}  null: a key or a live data connection
  */
 function connectorOf(p) {
   const c = p && p.mcpConfig;
   if (!c || !["mcp", "connector"].includes(p.providerClass)) return null;
+  const is = whatItIs(p, c);
+  // The user's own, gone out with a widget of theirs: it's also that one.
+  return typeof c.publishedId === "string" && REGISTRY_ID.test(c.publishedId)
+    ? { ...is, published: c.publishedId.toLowerCase() }
+    : is;
+}
+
+function whatItIs(p, c) {
   if (p.providerClass === "connector") {
     const name = String(c.server || "")
       .replace(/^claude\.ai\s+/i, "")
@@ -150,6 +166,14 @@ function connectorOf(p) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
     return { id: `claude/${name}`, label: "Through Claude" };
+  }
+  // Published by someone, and added here from what they published.
+  if (typeof c.registryId === "string" && REGISTRY_ID.test(c.registryId)) {
+    return {
+      id: c.registryId.toLowerCase(),
+      label: "Community",
+      maker: c.registryId.slice(1).split("/")[0],
+    };
   }
   if (c.transport === "openconnector") {
     return {
@@ -206,8 +230,10 @@ const nameInConfig = ({ connector, type }) =>
   connector ? (connector.id === OWN ? `own/${type}` : connector.id) : null;
 
 module.exports = {
+  REGISTRY_ID,
   nameInConfig,
   connectorOf,
+  packageRun,
   isKnownConnector,
   OWN,
 };

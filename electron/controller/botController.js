@@ -142,9 +142,8 @@ const {
   insideFolders,
   withEventContext,
 } = require("../jobs/jobContext");
-const { saveTeamFile, openTeamFile } = require("./teamFiles");
+const { openTeamFile } = require("./teamFiles");
 const {
-  buildBotPackage,
   registryManifestFor,
   toPackageName,
   nextVersion,
@@ -643,6 +642,7 @@ const botController = {
   ...messageMethods.methods, // messages to the user (TEAM-018 AC30)
   ...leadMethods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
+  ...require("./botShareMethods"), // a team or bot going out of Dash
   ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
   scheduleOnlyReason: so.scheduleOnlyReason, // schedule-only (DASH-321)
   _ready: false,
@@ -4946,32 +4946,6 @@ const botController = {
   },
 
   /**
-   * Export a dashboard's team to a `.team.json` the user saves (bot-teams
-   * TEAM-006, slice 1). The lead is left out; `notIncluded` lists anything
-   * that couldn't travel (widget triggers, providers of unknown type).
-   */
-  async exportTeam(workspaceId, { name, description } = {}) {
-    const bots = teamOf(this._store.list(), workspaceId);
-    const { manifest, notIncluded } = this._teamManifest({
-      name,
-      description,
-      bots,
-      providers: this._providerList(),
-      // Its widget triggers and result listeners go along (5a).
-      dashboardId: workspaceId,
-      workspace: this._loadWorkspace(workspaceId),
-      // Its settings travel, never their values (DASH-57).
-      settings: this.teamValues(workspaceId).declared,
-      usesHandoffs: this.usesHandoffs(workspaceId),
-    });
-    if (!manifest.members.length) {
-      return { saved: false, error: "This dashboard has no bots to export." };
-    }
-    const result = await saveTeamFile(this._getMainWindow(), manifest, name);
-    return { ...result, notIncluded, members: manifest.members.length };
-  },
-
-  /**
    * A dashboard's team for a dashboard package (create-entry 5a, US-027):
    * the manifest (with widget triggers and result listeners by layout widget
    * id), the workspace without bot listener entries (they travel as
@@ -4984,7 +4958,7 @@ const botController = {
       (b) => b.role !== "lead",
     );
     if (!bots.length) return { team: null, workspace, notIncluded: [] };
-    const { manifest, notIncluded } = this._teamManifest({
+    const { manifest, notIncluded, connectionProblems } = this._teamManifest({
       name: name || (workspace && workspace.name) || "Team",
       description,
       bots,
@@ -5001,6 +4975,7 @@ const botController = {
         bots.map((b) => b.id),
       ),
       notIncluded,
+      connectionProblems,
     };
   },
 
@@ -5572,42 +5547,6 @@ const botController = {
         ),
       ),
     ).then((checkPackages) => ({ ...res, checkPackages }));
-  },
-
-  /**
-   * What would be published (TEAM-006 slice 3a): a dashboard's team
-   * (`kind: "team"`) or one bot (`kind: "bot"`). Built here from the
-   * stored bots — the renderer only shows it.
-   */
-  _publishable({ kind, workspaceId, botId, name }) {
-    if (kind === "team") {
-      const bots = teamOf(this._store.list(), workspaceId);
-      const { manifest, notIncluded } = this._teamManifest({
-        name,
-        bots,
-        providers: this._providerList(),
-        settings: this.teamValues(workspaceId).declared,
-        usesHandoffs: this.usesHandoffs(workspaceId),
-      });
-      if (!manifest.members.length) {
-        return { error: "This dashboard has no bots to publish." };
-      }
-      const last = this._store.getTeamSettings(workspaceId).published || null;
-      return { pkg: manifest, notIncluded, last, defaultName: name };
-    }
-    const bot = this._store.get(botId);
-    if (!bot) return { error: "That bot no longer exists." };
-    if (isLead(bot)) return { error: "A team lead can't be published." };
-    const { pkg, notIncluded } = buildBotPackage({
-      bot,
-      providers: this._providerList(),
-    });
-    return {
-      pkg,
-      notIncluded,
-      last: bot.published || null,
-      defaultName: bot.name,
-    };
   },
 
   /** The publish dialog's contents: package, notes, suggested fields, sign-in. */
