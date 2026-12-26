@@ -196,7 +196,7 @@ export const ConnectApp = ({
           throw new Error(`${b.name}: ${res.errors.join(" ")}`);
         }
       }
-      onClose(true);
+      onClose(true, name.trim());
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -209,7 +209,7 @@ export const ConnectApp = ({
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
-        onClose(!!bots);
+        onClose(!!bots, bots ? name.trim() : undefined);
       }}
     >
       <div

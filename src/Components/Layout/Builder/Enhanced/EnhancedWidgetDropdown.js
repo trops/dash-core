@@ -1367,7 +1367,7 @@ export const EnhancedWidgetDropdown = ({
                             <option key={provider} value={provider}>
                               {provider === "none"
                                 ? "No Connections"
-                                : provider}
+                                : connectionName(provider)}
                             </option>
                           ))}
                         </select>

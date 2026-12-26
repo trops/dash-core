@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
+import { connectionName } from "../../utils/widgetConnections";
 import {
   Button2,
   Button3,
@@ -461,7 +462,7 @@ export const WidgetsPage = ({
             { value: "none", label: "No Connections" },
             ...widgetProviderTypes(entries).map((x) => ({
               value: x,
-              label: x,
+              label: connectionName(x),
             })),
           ])}
           {filterSelect("events", "Events", [

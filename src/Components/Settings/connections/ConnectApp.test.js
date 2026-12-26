@@ -79,7 +79,7 @@ it("connects under a free name, then gives it to the picked bot", async () => {
   expect(screen.getByRole("button", { name: /Coder/ })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: /Triage/ }));
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
-  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
+  await waitFor(() => expect(onClose).toHaveBeenCalledWith(true, "GitHub 2"));
   expect(window.mainApi.bots.save).toHaveBeenCalledTimes(1);
   expect(window.mainApi.bots.save).toHaveBeenCalledWith({
     id: "a",
