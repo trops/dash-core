@@ -30,6 +30,7 @@ import { providerSetupNeeds } from "../../Provider/providerSetupNeeds";
 import { resolveProviderName } from "../../../utils/providerResolution";
 import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
+import { changeWithAi } from "../../../Widget/canFixWithAi";
 import { addInPlaceCell, pageScrolls, widgetMenuItems } from "./viewCellParts";
 import { rowTemplate } from "./gridShape";
 import {
@@ -972,6 +973,7 @@ export const LayoutGridContainer = memo(
             onProviderSelect &&
             onProviderSelect(widgetItemId(cellComponent), type, name)
           }
+          onChange={changeWithAi(cellComponent, workspaceScope)}
         >
           {renderComponent(
             cellComponent.component,

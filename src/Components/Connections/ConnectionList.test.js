@@ -41,13 +41,14 @@ const conn = (id, type) => ({
   connector: { id },
 });
 
-function show(declared, providers = {}, picks = {}) {
+function show(declared, providers = {}, picks = {}, onChange = null) {
   const onPick = jest.fn();
   const ui = (has) => (
     <AppContext.Provider value={{ providers: has, credentials: {} }}>
       <ConnectionGate
         rows={connectionRows(declared, (type) => picks[type], has)}
         onPick={onPick}
+        onChange={onChange}
       >
         <p>the widget</p>
       </ConnectionGate>
@@ -124,12 +125,17 @@ test("several: one list, each with what's left to do", () => {
   expect(optional).toMatch(/Slack.*Optional/);
 });
 
-test("an older widget that names nothing: each of Dash's for the service", () => {
-  show([{ type: "algolia", providerClass: "mcp", required: true }]);
-  expect(screen.getByText(/doesn't say which connection/)).toBeTruthy();
-  expect(screen.getAllByTestId("connection-way")).toHaveLength(2);
-  fireEvent.click(screen.getByLabelText(`Set up ${OC}`));
-  expect(screen.getByRole("dialog").textContent).toBe("Algolia by api");
+test("one that doesn't name its connection can't be set up; AI can change it", () => {
+  const onChange = jest.fn();
+  const declared = [{ type: "algolia", providerClass: "mcp", required: true }];
+  show([files, ...declared], {}, {}, onChange);
+  expect(screen.getByText("This widget can't be set up")).toBeTruthy();
+  expect(
+    screen.getByText(/It uses Algolia but doesn't say which/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/^Set up/)).toBeNull();
+  fireEvent.click(screen.getByText("Change with AI"));
+  expect(onChange).toHaveBeenCalled();
 });
 
 test("what Dash can't list opens Settings › Connections", () => {
