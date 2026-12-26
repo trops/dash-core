@@ -49,3 +49,19 @@ export function fixRequestDetail(
     sourcePackage: item.packageId || item._sourcePackage || null,
   };
 }
+
+/** Opens Change with AI on a dashboard's widget; null for one of Dash's own. */
+export const changeWithAi = (item, scope) =>
+  canFixWithAi(item.component)
+    ? () =>
+        window.dispatchEvent(
+          new CustomEvent("dash:edit-widget-with-ai", {
+            detail: fixRequestDetail(
+              item.component,
+              "It uses a connection without saying which one it was made for (connections: [{ id }] in its config).",
+              item,
+              scope,
+            ),
+          }),
+        )
+    : null;

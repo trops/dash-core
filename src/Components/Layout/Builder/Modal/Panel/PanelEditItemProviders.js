@@ -10,7 +10,10 @@ import {
 } from "../../../../../utils/providerUtils";
 import { connectionOption } from "../../../../../utils/connectionFit";
 import { sharedConnection } from "../../../../../utils/providerResolution";
-import { ConnectionRows } from "../../../../Connections/ConnectionList";
+import {
+  CantLabel,
+  ConnectionRows,
+} from "../../../../Connections/ConnectionList";
 import { useConnectionSetup } from "../../../../Connections/connectionSetup";
 import { connectionRows } from "../../../../../utils/connectionRows";
 import { providerLabel } from "../../../../Create/planChecklist";
@@ -147,6 +150,7 @@ export const PanelEditItemProviders = ({
     const current = appProviders[selectedProviders[need.type]]
       ? selectedProviders[need.type]
       : "";
+    if (!current && row.state === "unnamed") return <CantLabel />;
     if (!current && row.state === "setup") {
       return (
         <Button
