@@ -9,6 +9,7 @@ import {
   widgetFacts,
 } from "../utils/issues";
 import { sendReadEvent } from "../utils/widgetEvents";
+import { resolveProviderName } from "../utils/providerResolution";
 
 /**
  * Module-level shared state for MCP server connections.
@@ -186,35 +187,20 @@ export const useMcpProvider = (providerType, options = {}) => {
   // instances) silently miss workspace-level bindings written by
   // the dashboard config bulk edit modal.
   const widgetId = widgetData?.uuidString || widgetData?.uuid || widgetData?.id;
-  const selectedProviderName = (() => {
-    // Widget-level: stored directly on the layout item
-    if (widgetData?.selectedProviders?.[providerType]) {
-      return widgetData.selectedProviders[providerType];
-    }
-    // Workspace-level: stored as workspace.selectedProviders[widgetId][providerType]
-    if (
-      widgetId &&
-      workspace?.workspaceData?.selectedProviders?.[widgetId]?.[providerType]
-    ) {
-      return workspace.workspaceData.selectedProviders[widgetId][providerType];
-    }
-    // The dashboard's account for the type (Dashboard settings ›
-    // Connections, "This dashboard uses", DASH-335).
-    if (workspace?.workspaceData?.serviceAccounts?.[providerType]) {
-      return workspace.workspaceData.serviceAccounts[providerType];
-    }
-    // App-level default for this provider type. `app.providers` is a
-    // map keyed by provider name, so walk its entries.
-    const appProviders = app?.providers;
-    if (appProviders && typeof appProviders === "object") {
-      for (const [name, data] of Object.entries(appProviders)) {
-        if (data?.type === providerType && data?.isDefaultForType === true) {
-          return name;
-        }
-      }
-    }
-    return null;
-  })();
+  // Its code calls tools: that's the kind it needs, whatever its config says.
+  const declared =
+    options.need ||
+    (Array.isArray(widgetData?.providers) ? widgetData.providers : []).find(
+      (p) => p && p.type === providerType,
+    );
+  const selectedProviderName = resolveProviderName({
+    providerType,
+    need: { ...declared, type: providerType, providerClass: "mcp" },
+    layoutItem: widgetData,
+    widgetId,
+    workspace: workspace?.workspaceData,
+    appProviders: app?.providers,
+  });
 
   // Get the provider data (including mcpConfig and credentials)
   // Read from AppContext.providers (not DashboardContext, which has a structural
@@ -222,6 +208,14 @@ export const useMcpProvider = (providerType, options = {}) => {
   const provider = selectedProviderName
     ? app?.providers?.[selectedProviderName]
     : null;
+
+  // Built with one version, run on another: said with what failed.
+  const otherVersion =
+    declared?.builtWith &&
+    provider?.version &&
+    provider.version !== declared.builtWith
+      ? ` (This widget was built with version ${declared.builtWith} of this connection; yours is ${provider.version}.)`
+      : "";
 
   // Merge widget-declared allowedTools with user-configured allowedTools (intersection)
   const effectiveAllowedTools = (() => {
@@ -609,7 +603,7 @@ export const useMcpProvider = (providerType, options = {}) => {
               noteWidgetCallFailed(facts, {
                 ...call,
                 args,
-                error: result.message,
+                error: `${result.message}${otherVersion}`,
               });
               // Every widget tells others what it read (readComplete /
               // readFailed) — sent by Dash, not the widget.
@@ -620,7 +614,7 @@ export const useMcpProvider = (providerType, options = {}) => {
                 noteWidgetCallFailed(facts, {
                   ...call,
                   args,
-                  error: toolErrorText(result.result),
+                  error: `${toolErrorText(result.result)}${otherVersion}`,
                 });
                 readEvent({ ...call, error: toolErrorText(result.result) });
               } else {
@@ -657,6 +651,7 @@ export const useMcpProvider = (providerType, options = {}) => {
     [
       sendCall,
       selectedProviderName,
+      otherVersion,
       effectiveAllowedTools,
       widgetData,
       workspace,
@@ -744,7 +739,11 @@ export const useMcpProvider = (providerType, options = {}) => {
     const facts = widgetFacts(widgetData, workspace);
     const call = { provider: selectedProviderName, tool: "connect" };
     if (status === "error" && error) {
-      noteWidgetCallFailed(facts, { ...call, args: null, error });
+      noteWidgetCallFailed(facts, {
+        ...call,
+        args: null,
+        error: `${error}${otherVersion}`,
+      });
     } else if (status === "connected") {
       noteWidgetCallWorked(facts, call);
     }

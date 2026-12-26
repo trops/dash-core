@@ -1005,6 +1005,11 @@ async function handleRoleTool(deps, ctx, toolName, args = {}) {
                     `- ${toolSignature(t)}${t.description ? ` — ${String(t.description).split("\n")[0].slice(0, 160)}` : ""}`,
                 ),
                 ...(live.notes || []),
+                ...(live.connection
+                  ? [
+                      `In the config: connections: [{ id: "${live.connection}", required: true }]. In the code: useConnection("${live.connection}").`,
+                    ]
+                  : []),
               ].join("\n"),
             );
             continue;

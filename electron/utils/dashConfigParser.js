@@ -24,6 +24,7 @@
 "use strict";
 
 const acorn = require("acorn");
+const { declaredProviders } = require("../../src/utils/widgetConnections");
 
 // Top-level identifier values that are legitimate in a config literal.
 // Anything else resolves to null (which matches the historical "stub
@@ -95,6 +96,9 @@ function parseDashConfig(source) {
         error: "config literal must evaluate to an object",
       };
     }
+    // `connections` too, in the form everything here reads.
+    const providers = declaredProviders(config);
+    if (providers.length) config.providers = providers;
     return { ok: true, config };
   } catch (err) {
     if (err instanceof DashConfigParseError) {

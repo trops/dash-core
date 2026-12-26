@@ -725,13 +725,14 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
 
     // 3.4 Which connector each widget needs. One that only works with the
     //     user's own server asks first (mcp-providers PRD, 2026-12-24).
-    const own = noteConnectorsForPublish(widget.path, appId);
-    if (own.length && !options.confirmOwnServers) {
+    const { own, unknown } = noteConnectorsForPublish(widget.path, appId);
+    if ((own.length || unknown.length) && !options.confirmOwnServers) {
       return {
         success: false,
         needsConfirmation: true,
         reason: "own-server",
         ownServers: own,
+        unknownConnections: unknown,
       };
     }
     if (fs.existsSync(pkgJsonPath)) pkgJson = readPkgJson();
@@ -1021,6 +1022,7 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       newVersion,
       ...(versionTaken ? { versionTaken } : {}),
       ...(own.length ? { ownServers: own } : {}),
+      ...(unknown.length ? { unknownConnections: unknown } : {}),
       ...(warnings ? { warnings } : {}),
     };
   } catch (error) {

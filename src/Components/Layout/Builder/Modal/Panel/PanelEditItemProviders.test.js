@@ -66,8 +66,10 @@ describe("PanelEditItemProviders — default-provider fallback awareness", () =>
   const panelPath = path.join(__dirname, "PanelEditItemProviders.js");
   const source = fs.readFileSync(panelPath, "utf8");
 
-  test("detects the global default via options.find with isDefaultForType predicate", () => {
-    expect(source).toMatch(/options\.find\([\s\S]{0,60}isDefaultForType/);
+  test("detects the global default by the rule its hooks use (providerResolution)", () => {
+    expect(source).toMatch(
+      /sharedName = sharedConnection\([\s\S]*options\.find\(\(o\) => o\.name === sharedName\)/,
+    );
   });
 
   test("derives isUsingDefault from 'per-instance empty AND default exists'", () => {

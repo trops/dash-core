@@ -17,6 +17,8 @@ import {
   belongsToWorkspace,
   isUserWidget,
 } from "./widgetIdentity";
+import { canUseProvider, kindNeeded } from "./providerUtils";
+import { providerList } from "./serviceAccounts";
 
 /**
  * Whether a provider of this name exists. appProviders is a map keyed by
@@ -35,6 +37,65 @@ export function providerExists(appProviders, name, providersLoaded) {
 }
 
 /**
+ * The only connection of the user's that does what a widget needs: used
+ * without asking (mcp-providers PRD, 2026-12-26). Tool connections only,
+ * whose permissions ask first; a raw key is always the user's to give. One
+ * of the user's own servers counts only when its service or tools say it's
+ * the one: "own" alone doesn't.
+ */
+function onlyOneThatFits(need, providers) {
+  if (kindNeeded(need) !== "mcp") return null;
+  const fits = providers.filter((p) => canUseProvider(need, p));
+  const known = (p) =>
+    p.type === (need.service || need.type) ||
+    ((need.tools || []).length > 0 && Array.isArray(p.toolNames));
+  const [only, another] = fits;
+  if (!only || another || only.providerClass !== "mcp") return null;
+  return need.connector !== "own" || known(only) ? only.name : null;
+}
+
+/**
+ * What a widget with no pick of its own uses (3–5 below).
+ * @param {object} args  `dashboard`: the dashboard's connection for the
+ *   service; `automatic: false`: never the only one that fits (5)
+ */
+export function sharedConnection({
+  providerType,
+  need = null,
+  dashboard = null,
+  automatic = true,
+  appProviders,
+  providersLoaded,
+}) {
+  // Listed more than once by the widget: each is the user's to set.
+  if (need && need.ask) return null;
+  const providers = providerList(appProviders);
+  const fits = (p) =>
+    need ? canUseProvider(need, p) : p.type === providerType;
+
+  // 3. The dashboard's account for the type (Dashboard settings ›
+  //    Connections, "This dashboard uses", DASH-335).
+  if (dashboard) {
+    if (!providerExists(appProviders, dashboard, providersLoaded)) return null;
+    const p = providers.find((x) => x.name === dashboard);
+    if (!p || fits(p)) return dashboard;
+  }
+
+  // 4. App default — its own service's first (a named connection can be
+  //    saved under another).
+  const defaults = providers.filter(
+    (p) => p.isDefaultForType === true && fits(p),
+  );
+  const byDefault =
+    defaults.find((p) => p.type === (need?.service || providerType)) ||
+    defaults[0];
+  if (byDefault) return byDefault.name;
+
+  // 5. The only one that will do.
+  return need && automatic ? onlyOneThatFits(need, providers) : null;
+}
+
+/**
  * Resolve which provider name a given widget instance would bind to for
  * the given provider type. Mirrors the 3-layer chain in useMcpProvider
  * and useWebSocketProvider exactly:
@@ -44,13 +105,20 @@ export function providerExists(appProviders, name, providersLoaded) {
  *   3. the dashboard's account  (workspace.serviceAccounts[type], DASH-335)
  *   4. app default              (any provider of matching type flagged
  *                                `isDefaultForType` in appProviders)
- *   5. null                     (truly unresolved)
+ *   5. the only one that fits   (needs `need`)
+ *   6. null                     (truly unresolved)
+ *
+ * `need` is what the widget declares, with what's known about it: 3 and 4
+ * are passed over when they can't do it (the default Algolia connection
+ * isn't the one it names).
  *
  * A binding to a provider that has since been deleted is unresolved too
  * (null, not the default): the runtime hooks bind to that name and fail.
  */
 export function resolveProviderName({
   providerType,
+  need = null,
+  automatic = true,
   layoutItem,
   widgetId,
   workspace,
@@ -74,34 +142,15 @@ export function resolveProviderName({
       : null;
   }
 
-  // 3. The dashboard's account for the type (Dashboard settings ›
-  //    Connections, "This dashboard uses", DASH-335).
-  const dashboardLevel = workspace?.serviceAccounts?.[providerType];
-  if (dashboardLevel) {
-    return providerExists(appProviders, dashboardLevel, providersLoaded)
-      ? dashboardLevel
-      : null;
-  }
-
-  // 4. App default — appProviders is either a map keyed by name or an
-  //    array. Support both because different callers shape it either way.
-  if (appProviders) {
-    if (Array.isArray(appProviders)) {
-      for (const data of appProviders) {
-        if (data?.type === providerType && data?.isDefaultForType === true) {
-          return data.name;
-        }
-      }
-    } else if (typeof appProviders === "object") {
-      for (const [name, data] of Object.entries(appProviders)) {
-        if (data?.type === providerType && data?.isDefaultForType === true) {
-          return name;
-        }
-      }
-    }
-  }
-
-  return null;
+  // 3–5
+  return sharedConnection({
+    providerType,
+    need,
+    automatic,
+    dashboard: workspace?.serviceAccounts?.[need?.service || providerType],
+    appProviders,
+    providersLoaded,
+  });
 }
 
 /**
@@ -223,6 +272,7 @@ export function getUnresolvedProviders({
 
       const name = resolveProviderName({
         providerType: req.type,
+        need: req,
         layoutItem: item,
         widgetId,
         workspace,
@@ -234,7 +284,7 @@ export function getUnresolvedProviders({
           widgetId,
           component: item.component,
           providerType: req.type,
-          providerClass: req.providerClass || null,
+          providerClass: kindNeeded(req) || null,
           layoutItem: item,
         });
       }
@@ -295,6 +345,7 @@ export function getAllProviderBindings({
       seenTypes.add(req.type);
       const name = resolveProviderName({
         providerType: req.type,
+        need: req,
         layoutItem: item,
         widgetId,
         workspace,
@@ -312,9 +363,10 @@ export function getAllProviderBindings({
         widgetRef: pickWidgetRef(item),
         providerType: req.type,
         providerClass: req.providerClass || null,
+        // Its service, where several of one are each kept by their own key.
+        service: req.service || req.type,
         // What it calls and was built with (connectionFit.js).
-        tools: req.tools,
-        connector: req.connector,
+        need: req,
         required: req.required !== false,
         resolvedProviderName: name,
         // The widget's own pick (layers 1–2), or null when it follows

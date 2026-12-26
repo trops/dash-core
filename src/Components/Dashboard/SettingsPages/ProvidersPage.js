@@ -88,23 +88,28 @@ export function ProvidersPage({
     </StatusBadge>
   );
 
+  // One of several of a service in a widget: "Inbox · Work".
+  const rowTitle = (r) => {
+    const name = r.label || r.component || "widget";
+    return r.need && r.need.slot ? `${name} · ${r.need.slot}` : name;
+  };
   const widgetRow = (r) => (
     <div key={`${r.widgetId}:${r.providerType}`} className="contents">
       <ListRow
         testId="provider-row"
         className={userRow}
-        title={r.label || r.component || "widget"}
+        title={rowTitle(r)}
         meta="Widget"
         control={
           <div className="flex items-center gap-3">
             {r.needs ? badge("Required") : null}
             <SelectInput
               className="w-64"
-              ariaLabel={`${r.label || r.component} ${svc.label} account`}
+              ariaLabel={`${rowTitle(r)} ${svc.label} account`}
               size="sm"
               singleLine
               value={r.value}
-              onChange={(v) => onPerWidget(r.widgetId, type, v)}
+              onChange={(v) => onPerWidget(r.widgetId, r.providerType, v)}
               options={widgetOptions(svc, r)}
             />
           </div>
@@ -116,7 +121,7 @@ export function ProvidersPage({
           <ConnectionNote
             need={r.need}
             name={r.resolved}
-            onAdded={(name) => onPerWidget(r.widgetId, type, name)}
+            onAdded={(name) => onPerWidget(r.widgetId, r.providerType, name)}
           />
         </div>
       ) : null}

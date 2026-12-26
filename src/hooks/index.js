@@ -2,6 +2,7 @@ export { useDashboard } from "./useDashboard";
 export { useWidgetRegistryVersion } from "./useWidgetRegistryVersion";
 export { useWidgetProviders } from "./useWidgetProviders";
 export { useMcpProvider } from "./useMcpProvider";
+export { useConnection } from "./useConnection";
 export { useWidgetEvents } from "./useWidgetEvents";
 export { useProviderClient } from "./useProviderClient";
 export { useNotifications } from "./useNotifications";

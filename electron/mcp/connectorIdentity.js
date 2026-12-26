@@ -188,4 +188,26 @@ function connectorOf(p) {
   };
 }
 
-module.exports = { connectorOf, OWN };
+/** Whether anyone's Dash can set this connection up, as far as it's known. */
+function isKnownConnector(id, { providers = [], openConnector = [] } = {}) {
+  if (PACKAGES[id] || HOSTS[id] || id.startsWith("@trops/dash-core/")) {
+    return true;
+  }
+  // Without that list there's nothing to check the name against.
+  if (id.startsWith(`${OPEN_CONNECTOR}/`)) {
+    const service = id.slice(OPEN_CONNECTOR.length + 1);
+    return !openConnector.length || openConnector.includes(service);
+  }
+  return providers.some((p) => p && p.connector && p.connector.id === id);
+}
+
+/** What a widget's config calls a connection (`connections`), or null. */
+const nameInConfig = ({ connector, type }) =>
+  connector ? (connector.id === OWN ? `own/${type}` : connector.id) : null;
+
+module.exports = {
+  nameInConfig,
+  connectorOf,
+  isKnownConnector,
+  OWN,
+};

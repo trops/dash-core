@@ -38,6 +38,7 @@
     "eventHandlers":['handleSearchChange','handleRefinementChange']
 */
 import { normalizeUserConfig } from "../utils/userConfigFields";
+import { declaredProviders } from "../utils/widgetConnections";
 
 /**
  * ComponentConfigModel
@@ -119,7 +120,8 @@ export const ComponentConfigModel = (obj = {}) => {
   // dedup here protects every downstream caller. Source-side fixes
   // (write-time + publish-time) keep the .dash.js text on disk
   // clean; this is the runtime-data backstop.
-  if ("providers" in obj && Array.isArray(obj.providers)) {
+  obj.providers = declaredProviders(obj);
+  if (Array.isArray(obj.providers)) {
     const seen = new Set();
     const cleaned = [];
     for (const p of obj.providers) {

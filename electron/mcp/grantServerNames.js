@@ -15,6 +15,8 @@
  */
 "use strict";
 
+const { serviceOfConnection } = require("../../src/utils/widgetConnections");
+
 function _union(a, b) {
   return Array.from(new Set([...(a || []), ...(b || [])]));
 }
@@ -56,7 +58,14 @@ function toProviderNames(perms, providers) {
     if (!entry || typeof entry !== "object") continue;
     const targets = names.has(key)
       ? [key]
-      : mcpProviders.filter((p) => p.type === key).map((p) => p.name);
+      : mcpProviders
+          .filter(
+            (p) =>
+              p.type === key ||
+              // A named connection can be saved under another service.
+              (p.connector && serviceOfConnection(p.connector.id) === key),
+          )
+          .map((p) => p.name);
     for (const name of targets.length > 0 ? targets : [key]) {
       servers[name] = _mergeEntry(servers[name], entry);
     }

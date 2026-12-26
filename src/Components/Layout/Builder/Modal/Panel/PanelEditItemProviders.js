@@ -9,6 +9,7 @@ import {
   getUserConfigurableProviders,
 } from "../../../../../utils/providerUtils";
 import { connectionOption } from "../../../../../utils/connectionFit";
+import { sharedConnection } from "../../../../../utils/providerResolution";
 import {
   ConnectionNote,
   NeededConnector,
@@ -153,7 +154,16 @@ export const PanelEditItemProviders = ({
           //     <name>" hint
           //   - missing: per-instance empty AND no global default
           //     for this type → red panel + "REQUIRED" tag
-          const defaultOption = options.find((o) => o.isDefaultForType);
+          // What it uses with no pick: the dashboard's, the default, or
+          // the only one that fits.
+          const sharedName = sharedConnection({
+            providerType: type,
+            need: req,
+            dashboard: workspaceSelected.serviceAccounts?.[req.service || type],
+            appProviders,
+            providersLoaded: appCtx?.providersLoaded,
+          });
+          const defaultOption = options.find((o) => o.name === sharedName);
           const isUsingDefault = !isConfigured && !!defaultOption;
           const isMissing = req.required && !isConfigured && !defaultOption;
           // resolvedName is what runtime will actually use — either
@@ -198,7 +208,7 @@ export const PanelEditItemProviders = ({
                 {isUsingDefault && (
                   <span
                     className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded font-semibold bg-emerald-800 text-emerald-100"
-                    title={`This widget has no pick of its own, so it uses your default connection, "${resolvedName}".`}
+                    title={`This widget has no pick of its own, so it uses "${resolvedName}".`}
                   >
                     using default
                   </span>
@@ -218,8 +228,10 @@ export const PanelEditItemProviders = ({
               )}
               {isUsingDefault && (
                 <div className="mt-1 text-[11px] text-emerald-300">
-                  Using your default:{" "}
-                  <span className="font-mono">{resolvedName}</span>. Pick a
+                  {defaultOption.isDefaultForType
+                    ? "Using your default"
+                    : "Using"}
+                  : <span className="font-mono">{resolvedName}</span>. Pick a
                   connection below to use another.
                 </div>
               )}
@@ -235,6 +247,7 @@ export const PanelEditItemProviders = ({
                       value: "",
                       label: emptyProviderOption({
                         defaultName: defaultOption && defaultOption.name,
+                        isDefault: !!defaultOption?.isDefaultForType,
                         required: req.required,
                       }),
                     },

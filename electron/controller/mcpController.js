@@ -960,7 +960,10 @@ const mcpController = {
         }
 
         const seen = { appId, name: serverName, mcpConfig, credentials, tools };
-        noteConnectionTools(seen);
+        noteConnectionTools({
+          ...seen,
+          version: client.getServerVersion?.()?.version,
+        });
 
         // Store the active connection
         activeServers.set(key, {

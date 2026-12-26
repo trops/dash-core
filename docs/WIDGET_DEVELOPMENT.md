@@ -49,37 +49,37 @@ import { Widget, Panel, Heading, SubHeading } from "@trops/dash-react";
 import { ThemeContext } from "@trops/dash-react";
 
 export const MyWidget = ({
-    // User config props (from .dash.js userConfig)
-    title = "My Widget",
-    subtitle = "",
-    // Injected props
-    api,
-    ...props
+  // User config props (from .dash.js userConfig)
+  title = "My Widget",
+  subtitle = "",
+  // Injected props
+  api,
+  ...props
 }) => {
-    const { currentTheme } = useContext(ThemeContext);
-    const [data, setData] = useState(null);
+  const { currentTheme } = useContext(ThemeContext);
+  const [data, setData] = useState(null);
 
-    // Load saved data on mount
-    useEffect(() => {
-        api.readData({
-            callbackComplete: (savedData) => setData(savedData),
-            callbackError: (err) => console.error("Load failed:", err),
-        });
-    }, []);
+  // Load saved data on mount
+  useEffect(() => {
+    api.readData({
+      callbackComplete: (savedData) => setData(savedData),
+      callbackError: (err) => console.error("Load failed:", err),
+    });
+  }, []);
 
-    const handleSave = () => {
-        api.storeData({ timestamp: Date.now(), title });
-    };
+  const handleSave = () => {
+    api.storeData({ timestamp: Date.now(), title });
+  };
 
-    return (
-        <Widget {...props}>
-            <Panel>
-                <Heading text={title} />
-                {subtitle && <SubHeading text={subtitle} />}
-                <button onClick={handleSave}>Save</button>
-            </Panel>
-        </Widget>
-    );
+  return (
+    <Widget {...props}>
+      <Panel>
+        <Heading text={title} />
+        {subtitle && <SubHeading text={subtitle} />}
+        <button onClick={handleSave}>Save</button>
+      </Panel>
+    </Widget>
+  );
 };
 ```
 
@@ -90,48 +90,48 @@ export const MyWidget = ({
 import { MyWidget } from "./MyWidget";
 
 export default {
-    component: MyWidget,
-    canHaveChildren: false,
-    workspace: "my-widget-workspace",
-    type: "widget",
-    userConfig: {
-        title: {
-            type: "text",
-            defaultValue: "My Widget",
-            displayName: "Title",
-            instructions: "The title shown at the top of the widget",
-            required: true,
-        },
-        subtitle: {
-            type: "text",
-            defaultValue: "",
-            displayName: "Subtitle",
-            required: false,
-        },
+  component: MyWidget,
+  canHaveChildren: false,
+  workspace: "my-widget-workspace",
+  type: "widget",
+  userConfig: {
+    title: {
+      type: "text",
+      defaultValue: "My Widget",
+      displayName: "Title",
+      instructions: "The title shown at the top of the widget",
+      required: true,
     },
+    subtitle: {
+      type: "text",
+      defaultValue: "",
+      displayName: "Subtitle",
+      required: false,
+    },
+  },
 };
 ```
 
 ### userConfig Field Types
 
-| Type | Description | Extra Properties |
-|---|---|---|
-| `"text"` | Text input | — |
-| `"number"` | Numeric input | `min`, `max` |
-| `"boolean"` | Toggle switch | — |
-| `"select"` | Dropdown select | `options: [{ label, value }]` |
-| `"color"` | Color picker | — |
-| `"password"` | Masked input | — |
+| Type         | Description     | Extra Properties              |
+| ------------ | --------------- | ----------------------------- |
+| `"text"`     | Text input      | —                             |
+| `"number"`   | Numeric input   | `min`, `max`                  |
+| `"boolean"`  | Toggle switch   | —                             |
+| `"select"`   | Dropdown select | `options: [{ label, value }]` |
+| `"color"`    | Color picker    | —                             |
+| `"password"` | Masked input    | —                             |
 
 ### Field Properties
 
-| Property | Type | Required | Description |
-|---|---|---|---|
-| `type` | string | Yes | Field type (see above) |
-| `defaultValue` | any | No | Default value |
-| `displayName` | string | No | Label shown in UI |
-| `instructions` | string | No | Help text |
-| `required` | boolean | No | Whether field is required |
+| Property       | Type    | Required | Description               |
+| -------------- | ------- | -------- | ------------------------- |
+| `type`         | string  | Yes      | Field type (see above)    |
+| `defaultValue` | any     | No       | Default value             |
+| `displayName`  | string  | No       | Label shown in UI         |
+| `instructions` | string  | No       | Help text                 |
+| `required`     | boolean | No       | Whether field is required |
 
 ## Context / Dependency Injection
 
@@ -147,12 +147,12 @@ import { useMyApi } from "./hooks/useMyApi";
 import { MyWidgetContext } from "../MyWidgetContext";
 
 export const MyWidget = (props) => {
-    const myApi = useMyApi();
-    return (
-        <MyWidgetContext.Provider value={{ myApi }}>
-            <MyWidgetContent />
-        </MyWidgetContext.Provider>
-    );
+  const myApi = useMyApi();
+  return (
+    <MyWidgetContext.Provider value={{ myApi }}>
+      <MyWidgetContent />
+    </MyWidgetContext.Provider>
+  );
 };
 
 // In sub-component — consume context
@@ -160,8 +160,8 @@ import { useContext } from "react";
 import { MyWidgetContext } from "../MyWidgetContext";
 
 const MyWidgetContent = () => {
-    const { myApi } = useContext(MyWidgetContext);
-    return <div>{/* Use myApi */}</div>;
+  const { myApi } = useContext(MyWidgetContext);
+  return <div>{/* Use myApi */}</div>;
 };
 ```
 
@@ -177,8 +177,8 @@ api.storeData({ key: "value", items: [1, 2, 3] });
 
 // Load data
 api.readData({
-    callbackComplete: (data) => console.log("Loaded:", data),
-    callbackError: (err) => console.error("Error:", err),
+  callbackComplete: (data) => console.log("Loaded:", data),
+  callbackError: (err) => console.error("Error:", err),
 });
 ```
 
@@ -194,47 +194,47 @@ api.publishEvent("search-completed", { query: "test", results: 42 });
 ```javascript
 // Register listeners for events from other widgets
 api.registerListeners(["search-completed", "item-selected"], {
-    "search-completed": (payload) => {
-        console.log("Search:", payload.query);
-    },
-    "item-selected": (payload) => {
-        console.log("Selected:", payload.id);
-    },
+  "search-completed": (payload) => {
+    console.log("Search:", payload.query);
+  },
+  "item-selected": (payload) => {
+    console.log("Selected:", payload.id);
+  },
 });
 ```
 
 ## Provider Integration
 
-Widgets can require external service providers. See [Widget Provider Configuration](WIDGET_PROVIDER_CONFIGURATION.md) for details.
+A widget names the connections it uses in `connections` and reads each with `useConnection(id)`. See [Widget Provider Configuration](WIDGET_PROVIDER_CONFIGURATION.md#naming-a-connection). For an API key, use `providers`:
 
 ```javascript
 // MyWidget.dash.js — declare provider requirement
 export default {
-    component: MyWidget,
-    // ...
-    providers: [
-        {
-            type: "slack",
-            providerClass: "credential",
-            required: true,
-            credentialSchema: {
-                token: {
-                    type: "password",
-                    required: true,
-                    displayName: "Bot Token",
-                },
-            },
+  component: MyWidget,
+  // ...
+  providers: [
+    {
+      type: "slack",
+      providerClass: "credential",
+      required: true,
+      credentialSchema: {
+        token: {
+          type: "password",
+          required: true,
+          displayName: "Bot Token",
         },
-    ],
+      },
+    },
+  ],
 };
 
 // MyWidget.js — access provider
 import { useWidgetProviders } from "@trops/dash-core";
 
 export const MyWidget = (props) => {
-    const { providers } = useWidgetProviders();
-    const slackToken = providers?.slack?.credentials?.token;
-    // Use token to call Slack API
+  const { providers } = useWidgetProviders();
+  const slackToken = providers?.slack?.credentials?.token;
+  // Use token to call Slack API
 };
 ```
 
@@ -319,7 +319,11 @@ import { ThemeContext } from "@trops/dash-react";
 import { FontAwesomeIcon } from "@trops/dash-react";
 
 // Core hooks and utilities — from @trops/dash-core
-import { useWidgetProviders, useMcpProvider, useDashboard } from "@trops/dash-core";
+import {
+  useWidgetProviders,
+  useMcpProvider,
+  useDashboard,
+} from "@trops/dash-core";
 ```
 
 **Never** import `FontAwesomeIcon` directly from `@fortawesome/*` — always use the `@trops/dash-react` re-export.

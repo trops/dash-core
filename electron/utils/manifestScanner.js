@@ -22,6 +22,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { serviceOfConnection } = require("../../src/utils/widgetConnections");
 
 const SOURCE_EXTENSIONS = new Set([
   ".js",
@@ -36,7 +37,8 @@ const SCAN_FILE_LIMIT = 200;
 const CALL_TOOL_REGEX =
   /(?:mainApi\.mcp\.|window\.mainApi\.mcp\.|\b)callTool\s*\(\s*([^,)]+?)\s*,\s*([^,)]+?)\s*[,)]/g;
 
-const USE_PROVIDER_REGEX = /useMcpProvider\s*\(\s*([^,)]+?)\s*[,)]/g;
+const USE_PROVIDER_REGEX =
+  /use(?:McpProvider|Connection)\s*\(\s*([^,)]+?)\s*[,)]/g;
 
 function stripComments(src) {
   return src
@@ -134,7 +136,11 @@ function scanForMcpUsage(input) {
     USE_PROVIDER_REGEX.lastIndex = 0;
     let m;
     while ((m = USE_PROVIDER_REGEX.exec(stripped)) !== null) {
-      const lit = tryLiteralString(m[1]);
+      const given = tryLiteralString(m[1]);
+      const lit =
+        given && m[0].startsWith("useConnection")
+          ? serviceOfConnection(given)
+          : given;
       const line = lineNumberOf(stripped, m.index);
       if (lit) {
         ensureServer(lit);

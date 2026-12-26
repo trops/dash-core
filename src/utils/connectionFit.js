@@ -4,7 +4,7 @@
  * every tool it calls, by exact name. What isn't known never rules a
  * connection out.
  *
- * need: { type, providerClass?, connector?, tools? }
+ * need: { type, providerClass?, connector?, tools?, usesTools?, named? }
  * connection: { connector: { id }, toolNames, allowedTools, … }
  */
 export const OWN = "own";
@@ -22,6 +22,8 @@ export function toolsOff(need, connection) {
 export function fitOf(need, connection) {
   const id = connection.connector && connection.connector.id;
   if (need.connector && id && need.connector !== id) return "no";
+  // Named by the widget: only that one will do.
+  if (need.named && !id) return "no";
   const off = toolsOff(need, connection);
   const known = listOf(connection.toolNames);
   if (known) {

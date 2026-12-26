@@ -597,7 +597,7 @@ describe("Dash team instructions (consolidation Phase 3: a change to one widget)
     const now = plannerWithSkills().instructions.split("\n\n");
     for (const para of before) assert.ok(now.includes(para), para.slice(0, 80));
     // And its always-on text is smaller by those rules.
-    assert.ok(spec.instructions.length < before.join("\n\n").length - 1500);
+    assert.ok(spec.instructions.length < before.join("\n\n").length - 1200);
   });
   it("the Planner plans that one widget, saying what it adds and keeps", () => {
     // Its rule is the dash-change-widget skill now (DASH-271).

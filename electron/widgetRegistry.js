@@ -1821,7 +1821,11 @@ class WidgetRegistry {
             if (cfg.scope && !existingEntry.scope)
               existingEntry.scope = cfg.scope;
             if (cfg.icon && !existingEntry.icon) existingEntry.icon = cfg.icon;
-            if (cfg.providers?.length && !existingEntry.providers?.length)
+            if (
+              cfg.providers?.length &&
+              (!existingEntry.providers?.length ||
+                cfg.providers.some((p) => p?.named))
+            )
               existingEntry.providers = cfg.providers;
             if (cfg.workspace && !existingEntry.workspace)
               existingEntry.workspace = cfg.workspace;

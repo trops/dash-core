@@ -197,6 +197,11 @@ const PLANNER_BEFORE_SKILLS = [
 const CONNECTION_WORDS =
   'To the user, a provider is a connection: in all they read, plans too, say "connection" and "uses the connection\'s tools", never MCP-style or provider type.';
 
+// A widget names the exact connections it's built for (mcp-providers PRD,
+// 2026-12-26).
+const NAMED_CONNECTIONS =
+  "A widget can use several connections, each set in its settings. For two accounts of one service (a work and a personal Slack), list it once in providers, leave it out of provider and name each account in notes.";
+
 /**
  * The roles. `instructions` is each role's built-in text, added at run time
  * (builtinInstructions.js); `history` keeps earlier versions so the copies
@@ -229,6 +234,7 @@ const ROLES = [
       OPEN_CHOICES,
       TYPED_DEFAULTS,
       REUSED_PROVIDERS,
+      NAMED_CONNECTIONS,
       WIDGET_SPEC,
       PLANNER_ONLY_ROLE,
       PLAN_FORMAT,

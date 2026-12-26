@@ -604,15 +604,15 @@ export function useWidgetUpdates(installedWidgets = [], onUpdated) {
           // declared permissions by provider type ("algolia"). Compare
           // against a type-keyed copy; the original is what gets merged
           // and saved back.
-          const grantedMcp = matchingRow
-            ? normalizeGrantsByProviderType(
-                [matchingRow],
-                appProviders || window.__dashAppContext?.providers || null,
-              )[0]?.granted?.servers || {}
-            : {};
           const declaredForWidget = byComponent
             ? byComponent[w.name]?.servers || {}
             : declaredMcp;
+          const grantedMcp = matchingRow
+            ? normalizeGrantsByProviderType(
+                [{ ...matchingRow, declared: { servers: declaredForWidget } }],
+                appProviders || window.__dashAppContext?.providers || null,
+              )[0]?.granted?.servers || {}
+            : {};
           const missingServers = diffMcpServers(declaredForWidget, grantedMcp);
           if (Object.keys(missingServers).length === 0) continue;
           widgetsWithMissing.push({

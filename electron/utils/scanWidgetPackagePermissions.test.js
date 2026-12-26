@@ -11,7 +11,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
+const { tempDir } = require("../testUtils/tempDir");
 const path = require("node:path");
 
 const {
@@ -23,7 +23,7 @@ const {
 } = require("./scanWidgetPackagePermissions");
 
 function makeFixture(files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scan-pkg-test-"));
+  const dir = tempDir("scan-pkg-test-");
   for (const [relPath, contents] of Object.entries(files)) {
     const abs = path.join(dir, relPath);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -445,11 +445,7 @@ test("scanWidgetPackagePermissions: tools in a file with NO useMcpProvider are d
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("scanWidgetPackagePermissions: file with multiple providers attributes its tools to each (intra-file orchestration is acceptable)", () => {
-  // Rare case: a widget that orchestrates two MCP servers in the same
-  // component file. We can't statically scope tools to one hook vs.
-  // the other, but the over-attribution is at least bounded to the
-  // single widget's own file — not the whole package.
+test("scanWidgetPackagePermissions: a file with several connections: each tool with the one it's called on", () => {
   const dir = makeFixture({
     "widgets/Combo.js": `
       import { useMcpProvider } from "@trops/dash-core";
@@ -462,14 +458,8 @@ test("scanWidgetPackagePermissions: file with multiple providers attributes its 
     `,
   });
   const out = scanWidgetPackagePermissions(dir);
-  // Both providers in the same file get both tools — acceptable
-  // over-attribution at the widget boundary; the runtime gate is
-  // still the safety net at call time.
-  assert.deepStrictEqual(out.slack.tools.sort(), ["search", "send_message"]);
-  assert.deepStrictEqual(out["google-drive"].tools.sort(), [
-    "search",
-    "send_message",
-  ]);
+  assert.deepStrictEqual(out.slack.tools, ["send_message"]);
+  assert.deepStrictEqual(out["google-drive"].tools, ["search"]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -648,4 +638,30 @@ test("applyScanToPackageJson: stale mcpByComponent gets dropped on re-scan when 
   assert.strictEqual(pkg.dash?.permissions?.mcp, undefined);
   assert.strictEqual(pkg.dash?.permissions?.mcpByComponent, undefined);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("useConnection: kept by service, each tool with the connection it's called on", () => {
+  const code = `
+    const slack = useConnection("slack-mcp-server", "Work");
+    const { callTool: ask, isConnected } = useConnection("@cocal/google-calendar-mcp");
+    slack.callTool("send_message", {});
+    ask("list-events", {});`;
+  assert.deepStrictEqual(scanFileForMcpUsage(code).byServer, {
+    slack: ["send_message"],
+    "google-calendar": ["list-events"],
+  });
+});
+
+test("connections whose calls can't be told apart: every tool, marked shared", () => {
+  const dir = makeFixture({
+    "widgets/Two.dash.js": "export default { component: Two };",
+    "widgets/Two.js": `
+      const both = [useConnection("slack-mcp-server"), useMcpProvider("gmail")];
+      both[0].callTool("send_message");`,
+  });
+  const out = scanWidgetPackagePermissionsByComponent(dir);
+  assert.deepStrictEqual(out.Two.servers.slack, {
+    tools: ["send_message"],
+    shared: true,
+  });
 });

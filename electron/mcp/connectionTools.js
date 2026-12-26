@@ -43,7 +43,14 @@ function tellWindows() {
  * Keep what a connection's server listed. Never throws.
  * @param {{ appId, name, mcpConfig, credentials, tools }} seen
  */
-function noteConnectionTools({ appId, name, mcpConfig, credentials, tools }) {
+function noteConnectionTools({
+  appId,
+  name,
+  mcpConfig,
+  credentials,
+  tools,
+  version = null,
+}) {
   try {
     // An app's API lists only what's allowed; its file has them all.
     if (mcpConfig && mcpConfig.transport === "openconnector") return;
@@ -56,7 +63,11 @@ function noteConnectionTools({ appId, name, mcpConfig, credentials, tools }) {
     }
     const file = path.join(dirOf(appId), "connection-tools.json");
     const all = read(file);
-    const next = { of: stampOf(entry), names };
+    const next = {
+      of: stampOf(entry),
+      names,
+      ...(version ? { version: String(version) } : {}),
+    };
     if (JSON.stringify(all[name]) === JSON.stringify(next)) return;
     fs.writeFileSync(file, JSON.stringify({ ...all, [name]: next }, null, 2), {
       mode: 0o600,
@@ -94,4 +105,15 @@ function connectionToolsReader(dir) {
   };
 }
 
-module.exports = { noteConnectionTools, connectionToolsReader };
+/** (name, saved entry) → the version it last reported, or null. */
+function connectionVersionReader(dir) {
+  const all = read(path.join(dir, "connection-tools.json"));
+  return (name, entry) =>
+    (all[name] && all[name].of === stampOf(entry) && all[name].version) || null;
+}
+
+module.exports = {
+  connectionVersionReader,
+  noteConnectionTools,
+  connectionToolsReader,
+};

@@ -16,11 +16,16 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { PanelEditForm } from "../../Context/Modal/Panel/PanelEditForm";
 import { getWidgetPreviewRenderer } from "../../utils/widgetPreviewRenderer";
 import { getUserConfigurableProviders } from "../../utils/providerUtils";
-import { previewProviders, defaultProps } from "../AppPages/WidgetPreview";
+import {
+  previewProviders,
+  selectedTypes,
+  defaultProps,
+} from "../AppPages/WidgetPreview";
 import { lineDiff } from "./editCreate";
 import { normalizeUserConfig } from "../../utils/userConfigFields";
 import { ConnectionNote, NeededConnector } from "../Connections/ConnectionNote";
 import { MarkSpots, MAX_SPOTS } from "./MarkSpots";
+import { connectionName } from "../../utils/widgetConnections";
 
 /**
  * The provider each type starts on: what the plan said ({ type: name } or a
@@ -221,7 +226,7 @@ export const CellPreview = ({
 
   // What the sandbox may use (as WidgetPreview): the chosen types, plus its
   // "mcp" namespace when a chosen provider is an MCP server.
-  const declared = Object.keys(selected);
+  const declared = selectedTypes(selected, appProviders);
   if (
     needs.some(
       (n) =>
@@ -556,7 +561,7 @@ export const CellPreview = ({
             .map((n) => (
               <div key={n.type} className="w-full">
                 <SelectInput
-                  label={`${n.type} connection`}
+                  label={`${connectionName(n.type)} connection`}
                   value={n.selected || ""}
                   placeholder="Choose a connection"
                   options={n.choices}
@@ -572,11 +577,11 @@ export const CellPreview = ({
             ))}
           {missing ? (
             <span className="text-sm" data-testid="cell-preview-missing">
-              {`It needs a ${missing.type} connection — set one up under Connections to preview it with real data.`}
+              {`It needs a ${connectionName(missing.type)} connection — set one up under Connections to preview it with real data.`}
             </span>
           ) : null}
           {unchosen ? (
-            <span className="text-sm">{`Choose a ${unchosen.type} connection to run it.`}</span>
+            <span className="text-sm">{`Choose a ${connectionName(unchosen.type)} connection to run it.`}</span>
           ) : null}
           {hasSettings ? (
             <PanelEditForm

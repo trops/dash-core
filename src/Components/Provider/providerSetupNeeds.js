@@ -21,7 +21,7 @@ export function providerSetupNeeds(
 ) {
   const out = [];
   for (const req of requiredProviders || []) {
-    const name = req ? resolveName(req.type) : null;
+    const name = req ? resolveName(req.type, req) : null;
     const p = name
       ? (registered || []).find((x) => x && x.name === name) || null
       : null;

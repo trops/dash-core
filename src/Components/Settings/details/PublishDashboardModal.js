@@ -675,6 +675,9 @@ export const PublishDashboardModal = ({
                   : `v${v}`) +
               (res.ownServers
                 ? `. Only works with your own ${res.ownServers.join(", ")} server`
+                : "") +
+              (res.unknownConnections
+                ? `. Dash can't set up ${res.unknownConnections.join(", ")} for other people`
                 : ""),
           });
         } else if (step.kind === "theme") {
