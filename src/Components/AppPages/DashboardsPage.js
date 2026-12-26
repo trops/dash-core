@@ -9,7 +9,6 @@ import {
   SegmentedControl,
   StatusBadge,
   ThemeContext,
-  deepCopy,
 } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 import { useProfiles } from "../../hooks/useProfiles";
@@ -25,11 +24,15 @@ import {
   NOT_IN_A_FOLDER,
   dashboardsIn,
   folderIcon,
-  folderOf,
   newestFirst,
   sameId,
-  withFolder,
 } from "../../utils/dashboardFolders";
+import {
+  dashboardMove,
+  dragProps,
+  dropProps,
+  forSave,
+} from "../../utils/moveDashboard";
 import { FolderDetail } from "./FolderDetail";
 import { DashboardDetail } from "./DashboardDetail";
 import {
@@ -41,7 +44,6 @@ import {
 import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
 
 // What a dragged dashboard row carries (its id).
-const DRAG_TYPE = "application/x-dash-dashboard";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const FILTERS = [
   { value: ALL, label: "All" },
@@ -56,17 +58,6 @@ const getWidgetConfig = (name) =>
   (name && ComponentManager.config(name)) || null;
 const getWidgetRequirements = (name) =>
   (name && ComponentManager.config(name)?.providers) || [];
-
-// Layout cleaned of runtime-only widgetConfig before saving (as Settings did).
-function forSave(ws) {
-  const copy = deepCopy(ws);
-  copy.layout = (copy.layout || []).map((item) => {
-    const cleaned = { ...item };
-    delete cleaned.widgetConfig;
-    return cleaned;
-  });
-  return copy;
-}
 
 /** A list row's small outlined square (22px) with its icon. */
 const RowIcon = ({ icon }) => {
@@ -86,7 +77,7 @@ const RowIcon = ({ icon }) => {
  * app-navigation NAV-005 / NAV-017): a narrow list column — "Dashboards"
  * and "+ New dashboard", search, All / Needs attention, then each folder
  * (a group row: its icon, name and count) with its dashboards under it,
- * and "Not in a folder" with the rest; a dashboard that needs the user
+ * and "Uncategorized" with the rest; a dashboard that needs the user
  * shows how many things. Drag a dashboard onto a folder (or Not in a
  * folder) to move it.
  *
@@ -272,38 +263,22 @@ export const DashboardsPage = ({
       .then(() => onReloadWorkspaces && onReloadWorkspaces())
       .catch((err) => notify("Couldn't duplicate the dashboard", err));
 
-  // Drag a dashboard onto a folder (or onto Not in a folder).
+  // Drag a dashboard onto a folder (or onto Uncategorized).
   const moveTo = (wsId, targetKey) => {
-    const ws = workspaces.find((w) => String(w.id) === String(wsId));
-    if (!ws) return;
-    const folder =
-      targetKey === NOT_IN_A_FOLDER
-        ? null
-        : menuItems.find((m) => sameId(m.id, targetKey)) || null;
-    if (targetKey !== NOT_IN_A_FOLDER && !folder) return;
-    const now = folderOf(ws, menuItems);
-    if ((now && folder && sameId(now.id, folder.id)) || (!now && !folder))
-      return;
-    saveDashboard(withFolder(ws, folder))
+    const move = dashboardMove(wsId, targetKey, workspaces, menuItems);
+    if (!move) return;
+    saveDashboard(move.moved)
       .then(() => onReloadWorkspaces && onReloadWorkspaces())
       .catch((err) => notify("Couldn't move the dashboard", err));
   };
 
-  const dropProps = (targetKey) => ({
-    onDragOver: (e) => {
-      if (!Array.from(e.dataTransfer?.types || []).includes(DRAG_TYPE)) return;
-      e.preventDefault();
-      if (dragOver !== targetKey) setDragOver(targetKey);
-    },
-    onDragLeave: () => setDragOver((k) => (k === targetKey ? null : k)),
-    onDrop: (e) => {
-      e.preventDefault();
-      setDragOver(null);
-      const id = e.dataTransfer?.getData(DRAG_TYPE);
+  const dropOn = (targetKey) =>
+    dropProps({
+      onOver: (over) =>
+        setDragOver((k) => (over ? targetKey : k === targetKey ? null : k)),
       // A move saves at once and reorders the list: unsaved edits ask first.
-      if (id) guard(() => moveTo(id, targetKey));
-    },
-  });
+      onDrop: (id) => guard(() => moveTo(id, targetKey)),
+    });
 
   const confirmDelete = () => {
     const target = deleteTarget;
@@ -391,13 +366,8 @@ export const DashboardsPage = ({
       <div
         key={ws.id}
         className="pl-5"
-        draggable
+        {...dragProps(ws, (on) => !on && setDragOver(null))}
         data-testid="dashboard-row"
-        onDragStart={(e) => {
-          e.dataTransfer.setData(DRAG_TYPE, String(ws.id));
-          e.dataTransfer.effectAllowed = "move";
-        }}
-        onDragEnd={() => setDragOver(null)}
       >
         <ListRow
           size="sm"
@@ -445,7 +415,7 @@ export const DashboardsPage = ({
               data-testid={`folder-${k}`}
               data-drop={dragOver === k ? "over" : undefined}
               className={dropRingFor(k)}
-              {...dropProps(k)}
+              {...dropOn(k)}
             >
               <ListRow
                 icon={<RowIcon icon={folderIcon(folder)} />}
@@ -471,13 +441,13 @@ export const DashboardsPage = ({
             data-testid={`folder-${NOT_IN_A_FOLDER}`}
             data-drop={dragOver === NOT_IN_A_FOLDER ? "over" : undefined}
             className={dropRingFor(NOT_IN_A_FOLDER)}
-            {...dropProps(NOT_IN_A_FOLDER)}
+            {...dropOn(NOT_IN_A_FOLDER)}
           >
             <div
               className={`flex flex-row items-center gap-2 px-2 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider ${muted}`}
             >
               <span data-testid="not-in-a-folder" className="flex-1 truncate">
-                Not in a folder
+                Uncategorized
               </span>
               <span className="font-medium tracking-normal">
                 {loose.length}
@@ -631,8 +601,8 @@ export const DashboardsPage = ({
         message={
           deleteFolderCount
             ? deleteFolderCount === 1
-              ? "Its 1 dashboard stays — it moves to Not in a folder."
-              : `Its ${deleteFolderCount} dashboards stay — they move to Not in a folder.`
+              ? "Its 1 dashboard stays — it moves to Uncategorized."
+              : `Its ${deleteFolderCount} dashboards stay — they move to Uncategorized.`
             : "It's empty. Nothing else changes."
         }
         confirmLabel="Delete folder"

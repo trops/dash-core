@@ -261,7 +261,7 @@ describe("DashboardsPage — list column", () => {
     ).toEqual(["All", "Needs attention"]);
   });
 
-  it("folders are group rows A–Z with a count, their dashboards under them, then Not in a folder", () => {
+  it("folders are group rows A–Z with a count, their dashboards under them, then Uncategorized", () => {
     setup();
     const groups = screen.getAllByTestId("dashboards-folder-group");
     expect(
@@ -271,7 +271,7 @@ describe("DashboardsPage — list column", () => {
     expect(within(groups[1]).getAllByTestId("dashboard-row")).toHaveLength(1);
     expect(groups[1]).toHaveTextContent("Kitchen Sink");
     expect(screen.getByTestId("not-in-a-folder")).toHaveTextContent(
-      "Not in a folder",
+      "Uncategorized",
     );
     expect(rowNames()).toEqual(["Sales", "Kitchen Sink", "Loose"]);
   });
@@ -313,7 +313,7 @@ describe("DashboardsPage — list column", () => {
     );
   });
 
-  it("dragging a dashboard onto a folder moves it; onto Not in a folder takes it out", async () => {
+  it("dragging a dashboard onto a folder moves it; onto Uncategorized takes it out", async () => {
     const h = setup();
     drag("Loose", screen.getByTestId("folder-1"));
     await waitFor(() =>
@@ -391,7 +391,7 @@ describe("DashboardsPage — dashboard detail", () => {
       within(detail()).queryByTestId("dashboard-not-ready"),
     ).not.toBeInTheDocument();
     expect(within(detail()).getByTestId("dashboard-header")).toHaveTextContent(
-      "Dashboard · not in a folder",
+      "Dashboard · Uncategorized",
     );
     expect(within(detail()).getByTestId("dashboard-team")).toHaveTextContent(
       "No bots yet.",
@@ -576,7 +576,7 @@ describe("DashboardsPage — folder detail", () => {
     );
     expect(h.onOpenWorkspace).toHaveBeenCalledWith(ks);
     expect(detail()).toHaveTextContent(
-      "Deleting a folder keeps its dashboards; they move to Not in a folder.",
+      "Deleting a folder keeps its dashboards; they move to Uncategorized.",
     );
   });
 
@@ -604,7 +604,7 @@ describe("DashboardsPage — folder detail", () => {
     await waitFor(() => expect(h.onReloadMenuItems).toHaveBeenCalled());
   });
 
-  it("Delete folder confirms; its dashboards stay (they move to Not in a folder)", async () => {
+  it("Delete folder confirms; its dashboards stay (they move to Uncategorized)", async () => {
     const h = setup();
     pickFolder("Work");
     fireEvent.click(
@@ -612,7 +612,7 @@ describe("DashboardsPage — folder detail", () => {
     );
     const confirm = screen.getByTestId("confirmation-modal");
     expect(confirm).toHaveTextContent(
-      "Its 1 dashboard stays — it moves to Not in a folder.",
+      "Its 1 dashboard stays — it moves to Uncategorized.",
     );
     fireEvent.click(
       within(confirm).getByRole("button", { name: "Delete folder" }),

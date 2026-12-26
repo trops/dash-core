@@ -18,9 +18,19 @@ import {
 } from "@trops/dash-react";
 import { Popover, Transition } from "@headlessui/react";
 import { AppContext } from "../../Context/App/AppContext";
-import { ListGroupLabel } from "../AppPages/ManageLayout";
 import { WidthGrip, usePanelWidth } from "../Home/panelWidth";
-import { dashboardGroups } from "../../utils/dashboardFolders";
+import { NOT_IN_A_FOLDER, dashboardGroups } from "../../utils/dashboardFolders";
+
+import {
+  FolderMenu,
+  DragRow,
+  EMPTY_UNCATEGORIZED,
+  IN_FOLDER,
+  NAV_ROW,
+  NO_DASHBOARDS,
+  NavFolder,
+  useOpenFolders,
+} from "./NavFolders";
 
 export { dashboardGroups };
 
@@ -43,8 +53,7 @@ const CollapsibleContent = ({ children }) => {
 const SETTINGS_LOOK = "Something in Settings needs a look";
 
 // Arrow keys move between the nav's rows (the search box, then each
-// dashboard, + New dashboard, Settings).
-const NAV_ROW = "dash-nav-row";
+// folder and dashboard, Settings).
 function moveFocus(root, from, step) {
   if (!root) return;
   const rows = [...root.querySelectorAll(`input[type="search"], .${NAV_ROW}`)];
@@ -55,8 +64,12 @@ function moveFocus(root, from, step) {
 
 /**
  * DashSidebar — the app's left nav (DASH-292, the Main mockup): Dash, a
- * search box, every dashboard as a plain text list grouped by folder with
- * what needs you on each, + New dashboard, and Settings at the bottom.
+ * search box, every dashboard with what needs you on each, and Settings at
+ * the bottom. With folders, each shows its icon and opens and closes, then
+ * Uncategorized; a dashboard is dragged onto one to move it; without, it's a plain list. The + by the logo makes a
+ * dashboard (John, 2026-12-25: no Dashboards heading, no + New dashboard).
+ * Collapsed: +, Search, then an icon per folder, whose menu lists only its
+ * dashboards.
  * The Manage pages (Bots, Jobs, Providers, Skills, Widgets, Issues,
  * Themes) and app settings are in Settings; there are no tabs.
  *
@@ -82,7 +95,8 @@ export const DashSidebar = ({
   authStatus = "loading",
   authProfile = null,
   onOpenWorkspace,
-  onNewDashboard,
+  // (dashboardId, folderKey): dropped on a folder or on Uncategorized.
+  onMoveDashboard,
   // The + beside Dash (screen map mark 64): the Create window.
   onCreate = null,
   onOpenSettings,
@@ -98,9 +112,17 @@ export const DashSidebar = ({
     min: 200,
     max: 480,
   });
-  const groups = dashboardGroups(workspaces, menuItems, query);
+  const groups = dashboardGroups(workspaces, menuItems, collapsed ? "" : query);
+  // Collapsed, only folders with something in them.
+  const filled = groups.filter((g) => g.dashboards.length);
   const matches = groups.flatMap((g) => g.dashboards);
   const searching = query.trim() !== "";
+  const shown = groups.find((g) =>
+    g.dashboards.some((ws) => ws.id === activeWorkspaceId),
+  );
+  const [isOpen, setFolderOpen] = useOpenFolders(
+    shown && !shown.only ? shown.key : null,
+  );
 
   const open = (ws) => {
     if (ws && onOpenWorkspace) onOpenWorkspace(ws);
@@ -131,14 +153,48 @@ export const DashSidebar = ({
     }
   };
 
-  const badge = (ws) => {
-    const n = attention[String(ws.id)] || 0;
+  const badge = (...list) => {
+    const n = list.reduce(
+      (sum, ws) => sum + (attention[String(ws.id)] || 0),
+      0,
+    );
     return n > 0 ? (
       <StatusBadge dot={false} state="warning" size="xs">
         {String(n)}
       </StatusBadge>
     ) : null;
   };
+
+  // Everything filed: Uncategorized shows while a dashboard is dragged, to
+  // take it out of its folder.
+  const [dragging, setDragging] = useState(false);
+  const shownGroups =
+    dragging && !searching && !groups.some((g) => g.key === NOT_IN_A_FOLDER)
+      ? [...groups, EMPTY_UNCATEGORIZED]
+      : groups;
+  const drop = (key) => (id) => {
+    setDragging(false);
+    if (!onMoveDashboard) return;
+    setFolderOpen(key, true);
+    onMoveDashboard(id, key);
+  };
+
+  const dashboardRow = (inFolder) => (ws) => (
+    <Sidebar.Item
+      key={ws.id}
+      className={NAV_ROW}
+      icon={inFolder ? IN_FOLDER : null}
+      active={ws.id === activeWorkspaceId}
+      badge={badge(ws)}
+      onClick={() => {
+        open(ws);
+        setQuery("");
+      }}
+    >
+      {/* A long name wraps, as on the board (DASH-308). */}
+      <span style={{ whiteSpace: "normal" }}>{ws.name || "Untitled"}</span>
+    </Sidebar.Item>
+  );
 
   return (
     <div
@@ -208,6 +264,15 @@ export const DashSidebar = ({
 
           {/* min-h-0: a long list scrolls instead of pushing Settings off. */}
           <Sidebar.Content className="min-h-0 px-3 pt-0">
+            {collapsed && onCreate ? (
+              <Sidebar.Item
+                className={NAV_ROW}
+                icon={<FontAwesomeIcon icon="plus" className="h-3.5 w-3.5" />}
+                onClick={onCreate}
+              >
+                Make something
+              </Sidebar.Item>
+            ) : null}
             {collapsed ? (
               <Sidebar.Item
                 className={NAV_ROW}
@@ -222,64 +287,57 @@ export const DashSidebar = ({
                 Search
               </Sidebar.Item>
             ) : null}
-            {collapsed ? (
-              // Collapsed: one Dashboards icon that opens a menu beside the
-              // bar, as before DASH-292 (John, 2026-12-15: one dot per
-              // dashboard can't be read).
-              <DashboardsMenu
-                workspaces={workspaces}
-                menuItems={menuItems}
-                activeWorkspaceId={activeWorkspaceId}
-                attention={attention}
-                onOpen={open}
-                onOpenAll={() => onOpenSettings && onOpenSettings("dashboards")}
-              />
+            {collapsed
+              ? (filled.length ? filled : [NO_DASHBOARDS]).map((g) => (
+                  <FolderMenu
+                    key={g.key}
+                    group={g}
+                    activeWorkspaceId={activeWorkspaceId}
+                    attention={attention}
+                    onOpen={open}
+                    onOpenAll={() =>
+                      onOpenSettings && onOpenSettings("dashboards")
+                    }
+                  />
+                ))
+              : shownGroups.map((g) =>
+                  g.only ? (
+                    <Sidebar.Group key={g.key}>
+                      {g.dashboards.map(dashboardRow(false))}
+                    </Sidebar.Group>
+                  ) : (
+                    <NavFolder
+                      key={g.key}
+                      group={g}
+                      // Searching shows every match.
+                      open={searching || isOpen(g.key)}
+                      onToggle={() => setFolderOpen(g.key, !isOpen(g.key))}
+                      onDropDashboard={drop(g.key)}
+                      badge={badge(...g.dashboards)}
+                    >
+                      {g.dashboards.map((ws) => (
+                        <DragRow key={ws.id} ws={ws} onDrag={setDragging}>
+                          {dashboardRow(true)(ws)}
+                        </DragRow>
+                      ))}
+                    </NavFolder>
+                  ),
+                )}
+            {searching && !matches.length && !collapsed ? (
+              <Sidebar.Item
+                className={NAV_ROW}
+                icon={
+                  <FontAwesomeIcon
+                    icon="magnifying-glass"
+                    className="h-3.5 w-3.5"
+                  />
+                }
+                badge="⌘K"
+                onClick={searchAll}
+              >
+                Search everything
+              </Sidebar.Item>
             ) : null}
-            {(collapsed ? [] : groups).map((g) => (
-              <Sidebar.Group key={g.key} label={g.label}>
-                {g.dashboards.map((ws) => (
-                  <Sidebar.Item
-                    key={ws.id}
-                    className={NAV_ROW}
-                    active={ws.id === activeWorkspaceId}
-                    badge={badge(ws)}
-                    onClick={() => {
-                      open(ws);
-                      setQuery("");
-                    }}
-                  >
-                    {/* A long name wraps, as on the board (DASH-308). */}
-                    <span style={{ whiteSpace: "normal" }}>
-                      {ws.name || "Untitled"}
-                    </span>
-                  </Sidebar.Item>
-                ))}
-              </Sidebar.Group>
-            ))}
-            {searching && !matches.length ? (
-              <Sidebar.Group label="Dashboards">
-                <Sidebar.Item
-                  className={NAV_ROW}
-                  icon={
-                    <FontAwesomeIcon
-                      icon="magnifying-glass"
-                      className="h-3.5 w-3.5"
-                    />
-                  }
-                  badge="⌘K"
-                  onClick={searchAll}
-                >
-                  Search everything
-                </Sidebar.Item>
-              </Sidebar.Group>
-            ) : null}
-            <Sidebar.Item
-              className={NAV_ROW}
-              icon={<FontAwesomeIcon icon="plus" className="h-3 w-3" />}
-              onClick={onNewDashboard}
-            >
-              New dashboard
-            </Sidebar.Item>
           </Sidebar.Content>
 
           <Sidebar.Footer border={false}>
@@ -353,185 +411,6 @@ export const DashSidebar = ({
  * collapse button:
  * profiles, light / dark, Do Not Disturb, Check for updates, sign in / out.
  */
-const MENU_HEIGHT = 520;
-
-/**
- * The collapsed nav's Dashboards icon: a menu beside the bar with Find,
- * every dashboard by folder (what needs you on each), and All dashboards
- * (Settings › Dashboards). Restored from before DASH-292.
- */
-const DashboardsMenu = ({
-  workspaces,
-  menuItems,
-  activeWorkspaceId,
-  attention,
-  onOpen,
-  onOpenAll,
-}) => {
-  const anchorRef = useRef(null);
-  const panelRef = useRef(null);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { currentTheme } = useContext(ThemeContext) || {};
-  const panelStyles = getStylesForItem(
-    themeObjects.DROPDOWN_PANEL,
-    currentTheme,
-    {},
-  );
-  const dividerStyles = getStylesForItem(
-    themeObjects.DROPDOWN_PANEL_DIVIDER,
-    currentTheme,
-    {},
-  );
-  const muted = (currentTheme || {})["text-neutral-medium"] || "";
-  const waiting = workspaces.some((ws) => (attention[String(ws.id)] || 0) > 0);
-
-  // Focus goes back to the Dashboards icon when the menu closes…
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-    const button =
-      anchorRef.current && anchorRef.current.querySelector("button");
-    if (button) button.focus();
-  };
-  // …and into Find when it opens.
-  useEffect(() => {
-    if (!open || !panelRef.current) return;
-    const input = panelRef.current.querySelector("input");
-    if (input) input.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const groups = dashboardGroups(workspaces, menuItems, query);
-  const first = groups.length ? groups[0].dashboards[0] : null;
-  const pick = (ws) => {
-    close();
-    onOpen(ws);
-  };
-  const rect =
-    open && anchorRef.current
-      ? anchorRef.current.getBoundingClientRect()
-      : null;
-  const top = rect
-    ? Math.max(8, Math.min(rect.top, window.innerHeight - MENU_HEIGHT - 8))
-    : 0;
-
-  return (
-    <div ref={anchorRef}>
-      <Sidebar.Item
-        className={NAV_ROW}
-        icon={
-          <FontAwesomeIcon icon="table-cells-large" className="h-3.5 w-3.5" />
-        }
-        active={open}
-        attention={waiting}
-        attentionLabel="A dashboard needs you"
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        Dashboards
-      </Sidebar.Item>
-      {open && rect
-        ? createPortal(
-            <>
-              <div
-                className="fixed inset-0"
-                style={{ zIndex: 9998 }}
-                onClick={close}
-              />
-              <div
-                ref={panelRef}
-                role="dialog"
-                aria-label="Dashboards"
-                data-testid="nav-dashboards-menu"
-                className={`fixed w-72 flex flex-col rounded-lg border shadow-xl ${panelStyles.borderColor || ""} ${panelStyles.backgroundColor || ""} ${panelStyles.textColor || ""}`}
-                style={{
-                  zIndex: 9999,
-                  left: rect.right + 8,
-                  top,
-                  maxHeight: MENU_HEIGHT,
-                }}
-              >
-                <div className="flex flex-col gap-2 p-2">
-                  <span className="px-1 text-sm font-semibold">Dashboards</span>
-                  <SearchInput
-                    value={query}
-                    onChange={setQuery}
-                    placeholder="Find a dashboard…"
-                    ariaLabel="Find a dashboard"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && first) {
-                        e.preventDefault();
-                        pick(first);
-                      }
-                    }}
-                  />
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto px-1 pb-1">
-                  <div className="flex flex-col gap-0.5">
-                    {groups.length ? (
-                      groups.map((g) => (
-                        <div key={g.key} className="flex flex-col gap-0.5">
-                          <ListGroupLabel text={g.label} />
-                          {g.dashboards.map((ws) => {
-                            const n = attention[String(ws.id)] || 0;
-                            return (
-                              <ListRow
-                                key={ws.id}
-                                icon="table-cells-large"
-                                selected={ws.id === activeWorkspaceId}
-                                onClick={() => pick(ws)}
-                                title={ws.name || "Untitled"}
-                                meta={n > 0 ? `${n} need you` : null}
-                              />
-                            );
-                          })}
-                        </div>
-                      ))
-                    ) : (
-                      <span className={`text-sm px-2 py-1 ${muted}`}>
-                        No dashboards match.
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div
-                  className={`border-t p-1 ${dividerStyles.borderColor || ""}`}
-                >
-                  <div className="flex flex-row items-center">
-                    <div className="flex-1 min-w-0">
-                      <ListRow
-                        icon="table-cells-large"
-                        onClick={() => {
-                          close();
-                          onOpenAll();
-                        }}
-                        title="All dashboards"
-                        testId="menu-all-dashboards"
-                      />
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className={`text-xs px-2 ${muted}`}
-                    >
-                      {workspaces.length}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
-    </div>
-  );
-};
 
 const FooterPopover = ({
   themeVariant,

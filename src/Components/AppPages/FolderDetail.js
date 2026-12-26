@@ -72,7 +72,7 @@ const draftOf = (folder) => ({
  * FolderDetail — a folder on Settings › Dashboards (DASH-301, the mockup):
  * a header ("Folder", its name renamed in place, its icon — click it to
  * change it — and a trash icon), then "Dashboards in it", each with Open.
- * Deleting it keeps its dashboards: they move to Not in a folder. Edits
+ * Deleting it keeps its dashboards: they move to Uncategorized. Edits
  * are saved by the Settings window's one Save / Discard.
  *
  * `isNew` is a folder being made (New folder): Save says Create.
@@ -254,8 +254,8 @@ export const FolderDetail = ({
               </span>
             )}
             <span className={`text-xs ${muted}`}>
-              Deleting a folder keeps its dashboards; they move to Not in a
-              folder.
+              Deleting a folder keeps its dashboards; they move to
+              Uncategorized.
             </span>
           </DetailSection>
         )}

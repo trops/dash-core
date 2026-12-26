@@ -134,7 +134,7 @@ function makeAFolder() {
 
 export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
   const folders = [
-    { value: NOT_IN_A_FOLDER, label: "Not in a folder" },
+    { value: NOT_IN_A_FOLDER, label: "Uncategorized" },
     ...sortedFolders(menuItems).map((m) => ({
       value: String(m.id),
       label: m.name,

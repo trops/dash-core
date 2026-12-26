@@ -10,6 +10,8 @@
 /** The folder-column / nav keys that aren't a folder id. */
 export const ALL_DASHBOARDS = "all";
 export const NOT_IN_A_FOLDER = "none";
+/** What the user sees for it (John, 2026-12-25: was "Uncategorized"). */
+export const UNCATEGORIZED = "Uncategorized";
 
 export const sameId = (a, b) =>
   a !== null && a !== undefined && b !== null && b !== undefined
@@ -69,9 +71,10 @@ export const withFolder = (ws, folder) => ({
 
 /**
  * The nav's dashboards, grouped by folder (DASH-292 keeps what the folders
- * in the old nav did): one group per folder with dashboards in it, A–Z,
- * then Not in a folder; newest changed first in each. With one group only
- * it's just "Dashboards". `query` keeps the dashboards whose name has it.
+ * in the old nav did): one group per folder, A–Z, empty ones too (a
+ * dashboard can be dragged onto them), then Uncategorized; newest changed
+ * first in each. Without folders there's one group with `only` set, which
+ * the nav lists without a heading. `query` keeps the dashboards whose name has it.
  */
 export function dashboardGroups(workspaces = [], menuItems = [], query = "") {
   const q = String(query || "")
@@ -85,17 +88,25 @@ export function dashboardGroups(workspaces = [], menuItems = [], query = "") {
     .map((f) => ({
       key: String(f.id),
       label: f.name || "Untitled",
+      icon: folderIcon(f),
       dashboards: keep(dashboardsIn(f.id, workspaces, menuItems)),
     }))
-    .filter((g) => g.dashboards.length);
+    .filter((g) => g.dashboards.length || !q);
   const loose = keep(dashboardsIn(NOT_IN_A_FOLDER, workspaces, menuItems));
   if (loose.length) {
     groups.push({
       key: NOT_IN_A_FOLDER,
-      label: "Not in a folder",
+      label: UNCATEGORIZED,
+      icon: "table-cells-large",
       dashboards: loose,
     });
   }
-  if (groups.length === 1) groups[0] = { ...groups[0], label: "Dashboards" };
+  if (!menuItems.length && groups.length)
+    groups[0] = {
+      ...groups[0],
+      label: "Dashboards",
+      icon: "table-cells-large",
+      only: true,
+    };
   return groups;
 }
