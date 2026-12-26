@@ -12,16 +12,15 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { OWN, connectionOption } from "../../utils/connectionFit";
-import { isHeldBack } from "../../utils/connectionRows";
+import { cantSetUp, isHeldBack } from "../../utils/connectionRows";
 import { providerLabel } from "../Create/planChecklist";
-import { howOf } from "../Settings/connections/apps";
 import { ConnectionNote } from "./ConnectionNote";
 import { useConnectionSetup } from "./connectionSetup";
 
 /** What a connection is, whatever the user named theirs. */
 const idOf = (need, ways) => {
   if (need.connector === OWN) return "A server of your own";
-  return need.named || need.connector || (ways.length === 1 ? ways[0].id : "");
+  return need.named || need.connector || (ways.length ? ways[0].id : "");
 };
 
 const Id = ({ children }) => (
@@ -32,6 +31,9 @@ const chooseOptions = (row) => [
   { value: "", label: "Choose one" },
   ...row.options.map((o) => connectionOption(row.need, o)),
 ];
+
+/** For a connection the widget doesn't name. */
+export const CantLabel = () => <Caption>Can't be set up</Caption>;
 
 /** Rows in one box: name, ID, and on the right what `control` gives. */
 export const ConnectionRows = ({ rows, ways, control }) => {
@@ -99,41 +101,6 @@ const WidgetSetup = ({ rows, setup, onPick }) => {
     const { need } = row;
     const name = providerLabel(need.type);
     const list = setup.ways(need);
-    if (row.state === "setup" && list.length > 1) {
-      return (
-        <div className="flex flex-col gap-2 p-4">
-          <span className={`text-sm ${t.muted}`}>
-            {`This widget uses ${name}, but doesn't say which connection. Pick one to set up:`}
-          </span>
-          <Card variant="outline" padding="p-0" className="overflow-clip">
-            {list.map((way, i) => (
-              <div
-                key={way.via}
-                data-testid="connection-way"
-                className={i ? `border-t ${t.hairline}` : ""}
-              >
-                <ListRow
-                  size="lg"
-                  className="rounded-none pr-3"
-                  title={way.via === "mcp" ? `${name} MCP` : name}
-                  // Its address is the user's own: how it connects instead.
-                  meta={way.id ? <Id>{way.id}</Id> : howOf(way.app.mcp)}
-                  control={
-                    <Button2
-                      size="sm"
-                      title="Set up"
-                      ariaLabel={`Set up ${way.id || `${name} MCP`}`}
-                      onClick={() => setup.setUp(need, way)}
-                    />
-                  }
-                />
-              </div>
-            ))}
-          </Card>
-          <ConnectionNote need={need} bare />
-        </div>
-      );
-    }
     const id = idOf(need, list);
     return (
       <EmptyState
@@ -175,6 +142,8 @@ const WidgetSetup = ({ rows, setup, onPick }) => {
             </span>
           ) : row.state === "choose" ? (
             pick(row)
+          ) : row.state === "unnamed" ? (
+            <CantLabel />
           ) : (
             <Button
               size="sm"
@@ -189,17 +158,35 @@ const WidgetSetup = ({ rows, setup, onPick }) => {
   );
 };
 
-const SetupScreen = ({ rows, onPick, onBusy }) => {
+/** It uses a connection without saying which: nothing the user can set up. */
+const CantSetUp = ({ need, onChange }) => (
+  <EmptyState
+    icon={<FontAwesomeIcon icon="plug" className="h-6 w-6" />}
+    title="This widget can't be set up"
+    description={`It uses ${providerLabel(need.type)} but doesn't say which connection it was made for. Its author needs to update it.`}
+  >
+    {onChange ? (
+      <Button2 size="sm" title="Change with AI" onClick={onChange} />
+    ) : null}
+  </EmptyState>
+);
+
+const SetupScreen = ({ rows, onPick, onBusy, onChange }) => {
   const setup = useConnectionSetup(onPick);
   useEffect(() => {
     onBusy(setup.busy);
   }, [onBusy, setup.busy]);
+  const cant = cantSetUp(rows);
   return (
     <div
       className="w-full h-full overflow-auto"
       data-testid="widget-connections"
     >
-      <WidgetSetup rows={rows} setup={setup} onPick={onPick} />
+      {cant ? (
+        <CantSetUp need={cant.need} onChange={onChange} />
+      ) : (
+        <WidgetSetup rows={rows} setup={setup} onPick={onPick} />
+      )}
       {setup.window}
     </div>
   );
@@ -211,13 +198,19 @@ const SetupScreen = ({ rows, onPick, onBusy }) => {
  *
  * @param {object[]} rows  connectionRows(...)
  * @param {(type: string, name: string) => void} onPick
+ * @param {(() => void)|null} [onChange]  Change with AI, for a widget it can change
  */
-export const ConnectionGate = ({ rows, onPick, children }) => {
+export const ConnectionGate = ({ rows, onPick, onChange = null, children }) => {
   // The connect window has a last step after the connection is made: the
   // widget waits until it's closed.
   const [busy, setBusy] = useState(false);
   return isHeldBack(rows) || busy ? (
-    <SetupScreen rows={rows} onPick={onPick} onBusy={setBusy} />
+    <SetupScreen
+      rows={rows}
+      onPick={onPick}
+      onBusy={setBusy}
+      onChange={onChange}
+    />
   ) : (
     children
   );

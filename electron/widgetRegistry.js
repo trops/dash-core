@@ -20,6 +20,7 @@ const { fileURLToPath } = require("url");
 const { app, ipcMain, BrowserWindow } = require("electron");
 const { dynamicWidgetLoader } = require("./dynamicWidgetLoader");
 const { compileWidget, findWidgetsDir } = require("./widgetCompiler");
+const { connectionProblems } = require("./utils/connectionProblems");
 const { refuseNonWidgets } = require("./utils/refuseNonWidgets");
 const { toPackageId, parsePackageId } = require("./utils/packageId");
 const {
@@ -353,8 +354,9 @@ function codeFingerprint(dir) {
 
 // Which rules a recorded check ran under. 2: hard-coded colors are
 // warnings, not problems — a package recorded as failing under older rules
-// is checked again even though its code hasn't changed.
-const CHECKS_VERSION = 2;
+// is checked again even though its code hasn't changed. 3: a widget names
+// the connections it uses; every package is checked again for it.
+const CHECKS_VERSION = 3;
 
 /** What an install records: who built the code that runs, and its checks. */
 function checkRecord(dir, { build, sourceChecked, rebuildError, warnings }) {
@@ -392,6 +394,8 @@ async function checkPackage(
 ) {
   const botCalls = botCallProblems(dir);
   if (botCalls) throw checksFailed(widgetName, botCalls, done);
+  const unnamed = connectionProblems(dir);
+  if (unnamed) throw checksFailed(widgetName, unnamed, done);
   if (done === "published") {
     const configs = configProblems(dir);
     if (configs) throw checksFailed(widgetName, configs, done);
@@ -466,6 +470,8 @@ async function checkPackage(
 async function reviewPackage(widgetName, dir) {
   const botCalls = botCallProblems(dir);
   if (botCalls) return { ok: false, problems: botCalls };
+  const unnamed = connectionProblems(dir);
+  if (unnamed) return { ok: false, problems: unnamed };
   try {
     const { problems, sourceChecked, warnings } = await runGate(
       widgetName,
@@ -950,11 +956,11 @@ class WidgetRegistry {
             : "developer";
         changed = true;
       }
-      // Unchanged: checked already — unless it failed under older rules.
+      // Unchanged: checked already, under these rules.
       if (
         entry.checks &&
         entry.checks.fingerprint === fingerprint &&
-        (entry.checks.ok !== false || entry.checks.version === CHECKS_VERSION)
+        entry.checks.version === CHECKS_VERSION
       ) {
         continue;
       }
@@ -970,7 +976,7 @@ class WidgetRegistry {
       if (!result.ok) {
         summary.failed.push(name);
         console.warn(
-          `[WidgetRegistry] ${name} didn't pass its checks (it still works):\n${result.problems
+          `[WidgetRegistry] ${name} didn't pass its checks:\n${result.problems
             .map((p) => `- ${p}`)
             .join("\n")}`,
         );
