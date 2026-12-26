@@ -63,7 +63,10 @@ function toProviderNames(perms, providers) {
             (p) =>
               p.type === key ||
               // A named connection can be saved under another service.
-              (p.connector && serviceOfConnection(p.connector.id) === key),
+              (p.connector &&
+                [p.connector.id, p.connector.published]
+                  .filter(Boolean)
+                  .some((id) => serviceOfConnection(id) === key)),
           )
           .map((p) => p.name);
     for (const name of targets.length > 0 ? targets : [key]) {

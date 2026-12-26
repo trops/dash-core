@@ -17,6 +17,7 @@ import {
   canPick,
   widgetOptions,
 } from "./connections";
+import { useConnectionSetup } from "../../Connections/connectionSetup";
 import { ConnectAccount } from "./ConnectAccount";
 import {
   ConnectionNote,
@@ -62,6 +63,10 @@ export function ProvidersPage({
   const [picked, setPicked] = useState(initialType);
   // The service whose + Connect setup is open, if any.
   const [connecting, setConnecting] = useState(null);
+  const hasOne = (t) => services.find((s) => s.type === t)?.dashboard;
+  const setup = useConnectionSetup((t, name) => {
+    if (!hasOne(t)) onAccount(t, name);
+  });
   const type = types.includes(picked) ? picked : types[0] || null;
 
   if (!type) {
@@ -197,7 +202,15 @@ export function ProvidersPage({
               <Button2
                 size="sm"
                 title={`+ Connect ${/^[aeiou]/i.test(svc.label) ? "an" : "a"} ${svc.label} account`}
-                onClick={() => setConnecting(type)}
+                onClick={() =>
+                  svc.setup
+                    ? setup.setUp({
+                        type,
+                        connector: svc.setup.id,
+                        setup: svc.setup,
+                      })
+                    : setConnecting(type)
+                }
               />
             }
           />
@@ -226,6 +239,7 @@ export function ProvidersPage({
           </div>
           {widgets.map(widgetRow)}
           {svc.bots.map(botRow)}
+          {setup.window}
         </div>
       </div>
     </Card>

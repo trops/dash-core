@@ -14,6 +14,7 @@ import {
 import { ThemeContext } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
 
+const mockEnsureAuthed = jest.fn(async () => true);
 jest.mock("../../ComponentManager", () => ({
   ComponentManager: {
     config: jest.fn((name) =>
@@ -24,6 +25,13 @@ jest.mock("../../ComponentManager", () => ({
           : null,
     ),
   },
+}));
+jest.mock("../../hooks/useRegistryAuthGate", () => ({
+  useRegistryAuthGate: () => ({
+    ensureAuthed: mockEnsureAuthed,
+    authGate: null,
+    isAuthGateOpen: false,
+  }),
 }));
 jest.mock("../Bots/useTeamBots", () => ({
   useTeamBots: (workspaceId) => ({
@@ -473,6 +481,28 @@ describe("DashboardsPage — dashboard detail", () => {
     );
   });
 
+  it("Export ZIP needs a sign-in, and stops at a connection only here", async () => {
+    const exportDashboardConfig = jest.fn(async () => ({
+      success: false,
+      connectionProblems: [{ name: "Orders", text: "Only on your Mac." }],
+    }));
+    window.mainApi = { dashboardConfig: { exportDashboardConfig } };
+    setup();
+    pickDash("Kitchen Sink");
+    mockEnsureAuthed.mockResolvedValueOnce(false);
+    openMenu();
+    fireEvent.click(menuItem("Export ZIP with bots"));
+    await waitFor(() => expect(mockEnsureAuthed).toHaveBeenCalled());
+    expect(exportDashboardConfig).not.toHaveBeenCalled();
+
+    openMenu();
+    fireEvent.click(menuItem("Export ZIP with bots"));
+    expect(
+      await screen.findByText("This dashboard can't be exported yet"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Only on your Mac.")).toBeInTheDocument();
+  });
+
   it("every ··· action works", async () => {
     const exportDashboardConfig = jest.fn(async () => ({ success: true }));
     window.mainApi = { dashboardConfig: { exportDashboardConfig } };
@@ -480,14 +510,18 @@ describe("DashboardsPage — dashboard detail", () => {
     pickDash("Kitchen Sink");
     openMenu();
     fireEvent.click(menuItem("Export ZIP with bots"));
-    expect(exportDashboardConfig).toHaveBeenCalledWith("app", 7, {
-      includeBots: true,
-    });
+    await waitFor(() =>
+      expect(exportDashboardConfig).toHaveBeenCalledWith("app", 7, {
+        includeBots: true,
+      }),
+    );
     openMenu();
     fireEvent.click(menuItem("Export ZIP without bots"));
-    expect(exportDashboardConfig).toHaveBeenLastCalledWith("app", 7, {
-      includeBots: false,
-    });
+    await waitFor(() =>
+      expect(exportDashboardConfig).toHaveBeenLastCalledWith("app", 7, {
+        includeBots: false,
+      }),
+    );
     openMenu();
     fireEvent.click(menuItem("Publish…"));
     expect(screen.getByTestId("publish")).toBeInTheDocument();

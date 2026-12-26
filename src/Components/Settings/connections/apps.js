@@ -337,6 +337,33 @@ export function publicApp(server) {
   };
 }
 
+/** A connection somebody published → an app for its window. `setup` comes
+ * from the main process (connectionRecipe.js, setupOf). */
+export function sharedApp(setup, service) {
+  const { id, name, maker, more, tools, mcpConfig, credentialSchema } = setup;
+  return {
+    service,
+    name,
+    // From a file: whose it is, is only what the file says.
+    maker: maker || "whoever made this file",
+    shared: true,
+    more: more || null,
+    notBy: null,
+    category: "",
+    about: tools ? `${tools} tool${tools === 1 ? "" : "s"}` : "",
+    look: lookOf(service, name),
+    mcp: {
+      id,
+      name,
+      maker: maker || "",
+      mcpConfig,
+      credentialSchema,
+      type: service,
+    },
+    api: null,
+  };
+}
+
 /** Every app to add, A to Z, once each: its MCP server, its API, or both. */
 export function appsFrom(catalog, external) {
   const servers = knownServers(catalog, external);

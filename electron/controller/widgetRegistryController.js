@@ -21,7 +21,13 @@ const {
   getRegistryProfile,
 } = require("./registryAuthController");
 const widgetRegistryModule = require("../widgetRegistry");
-const { noteConnectorsForPublish } = require("../bots/widgetConnectors");
+const {
+  describeCopy,
+  markPublished,
+  planForPublish,
+  publishConnections,
+  summaryOf,
+} = require("../registry/ownConnections");
 const { remixOrigin, checkRemix } = require("../registry/remix");
 const { dynamicWidgetLoader } = require("../dynamicWidgetLoader");
 const { findWidgetsDir, compileWidget } = require("../widgetCompiler");
@@ -558,6 +564,8 @@ function fillFromDashJson(pkgJson, dashJson, scope, packageId, fallbackAuthor) {
  * @returns {Promise<Object>} { success, manifest, registryResult, error? }
  */
 async function prepareWidgetForPublish(appId, packageId, options = {}) {
+  // A copy of the package, when what goes out isn't what's here.
+  let stagedDir = null;
   try {
     // 1. Auth
     const auth = getAuthStatus();
@@ -723,18 +731,15 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       // Non-fatal — runtime gate is still in place.
     }
 
-    // 3.4 Which connector each widget needs. One that only works with the
-    //     user's own server asks first (mcp-providers PRD, 2026-12-24).
-    const { own, unknown } = noteConnectorsForPublish(widget.path, appId);
-    if ((own.length || unknown.length) && !options.confirmOwnServers) {
-      return {
-        success: false,
-        needsConfirmation: true,
-        reason: "own-server",
-        ownServers: own,
-        unknownConnections: unknown,
-      };
-    }
+    // 3.4 The connections only the user has go out with it, under their
+    //     name (mcp-providers PRD, 2026-12-26). One nobody else could run
+    //     stops the publish.
+    const plan = await planForPublish(widget.path, {
+      appId,
+      username: resolvedScope,
+      preview: options.preview,
+    });
+    if (plan.stop) return plan.stop;
     if (fs.existsSync(pkgJsonPath)) pkgJson = readPkgJson();
 
     // 3.5 Pre-zip privacy scan. Flag any personal filesystem paths baked
@@ -879,8 +884,27 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
     //    registered packages), so fall back to scanning the package's
     //    .dash.js files from disk.
     let widgetConfigs = widget.widgets || [];
-    if (!widgetConfigs.length) {
-      widgetConfigs = await scanWidgetConfigs(widget.path);
+    // The package here keeps its version when nothing goes out.
+    const putVersionBack = () => {
+      if (newVersion === previousVersion) return;
+      writeWidgetMetadataVersion(pkgJsonPath, dashJsonPath, previousVersion);
+    };
+    // A connection of the user's own has another name out there.
+    const renamed = plan.connections.length > 0;
+    if (renamed) {
+      stagedDir = fs.mkdtempSync(
+        path.join(app.getPath("temp"), `dash-publish-stage-`),
+      );
+      await stageOverrides(widget.path, stagedDir, options.defaultsOverride);
+      try {
+        pkgJson = describeCopy(stagedDir, plan.connections, pkgJson);
+      } catch (e) {
+        putVersionBack();
+        return { success: false, error: e.message };
+      }
+    }
+    if (renamed || !widgetConfigs.length) {
+      widgetConfigs = await scanWidgetConfigs(stagedDir || widget.path);
     }
 
     if (!widgetConfigs.length) {
@@ -923,16 +947,15 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       options.defaultsOverride &&
       typeof options.defaultsOverride === "object" &&
       Object.keys(options.defaultsOverride).length > 0;
-    const stagedDir = hasOverrides
-      ? fs.mkdtempSync(path.join(app.getPath("temp"), `dash-publish-stage-`))
-      : null;
     let registryResult;
     try {
-      let sourceDir = widget.path;
-      if (stagedDir) {
+      if (hasOverrides && !stagedDir) {
+        stagedDir = fs.mkdtempSync(
+          path.join(app.getPath("temp"), `dash-publish-stage-`),
+        );
         await stageOverrides(widget.path, stagedDir, options.defaultsOverride);
-        sourceDir = stagedDir;
       }
+      const sourceDir = stagedDir || widget.path;
 
       // Compile the widget into `dist/index.cjs.js` before zipping.
       // The installer also runs compileWidget at first-load, but
@@ -968,11 +991,16 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       addDirToZip(zip, sourceDir);
       zip.writeZip(zipPath);
 
-      // 8. Publish to registry
-      registryResult = await registryApiController.publishToRegistry(
-        zipPath,
-        manifest,
-      );
+      // 8. Publish to registry, its connections first
+      const sent = await publishConnections(plan.connections, {
+        username: resolvedScope,
+        visibility: options.visibility || registryInfo?.visibility,
+        author: options.authorName || authorOverride,
+        appId,
+      });
+      registryResult = sent.error
+        ? { success: false, error: sent.error, details: sent.details }
+        : await registryApiController.publishToRegistry(zipPath, manifest);
 
       // 9. On failure: revert package.json + dash.json (if we bumped) and surface details
       if (!registryResult.success) {
@@ -998,14 +1026,9 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       } catch {
         /* best effort */
       }
-      if (stagedDir) {
-        try {
-          fs.rmSync(stagedDir, { recursive: true, force: true });
-        } catch {
-          /* best effort */
-        }
-      }
     }
+
+    markPublished(appId, plan.connections);
 
     // What was published, as it is now: later changes show as unpublished.
     require("../registry/widgetPublished").writeRecord(
@@ -1021,13 +1044,14 @@ async function prepareWidgetForPublish(appId, packageId, options = {}) {
       previousVersion,
       newVersion,
       ...(versionTaken ? { versionTaken } : {}),
-      ...(own.length ? { ownServers: own } : {}),
-      ...(unknown.length ? { unknownConnections: unknown } : {}),
+      ...(renamed ? { connections: plan.connections.map(summaryOf) } : {}),
       ...(warnings ? { warnings } : {}),
     };
   } catch (error) {
     console.error("[widgetRegistry] prepareWidgetForPublish failed:", error);
     return { success: false, error: error.message };
+  } finally {
+    if (stagedDir) fs.rmSync(stagedDir, { recursive: true, force: true });
   }
 }
 

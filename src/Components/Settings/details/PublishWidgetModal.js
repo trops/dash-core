@@ -8,8 +8,12 @@ import {
   Button3,
   getStylesForItem,
   themeObjects,
-  useStatusTokens,
 } from "@trops/dash-react";
+import {
+  CantPublishModal,
+  ConnectionsPublished,
+  PublishedConnections,
+} from "./OwnConnections";
 import { useRegistryAuthGate } from "../../../hooks/useRegistryAuthGate";
 
 const BUMP_OPTIONS = [
@@ -75,11 +79,10 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
   // findings and surface a confirm-or-cancel panel; "Publish anyway"
   // retries with `confirmPersonalPaths: true`.
   const [personalPathFindings, setPersonalPathFindings] = useState(null);
-  // It only works with the user's own server ("own-server"): the services.
-  const [ownServers, setOwnServers] = useState(null);
-  // Connections it names that Dash can't set up for others.
-  const [unknownConnections, setUnknownConnections] = useState([]);
-  const warning = useStatusTokens().warning;
+  // The connections only the user has, which go out with it.
+  const [connections, setConnections] = useState([]);
+  // Why one of them can't, which stops the publish.
+  const [connectionProblems, setConnectionProblems] = useState(null);
   // Publisher signing key state. `null` while we're loading the
   // describe() response; the result object once known. When the
   // user has no key yet (no row in electron-store), we render a
@@ -101,7 +104,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
     setResult(null);
     setPackageInfo(null);
     setPersonalPathFindings(null);
-    setOwnServers(null);
+    setConnections([]);
+    setConnectionProblems(null);
     setPublisherKey(null);
     setPublisherKeyLoading(true);
     setKeygenError(null);
@@ -127,6 +131,24 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
       cancelled = true;
     };
   }, [isOpen, widget]);
+
+  // Their names carry the user's, so it's asked for once signed in.
+  useEffect(() => {
+    const packageId = widget?.packageId || widget?.name;
+    if (!isOpen || !packageId || authStatus !== "authenticated") return;
+    let cancelled = false;
+    window.mainApi.registry
+      .publishWidget(appId, packageId, { preview: true })
+      .then((res) => {
+        if (!cancelled && res?.preview) setConnections(res.connections || []);
+      })
+      .catch(() => {
+        // Publishing says what's wrong.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, widget, appId, authStatus]);
 
   // Check auth status + fetch username for the "publishing as" preview
   useEffect(() => {
@@ -234,10 +256,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
     }
   }
 
-  async function handlePublish({
-    confirmPersonalPaths = false,
-    confirmOwnServers = false,
-  } = {}) {
+  async function handlePublish({ confirmPersonalPaths = false } = {}) {
     if (!widget) return;
     if (
       !(await ensureAuthed({
@@ -254,7 +273,6 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
         ...allowRemixOption(allowRemix),
         ...(bump && bump !== "none" ? { bump } : {}),
         ...(confirmPersonalPaths ? { confirmPersonalPaths: true } : {}),
-        ...(confirmOwnServers ? { confirmOwnServers: true } : {}),
       };
       const packageId = widget.packageId || widget.name;
       const res = await window.mainApi.registry.publishWidget(
@@ -267,9 +285,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
       // don't mark as a completed result.
       if (res?.needsConfirmation && res?.reason === "personal-paths") {
         setPersonalPathFindings(res.personalPathFindings || []);
-      } else if (res?.needsConfirmation && res?.reason === "own-server") {
-        setOwnServers(res.ownServers || []);
-        setUnknownConnections(res.unknownConnections || []);
+      } else if (res?.blocked === "connection") {
+        setConnectionProblems(res.connectionProblems || []);
       } else {
         setResult(res);
       }
@@ -288,11 +305,21 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
   }
 
   function handleConfirmPersonalPathsAndPublish() {
-    // The own-server question comes first, so it's been answered.
-    handlePublish({ confirmPersonalPaths: true, confirmOwnServers: true });
+    handlePublish({ confirmPersonalPaths: true });
   }
 
   if (!widget) return null;
+  if (connectionProblems) {
+    return (
+      <CantPublishModal
+        isOpen={isOpen}
+        what="widget"
+        problems={connectionProblems}
+        onBack={() => setConnectionProblems(null)}
+        onOpenConnections={handleClose}
+      />
+    );
+  }
 
   const currentVersion = widget.version || "1.0.0";
   const newVersion = bumpPreview(currentVersion, bump);
@@ -348,43 +375,6 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
                 )}
               </div>
             )}
-
-            {authStatus === "authenticated" &&
-              ownServers &&
-              !personalPathFindings &&
-              !result && (
-                <div
-                  className={`p-3 border rounded text-sm ${warning.bg} ${warning.border} ${warning.text}`}
-                >
-                  {ownServers.length ? (
-                    <>
-                      <div className="font-semibold mb-1">
-                        This widget only works with your own{" "}
-                        {ownServers.join(", ")} server
-                      </div>
-                      <div className="text-xs opacity-90">
-                        It was built with a connection to an address or script
-                        only you have. People who install it need a server of
-                        their own with the same tools. Your server&apos;s
-                        address isn&apos;t published.
-                      </div>
-                    </>
-                  ) : null}
-                  {unknownConnections.length ? (
-                    <>
-                      <div className="font-semibold mb-1">
-                        Dash can&apos;t set up {unknownConnections.join(", ")}{" "}
-                        for other people
-                      </div>
-                      <div className="text-xs opacity-90">
-                        It isn&apos;t one of the connections Dash knows, and
-                        none of yours is it. Check the name in the widget&apos;s
-                        config.
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-              )}
 
             {/* Privacy warning: personal filesystem paths detected in source */}
             {authStatus === "authenticated" &&
@@ -499,7 +489,6 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
             {authStatus === "authenticated" &&
               !result &&
               !personalPathFindings &&
-              !ownServers &&
               publisherKey && (
                 <>
                   {/* Package summary */}
@@ -582,6 +571,8 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
                         </div>
                       </div>
                     )}
+
+                  <PublishedConnections connections={connections} />
 
                   {/* Version bump */}
                   <div>
@@ -678,6 +669,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
                     Published v{result.newVersion || result.manifest?.version}
                   </span>
                 </div>
+                <ConnectionsPublished connections={result.connections} />
                 {result.registryResult?.registryUrl && (
                   <div className="bg-white/5 border border-white/10 rounded-lg p-3">
                     <div className="text-xs opacity-50 mb-1">
@@ -718,16 +710,7 @@ export const PublishWidgetModal = ({ isOpen, setIsOpen, appId, widget }) => {
 
           {/* Footer */}
           <div className="flex-shrink-0 flex flex-row justify-end gap-2 p-4 border-t border-white/10">
-            {ownServers && !personalPathFindings && !result ? (
-              <>
-                <Button3 title="Go back" onClick={() => setOwnServers(null)} />
-                <Button2
-                  title={isPublishing ? "Publishing…" : "Publish anyway"}
-                  onClick={() => handlePublish({ confirmOwnServers: true })}
-                  disabled={isPublishing}
-                />
-              </>
-            ) : personalPathFindings ? (
+            {personalPathFindings ? (
               <>
                 <Button3
                   title="Go back"

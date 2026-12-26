@@ -1,6 +1,14 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+
+jest.mock("../Connections/connectionSetup", () => ({
+  useConnectionSetup: (onAdded) => ({
+    setUp: (need) => onAdded(need.type, `My ${need.connector}`),
+    window: null,
+  }),
+}));
+
 import {
   TeamImportReview,
   wiringText,
@@ -419,4 +427,20 @@ describe("TeamImportReview — the team's shared values (DASH-334, 79)", () => {
       expect.objectContaining({ emailAccount: "me@example.com" }),
     );
   });
+});
+
+it("sets up a connection that came in the file", () => {
+  const p = JSON.parse(JSON.stringify(preview));
+  p.plan.members[0].needs = [
+    {
+      type: "orders",
+      options: [],
+      chosen: null,
+      setup: { id: "@trops/orders", name: "Orders" },
+    },
+  ];
+  render(<TeamImportReview preview={p} onInstall={() => {}} />);
+  expect(screen.getByText("@trops/orders")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Set up Orders"));
+  expect(screen.getByText("orders: My @trops/orders")).toBeInTheDocument();
 });
