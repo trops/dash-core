@@ -746,6 +746,20 @@ A widget with a **required** connection that isn't set up or chosen shows Dash's
 - **Set up** opens that connection's own connect window over where the user is, and the widget then uses the new connection. For one Dash can't list (the user's own server, a raw API key), it opens Settings › Connections.
 - While the user's connections are still loading, and while editing the layout, the widget is drawn as usual.
 
+#### Publishing a connection of your own (2026-12-26, proposed; not approved or built)
+
+John's idea: on publish, the user's registry name goes on the connection too, and the widget's config is made to match.
+
+- **On the user's own Dash** a connection only they have stays `own/<name>` in their widgets.
+- **Publishing a widget that uses one** publishes that connection with it, as `@<username>/<name>`. In the published copy only, `own/<name>` becomes that ID in the config, the code and `dash.connectors`. The Publish window lists it: its ID, what it runs, what it asks people for, how many tools.
+- **Sent:** the npm package or web address, the fields it asks for, its tool names. **Never sent:** any value the user filled in. A value written straight into the address or command stops the publish.
+- **A file or address only the user can reach** can't be published: the window says why. **Publish anyway** stays, as today.
+- It follows the widget's visibility. Publishing again reuses the same connection package, with a new version only when it changed.
+- **Installing** shows the usual setup, then the usual connect window with who made it. One set up already is reused.
+- **Exports too** (John, 2026-12-26: anything that goes out of Dash carries the user's registry name). Exporting a dashboard (ZIP) or a team (file) makes the same changes and carries the connection's recipe in the file, so nothing has to be published. It needs a free registry account: signed out, the usual sign-in window opens first. Today both exports work signed out.
+- **Open:** a profile file and a full backup are the user's own copy, to restore on their own Dash. Proposed: left as they are, with no sign-in.
+- **Needs** a `connection` package type in dash-registry.
+
 ### McpTest Reference Widget
 
 The `McpTest` widget (`src/Widgets/McpTest/`) serves as a **reference implementation** and debugging tool for MCP connectivity. It provides:
