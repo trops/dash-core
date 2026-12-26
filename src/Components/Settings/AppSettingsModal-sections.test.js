@@ -18,7 +18,9 @@ describe("AppSettingsModal — sections", () => {
       [
         "What you build",
         // Workflow checks after Themes (DASH-350, mark 90).
+        // Dashboards first (John, 2026-12-26; was More).
         [
+          "Dashboards",
           "Bots & teams",
           "Spending",
           "Activity log",
@@ -31,7 +33,7 @@ describe("AppSettingsModal — sections", () => {
         "How Dash behaves",
         ["Permissions & approvals", "Notifications", "Account & app"],
       ],
-      ["More", ["Dashboards", "Jobs", "Issues", "Profiles"]],
+      ["More", ["Jobs", "Issues", "Profiles"]],
     ]);
   });
 
