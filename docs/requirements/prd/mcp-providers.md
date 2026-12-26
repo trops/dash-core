@@ -757,7 +757,7 @@ John's idea: on publish, the user's registry name goes on the connection too, an
 - It follows the widget's visibility. Publishing again reuses the same connection package, with a new version only when it changed.
 - **Installing** shows the usual setup, then the usual connect window with who made it. One set up already is reused.
 - **Exports too** (John, 2026-12-26: anything that goes out of Dash carries the user's registry name). Exporting a dashboard (ZIP) or a team (file) makes the same changes and carries the connection's recipe in the file, so nothing has to be published. It needs a free registry account: signed out, the usual sign-in window opens first. Today both exports work signed out.
-- **Open:** a profile file and a full backup are the user's own copy, to restore on their own Dash. Proposed: left as they are, with no sign-in.
+- **A profile file and a full backup** are the user's own copy: left as they are, with no sign-in (John, 2026-12-26).
 - **Needs** a `connection` package type in dash-registry.
 
 ### McpTest Reference Widget
