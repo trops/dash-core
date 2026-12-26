@@ -58,10 +58,10 @@ import { WorkflowLine } from "./WorkflowLine";
 import { useOpenStep } from "./useOpenStep";
 import { WorkflowHeader } from "./WorkflowHeader";
 import { teamsWithout } from "../teamUtils";
-import { DashboardBrief } from "./DashboardBrief";
+import { BriefPanel, briefSays } from "./BriefPanel";
 import { useTeamActions } from "./useTeamActions";
 import { useTeamRunControls } from "./useTeamRunControls";
-import { DetailHead, EdgeRow, Field, HowItRuns } from "./WorkflowParts";
+import { DetailHead, EdgeRow, Field, Gap, HowItRuns } from "./WorkflowParts";
 
 /**
  * WorkflowView — a dashboard's Team view, drawn as the approved Workflow
@@ -178,7 +178,7 @@ export const WorkflowView = ({
   const wfName = teamSettings.workflowName || dashboardName;
 
   // ---- selection, windows, notes ----------------------------------------
-  // null (How it runs) | "start" | "end" | "new" | "bot:<id>" (a bot step) |
+  // null (How it runs) | "brief" | "start" | "end" | "new" | "bot:<id>" (a bot step) |
   // "check:<id>:<index>" (one of its checks or stops) | "newcheck"
   // The boards open the Workflow with its start picked (What starts a job).
   const picked = useGuardedPick("start", onDirtyChange);
@@ -195,7 +195,6 @@ export const WorkflowView = ({
   const [botWin, setBotWin] = useState(null); // { botId, tab, seq }
   const [checksWin, setChecksWin] = useState(null); // { botId }
   const [setupOpen, setSetupOpen] = useState(false);
-  const [briefOpen, setBriefOpen] = useState(false);
   const seq = useRef(0);
   // Clicking the picked block again picks nothing: How it runs (mark 57).
   const toggle = (v) => setSel((cur) => (cur === v ? null : v));
@@ -434,6 +433,13 @@ export const WorkflowView = ({
       latest={latest}
     />
   );
+  const briefPanel = (
+    <BriefPanel
+      workspace={workspace}
+      onSave={onSaveBrief}
+      setDirty={picked.setDirty}
+    />
+  );
   const whenItEnds = (
     <WorkflowComplete
       workspace={workspace}
@@ -451,7 +457,6 @@ export const WorkflowView = ({
       }
       onAddActivity={() => showOnDashboard("activity")}
       onAddResults={() => showOnDashboard("results", lastBot.id)}
-      onOpenBrief={onSaveBrief ? () => setBriefOpen(true) : null}
     />
   );
 
@@ -657,6 +662,19 @@ export const WorkflowView = ({
               </div>
             </Toast>
           ) : null}
+          {onSaveBrief ? (
+            <>
+              <EdgeRow
+                icon="book"
+                title="Read the brief"
+                meta={briefSays(workspace.brief)}
+                testId="workflow-brief-row"
+                selected={sel === "brief"}
+                onPick={() => toggle("brief")}
+              />
+              <Gap plus={false} />
+            </>
+          ) : null}
           <EdgeRow
             icon="play"
             title={trigText}
@@ -711,9 +729,11 @@ export const WorkflowView = ({
                   ? whenItEnds
                   : sel === "new" && pending
                     ? newStep.panel
-                    : sel === "start"
-                      ? startsWhen
-                      : botStep || howItRuns}
+                    : sel === "brief"
+                      ? briefPanel
+                      : sel === "start"
+                        ? startsWhen
+                        : botStep || howItRuns}
             </div>
           </Panel2>
         </aside>
@@ -768,15 +788,6 @@ export const WorkflowView = ({
       ) : null}
       {dryRun.modal}
       {newStep.finder}
-      {briefOpen ? (
-        <DashboardBrief
-          workspace={workspace}
-          steps={steps}
-          workflowName={wfName}
-          onSave={onSaveBrief}
-          onClose={() => setBriefOpen(false)}
-        />
-      ) : null}
       {actions.dialogs}
       {picked.dialog}
     </div>

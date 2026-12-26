@@ -474,7 +474,16 @@ export const BotPage = ({
                   onClick={duplicate}
                 />
               ) : null}
-              {moreItems.length ? (
+              {/* One action is its own button, not a menu of one (John
+                  2026-12-25: a lead's Turn off lead). */}
+              {moreItems.length === 1 ? (
+                <Button2
+                  title={moreItems[0].label}
+                  size="sm"
+                  disabled={!!moreItems[0].disabled}
+                  onClick={moreItems[0].onSelect}
+                />
+              ) : moreItems.length ? (
                 <ActionMenu
                   variant="outline"
                   label="More actions"

@@ -22,7 +22,7 @@ import {
   formatEventString,
 } from "../../utils/listenerResolution";
 import { WidgetsTab } from "./WidgetsTab";
-import { useBotEmitters } from "../Settings/details/useBotEmitters";
+import { useBotSources } from "../Settings/details/useBotEmitters";
 import { PermissionsTab } from "./PermissionsTab";
 import { TeamPage } from "./SettingsPages/TeamPage";
 import { numberDuplicateLabels } from "../../utils/numberDuplicateLabels";
@@ -70,8 +70,7 @@ const NO_LISTENERS = { adds: [], removes: [] };
 const LISTENERS_VIEW = {
   picked: null,
   query: "",
-  allEvents: false,
-  allListeners: false,
+  open: null,
 };
 
 /**
@@ -332,14 +331,17 @@ function DashboardSettingsWindow({
     [getWidgetConfig],
   );
   // Null until loaded, so bot wiring isn't judged before the bots are known.
-  const botEmitters = useBotEmitters(workspace ? workspace.id : null, true);
+  const { botEmitters, leads } = useBotSources(
+    workspace ? workspace.id : null,
+    true,
+  );
   const emitters = useMemo(
     () =>
       numberDuplicateLabels(
-        [...getEmitters(workspace, wConfig), ...(botEmitters || [])],
+        [...getEmitters(workspace, wConfig), ...(botEmitters || []), ...leads],
         "label",
       ),
-    [workspace, wConfig, botEmitters],
+    [workspace, wConfig, botEmitters, leads],
   );
   const receivers = useMemo(
     () => numberDuplicateLabels(getReceivers(workspace, wConfig), "label"),
@@ -350,8 +352,8 @@ function DashboardSettingsWindow({
     [workspace],
   );
   const orphans = useMemo(
-    () => getOrphanedListeners(workspace, wConfig, botEmitters),
-    [workspace, wConfig, botEmitters],
+    () => getOrphanedListeners(workspace, wConfig, botEmitters, leads),
+    [workspace, wConfig, botEmitters, leads],
   );
   // The saved wiring with the staged removes and adds applied, each stale
   // entry marked.

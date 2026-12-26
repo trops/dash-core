@@ -33,7 +33,7 @@ export const ACTIONS = {
     meta: "Telegram, Slack, or another way you added",
   },
   widget: {
-    icon: "table-cells",
+    icon: "puzzle-piece",
     label: "Show it in a widget",
     meta: "Pick a widget on this dashboard",
   },

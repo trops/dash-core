@@ -6,6 +6,7 @@ import {
   botSubscription,
   buildTriggerOptions,
   getBotEmitters,
+  getLeadSources,
   groupBotEvents,
 } from "./eventCatalog";
 
@@ -426,6 +427,19 @@ describe("getBotEmitters (bots as Listeners sources, TEAM-012)", () => {
   it("leaves out the team lead — its answers never go on the event bus", () => {
     const out = getBotEmitters(bots, toolSources, 7);
     expect(out.map((b) => b.itemId)).not.toContain("bot_l");
+  });
+
+  it("getLeadSources names the dashboard's lead, with no events to pick", () => {
+    expect(getLeadSources(bots, 7)).toEqual([
+      {
+        component: "bot:local/lead",
+        itemId: "bot_l",
+        label: "Kitchen Lead (bot)",
+        events: [],
+        lead: true,
+      },
+    ]);
+    expect(getLeadSources(bots, 9)).toEqual([]);
   });
 
   it("their events are exactly what the bus carries", () => {

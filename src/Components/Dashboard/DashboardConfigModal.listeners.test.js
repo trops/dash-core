@@ -76,6 +76,15 @@ function renderListeners(workspace = dashboard(), props = {}) {
   return { onSaveListeners, setIsOpen };
 }
 const ev = (key) => screen.getByTestId(`event-${key}`);
+// Open the widget or bot that sends it, then pick the event.
+const pickEvent = async (sender, event) => {
+  const events = await screen.findByTestId("listeners-events");
+  const show = within(events).queryByRole("button", {
+    name: `Show events from ${sender}`,
+  });
+  if (show) fireEvent.click(show);
+  fireEvent.click(within(events).getByRole("button", { name: event }));
+};
 const changes = () => screen.getByTestId("dashboard-settings-changes");
 // The picked event: the "When this happens" row marked current.
 const pickedEvent = () =>
@@ -91,30 +100,42 @@ afterEach(() => {
 });
 
 describe("Listeners — by event", () => {
-  it("lists each event with its sender; wired ones first, with their counts", async () => {
+  it("lists who sends events, by name, with their counts; one opens", async () => {
     renderListeners();
     const events = await screen.findByTestId("listeners-events");
-    const titles = within(events)
-      .getAllByTestId(/^event-/)
-      .map((r) => r.getAttribute("data-testid"));
-    expect(titles.slice(0, 2)).toEqual([
-      "event-trops.jira.OpenTickets|1|ticketSelected",
-      "event-trops.jira.SprintChart|5|sprintSelected",
+    expect(within(events).getByText("Widgets")).toBeInTheDocument();
+    // No bots on this dashboard: no Bots group.
+    expect(within(events).queryByText("Bots")).toBeNull();
+    const senders = within(events).getAllByTestId(/^sender-/);
+    expect(senders.map((r) => r.textContent)).toEqual([
+      "Open tickets1 wired",
+      "Pull requests",
+      "Sprint chartremoved · 1 wired",
     ]);
+    expect(within(events).getAllByTestId(/^event-/)).toHaveLength(1);
+    await pickEvent("Open tickets", "Ticket selected");
+    expect(screen.queryByText("Sprint selected")).toBeNull();
     expect(
-      within(ev("trops.jira.SprintChart|5|sprintSelected")).getByText(
-        "from Sprint chart (removed)",
+      within(ev("trops.jira.OpenTickets|1|ticketSelected")).getByText(
+        "1 wired",
       ),
     ).toBeInTheDocument();
     expect(
-      within(ev("trops.jira.OpenTickets|1|ticketSelected")).getByText("1"),
+      screen.getByText('When Open tickets sends "Ticket selected"'),
     ).toBeInTheDocument();
+    // Clicked again, it closes.
+    fireEvent.click(
+      within(events).getByRole("button", {
+        name: "Hide events from Open tickets",
+      }),
+    );
+    expect(within(events).queryAllByTestId(/^event-/)).toHaveLength(0);
   });
 
   it("opens on the event whose sender is gone, with Unwire all", async () => {
     renderListeners();
     await screen.findByTestId("listeners-detail");
-    expect(pickedEvent()).toHaveTextContent("sprintSelected");
+    expect(pickedEvent()).toHaveTextContent("Sprint selected");
     expect(
       screen.getByText("Sprint chart was removed, so nothing sends this."),
     ).toBeInTheDocument();
@@ -145,12 +166,8 @@ describe("Listeners — by event", () => {
 
   it("picking an event shows its listeners, ticked when wired, not its sender", async () => {
     renderListeners();
-    fireEvent.click(
-      within(await screen.findByTestId("listeners-events")).getByText(
-        "ticketSelected",
-      ),
-    );
-    expect(pickedEvent()).toHaveTextContent("ticketSelected");
+    await pickEvent("Open tickets", "Ticket selected");
+    expect(pickedEvent()).toHaveTextContent("Ticket selected");
     const detail = screen.getByTestId("listeners-detail");
     expect(
       within(detail).getByLabelText(
@@ -163,11 +180,7 @@ describe("Listeners — by event", () => {
 
   it("unticking and ticking stage a remove and an add; Discard restores", async () => {
     const { onSaveListeners } = renderListeners();
-    fireEvent.click(
-      within(await screen.findByTestId("listeners-events")).getByText(
-        "prSelected",
-      ),
-    );
+    await pickEvent("Pull requests", "Pr selected");
     const add = screen.getByLabelText(
       "Open tickets onSprintSelected listens to prSelected",
     );
@@ -176,18 +189,14 @@ describe("Listeners — by event", () => {
     expect(add).toBeChecked();
     expect(changes()).toHaveTextContent("1 unsaved change");
     expect(
-      within(ev("trops.github.PullRequests|2|prSelected")).getByText("1"),
+      within(ev("trops.github.PullRequests|2|prSelected")).getByText("1 wired"),
     ).toBeInTheDocument();
     // Untick it again: the staged add is cancelled, not queued twice.
     fireEvent.click(add);
     expect(changes()).toHaveTextContent("No unsaved changes");
 
     fireEvent.click(add);
-    fireEvent.click(
-      within(screen.getByTestId("listeners-events")).getByText(
-        "ticketSelected",
-      ),
-    );
+    await pickEvent("Open tickets", "Ticket selected");
     fireEvent.click(
       screen.getByLabelText(
         "Pull requests onTicketSelected listens to ticketSelected",
@@ -206,11 +215,7 @@ describe("Listeners — by event", () => {
 
   it("switching pages keeps staged listener changes", async () => {
     const { onSaveListeners } = renderListeners();
-    fireEvent.click(
-      within(await screen.findByTestId("listeners-events")).getByText(
-        "prSelected",
-      ),
-    );
+    await pickEvent("Pull requests", "Pr selected");
     fireEvent.click(
       screen.getByLabelText(
         "Open tickets onSprintSelected listens to prSelected",
@@ -220,9 +225,7 @@ describe("Listeners — by event", () => {
     fireEvent.click(menuItem("Dependencies"));
     expect(changes()).toHaveTextContent("1 unsaved change");
     fireEvent.click(menuItem("Wiring"));
-    fireEvent.click(
-      within(screen.getByTestId("listeners-events")).getByText("prSelected"),
-    );
+    await pickEvent("Pull requests", "Pr selected");
     expect(
       screen.getByLabelText(
         "Open tickets onSprintSelected listens to prSelected",
@@ -261,7 +264,7 @@ describe("Listeners — by event", () => {
     ).toBeInTheDocument();
   });
 
-  it("a long list shows the first events, Show N more, and a search", async () => {
+  it("no Show N more: an open sender shows all its events; search opens every match", async () => {
     const many = Array.from({ length: 14 }, (_, i) => `event${i}`);
     configs["trops.dash.Many"] = { name: "Many", events: many };
     renderListeners(
@@ -270,18 +273,22 @@ describe("Listeners — by event", () => {
       }),
     );
     const events = await screen.findByTestId("listeners-events");
-    expect(within(events).getAllByTestId(/^event-/)).toHaveLength(10);
-    fireEvent.click(screen.getByTestId("events-more"));
-    expect(within(events).getAllByTestId(/^event-/).length).toBeGreaterThan(10);
-    fireEvent.change(
-      screen.getByRole("searchbox", { name: "Find an event or a sender" }),
-      { target: { value: "event13" } },
-    );
+    await pickEvent("Many", "Event13");
+    expect(
+      within(events).getAllByTestId(/^event-/).length,
+    ).toBeGreaterThanOrEqual(14);
+    expect(screen.queryByText(/^Show \d+ more$/)).toBeNull();
+    const type = (value) =>
+      fireEvent.change(
+        screen.getByRole("searchbox", { name: "Find an event or a sender" }),
+        { target: { value } },
+      );
+    type("event13");
     expect(within(events).getAllByTestId(/^event-/)).toHaveLength(1);
-    fireEvent.change(
-      screen.getByRole("searchbox", { name: "Find an event or a sender" }),
-      { target: { value: "zzz" } },
-    );
+    // As it reads, or as the widget names it; in every sender.
+    type("selected");
+    expect(within(events).getAllByTestId(/^event-/)).toHaveLength(3);
+    type("zzz");
     expect(within(events).getByText("No event matches.")).toBeInTheDocument();
     delete configs["trops.dash.Many"];
   });
@@ -291,7 +298,7 @@ describe("Listeners — review fixes", () => {
   it("a removed sender's event offers no new listeners, only what's wired", async () => {
     renderListeners();
     const detail = await screen.findByTestId("listeners-detail");
-    expect(pickedEvent()).toHaveTextContent("sprintSelected");
+    expect(pickedEvent()).toHaveTextContent("Sprint selected");
     expect(
       within(detail).getByLabelText(
         "Open tickets onSprintSelected listens to sprintSelected",
@@ -303,7 +310,7 @@ describe("Listeners — review fixes", () => {
   it("Unwire all keeps the picked event instead of jumping", async () => {
     renderListeners();
     fireEvent.click(await screen.findByRole("button", { name: "Unwire all" }));
-    expect(pickedEvent()).toHaveTextContent("sprintSelected");
+    expect(pickedEvent()).toHaveTextContent("Sprint selected");
     expect(
       screen.getByLabelText(
         "Open tickets onSprintSelected listens to sprintSelected",
@@ -313,14 +320,10 @@ describe("Listeners — review fixes", () => {
 
   it("switching pages keeps the picked event", async () => {
     renderListeners();
-    fireEvent.click(
-      within(await screen.findByTestId("listeners-events")).getByText(
-        "prSelected",
-      ),
-    );
+    await pickEvent("Pull requests", "Pr selected");
     fireEvent.click(menuItem("Widgets"));
     fireEvent.click(menuItem("Wiring"));
-    expect(pickedEvent()).toHaveTextContent("prSelected");
+    expect(pickedEvent()).toHaveTextContent("Pr selected");
   });
 });
 

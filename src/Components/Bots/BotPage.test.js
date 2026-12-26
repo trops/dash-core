@@ -160,7 +160,10 @@ describe("BotPage header", () => {
   it("the board's ⧉ Duplicate then ⋯ sit at the right; the kept host actions before them; no Run now / Pause (DASH-338)", () => {
     setup({
       actions: <button>Host</button>,
-      menuItems: [{ label: "Move up", onClick: () => {} }],
+      menuItems: [
+        { label: "Move up", onClick: () => {} },
+        { label: "Remove step", onClick: () => {} },
+      ],
     });
     // No Run now / Stop / Pause in the title (John, 2026-12-16).
     expect(screen.queryByTestId("bot-run-controls")).toBeNull();
@@ -228,12 +231,12 @@ describe("BotPage header", () => {
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 
-  it("the host's ⋯ items show in a ⋯ menu", () => {
-    const remove = jest.fn();
-    setup({ menuItems: [{ label: "Remove from team", onClick: remove }] });
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from team" }));
-    expect(remove).toHaveBeenCalled();
+  it("one host action is a button, not a menu of one (John 2026-12-25)", () => {
+    const off = jest.fn();
+    setup({ menuItems: [{ label: "Turn off lead", onClick: off }] });
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off lead" }));
+    expect(off).toHaveBeenCalled();
   });
 
   it("the title's avatar is the bot's initials", () => {

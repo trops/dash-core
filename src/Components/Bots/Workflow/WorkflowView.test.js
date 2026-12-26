@@ -1722,3 +1722,32 @@ it("a step's card names its tools, its files and what it asks before", () => {
   expect(rows["Asks before"][0]).toMatch(/^Anything that sends/);
   expect(rows.Commands).toBeUndefined();
 });
+
+// TEAM-018 AC34 (John 2026-12-25): the brief is the line's first row.
+it("Read the brief is above What starts a job; unsaved words ask first", async () => {
+  const onSaveBrief = jest.fn(async () => ({}));
+  render(
+    <WorkflowView
+      workspace={{ id: 1, name: "Code Factory", brief: { goal: "Ship fixes" } }}
+      team={team}
+      onSaveBrief={onSaveBrief}
+    />,
+  );
+  const row = screen.getByTestId("workflow-brief-row");
+  expect(row).toHaveTextContent("Read the briefShip fixes");
+  expect(
+    row.compareDocumentPosition(screen.getByTestId("workflow-start")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  pick(row);
+  fireEvent.change(screen.getByLabelText(/^What do you want/), {
+    target: { value: "New" },
+  });
+  pick(screen.getByTestId("workflow-start"));
+  expect(screen.getByText("Discard unsaved changes?")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^What do you want/)).toHaveValue("New");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(onSaveBrief).toHaveBeenCalledWith({ goal: "New" }),
+  );
+});

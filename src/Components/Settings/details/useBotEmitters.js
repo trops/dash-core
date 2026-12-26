@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getBotEmitters } from "./eventCatalog";
+import { getBotEmitters, getLeadSources } from "./eventCatalog";
 
 /**
  * A dashboard's bots as listener sources (bot-teams TEAM-012) — the same
@@ -11,7 +11,14 @@ import { getBotEmitters } from "./eventCatalog";
  * @param {boolean} [enabled]
  */
 export function useBotEmitters(workspaceId, enabled = true) {
-  const [botEmitters, setBotEmitters] = useState(null);
+  return useBotSources(workspaceId, enabled).botEmitters;
+}
+
+const LOADING = { botEmitters: null, leads: [] };
+
+/** The same, with the dashboard's lead (getLeadSources) beside them. */
+export function useBotSources(workspaceId, enabled = true) {
+  const [sources, setSources] = useState(LOADING);
   useEffect(() => {
     const bots = typeof window !== "undefined" && window.mainApi?.bots;
     if (!enabled || !bots || !bots.list || workspaceId == null) {
@@ -22,15 +29,19 @@ export function useBotEmitters(workspaceId, enabled = true) {
       bots.list(),
       bots.listToolSources ? bots.listToolSources() : Promise.resolve([]),
     ])
-      .then(([list, sources]) => {
-        if (alive) setBotEmitters(getBotEmitters(list, sources, workspaceId));
+      .then(([list, tools]) => {
+        if (alive)
+          setSources({
+            botEmitters: getBotEmitters(list, tools, workspaceId),
+            leads: getLeadSources(list, workspaceId),
+          });
       })
       .catch(() => {
-        if (alive) setBotEmitters([]);
+        if (alive) setSources({ botEmitters: [], leads: [] });
       });
     return () => {
       alive = false;
     };
   }, [enabled, workspaceId]);
-  return botEmitters;
+  return sources;
 }

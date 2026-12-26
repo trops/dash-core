@@ -1,6 +1,5 @@
 import React from "react";
-import { Button2, Button3, Caption, StatusBadge } from "@trops/dash-react";
-import { checksOn } from "../../../utils/dashboardBrief";
+import { Button3, Caption } from "@trops/dash-react";
 import { endsSay, useMessageSettings } from "../../Messages/messageWays";
 import { OutcomeCard } from "./OutcomeCard";
 import {
@@ -13,7 +12,7 @@ import {
   wireWidget,
   withAction,
 } from "./stepActions";
-import { DetailHead, Field } from "./WorkflowParts";
+import { DetailHead } from "./WorkflowParts";
 import { hasActivity } from "./WorkflowStartsWhen";
 
 const MESSAGE = { message: ACTIONS.message };
@@ -65,8 +64,7 @@ export function endSays(workspace, lastBot, actions) {
  * **Workflow complete** (bot-teams TEAM-018 AC33): what happens when a job
  * of this workflow succeeds or fails. Nothing until it's added. **Show the
  * result in a widget** wires the last bot's result, the same listener as
- * Dashboard settings › Wiring. Then the dashboard brief's done checks with
- * "Change in the brief" (DASH-316).
+ * Dashboard settings › Wiring.
  *
  * @param {{ pass, fail }|null} actions  the team's `endActions`
  * @param {(actions) => void} onChange
@@ -79,10 +77,8 @@ export function WorkflowComplete({
   onOpenNotifications = null,
   onAddActivity = null,
   onAddResults = null,
-  onOpenBrief = null,
 }) {
   const settings = useMessageSettings();
-  const doneChecks = checksOn(workspace && workspace.brief);
   const end = endOf(lastBot, actions);
   // A message of the workflow's own is sent instead of the settings' one.
   const own = (side) =>
@@ -151,32 +147,6 @@ export function WorkflowComplete({
           </div>
         ) : null}
       </div>
-      {onOpenBrief ? (
-        <Field label="Done when these pass">
-          <Caption>
-            Set in the dashboard brief. Every bot reads them with the brief.
-          </Caption>
-          {doneChecks.length ? (
-            <div className="flex flex-wrap gap-2" data-testid="workflow-done">
-              {doneChecks.map((c) => (
-                <StatusBadge
-                  dot={false}
-                  key={c.id}
-                  state="success"
-                  label={c.label}
-                />
-              ))}
-            </div>
-          ) : null}
-          <div>
-            <Button2
-              title="Change in the brief"
-              size="sm"
-              onClick={onOpenBrief}
-            />
-          </div>
-        </Field>
-      ) : null}
     </>
   );
 }

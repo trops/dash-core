@@ -1,4 +1,6 @@
 import {
+  groupBySender,
+  whenText,
   needsLook,
   listEvents,
   listenersFor,
@@ -232,6 +234,9 @@ describe("names", () => {
     expect(
       removedText({ sender: "A", removed: "source-component-mismatch" }),
     ).toBe("A was replaced, so nothing sends this.");
+    expect(removedText({ sender: "A", removed: "lead-silent" })).toMatch(
+      /^A is the lead\./,
+    );
     expect(removedText({ sender: "A", removed: null })).toBeNull();
   });
 
@@ -296,5 +301,33 @@ describe("review fixes (DASH-289)", () => {
       orphans: [{ ...w, reason: "handler-not-declared" }],
     }).find((r) => r.eventName === "ticketSelected");
     expect(needsLook(after)).toBe(false);
+  });
+});
+
+describe("groupBySender (John 2026-12-25)", () => {
+  it("bots, then widgets, each by name with what's wired", () => {
+    const e = (component, itemId, sender, eventName, count = 0) => ({
+      key: `${component}|${itemId}|${eventName}`,
+      component,
+      itemId,
+      sender,
+      eventName,
+      count,
+      staleListeners: 0,
+    });
+    const events = [
+      e("x.List", 1, "List 10", "picked", 2),
+      e("bot:local/m", "b1", "Merchandiser (bot)", "completed", 1),
+      e("x.List", 2, "List 2", "picked"),
+      e("bot:local/m", "b1", "Merchandiser (bot)", "failed"),
+    ];
+    const [bots, widgets] = groupBySender(events);
+    expect(bots.senders).toHaveLength(1);
+    expect(bots.senders[0]).toMatchObject({ name: "Merchandiser", wired: 1 });
+    expect(bots.senders[0].events).toHaveLength(2);
+    expect(widgets.senders.map((s) => s.name)).toEqual(["List 2", "List 10"]);
+    expect(whenText(events[1])).toBe("When Merchandiser completes");
+    expect(whenText(events[3])).toBe("When Merchandiser fails");
+    expect(whenText(events[0])).toBe('When List 10 sends "Picked"');
   });
 });

@@ -89,9 +89,12 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
     const event = await screen.findByTestId(
       "event-bot:local/inbox|bot_i|completed",
     );
-    expect(within(event).getByText("from Inbox (bot)")).toBeInTheDocument();
-    expect(screen.queryByText("Elsewhere (bot)")).toBeNull();
-    fireEvent.click(within(event).getByText("completed"));
+    const list = within(screen.getByTestId("listeners-events"));
+    expect(list.getByText("Bots")).toBeInTheDocument();
+    expect(list.getByText("Inbox")).toBeInTheDocument();
+    expect(screen.queryByText(/^Elsewhere/)).toBeNull();
+    fireEvent.click(within(event).getByText("Completed"));
+    expect(screen.getByText("When Inbox completes")).toBeInTheDocument();
     fireEvent.click(
       screen.getByLabelText("Gmail Inbox refresh listens to completed"),
     );
@@ -178,12 +181,13 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
       />,
     );
     fireEvent.click(
-      await screen.findByTestId("event-trops.gmail.GmailInbox|2|sent"),
+      await screen.findByRole("button", {
+        name: "Show events from Gmail Inbox",
+      }),
     );
     const row = await screen.findByTestId("listener-workflow");
-    // The Wiring board's words (DASH-333): "<workflow> (starts a job)".
     expect(
-      within(row).getByText("Fix DASH bugs (starts a job)"),
+      within(row).getByText("Start a job in Fix DASH bugs"),
     ).toBeInTheDocument();
     fireEvent.click(within(row).getByRole("checkbox"));
     expect(screen.getByText("1 unsaved change")).toBeInTheDocument();

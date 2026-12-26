@@ -98,11 +98,7 @@ it("stages an account, a listener and a widget setting, saves them in one call, 
   });
   // Listeners
   fireEvent.click(menuItem("Wiring"));
-  fireEvent.click(
-    within(await screen.findByTestId("listeners-events")).getByText(
-      "ticketSelected",
-    ),
-  );
+  await screen.findByTestId("listeners-events");
   fireEvent.click(
     screen.getByLabelText(
       "Pull requests onTicketSelected listens to ticketSelected",
