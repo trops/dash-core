@@ -28,6 +28,7 @@ const listed = (names) =>
  * @param {{ id, name, runs, asks: string[], tools: number }[]} connections
  */
 export const PublishedConnections = ({ connections, verb = "published" }) => {
+  const t = useDashTokens();
   if (!connections || !connections.length) return null;
   const many = connections.length > 1;
   return (
@@ -35,9 +36,14 @@ export const PublishedConnections = ({ connections, verb = "published" }) => {
       <span className="block text-sm font-medium opacity-70 mb-2">
         {`Your connection${many ? "s" : ""}, ${verb} with it`}
       </span>
-      <div className="bg-white/5 border border-white/10 rounded-lg divide-y divide-white/10">
-        {connections.map((c) => (
-          <div key={c.id} className="flex flex-col gap-1 p-3 text-sm">
+      <div className={`border rounded-lg ${t.hairline} ${t.surface}`}>
+        {connections.map((c, n) => (
+          <div
+            key={c.id}
+            className={`flex flex-col gap-1 p-3 text-sm ${
+              n ? `border-t ${t.hairline}` : ""
+            }`}
+          >
             <span className="flex items-center gap-2 font-medium">
               <FontAwesomeIcon icon="plug" className="h-3.5 w-3.5 opacity-60" />
               {c.name}
