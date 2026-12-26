@@ -140,7 +140,11 @@ function defaultDeps() {
       ),
     mcpCatalog: () => {
       try {
-        return require("../mcp/mcpServerCatalog.json").servers || [];
+        const { connectorCatalog } = require("../connectors/providerLink");
+        return [
+          ...(require("../mcp/mcpServerCatalog.json").servers || []),
+          ...connectorCatalog(),
+        ];
       } catch (_e) {
         return [];
       }

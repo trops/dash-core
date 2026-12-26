@@ -14,10 +14,8 @@ cd ~/Development/dash-electron-DASH-351 && npm ci
 npm install --no-save /tmp/trops-dash-core-*.tgz
 npm run build:open-connector-node            # Electron 45+: bundle run by Dash's own Node
 # PROVIDERS=all npm run build:open-connector-node  # or every provider
-# npm run build:open-connector               # Electron 39: the Bun helper (DASH_CONNECTORS_RUNTIME=bun)
 # Electron names the data folder and keychain item after productName: never leave it "Dash"
 node -e 'const f="package.json",p=require("./"+f);p.productName="Dash Connector Spike";require("fs").writeFileSync(f,JSON.stringify(p,null,4)+"\n")'
-DASH_EXPERIMENTAL_CONNECTORS=1 \
 REACT_APP_PACKAGE_NAME="Dash Connector Spike" REACT_APP_APP_NAME="Dash Connector Spike" \
 REACT_APP_NAME="Dash Connector Spike" REACT_APP_IDENTIFIER=dash-connector-spike \
 REACT_APP_APPLE_CERT_ID= REACT_APP_APPLE_ID= GENERATE_SOURCEMAP=false \
@@ -25,7 +23,6 @@ npm run package
 
 # 3. Launch it in the background with its own data folder
 open -g -n "out/Dash Connector Spike-darwin-arm64/Dash Connector Spike.app" \
-  --env DASH_EXPERIMENTAL_CONNECTORS=1 \
   --args --user-data-dir=/tmp/dash-connector-spike --remote-debugging-port=9334
 ```
 

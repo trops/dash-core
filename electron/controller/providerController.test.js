@@ -724,6 +724,39 @@ describe("providerController", () => {
       assert.equal(controller.needsRunApproval("test-app", "Files"), true);
     });
 
+    it("an app connected through OpenConnector waits for its key through other saves", () => {
+      const mcpConfig = { transport: "openconnector", service: "github" };
+      controller.addFromProfile(
+        null,
+        "test-app",
+        { name: "Work", type: "github", providerClass: "mcp", mcpConfig },
+        { credentials: { apiKey: "sk-from-a-file" } },
+      );
+      const save = (config, tools) =>
+        controller.saveProvider(
+          null,
+          "test-app",
+          "Work",
+          "github",
+          {},
+          "mcp",
+          config,
+          tools,
+        );
+      const saved = () =>
+        controller
+          .listProviders(null, "test-app")
+          .providers.find((p) => p.name === "Work");
+      save(mcpConfig, ["get_issue_github"]);
+      assert.equal(saved().needsSetup, true);
+      assert.deepEqual(saved().allowedTools, ["get_issue_github"]);
+      // A key from a file never lands in Dash's own store.
+      assert.ok(!JSON.stringify(saved()).includes("sk-from-a-file"));
+      // Connected: OpenConnector has its key.
+      save({ ...mcpConfig, connectionId: "c1" }, ["get_issue_github"]);
+      assert.equal(saved().needsSetup, undefined);
+    });
+
     it("never replaces a provider this Mac has", () => {
       controller.saveProvider(
         null,

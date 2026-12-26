@@ -1,6 +1,6 @@
 # PRD: Connector Gateway Spike (OpenConnector as a Dash provider kind)
 
-**Status:** In Progress. E1 and E2 done; Connections screen built (2026-12-22); E3 not started.
+**Status:** On for everyone (2026-12-26, John: "turn it on"). The helper is part of every Dash build and starts the first time a connection needs it; `DASH_EXPERIMENTAL_CONNECTORS` is gone. E1 and E2 done; E3 (sign-in through the browser, Google) not started. What follows is the spike as it was planned.
 **Ticket:** DASH-351
 **Plan:** [docs/spikes/connector-gateway/PLAN.md](../../spikes/connector-gateway/PLAN.md)
 **Owner:** John

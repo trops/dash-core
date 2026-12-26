@@ -107,6 +107,8 @@ const SAFE_MCP_CONFIG_FIELDS = [
   // A Claude connector: which connector of the user's Claude account
   // ("claude.ai Gmail") — a name, never a sign-in.
   "server",
+  // An app connected through OpenConnector: which app, never its account.
+  "service",
 ];
 
 function safeMcpConfig(config) {

@@ -162,7 +162,8 @@ export function connectionRows(provider, { connection = null } = {}) {
     }
     if (isApiApp(provider)) {
       add("Through", "The app's API, with OpenConnector", false);
-      if (apiAppHasKey(provider)) add("Key", "Kept on this Mac", false);
+      if (apiAppHasKey(provider) && provider.mcpConfig.connectionId)
+        add("Key", "Kept on this Mac", false);
       return rows;
     }
     const transport = conn.transport

@@ -1,6 +1,6 @@
 /**
- * providerLink.js — links a Dash provider to its connected account (DASH-351
- * spike, E2). mcpController asks for a transport and gets the client side of
+ * providerLink.js — links a Dash provider to its connected account
+ * (DASH-351). mcpController asks for a transport and gets the client side of
  * an in-memory MCP server (actionToolsServer.js).
  *
  * The provider in providers.json holds `mcpConfig: { transport:
@@ -189,20 +189,21 @@ function createProviderLinks({ client, findProvider }) {
   return { createTransport, createTestTransport, forget, replaceKey };
 }
 
-// The one set setupConnectorIpc makes when the flag is on.
+// The one set setupConnectorIpc makes.
 let links = null;
 const setProviderLinks = (l) => {
   links = l;
 };
 
-/** For mcpController: refused when connectors are off. */
+/** For mcpController: refused in an app that never set connectors up. */
 async function createConnectorTransport({
   serverName,
   appId,
   mcpConfig,
   credentials,
 }) {
-  if (!links) throw new Error("Connectors are off in this version of Dash.");
+  if (!links)
+    throw new Error("This version of Dash can't connect apps this way.");
   // A key typed and not saved yet, for a new account or one's new key.
   if (isConnectorTransport(mcpConfig) && credentials && credentials.apiKey) {
     return links.createTestTransport({
@@ -226,11 +227,12 @@ const isKeyChange = (mcpConfig, credentials) =>
 
 /** Its new key goes to OpenConnector, never into providers.json. */
 const replaceAccountKey = async (mcpConfig, credentials) => {
-  if (!links) throw new Error("Connectors are off in this version of Dash.");
+  if (!links)
+    throw new Error("This version of Dash can't connect apps this way.");
   await links.replaceKey(mcpConfig, credentials);
 };
 
-/** The connectors as MCP catalog rows; [] when connectors are off. */
+/** The connectors as MCP catalog rows; [] in a build without the helper. */
 const connectorCatalog = () => (links && links.entries) || [];
 
 /** For providerController.saveProvider: a new account's key goes to
@@ -239,7 +241,7 @@ async function saveNewAccount({ mcpConfig, credentials, ...rest }) {
   if (!links) {
     return {
       error: true,
-      message: "Connectors are off in this version of Dash.",
+      message: "This version of Dash can't connect apps this way.",
     };
   }
   try {

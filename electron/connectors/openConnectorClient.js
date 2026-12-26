@@ -1,6 +1,5 @@
 /**
- * openConnectorClient.js — the OpenConnector calls Dash makes (DASH-351
- * spike, E2): connect an account, list a service's actions, and make, change
+ * openConnectorClient.js — the OpenConnector calls Dash makes (DASH-351): connect an account, list a service's actions, and make, change
  * and revoke the limited token each Dash provider runs with.
  *
  * Goes through the host, which adds the admin token itself. Only

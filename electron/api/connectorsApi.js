@@ -1,10 +1,8 @@
 /**
- * connectorsApi.js — renderer side of the connector gateway spike
- * (DASH-351). The main-process handlers exist only when Dash runs with
- * DASH_EXPERIMENTAL_CONNECTORS=1 (electron/connectors/ipc.js); otherwise
- * every call rejects with "No handler registered". Only `actions` has a
- * screen (a connection's Tools it may use); the rest is for the DevTools console and the spike's demo script. Nothing it
- * returns contains a token or key.
+ * connectorsApi.js — renderer side of the connector gateway (DASH-351).
+ * Only `actions` has a screen (a connection's Tools it may use); the rest is
+ * for the DevTools console and the demo script. Nothing it returns contains
+ * a token or key.
  */
 const { ipcRenderer } = require("electron");
 

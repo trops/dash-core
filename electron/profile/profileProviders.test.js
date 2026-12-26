@@ -79,6 +79,48 @@ describe("profileProviders", () => {
     assert.deepEqual(p.allowedTools, ["read_file"]);
   });
 
+  it("an app connected through OpenConnector comes back as that app, waiting for its key", () => {
+    const oc = (service, credentialSchema) => ({
+      id: `connector-${service}`,
+      mcpConfig: { transport: "openconnector", service },
+      credentialSchema,
+    });
+    const known = [
+      ...catalog,
+      { id: "github", mcpConfig: { command: "npx", args: ["server-github"] } },
+      oc("github", { apiKey: {}, site: {} }),
+      oc("hackernews", {}),
+    ];
+    const load = (service) =>
+      prepareProfileProvider(
+        safeProfileProvider({
+          name: "Work",
+          type: service,
+          providerClass: "mcp",
+          credentials: {},
+          mcpConfig: {
+            transport: "openconnector",
+            service,
+            connectionId: "from-the-other-mac",
+            connectionName: "n1",
+          },
+        }),
+        known,
+      );
+    const github = load("github");
+    assert.deepEqual(github.provider.mcpConfig, {
+      transport: "openconnector",
+      service: "github",
+    });
+    assert.deepEqual(github.provider.credentialKeys, ["apiKey", "site"]);
+    assert.equal(github.needsRun, false);
+    // One that needs no key is ready.
+    assert.equal(
+      load("hackernews").provider.mcpConfig.connectionId,
+      "hackernews:default",
+    );
+  });
+
   it("a type the catalog knows takes this Mac's catalog settings, not the profile's", () => {
     const r = prepareProfileProvider(
       {

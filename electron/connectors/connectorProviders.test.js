@@ -227,10 +227,10 @@ describe("provider links", () => {
     assert.deepEqual(named("disconnect")[0].slice(1), ["github", "n-work"]);
   });
 
-  it("is refused when connectors are off", async () => {
+  it("is refused in an app that never set connectors up", async () => {
     await assert.rejects(
       createConnectorTransport({ serverName: "Work", appId: "app" }),
-      /Connectors are off/,
+      /can't connect apps this way/,
     );
   });
 });
@@ -389,6 +389,18 @@ describe("connectAccount", () => {
     const d = deps({ existing: [{ name: "Work" }] });
     await assert.rejects(connectAccount(d, input), /already a connection/);
     assert.equal(d.saved.length, 0);
+  });
+
+  it("gives its key to one a loaded profile brought, and only to that app", async () => {
+    const d = deps({
+      existing: [{ name: "Work", type: "github", waitingForKey: true }],
+    });
+    await connectAccount(d, input);
+    assert.equal(d.saved[0][6].connectionId, "c1");
+    const other = deps({
+      existing: [{ name: "Work", type: "slack", waitingForKey: true }],
+    });
+    await assert.rejects(connectAccount(other, input), /already a connection/);
   });
 
   it("drops the key again when the provider can't be saved", async () => {

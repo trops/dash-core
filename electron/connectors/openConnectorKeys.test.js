@@ -11,7 +11,6 @@ const os = require("os");
 const path = require("path");
 const { loadOrCreateKeys, FILE } = require("./openConnectorKeys");
 const { createSecretBox } = require("../bots/secretBox");
-const { connectorsEnabled } = require("./flag");
 
 function fakeSafeStorage({ available = true, backend = "keychain" } = {}) {
   return {
@@ -79,19 +78,5 @@ describe("openConnectorKeys", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe("connectors flag", () => {
-  it("is on only for DASH_EXPERIMENTAL_CONNECTORS=1", () => {
-    assert.equal(connectorsEnabled({}), false);
-    assert.equal(
-      connectorsEnabled({ DASH_EXPERIMENTAL_CONNECTORS: "0" }),
-      false,
-    );
-    assert.equal(
-      connectorsEnabled({ DASH_EXPERIMENTAL_CONNECTORS: "1" }),
-      true,
-    );
   });
 });

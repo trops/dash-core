@@ -277,8 +277,9 @@ export const ProviderDetail = ({
   const masked = new Set(
     fields
       .filter((f) =>
+        // Its key is OpenConnector's; one from a profile has none yet.
         isApi
-          ? !draft.credentials[f.key]
+          ? !draft.credentials[f.key] && !provider.needsSetup
           : f.secret && hasSaved(f.key) && !touched.has(f.key),
       )
       .map((f) => f.key),
