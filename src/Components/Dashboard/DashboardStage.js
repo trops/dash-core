@@ -140,6 +140,7 @@ import {
   savedWorkspaceName,
 } from "./saveNewWorkspace";
 import { copyGeneral, generalSaved, syncLayoutRefs } from "./editStaging";
+import { dashboardMove, forSave } from "../../utils/moveDashboard";
 import { describeEditChanges, withPendingSettings } from "./editChanges";
 import { DiscardList } from "./DiscardList";
 import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
@@ -2259,6 +2260,24 @@ const DashboardStageInner = ({
     saveRightAway(reconciled, "dashboard settings", after);
   }
 
+  // A dashboard dropped on a folder in the nav (NAV-017 AC4). The one on
+  // screen goes through its settings' Save, so its open copy moves too.
+  function handleMoveDashboard(id, folderKey) {
+    const move = dashboardMove(id, folderKey, workspaceConfig, menuItems);
+    if (!move || !dashApi || !credentials?.appId) return;
+    if (workspaceSelected && String(workspaceSelected.id) === String(id)) {
+      const menuId = move.moved.menuId;
+      handleSaveDashboardSettings({ general: { menuId } });
+      return;
+    }
+    dashApi.saveWorkspace(
+      credentials.appId,
+      forSave(move.moved),
+      () => loadWorkspaces(),
+      (_e, error) => notifySaveError("Couldn't move the dashboard", error),
+    );
+  }
+
   // A widget the Dash team just changed to show what a bot sends: its
   // listener goes in now. While the dashboard is being edited (a copy was
   // put in the widget's place) it waits for the edit's Save; otherwise it's
@@ -3368,12 +3387,9 @@ const DashboardStageInner = ({
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onOpenWorkspace={handleOpenTabGuarded}
-                // Create (marks 64, 65): the + beside Dash, and New
-                // dashboard on Making a dashboard.
+                onMoveDashboard={handleMoveDashboard}
+                // Create (mark 64): the + beside Dash.
                 onCreate={() => openCreate()}
-                onNewDashboard={() =>
-                  openCreate({ making: { kind: "dashboard", from: "nav" } })
-                }
                 onOpenSettings={(section) =>
                   openAppSettings(section || "general")
                 }

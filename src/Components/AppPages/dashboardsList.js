@@ -1,7 +1,7 @@
 /**
  * dashboardsList — the list column of Settings › Dashboards (DASH-301, the
  * mockup): every folder A–Z as a group with its dashboards under it, then
- * "Not in a folder" with the rest, each newest first. Pure.
+ * "Uncategorized" with the rest, each newest first. Pure.
  */
 import {
   folderOf,

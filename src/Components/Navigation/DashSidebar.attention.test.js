@@ -109,7 +109,6 @@ function Nav() {
       activeWorkspaceId={7}
       attention={needsByDashboard(needs)}
       onOpenWorkspace={jest.fn()}
-      onNewDashboard={jest.fn()}
       onOpenSettings={jest.fn()}
       onOpenCommandPalette={jest.fn()}
     />

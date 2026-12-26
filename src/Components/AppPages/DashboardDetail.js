@@ -16,7 +16,7 @@ import { exportedText } from "./exportedText";
 import { DASHBOARDS_NOTE, HeaderIcon, NameInPlace } from "./FolderDetail";
 import { folderOf, sameId } from "../../utils/dashboardFolders";
 
-// Empty, so it takes the select's placeholder place ("Not in a folder").
+// Empty, so it takes the select's placeholder place ("Uncategorized").
 const NO_FOLDER = "";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -217,7 +217,7 @@ export const DashboardDetail = ({
               text={`Dashboard · ${
                 savedFolder
                   ? `in ${savedFolder.name || "Untitled"}`
-                  : "not in a folder"
+                  : "Uncategorized"
               }`}
             />
             <NameInPlace
@@ -324,10 +324,10 @@ export const DashboardDetail = ({
                 setDraft((d) => ({ ...d, folderId: v || NO_FOLDER }))
               }
               options={[
-                { label: "Not in a folder", value: NO_FOLDER },
+                { label: "Uncategorized", value: NO_FOLDER },
                 ...folderOptions,
               ]}
-              placeholder="Not in a folder"
+              placeholder="Uncategorized"
             />
             <SelectInput
               label="Theme"

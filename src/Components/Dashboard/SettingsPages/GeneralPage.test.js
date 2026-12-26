@@ -99,12 +99,12 @@ describe("General page", () => {
     expect(screen.getByText("Layout")).toBeInTheDocument();
   });
 
-  it("the folder list has Not in a folder, then the folders A–Z", () => {
+  it("the folder list has Uncategorized, then the folders A–Z", () => {
     renderGeneral();
     const options = within(screen.getByLabelText("Folder"))
       .getAllByRole("option")
       .map((o) => o.textContent);
-    expect(options).toEqual(["Not in a folder", "Home", "Work"]);
+    expect(options).toEqual(["Uncategorized", "Home", "Work"]);
   });
 
   it("stages each change for Save, sends them in one call, and closes", () => {

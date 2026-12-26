@@ -20,11 +20,8 @@ const source = fs.readFileSync(
 
 describe("DashboardStage — Create screen", () => {
   // Lead-workspace release 3c (frame 13): a new Dash Lead conversation.
-  test("the nav's + and New dashboard open the Create window (marks 64, 65)", () => {
+  test("the nav's + opens the Create window (mark 64)", () => {
     expect(source).toMatch(/onCreate=\{\(\) => openCreate\(\)\}/);
-    expect(source).toMatch(
-      /onNewDashboard=\{\(\) =>\s*openCreate\(\{ making: \{ kind: "dashboard", from: "nav" \} \}\)/,
-    );
   });
 
   test("the palette's Create… opens the Create window on its kinds", () => {
