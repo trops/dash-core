@@ -1,6 +1,5 @@
 /**
- * Settings' menu as the approved Library board draws it (DASH-317): three
- * groups, then More (the pages the board has no spot for), and Search.
+ * Settings' menu: its four groups in John's order (2026-12-26), and Search.
  */
 import { SETTINGS_GROUPS, searchSettings } from "./settingsMenu";
 
@@ -10,30 +9,26 @@ const path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "settingsMenu.js"), "utf8");
 
 describe("AppSettingsModal — sections", () => {
-  it("the board's groups and items, then More", () => {
+  it("the groups and their items, in order", () => {
     expect(
       SETTINGS_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]),
     ).toEqual([
-      ["Capabilities", ["Connections", "AI models", "Skills"]],
+      ["Capabilities", ["AI models", "Connections", "Skills"]],
       [
         "What you build",
         // Workflow checks after Themes (DASH-350, mark 90).
-        // Dashboards first (John, 2026-12-26; was More).
-        [
-          "Dashboards",
-          "Bots & teams",
-          "Spending",
-          "Activity log",
-          "Widgets",
-          "Themes",
-          "Workflow checks",
-        ],
+        ["Dashboards", "Bots & teams", "Widgets", "Themes", "Workflow checks"],
       ],
+      ["What's happening", ["Jobs", "Issues", "Spending", "Activity log"]],
       [
         "How Dash behaves",
-        ["Permissions & approvals", "Notifications", "Account & app"],
+        [
+          "Permissions & approvals",
+          "Notifications",
+          "Account & app",
+          "Profiles",
+        ],
       ],
-      ["More", ["Jobs", "Issues", "Profiles"]],
     ]);
   });
 

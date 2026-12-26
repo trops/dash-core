@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import {
   Button3,
-  ButtonIcon,
   ButtonIcon3,
   DropdownPanel,
   FontAwesomeIcon,
@@ -499,7 +498,17 @@ export const OverflowMenu = ({
           onClick={toggle}
         />
       ) : (
-        <ButtonIcon icon="ellipsis" ariaLabel={ariaLabel} onClick={toggle} />
+        // Outlined and as tall as the main button beside it (John,
+        // 2026-12-26: a filled one read as a second main button).
+        <ButtonIcon3
+          icon="ellipsis"
+          variant="outline"
+          size="sm"
+          className="h-7 w-7"
+          ariaLabel={ariaLabel}
+          tooltip={ariaLabel}
+          onClick={toggle}
+        />
       )}
       <DropdownPanel
         isOpen={open}

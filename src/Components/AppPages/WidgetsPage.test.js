@@ -1093,7 +1093,7 @@ describe("WidgetsPage widget detail (DASH-300)", () => {
     );
   });
 
-  it("Change with AI and Edit the code yourself are icon buttons", () => {
+  it("··· holds Change with AI, Edit the code yourself and Uninstall package…", () => {
     setup();
     const ai = [];
     const code = [];
@@ -1102,13 +1102,17 @@ describe("WidgetsPage widget detail (DASH-300)", () => {
     window.addEventListener("dash:edit-widget-with-ai", onAi);
     window.addEventListener("dash:edit-widget-code", onCode);
     openWidget("Channel Messages");
-    const change = within(header()).getByRole("button", {
-      name: "Change with AI",
-    });
-    fireEvent.click(change);
-    fireEvent.click(
-      within(header()).getByRole("button", { name: "Edit the code yourself" }),
-    );
+    openMenu();
+    expect(menuItems()).toEqual([
+      "Change with AI",
+      "Edit the code yourself",
+      "Uninstall package…",
+    ]);
+    const choose = (name) =>
+      fireEvent.click(within(detail()).getByRole("menuitem", { name }));
+    choose("Change with AI");
+    openMenu();
+    choose("Edit the code yourself");
     window.removeEventListener("dash:edit-widget-with-ai", onAi);
     window.removeEventListener("dash:edit-widget-code", onCode);
     const detailOf = {
@@ -1118,6 +1122,23 @@ describe("WidgetsPage widget detail (DASH-300)", () => {
     };
     expect(ai).toEqual([detailOf]);
     expect(code).toEqual([detailOf]);
+  });
+
+  it("Uninstall from a widget names the others that go, then removes the package", async () => {
+    setup();
+    openWidget("Channel Messages");
+    openMenu();
+    fireEvent.click(
+      within(detail()).getByRole("menuitem", { name: "Uninstall package…" }),
+    );
+    const modal = screen.getByTestId("confirmation-modal");
+    expect(within(modal).getByTestId("uninstall-copy")).toHaveTextContent(
+      "Channel Messages comes with 1 other widget in the slack package. Uninstalling removes all 2:",
+    );
+    fireEvent.click(within(modal).getByText("Uninstall"));
+    await waitFor(() =>
+      expect(mockUninstall).toHaveBeenCalledWith("trops.slack.Channels"),
+    );
   });
 
   it("a built-in widget can't be changed (only its package link)", () => {

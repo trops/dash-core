@@ -207,8 +207,6 @@ export const AppSettingsModal = ({
                     <Sidebar.Item
                       key={it.key}
                       active={activeDef.key === it.key}
-                      // Spending and Activity log sit indented under Bots & teams.
-                      className={it.sub ? "pl-6" : ""}
                       onClick={() => requestLeave(it.key)}
                       badge={
                         n > 0 ? (
