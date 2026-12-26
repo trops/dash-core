@@ -91,21 +91,15 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
   it("the board's groups, then More (DASH-317)", () => {
     open();
     const groups = {
-      Capabilities: ["Connections", "AI models", "Skills"],
-      "What you build": [
-        "Dashboards",
-        "Bots & teams",
-        "Spending",
-        "Activity log",
-        "Widgets",
-        "Themes",
-      ],
+      Capabilities: ["AI models", "Connections", "Skills"],
+      "What you build": ["Dashboards", "Bots & teams", "Widgets", "Themes"],
       "How Dash behaves": [
         "Permissions & approvals",
         "Notifications",
         "Account & app",
+        "Profiles",
       ],
-      More: ["Jobs", "Issues", "Profiles"],
+      "What's happening": ["Jobs", "Issues", "Spending", "Activity log"],
     };
     for (const [group, labels] of Object.entries(groups)) {
       const g = screen.getByRole("group", { name: group });

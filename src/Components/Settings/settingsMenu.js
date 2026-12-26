@@ -1,32 +1,30 @@
 /**
  * settingsMenu — Settings' menu (pure; AppSettingsModal draws it).
  */
-// The app's settings, as the approved Library board draws them (DASH-317):
-// three groups — Capabilities (was "What bots can use": widgets use
-// providers too, DASH-343), what you build, how Dash behaves — then
-// More, the pages the board has no spot for (kept). The Manage pages
+// The app's settings in four groups (John, 2026-12-26): Capabilities, what
+// you build, what's happening, how Dash behaves. They began as the Library
+// board's (DASH-317, DASH-343). The Manage pages
 // (Dashboards, Bots, Providers, Skills, Widgets, Jobs, Issues, Themes) are
 // drawn by DashboardStage (`renderPage`); `openAppSettings` sends the old
 // section keys (folders, …) to their page. `words`: what Search finds it by.
 const page = (key, label, words = "") => ({ key, label, page: true, words });
-// A view of a page (`of`), drawn indented under it.
-const sub = (key, label, of, view, words = "") => ({
+// A view of a page (`of`): opens that page on it.
+const viewOf = (key, label, of, view, words = "") => ({
   ...page(key, label, words),
   of,
   view,
-  sub: true,
 });
 export const GROUPS = [
   {
     label: "Capabilities",
     items: [
-      page("providers", "Connections", "providers tools mcp api keys sign in"),
       {
         // The key stays "ai-assistant" (links open it by key).
         key: "ai-assistant",
         label: "AI models",
         words: "ai claude api key default models spending limits run limits",
       },
+      page("providers", "Connections", "providers tools mcp api keys sign in"),
       page("skills", "Skills", "instructions"),
     ],
   },
@@ -36,14 +34,26 @@ export const GROUPS = [
       // First: dashboards are what Dash is for (John, 2026-12-26; was More).
       page("dashboards", "Dashboards", "folders"),
       page("bots", "Bots & teams", "bots teams leads"),
-      // Bots & teams' Spending and Activity log views, indented under it as
-      // the board draws them (DASH-343). They open that page on its view.
-      sub("bots-spending", "Spending", "bots", "spending", "cost budget money"),
-      sub("bots-activity", "Activity log", "bots", "log", "audit history"),
       page("widgets", "Widgets", "registry install build packages updates"),
       page("themes", "Themes", "colors palette"),
       // The checks library (DASH-350, mark 90): after Themes.
       page("checks", "Workflow checks", "checks library rules tests verify"),
+    ],
+  },
+  {
+    // What to look at, not what you make (John, 2026-12-26; was More).
+    label: "What's happening",
+    items: [
+      page("jobs", "Jobs", "runs"),
+      page("issues", "Issues", "problems errors"),
+      viewOf(
+        "bots-spending",
+        "Spending",
+        "bots",
+        "spending",
+        "cost budget money",
+      ),
+      viewOf("bots-activity", "Activity log", "bots", "log", "audit history"),
     ],
   },
   {
@@ -63,14 +73,6 @@ export const GROUPS = [
         words:
           "sign in registry profile packages general starting up updates data folder app info mcp server claude code desktop",
       },
-    ],
-  },
-  {
-    // Kept: worked-on pages the board has no spot for.
-    label: "More",
-    items: [
-      page("jobs", "Jobs", "runs"),
-      page("issues", "Issues", "problems errors"),
       {
         key: "profiles",
         label: "Profiles",

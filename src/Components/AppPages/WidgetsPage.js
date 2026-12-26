@@ -375,6 +375,7 @@ export const WidgetsPage = ({
         appProviders={appProviders}
         onOpenWorkspace={onOpenWorkspace}
         onOpenPackage={openPackage}
+        onRemove={askRemove}
       />
     );
   } else if (selectedPkg) {

@@ -557,8 +557,8 @@ export const PackageDetail = ({
 
 /**
  * WidgetDetail — one widget: "Widget · from <package>" (the package a link
- * that opens it, DASH-345, 47) and its name, with Change with AI and Edit
- * the code yourself as icon buttons; then its live Preview, Used on (each
+ * that opens it, DASH-345, 47) and its name, with a ··· (Change with AI,
+ * Edit the code yourself, Uninstall package…; John, 2026-12-26); then its live Preview, Used on (each
  * dashboard with Open) and the Settings it takes.
  */
 export const WidgetDetail = ({
@@ -568,6 +568,7 @@ export const WidgetDetail = ({
   appProviders = {},
   onOpenWorkspace,
   onOpenPackage = null,
+  onRemove = null,
 }) => {
   const { muted } = useConfigTokens();
   const usage = (pkg.widgetUsage || {})[widget.name] || [];
@@ -618,7 +619,17 @@ export const WidgetDetail = ({
                 onClick: () =>
                   widgetEvent("dash:edit-widget-code", widget, pkg),
               },
-            ]}
+              // Uninstall is package-level: the ask names every widget
+              // that goes.
+              onRemove
+                ? {
+                    label: "Uninstall package…",
+                    icon: "trash",
+                    danger: true,
+                    onClick: () => onRemove(pkg, widget),
+                  }
+                : null,
+            ].filter(Boolean)}
           />
         ) : null}
       </DetailHeader>
