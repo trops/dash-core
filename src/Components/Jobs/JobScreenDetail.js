@@ -52,7 +52,7 @@ import {
   needsYouText,
   queueText,
   triesText,
-  workspaceText,
+  jobFilesText,
 } from "./jobText";
 import {
   jobCaption,
@@ -158,7 +158,7 @@ export const JobScreenDetail = ({
   const result = jobResult(job);
   const steps = jobScreenSteps(job, ahead, now);
   const ticket = job.item && job.item.url ? job.item : null;
-  const files = workspaceText(job);
+  const files = jobFilesText(job);
   // No "Bot 3 of 6 · …" or "<who>, from a trigger · <when>" under the
   // title (John, 2026-12-16: "Drop them"); a later try still says so.
   const info = [{ testId: "job-tries", text: triesText(job) }].filter(
