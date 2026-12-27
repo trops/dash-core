@@ -37,7 +37,8 @@ require.cache["__stub_electron_chainjobs__"] = {
 };
 
 const botController = require("../controller/botController");
-const { startsChain, chainStartedBy } = require("./chainJobs");
+const { startsChain, chainStartedBy, chainTitle } = require("./chainJobs");
+const { itemFromEvent } = require("./jobContext");
 const { createJobTracker } = require("./jobTracker");
 const { botEventType } = require("../bots/botEvents");
 
@@ -270,5 +271,45 @@ describe("nothing to do, in the job tracker (DASH-179)", () => {
     // Gone already: not again.
     jobs.remove(job.id);
     assert.deepEqual(removed, [job.id]);
+  });
+});
+
+describe("a widget's event names the ticket (LJV-005)", () => {
+  const event = (content, eventType = "ai-built.x.Ticket[3].jobRequested") => ({
+    eventType,
+    content,
+  });
+  it("its item is the job's, cleaned", () => {
+    assert.deepEqual(
+      itemFromEvent(
+        event({
+          item: {
+            id: "DASH-266",
+            title: "Permission\nprompt",
+            url: "javascript:alert(1)",
+            extra: "x",
+          },
+        }),
+      ),
+      { id: "DASH-266", title: "Permission prompt" },
+    );
+  });
+  it("no item, or a bot's own event: none", () => {
+    assert.equal(itemFromEvent(event({ id: "DASH-266" })), null);
+    assert.equal(itemFromEvent(event(null)), null);
+    assert.equal(itemFromEvent(null), null);
+    assert.equal(
+      itemFromEvent(event({ item: { id: "X" } }, "bot:local/t[b].completed")),
+      null,
+    );
+  });
+  it("the job is named after it", () => {
+    const item = { id: "DASH-266", title: "Permission prompt" };
+    assert.equal(
+      chainTitle(TICKET, "An event", item),
+      "DASH-266 Permission prompt",
+    );
+    assert.equal(chainTitle(TICKET, "An event"), "Ticket Bot: An event");
+    assert.equal(chainTitle(TICKET, ""), "Ticket Bot");
   });
 });

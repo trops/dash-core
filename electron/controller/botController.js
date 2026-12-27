@@ -55,6 +55,7 @@ const { PausedQueue, drainBot } = require("../bots/pausedQueue");
 const { BusyQueue } = require("../bots/busyQueue");
 const {
   startsChain,
+  chainTitle,
   chainStartedBy,
   chainAfter,
   leadTalks,
@@ -141,6 +142,7 @@ const {
   itemTitleFrom,
   insideFolders,
   withEventContext,
+  itemFromEvent,
 } = require("../jobs/jobContext");
 const { openTeamFile } = require("./teamFiles");
 const {
@@ -1683,6 +1685,7 @@ const botController = {
         ? { handedOn: ledgerMethods._handedOnData.call(this, event) }
         : {}),
       trigger: "event",
+      item: itemFromEvent(event),
       cause: causeFromEvent(event),
       source: sourceFromEvent(bot, event),
     });
@@ -6612,7 +6615,8 @@ const botController = {
       workspaceId: ws,
       leadId: lead ? bot.id : null,
       leadName: bot.name,
-      title: lead ? asked : asked ? `${bot.name}: ${asked}` : bot.name,
+      title: lead ? asked : chainTitle(bot, asked, opts.item),
+      item: opts.item || null,
       request: lead ? String(opts.jobTitle || opts.prompt || "") : "",
       startedBy: lead
         ? jobStartedBy(opts)
@@ -6719,7 +6723,8 @@ const botController = {
         workspaceId: bot.workspaceId,
         leadId: null,
         leadName: bot.name,
-        title: asked ? `${bot.name}: ${asked}` : bot.name,
+        title: chainTitle(bot, asked, opts.item),
+        item: opts.item || null,
         request: "",
         startedBy: chainStartedBy(bot, opts, jobStartedBy(opts)),
         conversationId: opts.conversationId || null,

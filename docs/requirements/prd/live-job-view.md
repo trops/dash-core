@@ -97,6 +97,26 @@ never shown (DASH-168).
   tool approval already names that job. Each names #N and the step, and
   opens it there.
 
+### LJV-004: Widgets show their dashboard's jobs (P1)
+
+A dashboard can be an application around its team's work (the Code Factory, asked for 2026-12-27), so a
+widget can read its own dashboard's jobs. Reading only: a widget starts work by sending an event a bot runs
+on (team-dashboards TD-005), and only the user approves or stops a job, on the Jobs screen.
+
+- [x] AC1: `useDashboardJobs({ limit })` lists the widget's dashboard's jobs, newest first, live.
+- [x] AC2: `useDashboardJob(jobId)` has each step's words, handoff and checks, what was sent back, and the
+      bots still to come. Another dashboard's job is null.
+- [x] AC3: Neither gives the folder on this computer, what the bots were told, or a way to approve, run or stop.
+- [x] AC4: `open(stepId)` shows the job on the dashboard's Jobs screen, at that step.
+
+### LJV-005: A widget's event says which ticket it's about (P1)
+
+- [x] AC1: An event whose payload has `item: { id, title, url, source }` starts a job about that item from its
+      first step, also when the job waits its turn. It's cleaned like any other item.
+- [x] AC2: The job is named "DASH-266 Permission prompt…", not after the event.
+
+---
+
 ## Implementation Notes
 
 - **Data:** `electron/jobs/jobLog.js` keeps one log per job step,
