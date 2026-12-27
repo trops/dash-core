@@ -39,9 +39,9 @@ function useCardPlace(open, chipRef, cardRef, align) {
     const update = () => {
       const chip = chipRef.current;
       if (!chip) return;
-      // A cell being edited clips its content: what counts is the room the
-      // dashboard has around the cell.
-      const cell = chip.closest('[data-testid="widget-frame"]') || chip;
+      // A cell clips its own content: what counts is the room the dashboard
+      // has around the cell.
+      const cell = chip.closest("[data-cell]") || chip;
       setPlace(
         placeBox({
           anchor: chip.getBoundingClientRect(),
