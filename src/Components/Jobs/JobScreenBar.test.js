@@ -9,6 +9,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { JobScreenDetail } from "./JobScreenDetail";
 import { checkList, feedLines } from "./jobLogView";
 import { codeParts } from "./CodeText";
+import { JobScreenSteps } from "./JobScreenSteps";
+import { jobScreenSteps } from "./jobScreenView";
 
 const T = "2026-12-27T14:25:00.000Z";
 const flow = {
@@ -279,4 +281,80 @@ it("codeParts: code between backticks, the rest as it is", () => {
     { code: "fix/D-1" },
     ", not `master",
   ]);
+});
+
+describe("following the work after you answer (AC10c)", () => {
+  const step = (id, botName, status) => ({
+    id,
+    botId: id,
+    botName,
+    status,
+    startedAt: T,
+  });
+  const jobWith = (planner, ...rest) => ({
+    ...jobOf({}),
+    steps: [step("p", "Planner", planner), ...rest],
+  });
+  const el = (job, goTo) => (
+    <JobScreenSteps
+      job={job}
+      steps={jobScreenSteps(job, [], Date.parse(T))}
+      now={Date.parse(T)}
+      goTo={goTo}
+    />
+  );
+  const opened = () =>
+    screen
+      .queryAllByRole("button", { expanded: true })
+      .map((b) => b.getAttribute("aria-label"))
+      .filter((n) => /'s log$/.test(n || ""));
+  let scrolled;
+  beforeEach(() => {
+    window.mainApi = {
+      bots: { jobStepLog: jest.fn(async () => ({ events: [] })) },
+      goals: { get: jest.fn(async () => null) },
+    };
+    scrolled = [];
+    Element.prototype.scrollIntoView = function into() {
+      scrolled.push(this.textContent);
+    };
+  });
+  afterEach(() => {
+    delete Element.prototype.scrollIntoView;
+  });
+  // Opened from "See and answer", as John did.
+  const answer = { stepId: "p", nonce: 1 };
+
+  it("Planner's step closes, Coder's opens and comes into view", async () => {
+    let view;
+    await act(async () => {
+      view = render(el(jobWith("needs-you"), answer));
+    });
+    expect(opened()).toEqual(["Planner's log"]);
+    await act(async () => view.rerender(el(jobWith("done"), answer)));
+    expect(opened()).toEqual([]);
+    await act(async () =>
+      view.rerender(el(jobWith("done", step("c", "Coder", "running")), answer)),
+    );
+    expect(opened()).toEqual(["Coder's log"]);
+    expect(scrolled).toHaveLength(1);
+    expect(scrolled[0]).toMatch(/^.*Coder/);
+  });
+
+  it("a finished step you open stays open, and you aren't moved", async () => {
+    let view;
+    const triage = step("t", "Triage", "done");
+    await act(async () => {
+      view = render(el(jobWith("needs-you", triage)));
+    });
+    await act(async () => view.rerender(el(jobWith("done", triage))));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Triage's log" }));
+    });
+    await act(async () =>
+      view.rerender(el(jobWith("done", triage, step("c", "Coder", "running")))),
+    );
+    expect(opened()).toEqual(["Triage's log", "Coder's log"]);
+    expect(scrolled).toEqual([]);
+  });
 });
