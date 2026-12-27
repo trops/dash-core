@@ -11,7 +11,11 @@ const ink = (pct) => `color-mix(in srgb,var(--ink) ${pct}%,transparent)`;
 const sans =
   '"Inter Variable",Inter,-apple-system,BlinkMacSystemFont,sans-serif';
 
-/** Dashboard settings › General › Space between widgets: on, or edge to edge. */
+/**
+ * Dashboard settings › General › Space between widgets: on, or edge to edge
+ * (square corners, a thin line between cells). A widget that draws its own
+ * card follows it with --widget-background, --widget-border, --widget-radius.
+ */
 const EDGE = `${H}[data-widget-spacing="off"]`;
 const SPACED = `${H}[data-widget-spacing="on"]`;
 /** What fills a cell: a widget's own panel, or the message in its place. */
@@ -57,11 +61,12 @@ ${H} .dr-btn-secondary:not([aria-pressed="true"],.dr-btn-danger){background:${in
 ${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"],[data-danger="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
 ${H} .dr-badge[data-state="neutral"]{background:${ink(8)}!important;color:${ink(62)}!important}
 ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
-${SPACED} .dr-grid{padding:16px!important}${SPACED} .dr-grid-gap{gap:12px!important}${SPACED} .dr-grid .dr-grid{padding:0!important}
-${SPACED} .dr-grid :is(${CARDS}){background:var(--raised)!important;border:1px solid var(--hairline)!important;border-radius:var(--r-lg,12px)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+${SPACED} .dr-grid{--widget-background:var(--raised);--widget-border:1px solid var(--hairline);--widget-radius:var(--r-lg,12px);padding:16px!important}${SPACED} .dr-grid-gap{gap:12px!important}${SPACED} .dr-grid .dr-grid{padding:0!important}
+${SPACED} .dr-grid :is(${CARDS}){background:var(--widget-background)!important;border:var(--widget-border)!important;border-radius:var(--widget-radius)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${SPACED} .dr-grid .dr-panel{padding:16px!important}${SPACED} .dr-grid [data-testid="widget-stopped"]{background:var(--raised)!important}
 ${SPACED} .dr-grid .dr-panel .dr-panel{background:transparent!important;border:0!important;border-radius:0!important}
-${EDGE} .dr-grid{gap:0!important;padding:0!important}
+${EDGE} .dr-grid{--widget-background:transparent;--widget-border:0;--widget-radius:0;gap:0!important;padding:0!important}
+${H} .dr-grid [data-testid="widget-frame-edge"]{border-radius:var(--widget-radius)!important}
 ${EDGE} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
 ${EDGE} .dr-grid [data-testid="preview-empty-cell"]{margin:12px 16px;width:calc(100% - 32px)!important;height:calc(100% - 24px)!important}
 ${EDGE} .dr-grid :is([data-testid="widget-paused"],[data-testid="widget-stopped"]).rounded-xl{border:0!important;border-radius:0!important;padding:24px 28px!important}
