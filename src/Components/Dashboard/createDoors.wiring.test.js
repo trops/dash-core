@@ -118,14 +118,14 @@ describe("Change with AI doors open a conversation about the widget", () => {
       /setWorkspaceRequest\(\{\s*key: null,\s*seq: Date\.now\(\),\s*widget: \{\s*component: String\(d\.widgetComponentName\),/,
     );
   });
-  it("the card menu and the Edit panel have one Change <widget>; no Ask AI tab (Phase 3P)", () => {
+  it("the card menu and the Edit panel have one Change (or Remix) <widget>; no Ask AI tab (Phase 3P)", () => {
     const header = read("Layout", "Builder", "Enhanced", "WidgetCardHeader.js");
     expect(header).toMatch(
-      /label: `Change \$\{widgetName \|\| "this widget"\}`/,
+      /label: `\$\{changeWord\(.*\)\} \$\{widgetName \|\| "this widget"\}`/,
     );
     expect(header).not.toMatch(/"Change with AI"/);
     const panel = read("Dashboard", "EditPanel.js");
-    expect(panel).toMatch(/title=\{`Change \$\{widgetName\}`\}/);
+    expect(panel).toMatch(/ariaLabel=\{`\$\{changeWord\} \$\{widgetName\}`\}/);
     expect(panel).not.toMatch(/Change this widget with AI/);
     expect(panel).not.toMatch(/value="ask"/);
     expect(panel).not.toMatch(/Opens the Widget Builder/);

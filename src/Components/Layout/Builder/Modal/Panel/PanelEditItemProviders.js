@@ -145,13 +145,18 @@ export const PanelEditItemProviders = ({
     appProviders,
   );
 
-  const picker = (row) => {
-    const { need, options } = row;
-    const current = appProviders[selectedProviders[need.type]]
+  const pickedFor = (need) =>
+    appProviders[selectedProviders[need.type]]
       ? selectedProviders[need.type]
       : "";
-    if (!current && row.state === "unnamed") return <CantLabel />;
-    if (!current && row.state === "setup") {
+  const canPick = (row) =>
+    !!pickedFor(row.need) || !["unnamed", "setup"].includes(row.state);
+
+  const control = (row) => {
+    const { need } = row;
+    if (canPick(row)) return null;
+    if (row.state === "unnamed") return <CantLabel />;
+    if (row.state === "setup") {
       return (
         <Button
           size="sm"
@@ -161,6 +166,13 @@ export const PanelEditItemProviders = ({
         />
       );
     }
+    return null;
+  };
+
+  const picker = (row) => {
+    if (!canPick(row)) return null;
+    const { need, options } = row;
+    const current = pickedFor(need);
     // What it uses with no pick: the dashboard's, the default, or the only
     // one that fits.
     const shared = options.find((o) => o.name === sharedFor(need));
@@ -176,7 +188,7 @@ export const PanelEditItemProviders = ({
     const cantUse = current && !canUseProvider(need, appProviders[current]);
     return (
       <SelectInput
-        className="w-56"
+        className="w-full"
         ariaLabel={`${providerLabel(need.type)} connection`}
         size="sm"
         singleLine
@@ -207,7 +219,12 @@ export const PanelEditItemProviders = ({
 
   return (
     <>
-      <ConnectionRows rows={rows} ways={setup.ways} control={picker} />
+      <ConnectionRows
+        rows={rows}
+        ways={setup.ways}
+        control={control}
+        below={picker}
+      />
       {setup.window}
     </>
   );

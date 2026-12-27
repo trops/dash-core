@@ -220,13 +220,29 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
     );
   });
 
-  test("someone else's widget: a change is saved as a new widget", () => {
-    renderPanel({ selection: widgetSel, widgetNotYours: true });
+  test("someone else's widget: Remix opens what Change does", () => {
+    const onWidgetAction = jest.fn();
+    renderPanel({ selection: widgetSel, widgetNotYours: true, onWidgetAction });
     expect(
-      screen.getByText(
-        "It isn't yours, so a change is saved as a new widget in this cell.",
-      ),
+      screen.getByText("Remix makes a copy that's yours, in this cell."),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remix Important Emails" }),
+    );
+    expect(onWidgetAction).toHaveBeenCalledWith("edit-with-ai");
+  });
+
+  test("Swap is beside Change, and all a built-in widget has", () => {
+    const open = jest.fn();
+    renderPanel({ selection: widgetSel, canChange: false, swap: { open } });
+    const box = screen.getByTestId("widget-change");
+    expect(box.querySelectorAll("button")).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Swap Important Emails for another widget",
+      }),
+    );
+    expect(open).toHaveBeenCalled();
   });
 
   test("a built-in widget has no Change", () => {

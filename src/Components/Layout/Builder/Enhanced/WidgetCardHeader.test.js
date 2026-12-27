@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { ThemeContext } from "@trops/dash-react";
 import { WidgetCard } from "./WidgetCard";
 import { WidgetCardHeader } from "./WidgetCardHeader";
+import { EditSelectionContext } from "../../../Dashboard/editSelection";
 import { __resetIssuesStore } from "../../../../hooks/useIssues";
 import { mockIssuesApi } from "../../../../__mocks__/mockIssuesApi";
 
@@ -104,10 +105,30 @@ describe("WidgetCardHeader — the ⋮ menu", () => {
     const items = screen
       .getAllByRole("menuitem")
       .map((b) => b.textContent.trim());
-    expect(items[0]).toMatch(/^Change/);
+    // trops's widget, nobody signed in: someone else's.
+    expect(items[0]).toBe("Remix Composed Widget 3");
     expect(items[1]).toMatch(/^Swap for another widget/);
     fireEvent.click(screen.getByRole("menuitem", { name: /Swap for/ }));
     expect(onSwap).toHaveBeenCalledWith(item);
+  });
+
+  test("your own says Change", () => {
+    render(
+      <ThemeContext.Provider value={{ currentTheme: theme }}>
+        <EditSelectionContext.Provider value={{ username: "trops" }}>
+          <WidgetCardHeader
+            item={{ component: "trops.composed.ComposedWidget3" }}
+            onEditWithAI={jest.fn()}
+          />
+        </EditSelectionContext.Provider>
+      </ThemeContext.Provider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Composed Widget 3 options" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Change Composed Widget 3" }),
+    ).toBeInTheDocument();
   });
 
   test("its items, in order", () => {
@@ -122,7 +143,7 @@ describe("WidgetCardHeader — the ⋮ menu", () => {
       screen.getAllByRole("menuitem").map((b) => b.textContent.trim()),
     ).toEqual([
       "Edit in panel !",
-      "Change Composed Widget 3",
+      "Remix Composed Widget 3",
       "View code",
       "Move to another cell",
       "Split side by side",
@@ -169,7 +190,7 @@ describe("WidgetCardHeader — the ⋮ menu", () => {
     pick(/Edit in panel/);
     // Its Slack connection isn't set: the panel opens at Connections (4c).
     expect(onConfigure).toHaveBeenCalledWith(item, "providers");
-    pick("Change Composed Widget 3");
+    pick("Remix Composed Widget 3");
     expect(onEditWithAI).toHaveBeenCalledWith(item);
     pick("Move to another cell");
     expect(onMove).toHaveBeenCalledWith(item);

@@ -34,6 +34,21 @@ export function ownerLabel({ component, sourcePackage = null, username = "" }) {
   return "";
 }
 
+/** A placed widget's ownerLabel; `config` is its registered config. */
+export const itemOwner = (item, config, username) =>
+  ownerLabel({
+    component: item && item.component,
+    sourcePackage:
+      (item && (item.packageId || item._sourcePackage)) ||
+      (config && config._sourcePackage) ||
+      null,
+    username,
+  });
+
+/** Someone else's: Change is Remix, and makes a copy (US-013 AC11). */
+export const changeWord = (owner) =>
+  String(owner || "").startsWith("From the registry") ? "Remix" : "Change";
+
 /**
  * A code name as words: "queryChanged" → "query changed",
  * "onQueryChanged" → "query changed" (a handler's "on" dropped),

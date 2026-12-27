@@ -152,10 +152,8 @@ export const WidgetPanel = ({
   // The Events tab's "All listeners on this dashboard" (Dashboard settings
   // › Listeners).
   onOpenAllListeners = null,
-  // After a swap: what was kept and what isn't connected (US-013).
+  // After a swap: what was kept and what isn't listening (US-013).
   notice = null,
-  // Swap for another widget, at the panel's end.
-  onSwap = null,
 }) => {
   const sheet = only === "settings" || only === "events";
   const { currentTheme } = useContext(ThemeContext) || {};
@@ -728,11 +726,6 @@ export const WidgetPanel = ({
                 {problemsSection}
                 {settingsSection}
                 {restSections}
-                {onSwap ? (
-                  <div className="flex-shrink-0">
-                    <Button2 title="Swap for another widget" onClick={onSwap} />
-                  </div>
-                ) : null}
               </>
             )}
           </div>

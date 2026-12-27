@@ -27,7 +27,11 @@ import {
 } from "../../../../utils/widgetIdentity";
 import { resolveProviderName } from "../../../../utils/providerResolution";
 import { AppContext } from "../../../../Context";
-import { cardFixPill } from "../../../Dashboard/widgetPanelText";
+import {
+  cardFixPill,
+  changeWord,
+  itemOwner,
+} from "../../../Dashboard/widgetPanelText";
 import { providerLabel } from "../../../Create/planChecklist";
 import { EditSelectionContext } from "../../../Dashboard/editSelection";
 import { LayoutPageContext } from "../WorkspaceScopeContext";
@@ -193,6 +197,7 @@ export const WidgetCardHeader = ({
   // (Create, where you pick AI or by hand), then Move, Split and Remove. No
   // dialogs. A "!" marks Edit in panel when a required connection isn't set,
   // and it then opens at Connections (Phase 4c).
+  const edit = useContext(EditSelectionContext) || {};
   const menuItems = [];
   if (onConfigure) {
     menuItems.push({
@@ -212,7 +217,7 @@ export const WidgetCardHeader = ({
     widgetItem.component.startsWith("dash.");
   if (onEditWithAI && widgetItem && !builtIn) {
     menuItems.push({
-      label: `Change ${widgetName || "this widget"}`,
+      label: `${changeWord(itemOwner(widgetItem, widgetConfig, edit.username))} ${widgetName || "this widget"}`,
       disabled: !!changeBlocked,
       description: changeBlocked || null,
       onSelect: () => onEditWithAI(widgetItem),
@@ -221,7 +226,7 @@ export const WidgetCardHeader = ({
   if (onSwap && widgetItem && widgetItem.component) {
     menuItems.push({
       label: "Swap for another widget",
-      description: "Same place, same connections",
+      description: "Same place, keeps the listeners that fit",
       onSelect: () => onSwap(widgetItem),
     });
   }
@@ -246,7 +251,6 @@ export const WidgetCardHeader = ({
   }
   // Move to page ▸ (editing): the dashboard's pages, this one marked and
   // not pickable, and a new page — the dashboard moves it.
-  const edit = useContext(EditSelectionContext) || {};
   const onPage = useContext(LayoutPageContext);
   const pageMove =
     edit.moveToPage &&

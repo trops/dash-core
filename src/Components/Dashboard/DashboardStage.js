@@ -71,7 +71,7 @@ import {
   PendingSettingsContext,
   createPendingSettings,
 } from "./pendingSettings";
-import { ownerLabel, changeBlockedText } from "./widgetPanelText";
+import { changeWord, itemOwner, changeBlockedText } from "./widgetPanelText";
 import {
   useWidgetSources,
   versionLine,
@@ -551,15 +551,12 @@ const DashboardStageInner = ({
   const selectedWidgetOwner = useMemo(() => {
     if (editSelection?.kind !== "widget") return "";
     const item = editConfigTarget?.item || null;
-    return ownerLabel({
-      component: editSelection.component,
-      sourcePackage:
-        (item && (item.packageId || item._sourcePackage)) ||
-        ComponentManager.config(editSelection.component, item)
-          ?._sourcePackage ||
-        null,
-      username: authProfile?.username || "",
-    });
+    const { component } = editSelection;
+    return itemOwner(
+      { ...item, component },
+      ComponentManager.config(component, item),
+      authProfile?.username || "",
+    );
   }, [editSelection, editConfigTarget, authProfile]);
   // The selected widget's code, version and when it was built (View code,
   // and its header line).
@@ -1281,6 +1278,7 @@ const DashboardStageInner = ({
       available: true,
       editing: isEditingDashboard,
       changeBlocked,
+      username: authProfile?.username || "",
       selection: editSelection,
       related: editRelated,
       select: setEditSelection,
@@ -1292,6 +1290,7 @@ const DashboardStageInner = ({
       editRelated,
       isEditingDashboard,
       changeBlocked,
+      authProfile,
       pageChoices,
       moveToPage,
     ],
@@ -3796,9 +3795,7 @@ const DashboardStageInner = ({
                           )
                       : null
                   }
-                  widgetNotYours={selectedWidgetOwner.startsWith(
-                    "From the registry",
-                  )}
+                  widgetNotYours={changeWord(selectedWidgetOwner) === "Remix"}
                   canChange={selectedWidgetOwner !== "Built into Dash"}
                   changeBlocked={changeBlocked}
                   widgetConfig={
@@ -3820,7 +3817,6 @@ const DashboardStageInner = ({
                         onSave={handleClickSaveWorkspace}
                         sources={selectedWidgetSources}
                         savedAt={panelSavedAt}
-                        onSwap={widgetSwap.open}
                         notice={
                           <SwapNotice
                             swap={widgetSwap.made}

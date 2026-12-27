@@ -1,6 +1,7 @@
 import React, { useContext, useMemo, useState } from "react";
 import {
   Button3,
+  SearchInput,
   SectionLabel,
   SegmentedControl,
   SelectInput,
@@ -8,6 +9,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { ThemeContext } from "../../Context";
+import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
 import { isRegistryAuthError } from "../../hooks/useRegistryAuthGate";
 import {
@@ -16,6 +18,7 @@ import {
 } from "../../hooks/useRegistrySearch";
 import { useWidgetRegistryVersion } from "../../hooks/useWidgetRegistryVersion";
 import { cleanIpcError } from "../../utils/errorUtils";
+import { connectionFit } from "../../utils/swapConnections";
 import { widgetPackageLabel } from "../../utils/widgetIdentity";
 import { byFit, swapFit } from "../../utils/widgetSwap";
 import { sidebarWidgets } from "../Navigation/WidgetSidebar";
@@ -23,19 +26,23 @@ import { widgetTitle } from "../Navigation/WidgetLibraryParts";
 import { RegistryAuthModal } from "../Registry/RegistryAuthModal";
 import { installedKeyFor } from "./AddFlows/addFlows";
 import {
+  connectionText,
   fitText,
+  groupTitle,
   lostSendText,
   pickLabel,
   replacedText,
   sentence,
+  swapIntro,
 } from "./swapText";
 import { humanizeName } from "./widgetPanelText";
 
 /**
  * SwapWidget — Swap for another widget in the edit panel's Widget tab
  * (layout-builder-hybrid PRD, US-013): the widgets that could take this
- * one's place, best first by the connections they'd keep. After a swap,
- * SwapNotice says what was kept, with Undo, and lists what isn't connected.
+ * one's place: those on the same connection, then on one the dashboard uses,
+ * then the rest, each by the listeners they'd keep. After a swap, SwapNotice
+ * says what was kept, with Undo, and lists what isn't listening.
  * useWidgetSwap does the swapping.
  */
 
@@ -54,6 +61,7 @@ export function installedChoices(map, component, links) {
       from: `${widgetPackageLabel(key) || "Built into Dash"} · Installed`,
       about: widget.description || "",
       source: "installed",
+      providers: widget.providers || [],
       fit: swapFit(links, {
         events: widget.events || [],
         eventHandlers: widget.eventHandlers || [],
@@ -71,9 +79,32 @@ export function registryChoices(flatWidgets, map, links) {
       from: `${registryInstallArgs(w).scopedId} · Registry`,
       about: w.description || "",
       source: "registry",
+      providers: w.providers || [],
       registry: w,
       fit: swapFit(links, w),
     }));
+}
+
+/** Best first: by connection (AC10), then by the listeners it keeps. */
+export function rankChoices(choices, connections, appProviders) {
+  return choices
+    .map((c) => {
+      const connection = connectionFit(c.providers, connections, appProviders);
+      return { ...c, connection, needs: connectionText(connection) };
+    })
+    .sort((a, b) => a.connection.group - b.connection.group || byFit(a, b));
+}
+
+/** Every word typed is in its name, description, package or connections. */
+export function matchesSearch(choice, query) {
+  const text = [choice.name, choice.about, choice.from, choice.needs]
+    .concat(choice.connection.uses)
+    .join(" ")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }
 
 const Choice = ({ choice, busy, disabled, onPick }) => {
@@ -102,6 +133,9 @@ const Choice = ({ choice, busy, disabled, onPick }) => {
           {choice.about}
         </span>
       ) : null}
+      {choice.needs ? (
+        <span className={`text-xs ${t.muted}`}>{choice.needs}</span>
+      ) : null}
       {busy ? (
         <span role="status" className={`mt-1 text-xs ${t.muted}`}>
           Installing...
@@ -113,11 +147,22 @@ const Choice = ({ choice, busy, disabled, onPick }) => {
   );
 };
 
-export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
+const NO_CONNECTIONS = { same: [], dashboard: [] };
+
+export const SwapWidget = ({
+  name,
+  component,
+  links,
+  connections = NO_CONNECTIONS,
+  onSwap,
+  onKeep,
+}) => {
   const t = useDashTokens();
   const status = useStatusTokens();
   const version = useWidgetRegistryVersion();
   const registry = useRegistrySearch();
+  const appProviders = (useContext(AppContext) || {}).providers;
+  const [query, setQuery] = useState("");
   const [show, setShow] = useState("all");
   const [showAll, setShowAll] = useState(false);
   const [installing, setInstalling] = useState(null);
@@ -126,16 +171,27 @@ export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
 
   const choices = useMemo(() => {
     const map = ComponentManager.map();
-    return [
+    const all = [
       ...(show === "registry" ? [] : installedChoices(map, component, links)),
       ...(show === "installed"
         ? []
         : registryChoices(registry.flatWidgets, map, links)),
-    ].sort(byFit);
+    ];
+    return rankChoices(all, connections, appProviders);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, component, links, registry.flatWidgets, version]);
-  const shown = showAll ? choices : choices.slice(0, SWAP_PREVIEW);
-  const more = choices.length - shown.length;
+  }, [
+    show,
+    component,
+    links,
+    connections,
+    appProviders,
+    registry.flatWidgets,
+    version,
+  ]);
+  const found = choices.filter((c) => matchesSearch(c, query.trim()));
+  const shown = showAll ? found : found.slice(0, SWAP_PREVIEW);
+  const more = found.length - shown.length;
+  const groups = [...new Set(shown.map((c) => c.connection.group))];
 
   // A registry widget is installed first; its component is registered a
   // moment after.
@@ -178,7 +234,7 @@ export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
       <div className="flex flex-col gap-0.5">
         <span className="text-base font-semibold">Swap {name}</span>
         <span className={`text-xs ${t.muted}`}>
-          The new widget takes this place and its connections.
+          {swapIntro(name, links, ComponentManager.config(component))}
         </span>
       </div>
       <SegmentedControl
@@ -196,22 +252,45 @@ export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
           { value: "registry", label: "Registry" },
         ]}
       />
+      <SearchInput
+        value={query}
+        onChange={(v) => {
+          setQuery(v);
+          setShowAll(false);
+        }}
+        placeholder="Search widgets..."
+        ariaLabel="Search widgets"
+      />
       {error ? (
         <span role="alert" className={`text-xs ${status.error.icon}`}>
           {error}
         </span>
       ) : null}
-      <div className="flex flex-col gap-2">
-        {shown.map((c) => (
-          <Choice
-            key={c.key}
-            choice={c}
-            busy={installing === c.key}
-            disabled={installing !== null}
-            onPick={pick}
-          />
-        ))}
-      </div>
+      {groups.map((group) => {
+        const title = groupTitle(group, connections.same);
+        return (
+          <section
+            key={group}
+            aria-label={title}
+            className="flex flex-col gap-2"
+          >
+            <span className={`pt-1 text-xs font-medium ${t.muted}`}>
+              {title}
+            </span>
+            {shown
+              .filter((c) => c.connection.group === group)
+              .map((c) => (
+                <Choice
+                  key={c.key}
+                  choice={c}
+                  busy={installing === c.key}
+                  disabled={installing !== null}
+                  onPick={pick}
+                />
+              ))}
+          </section>
+        );
+      })}
       {show !== "installed" && registry.isLoading ? (
         <span role="status" className={`text-xs ${t.muted}`}>
           Loading registry...
@@ -225,8 +304,10 @@ export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
           <Button3 size="sm" title="Retry" onClick={registry.retry} />
         </div>
       ) : null}
-      {!choices.length && !(show !== "installed" && registry.isLoading) ? (
-        <span className={`text-sm ${t.muted}`}>No other widgets here.</span>
+      {!found.length && !(show !== "installed" && registry.isLoading) ? (
+        <span className={`text-sm ${t.muted}`}>
+          {query.trim() ? "No widgets match." : "No other widgets here."}
+        </span>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {more > 0 ? (
@@ -260,7 +341,7 @@ export const SwapWidget = ({ name, component, links, onSwap, onKeep }) => {
   );
 };
 
-/** One connection that didn't carry over, with what can stand in for it. */
+/** One listener that didn't carry over, with what can stand in for it. */
 const LostRow = ({ title, about, options, value, onChange }) => {
   const t = useDashTokens();
   return (
@@ -283,7 +364,7 @@ const LostRow = ({ title, about, options, value, onChange }) => {
 
 /**
  * After a swap: what it replaced, how much was kept, Undo, and what isn't
- * connected. `swap` is useWidgetSwap's `made`; nothing without one.
+ * listening. `swap` is useWidgetSwap's `made`; nothing without one.
  */
 export const SwapNotice = ({ swap, name }) => {
   const t = useDashTokens();
@@ -319,8 +400,8 @@ export const SwapNotice = ({ swap, name }) => {
         <Button3 size="sm" title="Undo" onClick={onUndo} />
       </div>
       {rows.length ? (
-        <section aria-label="Not connected" className="flex flex-col gap-3">
-          <SectionLabel>Not connected</SectionLabel>
+        <section aria-label="Not listening" className="flex flex-col gap-3">
+          <SectionLabel>Not listening</SectionLabel>
           {rows.map((r) => {
             const opts = options(r.lost);
             return (

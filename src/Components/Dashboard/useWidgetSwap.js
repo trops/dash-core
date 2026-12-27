@@ -3,11 +3,13 @@
  * dashboard is edited (layout-builder-hybrid PRD, US-013). Everything is
  * staged like any other edit: Save keeps it, Cancel puts it back.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { AppContext } from "../../Context/App/AppContext";
 import { ComponentManager } from "../../ComponentManager";
 import { pickWidgetDisplayName } from "../../utils/widgetIdentity";
 import { refreshCopy } from "../../utils/refreshCopyDefaults";
 import { reconcileWorkspaceAfterLayoutChange } from "../../utils/workspaceReconciliation";
+import { swapConnections } from "../../utils/swapConnections";
 import {
   MAIN,
   SIDEBAR,
@@ -65,6 +67,21 @@ export function useWidgetSwap({
     [workspace, place, item, bots],
   );
 
+  const { providers: appProviders, providersLoaded } =
+    useContext(AppContext) || {};
+  const choosing = !!item && !!selection.swap;
+  const connections = useMemo(
+    () =>
+      swapConnections({
+        workspace,
+        item: choosing ? item : null,
+        configOf,
+        appProviders,
+        providersLoaded,
+      }),
+    [workspace, item, choosing, appProviders, providersLoaded],
+  );
+
   const nameOf = (x) => {
     // A receiver ({ place, id }) or an item.
     const it =
@@ -102,8 +119,9 @@ export function useWidgetSwap({
   const live = record && item && item.component === record.to ? record : null;
 
   return {
-    choosing: isWidget && !!item && !!selection.swap,
+    choosing,
     links,
+    connections,
     component: item ? item.component : null,
     open: () => select((sel) => (sel ? { ...sel, swap: true } : sel)),
     keep: () => select((sel) => (sel ? { ...sel, swap: false } : sel)),
