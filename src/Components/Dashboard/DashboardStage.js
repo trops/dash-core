@@ -93,7 +93,7 @@ import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { WorkflowView } from "../Bots/Workflow/WorkflowView";
 import { TeamActions, TeamStrip } from "../Bots/TeamStrip";
-import { HOME_CSS } from "../Home/homeCss";
+import { HOME_CSS, spacingOf } from "../Home/homeCss";
 import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
@@ -3371,7 +3371,10 @@ const DashboardStageInner = ({
       <DndProvider backend={HTML5Backend}>
         <EditSelectionContext.Provider value={editSelectionValue}>
           <style>{HOME_CSS}</style>
-          <div className="dash-home flex flex-row flex-1 overflow-hidden">
+          <div
+            className="dash-home flex flex-row flex-1 overflow-hidden"
+            data-widget-spacing={spacingOf(workspaceSelected)}
+          >
             {!popout && !isEditingDashboard && (
               <DashSidebar
                 collapsed={sidebarCollapsed}

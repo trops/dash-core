@@ -42,7 +42,7 @@ export function syncLayoutRefs(ws, { pageRefsMap, sidebarWorkspaceRef }) {
 
 /**
  * Dashboard settings › General (DASH-333) while editing: the editor's Save
- * reads name, folder, theme and Pinned sidebar from its working copy
+ * reads name, folder, theme and the layout switches from its working copy
  * (`currentWorkspaceRef.current`), so the saved values go there too.
  *
  * @param {object|null} target  the editor's working copy
@@ -52,7 +52,13 @@ export function syncLayoutRefs(ws, { pageRefsMap, sidebarWorkspaceRef }) {
 export function copyGeneral(target, ws, changes) {
   const general = (changes && changes.general) || {};
   if (!target || !ws) return;
-  for (const k of ["name", "menuId", "themeKey", "sidebarEnabled"]) {
+  for (const k of [
+    "name",
+    "menuId",
+    "themeKey",
+    "sidebarEnabled",
+    "widgetSpacing",
+  ]) {
     if (k in general) target[k] = ws[k];
   }
 }

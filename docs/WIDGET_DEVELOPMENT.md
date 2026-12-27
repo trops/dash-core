@@ -169,6 +169,18 @@ const MyWidgetContent = () => {
 
 Every widget receives an `api` prop with these methods:
 
+### The card around a widget
+
+The dashboard decides whether widgets are cards with space between them or fill it edge to edge with square corners (Dashboard settings › General › Space between widgets). A `Panel` from `@trops/dash-react` follows that by itself. A widget that draws its own card uses these on its outermost element:
+
+```css
+background: var(--widget-background, var(--raised));
+border: var(--widget-border, 1px solid var(--hairline));
+border-radius: var(--widget-radius, 12px);
+```
+
+For something that has to hide what's behind it, like a table heading that stays put while its rows scroll, use the solid match: `var(--widget-cover, var(--raised))`.
+
 ### Data Persistence
 
 ```javascript

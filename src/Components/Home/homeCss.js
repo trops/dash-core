@@ -11,6 +11,21 @@ const ink = (pct) => `color-mix(in srgb,var(--ink) ${pct}%,transparent)`;
 const sans =
   '"Inter Variable",Inter,-apple-system,BlinkMacSystemFont,sans-serif';
 
+/**
+ * Dashboard settings › General › Space between widgets: on, or edge to edge
+ * (square corners, a thin line between cells). A widget that draws its own
+ * card follows it with --widget-background, --widget-border, --widget-radius
+ * and --widget-cover (a solid match for its background).
+ */
+const EDGE = `${H}[data-widget-spacing="off"]`;
+const SPACED = `${H}[data-widget-spacing="on"]`;
+/** The dashboard's setting, for the screen's data-widget-spacing. */
+export const spacingOf = (workspace) =>
+  workspace && workspace.widgetSpacing === false ? "off" : "on";
+/** What fills a cell: a widget's own panel, or the message in its place. */
+const CARDS =
+  '.dr-panel,[data-testid="widget-connections"],[data-testid="widget-paused"],[data-testid="provider-needs-setup"]';
+
 export const HOME_CSS = `
 [data-mode="dark"]{color-scheme:dark}
 .dash-own-clear::-webkit-search-cancel-button{display:none}
@@ -50,11 +65,16 @@ ${H} .dr-btn-secondary:not([aria-pressed="true"],.dr-btn-danger){background:${in
 ${H} .dr-btn-icon:not(.dr-btn-primary,[aria-pressed="true"],[data-danger="true"]){background:transparent!important;border:0!important;color:${ink(70)}!important}${H} .dr-btn-icon:not([aria-pressed="true"]):hover{background:${ink(9)}!important}
 ${H} .dr-badge[data-state="neutral"]{background:${ink(8)}!important;color:${ink(62)}!important}
 ${H} .dr-chat-card,${H} .dr-role-well{background:${ink(5)}!important}
-${H} .dr-grid{gap:0!important;padding:0!important}
-${H} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
-${H} .dr-grid [data-testid="preview-empty-cell"]{margin:12px 16px;width:calc(100% - 32px)!important;height:calc(100% - 24px)!important}
-${H} .dr-grid :is([data-testid="widget-paused"],[data-testid="widget-stopped"]).rounded-xl{border:0!important;border-radius:0!important;padding:24px 28px!important}
-${H} .dr-grid .dr-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:24px 28px!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+${SPACED} .dr-grid{--widget-background:var(--raised);--widget-cover:var(--raised);--widget-border:1px solid var(--hairline);--widget-radius:var(--r-lg,12px);padding:16px!important}${SPACED} .dr-grid-gap{gap:12px!important}${SPACED} .dr-grid .dr-grid{padding:0!important}
+${SPACED} .dr-grid :is(${CARDS}){background:var(--widget-background)!important;border:var(--widget-border)!important;border-radius:var(--widget-radius)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+${SPACED} .dr-grid .dr-panel{padding:16px!important}${SPACED} .dr-grid [data-testid="widget-stopped"]{background:var(--raised)!important}
+${SPACED} .dr-grid .dr-panel .dr-panel{background:transparent!important;border:0!important;border-radius:0!important}
+${EDGE} .dr-grid{--widget-background:transparent;--widget-cover:var(--bg);--widget-border:0;--widget-radius:0;gap:0!important;padding:0!important}
+${H} .dr-grid [data-testid="widget-frame-edge"]{border-radius:var(--widget-radius)!important}
+${EDGE} .dr-grid>[data-cell]{border-right:1px solid ${ink(8)};border-bottom:1px solid ${ink(8)}}
+${EDGE} .dr-grid [data-testid="preview-empty-cell"]{margin:12px 16px;width:calc(100% - 32px)!important;height:calc(100% - 24px)!important}
+${EDGE} .dr-grid :is([data-testid="widget-paused"],[data-testid="widget-stopped"]).rounded-xl{border:0!important;border-radius:0!important;padding:24px 28px!important}
+${EDGE} .dr-grid .dr-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:24px 28px!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${H} .dr-grid .dr-role-muted.truncate::first-letter{text-transform:uppercase}
 ${H} .dr-list-row-title{white-space:normal!important;overflow:visible!important}
 
