@@ -95,6 +95,30 @@ describe("WidgetIssueChip (issues PRD)", () => {
     expect(screen.queryByTestId("widget-issue-card")).toBeNull();
   });
 
+  it("opens on the page, not in the cell, so nothing cuts it off", async () => {
+    mockIssuesApi([issue]);
+    const { container } = render(
+      <WidgetIssueChip
+        component="acme.notes.ShoppingList"
+        itemId="7-a-3"
+        workspaceId="7"
+        align="right"
+      />,
+    );
+    const chip = await screen.findByTestId("widget-issue-chip");
+    fireEvent.mouseEnter(chip.parentElement);
+    const card = screen.getByTestId("widget-issue-card");
+    expect(container).not.toContainElement(card);
+    expect(parseInt(card.parentElement.style.left, 10)).toBeGreaterThanOrEqual(
+      0,
+    );
+    // Moving onto the card keeps it open; leaving it closes it.
+    fireEvent.mouseOut(chip, { relatedTarget: card });
+    expect(screen.getByTestId("widget-issue-card")).toBeInTheDocument();
+    fireEvent.mouseOut(card, { relatedTarget: document.body });
+    expect(screen.queryByTestId("widget-issue-card")).toBeNull();
+  });
+
   it("See what went wrong opens the panel at Problems; Retry runs this copy again", async () => {
     mockIssuesApi([issue]);
     const onSee = jest.fn();

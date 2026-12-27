@@ -83,3 +83,37 @@ export function visibleBounds(el) {
   }
   return b;
 }
+
+/**
+ * Where a box with a fixed width goes under (or above) its button, in window
+ * coordinates: lined up with the button's left or right edge, then pushed
+ * sideways until all of it is inside `bounds`. When `bounds` is narrower than
+ * the box, the window is used instead.
+ *
+ * @param {object} p  anchor, bounds and prefer as in placeMenu
+ * @param {{width:number,height:number}} p.box     the box's size
+ * @param {{width:number,height:number}} p.window  the window's size
+ * @param {number} [p.margin=8]  space kept from the edges
+ * @returns {{left:number, top:number, direction:"down"|"up"}}
+ */
+export function placeBox({
+  anchor,
+  box,
+  bounds,
+  window: win,
+  prefer = "left",
+  margin = 8,
+}) {
+  const fits = bounds.right - bounds.left >= box.width + 2 * margin;
+  const min = (fits ? bounds.left : 0) + margin;
+  const max = (fits ? bounds.right : win.width) - margin - box.width;
+  const wanted = prefer === "right" ? anchor.right - box.width : anchor.left;
+  const left = Math.round(Math.max(min, Math.min(wanted, max)));
+  const below = win.height - anchor.bottom;
+  const up = below < box.height && anchor.top > below;
+  return {
+    left,
+    top: Math.round(up ? anchor.top - box.height : anchor.bottom),
+    direction: up ? "up" : "down",
+  };
+}

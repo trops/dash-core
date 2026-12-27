@@ -1,4 +1,4 @@
-import { placeMenu } from "./menuPlacement";
+import { placeBox, placeMenu } from "./menuPlacement";
 
 const bounds = { left: 0, top: 0, right: 1000, bottom: 800 };
 const menu = { width: 224, height: 160 };
@@ -68,6 +68,74 @@ describe("placeMenu", () => {
     expect(placeMenu({ prefer: "left" })).toEqual({
       align: "left",
       direction: "down",
+    });
+  });
+});
+
+describe("placeBox", () => {
+  const win = { width: 1200, height: 800 };
+  const box = { width: 320, height: 170 };
+  const at = (left, top) => ({
+    left,
+    right: left + 92,
+    top,
+    bottom: top + 24,
+  });
+
+  it("lines up with the button's right edge when there's room", () => {
+    const bounds = { left: 124, right: 1200, top: 60, bottom: 800 };
+    expect(
+      placeBox({
+        anchor: at(900, 70),
+        box,
+        bounds,
+        window: win,
+        prefer: "right",
+      }),
+    ).toEqual({ left: 672, top: 94, direction: "down" });
+  });
+
+  it("in the first column, stays clear of the sidebar", () => {
+    const bounds = { left: 124, right: 1200, top: 60, bottom: 800 };
+    expect(
+      placeBox({
+        anchor: at(239, 70),
+        box,
+        bounds,
+        window: win,
+        prefer: "right",
+      }).left,
+    ).toBe(132);
+  });
+
+  it("stays inside the right edge too", () => {
+    const bounds = { left: 124, right: 1200, top: 60, bottom: 800 };
+    expect(
+      placeBox({ anchor: at(1100, 70), box, bounds, window: win }).left,
+    ).toBe(872);
+  });
+
+  it("uses the window when the area is narrower than the box", () => {
+    const bounds = { left: 124, right: 380, top: 60, bottom: 800 };
+    expect(
+      placeBox({
+        anchor: at(239, 70),
+        box,
+        bounds,
+        window: win,
+        prefer: "right",
+      }).left,
+    ).toBe(11);
+  });
+
+  it("opens above near the bottom of the window", () => {
+    const bounds = { left: 124, right: 1200, top: 60, bottom: 800 };
+    expect(
+      placeBox({ anchor: at(500, 760), box, bounds, window: win }),
+    ).toEqual({
+      left: 500,
+      top: 590,
+      direction: "up",
     });
   });
 });

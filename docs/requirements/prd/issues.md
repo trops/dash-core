@@ -34,7 +34,7 @@ A widget that says "notes aren't available right now" left no trace the user cou
 
 ### ISS-002: The user sees it where they look (P0)
 
-- [ ] AC1: A widget with open issues shows a red "N problem(s)" chip; hovering shows the newest with See what went wrong and Retry.
+- [ ] AC1: A widget with open issues shows a red "N problem(s)" chip; hovering shows the newest with See what went wrong and Retry. The box is always fully visible: it moves sideways to stay clear of the sidebar and the window's edges, and opens above the chip when there's no room below.
 - [ ] AC2: The widget's panel has a Problems section: the call, what it was asked with, the error, the likely cause, earlier failures; Retry, Open provider, Fix with AI, Show in Debug Console.
 - [ ] AC3: An Issues page in the left menu with an open count: newest first, filter by kind and dashboard, open/resolved; one issue opens beside the list with where, the call, the error, a timeline, and Reconnect, Retry, Fix with AI, Open the widget, Mark resolved.
 - [ ] AC4: A bot's Activity shows a run's warnings and why each failed call failed.

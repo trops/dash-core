@@ -1,4 +1,5 @@
-import React, { useContext, useRef, useState } from "react";
+import React, { useContext, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Button,
   Button2,
@@ -6,6 +7,7 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
+import { placeBox, visibleBounds } from "../AppPages/menuPlacement";
 import { useWidgetIssues } from "../../hooks/useIssues";
 import { countText, errorText, problemsText } from "./issueText";
 import { IssueDot, useRetryWidget } from "./IssueParts";
@@ -18,6 +20,50 @@ export function openIssueOnPage(issue) {
       detail: { page: "issues", issueId: (issue && issue.id) || null },
     }),
   );
+}
+
+const CARD_WIDTH = 320;
+
+/**
+ * Where the open card goes: on the page itself, not inside the widget's cell,
+ * so the sidebar, the next widget or a narrow cell never cuts it off. It
+ * follows the chip while the dashboard scrolls or the window changes size.
+ */
+function useCardPlace(open, chipRef, cardRef, align) {
+  const [place, setPlace] = useState(null);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlace(null);
+      return undefined;
+    }
+    const update = () => {
+      const chip = chipRef.current;
+      if (!chip) return;
+      // A cell being edited clips its content: what counts is the room the
+      // dashboard has around the cell.
+      const cell = chip.closest('[data-testid="widget-frame"]') || chip;
+      setPlace(
+        placeBox({
+          anchor: chip.getBoundingClientRect(),
+          box: {
+            width: CARD_WIDTH,
+            height: cardRef.current ? cardRef.current.offsetHeight : 0,
+          },
+          bounds: visibleBounds(cell),
+          window: { width: window.innerWidth, height: window.innerHeight },
+          prefer: align,
+        }),
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open, align, chipRef, cardRef]);
+  return place;
 }
 
 /**
@@ -36,13 +82,17 @@ export const WidgetIssueChip = ({
   itemId = null,
   workspaceId = null,
   onSee = null,
-  // "right": the card opens leftward (a chip at a cell's top right).
+  // "right": the card opens leftward (a chip at a cell's top right), as far
+  // as there's room.
   align = "left",
   className = "",
 }) => {
   const issues = useWidgetIssues(component, itemId, workspaceId);
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
+  const chipRef = useRef(null);
+  const cardRef = useRef(null);
+  const place = useCardPlace(open, chipRef, cardRef, align);
   const { currentTheme = {} } = useContext(ThemeContext) || {};
   const { muted, strong, hairline } = useConfigTokens();
   const status = useStatusTokens();
@@ -59,6 +109,7 @@ export const WidgetIssueChip = ({
   };
   return (
     <span
+      ref={chipRef}
       className={`relative inline-flex ${className}`}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => {
@@ -83,41 +134,57 @@ export const WidgetIssueChip = ({
         <IssueDot severity={newest.severity} />
         {problemsText(issues.length)}
       </button>
-      {open ? (
-        <div
-          role="tooltip"
-          data-testid="widget-issue-card"
-          className={`absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 z-30 w-80 flex flex-col gap-1.5 p-3 rounded-lg border shadow-lg text-left ${hairline} ${
-            currentTheme["bg-neutral-very-dark"] || ""
-          } dr-role-surface`}
-        >
-          <span className="flex flex-row items-center gap-2">
-            <IssueDot severity={newest.severity} />
-            <span className={`text-sm font-semibold ${strong}`}>
-              {newest.title}
-            </span>
-          </span>
-          {err || count ? (
-            <span className={`text-xs ${muted}`}>
-              {[
-                err && count && !/[.!?]$/.test(err) ? `${err}.` : err,
-                count ? `${count}.` : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            </span>
-          ) : null}
-          <span className="flex flex-row gap-2 pt-0.5">
-            <Button title="See what went wrong" size="sm" onClick={see} />
-            <Button2 title="Retry" size="sm" onClick={() => retry()} />
-          </span>
-          {note ? (
-            <span role="status" className={`text-xs ${muted}`}>
-              {note}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      {open
+        ? createPortal(
+            // The padding is the gap to the chip, so moving the mouse across it
+            // doesn't close the card.
+            <div
+              ref={cardRef}
+              className="fixed z-50 py-1"
+              style={{
+                width: CARD_WIDTH,
+                left: place ? place.left : 0,
+                top: place ? place.top : 0,
+                visibility: place ? undefined : "hidden",
+              }}
+            >
+              <div
+                role="tooltip"
+                data-testid="widget-issue-card"
+                className={`flex flex-col gap-1.5 p-3 rounded-lg border shadow-lg text-left ${hairline} ${
+                  currentTheme["bg-neutral-very-dark"] || ""
+                } dr-role-surface`}
+              >
+                <span className="flex flex-row items-center gap-2">
+                  <IssueDot severity={newest.severity} />
+                  <span className={`text-sm font-semibold ${strong}`}>
+                    {newest.title}
+                  </span>
+                </span>
+                {err || count ? (
+                  <span className={`text-xs ${muted}`}>
+                    {[
+                      err && count && !/[.!?]$/.test(err) ? `${err}.` : err,
+                      count ? `${count}.` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </span>
+                ) : null}
+                <span className="flex flex-row gap-2 pt-0.5">
+                  <Button title="See what went wrong" size="sm" onClick={see} />
+                  <Button2 title="Retry" size="sm" onClick={() => retry()} />
+                </span>
+                {note ? (
+                  <span role="status" className={`text-xs ${muted}`}>
+                    {note}
+                  </span>
+                ) : null}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </span>
   );
 };
