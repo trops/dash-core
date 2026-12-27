@@ -606,3 +606,137 @@ describe("a widget's handlers go when it unmounts (DASH-262)", () => {
     DashboardPublisher.unsubWidget("w-b");
   });
 });
+
+describe("events their sender asks to remember (layout-builder-hybrid US-013 AC13)", () => {
+  const EVENT = "Projects[1].projectOpened";
+  const KEEP = { workspaceId: 7, remember: true };
+  const here = { workspaceId: 7 };
+  const listen = (handler, uuid, meta = here) =>
+    DashboardPublisher.registerListeners(
+      { onProjectOpened: [EVENT] },
+      { onProjectOpened: handler },
+      uuid,
+      meta,
+    );
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    ["r-a", "r-b"].forEach(DashboardPublisher.unsubWidget);
+    // An ordinary event drops the remembered one.
+    DashboardPublisher.pub(EVENT, null, { workspaceId: 7 });
+    DashboardPublisher.pub(EVENT, null, { workspaceId: 8 });
+    jest.useRealTimers();
+  });
+
+  test("a widget that listens later gets the last one, marked replay", () => {
+    DashboardPublisher.pub(EVENT, { name: "Dog House" }, KEEP);
+    DashboardPublisher.pub(EVENT, { name: "Bath Vanity" }, KEEP);
+    const late = jest.fn();
+    listen(late, "r-a");
+    jest.runAllTimers();
+    expect(late.mock.calls).toEqual([
+      [
+        {
+          message: { name: "Bath Vanity" },
+          event: EVENT,
+          uuid: "r-a",
+          replay: true,
+        },
+      ],
+    ]);
+  });
+
+  test("an event that isn't marked is never repeated", () => {
+    DashboardPublisher.pub(EVENT, { send: 1 }, here);
+    const late = jest.fn();
+    listen(late, "r-a");
+    jest.runAllTimers();
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  test("a newer unmarked one drops the remembered one", () => {
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    DashboardPublisher.pub(EVENT, 2, here);
+    const late = jest.fn();
+    listen(late, "r-a");
+    jest.runAllTimers();
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  test("listening again as it re-renders doesn't repeat it, live or replayed", () => {
+    const live = jest.fn();
+    listen(live, "r-a");
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    const late = jest.fn();
+    listen(late, "r-b");
+    jest.runAllTimers();
+    const again = jest.fn();
+    listen(again, "r-a");
+    listen(again, "r-b");
+    jest.runAllTimers();
+    expect(live).toHaveBeenCalledTimes(1);
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  test("re-rendering before it arrives still gives it, once, to the new handler", () => {
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    const first = jest.fn();
+    const second = jest.fn();
+    listen(first, "r-a");
+    listen(second, "r-a");
+    jest.runAllTimers();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  test("a live one that arrives first isn't followed by a repeat", () => {
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    const h = jest.fn();
+    listen(h, "r-a");
+    DashboardPublisher.pub(EVENT, 2, KEEP);
+    jest.runAllTimers();
+    expect(h.mock.calls.map(([e]) => e.message)).toEqual([2]);
+  });
+
+  test("a widget that comes back gets it again", () => {
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    listen(jest.fn(), "r-a");
+    jest.runAllTimers();
+    DashboardPublisher.unsubWidget("r-a");
+    const back = jest.fn();
+    listen(back, "r-a");
+    jest.runAllTimers();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  test("one that left before it arrived isn't called", () => {
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    const gone = jest.fn();
+    listen(gone, "r-a");
+    DashboardPublisher.unsubWidget("r-a");
+    jest.runAllTimers();
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  test("another dashboard's copy of the sender isn't mixed in", () => {
+    DashboardPublisher.pub(EVENT, "theirs", { workspaceId: 8, remember: true });
+    const late = jest.fn();
+    listen(late, "r-a");
+    listen(late, "r-b", null);
+    jest.runAllTimers();
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  test("a newer one from another window replaces it", () => {
+    let bridge;
+    window.mainApi = { on: (_n, fn) => (bridge = fn) };
+    DashboardPublisher.enableIpcBridge();
+    DashboardPublisher.pub(EVENT, 1, KEEP);
+    bridge(null, { eventType: EVENT, content: 2, workspaceId: "7" });
+    const late = jest.fn();
+    listen(late, "r-a");
+    jest.runAllTimers();
+    DashboardPublisher.disableIpcBridge();
+    expect(late.mock.calls.map(([e]) => e.message)).toEqual([2]);
+  });
+});

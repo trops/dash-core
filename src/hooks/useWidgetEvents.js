@@ -9,7 +9,10 @@ import { WidgetContext } from "../Context/WidgetContext";
  * Replaces the prop-injected publishEvent/listen pattern from WidgetFactory.
  *
  * @returns {Object}
- *   - publishEvent(eventName, payload) — publish an event
+ *   - publishEvent(eventName, payload, { remember }) — publish an event.
+ *     remember: true for what is true now ("this project is open"): a widget
+ *     that starts listening later gets the last one, marked replay: true.
+ *     Never for a command ("send this").
  *   - listen(listeners, handlers) — register listener subscriptions
  *   - widgetEventNames — array of event names from widget config
  *   - listeners — current listener configuration from layout
@@ -36,7 +39,7 @@ export const useWidgetEvents = () => {
   } = widgetContext.widgetData || {};
 
   const publishEvent = useCallback(
-    (eventName, payload) => {
+    (eventName, payload, options) => {
       console.log("in publisher", {
         eventName,
         payload,
@@ -48,7 +51,10 @@ export const useWidgetEvents = () => {
         const formattedName = `${componentName}[${id}].${eventName}`;
         console.log("publishing event", { formattedName, payload });
         // Stamp the dashboard so bots can tell copies of a dashboard apart.
-        publisher.pub(formattedName, payload, { workspaceId: dashboardId });
+        publisher.pub(formattedName, payload, {
+          workspaceId: dashboardId,
+          ...(options && options.remember === true ? { remember: true } : {}),
+        });
       }
     },
     [publisher, componentName, id, dashboardId],
@@ -57,10 +63,12 @@ export const useWidgetEvents = () => {
   const listen = useCallback(
     (listeners, handlers) => {
       if (publisher && uuid) {
-        publisher.registerListeners(listeners, handlers, uuid);
+        publisher.registerListeners(listeners, handlers, uuid, {
+          workspaceId: dashboardId,
+        });
       }
     },
-    [publisher, uuid],
+    [publisher, uuid, dashboardId],
   );
 
   return {

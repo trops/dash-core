@@ -41,4 +41,9 @@ it("publishes Component[id].event with the widget's dashboard", () => {
     { n: 1 },
     { workspaceId: 7 },
   );
+  result.current.publishEvent("projectOpened", 1, { remember: true });
+  expect(pub).toHaveBeenLastCalledWith("EventSender[11].projectOpened", 1, {
+    workspaceId: 7,
+    remember: true,
+  });
 });

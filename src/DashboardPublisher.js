@@ -117,6 +117,56 @@ const BOT_RESULT_EVENT =
   /^bot:.+\]\.(result\.[A-Za-z][A-Za-z0-9_]*|completed)$/;
 const resultSeenAt = new Map();
 
+// Events their sender marked as worth keeping (layout-builder-hybrid US-013
+// AC13): "this project is open", not "send this". The latest of each, per
+// dashboard (copies of a dashboard reuse widget ids), for a widget that
+// starts listening later, such as one just swapped in.
+const remembered = new Map();
+let rememberedCount = 0;
+// uuid -> (event key -> the last remembered one that widget has had).
+const rememberedHad = new Map();
+
+const hasDashboard = (id) => id != null && id !== "";
+const rememberKey = (workspaceId, eventType) => `${workspaceId}|${eventType}`;
+
+function markHad(uuid, key, seq) {
+  if (!rememberedHad.has(uuid)) rememberedHad.set(uuid, new Map());
+  rememberedHad.get(uuid).set(key, seq);
+}
+
+function noteRemembered(eventType, content, meta) {
+  const workspaceId = meta && meta.workspaceId;
+  if (!hasDashboard(workspaceId)) return;
+  const key = rememberKey(workspaceId, eventType);
+  if (!meta.remember) {
+    // The newest one isn't to be kept, so an older one is out of date.
+    remembered.delete(key);
+    return;
+  }
+  rememberedCount += 1;
+  remembered.set(key, { content, seq: rememberedCount });
+  // Whoever is listening gets it live.
+  (event.list.get(eventType) || []).forEach((s) =>
+    markHad(s.uuid, key, rememberedCount),
+  );
+}
+
+function replayRemembered(eventType, action, uuid, workspaceId) {
+  const key = rememberKey(workspaceId, eventType);
+  // Deferred, so the caller finishes wiring up before its handler runs.
+  setTimeout(() => {
+    const last = remembered.get(key);
+    if (!last || !isSubscribed(eventType, action, uuid)) return;
+    if (rememberedHad.get(uuid)?.get(key) === last.seq) return;
+    markHad(uuid, key, last.seq);
+    try {
+      action({ message: last.content, event: eventType, uuid, replay: true });
+    } catch (_) {
+      // Replay must not break subscription
+    }
+  }, 0);
+}
+
 function noteLiveResult(eventType) {
   if (BOT_RESULT_EVENT.test(eventType)) resultSeenAt.set(eventType, Date.now());
 }
@@ -159,7 +209,9 @@ function replayLatestResult(eventType, action, uuid) {
 }
 
 export const DashboardPublisher = {
-  sub: (eventType, action, uuid) => {
+  // meta.workspaceId — the listening widget's dashboard, for the events its
+  // senders asked to remember.
+  sub: (eventType, action, uuid, meta = null) => {
     event.on(eventType, action, uuid);
 
     // Replay last known payload to this subscriber so popouts can hydrate
@@ -189,13 +241,21 @@ export const DashboardPublisher = {
       BOT_RESULT_EVENT.test(eventType)
     ) {
       replayLatestResult(eventType, action, uuid);
+    } else if (
+      typeof action === "function" &&
+      uuid != null &&
+      hasDashboard(meta && meta.workspaceId)
+    ) {
+      replayRemembered(eventType, action, uuid, meta.workspaceId);
     }
   },
   // meta.workspaceId — the publishing widget's dashboard. Forwarded over IPC
   // so bots subscribed to one dashboard's widget ignore copies of it.
+  // meta.remember — give this one to widgets that start listening later.
   pub: (eventType, content, meta = null) => {
     lastEventCache.set(eventType, { content, timestamp: Date.now() });
     noteLiveResult(eventType);
+    noteRemembered(eventType, content, meta);
     event.emit(eventType, content);
 
     // Notify monitor callbacks (debugger)
@@ -243,6 +303,15 @@ export const DashboardPublisher = {
 
     ipcBridgeListener = (_e, message) => {
       if (message && message.eventType) noteLiveResult(message.eventType);
+      // Another window sent a newer one: a remembered one follows it.
+      if (message && hasDashboard(message.workspaceId)) {
+        noteRemembered(message.eventType, message.content, {
+          workspaceId: message.workspaceId,
+          remember: remembered.has(
+            rememberKey(message.workspaceId, message.eventType),
+          ),
+        });
+      }
       if (replayEnabled && message && message.eventType) {
         lastEventCache.set(message.eventType, {
           content: message.content,
@@ -287,7 +356,7 @@ export const DashboardPublisher = {
 
   listeners: () => event.list,
 
-  registerListeners: (listeners, handlerMap, uuid) => {
+  registerListeners: (listeners, handlerMap, uuid, meta = null) => {
     if (listeners !== undefined) {
       if (isObject(listeners) === true) {
         Object.keys(listeners).forEach((handlerKey) => {
@@ -296,7 +365,7 @@ export const DashboardPublisher = {
             if (!Array.isArray(events)) return;
             events.forEach((event) => {
               // subscribe our listeners
-              DashboardPublisher.sub(event, handlerMap[handlerKey], uuid);
+              DashboardPublisher.sub(event, handlerMap[handlerKey], uuid, meta);
             });
           }
         });
@@ -307,6 +376,7 @@ export const DashboardPublisher = {
   /** A widget unmounted: its handlers go (DASH-262). */
   unsubWidget: (uuid) => {
     event.offWidget(uuid);
+    rememberedHad.delete(uuid);
   },
 
   removeAllListeners: () => {
