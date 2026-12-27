@@ -170,6 +170,16 @@ function withEventContext(msg, ctx) {
   return msg;
 }
 
+/**
+ * The work item a widget's event names ({ item: { id, title?, url?,
+ * source? } }): the job it starts is about it from the first step, as a
+ * given task's is. A bot's own events carry theirs with the job.
+ */
+function itemFromEvent(event) {
+  if (!isObj(event) || /^bot:/.test(String(event.eventType || ""))) return null;
+  return isObj(event.content) ? cleanItem(event.content.item) : null;
+}
+
 // A tool result read for a title: no more than this (a big search result
 // is not worth parsing).
 const MAX_TITLE_SCAN = 200000;
@@ -242,6 +252,7 @@ function cleanJobDryRun(dryRun) {
 
 module.exports = {
   cleanItem,
+  itemFromEvent,
   cleanJobDryRun,
   cleanWorkspace,
   lastJson,

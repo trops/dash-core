@@ -4,6 +4,7 @@ export { useWidgetProviders } from "./useWidgetProviders";
 export { useMcpProvider } from "./useMcpProvider";
 export { useConnection } from "./useConnection";
 export { useWidgetEvents } from "./useWidgetEvents";
+export { useDashboardJob, useDashboardJobs } from "./useDashboardJobs";
 export { useProviderClient } from "./useProviderClient";
 export { useNotifications } from "./useNotifications";
 export { useScheduler } from "./useScheduler";

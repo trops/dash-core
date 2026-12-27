@@ -50,13 +50,7 @@ import {
   dashboardDependencies,
 } from "./SettingsPages/DependenciesPage";
 import {
-  NO_TRIGGERS,
-  eventTypeOf,
-  saveTriggers,
-  stageTrigger,
-  triggerChanges,
-  triggerFor,
-  triggerOn,
+  useBotListener,
   useWorkflowEntry,
 } from "./SettingsPages/workflowListeners";
 import { configLink } from "./configLink";
@@ -259,28 +253,15 @@ function DashboardSettingsWindow({
     () => generalChanges(savedGeneral, stagedGeneral),
     [savedGeneral, stagedGeneral],
   );
-  // The workflow as a listener (DASH-316): its first bot's staged triggers.
+  // The workflow (its first bot, DASH-316) and the lead (TEAM-019) as
+  // listeners on widgets' events.
   const flow = useWorkflowEntry(workspace);
-  const [stagedTriggers, setStagedTriggers] = useState(NO_TRIGGERS);
-  const workflowListener = flow.entry
-    ? {
-        name: flow.name,
-        offers: (e) => !!triggerFor(e, workspace),
-        isOn: (e) => triggerOn(flow.entry, stagedTriggers, eventTypeOf(e)),
-        flip: (e) => {
-          const sub = triggerFor(e, workspace);
-          if (!sub) return;
-          setStagedTriggers((prev) =>
-            stageTrigger(
-              prev,
-              flow.entry,
-              sub,
-              !triggerOn(flow.entry, prev, sub.eventType),
-            ),
-          );
-        },
-      }
-    : null;
+  const flowListener = useBotListener(flow.entry, flow.name, workspace);
+  const leadListener = useBotListener(
+    flow.lead,
+    flow.lead && flow.lead.name,
+    workspace,
+  );
 
   const bindings = useMemo(
     () =>
@@ -404,7 +385,8 @@ function DashboardSettingsWindow({
   const [teamChanges, setTeamChanges] = useState(0);
   const changes =
     stagedChangeCount(realStaged, stagedListeners, stagedPrefs) +
-    triggerChanges(stagedTriggers) +
+    flowListener.changes +
+    leadListener.changes +
     Object.keys(realGeneral).length +
     conn.changeCount +
     teamChanges;
@@ -473,7 +455,8 @@ function DashboardSettingsWindow({
     setStagedListeners(NO_LISTENERS);
     setStagedPrefs({});
     setStagedGeneral({});
-    setStagedTriggers(NO_TRIGGERS);
+    flowListener.discard();
+    leadListener.discard();
     conn.discard();
     if (teamSave.current) teamSave.current.discard();
   }
@@ -492,8 +475,8 @@ function DashboardSettingsWindow({
   }
 
   function saveStaged() {
-    if (flow.entry && triggerChanges(stagedTriggers))
-      Promise.resolve(saveTriggers(flow.entry, stagedTriggers)).catch(() => {});
+    flowListener.save();
+    leadListener.save();
     const bindingChanges = [];
     for (const [widgetId, byType] of Object.entries(realStaged)) {
       for (const [providerType, providerName] of Object.entries(byType)) {
@@ -626,7 +609,8 @@ function DashboardSettingsWindow({
         onViewChange={(patch) =>
           setListenersView((prev) => ({ ...prev, ...patch }))
         }
-        workflow={workflowListener}
+        workflow={flowListener.listener}
+        lead={leadListener.listener}
       />
     ),
     notifications: (

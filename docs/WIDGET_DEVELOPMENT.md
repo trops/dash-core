@@ -226,6 +226,37 @@ useEffect(() => {
 
 List every handler in `eventHandlers` in the widget's `.dash.js`. The user chooses which event each one listens for, so never write another widget's name in the code. That is what lets widgets be swapped.
 
+### The dashboard's jobs
+
+```javascript
+import { useDashboardJob, useDashboardJobs } from "@trops/dash-core";
+
+const { jobs, loading } = useDashboardJobs({ limit: 20 }); // newest first, live
+const { job, open } = useDashboardJob(jobs[0]?.id);
+// job.steps: [{ id, name, status, text, handoff, checks }], job.next: bots still to come
+// job.talk: only the lead so far (it's answering a question); step.lead: the lead's own step
+// open(stepId) shows the job on Dash's Jobs screen
+```
+
+A widget reads its own dashboard's jobs. It can't start, approve or stop one. To start one, publish an event and let the user pick it under a bot's "Runs when…". Say what the job is about in `item`:
+
+```javascript
+publishEvent("jobRequested", {
+  item: { id: "DASH-266", title: "Every button looks the same", url },
+});
+```
+
+To ask the dashboard's lead for something, add a `message`: what the user meant by the click. When the user has the lead listen to the event, it arrives in the lead's conversation as their message.
+
+```javascript
+publishEvent("workRequested", {
+  message: "Work on DASH-266",
+  item: { id: "DASH-266", title: "Every button looks the same", url },
+});
+```
+
+Call `listen` once per widget: a second call replaces the first.
+
 ## Provider Integration
 
 A widget names the connections it uses in `connections` and reads each with `useConnection(id)`. See [Widget Provider Configuration](WIDGET_PROVIDER_CONFIGURATION.md#naming-a-connection). For an API key, use `providers`:

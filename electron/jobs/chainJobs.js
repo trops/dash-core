@@ -41,6 +41,12 @@ function startsChain(store, bot) {
   );
 }
 
+/** A chain's job's title: the ticket it's about, else what was asked. */
+function chainTitle(bot, asked, item = null) {
+  if (item && item.id) return [item.id, item.title].filter(Boolean).join(" ");
+  return asked ? `${bot.name}: ${asked}` : bot.name;
+}
+
 /**
  * Who started a chain's job: its schedule, a trigger, or `asked` (who ran
  * it by hand: you, MCP, a task).
@@ -130,6 +136,7 @@ function leadTalks(store, botId, opts = {}) {
 }
 
 module.exports = {
+  chainTitle,
   startsChain,
   chainStartedBy,
   chainAfter,
