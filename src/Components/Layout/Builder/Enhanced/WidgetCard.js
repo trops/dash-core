@@ -49,6 +49,7 @@ const WidgetCardHeader_Component = ({
   onEditWithAI,
   // Move to another cell without dragging (consolidation Phase 3P).
   onMove = null,
+  onSwap = null,
   changeBlocked = "",
   // Merge selection props
   isSelected = false,
@@ -77,6 +78,7 @@ const WidgetCardHeader_Component = ({
       onSplitVertical={onSplitVertical}
       onEditWithAI={onEditWithAI}
       onMove={onMove}
+      onSwap={onSwap}
       changeBlocked={changeBlocked}
       isSelected={isSelected}
       isSelectable={isSelectable}

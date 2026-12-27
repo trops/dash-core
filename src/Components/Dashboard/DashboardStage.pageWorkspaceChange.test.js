@@ -13,7 +13,7 @@
  * pre-edit data.
  *
  * The fix is in DashboardStage.handlePageWorkspaceChange — it must
- * also call setShownDashboard to:
+ * also call setShownDashboard, with editStaging's withEditedPage, to:
  *   1) replace the matching page's layout with the updated one
  *   2) mirror the workspace-level selectedProviders map (so the
  *      layer-2 writes from PanelEditItemProviders propagate)
@@ -25,6 +25,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { withEditedPage } = require("./editStaging");
 
 describe("DashboardStage.handlePageWorkspaceChange — state propagation", () => {
   const stagePath = path.join(__dirname, "DashboardStage.js");
@@ -55,16 +56,62 @@ describe("DashboardStage.handlePageWorkspaceChange — state propagation", () =>
     expect(handlerMatch[1]).toMatch(/setShownDashboard/);
   });
 
-  test("propagates the new page layout into the matching page entry", () => {
-    expect(handlerMatch[1]).toMatch(/layout/);
+  test("hands the edit to withEditedPage", () => {
+    expect(handlerMatch[1]).toMatch(/withEditedPage\(tab, pageId/);
+  });
+});
+
+describe("withEditedPage", () => {
+  const listener = (id, from) => ({
+    id,
+    component: "a.b.Listener",
+    listeners: { onSaved: [`${from}[5].saved`] },
+  });
+  const tab = () => ({
+    id: 1,
+    workspace: {
+      pages: [
+        { id: "p1", layout: [{ id: 5, component: "a.b.Old" }] },
+        { id: "p2", layout: [listener(6, "a.b.Old")] },
+      ],
+      sidebarLayout: [listener(1, "a.b.Old")],
+      selectedProviders: { x: { algolia: "Old" } },
+    },
+  });
+  const refs = () => ({
+    pageRefsMap: { current: {} },
+    sidebarWorkspaceRef: { current: null },
   });
 
-  test("propagates the workspace-level selectedProviders map (layer-2 writes)", () => {
-    // PanelEditItemProviders writes layer 2 (workspace.selectedProviders[id])
-    // — that update must reach the shown dashboard state, otherwise the
-    // bulk modal's resolveProviderName fallback finds the stale
-    // value. The handler must reference selectedProviders explicitly
-    // so the merge picks it up.
-    expect(handlerMatch[1]).toMatch(/selectedProviders/);
+  test("propagates the page's layout and selectedProviders (layer-2 writes)", () => {
+    // Without these, the dashboard config's bulk edit keeps showing the
+    // provider bindings from before the per-widget settings changed them.
+    const before = tab();
+    const layout = [{ id: 5, component: "a.b.Old", userPrefs: { a: 1 } }];
+    const r = refs();
+    const { workspace } = withEditedPage(
+      before,
+      "p1",
+      { layout, selectedProviders: { x: {} } },
+      r,
+    );
+    expect(workspace.pages[0].layout).toBe(layout);
+    expect(workspace.pages[1]).toBe(before.workspace.pages[1]);
+    expect(workspace.selectedProviders).toEqual({ x: {} });
+    expect(r.pageRefsMap.current).toEqual({});
+  });
+
+  test("a widget changed into another keeps its listeners elsewhere, and Save has them (US-013 AC8)", () => {
+    const r = refs();
+    const layout = [{ id: 5, component: "c.d.New" }];
+    const { workspace } = withEditedPage(tab(), "p1", { layout }, r);
+    expect(workspace.pages[1].layout).toEqual([listener(6, "c.d.New")]);
+    expect(workspace.sidebarLayout).toEqual([listener(1, "c.d.New")]);
+    expect(r.pageRefsMap.current.p2.current.layout).toEqual([
+      listener(6, "c.d.New"),
+    ]);
+    expect(r.sidebarWorkspaceRef.current.layout).toEqual([
+      listener(1, "c.d.New"),
+    ]);
   });
 });

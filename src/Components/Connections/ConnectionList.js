@@ -35,8 +35,11 @@ const chooseOptions = (row) => [
 /** For a connection the widget doesn't name. */
 export const CantLabel = () => <Caption>Can't be set up</Caption>;
 
-/** Rows in one box: name, ID, and on the right what `control` gives. */
-export const ConnectionRows = ({ rows, ways, control }) => {
+/**
+ * Rows in one box: name, ID, and on the right what `control` gives; `below`
+ * gives what needs the full width (a picker in the narrow edit panel).
+ */
+export const ConnectionRows = ({ rows, ways, control, below = null }) => {
   const t = useDashTokens();
   return (
     <Card variant="outline" padding="p-0" className="overflow-clip">
@@ -70,7 +73,8 @@ export const ConnectionRows = ({ rows, ways, control }) => {
               }
               control={control(row)}
             />
-            <div className="px-3 pb-3 empty:hidden">
+            <div className="flex flex-col gap-2 px-3 pb-3 empty:hidden">
+              {below ? below(row) : null}
               <ConnectionNote need={need} name={row.resolved} bare />
             </div>
           </div>

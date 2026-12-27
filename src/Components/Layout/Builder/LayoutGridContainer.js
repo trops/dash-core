@@ -1282,6 +1282,11 @@ export const LayoutGridContainer = memo(
               ? () => selectWidget("widget", null, { moving: true })
               : undefined
           }
+          onSwap={
+            cellComponent && editSelection.available
+              ? () => selectWidget("widget", null, { swap: true })
+              : undefined
+          }
           onEditWithAI={
             cellComponent
               ? () => {

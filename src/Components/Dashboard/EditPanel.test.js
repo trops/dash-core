@@ -23,6 +23,17 @@ jest.mock("../Navigation/WidgetSidebar", () => ({
   ),
 }));
 
+jest.mock("./SwapWidget", () => ({
+  SwapWidget: (p) => (
+    <div>
+      swap {p.name} for another
+      <button type="button" onClick={p.onKeep}>
+        keep
+      </button>
+    </div>
+  ),
+}));
+
 const workspace = {
   id: 7,
   name: "Inbox triage",
@@ -51,6 +62,36 @@ function renderPanel(props = {}) {
   );
   return handlers;
 }
+
+describe("Swap for another widget (US-013)", () => {
+  const selection = {
+    kind: "widget",
+    uuid: "u1",
+    label: "Clock",
+    openTab: "widget",
+  };
+  test("the Widget tab shows the choices, not the widget's settings", () => {
+    const keep = jest.fn();
+    renderPanel({
+      selection,
+      widgetConfig: <div>its settings</div>,
+      swap: { choosing: true, component: "a.b.Clock", links: {}, keep },
+    });
+    expect(screen.getByText(/swap Clock for another/)).toBeInTheDocument();
+    expect(screen.queryByText("its settings")).toBeNull();
+    fireEvent.click(screen.getByText("keep"));
+    expect(keep).toHaveBeenCalled();
+  });
+  test("its settings otherwise", () => {
+    renderPanel({
+      selection,
+      widgetConfig: <div>its settings</div>,
+      swap: { choosing: false },
+    });
+    expect(screen.getByText("its settings")).toBeInTheDocument();
+    expect(screen.queryByText(/for another/)).toBeNull();
+  });
+});
 
 describe("EditPanel (phase 1b)", () => {
   test("opens on Add, showing the widget library embedded", () => {
@@ -179,13 +220,29 @@ describe("EditPanel — selection tabs (phase 1c)", () => {
     );
   });
 
-  test("someone else's widget: a change is saved as a new widget", () => {
-    renderPanel({ selection: widgetSel, widgetNotYours: true });
+  test("someone else's widget: Remix opens what Change does", () => {
+    const onWidgetAction = jest.fn();
+    renderPanel({ selection: widgetSel, widgetNotYours: true, onWidgetAction });
     expect(
-      screen.getByText(
-        "It isn't yours, so a change is saved as a new widget in this cell.",
-      ),
+      screen.getByText("Remix makes a copy that's yours, in this cell."),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remix Important Emails" }),
+    );
+    expect(onWidgetAction).toHaveBeenCalledWith("edit-with-ai");
+  });
+
+  test("Swap is beside Change, and all a built-in widget has", () => {
+    const open = jest.fn();
+    renderPanel({ selection: widgetSel, canChange: false, swap: { open } });
+    const box = screen.getByTestId("widget-change");
+    expect(box.querySelectorAll("button")).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Swap Important Emails for another widget",
+      }),
+    );
+    expect(open).toHaveBeenCalled();
   });
 
   test("a built-in widget has no Change", () => {

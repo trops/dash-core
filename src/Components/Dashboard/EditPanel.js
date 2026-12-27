@@ -13,6 +13,7 @@ import {
 import { ThemeContext } from "../../Context";
 import { ThemeColorDots } from "../Theme/ThemeColorDots";
 import { WidgetSidebar } from "../Navigation/WidgetSidebar";
+import { SwapWidget } from "./SwapWidget";
 import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
 
 /**
@@ -29,10 +30,10 @@ import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
  *   in Dashboard settings › General, DASH-333; approved removal, DASH-331.)
  *
  *   Widget    — the selected widget (consolidation Phase 3P): its name and
- *               whose it is, a ⋯ menu (Move, Split, Remove), one Change
- *               button (a conversation about it, with Edit the code
- *               yourself — blocked
- *               while edits wait for Save), then everything you can set on
+ *               whose it is, a ⋯ menu (Move, Split, Remove), Change (Remix
+ *               when it's someone else's: a conversation about it, with
+ *               Edit the code yourself; blocked while edits wait for Save)
+ *               and Swap, then everything you can set on
  *               it (WidgetPanel)
  *
  * Every change here is staged like any other edit and saved with Save.
@@ -68,6 +69,8 @@ export const EditPanel = ({
   pages = null,
   widgetPageId = null,
   onMoveToPage = null,
+  // Swap for another widget (US-013): useWidgetSwap's, for the selection.
+  swap = null,
 }) => {
   const { currentTheme = {}, themes: contextThemes } = useContext(ThemeContext);
   const [tab, setTab] = useState("add");
@@ -101,6 +104,7 @@ export const EditPanel = ({
   const status = useStatusTokens();
   const widgetName =
     selection?.kind === "widget" ? selection.label || selection.component : "";
+  const changeWord = widgetNotYours ? "Remix" : "Change";
   const allThemes =
     themes && Object.keys(themes).length > 0 ? themes : contextThemes || {};
   const ws = workspace || {};
@@ -181,7 +185,21 @@ export const EditPanel = ({
           </div>
         </Tabs3.Content>
 
-        {selection?.kind === "widget" && (
+        {selection?.kind === "widget" && swap && swap.choosing ? (
+          <Tabs3.Content
+            value="widget"
+            className="flex flex-col flex-1 min-h-0"
+          >
+            <SwapWidget
+              name={widgetName}
+              component={swap.component}
+              links={swap.links}
+              connections={swap.connections}
+              onSwap={swap.swapTo}
+              onKeep={swap.keep}
+            />
+          </Tabs3.Content>
+        ) : selection?.kind === "widget" ? (
           <Tabs3.Content
             value="widget"
             className="flex flex-col flex-1 min-h-0"
@@ -250,34 +268,50 @@ export const EditPanel = ({
                     size="sm"
                   />
                 </div>
-              ) : canChange ? (
+              ) : (
                 <div
                   className="flex flex-col gap-1"
                   data-testid="widget-change"
                 >
-                  {/* One Change: a conversation about it with the Dash
-                      team, or the code by hand. Secondary — the dashboard's
-                      Save stays the one main button. */}
-                  <Button2
-                    title={`Change ${widgetName}`}
-                    onClick={() => act("edit-with-ai")}
-                    disabled={!!changeBlocked}
-                  />
-                  {changeBlocked ? (
+                  {/* Change it (a conversation with the Dash team, or the
+                      code by hand) or put another in its place. Someone
+                      else's is remixed: a copy that's yours. Secondary: the
+                      dashboard's Save stays the one main button. */}
+                  <div
+                    className={`grid gap-2 ${
+                      canChange && swap?.open ? "grid-cols-2" : "grid-cols-1"
+                    }`}
+                  >
+                    {canChange ? (
+                      <Button2
+                        title={changeWord}
+                        ariaLabel={`${changeWord} ${widgetName}`}
+                        onClick={() => act("edit-with-ai")}
+                        disabled={!!changeBlocked}
+                      />
+                    ) : null}
+                    {swap && swap.open ? (
+                      <Button2
+                        title="Swap"
+                        ariaLabel={`Swap ${widgetName} for another widget`}
+                        onClick={swap.open}
+                      />
+                    ) : null}
+                  </div>
+                  {canChange && changeBlocked ? (
                     <span
                       role="status"
                       className={`text-xs ${status.warning.icon}`}
                     >
                       {changeBlocked}
                     </span>
-                  ) : widgetNotYours ? (
+                  ) : canChange && widgetNotYours ? (
                     <span className={`text-xs ${muted}`}>
-                      It isn't yours, so a change is saved as a new widget in
-                      this cell.
+                      Remix makes a copy that's yours, in this cell.
                     </span>
                   ) : null}
                 </div>
-              ) : null}
+              )}
             </div>
             {onMoveToPage && Array.isArray(pages) && widgetPageId != null ? (
               <div
@@ -313,7 +347,7 @@ export const EditPanel = ({
             ) : null}
             {widgetConfig}
           </Tabs3.Content>
-        )}
+        ) : null}
 
         <Tabs3.Content
           value="theme"

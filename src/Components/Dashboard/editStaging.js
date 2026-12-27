@@ -8,6 +8,7 @@
  * grid ↔ sidebar move — must be mirrored into them or Save writes the stale
  * layout.
  */
+import { followReplacedSince } from "../../utils/widgetSwap";
 
 /**
  * Mirror a workspace's page layouts and sidebar layout into Save's refs.
@@ -66,4 +67,29 @@ export function generalSaved(changes, ws, refs, reload) {
   const general = (changes && changes.general) || {};
   if ("scrollable" in general) syncLayoutRefs(ws, refs);
   return "name" in general || "menuId" in general ? reload : undefined;
+}
+
+/**
+ * The shown dashboard after a page's LayoutBuilder edited it: that page's
+ * layout, and the workspace-level `selectedProviders` (layer 2, written by a
+ * widget's own settings). A widget that became another in its cell takes the
+ * listeners on the other pages and the pinned sidebar with it (US-013 AC8);
+ * those are mirrored into Save's refs.
+ */
+export function withEditedPage(tab, pageId, updated, refs) {
+  const ws = tab && tab.workspace;
+  if (!ws || !updated) return tab;
+  const pages = Array.isArray(ws.pages)
+    ? ws.pages.map((p) =>
+        p && p.id === pageId ? { ...p, layout: updated.layout } : p,
+      )
+    : ws.pages;
+  const next = followReplacedSince(ws, {
+    ...ws,
+    pages,
+    selectedProviders: updated.selectedProviders ?? ws.selectedProviders,
+  });
+  if (next.pages !== pages || next.sidebarLayout !== ws.sidebarLayout)
+    syncLayoutRefs(next, refs);
+  return { ...tab, workspace: next };
 }

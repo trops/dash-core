@@ -130,6 +130,9 @@ export const useRegistrySearch = ({ filterByCapabilities = true } = {}) => {
               description: widget.description || "",
               icon: widget.icon || null,
               providers: widget.providers || [],
+              // Absent when it was published before they were listed.
+              events: widget.events,
+              eventHandlers: widget.eventHandlers,
               isRegistry: true,
               packageName: pkg.name,
               packageScope: pkg.scope || null,

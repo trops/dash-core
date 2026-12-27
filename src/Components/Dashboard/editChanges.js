@@ -61,6 +61,7 @@ function placedWidgets(ws) {
       const cell = findWidgetCell(layout, w.id);
       map.set(String(w.uuid ?? w.id), {
         widget: w,
+        place: key,
         where: cell ? `${key}:${cell.gridItemId}:${cell.cellNumber}` : key,
       });
     }
@@ -158,8 +159,25 @@ export function describeEditChanges({
 
   const before = placedWidgets(original);
   const after = placedWidgets(current);
-  const added = [...after.keys()].filter((k) => !before.has(k));
-  const removed = [...before.keys()].filter((k) => !after.has(k));
+  let added = [...after.keys()].filter((k) => !before.has(k));
+  let removed = [...before.keys()].filter((k) => !after.has(k));
+  // Swapped for another widget (US-013): the same item with a new uuid.
+  const swapped = added.flatMap((k) => {
+    const was = removed.find(
+      (r) =>
+        String(before.get(r).widget.id) === String(after.get(k).widget.id) &&
+        before.get(r).place === after.get(k).place,
+    );
+    return was ? [[was, k]] : [];
+  });
+  const newPlace = added.length > 0;
+  removed = removed.filter((k) => !swapped.some(([r]) => r === k));
+  added = added.filter((k) => !swapped.some(([, a]) => a === k));
+  swapped.forEach(([r, a]) =>
+    discarded.push(
+      `Replaced ${nameOf(before.get(r).widget)} with ${nameOf(after.get(a).widget)}`,
+    ),
+  );
   const stillThere = [...after.keys()].filter((k) => before.has(k));
   added.forEach((k) => discarded.push(`Added ${nameOf(after.get(k).widget)}`));
   removed.forEach((k) =>
@@ -199,7 +217,7 @@ export function describeEditChanges({
     discarded.push("Other layout changes");
   }
 
-  if (added.length) {
+  if (newPlace) {
     kept.push(
       "Widgets you installed stay installed — only their place on this dashboard is undone.",
     );

@@ -37,6 +37,7 @@ import {
 import { WorkspaceScopeContext } from "./LayoutGridContainer";
 import { LayoutPageContext } from "./WorkspaceScopeContext";
 import { ProviderSelector } from "../../Provider/ProviderSelector";
+import { followReplacedSince } from "../../../utils/widgetSwap";
 import { alreadyThere, cellProblem, followNewWidget } from "./cellPlacement";
 import { McpServerPicker } from "../../Provider/McpServerPicker";
 import { ownPrefs } from "../../../utils/defaultChanges";
@@ -413,6 +414,8 @@ export const LayoutBuilder = ({
       }
 
       try {
+        // Its listeners as they were (updateLayoutItem changes the item).
+        const before = { layout: JSON.parse(JSON.stringify(ws.layout)) };
         const newLayout = updateLayoutItem(ws.layout, {
           id: widgetId,
           component: widgetComponentName,
@@ -433,9 +436,12 @@ export const LayoutBuilder = ({
         const newWorkspace = JSON.parse(JSON.stringify(ws));
         // What it followed of the old widget's defaults becomes the new
         // one's (DASH-258); what the user set comes along.
-        newWorkspace.layout = followNewWidget(newLayout, widgetId, (it) =>
-          ComponentManager.config(it.component, it),
-        );
+        // Widgets that listened to it listen to the new one (US-013 AC8).
+        newWorkspace.layout = followReplacedSince(before, {
+          layout: followNewWidget(newLayout, widgetId, (it) =>
+            ComponentManager.config(it.component, it),
+          ),
+        }).layout;
         commitWorkspace(newWorkspace);
         told(true);
         console.log(

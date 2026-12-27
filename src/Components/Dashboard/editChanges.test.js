@@ -209,6 +209,21 @@ describe("describeEditChanges", () => {
   });
 });
 
+test("a swapped widget has a new uuid, and is still one line (US-013)", () => {
+  const at = (component) => ({
+    ...original,
+    layout: [
+      original.layout[0],
+      widget(2, component, { uuid: `7-${component}-2` }),
+      original.layout[2],
+    ],
+  });
+  expect(
+    describeEditChanges({ original: at("Emails"), current: at("Inbox") })
+      .discarded,
+  ).toEqual(["Replaced Emails with Inbox"]);
+});
+
 test("a copy swapped for another widget says so (DASH-258)", () => {
   const current = {
     ...original,

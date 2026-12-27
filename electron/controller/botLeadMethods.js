@@ -13,6 +13,7 @@
  */
 "use strict";
 
+const { followSwappedTriggers } = require("../bots/swappedTriggers");
 const { planEnsureLead } = require("../bots/teamLeads");
 const { setLeadEnabledIn } = require("../bots/leadToggle");
 const { dashTeamBot } = require("../bots/dashTeam");
@@ -85,8 +86,12 @@ module.exports = {
     return { lead, created: true };
   },
 
-  /** A dashboard was saved: it has its lead (DASH-341). */
-  _onDashboardSaved({ id, name } = {}) {
+  /**
+   * A dashboard was saved: it has its lead (DASH-341), and bots that start
+   * on a swapped widget's events start on the new one's (US-013).
+   */
+  _onDashboardSaved({ id, name, swapped = [] } = {}) {
+    if (this._store) followSwappedTriggers(this._store, id, swapped);
     try {
       return this.ensureLead({ workspaceId: id, dashboardName: name });
     } catch (_e) {

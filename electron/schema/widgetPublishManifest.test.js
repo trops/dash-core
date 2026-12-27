@@ -144,6 +144,20 @@ describe("generateWidgetRegistryManifest", () => {
     assert.equal(m.visibility, "private");
   });
 
+  it("lists what each widget sends and handles (US-013 AC7)", () => {
+    const m = generateWidgetRegistryManifest(samplePkg, [
+      {
+        name: "Rules",
+        events: ["saved", "saved", "", null],
+        eventHandlers: ["onOpen"],
+      },
+      { name: "Plain" },
+    ]);
+    assert.deepEqual(m.widgets[0].events, ["saved"]);
+    assert.deepEqual(m.widgets[0].eventHandlers, ["onOpen"]);
+    assert.deepEqual(m.widgets[1].events, []);
+  });
+
   it("aggregates providers across widgets and dedupes by type+class", () => {
     const m = generateWidgetRegistryManifest(samplePkg, sampleWidgets, {});
     const keys = m.providers.map((p) => `${p.type}:${p.providerClass}`);

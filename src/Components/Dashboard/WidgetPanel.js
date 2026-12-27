@@ -152,6 +152,8 @@ export const WidgetPanel = ({
   // The Events tab's "All listeners on this dashboard" (Dashboard settings
   // › Listeners).
   onOpenAllListeners = null,
+  // After a swap: what was kept and what isn't listening (US-013).
+  notice = null,
 }) => {
   const sheet = only === "settings" || only === "events";
   const { currentTheme } = useContext(ThemeContext) || {};
@@ -720,6 +722,7 @@ export const WidgetPanel = ({
               </span>
             ) : (
               <>
+                {notice}
                 {problemsSection}
                 {settingsSection}
                 {restSections}

@@ -148,6 +148,34 @@ describe("every dashboard has its lead (DASH-341, screen map 27–28)", () => {
     assert.equal(leadsOf(store, "501").length, 1);
   });
 
+  it("saving a dashboard with a swapped widget moves its bots' triggers (US-013)", () => {
+    const store = memoryStore([
+      {
+        id: "bot_1",
+        name: "Triage",
+        workspaceId: "502",
+        subscriptions: [{ eventType: "a.b.Old[3].saved" }],
+      },
+    ]);
+    const c = fake(store);
+    const off = onWorkspaceSaved((info) => c._onDashboardSaved(info));
+    const save = (component) =>
+      workspaceController.saveWorkspaceForApplication(null, APP, {
+        id: 502,
+        name: "Shed",
+        layout: [{ id: 3, component }],
+      });
+    const trigger = () => store.get("bot_1").subscriptions[0].eventType;
+    try {
+      save("a.b.Old");
+      assert.equal(trigger(), "a.b.Old[3].saved");
+      save("c.d.New");
+      assert.equal(trigger(), "c.d.New[3].saved");
+    } finally {
+      off();
+    }
+  });
+
   it("on load, a dashboard without a lead gets one — even if an older Dash's auto-create was off", () => {
     writeDashboards([
       { id: 1, name: "Home" },

@@ -34,9 +34,9 @@ describe("DashboardStage — inline widget settings", () => {
     expect(stage).toMatch(/workspace: \{ \.\.\.workspaceSelected, layout \}/);
   });
 
-  test("renders WidgetPanel in the panel, keyed by the widget (Phase 3P)", () => {
+  test("renders WidgetPanel in the panel, keyed by the widget and what it is (Phase 3P, US-013)", () => {
     expect(stage).toMatch(
-      /widgetConfig=\{\s*editConfigTarget \? \(\s*<WidgetPanel\s+key=\{editSelection\.uuid\}/,
+      /widgetConfig=\{\s*editConfigTarget \? \(\s*<WidgetPanel\s+key=\{`\$\{editSelection\.uuid\}\|\$\{editConfigTarget\.item\.component\}`\}/,
     );
     expect(stage).not.toMatch(/WidgetConfigPanel/);
   });

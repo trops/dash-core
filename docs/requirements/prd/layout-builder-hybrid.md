@@ -1,7 +1,7 @@
 # PRD: LayoutBuilder Hybrid Redesign
 
 **Status:** Partly superseded — grid integrity (US-009) and edit-mode Cancel (US-010) are built; the add-widget pop-up, header badges and header buttons (US-001–US-008) were replaced by the dashboard editor's panel (dash-electron create-entry CRE-006, CRE-015); the editor is in the screen map's look (US-011, DASH-331)
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-26
 **Owner:** Core Team
 **Related PRDs:** [Dashboard Marketplace](dashboard-marketplace.md), [Widget Installation Model](widget-installation-model.md)
 
@@ -370,6 +370,42 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 -   [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
 -   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
 -   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
+
+---
+
+**US-013: Swap a widget for another and keep its listeners** (2026-12-26)
+
+> John, 2026-12-26: "each widget config has handlers and events that it publishes, that is the contract ... making them interchangeable"
+
+> As a dashboard user,
+> I want to swap a widget for a better one without wiring the dashboard again,
+> so that my dashboard is an application with parts I can change.
+
+**Priority:** P0
+**Status:** In progress. Drawing approved 2026-12-26 ("Yes, build swap"): `code/dash/mockups/woodshop-app.html` (pictures 6 to 11). AC1, AC2 and AC10 to AC12 as approved 2026-12-27 ("Yes, build both").
+
+A widget never belongs to a dashboard. It lists the events it sends and the handlers it has (`events`, `eventHandlers` in its `.dash.js`); who listens to what is the dashboard's (`listeners`). A swap compares the two.
+
+**Words:** a *connection* is a Dash connection (MCP, API); *events and listeners* are how widgets talk to each other. The screen never calls a listener a connection.
+
+**Acceptance Criteria:**
+
+- [ ] AC1: While editing, a widget's ⋮ menu has **Swap for another widget** ("Same place, keeps the listeners that fit") after Change. The selected widget's panel has **Swap** beside Change (AC11). Both open the panel's Widget tab at **Swap <widget>**: "The new widget goes in the same place. Best matches are first." (with no listeners: "<widget> has no events or listeners, so any widget can go here."), then **All / Installed / Registry**, a search box, the widgets (AC10), then **Keep <widget>**, which goes back.
+- [ ] AC2: Each widget says what it would keep: **Keeps all 5 listeners**, **Keeps 3 of 5 listeners** or **Keeps none of 5 listeners**. One is an event it sends that something listens to, or an event it listens for. An event is kept when the new widget sends one with the same name; a listener when the new widget has a handler with the same name. A widget with no listeners shows no line. A registry package published before AC7 says **Listeners not listed**.
+- [ ] AC3: Picking one puts it in the same cell. Its settings follow the same rule as Change (what the user set comes along). Listeners on every page and the pinned sidebar follow it. A registry widget is installed first.
+- [ ] AC4: The panel then says **Replaced <widget>. 3 of 5 listeners kept.** with **Undo**, which puts the old widget and its listeners back and leaves other edits alone.
+- [ ] AC5: What didn't carry over is under **Not listening**, one row each, with a picker: **Leave off**, or something else that fits (an event the new widget sends or another widget that sends the same event; for a listener, one of the new widget's handlers). It can be changed until the edit ends.
+- [ ] AC6: Nothing is saved until Save; Cancel puts everything back (US-010).
+- [ ] AC7: Publishing a widget lists its events and handlers in the registry (`widgets[].events`, `widgets[].eventHandlers`).
+- [ ] AC8: **Change** saved as a new widget in the same cell keeps other widgets' listeners too. Before, they still named the old widget and the next save deleted them. One the new widget doesn't send any more stays, as a broken link the user can see.
+- [ ] AC9: A bot that starts on the widget's event starts on the new widget's once the dashboard is saved.
+- [ ] AC10: The list has up to three groups, and an empty one isn't shown: **Same connection: <its name>** (widgets that can run on a connection the swapped widget uses), **Uses a connection already on this dashboard**, **Other widgets**. In each, the most listeners kept first, then by name. A widget with listeners but no connection of its own has no groups: the most listeners kept first. A widget says **Uses <service>** (not in the first group), or **Needs a <service> connection** when none of the user's will do. Search looks in names, descriptions, packages and connections.
+- [ ] AC11: Under the selected widget's name: **Change** (or **Remix** for someone else's, "Remix makes a copy that's yours, in this cell.") and **Swap**, side by side. The widget's ⋮ menu uses the same word: **Change <widget>** or **Remix <widget>**. A widget built into Dash has only Swap. Change and Remix open what Change opened before.
+- [ ] AC12: In the panel's Connections, a connection's picker is under its name, so it never covers it.
+
+**Not now:** a "Works with" filter in the registry, ratings, version rules, and checking what an event carries (the same name can mean different things to two makers).
+
+**Technical Notes:** `src/utils/widgetSwap.js` (pure: links, fit, swap, undo, choose), `swapConnections.js` (pure: AC10), `SwapWidget.js` (the panel), `DashboardStage` (stages it across pages), `electron/bots/swappedTriggers.js` (AC9), `electron/schema/widgetPublishManifest.js` (AC7).
 
 ---
 
