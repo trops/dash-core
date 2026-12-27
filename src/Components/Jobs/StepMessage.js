@@ -45,8 +45,8 @@ const MoreLink = ({ open, onClick, testId }) => {
 };
 
 /** The bot's prose, as Markdown; a long one shortened, never mid-block. */
-export const StepProse = ({ text }) => {
-  const [open, setOpen] = useState(false);
+export const StepProse = ({ text, full = false }) => {
+  const [open, setOpen] = useState(full);
   const { accent } = useConfigTokens();
   const short = shortenMarkdown(text, MAX_PROSE);
   const shown = open || !short.cut ? text : short.text;

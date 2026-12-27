@@ -129,7 +129,10 @@ describe("JobScreenDetail", () => {
     expect(lines[0]).toHaveTextContent("21 s");
     expect(lines[1]).toHaveTextContent("Coder");
     expect(lines[1]).toHaveTextContent("Working");
-    expect(screen.getByText("Nothing needs you on this job.")).toBeTruthy();
+    // Nothing waits on you: the bar has only its own two buttons.
+    expect(
+      within(screen.getByTestId("job-foot")).getAllByRole("button"),
+    ).toHaveLength(2);
     // Files: where its work is.
     expect(screen.getByTestId("job-files")).toHaveTextContent(
       "~/DashFactory/DASH-251 on fix/251",
@@ -402,14 +405,20 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
     ).toBe("~/D-1");
   });
 
-  it("stepFiles reads the handoff's files", () => {
+  it("a step's files: what it changed, or what a plan only named", () => {
     // eslint-disable-next-line global-require
-    const { stepFiles } = require("./JobStepLog");
-    expect(stepFiles({ handoff: { files: ["a.js", "b.js"] } })).toBe(
-      "a.js · b.js",
-    );
-    expect(stepFiles({ handoff: { files_changed: "a.js" } })).toBe("a.js");
-    expect(stepFiles({ handoff: null })).toBe("");
+    const { stepFilesView } = require("./jobText");
+    const of = (handoff) => stepFilesView({ handoff });
+    expect(of({ files: ["a.js", "b.js"], branch: "fix/D-1" })).toEqual({
+      label: "Files it changed",
+      names: "a.js · b.js",
+    });
+    expect(of({ files_changed: "a.js" }).names).toBe("a.js");
+    expect(of({ files: ["a.js"] })).toEqual({
+      label: "Files it named",
+      names: "a.js",
+    });
+    expect(of(null)).toEqual({ label: "Files it changed", names: "" });
   });
 });
 

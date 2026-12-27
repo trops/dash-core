@@ -2,10 +2,11 @@
  * JobScreenDetail — the picked job on a dashboard's Jobs screen (DASH-339,
  * the screen map's Jobs story): a header with its state, "Job #12 · Code
  * Factory · try 1", Open <ticket> and ⋯ (Copy log, Delete job); its title;
- * its steps; what it waits on you for (the step's own cards: Approve /
- * Send back, a question, a tool approval); Files; What the bots know;
- * Message the team (through its lead); and Stop job / Run again from here
- * at the foot.
+ * its steps (the one that waits on you says what for, in its place); Files;
+ * What the bots know; Message the team (through its lead); and the bar at
+ * the foot: Stop job, Run again from here, and what the waiting step needs
+ * from you (Approve / Send back, a question, a tool approval), in view
+ * however long the job is (lead-workspace PRD AC10a, AC10b).
  *
  * Kept from the job view before it (nothing a job showed goes): the line
  * of where it is and how long it took, who started it, its tries, a
@@ -13,7 +14,7 @@
  * queue. The Log is in its steps (John's approved board, 2026-12-16): each
  * step opens to its bot's log (JobScreenSteps, JobStepLog).
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionMenu,
   Button2,
@@ -37,7 +38,7 @@ import { FailureHeader } from "./FailureHeader";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
 import { StepNeedsYou, useApprovals } from "./NeedsYouCards";
-import { FlatCards, ScreenCards } from "./CardFrame";
+import { BarSlots } from "./CardFrame";
 import { stepAnchor } from "./JobBuildLog";
 import { JobScreenSteps } from "./JobScreenSteps";
 import { JobLedger } from "./JobLedger";
@@ -49,7 +50,6 @@ import {
   jobNumberText,
   jobTitleText,
   needsYouStep,
-  needsYouText,
   queueText,
   triesText,
   jobFilesText,
@@ -70,26 +70,10 @@ function goToStep(step) {
   if (typeof document === "undefined" || !step) return;
   const el = document.getElementById(stepAnchor(step));
   if (el && typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    // Its top: a step that waits on you opens with what its bot said.
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
-
-const firstLine = (t) =>
-  String(t || "")
-    .split("\n")
-    .map((l) => l.trim())
-    .find(Boolean) || "";
-
-const restLines = (t) => {
-  const lines = String(t || "").split("\n");
-  const i = lines.findIndex((l) => l.trim());
-  return i < 0
-    ? ""
-    : lines
-        .slice(i + 1)
-        .join("\n")
-        .trim();
-};
 
 /**
  * @param {object}   job            the list's copy (the full one is read)
@@ -136,6 +120,13 @@ export const JobScreenDetail = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goTo && goTo.stepId, goTo && goTo.nonce, stepCount]);
   const again = useRunAgain(job);
+  // The bar's two places for what the waiting step needs (CardFrame).
+  const [barWords, setBarWords] = useState(null);
+  const [barButtons, setBarButtons] = useState(null);
+  const bar = useMemo(
+    () => ({ words: barWords, buttons: barButtons }),
+    [barWords, barButtons],
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
@@ -154,7 +145,14 @@ export const JobScreenDetail = ({
   const ended = job.status === "failed" || job.status === "stopped";
   const whyFailed = failure && ended ? failure : null;
   const waitsHere = failure && !ended ? failure : null;
-  const askStep = waitsHere ? null : needs;
+  // Each need starts fresh: another job, step or try has its own note.
+  const needKey = needs
+    ? [
+        job.id,
+        needs.id,
+        (((needsGoal && needsGoal.tasks) || [])[0] || {}).round || 1,
+      ].join(":")
+    : "";
   const result = jobResult(job);
   const steps = jobScreenSteps(job, ahead, now);
   const ticket = job.item && job.item.url ? job.item : null;
@@ -299,7 +297,13 @@ export const JobScreenDetail = ({
                 steps={steps}
                 approvals={approvals}
                 now={now}
-                needsYouStepId={askStep ? askStep.id : null}
+                needsYouStepId={needs ? needs.id : null}
+                waitsStepId={failedAt ? failedAt.id : null}
+                waits={
+                  waitsHere ? (
+                    <FailureHeader job={job} view={waitsHere} flat />
+                  ) : null
+                }
                 goTo={goTo}
               />
             ) : job.status === "queued" ? (
@@ -314,7 +318,7 @@ export const JobScreenDetail = ({
             )}
           </div>
 
-          {waitsHere ? (
+          {waitsHere && !failedAt ? (
             <Card
               className="dr-chat-answer"
               padding="px-3 py-3"
@@ -326,48 +330,7 @@ export const JobScreenDetail = ({
               }
               testId="job-needs-you-section"
             >
-              <FailureHeader
-                job={job}
-                view={waitsHere}
-                flat
-                onGo={failedAt ? () => goToStep(failedAt) : null}
-              />
-            </Card>
-          ) : askStep ? (
-            <Card
-              className="dr-chat-answer"
-              padding="px-3 py-3"
-              title={
-                firstLine(askStep.summary) || needsYouText(askStep, approvals)
-              }
-              actions={
-                <StatusBadge dot={false} state="warning">
-                  Needs you
-                </StatusBadge>
-              }
-              testId="job-needs-you-section"
-            >
-              <div className="flex flex-col gap-3">
-                <span className="sr-only" data-testid="job-needs-you">
-                  {needsYouText(askStep, approvals)}
-                </span>
-                {restLines(askStep.summary) ? (
-                  <span className="text-sm whitespace-pre-line">
-                    {restLines(askStep.summary)}
-                  </span>
-                ) : null}
-                <FlatCards.Provider value={true}>
-                  <ScreenCards.Provider value={true}>
-                    <StepNeedsYou
-                      job={job}
-                      step={askStep}
-                      goal={needsGoal}
-                      approvals={approvals}
-                      refreshGoal={refreshNeedsGoal}
-                    />
-                  </ScreenCards.Provider>
-                </FlatCards.Provider>
-              </div>
+              <FailureHeader job={job} view={waitsHere} flat />
             </Card>
           ) : whyFailed ? (
             <Card variant="outline" padding="px-3 py-3" testId="job-why-failed">
@@ -378,11 +341,7 @@ export const JobScreenDetail = ({
                 onGo={failedAt ? () => goToStep(failedAt) : null}
               />
             </Card>
-          ) : (
-            <Card variant="outline" padding="px-3 py-3">
-              <Caption block>Nothing needs you on this job.</Caption>
-            </Card>
-          )}
+          ) : null}
 
           <div className="flex flex-col gap-2" data-testid="job-files">
             <Caption>Files</Caption>
@@ -432,21 +391,49 @@ export const JobScreenDetail = ({
           </div>
         </div>
         <div
-          className="flex-shrink-0 flex flex-row items-center justify-between gap-2 px-5 py-3"
+          className="flex-shrink-0 px-5 py-3"
+          style={{ borderTop: "1px solid var(--hairline)" }}
           data-testid="job-foot"
         >
-          <Button3 danger="text" disabled={!live} onClick={stop}>
-            <span className="inline-flex items-center gap-1.5">
-              <FontAwesomeIcon icon="stop" className="h-3 w-3" />
-              Stop job
-            </span>
-          </Button3>
-          <Button2
-            title="Run again from here"
-            disabled={!again.can || again.busy}
-            onClick={again.run}
+          <div
+            ref={setBarWords}
+            // A long question or command scrolls here, not the bar away.
+            className="flex flex-col overflow-y-auto"
+            style={{ maxHeight: "40vh" }}
           />
+          <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <Button3 danger="text" disabled={!live} onClick={stop}>
+              <span className="inline-flex items-center gap-1.5">
+                <FontAwesomeIcon icon="stop" className="h-3 w-3" />
+                Stop job
+              </span>
+            </Button3>
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              <Button2
+                title="Run again from here"
+                disabled={!again.can || again.busy}
+                onClick={again.run}
+              />
+              <div
+                ref={setBarButtons}
+                className="flex flex-row flex-wrap items-center gap-2 empty:hidden"
+                data-testid="job-foot-needs-you"
+              />
+            </div>
+          </div>
         </div>
+        {needs ? (
+          <BarSlots.Provider value={bar}>
+            <StepNeedsYou
+              key={needKey}
+              job={job}
+              step={needs}
+              goal={needsGoal}
+              approvals={approvals}
+              refreshGoal={refreshNeedsGoal}
+            />
+          </BarSlots.Provider>
+        ) : null}
       </div>
       <ConfirmationModal
         isOpen={confirmDelete}

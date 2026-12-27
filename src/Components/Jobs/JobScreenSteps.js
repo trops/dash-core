@@ -15,6 +15,7 @@ import { Caption, ListRow, StatusBadge } from "@trops/dash-react";
 import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { EarlierTry, stepAnchor } from "./JobBuildLog";
 import { JobStepLog } from "./JobStepLog";
+import { codeText } from "./CodeText";
 import { actionRows, repoCopyRows, thisTryParts } from "./jobLogView";
 
 const OPEN_ON_ITS_OWN = ["needs-you", "failed", "running", "checking"];
@@ -33,7 +34,10 @@ const botOf = (r) => String(r.title || "").split(" · ")[0];
  * @param {Array}  steps           jobScreenSteps rows
  * @param {Array}  approvals
  * @param {number} now
- * @param {string} needsYouStepId  its cards are in the job's Needs you card
+ * @param {string} needsYouStepId  the step that waits on you (its buttons
+ *                                 are in the job's bar)
+ * @param {node}   waits           why a step waits (its fix), in that step
+ * @param {string} waitsStepId     that step
  * @param {object} goTo            { stepId, nonce }: open it and go there
  */
 export const JobScreenSteps = ({
@@ -42,6 +46,8 @@ export const JobScreenSteps = ({
   approvals = [],
   now,
   needsYouStepId = null,
+  waits = null,
+  waitsStepId = null,
   goTo = null,
 }) => {
   const { muted, hairline } = useLogTones();
@@ -107,7 +113,7 @@ export const JobScreenSteps = ({
           <div key={r.key} id={r.step ? stepAnchor(r.step) : undefined}>
             <ListRow
               testId="job-step-line"
-              title={r.title}
+              title={codeText(r.title)}
               expanded={isOpen(r)}
               onToggle={(next) => toggle(r, next)}
               expandLabel={`${botOf(r)}'s log`}
@@ -122,6 +128,7 @@ export const JobScreenSteps = ({
                       needsYouApart={
                         needsYouStepId != null && r.step.id === needsYouStepId
                       }
+                      waits={r.step.id === waitsStepId ? waits : null}
                     />
                   ) : (
                     <Caption block>{`${botOf(r)} hasn't started yet.`}</Caption>

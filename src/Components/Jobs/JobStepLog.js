@@ -25,11 +25,12 @@ import { StepSkips } from "./SelfTestSummary";
 import { StepGiven } from "./JobLedger";
 import { testCard, withoutPlaceholderPrs } from "./selfTestView";
 import { handoffCard, stepParts } from "./stepView";
-import { BlockedCard, StepNeedsYou } from "./NeedsYouCards";
+import { BlockedCard, StepNeedsYou, goalNeedsYou } from "./NeedsYouCards";
+import { JobChecksWindow } from "./JobChecksWindow";
 import { ActivityFeed, CheckList, FeedLine } from "./JobLog";
 import { ReusedChecks, WorkLine } from "./JobBuildLog";
 import { feedLines } from "./jobLogView";
-import { earlierRunsLabel, whyText } from "./jobText";
+import { earlierRunsLabel, stepFilesView, whyText } from "./jobText";
 import { logDuration, logTime } from "../LeadWorkspace/workspaceBuild";
 
 const CHECK_KINDS = ["check", "check-end"];
@@ -74,15 +75,6 @@ export function saidAfterFirstLine(text) {
   return rest || lines[i].trim();
 }
 
-/** The files a step changed, from its handoff (a list or a line). */
-export function stepFiles(step) {
-  const h = step && step.handoff;
-  if (!h || typeof h !== "object") return "";
-  const v = h.files_changed || h.filesChanged || h.changed_files || h.files;
-  if (Array.isArray(v)) return v.filter(Boolean).join(" · ");
-  return typeof v === "string" ? v.trim() : "";
-}
-
 const Part = ({ label, testId, children }) => (
   <div className="flex flex-col gap-1.5" data-testid={testId}>
     <SectionLabel>{label}</SectionLabel>
@@ -95,8 +87,11 @@ const Part = ({ label, testId, children }) => (
  * @param {object}  step
  * @param {Array}   approvals
  * @param {number}  now
- * @param {boolean} needsYouApart  its needs-you cards show in the job's
- *                                 Needs you card, not here
+ * @param {boolean} needsYouApart  it waits on you, and its buttons are in
+ *                                 the job's bar: what its bot said, in full,
+ *                                 and its checks come first (PRD AC10b)
+ * @param {node}    waits          why it waits, with its fix (a check whose
+ *                                 command is off)
  */
 export const JobStepLog = ({
   job,
@@ -104,6 +99,7 @@ export const JobStepLog = ({
   approvals = [],
   now,
   needsYouApart = false,
+  waits = null,
 }) => {
   const { muted } = useLogTones();
   const live = ["running", "checking"].includes(step.status);
@@ -115,6 +111,7 @@ export const JobStepLog = ({
   }, [step.status, step.summary]);
   const [showJson, setShowJson] = useState(false);
   const [workOpen, setWorkOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const lines = feedLines(events);
   const told = lines.filter((l) => l.kind === "told");
   const checking = step.status === "checking";
@@ -130,12 +127,62 @@ export const JobStepLog = ({
   const said = saidAfterFirstLine(prose);
   const card = testCard(handoffCard(handoff, job), job);
   const why = whyText(step.why, job);
-  const files = stepFiles(step);
+  const files = stepFilesView(step);
   const inLead =
     step.botId === job.leadId || (step.why && step.why.kind === "asked");
   const bot = step.botName || "the bot";
+  const need = needsYouApart && goal ? goalNeedsYou(goal) : null;
+  const approves = !!need && ["approve", "review"].includes(need.kind);
+  // Waiting on you: what its bot said, in full, then its checks, first. (A
+  // working bot that asks for a tool keeps its log's order.)
+  const first = needsYouApart && step.status === "needs-you";
+  const saidPart = said ? (
+    <Part label={`What ${bot} said`} testId="job-step-said">
+      <StepProse key={first ? "full" : "short"} text={said} full={first} />
+    </Part>
+  ) : null;
+  const checksPart = (
+    <div className="flex flex-col gap-1.5" data-testid="job-step-checks">
+      {goal ? (
+        <CheckList goal={goal} lines={lines} now={now} live={live} />
+      ) : (
+        <>
+          <SectionLabel>Checks</SectionLabel>
+          <Caption block>
+            {step.status === "running"
+              ? "Its checks, if it has any, run after it answers."
+              : "It has no checks."}
+          </Caption>
+        </>
+      )}
+      {step.checksSaid ? (
+        <span className={`text-xs ${muted}`} data-testid="job-step-checks-said">
+          {`Its checks: ${step.checksSaid}`}
+        </span>
+      ) : null}
+      {approves && step.botId ? (
+        <span>
+          <Button3
+            title={`Edit ${bot}'s checks ›`}
+            size="sm"
+            onClick={() => setEditing(true)}
+          />
+        </span>
+      ) : null}
+    </div>
+  );
   return (
     <div className="flex flex-col gap-3.5" data-testid="job-step-log">
+      {waits}
+      {first ? (
+        <>
+          {saidPart}
+          {checksPart}
+        </>
+      ) : null}
+      {editing ? (
+        <JobChecksWindow botId={step.botId} onClose={() => setEditing(false)} />
+      ) : null}
       {stepStartLine(step, why, now) ? (
         <span className={`text-xs ${muted}`} data-testid="job-step-why">
           {stepStartLine(step, why, now)}
@@ -188,34 +235,12 @@ export const JobStepLog = ({
         ) : null}
       </Part>
 
-      {said ? (
-        <Part label={`What ${bot} said`} testId="job-step-said">
-          <StepProse text={said} />
-        </Part>
-      ) : null}
-
-      <div className="flex flex-col gap-1.5" data-testid="job-step-checks">
-        {goal ? (
-          <CheckList goal={goal} lines={lines} now={now} live={live} />
-        ) : (
-          <>
-            <SectionLabel>Checks</SectionLabel>
-            <Caption block>
-              {step.status === "running"
-                ? "Its checks, if it has any, run after it answers."
-                : "It has no checks."}
-            </Caption>
-          </>
-        )}
-        {step.checksSaid ? (
-          <span
-            className={`text-xs ${muted}`}
-            data-testid="job-step-checks-said"
-          >
-            {`Its checks: ${step.checksSaid}`}
-          </span>
-        ) : null}
-      </div>
+      {first ? null : (
+        <>
+          {saidPart}
+          {checksPart}
+        </>
+      )}
 
       <Part label="Its handoff (what it passed on)" testId="job-step-handoff">
         {card ? (
@@ -243,9 +268,9 @@ export const JobStepLog = ({
         ) : null}
       </Part>
 
-      <Part label="Files it changed" testId="job-step-files">
-        {files ? (
-          <Code>{files}</Code>
+      <Part label={files.label} testId="job-step-files">
+        {files.names ? (
+          <Code>{files.names}</Code>
         ) : (
           <Caption block>No files changed.</Caption>
         )}

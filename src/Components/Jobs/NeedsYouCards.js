@@ -45,7 +45,7 @@ import { useGoal } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { JobChecksWindow } from "./JobChecksWindow";
 import { CameCard, cameCardText } from "./CameCard";
-import { Box, Head, ScreenCards } from "./CardFrame";
+import { BarWords, Box, Head, useBar, useCardButtonSize } from "./CardFrame";
 import { ApprovalStop } from "./ApprovalCard";
 import { HandoffJson, StepProse } from "./StepMessage";
 import {
@@ -250,11 +250,30 @@ export const AskCard = ({
 }) => {
   const { muted, strong, hairline, fieldBg } = useConfigTokens();
   const [answer, setAnswer] = useState("");
+  const size = useCardButtonSize();
   const [showFull, setShowFull] = useState(false);
   const cut = typeof question === "string" && question.endsWith(QUESTION_CUT);
   const shown = cut ? question.slice(0, -QUESTION_CUT.length) : question;
   return (
-    <Box testId="job-asking">
+    <Box
+      testId="job-asking"
+      actions={
+        <div className="flex flex-row items-center justify-end gap-2">
+          <Button3
+            title="Close it (it fails)"
+            size={size}
+            disabled={busy}
+            onClick={() => onClose()}
+          />
+          <Button
+            title="Send answer"
+            size={size}
+            disabled={busy || !answer.trim()}
+            onClick={() => onAnswer(answer.trim())}
+          />
+        </div>
+      }
+    >
       <Head>{`${botName} asks you`}</Head>
       <div
         className={`max-h-72 overflow-y-auto p-3 rounded-md border text-sm whitespace-pre-wrap break-words ${hairline} ${fieldBg} ${strong}`}
@@ -295,20 +314,6 @@ export const AskCard = ({
         value={answer}
         onChange={(v) => setAnswer(v)}
       />
-      <div className="flex flex-row items-center justify-end gap-2">
-        <Button3
-          title="Close it (it fails)"
-          size="sm"
-          disabled={busy}
-          onClick={() => onClose()}
-        />
-        <Button
-          title="Send answer"
-          size="sm"
-          disabled={busy || !answer.trim()}
-          onClick={() => onAnswer(answer.trim())}
-        />
-      </div>
     </Box>
   );
 };
@@ -328,53 +333,65 @@ export const ToolApprovalCard = ({
   const request = (approval && approval.request) || {};
   const always = allowAlways && canAlwaysAllow(request);
   const who = botName || "it";
+  const size = useCardButtonSize();
   return (
-    <Box testId="job-approval">
+    <Box
+      testId="job-approval"
+      actions={
+        <div className="flex flex-row flex-wrap items-center justify-end gap-2">
+          <Button3
+            title="Deny"
+            size={size}
+            disabled={busy}
+            onClick={() => onAnswer({ allow: false })}
+          />
+          {always ? (
+            <Button3
+              title={`Always allow for ${botName || "this bot"}`}
+              size={size}
+              disabled={busy}
+              onClick={() => onAnswer({ allow: true, remember: true })}
+            />
+          ) : null}
+          <Button
+            title="Allow once"
+            size={size}
+            disabled={busy}
+            onClick={() => onAnswer({ allow: true })}
+          />
+        </div>
+      }
+    >
       <Head>{approvalText(request, botName)}</Head>
       <ApprovalPreview request={request} />
       <span className={`text-xs ${muted}`} data-testid="approval-means">
         {`Its run waits for your answer. Allow once lets ${who} do this now${always ? `; Always allow lets ${who} do it again without asking` : ""}; Deny and it's told no.`}
       </span>
-      <div className="flex flex-row flex-wrap items-center justify-end gap-2">
-        <Button3
-          title="Deny"
-          size="sm"
-          disabled={busy}
-          onClick={() => onAnswer({ allow: false })}
-        />
-        {always ? (
-          <Button3
-            title={`Always allow for ${botName || "this bot"}`}
-            size="sm"
-            disabled={busy}
-            onClick={() => onAnswer({ allow: true, remember: true })}
-          />
-        ) : null}
-        <Button
-          title="Allow once"
-          size="sm"
-          disabled={busy}
-          onClick={() => onAnswer({ allow: true })}
-        />
-      </div>
     </Box>
   );
 };
 
 /** A paused bot holds the job: Resume. */
-export const PausedCard = ({ title, resumeTitle, busy = false, onResume }) => (
-  <Box testId="job-paused">
-    <Head>{title}</Head>
-    <div>
-      <Button
-        title={resumeTitle}
-        size="sm"
-        disabled={busy}
-        onClick={() => onResume()}
-      />
-    </div>
-  </Box>
-);
+export const PausedCard = ({ title, resumeTitle, busy = false, onResume }) => {
+  const size = useCardButtonSize();
+  return (
+    <Box
+      testId="job-paused"
+      actions={
+        <div>
+          <Button
+            title={resumeTitle}
+            size={size}
+            disabled={busy}
+            onClick={() => onResume()}
+          />
+        </div>
+      }
+    >
+      <Head>{title}</Head>
+    </Box>
+  );
+};
 
 /**
  * What a bot's checks job waits on you for, from its timeline's last row:
@@ -562,10 +579,13 @@ export const BotApprovals = ({ botId, botName, approvals = null }) => {
   const own = useApprovals({ skip: !!approvals });
   const list = approvalsOf(approvals || own.approvals, botId);
   const [busy, setBusy] = useState(null);
+  const bar = useBar();
   if (!list.length) return null;
+  // The Jobs screen's bar has one set of buttons: the first, then the next.
+  const shown = bar ? list.slice(0, 1) : list;
   return (
     <div className="flex flex-col gap-2" data-testid="job-approvals">
-      {list.map((a) => (
+      {shown.map((a) => (
         <ToolApprovalCard
           key={a.id}
           approval={a}
@@ -669,6 +689,7 @@ export const StepNeedsYou = ({
   job = null,
 }) => {
   const { muted } = useConfigTokens();
+  const bar = useBar();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const act = async (fn) => {
@@ -733,6 +754,21 @@ export const StepNeedsYou = ({
     );
   }
   if (!cards.length) return null;
+  if (bar) {
+    // One need at a time: the bar has one set of buttons.
+    return (
+      <>
+        {cards[0]}
+        {error ? (
+          <BarWords>
+            <span className={`text-xs ${muted}`} role="alert">
+              {error}
+            </span>
+          </BarWords>
+        ) : null}
+      </>
+    );
+  }
   return (
     <div className="flex flex-col gap-2 pt-1" data-testid="job-step-needs-you">
       {cards}

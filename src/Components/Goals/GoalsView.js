@@ -239,11 +239,18 @@ export const GoalsView = ({
                           ariaCurrent={String(j.id) === String(shownJobId)}
                           onClick={() => pick("job", j.id)}
                           control={
-                            <StatusBadge dot={false} state={jobState(j)}>
-                              {jobRowWord(j, now)}
-                            </StatusBadge>
+                            <>
+                              {/* Before the badge, so every row's badge ends
+                                  at the same edge; shown like a trailing
+                                  action (on hover or focus). */}
+                              <span className="dr-list-row-trail flex items-center pr-2">
+                                <RowRetry job={j} />
+                              </span>
+                              <StatusBadge dot={false} state={jobState(j)}>
+                                {jobRowWord(j, now)}
+                              </StatusBadge>
+                            </>
                           }
-                          trailing={<RowRetry job={j} />}
                         />
                       </div>
                     ))}

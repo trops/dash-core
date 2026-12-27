@@ -330,20 +330,41 @@ const namesOf = (v) =>
       : "";
 
 /**
+ * The files a step's handoff says it changed, or "". `files` alone can be a
+ * plan's, so it counts only with the branch or commit the change is on.
+ */
+function changedNames(h) {
+  if (!h || typeof h !== "object") return "";
+  return (
+    namesOf(h.files_changed || h.filesChanged || h.changed_files) ||
+    (h.branch || h.commit ? namesOf(h.files) : "")
+  );
+}
+
+/**
+ * A step's files: { label, names }. Files its handoff only names (a plan's)
+ * say so, not that it changed them.
+ */
+export function stepFilesView(step) {
+  const h = (step && step.handoff) || null;
+  const changed = changedNames(h);
+  const named = h && typeof h === "object" ? namesOf(h.files) : "";
+  return changed || !named
+    ? { label: "Files it changed", names: changed }
+    : { label: "Files it named", names: named };
+}
+
+/**
  * The files a job changed: where its work is, else what the last bot that
- * changed files handed on. `files` alone can be a plan's, so it counts only
- * with the branch or commit the change is on.
+ * changed files handed on.
  */
 export function jobFilesText(job) {
   const where = workspaceText(job);
   if (where) return where;
   for (const step of [...((job && job.steps) || [])].reverse()) {
     const h = step && step.handoff;
-    if (!h || typeof h !== "object") continue;
-    const branch = typeof h.branch === "string" ? h.branch.trim() : "";
-    const names =
-      namesOf(h.files_changed || h.filesChanged || h.changed_files) ||
-      (branch || h.commit ? namesOf(h.files) : "");
+    const names = changedNames(h);
+    const branch = h && typeof h.branch === "string" ? h.branch.trim() : "";
     if (names) return branch ? `${names} on ${branch}` : names;
   }
   return "";

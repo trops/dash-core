@@ -633,12 +633,18 @@ export const CheckList = ({
         >
           <span className={`text-xs ${strong}`}>
             <FontAwesomeIcon
-              icon="circle-xmark"
-              className={`mr-2 ${status.error.icon}`}
+              icon={e.sentBack ? "circle-user" : "circle-xmark"}
+              className={`mr-2 ${e.sentBack ? status.warning.icon : status.error.icon}`}
             />
             {`Try ${e.round}: `}
-            <span className="font-semibold">{e.name || "a check"}</span>
-            <span className={status.error.text}> failed</span>
+            {e.sentBack ? (
+              <span className="font-semibold">you sent it back</span>
+            ) : (
+              <>
+                <span className="font-semibold">{e.name || "a check"}</span>
+                <span className={status.error.text}> failed</span>
+              </>
+            )}
             {e.reason ? (
               <span className={muted}>{` · ${e.reason}`}</span>
             ) : null}
