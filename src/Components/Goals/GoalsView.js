@@ -223,8 +223,15 @@ export const GoalsView = ({
               {shownJobs.length ? (
                 <Card variant="outline" padding="p-2">
                   <div role="list" aria-label="Jobs">
-                    {shownJobs.map((j) => (
-                      <div role="listitem" key={j.id}>
+                    {shownJobs.map((j, i) => (
+                      // A line between jobs: long titles ran together
+                      // (John, 2026-12-27).
+                      <div
+                        role="listitem"
+                        key={j.id}
+                        className="py-1"
+                        style={i ? { borderTop: HAIRLINE } : undefined}
+                      >
                         <ListRow
                           testId="job-row"
                           title={jobRowTitle(j)}
