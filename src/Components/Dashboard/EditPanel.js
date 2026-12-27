@@ -13,6 +13,7 @@ import {
 import { ThemeContext } from "../../Context";
 import { ThemeColorDots } from "../Theme/ThemeColorDots";
 import { WidgetSidebar } from "../Navigation/WidgetSidebar";
+import { SwapWidget } from "./SwapWidget";
 import { RAIL_STYLE } from "../Layout/Builder/editModeStyle";
 
 /**
@@ -68,6 +69,8 @@ export const EditPanel = ({
   pages = null,
   widgetPageId = null,
   onMoveToPage = null,
+  // Swap for another widget (US-013): useWidgetSwap's, for the selection.
+  swap = null,
 }) => {
   const { currentTheme = {}, themes: contextThemes } = useContext(ThemeContext);
   const [tab, setTab] = useState("add");
@@ -181,7 +184,20 @@ export const EditPanel = ({
           </div>
         </Tabs3.Content>
 
-        {selection?.kind === "widget" && (
+        {selection?.kind === "widget" && swap && swap.choosing ? (
+          <Tabs3.Content
+            value="widget"
+            className="flex flex-col flex-1 min-h-0"
+          >
+            <SwapWidget
+              name={widgetName}
+              component={swap.component}
+              links={swap.links}
+              onSwap={swap.swapTo}
+              onKeep={swap.keep}
+            />
+          </Tabs3.Content>
+        ) : selection?.kind === "widget" ? (
           <Tabs3.Content
             value="widget"
             className="flex flex-col flex-1 min-h-0"
@@ -313,7 +329,7 @@ export const EditPanel = ({
             ) : null}
             {widgetConfig}
           </Tabs3.Content>
-        )}
+        ) : null}
 
         <Tabs3.Content
           value="theme"

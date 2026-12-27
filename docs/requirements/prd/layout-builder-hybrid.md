@@ -1,7 +1,7 @@
 # PRD: LayoutBuilder Hybrid Redesign
 
 **Status:** Partly superseded — grid integrity (US-009) and edit-mode Cancel (US-010) are built; the add-widget pop-up, header badges and header buttons (US-001–US-008) were replaced by the dashboard editor's panel (dash-electron create-entry CRE-006, CRE-015); the editor is in the screen map's look (US-011, DASH-331)
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-26
 **Owner:** Core Team
 **Related PRDs:** [Dashboard Marketplace](dashboard-marketplace.md), [Widget Installation Model](widget-installation-model.md)
 
@@ -370,6 +370,37 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 -   [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
 -   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
 -   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
+
+---
+
+**US-013: Swap a widget for another and keep its connections** (2026-12-26)
+
+> John, 2026-12-26: "each widget config has handlers and events that it publishes, that is the contract ... making them interchangeable"
+
+> As a dashboard user,
+> I want to swap a widget for a better one without wiring the dashboard again,
+> so that my dashboard is an application with parts I can change.
+
+**Priority:** P0
+**Status:** In progress. Drawing approved 2026-12-26 ("Yes, build swap"): `code/dash/mockups/woodshop-app.html` (pictures 6, 7 and 8).
+
+A widget never belongs to a dashboard. It lists the events it sends and the handlers it has (`events`, `eventHandlers` in its `.dash.js`); the connections are the dashboard's (`listeners`). A swap compares the two.
+
+**Acceptance Criteria:**
+
+- [ ] AC1: While editing, a widget's ⋮ menu has **Swap for another widget** ("Same place, same connections") after Change. The selected widget's panel has the same button at its end. Both open the panel's Widget tab at **Swap <widget>**: "The new widget takes this place and its connections.", then **All / Installed / Registry**, then the widgets, then **Keep <widget>**, which goes back.
+- [ ] AC2: Each widget says what it would keep: **Keeps all 5 connections**, **Keeps 3 of 5 connections** or **Keeps none of 5 connections**; best first. One connection is an event it sends that something listens to, or an event it listens for. An event is kept when the new widget sends one with the same name; a listener when the new widget has a handler with the same name. A widget with no connections shows no line. A registry package published before AC7 says **Connections not listed**.
+- [ ] AC3: Picking one puts it in the same cell. Its settings follow the same rule as Change (what the user set comes along). Listeners on every page and the pinned sidebar follow it. A registry widget is installed first.
+- [ ] AC4: The panel then says **Replaced <widget>. 3 of 5 connections kept.** with **Undo**, which puts the old widget and its connections back and leaves other edits alone.
+- [ ] AC5: What didn't carry over is under **Not connected**, one row each, with a picker: **Leave off**, or something else that fits (an event the new widget sends or another widget that sends the same event; for a listener, one of the new widget's handlers). It can be changed until the edit ends.
+- [ ] AC6: Nothing is saved until Save; Cancel puts everything back (US-010).
+- [ ] AC7: Publishing a widget lists its events and handlers in the registry (`widgets[].events`, `widgets[].eventHandlers`).
+- [ ] AC8: **Change** saved as a new widget in the same cell keeps other widgets' connections too. Before, they still named the old widget and the next save deleted them. One the new widget doesn't send any more stays, as a broken link the user can see.
+- [ ] AC9: A bot that starts on the widget's event starts on the new widget's once the dashboard is saved.
+
+**Not now:** a "Works with" filter in the registry, ratings, version rules, and checking what an event carries (the same name can mean different things to two makers).
+
+**Technical Notes:** `src/utils/widgetSwap.js` (pure: links, fit, swap, undo, choose), `SwapWidget.js` (the panel), `DashboardStage` (stages it across pages), `electron/bots/swappedTriggers.js` (AC9), `electron/schema/widgetPublishManifest.js` (AC7).
 
 ---
 

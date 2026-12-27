@@ -1,3 +1,4 @@
+const { swappedWidgets } = require("../bots/swappedTriggers");
 const { writeFileSync } = require("fs");
 const events = require("../events");
 const { getFileContents } = require("../utils/file");
@@ -81,6 +82,15 @@ const workspaceController = {
         }
       });
 
+      // Widgets swapped for another since it was last saved (US-013).
+      const swapped =
+        indexOfExistingItem === null
+          ? []
+          : swappedWidgets(
+              workspacesArray[indexOfExistingItem],
+              workspaceObject,
+            );
+
       // replace item if we have an id already matching our input object
       if (indexOfExistingItem !== null) {
         // update the existing workspace item (keeping which registry
@@ -106,6 +116,7 @@ const workspaceController = {
         id: workspaceObject["id"],
         name: workspaceObject["name"],
         created: indexOfExistingItem === null,
+        swapped,
       });
 
       console.log("[workspaceController] Workspace saved successfully");

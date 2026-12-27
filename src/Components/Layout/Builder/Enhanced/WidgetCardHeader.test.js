@@ -2,6 +2,7 @@ import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ThemeContext } from "@trops/dash-react";
+import { WidgetCard } from "./WidgetCard";
 import { WidgetCardHeader } from "./WidgetCardHeader";
 import { __resetIssuesStore } from "../../../../hooks/useIssues";
 import { mockIssuesApi } from "../../../../__mocks__/mockIssuesApi";
@@ -83,6 +84,31 @@ describe("WidgetCardHeader — the ⋮ menu", () => {
       screen.getByRole("button", { name: "Composed Widget 3 options" }),
     );
   }
+
+  // Through WidgetCard, which is what the grid renders.
+  test("Swap for another widget, after Change", () => {
+    const onSwap = jest.fn();
+    const item = { component: "trops.composed.ComposedWidget3" };
+    render(
+      <ThemeContext.Provider value={{ currentTheme: theme }}>
+        <WidgetCard.Header
+          item={item}
+          onEditWithAI={jest.fn()}
+          onSwap={onSwap}
+        />
+      </ThemeContext.Provider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Composed Widget 3 options" }),
+    );
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((b) => b.textContent.trim());
+    expect(items[0]).toMatch(/^Change/);
+    expect(items[1]).toMatch(/^Swap for another widget/);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Swap for/ }));
+    expect(onSwap).toHaveBeenCalledWith(item);
+  });
 
   test("its items, in order", () => {
     open({

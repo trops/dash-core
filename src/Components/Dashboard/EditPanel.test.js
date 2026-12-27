@@ -23,6 +23,17 @@ jest.mock("../Navigation/WidgetSidebar", () => ({
   ),
 }));
 
+jest.mock("./SwapWidget", () => ({
+  SwapWidget: (p) => (
+    <div>
+      swap {p.name} for another
+      <button type="button" onClick={p.onKeep}>
+        keep
+      </button>
+    </div>
+  ),
+}));
+
 const workspace = {
   id: 7,
   name: "Inbox triage",
@@ -51,6 +62,36 @@ function renderPanel(props = {}) {
   );
   return handlers;
 }
+
+describe("Swap for another widget (US-013)", () => {
+  const selection = {
+    kind: "widget",
+    uuid: "u1",
+    label: "Clock",
+    openTab: "widget",
+  };
+  test("the Widget tab shows the choices, not the widget's settings", () => {
+    const keep = jest.fn();
+    renderPanel({
+      selection,
+      widgetConfig: <div>its settings</div>,
+      swap: { choosing: true, component: "a.b.Clock", links: {}, keep },
+    });
+    expect(screen.getByText(/swap Clock for another/)).toBeInTheDocument();
+    expect(screen.queryByText("its settings")).toBeNull();
+    fireEvent.click(screen.getByText("keep"));
+    expect(keep).toHaveBeenCalled();
+  });
+  test("its settings otherwise", () => {
+    renderPanel({
+      selection,
+      widgetConfig: <div>its settings</div>,
+      swap: { choosing: false },
+    });
+    expect(screen.getByText("its settings")).toBeInTheDocument();
+    expect(screen.queryByText(/for another/)).toBeNull();
+  });
+});
 
 describe("EditPanel (phase 1b)", () => {
   test("opens on Add, showing the widget library embedded", () => {

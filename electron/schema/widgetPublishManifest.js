@@ -61,6 +61,11 @@ function generateWidgetRegistryManifest(
   const sanitizeProviderList = (list) =>
     Array.isArray(list) ? list.filter((p) => p && typeof p === "object") : [];
 
+  const nameList = (list) =>
+    Array.isArray(list)
+      ? [...new Set(list.filter((n) => typeof n === "string" && n.trim()))]
+      : [];
+
   const providerEntry = (p) => ({
     // A connection the widget names, under its service.
     type: p.service || p.type,
@@ -88,6 +93,10 @@ function generateWidgetRegistryManifest(
     description: cfg.description || "",
     icon: cfg.icon || "square",
     providers: sanitizeProviderList(cfg.providers).map(providerEntry),
+    // What it sends and handles, so Swap can say which of a dashboard's
+    // connections it would keep before it's installed (US-013 AC7).
+    events: nameList(cfg.events),
+    eventHandlers: nameList(cfg.eventHandlers),
   }));
 
   const manifest = {

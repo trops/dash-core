@@ -58,6 +58,8 @@ import { PageTabBar } from "../Navigation/PageTabBar";
 import { PinnedSidebar } from "./PinnedSidebar";
 import { DashSidebar } from "../Navigation/DashSidebar";
 import { EditPanel } from "./EditPanel";
+import { useWidgetSwap } from "./useWidgetSwap";
+import { SwapNotice } from "./SwapWidget";
 import { WidgetPanel } from "./WidgetPanel";
 import { WidgetSheet } from "./WidgetSheet";
 import { useWidgetMenu } from "./useWidgetMenu";
@@ -125,6 +127,7 @@ import {
   getUnresolvedProviders,
 } from "../../utils/providerResolution";
 import { applyWiringChanges } from "../../utils/listenerResolution";
+import { followReplacedSince } from "../../utils/widgetSwap";
 import { reconcileWorkspaceAfterLayoutChange } from "../../utils/workspaceReconciliation";
 import { applyBulkUserPrefs } from "../../utils/applyBulkUserPrefs";
 import { applyBulkProviderBindings } from "../../utils/applyBulkProviderBindings";
@@ -139,7 +142,12 @@ import {
   isSavedWorkspace,
   savedWorkspaceName,
 } from "./saveNewWorkspace";
-import { copyGeneral, generalSaved, syncLayoutRefs } from "./editStaging";
+import {
+  copyGeneral,
+  generalSaved,
+  syncLayoutRefs,
+  withEditedPage,
+} from "./editStaging";
 import { dashboardMove, forSave } from "../../utils/moveDashboard";
 import { describeEditChanges, withPendingSettings } from "./editChanges";
 import { DiscardList } from "./DiscardList";
@@ -2065,7 +2073,9 @@ const DashboardStageInner = ({
   function handleWorkspaceChange(ws) {
     console.log(" dashboard workspace change", ws);
     if (ws) {
-      const wsModel = WorkspaceModel(ws);
+      const wsModel = WorkspaceModel(
+        followReplacedSince(workspaceSelected, ws),
+      );
       setPreviewMode(() => false);
       // LayoutBuilder fired a mutation (widget drag/drop/swap/delete).
       // Mark the workspace dirty so the navigation + close guards fire.
@@ -2487,6 +2497,15 @@ const DashboardStageInner = ({
     activePageId ||
     workspaceSelected?.activePageId ||
     (workspacePages[0]?.id ?? null);
+  const widgetSwap = useWidgetSwap({
+    workspace: workspaceSelected,
+    selection: editSelection,
+    pageId: currentActivePageId,
+    bots: editTeamBots,
+    editing: isEditingDashboard,
+    stage: stageWorkspaceEdit,
+    select: setEditSelection,
+  });
   // For an empty cell's and a widget's doors (registered once, above).
   activePageRef.current = currentActivePageId;
 
@@ -2780,41 +2799,14 @@ const DashboardStageInner = ({
     // A main-grid edit: mark dirty so Cancel and the close guard see it.
     if (!previewModeRef.current) setIsDirty(true);
 
-    // Also update the React state so workspaceSelected (which the
-    // dashboard config bulk-edit modal reads) stays in sync. Before
-    // this, page-level edits only flowed into pageRefsMap and the
-    // bulk modal kept rendering pre-edit data — even when the
-    // PanelEditItemProviders fix correctly wrote both layers and
-    // the LayoutBuilder fix correctly propagated up. The data
-    // arrived; it just never reached the React state the bulk
-    // modal subscribes to.
-    //
-    // Mirror the new page's `layout` into the active tab's matching
-    // page, AND bring forward the workspace-level
-    // `selectedProviders` map so layer-2 writes from per-widget
-    // edits land in state the bulk modal can see.
+    // The React state too: workspaceSelected is read from it.
     if (!updatedWorkspace) return;
-    setShownDashboard((tab) => {
-      if (!tab) return tab;
-      const tabWs = tab.workspace;
-      if (!tabWs) return tab;
-      const nextPages = Array.isArray(tabWs.pages)
-        ? tabWs.pages.map((p) =>
-            p && p.id === pageId
-              ? { ...p, layout: updatedWorkspace.layout }
-              : p,
-          )
-        : tabWs.pages;
-      return {
-        ...tab,
-        workspace: {
-          ...tabWs,
-          pages: nextPages,
-          selectedProviders:
-            updatedWorkspace.selectedProviders ?? tabWs.selectedProviders,
-        },
-      };
-    });
+    setShownDashboard((tab) =>
+      withEditedPage(tab, pageId, updatedWorkspace, {
+        pageRefsMap,
+        sidebarWorkspaceRef,
+      }),
+    );
   }, []);
 
   // Keep stable callback refs current
@@ -3726,6 +3718,7 @@ const DashboardStageInner = ({
                   onThemeChange={handleWorkspaceThemeChange}
                   selection={editSelection}
                   onWidgetAction={dispatchEditAction}
+                  swap={widgetSwap}
                   onPlaceWidget={(widgetKey) => {
                     if (editSelection?.kind !== "cell") return;
                     window.dispatchEvent(
@@ -3811,7 +3804,7 @@ const DashboardStageInner = ({
                   widgetConfig={
                     editConfigTarget ? (
                       <WidgetPanel
-                        key={editSelection.uuid}
+                        key={`${editSelection.uuid}|${editConfigTarget.item.component}`}
                         item={editConfigTarget.item}
                         workspace={editConfigTarget.workspace}
                         name={editSelection.label || editSelection.component}
@@ -3827,6 +3820,15 @@ const DashboardStageInner = ({
                         onSave={handleClickSaveWorkspace}
                         sources={selectedWidgetSources}
                         savedAt={panelSavedAt}
+                        onSwap={widgetSwap.open}
+                        notice={
+                          <SwapNotice
+                            swap={widgetSwap.made}
+                            name={
+                              editSelection.label || editSelection.component
+                            }
+                          />
+                        }
                       />
                     ) : null
                   }

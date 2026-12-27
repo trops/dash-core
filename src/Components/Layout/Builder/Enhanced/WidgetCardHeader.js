@@ -61,6 +61,8 @@ export const WidgetCardHeader = ({
   onEditWithAI,
   // Move it to another cell without dragging (consolidation Phase 3P).
   onMove = null,
+  // Swap it for another widget (layout-builder-hybrid US-013).
+  onSwap = null,
   // Why Change waits (unsaved edits) — the panel's rule, here too.
   changeBlocked = "",
   // Merge selection props
@@ -214,6 +216,13 @@ export const WidgetCardHeader = ({
       disabled: !!changeBlocked,
       description: changeBlocked || null,
       onSelect: () => onEditWithAI(widgetItem),
+    });
+  }
+  if (onSwap && widgetItem && widgetItem.component) {
+    menuItems.push({
+      label: "Swap for another widget",
+      description: "Same place, same connections",
+      onSelect: () => onSwap(widgetItem),
     });
   }
   // View code: the code it runs now, with its version and when it was built
