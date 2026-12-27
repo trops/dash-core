@@ -29,7 +29,7 @@ Flows (flows.md) were a separate track: work had to be put into a flow to be che
 - [x] AC2: A bot with checks that finishes a run (not failed or stopped) holds its work: no `completed` event, results it sent are kept (not saved as its latest, not sent), and a job is made on its dashboard's ledger, following a flow made from its checks (`botChecks.checksFlow`), already past the bot's own step with its answer as the first record.
 - [x] AC3: The flow runner runs the checks; a fail with tries left runs the bot again with what it was asked, its last answer and what failed ("Fix that, then answer again in full."); Dash records its new answer for it (said by the bot). Past its tries the job fails (PR 4a, AC10 of CHK-005; it used to wait for the user); with `onFail: "you"` it waits for the user; `onFail: "stop"` fails it at once.
 - [x] AC4: A reviewer step is another bot judging the work (pass/fail with a fix list); a check after it reads the work, not the verdict. Its run isn't handed on or shown as its answer.
-- [x] AC5: A you step waits in Jobs: Approve, or Send back with a reason (the bot answers again with it).
+- [x] AC5: A you step waits in Jobs: Approve, or Send back with a reason (the bot answers again with it). The same for a team's lead that is a step of the workflow (fixed 2026-12-27: its second answer was treated as a chat and dropped, so the job failed).
 - [x] AC6: A job that passes hands its work on under the cause of the run that made it (so the chain's limits still count it): the held results (saved as the latest), then `completed` with the answer (or its first paragraph, `handsOn: "summary"`). One that stops hands nothing on.
 - [x] AC7: The lead's ask waits for the job within its wait: it gets the checked answer, or hears that the work is being checked, waiting for the user's approval, waiting after a failed check, or stopped — with the job's name in Jobs.
 - [x] AC8: Run records carry `checks: { goalId, state }` (checking, passed, replaced, stopped, review); the Bot results widget and the bot's last answers show only work that passed, with "New work being checked" while newer work is held.
@@ -149,6 +149,7 @@ The approved Workflow check step board (screen map marks 95, 96) draws **If it f
 
 | Date       | Change                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | A lead that is a step of the workflow can answer again when its checks, or you, send its work back.                                                           |
 | 2026-12-25 | CHK-006: If it fails says what it does; Ask me and a stop keep where Dash asks (`askIn`).                                                                     |
 | 2026-12-16 | DASH-337 (CHK-006): a check sends its failures back to another bot of the team (`backTo`), the owner's call.                                                  |
 | 2026-11-30 | DASH-206: a reviewer can say "ask" (the user decides, with its reason); the approve card shows the reviewer's verdict.                                        |

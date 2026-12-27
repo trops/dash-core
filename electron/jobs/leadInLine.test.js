@@ -131,13 +131,11 @@ function fakeCtl(list) {
     patchRun: () => {},
     getRuns: () => [],
   });
-  // Only a "you" stop here: the runner never has a bot to start.
+  // A step sent back starts its bot again, as the app does.
   flows = createFlowRunner({
     store: goals,
     runCheck: (check, input, ctx) => runCheck(check, input, ctx),
-    runBot: async () => {
-      throw new Error("no bot runs for checks in these tests");
-    },
+    runBot: (botId, opts) => ctl._run(botId, opts),
   });
   flows.start();
   const ctl = {
@@ -271,6 +269,34 @@ describe("a lead in the middle of the line (DASH-312)", () => {
     );
   });
 
+  it("a plan you send back is written again, and that one goes on", async () => {
+    const b = boardLine();
+    const ctl = fakeCtl([b.triage, b.planner, b.coder]);
+    const { plannerRun, jobId } = await untilPlannerRuns(ctl, b);
+    ctl.finish(b.planner.id, "Plan: 1. parse");
+    await plannerRun;
+    const [goal] = goals.listGoals({ workspaceId: "ws1" });
+    const task = () => goals.getGoal(goal.id).tasks[0];
+    const stop = () => {
+      const t = task();
+      const at = t && goal.flow.steps.find((x) => x.id === t.stepId);
+      return !!at && at.kind === "you";
+    };
+    assert.ok(await until(stop));
+    goals.userAction(task().id, { type: "send-back", reason: "Add a test" });
+    assert.ok(await until(() => ctl.running(b.planner.id)), "it plans again");
+    ctl.finish(b.planner.id, "Plan: 1. parse 2. test");
+    // Its new answer is the work now: it waits for you again.
+    assert.ok(await until(stop));
+    assert.equal(ctl.running(b.planner.id), false);
+    assert.equal(eventsOf(b.planner.id, "completed").length, 0);
+    goals.userAction(task().id, "done");
+    assert.ok(await until(() => eventsOf(b.planner.id, "completed").length));
+    const [planned] = eventsOf(b.planner.id, "completed");
+    assert.match(planned.content.output, /2\. test/);
+    assert.equal(planned.jobId, jobId);
+  });
+
   it("a Planner run that fails hands nothing on", async () => {
     const b = boardLine();
     const ctl = fakeCtl([b.triage, b.planner, b.coder]);
@@ -394,6 +420,9 @@ describe("leadInLine", () => {
     const line = { trigger: "event", source: { originBotId: "m" } };
     assert.equal(leadTalks(s, "l", { trigger: "manual" }), true);
     assert.equal(leadTalks(s, "l", line), false);
+    const flow = { trigger: "flow" };
+    assert.equal(leadTalks(s, "l", { ...flow, ownWork: true }), false);
+    assert.equal(leadTalks(s, "l", flow), true);
     assert.equal(leadTalks(s, "m", { trigger: "manual" }), false);
     assert.equal(leadTalks(s, "nobody", line), false);
   });
