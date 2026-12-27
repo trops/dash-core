@@ -179,6 +179,8 @@ border: var(--widget-border, 1px solid var(--hairline));
 border-radius: var(--widget-radius, 12px);
 ```
 
+For something that has to hide what's behind it, like a table heading that stays put while its rows scroll, use the solid match: `var(--widget-cover, var(--raised))`.
+
 ### Data Persistence
 
 ```javascript
