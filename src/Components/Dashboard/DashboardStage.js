@@ -93,7 +93,7 @@ import { DashboardConfigModal } from "./DashboardConfigModal";
 import { useTeamBots } from "../Bots/useTeamBots";
 import { WorkflowView } from "../Bots/Workflow/WorkflowView";
 import { TeamActions, TeamStrip } from "../Bots/TeamStrip";
-import { HOME_CSS } from "../Home/homeCss";
+import { HOME_CSS, spacingOf } from "../Home/homeCss";
 import { teamPlacement } from "./stageTeamView";
 import { GoalsView } from "../Goals/GoalsView";
 import { useGoals } from "../../hooks/useGoals";
@@ -3373,9 +3373,7 @@ const DashboardStageInner = ({
           <style>{HOME_CSS}</style>
           <div
             className="dash-home flex flex-row flex-1 overflow-hidden"
-            data-widget-spacing={
-              workspaceSelected?.widgetSpacing === false ? "off" : "on"
-            }
+            data-widget-spacing={spacingOf(workspaceSelected)}
           >
             {!popout && !isEditingDashboard && (
               <DashSidebar

@@ -19,6 +19,9 @@ const sans =
  */
 const EDGE = `${H}[data-widget-spacing="off"]`;
 const SPACED = `${H}[data-widget-spacing="on"]`;
+/** The dashboard's setting, for the screen's data-widget-spacing. */
+export const spacingOf = (workspace) =>
+  workspace && workspace.widgetSpacing === false ? "off" : "on";
 /** What fills a cell: a widget's own panel, or the message in its place. */
 const CARDS =
   '.dr-panel,[data-testid="widget-connections"],[data-testid="widget-paused"],[data-testid="provider-needs-setup"]';
