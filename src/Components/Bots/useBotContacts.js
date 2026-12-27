@@ -110,6 +110,8 @@ export function useBotContacts() {
       if (pause && b.pauseBot) await b.pauseBot(botId);
       if (!pause && b.resumeBot) await b.resumeBot(botId);
       loadPaused();
+      // The screen behind (its team, the Workflow) reads it again.
+      window.dispatchEvent(new CustomEvent("dash:bots-pause-changed"));
     },
     [loadPaused],
   );
