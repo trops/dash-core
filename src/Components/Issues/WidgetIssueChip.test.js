@@ -95,6 +95,67 @@ describe("WidgetIssueChip (issues PRD)", () => {
     expect(screen.queryByTestId("widget-issue-card")).toBeNull();
   });
 
+  it("opens on the page, not in the cell, so nothing cuts it off", async () => {
+    mockIssuesApi([issue]);
+    const { container } = render(
+      <WidgetIssueChip
+        component="acme.notes.ShoppingList"
+        itemId="7-a-3"
+        workspaceId="7"
+        align="right"
+      />,
+    );
+    const chip = await screen.findByTestId("widget-issue-chip");
+    fireEvent.mouseEnter(chip.parentElement);
+    const card = screen.getByTestId("widget-issue-card");
+    expect(container).not.toContainElement(card);
+    expect(parseInt(card.parentElement.style.left, 10)).toBeGreaterThanOrEqual(
+      0,
+    );
+    // Moving onto the card keeps it open; leaving it closes it.
+    fireEvent.mouseOut(chip, { relatedTarget: card });
+    expect(screen.getByTestId("widget-issue-card")).toBeInTheDocument();
+    fireEvent.mouseOut(card, { relatedTarget: document.body });
+    expect(screen.queryByTestId("widget-issue-card")).toBeNull();
+  });
+
+  it("in the first column, moves right to stay clear of the sidebar", async () => {
+    mockIssuesApi([issue]);
+    const rects = {
+      grid: { left: 356, right: 1200, top: 88, bottom: 760 },
+      cell: { left: 356, right: 633, top: 88, bottom: 760 },
+      chip: { left: 501, right: 593, top: 97, bottom: 121 },
+    };
+    const at = jest
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function rect() {
+        const r = this.matches("[data-cell]")
+          ? rects.cell
+          : this.matches("[data-grid]")
+            ? rects.grid
+            : rects.chip;
+        return { ...r, width: r.right - r.left, height: r.bottom - r.top };
+      });
+    window.innerWidth = 1200;
+    window.innerHeight = 800;
+    render(
+      <div data-grid style={{ overflow: "hidden" }}>
+        <div data-cell="1.1" style={{ overflow: "hidden" }}>
+          <WidgetIssueChip
+            component="acme.notes.ShoppingList"
+            itemId="7-a-3"
+            workspaceId="7"
+            align="right"
+          />
+        </div>
+      </div>,
+    );
+    fireEvent.click(await screen.findByTestId("widget-issue-chip"));
+    const card = screen.getByTestId("widget-issue-card");
+    expect(card.parentElement.style.left).toBe("364px");
+    at.mockRestore();
+  });
+
   it("See what went wrong opens the panel at Problems; Retry runs this copy again", async () => {
     mockIssuesApi([issue]);
     const onSee = jest.fn();
