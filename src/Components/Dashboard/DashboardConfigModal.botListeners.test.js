@@ -202,4 +202,61 @@ describe("Listeners — bots as sources (TEAM-012)", () => {
       }),
     ]);
   });
+
+  it("the lead gets a widget's event as a message: ticked, saved on the lead alone (TEAM-019)", async () => {
+    const save = jest.fn().mockResolvedValue({});
+    window.mainApi = {
+      bots: {
+        list: jest.fn().mockResolvedValue([
+          { id: "b1", name: "Triage", ref: "local/a", workspaceId: "7" },
+          {
+            id: "l1",
+            name: "Planner",
+            ref: "local/l",
+            role: "lead",
+            workspaceId: "7",
+          },
+        ]),
+        listToolSources: jest.fn().mockResolvedValue([]),
+        getTeamSettings: jest.fn().mockResolvedValue({}),
+        save,
+      },
+    };
+    const emitterOnly = {
+      "trops.gmail.GmailInbox": { name: "Gmail Inbox", events: ["sent"] },
+    };
+    render(
+      <DashboardConfigModal
+        isOpen
+        setIsOpen={() => {}}
+        workspace={workspace}
+        appProviders={{}}
+        getWidgetRequirements={() => []}
+        getWidgetConfig={(c) => emitterOnly[c] || null}
+        onSaveBindings={() => {}}
+        onSaveListeners={() => {}}
+        initialTab="listeners"
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Show events from Gmail Inbox",
+      }),
+    );
+    const row = await screen.findByTestId("listener-lead");
+    expect(within(row).getByText("Message Planner")).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("checkbox"));
+    expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
+    expect(screen.getAllByText("1 wired").length).toBeGreaterThan(0);
+    // Discard unticks it; ticked again, Save keeps it on the lead.
+    fireEvent.click(screen.getByText("Discard"));
+    expect(within(row).getByRole("checkbox")).not.toBeChecked();
+    fireEvent.click(within(row).getByRole("checkbox"));
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toMatchObject({
+      id: "l1",
+      subscriptions: [{ eventType: "trops.gmail.GmailInbox[2].sent" }],
+    });
+  });
 });

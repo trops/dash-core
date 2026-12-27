@@ -38,8 +38,8 @@ const wiredText = (n) => (n ? `${n} wired` : "");
  * Dashboard settings › Wiring (was Listeners; DASH-289, restyled to the
  * screen map's Wiring by DASH-333; grouped by sender 2026-12-25). "When this
  * happens" lists the bots, then the widgets; a click opens one to its
- * events. "Tell these" lists the picked event's listeners (the workflow,
- * then the widgets), ticked when wired. Ticking stages an add, unticking a remove (onAdd /
+ * events. "Tell these" lists the picked event's listeners (the lead,
+ * the workflow, then the widgets), ticked when wired. Ticking stages an add, unticking a remove (onAdd /
  * onRemove: the window's staged { adds, removes }, saved by its footer). An
  * event whose sender was removed says so, with "Unwire all".
  *
@@ -53,6 +53,9 @@ const wiredText = (n) => (n ? `${n} wired` : "");
  * @param {{ name, offers(event), isOn(event), flip(event) }|null} [workflow]
  *   the dashboard's workflow as a listener: it starts a job on a widget's
  *   event ("trigger", DASH-316 Wiring board; workflowListeners.js)
+ * @param {{ name, offers(event), isOn(event), flip(event) }|null} [lead]
+ *   the dashboard's lead as a listener: a widget's event arrives in its
+ *   conversation (TEAM-019)
  */
 export function ListenersPage({
   emitters = [],
@@ -67,6 +70,7 @@ export function ListenersPage({
   view = null,
   onViewChange = null,
   workflow = null,
+  lead = null,
 }) {
   const t = useDashTokens();
   const events = useMemo(
@@ -100,7 +104,26 @@ export function ListenersPage({
     [event, receivers, wiring, persisted, emitters],
   );
 
-  const offers = (e) => !!(workflow && e && workflow.offers(e));
+  // The lead, then the workflow: each hears a widget's event.
+  const bots = [
+    lead && {
+      ...lead,
+      key: "lead",
+      group: "Lead",
+      title: `Message ${lead.name}`,
+      does: "gets a message on",
+    },
+    workflow && {
+      ...workflow,
+      key: "workflow",
+      group: "Workflow",
+      title: `Start a job in ${workflow.name}`,
+      does: "starts on",
+    },
+  ].filter(Boolean);
+  const offers = (e) => !!e && bots.some((b) => b.offers(e));
+  const wiredTo = (e) =>
+    (e.count || 0) + bots.filter((b) => b.offers(e) && b.isOn(e)).length;
   if (receivers.length === 0 && wiring.length === 0 && !events.some(offers)) {
     const sending = emitters.filter((e) => !e.lead);
     const senders = sendersText(sending);
@@ -177,7 +200,7 @@ export function ListenersPage({
         <div className="flex items-center gap-2.5 pr-3">
           {needsLook(e) ? <StatusBadge compact state="warning" /> : null}
           <Caption>
-            {[goneText(e), wiredText(e.count)].filter(Boolean).join(" · ")}
+            {[goneText(e), wiredText(wiredTo(e))].filter(Boolean).join(" · ")}
           </Caption>
         </div>
       }
@@ -199,7 +222,10 @@ export function ListenersPage({
             <div className="flex items-center gap-2.5">
               {sender.look ? <StatusBadge compact state="warning" /> : null}
               <Caption>
-                {[sender.gone ? "removed" : "", wiredText(sender.wired)]
+                {[
+                  sender.gone ? "removed" : "",
+                  wiredText(sender.events.reduce((n, e) => n + wiredTo(e), 0)),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </Caption>
@@ -294,23 +320,25 @@ export function ListenersPage({
                 <Caption>{whenText(event)}</Caption>
               )}
               {offers(event)
-                ? group(
-                    "Workflow",
-                    <ListRow
-                      testId="listener-workflow"
-                      className="rounded-lg border"
-                      leading={
-                        <Checkbox
-                          checked={workflow.isOn(event)}
-                          onChange={() => {
-                            setPicked(event.key);
-                            workflow.flip(event);
-                          }}
-                          ariaLabel={`${workflow.name} starts on ${event.eventName}`}
-                        />
-                      }
-                      title={`Start a job in ${workflow.name}`}
-                    />,
+                ? bots.map((b) =>
+                    group(
+                      b.group,
+                      <ListRow
+                        testId={`listener-${b.key}`}
+                        className="rounded-lg border"
+                        leading={
+                          <Checkbox
+                            checked={b.isOn(event)}
+                            onChange={() => {
+                              setPicked(event.key);
+                              b.flip(event);
+                            }}
+                            ariaLabel={`${b.name} ${b.does} ${event.eventName}`}
+                          />
+                        }
+                        title={b.title}
+                      />,
+                    ),
                   )
                 : null}
               {/* Only the checkbox ticks: the row is its label. */}

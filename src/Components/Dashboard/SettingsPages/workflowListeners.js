@@ -21,6 +21,9 @@ import { isOnTeam } from "../../Bots/teamUtils";
  * first bot those are hand-ons, which change the line itself (the Workflow
  * screen does that).
  *
+ * The dashboard's lead listens the same way (bot-teams TEAM-019, John
+ * 2026-12-27): the event's message arrives in its conversation.
+ *
  * Staged: `{ adds: [subscription], removes: [eventType] }`.
  */
 
@@ -101,11 +104,12 @@ function botsApi() {
 
 /**
  * The dashboard's workflow: its first bot (`entry`, null with no bots)
- * and its name (the team's workflowName, else the dashboard's).
+ * and its name (the team's workflowName, else the dashboard's), and its
+ * lead (null when it's turned off).
  */
 export function useWorkflowEntry(workspace) {
   const workspaceId = workspace ? workspace.id : null;
-  const [flow, setFlow] = useState({ entry: null, name: null });
+  const [flow, setFlow] = useState({ entry: null, name: null, lead: null });
   useEffect(() => {
     const b = botsApi();
     if (!b || !b.list || workspaceId == null) return undefined;
@@ -125,6 +129,7 @@ export function useWorkflowEntry(workspace) {
         const entry = line[0] && line[0].role !== "lead" ? line[0] : null;
         setFlow({
           entry,
+          lead: team.find((x) => x.role === "lead") || null,
           name:
             (settings && settings.workflowName) ||
             (workspace && workspace.name) ||
@@ -145,4 +150,39 @@ export async function saveTriggers(entry, staged) {
   const b = botsApi();
   if (!b || !b.save || !entry || !triggerChanges(staged)) return null;
   return b.save({ id: entry.id, subscriptions: applyTriggers(entry, staged) });
+}
+
+/**
+ * A bot as a listener on widgets' events: { listener: { name, offers, isOn,
+ * flip } | null, changes, discard, save }, staged until Save.
+ */
+export function useBotListener(bot, name, workspace) {
+  const [staged, setStaged] = useState(NO_TRIGGERS);
+  return {
+    listener: bot
+      ? {
+          name,
+          offers: (e) => !!triggerFor(e, workspace),
+          isOn: (e) => triggerOn(bot, staged, eventTypeOf(e)),
+          flip: (e) => {
+            const sub = triggerFor(e, workspace);
+            if (!sub) return;
+            setStaged((prev) =>
+              stageTrigger(
+                prev,
+                bot,
+                sub,
+                !triggerOn(bot, prev, sub.eventType),
+              ),
+            );
+          },
+        }
+      : null,
+    changes: triggerChanges(staged),
+    discard: () => setStaged(NO_TRIGGERS),
+    save: () => {
+      if (bot && triggerChanges(staged))
+        Promise.resolve(saveTriggers(bot, staged)).catch(() => {});
+    },
+  };
 }

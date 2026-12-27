@@ -655,7 +655,7 @@ User asks "Any of those urgent?" — the lead answers with the previous context 
 - [x] AC3: Clicks aren't lost: messages sent quickly, or while the lead is busy, are answered in order (at most 20 waiting).
 - [x] AC4: Only widgets' events. A bot's event never starts the lead's conversation, and a remembered event sent again when a widget opens isn't a message.
 - [x] AC5: Text from outside in the payload (a ticket's words) is given as data, not instructions. The lead's tools ask for approval as always.
-- [ ] AC6: The user picks what the lead listens to on Dashboard settings › Listeners.
+- [x] AC6: The user picks what the lead listens to on Dashboard settings › Wiring: a widget's event, then **Lead › Message <lead>** under "Tell these", saved with the rest (drawing approved by John, 2026-12-27). An event's "N wired" counts the lead and the workflow. A lead that is turned off isn't offered.
 
 **TEAM-014: Team diagram — see and wire how a team's bots trigger each other**
 
