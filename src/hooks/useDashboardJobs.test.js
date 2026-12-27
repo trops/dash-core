@@ -1,7 +1,11 @@
 /** The jobs a widget may read: its own dashboard's, and nothing to run. */
 import React from "react";
 import { renderHook, waitFor } from "@testing-library/react";
-import { useDashboardJob, useDashboardJobs } from "./useDashboardJobs";
+import {
+  useDashboardJob,
+  useDashboardJobs,
+  widgetJob,
+} from "./useDashboardJobs";
 import { WidgetContext } from "../Context/WidgetContext";
 
 const goal = {
@@ -121,4 +125,17 @@ it("another dashboard's job is no job", async () => {
   const { result } = renderHook(() => useDashboardJob("job_1"), on(8));
   await waitFor(() => expect(bots.getJob).toHaveBeenCalled());
   expect(result.current.job).toBeNull();
+});
+
+it("says when a job is only the lead answering, not work on the item", () => {
+  const lead = { id: "s0", botId: "l", botName: "Planner", status: "done" };
+  const coder = { id: "s1", botId: "c", botName: "Coder", status: "running" };
+  const talk = widgetJob({ id: "j", leadId: "l", steps: [lead] });
+  expect(talk).toMatchObject({ talk: true, steps: [{ lead: true }] });
+  // The lead put a bot to work: now it's a job.
+  const work = widgetJob({ id: "j", leadId: "l", steps: [lead, coder] });
+  expect(work.talk).toBe(false);
+  expect(work.steps.map((s) => s.lead)).toEqual([true, false]);
+  // In the line, with no conversation behind it, the lead is a step too.
+  expect(widgetJob({ id: "j", steps: [lead] }).talk).toBe(false);
 });

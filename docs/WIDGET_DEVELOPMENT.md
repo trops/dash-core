@@ -234,6 +234,7 @@ import { useDashboardJob, useDashboardJobs } from "@trops/dash-core";
 const { jobs, loading } = useDashboardJobs({ limit: 20 }); // newest first, live
 const { job, open } = useDashboardJob(jobs[0]?.id);
 // job.steps: [{ id, name, status, text, handoff, checks }], job.next: bots still to come
+// job.talk: only the lead so far (it's answering a question); step.lead: the lead's own step
 // open(stepId) shows the job on Dash's Jobs screen
 ```
 

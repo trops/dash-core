@@ -108,6 +108,8 @@ on (team-dashboards TD-005), and only the user approves or stops a job, on the J
       bots still to come. Another dashboard's job is null.
 - [x] AC3: Neither gives the folder on this computer, what the bots were told, or a way to approve, run or stop.
 - [x] AC4: `open(stepId)` shows the job on the dashboard's Jobs screen, at that step.
+- [x] AC5: A question to the lead is a job too: `talk` says only the lead has worked on it, so a widget doesn't
+      show it as work on the ticket. `step.lead` marks the lead's own step.
 
 ### LJV-005: A widget's event says which ticket it's about (P1)
 

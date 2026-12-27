@@ -45,11 +45,14 @@ export function widgetChecks(goal) {
 /** One job as a widget sees it. `goals`: the steps' checks, by goal id. */
 export function widgetJob(job, goals = {}, ahead = []) {
   if (!job) return null;
+  const byLead = (s) => !!job.leadId && s.botId === job.leadId;
   return {
     id: job.id,
     number: job.number || null,
     status: job.status,
     title: job.title || "",
+    // Only the lead so far: it's answering, nobody works on the item yet.
+    talk: !!job.leadId && (job.steps || []).every(byLead),
     item: job.item ? { ...job.item } : null,
     branch: (job.workspace && job.workspace.branch) || null,
     createdAt: job.createdAt || null,
@@ -60,6 +63,7 @@ export function widgetJob(job, goals = {}, ahead = []) {
       return {
         id: s.id,
         name: s.botName || "A bot",
+        lead: byLead(s),
         status: s.status,
         text: said.prose,
         handoff: said.handoff,
