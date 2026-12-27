@@ -200,7 +200,7 @@ _(2026-12-11, John, screen map 27–28: "Every dashboard has its lead. It's crea
 **Acceptance Criteria:**
 
 - [x] AC1: When a dashboard is created (or first opened, for existing dashboards), Dash creates its **lead**: a bot with `role: "lead"`, named "<Dashboard> Lead", in that dashboard's team.
-- [x] AC2: The lead is **idle by default**: no schedule, no subscriptions, and no model calls until the user (or an outside app, through Dash's MCP server) asks it something. An untouched lead costs $0.
+- [x] AC2: The lead is **idle by default**: no schedule, no subscriptions, and no model calls until the user (or an outside app, through Dash's MCP server) asks it something. An untouched lead costs $0. _(2026-12-27, John: it may listen to a widget's event the user picks for it, TEAM-019. Bots' events still never start it.)_
 - [~] AC3: The lead introduces itself once, non-blockingly, in the Bots tab and the Activity panel: what it is, what it can do ("Ask me what the team is doing, or ask me to add a bot"), and how to turn it off. _(The "add a bot" line arrives with TEAM-005. Consolidation Phase 2c-2: asked to add a bot — or a widget, or a layout change — the lead hands it to the Dash team; see TEAM-005.)_ _(2026-10-22: the intro card lived in `TeamLeadSection`, removed in consolidation Phase 2a; nothing shows it now — `bots.dismissLeadIntro` is still in the API, unused. Turn off/on is in the Bots view.)_
 - [x] AC4: The lead's tools are **read-only team tools** served in-process (like `memory_*`): `team_list_bots`, `team_get_bot`, `team_recent_runs` (summaries, statuses, errors), `team_memory_read`, plus `team_providers` and `find_providers` (`propose_bot`, TEAM-005, was removed in consolidation Phase 2c-2). It has no provider (MCP) tools unless the user explicitly adds them. _(2026-12-22, John: a connection the user gives a lead now works. It uses its tools itself, with the same approvals and tool limits as any bot; asked from outside Dash (`via: "mcp"`) it can't. Before, they were ignored. Still no engine built-ins and no memory writes.)_
 - [x] AC5: The user can rename the lead, change its model, or **turn it off**. Turning it off removes the lead from that dashboard and stops auto-creating it there; it can be turned back on from the Bots tab. _(Now the Bots view: "Team lead is off" with turn on.)_ _(2026-12-19: turning it off stays, from the Team page's lead tile (DASH-337 D8c); "stops auto-creating it there" still holds. The Bots tab is gone: Turn off lead turns it back on there. Renaming it and changing its model stay.)_
@@ -638,6 +638,24 @@ User asks "Any of those urgent?" — the lead answers with the previous context 
 - [ ] Documentation updated
 
 ---
+
+**TEAM-019: A widget can message the lead**
+
+> As someone using a dashboard,
+> I want to click something in a widget and have the lead take it from there,
+> so that I can say "Work on DASH-123" by clicking the ticket.
+
+**Priority:** P1
+**Status:** In Progress (John, 2026-12-27: "if the widget publishes an event (with message) a bot can subscribe to that event and handle it accordingly (like a conversation) but only to the lead")
+
+**Acceptance Criteria:**
+
+- [x] AC1: When the lead listens to a widget's event, the event's `message` arrives as a conversation with the lead, as if the user had typed it, and the lead answers there. With no `message`, the `item` it names is used.
+- [x] AC2: The `item` it names (a ticket) is the job's from the start (live-job-view LJV-005).
+- [x] AC3: Clicks aren't lost: messages sent quickly, or while the lead is busy, are answered in order (at most 20 waiting).
+- [x] AC4: Only widgets' events. A bot's event never starts the lead's conversation, and a remembered event sent again when a widget opens isn't a message.
+- [x] AC5: Text from outside in the payload (a ticket's words) is given as data, not instructions. The lead's tools ask for approval as always.
+- [ ] AC6: The user picks what the lead listens to on Dashboard settings › Listeners.
 
 **TEAM-014: Team diagram — see and wire how a team's bots trigger each other**
 

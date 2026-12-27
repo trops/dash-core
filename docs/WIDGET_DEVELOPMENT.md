@@ -245,6 +245,15 @@ publishEvent("jobRequested", {
 });
 ```
 
+To ask the dashboard's lead for something, add a `message`: what the user meant by the click. When the user has the lead listen to the event, it arrives in the lead's conversation as their message.
+
+```javascript
+publishEvent("workRequested", {
+  message: "Work on DASH-266",
+  item: { id: "DASH-266", title: "Every button looks the same", url },
+});
+```
+
 Call `listen` once per widget: a second call replaces the first.
 
 ## Provider Integration

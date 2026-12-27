@@ -1287,6 +1287,7 @@ const botController = {
       if (!bots.includes(bot)) bots.push(bot);
     }
     for (const bot of bots) {
+      if (this._askedByWidget && this._askedByWidget(bot, event)) continue; // a message to the lead (TEAM-019)
       if (this._dryRunPass && this._dryRunPass(bot, event)) continue; // a dry run skips it (DASH-349)
       const loop = checkChain(
         event,
@@ -4683,6 +4684,8 @@ const botController = {
       from = null,
       // A task's job, made before the lead starts (DASH-28).
       jobId = null,
+      // What it's about, when a widget's message says (TEAM-019).
+      item = null,
     } = {},
   ) {
     const bot = this._store.get(botId);
@@ -4696,7 +4699,7 @@ const botController = {
     // A task (give_task), not a quick question (ask_team_lead): quick
     // questions would crowd the user's own conversations out of Recent.
     const kept =
-      /^(mcp-task|step)(:|$)/.test(via || "") && !conversationId
+      /^(mcp-task|step|widget)(:|$)/.test(via || "") && !conversationId
         ? this._keepBackgroundConversation(bot, shown || question, from)
         : null;
     const start = () =>
@@ -4710,6 +4713,7 @@ const botController = {
         conversationId: conversationId || (kept && kept.id) || null,
         ...(kept ? { onEvent: kept.onEvent } : {}),
         ...(jobId ? { jobId } : {}),
+        ...(item ? { item } : {}),
         // The job is named for what was asked, not the app's notes.
         ...(shown ? { jobTitle: shown } : {}),
       });
@@ -6702,6 +6706,7 @@ const botController = {
         leadName: bot.name,
         title: String(opts.jobTitle || opts.prompt || "").split("\n")[0],
         request: String(opts.jobTitle || opts.prompt || ""),
+        item: opts.item || null,
         startedBy: jobStartedBy(opts),
         conversationId: opts.conversationId || null,
       }).id;
