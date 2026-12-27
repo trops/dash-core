@@ -191,6 +191,35 @@ describe("checkList (DASH-150)", () => {
   });
 });
 
+describe("checkList: a stop you approved", () => {
+  const stop = {
+    kind: "bot-checks",
+    maxRounds: 3,
+    steps: [
+      { id: "step_work", kind: "bot", name: "Planner" },
+      { id: "step_c1", kind: "you", name: "You approve the plan" },
+    ],
+  };
+  const goal = (history, task) => ({
+    ...goalWith({ round: 1, maxRounds: 3, ...task, history }),
+    flow: { ...flow, ...stop },
+  });
+  const work = passed("step_work", 0);
+  const you = (status) => ({ by: "you", status, stepId: "step_c1", at: at(9) });
+
+  it("says approved, not that it didn't run", () => {
+    const g = goal([work, you("done")], { status: "done", stepId: null });
+    expect(checkList(g).rows).toMatchObject([
+      { name: "You approve the plan", state: "done", side: "approved" },
+    ]);
+  });
+
+  it("still says it didn't run when you closed the job", () => {
+    const g = goal([work, you("close")], { status: "closed", stepId: null });
+    expect(checkList(g).rows).toMatchObject([{ state: "off" }]);
+  });
+});
+
 describe("feedLines (DASH-168)", () => {
   const events = [
     {

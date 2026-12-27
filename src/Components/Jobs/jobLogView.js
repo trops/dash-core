@@ -107,6 +107,15 @@ export function checkList(goal, { now = Date.now() } = {}) {
     const i = fails.indexOf(rec);
     return i >= 0 ? thens[i] || null : null;
   };
+  // The stops you approved this try: your own move, not a check's record.
+  const approved = new Set(
+    history
+      .filter(
+        (h) =>
+          h.by === "you" && h.status === "done" && roundOf.get(h) === round,
+      )
+      .map((h) => h.stepId),
+  );
   let nextSeen = false;
   const rows = checks.map((c) => {
     const rec = latest.get(c.id);
@@ -149,6 +158,11 @@ export function checkList(goal, { now = Date.now() } = {}) {
         row.state = c.kind === "you" ? "you" : "warn";
         row.side = c.kind === "you" ? "waits for your look" : "came to you";
       }
+      return row;
+    }
+    if (c.kind === "you" && approved.has(c.id)) {
+      row.state = "done";
+      row.side = "approved";
       return row;
     }
     if (finished) {

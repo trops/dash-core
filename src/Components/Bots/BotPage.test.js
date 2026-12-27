@@ -12,6 +12,7 @@ import {
   fireEvent,
   within,
   waitFor,
+  cleanup,
 } from "@testing-library/react";
 import { AppContext } from "../../Context/App/AppContext";
 
@@ -157,7 +158,7 @@ describe("BotPage header", () => {
     expect(screen.queryByTestId("chat-stub")).toBeNull();
   });
 
-  it("the board's ⧉ Duplicate then ⋯ sit at the right; the kept host actions before them; no Run now / Pause (DASH-338)", () => {
+  it("the board's ⧉ Duplicate then ⋯ sit at the right; Turn on / Pause and the host's actions before them; no Run now / Stop (DASH-338)", () => {
     setup({
       actions: <button>Host</button>,
       menuItems: [
@@ -165,10 +166,11 @@ describe("BotPage header", () => {
         { label: "Remove step", onClick: () => {} },
       ],
     });
-    // No Run now / Stop / Pause in the title (John, 2026-12-16).
+    // No Run now / Stop in the title (John, 2026-12-16).
     expect(screen.queryByTestId("bot-run-controls")).toBeNull();
     expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    const pause = screen.getByRole("button", { name: "Pause" });
     const more = screen.getByRole("button", { name: "More actions" });
     const host = screen.getByRole("button", { name: "Host" });
     const dup = screen.getByRole("button", { name: "Duplicate" });
@@ -176,8 +178,24 @@ describe("BotPage header", () => {
       host.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
+      pause.compareDocumentPosition(dup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
       dup.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("Turn on / Pause turns this one bot on or off at once (John, 2026-12-27)", () => {
+    const first = setup({}, { paused: new Set(["b1"]) });
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(/^Paused/);
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", false);
+    if (first && first.unmount) first.unmount();
+    else cleanup();
+    setup();
+    expect(screen.getByTestId("bot-page-status")).toHaveTextContent(/^On/);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(mockContacts.setBotPaused).toHaveBeenCalledWith("b1", true);
   });
 
   it("the ⋯ lists the host's items and runs the one picked (DASH-338)", () => {

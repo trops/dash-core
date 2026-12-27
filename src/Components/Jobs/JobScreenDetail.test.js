@@ -386,6 +386,22 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a job's files: the bot that changed them, never a plan's", () => {
+    // eslint-disable-next-line global-require
+    const { jobFilesText } = require("./jobText");
+    const files = ["src/a.js", "test/a.test.js"];
+    const plan = { botName: "Planner", handoff: { files } };
+    const code = { botName: "Coder", handoff: { files, branch: "fix/D-1" } };
+    const review = { botName: "Reviewer", handoff: { status: "ok" } };
+    expect(jobFilesText({ steps: [plan] })).toBe("");
+    expect(jobFilesText({ steps: [plan, code, review] })).toBe(
+      "src/a.js · test/a.test.js on fix/D-1",
+    );
+    expect(
+      jobFilesText({ workspace: { dir: "~/D-1" }, steps: [plan, code] }),
+    ).toBe("~/D-1");
+  });
+
   it("stepFiles reads the handoff's files", () => {
     // eslint-disable-next-line global-require
     const { stepFiles } = require("./JobStepLog");

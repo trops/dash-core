@@ -29,6 +29,8 @@ export function widgetChecks(goal) {
     rows: list.rows.map((r) => ({
       id: r.id,
       name: r.name,
+      // "you": a stop you approve yourself.
+      kind: r.kind,
       reviewer: r.reviewer || null,
       status: CHECK_STATE[r.state] || "waiting",
       text: r.reason || "",

@@ -127,12 +127,15 @@ function leadInLine(store, bot, opts = {}) {
 
 /**
  * A lead's run that is a conversation, not team work: any lead's run but a
- * step in its team's line (leadInLine). Its answer stays off the bus.
+ * step in its team's line (leadInLine), or that step's next try after its
+ * checks sent it back (`ownWork`). Its answer stays off the bus.
  */
 function leadTalks(store, botId, opts = {}) {
   const bot =
     store && typeof store.get === "function" ? store.get(botId) : null;
-  return !!bot && bot.role === "lead" && !leadInLine(store, bot, opts);
+  if (!bot || bot.role !== "lead") return false;
+  if (opts && opts.trigger === "flow" && opts.ownWork === true) return false;
+  return !leadInLine(store, bot, opts);
 }
 
 module.exports = {

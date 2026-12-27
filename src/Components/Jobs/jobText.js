@@ -322,6 +322,33 @@ export function workspaceText(job) {
   return ws.branch ? `${ws.dir} on ${ws.branch}` : ws.dir;
 }
 
+const namesOf = (v) =>
+  Array.isArray(v)
+    ? v.filter(Boolean).join(" · ")
+    : typeof v === "string"
+      ? v.trim()
+      : "";
+
+/**
+ * The files a job changed: where its work is, else what the last bot that
+ * changed files handed on. `files` alone can be a plan's, so it counts only
+ * with the branch or commit the change is on.
+ */
+export function jobFilesText(job) {
+  const where = workspaceText(job);
+  if (where) return where;
+  for (const step of [...((job && job.steps) || [])].reverse()) {
+    const h = step && step.handoff;
+    if (!h || typeof h !== "object") continue;
+    const branch = typeof h.branch === "string" ? h.branch.trim() : "";
+    const names =
+      namesOf(h.files_changed || h.filesChanged || h.changed_files) ||
+      (branch || h.commit ? namesOf(h.files) : "");
+    if (names) return branch ? `${names} on ${branch}` : names;
+  }
+  return "";
+}
+
 export function searchJobs(jobs, query) {
   const q = String(query || "")
     .trim()

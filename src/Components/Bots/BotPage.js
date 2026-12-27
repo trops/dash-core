@@ -243,6 +243,9 @@ export const BotPage = ({
   const running = (c.running || EMPTY).map((r) => (r && r.id) || r);
   const { isPaused, isOver } = run;
   const { isLead } = ctx;
+  // Turn on / Pause, for this bot only: the Workflow's are the whole
+  // team's. Dash's own roles have theirs on the Dash team's page.
+  const canPause = run.canPause && !isTeamRole;
   const status = isOver
     ? "Over budget"
     : botStatus({
@@ -278,9 +281,9 @@ export const BotPage = ({
             ? `you talk to it through ${teamLead.name}`
             : "its dashboard has no lead yet";
   // The board's title status (DASH-338): its place ("Step 3 of Fix DASH
-  // bugs", a lead's "Lead of <team>"), then how you talk to it. A run
-  // state other than Idle (Running, Paused, Needs approval, Failed, Over
-  // budget) is kept first; the board draws an idle bot.
+  // bugs", a lead's "Lead of <team>"), then how you talk to it. Its state
+  // is first (Paused, Running, Failed…); an idle bot you can pause is "On",
+  // the word that goes with its Pause (John, 2026-12-27).
   const oneRow = teamRows.length === 1 ? teamRows[0] : null;
   const place = isTeamRole
     ? "Dash team"
@@ -294,7 +297,7 @@ export const BotPage = ({
             ? ws.name
             : "No dashboard";
   const statusLine = [
-    status === "Idle" ? null : status,
+    status === "Idle" ? (canPause ? "On" : null) : status,
     place,
     isLead ? null : talkLine,
     bot.installedFrom
@@ -458,13 +461,21 @@ export const BotPage = ({
             <>
               {/* Kept, with no spot on the board: the host's actions and
                   Open conversation. First, so the board's ⧉ Duplicate and
-                  ⋯ keep its places at the right. No Run now / Stop / Pause
-                  here (John, 2026-12-16): running and pausing are on the
-                  Workflow and the lead (DASH-338). */}
+                  ⋯ keep its places at the right. No Run now / Stop here
+                  (John, 2026-12-16): running is on the Workflow and the
+                  lead (DASH-338). */}
               {actions}
               {/* No Open conversation (John, 2026-12-19, DASH-340): the
                   lead's icon in the right sidebar opens its conversation,
                   and a bot on no dashboard has none (DASH-341). */}
+              {/* Back (John, 2026-12-27): nothing else turned on one paused
+                  bot of a team. It saves at once, like Spending. */}
+              {canPause ? (
+                <Button2
+                  title={isPaused ? "Turn on" : "Pause"}
+                  onClick={run.togglePause}
+                />
+              ) : null}
               {canCopy ? (
                 <ButtonIcon3
                   icon="clone"
