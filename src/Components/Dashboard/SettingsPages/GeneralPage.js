@@ -20,13 +20,14 @@ import {
  * `Screens/Screen map › Dashboard Settings General`): the dashboard's
  * Name, Folder and Theme, then a Layout card with Scrollable and Pinned
  * sidebar. The same fields the layout editor's Dashboard and Theme tabs
- * set (they stay there too until that ticket moves them). What's changed
+ * set (they stay there too until that ticket moves them). Space between
+ * widgets (John, 2026-12-27) is on unless it's turned off. What's changed
  * waits for the window's Save with the other pages' changes.
  */
 
 /**
  * The page's values as saved: { name, menuId, themeKey, scrollable,
- * sidebarEnabled }. `scrollable` is the shown page's (the host reads it
+ * sidebarEnabled, widgetSpacing }. `scrollable` is the shown page's (the host reads it
  * from the layout being edited); a folder that's gone counts as none.
  */
 export function generalValues(
@@ -41,6 +42,7 @@ export function generalValues(
     themeKey: ws.themeKey || null,
     scrollable: !!scrollable,
     sidebarEnabled: !!ws.sidebarEnabled,
+    widgetSpacing: ws.widgetSpacing !== false,
   };
 }
 
@@ -68,7 +70,7 @@ export function generalChanges(saved = {}, staged = {}) {
         out.themeKey = value || null;
       continue;
     }
-    if (key === "scrollable" || key === "sidebarEnabled") {
+    if (["scrollable", "sidebarEnabled", "widgetSpacing"].includes(key)) {
       if (!!value !== !!saved[key]) out[key] = !!value;
     }
   }
@@ -120,6 +122,8 @@ export const HELP = {
     "On: the page scrolls, and each row is as tall as its number says. Off: the whole page fits the window and its rows share the height.",
   sidebar:
     "Adds a side panel to this dashboard that stays put on every page: its list of pages and any widgets you place in it.",
+  spacing:
+    "On: each widget is its own card with space around it. Off: widgets fill the dashboard edge to edge, with a thin line between them.",
 };
 
 /** "Make a folder": Settings › Dashboards with + New folder open. */
@@ -212,6 +216,12 @@ export function GeneralPage({ values, menuItems = [], themes = {}, onChange }) {
           help={HELP.sidebar}
           checked={values.sidebarEnabled}
           onChange={(sidebarEnabled) => onChange({ sidebarEnabled })}
+        />
+        <SwitchRow
+          label="Space between widgets"
+          help={HELP.spacing}
+          checked={values.widgetSpacing}
+          onChange={(widgetSpacing) => onChange({ widgetSpacing })}
         />
       </Card>
     </div>

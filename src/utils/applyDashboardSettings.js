@@ -10,7 +10,7 @@ import { applyBulkUserPrefs } from "./applyBulkUserPrefs";
  *
  * @param {object} workspace
  * General (DASH-333) goes last: name, folder (`menuId`, null for none),
- * theme, Pinned sidebar, and Scrollable on one page's root layout item
+ * theme, Pinned sidebar, Space between widgets, and Scrollable on one page's root layout item
  * (`pageId`, else the first page; a dashboard without pages, its own
  * layout).
  *
@@ -18,7 +18,7 @@ import { applyBulkUserPrefs } from "./applyBulkUserPrefs";
  *           listeners?: { adds?: Array, removes?: Array },
  *           prefs?: Array<{widgetId, key, value}>,
  *           general?: { name?, menuId?, themeKey?, sidebarEnabled?,
- *                       scrollable?, pageId? },
+ *                       widgetSpacing?, scrollable?, pageId? },
  *           accounts?: Record<string, string>,
  *           botAccounts?: Record<string, Record<string, string>> }} changes
  * @returns {object}
@@ -75,6 +75,7 @@ const GENERAL_FIELDS = [
   "menuId",
   "themeKey",
   "sidebarEnabled",
+  "widgetSpacing",
   "scrollable",
 ];
 
@@ -94,6 +95,7 @@ function applyGeneral(workspace, general) {
   if ("themeKey" in general) next.themeKey = general.themeKey || null;
   if ("sidebarEnabled" in general)
     next.sidebarEnabled = !!general.sidebarEnabled;
+  if ("widgetSpacing" in general) next.widgetSpacing = !!general.widgetSpacing;
   if ("scrollable" in general) {
     const on = !!general.scrollable;
     if (Array.isArray(next.pages) && next.pages.length > 0) {

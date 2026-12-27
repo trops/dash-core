@@ -3371,7 +3371,12 @@ const DashboardStageInner = ({
       <DndProvider backend={HTML5Backend}>
         <EditSelectionContext.Provider value={editSelectionValue}>
           <style>{HOME_CSS}</style>
-          <div className="dash-home flex flex-row flex-1 overflow-hidden">
+          <div
+            className="dash-home flex flex-row flex-1 overflow-hidden"
+            data-widget-spacing={
+              workspaceSelected?.widgetSpacing === false ? "off" : "on"
+            }
+          >
             {!popout && !isEditingDashboard && (
               <DashSidebar
                 collapsed={sidebarCollapsed}

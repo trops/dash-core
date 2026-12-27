@@ -65,6 +65,7 @@ export const WorkspaceModel = (workspaceItem) => {
     "sidebarEnabled",
     "sidebarLayout",
     "sidebarWidth",
+    "widgetSpacing",
     "menuId",
     "version",
     "selectedProviders",
@@ -151,6 +152,8 @@ export const WorkspaceModel = (workspaceItem) => {
     "sidebarEnabled" in obj ? obj["sidebarEnabled"] : false;
   workspace.sidebarLayout = "sidebarLayout" in obj ? obj["sidebarLayout"] : [];
   workspace.sidebarWidth = "sidebarWidth" in obj ? obj["sidebarWidth"] : 280;
+  // Space between widgets (Dashboard settings › General): on unless turned off.
+  if (obj.widgetSpacing === false) workspace.widgetSpacing = false;
   // workspace.layout =
   //     "layout" in obj
   //         ? sanitizeLayout(obj["layout"], workspace.id)

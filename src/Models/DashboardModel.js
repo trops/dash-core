@@ -69,6 +69,9 @@ export class DashboardModel {
     this.sidebarLayout = "sidebarLayout" in obj ? obj.sidebarLayout : [];
     this.sidebarWidth = "sidebarWidth" in obj ? obj.sidebarWidth : 280;
 
+    // Space between widgets: on unless turned off.
+    this.widgetSpacing = obj.widgetSpacing !== false;
+
     // Multi-page support: every workspace always has at least one page.
     // Existing multi-page workspaces load as-is; single-page workspaces
     // are auto-migrated by wrapping their layout into a page.
@@ -202,6 +205,7 @@ export class DashboardModel {
     if (this.brief) ws.brief = this.brief;
     if (this.serviceAccounts) ws.serviceAccounts = this.serviceAccounts;
     if (this.botAccounts) ws.botAccounts = this.botAccounts;
+    if (!this.widgetSpacing) ws.widgetSpacing = false;
     if (this.sidebarEnabled || this.sidebarLayout?.length > 0) {
       ws.sidebarEnabled = this.sidebarEnabled;
       ws.sidebarLayout = this.sidebarLayout;

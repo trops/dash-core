@@ -166,6 +166,7 @@ async function exportDashboardConfig(
               sidebarEnabled: workspace.sidebarEnabled !== false,
             }
           : {}),
+        ...(workspace.widgetSpacing === false ? { widgetSpacing: false } : {}),
         menuId: workspace.menuId || 1,
       },
       widgets,
@@ -1950,6 +1951,7 @@ async function prepareDashboardForPublish(
               sidebarEnabled: workspace.sidebarEnabled !== false,
             }
           : {}),
+        ...(workspace.widgetSpacing === false ? { widgetSpacing: false } : {}),
         menuId: workspace.menuId || 1,
       },
       widgets,

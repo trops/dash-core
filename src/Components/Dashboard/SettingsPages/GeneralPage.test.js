@@ -142,6 +142,21 @@ describe("General page", () => {
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });
 
+  it("Space between widgets is on until it's turned off, and is saved", () => {
+    expect(generalValues({}).widgetSpacing).toBe(true);
+    const { onSaveAll } = renderGeneral();
+    const spacing = screen.getByRole("switch", {
+      name: "Space between widgets",
+    });
+    expect(spacing).toBeChecked();
+    fireEvent.click(spacing);
+    expect(changes()).toHaveTextContent("1 unsaved change");
+    fireEvent.click(screen.getByText("Save"));
+    expect(onSaveAll.mock.calls[0][0].general).toMatchObject({
+      widgetSpacing: false,
+    });
+  });
+
   it("putting a value back, or emptying the name, isn't a change", () => {
     renderGeneral();
     const pinned = screen.getByRole("switch", { name: "Pinned sidebar" });
@@ -179,6 +194,7 @@ describe("generalValues / generalChanges", () => {
       themeKey: "theme-default",
       scrollable: true,
       sidebarEnabled: false,
+      widgetSpacing: true,
     });
   });
 
