@@ -185,23 +185,34 @@ api.readData({
 ### Event Publishing
 
 ```javascript
-// Publish an event (other widgets can listen)
-api.publishEvent("search-completed", { query: "test", results: 42 });
+import { useWidgetEvents } from "@trops/dash-core";
+
+const { publishEvent } = useWidgetEvents();
+
+// Something happened. Only widgets listening right now get it.
+publishEvent("searchCompleted", { query: "test", results: 42 });
+
+// Something is true now. A widget that starts listening later (swapped in,
+// added, on another page) gets the last one, marked `replay: true`.
+publishEvent("projectOpened", { name: "Bath Vanity" }, { remember: true });
 ```
+
+List every event in `events` in the widget's `.dash.js`. Use `remember` for what is open or selected, never for a command such as "send this".
 
 ### Event Listening
 
 ```javascript
-// Register listeners for events from other widgets
-api.registerListeners(["search-completed", "item-selected"], {
-  "search-completed": (payload) => {
-    console.log("Search:", payload.query);
-  },
-  "item-selected": (payload) => {
-    console.log("Selected:", payload.id);
-  },
-});
+const { listen, listeners } = useWidgetEvents();
+
+// `listeners` is what the user picked in the widget's settings.
+useEffect(() => {
+  listen(listeners, {
+    onProjectOpened: ({ message }) => setProject(message),
+  });
+}, [listen, listeners]);
 ```
+
+List every handler in `eventHandlers` in the widget's `.dash.js`. The user chooses which event each one listens for, so never write another widget's name in the code. That is what lets widgets be swapped.
 
 ## Provider Integration
 
