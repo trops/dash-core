@@ -146,6 +146,26 @@ describe("SwapWidget (US-013)", () => {
     expect(cards()[0]).toMatch(/Wood Picker/);
   });
 
+  test("no connection to match but listeners: the most kept first, no groups", () => {
+    mockMap["me.cal.Month"] = {
+      title: "Month",
+      providers: [{ type: "google-calendar", providerClass: "mcp" }],
+    };
+    show({
+      providers: {
+        Cal: { name: "Cal", type: "google-calendar", providerClass: "mcp" },
+      },
+      connections: {
+        same: [],
+        dashboard: [{ service: "google-calendar", name: "Cal" }],
+      },
+    });
+    expect(cards()[0]).toMatch(/Easy Sizes.*Keeps all 3 listeners/);
+    expect(cards()[1]).toMatch(/Wood Picker/);
+    expect(cards()[2]).toMatch(/Month.*Uses Google Calendar/);
+    expect(screen.queryByText(/already on this dashboard/)).toBeNull();
+  });
+
   test("search looks in names, descriptions and connections", () => {
     mockMap["me.no.Pages"] = {
       title: "Pages",

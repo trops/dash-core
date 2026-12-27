@@ -85,14 +85,22 @@ export function registryChoices(flatWidgets, map, links) {
     }));
 }
 
-/** Best first: by connection (AC10), then by the listeners it keeps. */
-export function rankChoices(choices, connections, appProviders) {
+/**
+ * Best first (AC10): by connection, then by the listeners it keeps. Not
+ * `grouped` (no connection to match, but listeners): the listeners first.
+ */
+export function rankChoices(choices, connections, appProviders, grouped) {
+  const byGroup = (a, b) => a.connection.group - b.connection.group;
   return choices
     .map((c) => {
       const connection = connectionFit(c.providers, connections, appProviders);
       return { ...c, connection, needs: connectionText(connection) };
     })
-    .sort((a, b) => a.connection.group - b.connection.group || byFit(a, b));
+    .sort((a, b) =>
+      grouped
+        ? byGroup(a, b) || byFit(a, b)
+        : b.fit.kept - a.fit.kept || byGroup(a, b) || byFit(a, b),
+    );
 }
 
 /** Every word typed is in its name, description, package or connections. */
@@ -169,6 +177,8 @@ export const SwapWidget = ({
   const [error, setError] = useState("");
   const [needsAuth, setNeedsAuth] = useState(null);
 
+  const grouped = connections.same.length > 0 || !links.total;
+
   const choices = useMemo(() => {
     const map = ComponentManager.map();
     const all = [
@@ -177,13 +187,14 @@ export const SwapWidget = ({
         ? []
         : registryChoices(registry.flatWidgets, map, links)),
     ];
-    return rankChoices(all, connections, appProviders);
+    return rankChoices(all, connections, appProviders, grouped);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     show,
     component,
     links,
     connections,
+    grouped,
     appProviders,
     registry.flatWidgets,
     version,
@@ -191,7 +202,9 @@ export const SwapWidget = ({
   const found = choices.filter((c) => matchesSearch(c, query.trim()));
   const shown = showAll ? found : found.slice(0, SWAP_PREVIEW);
   const more = found.length - shown.length;
-  const groups = [...new Set(shown.map((c) => c.connection.group))];
+  const groups = grouped
+    ? [...new Set(shown.map((c) => c.connection.group))]
+    : [null];
 
   // A registry widget is installed first; its component is registered a
   // moment after.
@@ -267,18 +280,20 @@ export const SwapWidget = ({
         </span>
       ) : null}
       {groups.map((group) => {
-        const title = groupTitle(group, connections.same);
+        const title = group && groupTitle(group, connections.same);
         return (
           <section
-            key={group}
-            aria-label={title}
+            key={group || "all"}
+            aria-label={title || "Widgets"}
             className="flex flex-col gap-2"
           >
-            <span className={`pt-1 text-xs font-medium ${t.muted}`}>
-              {title}
-            </span>
+            {title ? (
+              <span className={`pt-1 text-xs font-medium ${t.muted}`}>
+                {title}
+              </span>
+            ) : null}
             {shown
-              .filter((c) => c.connection.group === group)
+              .filter((c) => !group || c.connection.group === group)
               .map((c) => (
                 <Choice
                   key={c.key}
