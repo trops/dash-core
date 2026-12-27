@@ -277,7 +277,11 @@ export const EditPanel = ({
                       code by hand) or put another in its place. Someone
                       else's is remixed: a copy that's yours. Secondary: the
                       dashboard's Save stays the one main button. */}
-                  <div className="flex flex-row gap-2 [&>*]:flex-1">
+                  <div
+                    className={`grid gap-2 ${
+                      canChange && swap?.open ? "grid-cols-2" : "grid-cols-1"
+                    }`}
+                  >
                     {canChange ? (
                       <Button2
                         title={changeWord}
