@@ -195,8 +195,10 @@ export const GoalsView = ({
       <div className="flex-1 min-h-0 flex flex-row items-stretch">
         <section
           aria-label="Jobs list"
-          className="flex-none min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4"
-          style={{ width: 520 }}
+          className="min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4"
+          // Gives up its width first: with the lead's panel open in a small
+          // window, the job beside it stays readable (PRD AC10d).
+          style={{ flex: "0 1 520px", minWidth: 0 }}
         >
           <SearchInput
             placeholder="Search jobs"
@@ -288,8 +290,8 @@ export const GoalsView = ({
         </section>
         <section
           aria-label="Job"
-          className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
-          style={{ borderLeft: HAIRLINE }}
+          className="min-w-0 min-h-0 flex flex-col overflow-hidden"
+          style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 55%)" }}
         >
           {selectedJob ? (
             <div
