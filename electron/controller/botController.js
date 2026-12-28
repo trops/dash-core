@@ -218,6 +218,7 @@ const {
   TEAM_TOOLS,
   handleTeamTool,
 } = require("../bots/teamTools");
+const { LEAD_SKILLS, leadWorkRefusal } = require("../bots/leadBuiltIn");
 const {
   isLead,
   leadOf,
@@ -1218,6 +1219,8 @@ const botController = {
       builtin: builtinFor(bot, { dashboardName }),
       user: userPartOf(bot, { dashboardName }),
       notice: bot.layersNotice === true,
+      // Every lead's built-in skills, for its Skills page (AC13).
+      ...(isLead(bot) ? { skills: LEAD_SKILLS } : {}),
     };
   },
 
@@ -2225,6 +2228,9 @@ const botController = {
       this._botCheckContext(current),
     );
     errors.push(...teams.errors);
+    // A lead takes no work of its own (TEAM-002 AC12).
+    const leadWork = leadWorkRefusal(current, whole);
+    if (leadWork) errors.push(leadWork);
     return { definition, sample, isNew, whole, errors, warnings };
   },
 
@@ -10079,6 +10085,21 @@ const botController = {
             this._approvals.list().map((a) => a.request || {}),
           askBot: (_teamCtx, member, request) =>
             this._leadAskBot(caller, member, request),
+          // How the user likes answers (AC14): only in the user's own
+          // conversation in Dash, not for an outside app or a schedule.
+          ...(this._inUserRun(caller.id) &&
+          !isOutsideCaller(
+            leadRunInfo(this._runVia ? this._runVia.get(caller.id) : null)
+              .leadVia,
+          )
+            ? {
+                savePreferences: (instructions) =>
+                  this.save(
+                    { id: caller.id, instructions },
+                    { notAChange: true },
+                  ),
+              }
+            : {}),
           askDashTeam: (_teamCtx, role, request) =>
             this._leadAskDashTeam(caller, role, request),
         },

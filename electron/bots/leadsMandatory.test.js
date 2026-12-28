@@ -219,6 +219,62 @@ describe("every dashboard has its lead (DASH-341, screen map 27–28)", () => {
     assert.equal(c.ensureEveryLead(), 0);
   });
 
+  const withWork = () =>
+    memoryStore([
+      {
+        id: "lead_1",
+        role: "lead",
+        workspaceId: "1",
+        name: "Home Lead",
+        provider: "p1",
+        mcpServers: ["Slack"],
+        toolSelections: { Slack: ["send"] },
+        skills: ["slack-approval"],
+      },
+    ]);
+
+  it("a lead's connections and skills go to one new bot, once (TEAM-002 AC12)", () => {
+    writeDashboards([{ id: "1", name: "Home" }]);
+    const store = withWork();
+    const c = fake(store);
+    c._appId = APP;
+    c.ensureEveryLead();
+    const helpers = store.list().filter((b) => b.name === "Home Helper");
+    assert.equal(helpers.length, 1);
+    assert.deepEqual(helpers[0].mcpServers, ["Slack"]);
+    assert.deepEqual(helpers[0].toolSelections, { Slack: ["send"] });
+    assert.deepEqual(helpers[0].skills, ["slack-approval"]);
+    assert.equal(helpers[0].workspaceId, "1");
+    assert.equal(helpers[0].role, undefined);
+    assert.deepEqual(store.get("lead_1").mcpServers, []);
+    assert.deepEqual(store.get("lead_1").skills, []);
+    const n = store.list().length;
+    c.ensureEveryLead();
+    assert.equal(store.list().length, n);
+  });
+
+  it("the helper can't be made, or the lead can't be changed: the lead keeps everything", () => {
+    writeDashboards([{ id: "1", name: "Home" }]);
+    for (const broken of ["create", "update"]) {
+      const store = withWork();
+      const real = store[broken].bind(store);
+      store[broken] = (...a) => {
+        const patch = a[a.length - 1];
+        if (patch && (patch.mcpServers || patch.skills)) throw new Error("no");
+        return real(...a);
+      };
+      const c = fake(store);
+      c._appId = APP;
+      c.ensureEveryLead();
+      assert.deepEqual(store.get("lead_1").mcpServers, ["Slack"], broken);
+      assert.deepEqual(
+        store.list().filter((b) => /Helper/.test(b.name)),
+        [],
+        broken,
+      );
+    }
+  });
+
   it("a lead the user turned off stays off until it's turned on", () => {
     const store = memoryStore(
       [

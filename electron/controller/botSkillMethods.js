@@ -27,6 +27,7 @@ const { SkillLibrary, defaultBuiltinDir } = require("../skills/skillLibrary");
 const { without } = require("../skills/skillPlan");
 const { isDashTeam, roleSpec } = require("../bots/dashTeam");
 const { isOnTeam, asTeamMember } = require("../bots/teams");
+const { LEAD_SKILLS } = require("../bots/leadBuiltIn");
 
 /** The user's skills folder: <userData>/skills. */
 function userSkillsDir() {
@@ -40,12 +41,15 @@ function userSkillsDir() {
 
 /**
  * A Dash team bot with its role's built-in skills (dashTeam.js `skills`),
+ * or a team lead with every lead's (leadBuiltIn.js),
  * like its role's built-in instructions: Dash's, added at run time.
  */
 function withRoleSkills(bot) {
+  const own = Array.isArray(bot && bot.skills) ? bot.skills : [];
+  if (bot && bot.role === "lead")
+    return { ...bot, skills: [...LEAD_SKILLS, ...own] };
   if (!isDashTeam(bot)) return bot;
   const spec = roleSpec(bot.role);
-  const own = Array.isArray(bot.skills) ? bot.skills : [];
   const role = (spec && Array.isArray(spec.skills) && spec.skills) || [];
   return role.length ? { ...bot, skills: [...role, ...own] } : bot;
 }
@@ -431,3 +435,8 @@ Object.defineProperty(methods, "roleSkillDeps", {
 });
 
 module.exports = methods;
+// For its test: not a controller method.
+Object.defineProperty(module.exports, "withRoleSkills", {
+  value: withRoleSkills,
+  enumerable: false,
+});

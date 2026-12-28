@@ -66,9 +66,6 @@ describe("pageGroups", () => {
         pageGroups(pageContext(b, { hasDashboard: true })).map((g) => g.label),
       ).toEqual(["Watch", "The bot"]);
     }
-    expect(pageKeys(pageContext(lead, { hasDashboard: true }))).toContain(
-      "results",
-    );
     expect(pageKeys(pageContext(role))).not.toContain("results");
   });
 
@@ -93,10 +90,20 @@ describe("pageGroups", () => {
     expect(keys).not.toContain("cmds");
     expect(keys).not.toContain("runs");
     expect(keys).not.toContain("job");
-    // A lead has Setup and teardown and Its own settings (the Lead Window
-    // board, DASH-340).
-    expect(pageKeys(pageContext(lead))).toContain("steps");
-    expect(pageKeys(pageContext(lead))).toContain("job");
+    // A lead's job is built in (TEAM-002 AC12): no pages for doing work.
+    expect(pageKeys(pageContext(lead))).toEqual([
+      "activity",
+      "spend",
+      "used",
+      "log",
+      "soul",
+      "skills",
+      "model",
+    ]);
+    // Something about its tools opens SOUL.md, which says what it does.
+    expect(initialPage("settings", "providers", pageContext(lead))).toBe(
+      "soul",
+    );
   });
 
   it("a search matches a page's label or its words", () => {

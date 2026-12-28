@@ -465,7 +465,7 @@ describe("TeamPage — Team skills as the bot window's Skills list (80)", () => 
     const card = await screen.findByTestId("team-skills");
     await within(card).findByText("repo-map");
     expect(card).toHaveTextContent(
-      "1 of 2 on this team · Every bot on Kitchen Sink gets the skills ticked here. Always load puts a skill in every run's prompt.",
+      "1 of 2 on this team · Every bot on Kitchen Sink except its lead gets the skills ticked here. Always load puts a skill in every run's prompt.",
     );
     const groups = within(card).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([

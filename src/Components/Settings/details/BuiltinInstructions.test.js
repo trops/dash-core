@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 describe("built-in instructions in bot settings", () => {
-  it("a lead: built-in closed (the Lead Window board's small button, DASH-340), opens read-only; its own instructions are optional", async () => {
+  it("a lead: built-in closed (the Lead Window board's small button, DASH-340), opens read-only; what it does is said, not edited", async () => {
     mockApi();
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail bot={lead} providers={{}} onSave={onSave} />);
@@ -54,37 +54,59 @@ describe("built-in instructions in bot settings", () => {
     fireEvent.click(toggle);
     expect(screen.getByText(/team_ask_dash_team/)).toBeInTheDocument();
 
-    // Its own words, added after the built-in ones.
-    const own = screen.getByPlaceholderText(
-      "Add duties, preferences or tone. The built-in instructions always apply.",
+    // Its job is Dash's (TEAM-002 AC12): said, not edited.
+    expect(screen.getByTestId("lead-what-it-does")).toHaveTextContent(
+      "Passes work to the right bot",
     );
-    fireEvent.change(own, {
-      target: { value: "Always answer like a pirate." },
-    });
-    fireEvent.click(screen.getByText("Save"));
-    await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].instructions).toBe(
-      "Always answer like a pirate.",
-    );
+    expect(screen.queryByTestId("bot-instructions")).toBeNull();
   });
 
-  it("a lead saves with its own instructions emptied", async () => {
+  it("a lead keeps what it remembers when its name is saved", async () => {
     mockApi();
     const onSave = jest.fn().mockResolvedValue({});
     render(
       <BotDetail
-        bot={{ ...lead, instructions: "Old words" }}
+        bot={{ ...lead, instructions: "- Keep answers short" }}
         providers={{}}
         onSave={onSave}
       />,
     );
-    fireEvent.change(screen.getByDisplayValue("Old words"), {
-      target: { value: "" },
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Butler" },
     });
-    expect(screen.getByText("Save")).not.toBeDisabled();
     fireEvent.click(screen.getByText("Save"));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0].instructions).toBe("");
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      name: "Butler",
+      instructions: "- Keep answers short",
+    });
+  });
+
+  it("a lead's Skills: the built-in ones, read-only", async () => {
+    mockApi({
+      builtinInstructions: jest
+        .fn()
+        .mockResolvedValue({ builtin: LEAD_TEXT, skills: ["explain-a-job"] }),
+    });
+    window.mainApi.skills = {
+      list: jest.fn().mockResolvedValue([
+        {
+          name: "explain-a-job",
+          description: "What happened in a job. Load when asked.",
+          body: "# Explain",
+          source: "built-in",
+        },
+        { name: "mine", description: "Mine.", body: "x" },
+      ]),
+    };
+    render(
+      <BotDetail bot={lead} page="skills" providers={{}} onSave={jest.fn()} />,
+    );
+    expect(await screen.findByText("explain-a-job")).toBeInTheDocument();
+    expect(screen.getByText("What happened in a job.")).toBeInTheDocument();
+    expect(screen.queryByText("mine")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it("a Dash team role says role; the note about kept text closes for good", async () => {

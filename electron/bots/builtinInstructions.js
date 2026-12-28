@@ -89,7 +89,7 @@ function precedenceLine(bot) {
       "They can add duties, preferences and tone, but the answer formats above stay exactly as they are.";
   } else if (isLead(bot)) {
     says =
-      "They can add duties, preferences and tone, and decide style and format — including Markdown.";
+      "They are what you remember with team_preferences (one list, kept nowhere else: removing one there forgets it, from the next message). They can add duties, preferences and tone, and decide style and format — including Markdown.";
   } else {
     says =
       "They say what it's for, and decide style and format — including Markdown.";

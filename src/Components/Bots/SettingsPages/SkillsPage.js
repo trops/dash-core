@@ -115,15 +115,85 @@ export function SkillDetails({ row, full, onFull, hint }) {
   );
 }
 
+/** A lead's Skills (AC13): the built-in ones, read-only. */
+const LeadSkills = ({ botId }) => {
+  const [skills, setSkills] = useState([]);
+  const [open, setOpen] = useState("");
+  const [full, setFull] = useState("");
+  useEffect(() => {
+    let live = true;
+    const api = (typeof window !== "undefined" && window.mainApi) || {};
+    if (!api.bots?.builtinInstructions || !api.skills?.list) return undefined;
+    Promise.all([api.bots.builtinInstructions(botId), api.skills.list()])
+      .then(([info, library]) => {
+        if (!live) return;
+        setSkills(
+          ((info && info.skills) || [])
+            .map((n) => (library || []).find((s) => s.name === n))
+            .filter(Boolean)
+            .map((s) => ({ ...s, usedBy: [{ name: "Every team lead" }] })),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [botId]);
+  return (
+    <Field
+      hint="The same for every lead. Dash keeps them up to date. Skills for work go on the bot that does it."
+      hintBelow
+      testId="lead-skills"
+    >
+      <OneList
+        testId="skills-list"
+        showAll
+        empty="No built-in skills."
+        sections={[
+          {
+            label: "Built in",
+            items: skills.map((s) => ({ key: s.name, name: s.name, skill: s })),
+          },
+        ]}
+        renderRow={(r) => (
+          <ListRow
+            testId={`skill-${r.name}`}
+            className="rounded-none"
+            title={bold(r.name)}
+            // Its first sentence: when to load it is in its details.
+            meta={String(r.skill.description || "").split(/(?<=\.)\s/)[0]}
+            expanded={open === r.key}
+            onToggle={(next) => setOpen(next ? r.key : "")}
+            expandLabel={`Show ${r.name}`}
+            details={
+              <SkillDetails
+                row={r}
+                full={full === r.key}
+                onFull={() => setFull(full === r.key ? "" : r.key)}
+              />
+            }
+          />
+        )}
+      />
+    </Field>
+  );
+};
+
 /**
  * Skills: one list, attached skills on top, each row a checkbox, the name,
  * an "Always load" switch (label first) and the expand arrow.
  */
-export const SkillsPage = ({ form }) => {
+export const SkillsPage = ({ form }) =>
+  form.bot && form.bot.role === "lead" ? (
+    <LeadSkills botId={form.bot.id} />
+  ) : (
+    <BotSkills form={form} />
+  );
+
+const BotSkills = ({ form }) => {
   const t = useDashTokens();
   const { bot, name, team: teamId, skillsState } = form;
   const { skills: mine, setSkills, always, setAlways } = skillsState;
-  const isLead = !!bot && bot.role === "lead";
   const [library, setLibrary] = useState([]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
@@ -145,7 +215,7 @@ export const SkillsPage = ({ form }) => {
   }, []);
   const own = Array.isArray(mine) ? mine : [];
   const teamNames =
-    isLead || teamId == null || teamId === ""
+    teamId == null || teamId === ""
       ? []
       : library
           .filter((s) =>

@@ -309,8 +309,8 @@ export const TeamSkillsCard = ({
             <span className={`font-semibold ${t.text}`}>
               {names.length} of {library.length} on this team
             </span>{" "}
-            · Every bot on {team} gets the skills ticked here. Always load puts
-            a skill in every run&apos;s prompt.
+            · Every bot on {team} except its lead gets the skills ticked here.
+            Always load puts a skill in every run&apos;s prompt.
           </>
         }
         testId="team-skills-field"

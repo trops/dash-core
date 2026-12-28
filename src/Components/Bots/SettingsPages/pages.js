@@ -14,7 +14,8 @@ export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
  * [key, label, extra search words]. `when(ctx)` hides a page that doesn't
- * apply to this bot.
+ * apply to this bot. A lead has none of the pages for doing work: it tells
+ * you about its dashboard and passes work to its bots (TEAM-002 AC12).
  */
 const ALL_GROUPS = [
   {
@@ -50,12 +51,13 @@ const ALL_GROUPS = [
         label: "Tools and permissions",
         words:
           "providers services mcp approval ask folders built-in strict allow",
+        when: (c) => !c.isLead,
       },
       {
         key: "cmds",
         label: "Commands",
         words: "shell terminal allow deny block",
-        when: (c) => !c.isTeamRole,
+        when: (c) => !c.isTeamRole && !c.isLead,
       },
       {
         key: "model",
@@ -69,21 +71,19 @@ const ALL_GROUPS = [
         key: "results",
         label: "Results it reports",
         words: "results publishes reports lists outputs wiring widgets",
-        when: (c) => !c.isTeamRole,
+        when: (c) => !c.isTeamRole && !c.isLead,
       },
       {
         key: "steps",
         label: "Setup and teardown",
         words: "steps setup teardown always",
-        // A lead has it too, as the Lead Window board (DASH-340).
-        when: (c) => !c.isTeamRole,
+        when: (c) => !c.isTeamRole && !c.isLead,
       },
       {
         key: "job",
         label: "Its own settings",
         words: "settings values job",
-        // A lead too, as the Lead Window board (DASH-340).
-        when: (c) => !c.isTeamRole,
+        when: (c) => !c.isTeamRole && !c.isLead,
       },
     ],
   },
@@ -161,6 +161,8 @@ export function initialPage(tab, focus = null, ctx = {}) {
     (focus && FOCUS_PAGES[focus]) ||
     (keys.includes(tab) ? tab : TAB_PAGES[tab]) ||
     "activity";
+  // A lead has no tools of its own: SOUL.md says what it does.
+  if (ctx.isLead && focus && FOCUS_PAGES[focus]) return "soul";
   return keys.includes(want) ? want : "activity";
 }
 

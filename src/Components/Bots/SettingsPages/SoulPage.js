@@ -13,6 +13,7 @@ import {
 import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions";
 import { TestResult } from "../TestResult";
 import { AvatarField } from "./AvatarField";
+import { LeadWhatItDoes } from "./LeadWhatItDoes";
 import {
   BOT_TEMPLATES,
   editedSinceTemplate,
@@ -245,10 +246,10 @@ export const SoulPage = ({ form }) => {
         />
       )}
       {hasBuiltin && !isTeamRole ? (
-        // A lead, as the Lead Window board (DASH-340): Your instructions,
-        // then the built-in instructions' button under them.
+        // A lead (TEAM-002 AC12): what it does is Dash's, read-only, with
+        // the full text behind the built-in instructions' button.
         <>
-          <Field label="Your instructions">{soul}</Field>
+          <LeadWhatItDoes />
           <BuiltinInstructions botId={bot && bot.id} kind="lead" />
         </>
       ) : hasBuiltin ? (
