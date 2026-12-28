@@ -20,6 +20,7 @@ import { dashboardSummary } from "./dashboardSummary";
 import { useApprovalsByDashboard } from "./useApprovalsByDashboard";
 import { saveErrorText } from "../../utils/saveErrorText";
 import { dashboardCopy } from "../../utils/dashboardCopy";
+import { duplicateWithTeam } from "../../utils/dashboardTeamCopy";
 import {
   NOT_IN_A_FOLDER,
   dashboardsIn,
@@ -258,8 +259,12 @@ export const DashboardsPage = ({
   };
 
   // Not the registry package it came from; still credited (dashboardCopy).
-  const duplicate = (ws) =>
-    saveDashboard(dashboardCopy(ws))
+  // Its bots come too, copied (duplicateWithTeam), unless told otherwise.
+  const duplicate = (ws, { withBots = true } = {}) =>
+    (withBots
+      ? duplicateWithTeam(ws, { saveDashboard })
+      : saveDashboard(dashboardCopy(ws))
+    )
       .then(() => onReloadWorkspaces && onReloadWorkspaces())
       .catch((err) => notify("Couldn't duplicate the dashboard", err));
 

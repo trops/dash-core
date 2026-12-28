@@ -457,7 +457,7 @@ describe("DashboardsPage — dashboard detail", () => {
     );
   });
 
-  it("··· has Duplicate, Export ZIP (with and without bots), Publish…, Dashboard settings… and Delete dashboard… in red", () => {
+  it("··· has Duplicate and Export ZIP (with and without bots), Publish…, Dashboard settings… and Delete dashboard… in red", () => {
     setup();
     pickDash("Kitchen Sink");
     openMenu();
@@ -467,6 +467,7 @@ describe("DashboardsPage — dashboard detail", () => {
         .map((m) => m.textContent),
     ).toEqual([
       "Duplicate",
+      "Duplicate without bots",
       "Export ZIP with bots",
       "Export ZIP without bots",
       "Publish…",
@@ -501,6 +502,36 @@ describe("DashboardsPage — dashboard detail", () => {
       await screen.findByText("This dashboard can't be exported yet"),
     ).toBeInTheDocument();
     expect(screen.getByText("Only on your Mac.")).toBeInTheDocument();
+  });
+
+  it("Duplicate brings the bots; Duplicate without bots doesn't", async () => {
+    const save = jest.fn(async (b) => ({ id: "copy1", ...b }));
+    window.mainApi = {
+      bots: {
+        save,
+        list: async () => [
+          { id: "b1", name: "Digest", workspaceId: 7, instructions: "x" },
+        ],
+      },
+    };
+    const h = setup();
+    pickDash("Kitchen Sink");
+    openMenu();
+    fireEvent.click(menuItem("Duplicate"));
+    await waitFor(() => expect(h.dashApi.saveWorkspace).toHaveBeenCalled());
+    const copy = h.dashApi.saveWorkspace.mock.calls[0][1];
+    expect(copy.name).toBe("Kitchen Sink (Copy)");
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Digest", workspaceId: String(copy.id) }),
+    );
+
+    save.mockClear();
+    openMenu();
+    fireEvent.click(menuItem("Duplicate without bots"));
+    await waitFor(() =>
+      expect(h.dashApi.saveWorkspace).toHaveBeenCalledTimes(2),
+    );
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("every ··· action works", async () => {

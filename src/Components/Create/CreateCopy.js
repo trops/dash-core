@@ -14,7 +14,7 @@ import { CreateDetail, RowSwatches } from "./CreateDetail";
 import { CreateScreen } from "./CreateScreens";
 import { duplicateTheme } from "../AppPages/themeSummary";
 import { copyCandidates } from "../Bots/botCopy";
-import { copyDashboardWithTeam } from "../../utils/dashboardTeamCopy";
+import { duplicateWithTeam } from "../../utils/dashboardTeamCopy";
 import { scheduleLabel } from "./planChecklist";
 import {
   botCopySections,
@@ -251,32 +251,17 @@ export const CopyWay = ({
     setBusy(id);
     // Its team comes too (mark 72): each bot copied onto the copy, the
     // workflow pointing at the copies; the dashboard saved after.
-    let team = null;
     try {
-      const b = window.mainApi && window.mainApi.bots;
-      team =
-        b && b.save
-          ? await copyDashboardWithTeam(ws, {
-              bots,
-              save: b.save,
-              getTeamValues: b.getTeamValues,
-              setTeamValues: b.setTeamValues,
-              getTeamSettings: b.getTeamSettings,
-              setWorkflowName: b.setWorkflowName,
-            })
-          : null;
-      const made = await onDuplicate(ws, team ? team.workspace : null);
+      const made = await duplicateWithTeam(ws, {
+        bots,
+        saveDashboard: (copy) => onDuplicate(ws, copy),
+      });
       onMade({
         name: (made && made.name) || `${ws.name} (Copy)`,
         installed: false,
         workspace: made || null,
       });
     } catch (e) {
-      // A dashboard that didn't save takes its copied bots with it.
-      const b = window.mainApi && window.mainApi.bots;
-      if (team && b && b.delete)
-        for (const x of team.bots)
-          await Promise.resolve(b.delete(x.id)).catch(() => {});
       setError(
         `${ws.name || "That dashboard"} couldn't be copied: ${(e && e.message) || "try again"}.`,
       );
