@@ -250,11 +250,20 @@ export const CopyWay = ({
     if (!ws || !onDuplicate) return;
     setBusy(id);
     // Its team comes too (mark 72): each bot copied onto the copy, the
-    // workflow pointing at the copies; the dashboard saved after.
+    // workflow pointing at the copies (dashboardTeamCopy).
     try {
       const made = await duplicateWithTeam(ws, {
         bots,
         saveDashboard: (copy) => onDuplicate(ws, copy),
+        deleteDashboard: (copyId) =>
+          new Promise((resolve, reject) =>
+            dashApi.deleteWorkspace(
+              credentials.appId,
+              copyId,
+              resolve,
+              (e, err) => reject(err || e),
+            ),
+          ),
       });
       onMade({
         name: (made && made.name) || `${ws.name} (Copy)`,

@@ -85,21 +85,21 @@ test("every bot is copied onto the new dashboard with its role; hand-ons, checks
   // Three new bots on dashboard 99 (as text, like botCopy), their own names; the lead stays the lead.
   const made = saves.filter((d) => !d.id);
   expect(made.map((d) => [d.name, d.workspaceId, d.role])).toEqual([
-    ["Planner", "99", "lead"],
     ["Triage", "99", undefined],
     ["Coder", "99", undefined],
+    ["Planner", "99", "lead"],
   ]);
-  expect(made[2].skills).toEqual(["open-pr"]);
+  expect(made[1].skills).toEqual(["open-pr"]);
   // Then Coder's hand-on from Triage points at Triage's copy, and its check.
-  const coder = saves.find((d) => d.id === "new_3");
-  expect(coder.subscriptions[0].eventType).toBe(ev("local/triage", "new_2"));
-  expect(coder.subscriptions[0].source.instanceId).toBe("new_2");
-  expect(coder.checks.steps[0].sendBackTo).toBe("new_2");
+  const coder = saves.find((d) => d.id === "new_2");
+  expect(coder.subscriptions[0].eventType).toBe(ev("local/triage", "new_1"));
+  expect(coder.subscriptions[0].source.instanceId).toBe("new_1");
+  expect(coder.checks.steps[0].sendBackTo).toBe("new_1");
   // The dashboard: its own id, the workflow's first and the widget swapped.
   expect(r.workspace.id).toBe(99);
   expect(r.workspace.name).toBe("Code Factory (Copy)");
-  expect(r.workspace.workflow.first).toBe("new_2");
-  expect(r.workspace.pages[0].layout[0].userPrefs.botId).toBe("new_3");
+  expect(r.workspace.workflow.first).toBe("new_1");
+  expect(r.workspace.pages[0].layout[0].userPrefs.botId).toBe("new_2");
   expect(r.bots.map((b) => b.id)).toEqual(["new_1", "new_2", "new_3"]);
   // The original is untouched.
   expect(WS.workflow.first).toBe("b_tri");
@@ -180,9 +180,9 @@ test("its team's settings are copied, each bot named with its copy", async () =>
     copyTeamSettings,
   });
   expect(copyTeamSettings).toHaveBeenCalledWith(1, 7, [
-    { from: "b_lead", to: "new_1" },
-    { from: "b_tri", to: "new_2" },
-    { from: "b_cod", to: "new_3" },
+    { from: "b_tri", to: "new_1" },
+    { from: "b_cod", to: "new_2" },
+    { from: "b_lead", to: "new_3" },
   ]);
 });
 
@@ -195,7 +195,66 @@ describe("duplicateWithTeam", () => {
     const saveDashboard = jest.fn(async (d) => d);
     const made = await duplicateWithTeam(WS, { saveDashboard });
     expect(made.name).toBe("Code Factory (Copy)");
-    expect(made.workflow.first).toBe("new_2");
+    expect(made.workflow.first).toBe("new_1");
+  });
+
+  // Dash refuses a trigger from a widget whose dashboard isn't saved yet.
+  const widgetSub = {
+    eventType: "x.Ticket[5].workRequested",
+    source: { kind: "widget", instanceId: "5", workspaceId: "1" },
+  };
+  const started = [
+    BOTS[0],
+    { ...BOTS[1], subscriptions: [widgetSub] },
+    BOTS[2],
+  ];
+
+  test("a bot started by one of its widgets: its trigger is saved once the copy is", async () => {
+    let onDisk = null;
+    let n = 0;
+    const save = jest.fn(async (d) => {
+      for (const s of d.subscriptions || [])
+        if (s.source.kind === "widget" && s.source.workspaceId !== onDisk)
+          throw new Error("that widget isn't on that dashboard");
+      return d.id ? d : { ...d, id: `new_${++n}` };
+    });
+    window.mainApi = { bots: { save, list: async () => started } };
+    await duplicateWithTeam(WS, {
+      saveDashboard: async (d) => {
+        onDisk = String(d.id);
+        return d;
+      },
+    });
+    const wired = save.mock.calls
+      .map((c) => c[0])
+      .find((d) => d.id === "new_1");
+    expect(wired.subscriptions[0].source.workspaceId).toBe(onDisk);
+  });
+
+  test("a trigger that can't be saved takes the copy away again: the dashboard, then its bots", async () => {
+    const gone = [];
+    let n = 0;
+    const save = async (d) => {
+      if (d.id) throw new Error("refused");
+      return { ...d, id: `new_${++n}` };
+    };
+    window.mainApi = {
+      bots: {
+        save,
+        delete: async (id) => gone.push(id),
+        list: async () => started,
+      },
+    };
+    let copyId = null;
+    await expect(
+      duplicateWithTeam(WS, {
+        saveDashboard: async (d) => {
+          copyId = d.id;
+        },
+        deleteDashboard: async (id) => gone.push(id),
+      }),
+    ).rejects.toThrow("refused");
+    expect(gone).toEqual([copyId, "new_1", "new_2", "new_3"]);
   });
 
   test("leaves no bots behind when a bot or the dashboard can't be saved", async () => {
