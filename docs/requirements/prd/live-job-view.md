@@ -84,6 +84,8 @@ never shown (DASH-168).
         title, "Done · 2 min"), among the jobs by when it started; what waits on you comes first, runs too.
         There is no "Checked runs" heading. Search and Show find both (Failed too). Its source, tries and
         checks are on its page, not its row. It opens in the same panel as a job.
+        A job's earlier tries aren't listed again: they are on its page ("Try 1", "Show all of try 1"), unless
+        one still waits on you.
   - [x] AC8 (2026-12-28, John: "this looks great, but the job runs dont look like this in this sequence";
         drawing 27): **a job reads top to bottom, like a bot's own run**: who asked whom, each bot's tries, the
         check that failed and where it went, what passed, what you did, and who it was handed on to. A lead

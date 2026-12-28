@@ -64,7 +64,14 @@ export function sequenceOf(job, rows) {
     if (item.kind !== "step") continue;
     const why = whyOf(item.row.step);
     const after = steps[steps.indexOf(item.row) + 1];
-    if (after && whyOf(after.step).kind === "handon") item.next = after.name;
+    // A bot you sent back (or ran again) still got its work from the one
+    // before; a lead's turns follow each other without handing on.
+    const onward =
+      after &&
+      (whyOf(after.step).kind === "handon" ||
+        (["you", "manual"].includes(whyOf(after.step).kind) &&
+          ![item.row, after].some((r) => lead && r.step.botId === lead)));
+    if (onward) item.next = after.name;
     else if (why.kind === "asked") item.next = why.by || job.leadName || null;
     else if (!after && ahead.length) item.next = ahead[0].name;
   }

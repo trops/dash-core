@@ -93,9 +93,14 @@ export const GoalsView = ({
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
   );
   // Bots' own runs (DASH-170), in the same list as the jobs (LJV-003 AC7).
+  // A job's earlier tries are on its page (Try 1, Show all of try 1), not
+  // listed again as if they were jobs; one still waiting on you is.
   const index = jobIndex(jobs);
   const goals = shownGoals(allGoals)
-    .filter((g) => !inJobs.has(g.id))
+    .filter(
+      (g) =>
+        !inJobs.has(g.id) && (!index.ofGoal(g.id) || goalInFilter(g, "needs")),
+    )
     .sort(
       (a, b) =>
         String(b.createdAt || "").localeCompare(String(a.createdAt || "")) ||
@@ -165,7 +170,7 @@ export const GoalsView = ({
     !selectedJob &&
     shownGoalId &&
     (shown.some((g) => g.id === shownGoalId) ||
-      (filter === "all" && inJobs.has(shownGoalId)));
+      (filter === "all" && !!index.ofGoal(shownGoalId)));
   const { goal: opened } = useGoal(shownGoalId);
   const pick = (kind, id) => {
     setGoTo(null);

@@ -316,3 +316,26 @@ test("onStage: ← <dashboard> and Workflow move the dashboard's stage (DASH-339
   fireEvent.click(screen.getByRole("button", { name: /Workflow/ }));
   expect(onStage.mock.calls).toEqual([["dashboard"], ["bots"]]);
 });
+
+test("a job's earlier tries aren't listed again, unless one waits on you (LJV-003 AC7)", async () => {
+  const job = {
+    id: "job_16",
+    number: 16,
+    title: "Triage",
+    status: "failed",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    workspaceId: "7",
+    steps: [],
+    tries: [{ try: 1, refs: [{ goalId: working.id }, { goalId: ready.id }] }],
+  };
+  window.mainApi.bots = {
+    listJobs: jest.fn(async () => [job]),
+    getJob: jest.fn(async () => job),
+  };
+  renderView();
+  await screen.findByTestId("job-row");
+  await waitFor(() => expect(screen.queryByText(WORKING)).toBeNull());
+  const text = rows().map((r) => r.textContent);
+  expect(text.some((t) => t.includes(ready.title))).toBe(true);
+});

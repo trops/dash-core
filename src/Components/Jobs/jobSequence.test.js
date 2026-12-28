@@ -59,6 +59,15 @@ test("a chain: each hands on to the next, then the bots to come", () => {
   ]);
 });
 
+test("a bot you sent back still got its work from the one before", () => {
+  const job = { leadId: "lead", startedBy: { kind: "trigger" } };
+  const a = { id: "a", botId: "a", botName: "Triage", status: "done" };
+  const b = { id: "b", botId: "b", botName: "Planner", why: { kind: "you" } };
+  expect(told(job, [row(a), row(b)])[1]).toBe("Triage → Planner");
+  // Two turns with the lead don't hand on to each other.
+  expect(told(job, [row(lead), row({ ...lead, id: "l2" })])[1]).toBe("Lead");
+});
+
 const goal = (history, task = {}) => ({
   id: "g",
   createdAt: Date.parse(at(10)),
