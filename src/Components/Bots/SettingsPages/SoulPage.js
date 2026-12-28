@@ -14,7 +14,6 @@ import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions"
 import { TestResult } from "../TestResult";
 import { AvatarField } from "./AvatarField";
 import { LeadWhatItDoes } from "./LeadWhatItDoes";
-import { MoveLeadWork } from "./MoveLeadWork";
 import {
   BOT_TEMPLATES,
   editedSinceTemplate,
@@ -196,7 +195,6 @@ export const SoulPage = ({ form }) => {
     schedulePrompt,
     isCreating,
     newBot,
-    bots,
   } = form;
   const soul = (
     <TextArea
@@ -236,9 +234,6 @@ export const SoulPage = ({ form }) => {
   );
   return (
     <>
-      {hasBuiltin && !isTeamRole ? (
-        <MoveLeadWork lead={bot} bots={bots} />
-      ) : null}
       {nameField}
       {/* The Dash team's roles keep their icons; you talk to its lead. */}
       {newBot || (isTeamRole && bot.role !== "dashlead") ? null : (

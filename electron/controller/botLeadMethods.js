@@ -16,6 +16,7 @@
 const { followSwappedTriggers } = require("../bots/swappedTriggers");
 const { planEnsureLead } = require("../bots/teamLeads");
 const { setLeadEnabledIn } = require("../bots/leadToggle");
+const { helperFor } = require("../bots/leadBuiltIn");
 const { dashTeamBot } = require("../bots/dashTeam");
 const { planLost } = require("../bots/teamPlan");
 const {
@@ -128,11 +129,38 @@ module.exports = {
           dashboardName: ws.name || ws.label,
         });
         if (r && (r.created || r.reason === "restored")) made += 1;
+        if (r && r.lead)
+          this._giveLeadWorkToHelper(r.lead.id, ws.name || ws.label);
       } catch (_e) {
         // One dashboard mustn't stop the rest; it gets its lead on open.
       }
     }
     return made;
+  },
+
+  /**
+   * A lead from an older Dash with connections or skills: a bot on its
+   * dashboard takes them over (TEAM-002 AC12). The lead keeps them when the
+   * bot can't be made; a bot whose lead couldn't be changed goes again.
+   * @returns {object|null} the bot made
+   */
+  _giveLeadWorkToHelper(leadId, dashboardName) {
+    const lead = this._store.get(leadId);
+    const plan = helperFor(lead, {
+      dashboardName,
+      names: this._store.list().map((b) => b.name),
+    });
+    if (!plan) return null;
+    const helper = this._store.create(plan.helper);
+    try {
+      this._store.update(lead.id, plan.leadPatch);
+    } catch (err) {
+      this._store.delete(helper.id);
+      throw err;
+    }
+    if (this._appId)
+      profileMembership.addToActive(this._appId, "bots", helper.id);
+    return helper;
   },
 
   /**

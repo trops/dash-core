@@ -161,7 +161,7 @@ export function initialPage(tab, focus = null, ctx = {}) {
     (focus && FOCUS_PAGES[focus]) ||
     (keys.includes(tab) ? tab : TAB_PAGES[tab]) ||
     "activity";
-  // A lead's tools aren't its own: what it still has is on SOUL.md, to move.
+  // A lead has no tools of its own: SOUL.md says what it does.
   if (ctx.isLead && focus && FOCUS_PAGES[focus]) return "soul";
   return keys.includes(want) ? want : "activity";
 }

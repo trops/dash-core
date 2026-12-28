@@ -38,7 +38,7 @@ const WORK = [
 
 /**
  * What a save would add to a lead that belongs on a working bot. What the
- * lead already has stays allowed: it keeps using it until it's moved.
+ * lead already has stays allowed, until its helper bot is made (helperFor).
  * @returns {string|null} why it can't be saved, or null
  */
 function leadWorkRefusal(existing, whole) {
@@ -49,6 +49,50 @@ function leadWorkRefusal(existing, whole) {
   }).map(([word]) => word);
   if (!added.length) return null;
   return `${existing.name || "A team lead"} is a team lead: it tells you about its dashboard and passes work to its bots, so it can't be given ${added.join(", ")}. Give them to the bot that does the work.`;
+}
+
+/**
+ * The bot that takes over what a lead from an older Dash was given: its
+ * connections, the tools picked for them, and its skills. Null: the lead
+ * has none.
+ * @returns {{ helper: object, leadPatch: object } | null}
+ */
+function helperFor(lead, { dashboardName, names = [] } = {}) {
+  const servers = list(lead && lead.mcpServers);
+  const skills = list(lead && lead.skills);
+  if (!lead || lead.role !== "lead" || (!servers.length && !skills.length))
+    return null;
+  const dashboard = dashboardName || "Dashboard";
+  const taken = new Set(names.map((n) => String(n).toLowerCase()));
+  let name = `${dashboard} Helper`;
+  for (let i = 2; taken.has(name.toLowerCase()); i++)
+    name = `${dashboard} Helper ${i}`;
+  return {
+    helper: {
+      name,
+      instructions: [
+        `You do the work on the "${dashboard}" dashboard that its lead passes to you${servers.length ? `, using ${servers.join(" and ")}` : ""}.`,
+        "Do what you're asked and nothing more. Then say what you found or changed, with links. If you can't do it, say what's missing.",
+      ].join("\n\n"),
+      workspaceId: lead.workspaceId,
+      provider: lead.provider || null,
+      model: lead.model || null,
+      engine: lead.engine || null,
+      approvalPolicy: lead.approvalPolicy || "ask",
+      // As the lead: its connections only, no shell or files.
+      builtinTools: "none",
+      mcpServers: servers,
+      toolSelections: lead.toolSelections || {},
+      skills,
+      alwaysSkills: list(lead.alwaysSkills),
+    },
+    leadPatch: {
+      mcpServers: [],
+      toolSelections: {},
+      skills: [],
+      alwaysSkills: [],
+    },
+  };
 }
 
 // ---- What the user likes (AC14) -------------------------------------------
@@ -133,6 +177,7 @@ function changePreferences(instructions, { action, text } = {}) {
 module.exports = {
   LEAD_SKILLS,
   leadWorkRefusal,
+  helperFor,
   PREFERENCES_TOOL,
   changePreferences,
 };

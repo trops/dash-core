@@ -871,7 +871,7 @@ export const BotDetail = ({
     ...{ newResultDescription, setNewResultDescription, stepTexts },
     ...{ setStepTexts, stepLists, ownSettings, settingValues },
     ...{ setOwnSettings, setSettingValues, saving, extras },
-    ...{ toolSelections, setToolSelections, newBot, bots },
+    ...{ toolSelections, setToolSelections, newBot },
   };
   // Several pages, one under another, each under its title (the tests show
   // every page at once this way).

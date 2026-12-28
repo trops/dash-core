@@ -100,7 +100,7 @@ describe("pageGroups", () => {
       "skills",
       "model",
     ]);
-    // Something about its tools opens SOUL.md, where they're moved.
+    // Something about its tools opens SOUL.md, which says what it does.
     expect(initialPage("settings", "providers", pageContext(lead))).toBe(
       "soul",
     );
