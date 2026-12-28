@@ -200,3 +200,9 @@ Approved mockup: canvas page "Move a widget to another page", frames 1-5.
   - `EditSelectionContext.pages / moveToPage`;
   - `PageTabBar onDropWidget`;
   - the dash-react 1.0.86 `ActionMenu` submenu.
+
+### A click that opens something on another page (2026-12-28)
+
+- A widget publishes an event with `show: true` (`useWidgetEvents`). If no widget on the open page listens to it, the dashboard goes to the first page, in tab order, with a widget that does.
+- The user's wiring decides the page, so a widget never names one. Nothing happens while editing the layout.
+- **Code:** `src/utils/showListener.js` (`pageThatHears`), `src/Components/Dashboard/useShowListener.js`.

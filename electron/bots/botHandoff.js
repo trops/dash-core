@@ -362,6 +362,8 @@ function handOnPrompt({
       `<handoff_data>\n${fencedJson(data)}\n</handoff_data>`,
     );
   }
+  if (Array.isArray(data.pictures) && data.pictures.length)
+    lines.push("", "Dash kept its pictures: look at them with see_pictures.");
   // Everything else that happened in the job (DASH-229).
   if (ledgerText) lines.push(ledgerText);
   lines.push(

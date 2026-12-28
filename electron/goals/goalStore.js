@@ -39,6 +39,7 @@ const { stepById } = require("../flows/flowModel");
 const { startOf, afterStep, afterUserInFlow } = require("../flows/flowMoves");
 const { checkOutput, outputProblem } = require("../checks/stepInput");
 const { MAX_QUESTION, QUESTION_CUT_MARK } = require("../bots/botHandoff");
+const { createGoalPictures } = require("./goalPictures");
 
 const MAX_OUTPUT_JSON = 64 * 1024;
 
@@ -320,6 +321,16 @@ function createGoalStore({
     };
   }
 
+  const { keepPictures, sawPictures, takeSeen, readPicture } =
+    createGoalPictures({
+      evidenceDir: (id) => path.join(goalDir(id), "evidence"),
+      hasGoal: (id) => goals.has(id),
+      hasTask: (id) => tasks.has(id),
+      newId,
+      readRecord,
+      writeRecord,
+    });
+
   // ---- writes -------------------------------------------------------------
 
   /**
@@ -399,6 +410,7 @@ function createGoalStore({
           summary: text(input.startAfter.summary) || "Did the work",
           evidence: [],
           output: cleanOutput(input.startAfter.output),
+          ...keepPictures(goal.id, input.startAfter.pictures),
           said: "bot",
           at,
         });
@@ -636,6 +648,7 @@ function createGoalStore({
       summary: text(done.summary),
       evidence: cleanEvidence(done.evidence),
       ...(step ? { stepId: step.id } : {}),
+      ...takeSeen(taskId, step),
       ...(output !== undefined ? { output } : {}),
       // Said by the bot: a check after it re-verifies the work.
       said: "bot",
@@ -724,6 +737,8 @@ function createGoalStore({
       stepId: step ? step.id : null,
       summary: text(done.summary),
       evidence: cleanEvidence(done.evidence),
+      ...takeSeen(taskId, step),
+      ...keepPictures(task.goalId, done.pictures),
       ...(done.details !== undefined
         ? { details: cleanOutput(done.details) }
         : {}),
@@ -896,6 +911,8 @@ function createGoalStore({
     listTasks,
     goalsForConversation,
     paths,
+    readPicture,
+    sawPictures,
     createGoal,
     findBySource,
     startGoal,

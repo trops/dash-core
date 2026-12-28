@@ -25,7 +25,7 @@ const idIn = (text, prefix) =>
   (text.match(new RegExp(`${prefix}_[a-z0-9]+`)) || [])[0];
 
 describe("goal tools", () => {
-  it("declares six tools with input schemas", () => {
+  it("declares seven tools with input schemas", () => {
     assert.deepEqual(
       GOAL_TOOLS.map((t) => t.name),
       [
@@ -33,6 +33,7 @@ describe("goal tools", () => {
         "add_task",
         "list_tasks",
         "read_task",
+        "see_pictures",
         "claim_task",
         "write_done",
       ],

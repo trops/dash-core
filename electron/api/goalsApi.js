@@ -13,6 +13,7 @@ const {
   GOALS_TASK_ACTION,
   GOALS_CLOSE,
   GOALS_DELETE,
+  GOALS_PICTURE,
 } = require("../events");
 
 const goalsApi = {
@@ -21,6 +22,10 @@ const goalsApi = {
 
   /** One goal with its tasks and the runs that worked on it. */
   get: (goalId) => ipcRenderer.invoke(GOALS_GET, { goalId }),
+
+  /** A picture kept on a goal (CHK-009): a data URL, or null. */
+  picture: (goalId, file) =>
+    ipcRenderer.invoke(GOALS_PICTURE, { goalId, file }),
 
   /** Goals a conversation started (offered when it's deleted). */
   forConversation: (conversationId) =>

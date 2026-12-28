@@ -16,6 +16,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button3, useStatusTokens } from "@trops/dash-react";
 import { RowTime, SequenceEvent, SequenceRow } from "../Goals/SequenceRow";
+import { Pictures } from "../Goals/Pictures";
 import { useGoal } from "../../hooks/useGoals";
 import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { EarlierTry, stepAnchor } from "./JobBuildLog";
@@ -136,6 +137,12 @@ const StepRows = ({
           {r.log && row.text ? (
             <span className={`text-sm ${muted}`}>{codeText(row.text)}</span>
           ) : null}
+          <Pictures
+            pictures={r.pictures}
+            title={[job.item && job.item.id, row.name]
+              .filter(Boolean)
+              .join(" · ")}
+          />
           {tryOpen ? (
             <div data-testid="job-try-work">
               <StepProse text={r.answer} full />

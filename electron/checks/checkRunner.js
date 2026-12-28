@@ -24,6 +24,8 @@ const { runRecipeCheck } = require("./kinds/recipe");
 const { runHelperCheck } = require("./kinds/helper");
 const { handoffCheck } = require("../bots/botHandoff");
 const { folderProblem } = require("./workspaceGuard");
+const { pictureProblems } = require("../goals/pictures");
+const { readHandoff } = require("../bots/botHandoff");
 
 // Kinds that work in the job's folder (DASH-165): each fails when it isn't
 // there. The built-in git kinds say so themselves (factory.js gitDir).
@@ -230,6 +232,19 @@ async function runCheck(check, input, deps = {}) {
             : [],
         home: deps.home || require("os").homedir(),
       });
+      // The pictures it names (CHK-009) are there to keep, or it's told.
+      if (res.pass && res.handOn !== false) {
+        const wrong = pictureProblems(readHandoff(answer).data.pictures, [
+          ...(deps.cwd ? [deps.cwd] : []),
+          ...(check.folders || []),
+        ]);
+        if (wrong.length)
+          res = {
+            pass: false,
+            reason: wrong.join(" "),
+            details: { problems: wrong },
+          };
+      }
     } else {
       res = { pass: false, reason: "This check has no kind set" };
     }
@@ -243,6 +258,11 @@ async function runCheck(check, input, deps = {}) {
   // which no retry of the bot can fix. Said plainly, for the user.
   if (res && res.pass !== true && unreached) {
     res = { ...res, reason: unreached, setup: true };
+  }
+  // A check that took pictures (CHK-009) passes only when they're there.
+  if (res && res.pass === true && Array.isArray(res.pictures)) {
+    const wrong = pictureProblems(res.pictures, [deps.cwd]);
+    if (wrong.length) res = { ...res, pass: false, reason: wrong.join(" ") };
   }
   // Its token never stays in what the check keeps (DASH-66).
   if (deps.secret) res = redact(res, deps.secret);
@@ -268,6 +288,7 @@ async function runCheck(check, input, deps = {}) {
       ? { ask: res.ask }
       : {}),
     ...(res.output ? { output: String(res.output).slice(-4000) } : {}),
+    ...(Array.isArray(res.pictures) ? { pictures: res.pictures } : {}),
     ...(res.exitCode !== undefined ? { exitCode: res.exitCode } : {}),
     kind: kind || null,
     ms: Math.max(0, now() - started),

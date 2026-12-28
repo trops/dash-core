@@ -398,6 +398,7 @@ const stepMethods = require("./botStepMethods"); // setup, teardown, always (DAS
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const connectionMethods = require("./botConnectionMethods"); // a run's connections
 const leadMethods = require("./botLeadMethods"); // dashboards' leads (DASH-341)
+const pictureMethods = require("./pictureMethods"); // a job's pictures (CHK-009)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
 const messageMethods = require("./messageMethods");
@@ -644,6 +645,7 @@ const botController = {
   ...connectionMethods,
   ...messageMethods.methods, // messages to the user (TEAM-018 AC30)
   ...leadMethods,
+  ...pictureMethods.methods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   ...require("./botShareMethods"), // a team or bot going out of Dash
   ...require("./botTeamMethods"), // a bot on several teams (DASH-347)
@@ -835,6 +837,12 @@ const botController = {
         return r;
       },
       getRuns: (id) => this._store.getRuns(id),
+      // Where a job's bots work: its pictures may be there (CHK-009).
+      workspaceDirOf: (jobId, goalId) => {
+        const id = jobId || (goalId && this._jobs.jobForGoal(goalId));
+        const ws = id ? this._jobs.workspaceOf(id) : null;
+        return (ws && ws.dir) || null;
+      },
       stepAnswered: (goalId, record) =>
         this._jobs &&
         this._jobs.checksMoved(goalId, "checking", null, { answer: record }),
@@ -10043,6 +10051,12 @@ const botController = {
           botName: opts.botName || null,
           conversationId: opts.conversationId || null,
           goal: opts.goal || null,
+          // The job's pictures (CHK-009), for see_pictures.
+          pictures: () => {
+            const goalId = (opts.goal && opts.goal.goalId) || null;
+            const jobId = this._jobOfRun(opts.botId, goalId);
+            return this._picturesOfJob(jobId, goalId);
+          },
         },
         toolName,
         args,
