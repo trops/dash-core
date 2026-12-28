@@ -64,6 +64,7 @@ const jobs = {
       number: 26,
       status: "failed",
       title: "Fix it",
+      createdAt: new Date(2026, 11, 27, 14, 24).toISOString(),
       workspace: { branch: "fix/DASH-295", folder: "/w" },
       steps: [
         {
@@ -130,6 +131,7 @@ describe("a lead knows its own dashboard (TEAM-002 AC11)", () => {
 
   it("gives one job in full, by its number", () => {
     const text = ask("team_jobs", { job: 26 });
+    assert.match(text, /Started: Dec 27, 2026, 2:24\sPM/);
     assert.match(text, /Branch: fix\/DASH-295/);
     assert.match(text, /Said: I changed one line\./);
     assert.match(text, /Error: 2 tests failed/);

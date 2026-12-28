@@ -53,6 +53,14 @@ const clip = (s, n) => {
   return t.length > n ? `${t.slice(0, n)}…` : t;
 };
 
+/** A time as the user's clock shows it ("Dec 27, 2026, 2:24 PM"). */
+const when = (iso) => {
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime())
+    ? d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
+    : "?";
+};
+
 const STATUS = {
   "needs-you": "waiting for the user",
   running: "running",
@@ -110,14 +118,14 @@ function jobLine(job, botOf, approvals) {
     .filter(([, w]) => w)
     .map(([s, w]) => `\n  ${s.botName || "A bot"} waits for ${w}`)
     .join("");
-  return `- Job #${job.number || "?"} · ${titleOf(job)} · ${statusWord(job.status)} · started ${job.createdAt || "?"}${job.endedAt ? ` · ended ${job.endedAt}` : ""}\n  Bots: ${steps || "none yet"}${waits}`;
+  return `- Job #${job.number || "?"} · ${titleOf(job)} · ${statusWord(job.status)} · started ${when(job.createdAt)}${job.endedAt ? ` · ended ${when(job.endedAt)}` : ""}\n  Bots: ${steps || "none yet"}${waits}`;
 }
 
 function jobInFull(job, botOf, approvals) {
   const out = [
     `Job #${job.number || "?"}: ${titleOf(job)}`,
     `Status: ${statusWord(job.status)}`,
-    `Started: ${job.createdAt || "?"}${job.endedAt ? `, ended ${job.endedAt}` : ""}`,
+    `Started: ${when(job.createdAt)}${job.endedAt ? `, ended ${when(job.endedAt)}` : ""}`,
   ];
   if (job.item && job.item.url) out.push(`Ticket: ${job.item.url}`);
   if ((job.tries || []).length) out.push(`Try: ${job.tries.length + 1}`);
@@ -128,7 +136,7 @@ function jobInFull(job, botOf, approvals) {
     const files = s.handoff && s.handoff.files;
     out.push(
       "",
-      `${s.botName || "A bot"}: ${statusWord(s.status)}${s.startedAt ? `, started ${s.startedAt}` : ""}${s.endedAt ? `, ended ${s.endedAt}` : ""}`,
+      `${s.botName || "A bot"}: ${statusWord(s.status)}${s.startedAt ? `, started ${when(s.startedAt)}` : ""}${s.endedAt ? `, ended ${when(s.endedAt)}` : ""}`,
     );
     if (waits) out.push(`  Waits for ${waits}`);
     if (s.summary) out.push(`  Said: ${clip(s.summary, SAID_LIMIT)}`);
