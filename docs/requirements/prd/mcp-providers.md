@@ -597,7 +597,7 @@ Notes captured during Phase 1-3 implementation and end-to-end testing with the S
 
 1. **Widget-level** (preferred): `widgetData.selectedProviders[providerType]` — set by `handleSelectProvider` on the layout item
 2. **Workspace-level** (fallback): `workspace.workspaceData.selectedProviders[widgetId][providerType]`
-3. **Dashboard-level** (DASH-335): `workspace.workspaceData.serviceAccounts[providerType]` — Dashboard settings › Connections' "This dashboard uses"
+3. **Dashboard-level** (DASH-335): `workspace.workspaceData.serviceAccounts[providerType]` — Dashboard settings › Connections' "Default for this dashboard"
 4. **App default**: the provider of the type flagged `isDefaultForType`
 
 ### Tool Names Are Server-Specific

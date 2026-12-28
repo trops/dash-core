@@ -310,7 +310,7 @@ describe("Dashboard settings — Connections page", () => {
     expect(within(row).queryByText("Required")).toBeNull();
   });
 
-  it("This dashboard uses sets one account that every widget on Same as dashboard follows (34)", () => {
+  it("Default for this dashboard sets one account that every widget on Dashboard default follows (34)", () => {
     renderModal();
     openSlack();
     const row = screen.getByTestId("provider-row");
@@ -324,7 +324,7 @@ describe("Dashboard settings — Connections page", () => {
     expect(slackPick()).toHaveValue("");
     expect(
       within(screen.getByTestId("provider-row")).getByText(
-        "Same as dashboard (Slack Work)",
+        "Dashboard default (Slack Work)",
       ),
     ).toBeInTheDocument();
     expect(

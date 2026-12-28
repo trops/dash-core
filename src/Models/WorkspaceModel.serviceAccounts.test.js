@@ -9,7 +9,7 @@ jest.mock("../ComponentManager", () => ({
   },
 }));
 
-// The dashboard's account per service (Connections' "This dashboard uses",
+// The dashboard's account per service (Connections' "Default for this dashboard",
 // DASH-335) survives loading and an edit's save.
 describe("the dashboard's accounts", () => {
   it("WorkspaceModel keeps them, without empty ones", () => {

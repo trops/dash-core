@@ -89,7 +89,7 @@ it("bots join the list under the widgets, each with its own pick (35)", async ()
   ]);
   expect(screen.getByLabelText("Coder GitHub account")).toHaveValue("");
   expect(
-    within(rows[0]).getByText("Same as dashboard (trops)"),
+    within(rows[0]).getByText("Dashboard default (trops)"),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Reviewer GitHub account")).toHaveValue(
     "trops-reviewer",
@@ -132,7 +132,7 @@ it("widgets never list LLM connectors; bots do, under LLM connectors (37)", asyn
     .getAllByRole("option")
     .map((o) => o.textContent);
   expect(botOptions).toEqual([
-    "Same as dashboard (trops)",
+    "Dashboard default (trops)",
     "trops (default)",
     "trops-reviewer",
     "GitHub (Claude)",

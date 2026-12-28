@@ -74,7 +74,7 @@ export function sharedConnection({
     need ? canUseProvider(need, p) : p.type === providerType;
 
   // 3. The dashboard's account for the type (Dashboard settings ›
-  //    Connections, "This dashboard uses", DASH-335).
+  //    Connections, "Default for this dashboard", DASH-335).
   if (dashboard) {
     if (!providerExists(appProviders, dashboard, providersLoaded)) return null;
     const p = providers.find((x) => x.name === dashboard);
@@ -370,7 +370,7 @@ export function getAllProviderBindings({
         required: req.required !== false,
         resolvedProviderName: name,
         // The widget's own pick (layers 1–2), or null when it follows
-        // the dashboard (Connections' "Same as dashboard").
+        // the dashboard (Connections' "Dashboard default").
         ownProviderName:
           item.selectedProviders?.[req.type] ||
           (widgetId && workspace.selectedProviders?.[widgetId]?.[req.type]) ||

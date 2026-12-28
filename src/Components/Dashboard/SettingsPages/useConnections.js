@@ -86,7 +86,7 @@ export function useConnections(workspace, bindings, appProviders) {
       0,
     ),
     attention: services.some((svc) => svc.missing),
-    // "This dashboard uses": one account for the service.
+    // "Default for this dashboard": one account for the service.
     stageAccount(type, name) {
       setAccounts((prev) => ({ ...prev, [type]: name || "" }));
     },
