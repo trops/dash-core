@@ -223,6 +223,8 @@ describe("updateRepoCopy", () => {
     assert.deepEqual(
       git.calls.map((c) => c.args),
       [
+        // Its link may have changed since.
+        ["-C", d, "remote", "set-url", "origin", row().url],
         ["-C", d, "fetch", "origin", "master"],
         ["-C", d, "reset", "--hard", "origin/master"],
         ["-C", d, "worktree", "prune"],

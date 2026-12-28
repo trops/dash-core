@@ -47,7 +47,7 @@
 const { contextText, CONTEXT_NAMES } = require("../jobs/jobContext");
 const { lastJsonObject } = require("./answerJson");
 const { withProgramDefaults } = require("./programBot");
-const { repoParts, fillSteps } = require("./teamStepValues");
+const stepValues = require("./teamStepValues");
 // The "tracker" type (DASH-135): where a bot's tickets come from.
 const {
   TRACKER_TYPE,
@@ -589,7 +589,7 @@ function withTeamValues(
     if (listed) text[`${t.name}.rows`] = listed;
     if (!row) continue;
     text[`${t.name}.key`] = row.key;
-    Object.assign(text, repoParts(t, row));
+    Object.assign(text, stepValues.repoParts(t, row));
     for (const c of t.columns || []) {
       const v = row[c.name];
       if (v === undefined || v === null || v === "") {
@@ -601,9 +601,8 @@ function withTeamValues(
   }
   const tableNames = new Set([...tables.keys(), ...CONTEXT_NAMES]);
   // A tracker's parts ({tickets.project}) fill in like a table's cells.
-  for (const s of declared) {
+  for (const s of declared)
     if (s && s.type === TRACKER_TYPE) tableNames.add(s.name);
-  }
   const used = new Set();
   const out = { ...bot };
   if (typeof bot.instructions === "string") {
@@ -612,7 +611,8 @@ function withTeamValues(
   if (Array.isArray(bot.projects)) {
     out.projects = bot.projects.map((p) => fill(p, text, used, tableNames));
   }
-  if (bot.checks) out.checks = fillDeep(bot.checks, text, used, tableNames);
+  const checks = stepValues.withHelperDefaults(bot.checks, text);
+  if (checks) out.checks = fillDeep(checks, text, used, tableNames);
   // A program's settings ({workRoot}/_repos), like its checks (DASH-221).
   if (bot.step)
     out.step = fillDeep(withProgramDefaults(bot.step), text, used, tableNames);
@@ -629,7 +629,8 @@ function withTeamValues(
     );
     const fillIn = (v, u) => fillDeep(v, stepText, u, stepTables);
     for (const w of LIST_FIELDS)
-      if (Array.isArray(bot[w])) out[w] = fillSteps(bot[w], used, fillIn);
+      if (Array.isArray(bot[w]))
+        out[w] = stepValues.fillSteps(bot[w], used, fillIn);
   }
   if (Array.isArray(bot.schedules)) {
     out.schedules = bot.schedules.map((s) =>
