@@ -25,6 +25,7 @@ const { runCheck } = require("../checks/checkRunner");
 const BotEventPublisher = require("./BotEventPublisher");
 const { createCheckJobs } = require("./checkJobs");
 const { WORK_STEP } = require("./botChecks");
+const { createHeldWork } = require("../jobs/heldWork");
 const { lastAnswers } = require("./lastAnswers");
 
 const settle = () => new Promise((r) => setImmediate(r));
@@ -65,6 +66,10 @@ let clock;
 let teardown;
 // What each check retry answered, for the job step (stepAnswered).
 let answered;
+// The checks as a new session of the app starts them.
+let startChecks;
+// goalId → its job, as the job tracker knows it.
+let jobIdOf;
 
 function bot(id, extra = {}) {
   bots[id] = { id, name: id, workspaceId: "ws1", ...extra };
@@ -130,27 +135,32 @@ beforeEach(() => {
       runner.schedule();
     },
   });
-  jobs = createCheckJobs({
-    goals: () => goals,
-    // As botController.resolvedBot: on the run's team when it's on it.
-    getBot: (id, ctx) => {
-      const b = bots[id] || null;
-      const ws = ctx && ctx.workspaceId;
-      return b && ws != null && (b.teams || []).includes(ws)
-        ? { ...b, workspaceId: ws }
-        : b;
-    },
-    publisher,
-    patchRun: (id, startedAt, patch) => {
-      const run = (runs[id] || []).find((r) => r.startedAt === startedAt);
-      if (run) Object.assign(run, patch);
-    },
-    getRuns: (id) => runs[id] || [],
-    notify: (botId, info) => notices.push({ botId, ...info }),
-    handoffFor: (b) => (b.handoffs ? { handoff: true, tables: [] } : null),
-    beforeRelease: (b, info) => (teardown ? teardown(b, info) : null),
-    stepAnswered: (goalId, record) => answered.push({ goalId, record }),
-  });
+  jobIdOf = () => null;
+  startChecks = () =>
+    createCheckJobs({
+      goals: () => goals,
+      jobIdOf: (goalId) => jobIdOf(goalId),
+      heldWork: createHeldWork({ root: path.join(dir, "jobs") }),
+      // As botController.resolvedBot: on the run's team when it's on it.
+      getBot: (id, ctx) => {
+        const b = bots[id] || null;
+        const ws = ctx && ctx.workspaceId;
+        return b && ws != null && (b.teams || []).includes(ws)
+          ? { ...b, workspaceId: ws }
+          : b;
+      },
+      publisher,
+      patchRun: (id, startedAt, patch) => {
+        const run = (runs[id] || []).find((r) => r.startedAt === startedAt);
+        if (run) Object.assign(run, patch);
+      },
+      getRuns: (id) => runs[id] || [],
+      notify: (botId, info) => notices.push({ botId, ...info }),
+      handoffFor: (b) => (b.handoffs ? { handoff: true, tables: [] } : null),
+      beforeRelease: (b, info) => (teardown ? teardown(b, info) : null),
+      stepAnswered: (goalId, record) => answered.push({ goalId, record }),
+    });
+  jobs = startChecks();
   // The runner starts the writer again (or the reviewer) for a job.
   runner = createFlowRunner({
     store: goals,
@@ -717,6 +727,72 @@ describe("held work after review", () => {
     });
     again.onChange({ type: "task", goalId: onlyJob().id });
     assert.equal(completedEvents().length, 1);
+  });
+});
+
+describe("work waiting for you when the app closes", () => {
+  const APPROVE = { kind: "you", name: "You approve" };
+  // A bot's run in a job, with a result it sent, waiting for approval.
+  function waitingRun() {
+    bot("bot_w", { checks: { steps: [APPROVE] } });
+    publisher.startRun(
+      "bot_w",
+      { chain: ["bot_lead"], depth: 1, jobId: "job_1" },
+      { hold: true },
+    );
+    publisher.sendResult(bots.bot_w, { name: "plan", value: "first" });
+    publisher.onRunEvent("bot_w", { type: "text", text: "The plan" });
+    endRun(
+      "bot_w",
+      { prompt: "Plan it" },
+      { status: "completed", output: "The plan" },
+    );
+    assert.equal(completedEvents().length, 0);
+    return onlyJob().tasks[0].id;
+  }
+
+  it("approved after a restart, goes on in the same job with its results, once", async () => {
+    const task = waitingRun();
+    jobs = startChecks();
+    goals.userAction(task, "done");
+    assert.ok(await until(() => completedEvents().length === 1));
+    const went = completedEvents()[0];
+    assert.equal(went.content.output, "The plan");
+    assert.equal(went.jobId, "job_1");
+    assert.deepEqual(went.chain, ["bot_lead", "bot_w"]);
+    assert.equal(saved.length, 1);
+    // Nothing is kept once it went out.
+    assert.deepEqual(
+      createHeldWork({ root: path.join(dir, "jobs") }).load(),
+      {},
+    );
+    jobs = startChecks();
+    jobs.onChange({ type: "task", goalId: onlyJob().id });
+    assert.equal(completedEvents().length, 1);
+  });
+
+  it("with nothing kept (it waited since an older version), still goes on in its job", async () => {
+    const task = waitingRun();
+    fs.rmSync(path.join(dir, "jobs"), { recursive: true });
+    jobIdOf = () => "job_1";
+    jobs = startChecks();
+    goals.userAction(task, "done");
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(completedEvents()[0].jobId, "job_1");
+  });
+
+  it("sent back after a restart, its new answer waits again and goes on in the job", async () => {
+    const task = waitingRun();
+    jobs = startChecks();
+    answers = ["A better plan"];
+    goals.userAction(task, { type: "send-back", reason: "Smaller" });
+    assert.ok(await until(() => onlyJob().tasks[0].status === "ready"));
+    assert.ok(notices.some((n) => n.state === "checking"));
+    jobs = startChecks();
+    goals.userAction(task, "done");
+    assert.ok(await until(() => completedEvents().length === 1));
+    assert.equal(completedEvents()[0].content.output, "A better plan");
+    assert.equal(completedEvents()[0].jobId, "job_1");
   });
 });
 

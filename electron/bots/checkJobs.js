@@ -16,8 +16,8 @@
  *              its `failed` event goes out with why (DASH-12)
  *   waitFor    how a job ends, or where it is after a wait (the lead's ask)
  *
- * Held work lives in memory: after a restart, a job that passes goes on
- * without the results its first run sent.
+ * Held work is kept on disk too (jobs/heldWork.js): after a restart, a job
+ * that passes goes on in the same job, with the results its run sent.
  *
  * Injected, no Electron.
  */
@@ -91,6 +91,10 @@ function createCheckJobs(deps) {
     stepAnswered = null,
     // A job's workspace folder: (jobId | null, goalId | null) → dir | null.
     workspaceDirOf = () => null,
+    // Where held work is kept through a restart: { load, save }.
+    heldWork = null,
+    // The job a goal's work is in: goalId → jobId | null.
+    jobIdOf = () => null,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
   } = deps;
@@ -105,6 +109,25 @@ function createCheckJobs(deps) {
   };
   // goalId → what goes out when the job passes.
   const held = new Map();
+  // What an earlier session held, taken up when its job moves again (never
+  // before: a job nobody touches isn't one being checked now).
+  const earlier = new Map(Object.entries(heldWork ? heldWork.load() : {}));
+  const keep = () => {
+    if (heldWork)
+      heldWork.save(Object.fromEntries([...earlier, ...held.entries()]));
+  };
+  // Work with nothing kept (from before it was): still part of its job.
+  const causeOf = (goalId) => {
+    const jobId = jobIdOf(goalId);
+    return { ...rootCause(), ...(jobId ? { jobId } : {}) };
+  };
+  const heldFor = (goalId) => {
+    if (!held.has(goalId) && earlier.has(goalId)) {
+      held.set(goalId, earlier.get(goalId));
+      earlier.delete(goalId);
+    }
+    return held.get(goalId) || null;
+  };
   // goalIds already let go (released or stopped), so a change twice is once.
   const settled = new Set();
   // goalIds whose teardown is running (DASH-221).
@@ -306,8 +329,11 @@ function createCheckJobs(deps) {
         // This try's answer is the step's now (its card, its handoff).
         if (stepAnswered) stepAnswered(job.goal.id, record);
         // This try's answer replaces the last one, and so do its results.
-        const entry = held.get(job.goal.id);
-        if (entry) entry.results = (kept && kept.results) || [];
+        const entry = heldFor(job.goal.id);
+        if (entry) {
+          entry.results = (kept && kept.results) || [];
+          keep();
+        }
         try {
           s.writeStepRecord(task.id, {
             stepId: WORK_STEP,
@@ -376,6 +402,7 @@ function createCheckJobs(deps) {
       input: kept.input || prompt,
       picks: kept.picks || null,
     });
+    keep();
     mark(botId, record, goalId, "checking");
     // The caller (the lead's ask) reads where its answer went.
     record.checks = { goalId, state: "checking", title: r.goal.title };
@@ -456,7 +483,8 @@ function createCheckJobs(deps) {
 
   function settle(goalId, info) {
     settled.add(goalId);
-    held.delete(goalId);
+    const kept = held.delete(goalId);
+    if (earlier.delete(goalId) || kept) keep();
     lastNotified.delete(goalId);
     const list = waiters.get(goalId) || [];
     waiters.delete(goalId);
@@ -469,7 +497,7 @@ function createCheckJobs(deps) {
     if (change.type === "deleted") {
       // Its first run (not removed with the job's own runs) isn't shown as
       // being checked any more.
-      const entry = held.get(change.goalId);
+      const entry = heldFor(change.goalId);
       const botId = (entry && entry.botId) || change.botId;
       if (botId) {
         for (const run of jobRuns(botId, change.goalId)) {
@@ -504,8 +532,8 @@ function createCheckJobs(deps) {
       return; // The close comes back as its own change.
     }
     if (info.state === "passed") {
-      const entry = held.get(goal.id) || {
-        cause: rootCause(),
+      const entry = heldFor(goal.id) || {
+        cause: causeOf(goal.id),
         results: [],
         trigger: null,
       };
@@ -611,7 +639,10 @@ function createCheckJobs(deps) {
       }
       // It failed: its `failed` event goes out with why, under the cause
       // of the run that started it (whatever listens for failures runs).
-      const entry = held.get(goal.id) || { cause: rootCause(), trigger: null };
+      const entry = heldFor(goal.id) || {
+        cause: causeOf(goal.id),
+        trigger: null,
+      };
       const reason = failReason(goal, job.task);
       // A check that sends its failures back to another bot (DASH-337):
       // the held work is dropped, and that bot runs again with the failure
@@ -665,7 +696,11 @@ function createCheckJobs(deps) {
     }
     // The user answered (or approved, or sent it back): the bot runs again,
     // so the job's step and the sidebar stop saying it waits for you.
-    if (info.state === "checking" && lastNotified.has(goal.id)) {
+    if (
+      info.state === "checking" &&
+      (lastNotified.has(goal.id) || earlier.has(goal.id))
+    ) {
+      heldFor(goal.id);
       lastNotified.delete(goal.id);
       notify(botId, { goalId: goal.id, state: "checking" });
     }
