@@ -224,7 +224,9 @@ function howItStarts(bot) {
   const parts = [];
   if (scheduled) parts.push("on a schedule");
   if (events) parts.push(`on ${events} event${events === 1 ? "" : "s"}`);
-  return parts.length ? parts.join(" and ") : "manually";
+  return parts.length
+    ? parts.join(" and ")
+    : "only when you or the user ask it";
 }
 
 function members(deps, ctx) {
