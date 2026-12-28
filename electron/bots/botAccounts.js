@@ -21,10 +21,11 @@
  * to save. A service its package declared (`bot.providers`) with no account
  * named gets one the same way once there is one. An LLM connector a bot names is kept unless Connections manages
  * the bot there (then it is the bot's pick, or the dashboard's). The tools
- * the bot picked for the provider move with it.
+ * the bot picked for the provider move with it, and so do its fixed steps.
  */
 "use strict";
 
+const { LISTS, toolOf } = require("./botSteps");
 const { briefPromptFor } = require("../../src/utils/dashboardBrief");
 const {
   providerList,
@@ -67,6 +68,7 @@ function withAccounts(bot, ctx = {}) {
 
   const toolSelections = { ...(bot.toolSelections || {}) };
   let changed = false;
+  const renamed = new Map();
   const out = [];
   for (const name of names) {
     const p = byName.get(name);
@@ -82,6 +84,7 @@ function withAccounts(bot, ctx = {}) {
     }
     if (next !== name) {
       changed = true;
+      renamed.set(name, next);
       if (name in toolSelections && !(next in toolSelections))
         toolSelections[next] = toolSelections[name];
       if (name in toolSelections) delete toolSelections[name];
@@ -103,7 +106,26 @@ function withAccounts(bot, ctx = {}) {
     }
   }
   if (!changed) return bot;
-  return { ...bot, mcpServers: out, toolSelections };
+  return {
+    ...bot,
+    ...stepsRenamed(bot, renamed),
+    mcpServers: out,
+    toolSelections,
+  };
+}
+
+/** Its fixed steps' tools, on the account each connection became. */
+function stepsRenamed(bot, renamed) {
+  const out = {};
+  for (const which of LISTS) {
+    if (!Array.isArray(bot[which])) continue;
+    out[which] = bot[which].map((s) => {
+      const t = s && toolOf(s.tool);
+      const next = t && renamed.get(t.provider);
+      return next ? { ...s, tool: `${next} › ${t.tool}` } : s;
+    });
+  }
+  return out;
 }
 
 /**

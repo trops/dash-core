@@ -60,10 +60,9 @@ const { aiLabel } = require("./aiLogin");
 const { strictCommandWarnings } = require("./strictMode");
 const { offCommands, offCommandsLine } = require("../../src/utils/offCommands");
 const { repoCopyPlan } = require("../jobs/repoCopies");
+const { githubRepoOf } = require("./teamStepValues");
 const { setupNeeds } = require("./setupNeeds");
 
-const REPO_URL_RE =
-  /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 // A bot that pushes: its words, or its GitHub tools.
 const PUSH_RE = /\bgit\s+push\b/;
 const PUSH_TOOLS = [
@@ -90,12 +89,12 @@ function teamRepos(team) {
     for (const row of rows) {
       if (!row || !row.key) continue;
       for (const c of urlCols) {
-        const m = str(row[c.name]).match(REPO_URL_RE);
+        const m = githubRepoOf(row[c.name]);
         if (!m) continue;
         out.push({
-          owner: m[1],
-          repo: m[2],
-          slug: `${m[1]}/${m[2]}`,
+          owner: m.owner,
+          repo: m.name,
+          slug: `${m.owner}/${m.name}`,
           table: t.name,
           key: row.key,
         });

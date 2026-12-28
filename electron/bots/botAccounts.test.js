@@ -31,6 +31,17 @@ const run = ({ accountPicks, ...bot }, serviceAccounts = {}) =>
   ).mcpServers;
 
 describe("withAccounts", () => {
+  it("moves its fixed steps' tools to the account too", () => {
+    const pr = { name: "pr", tool: "trops › create_pull_request" };
+    const other = { name: "say", run: "git status" };
+    const bot = withAccounts(
+      { id: "b1", workspaceId: "w", mcpServers: ["trops"], setup: [pr, other] },
+      { serviceAccounts: { github: "trops-bot" }, providers },
+    );
+    assert.equal(bot.setup[0].tool, "trops-bot › create_pull_request");
+    assert.deepEqual(bot.setup[1], other);
+  });
+
   it("its own pick comes first", () => {
     assert.deepEqual(
       run(
