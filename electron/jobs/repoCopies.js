@@ -8,7 +8,8 @@
  * "workRoot". Each row's copy is <workRoot>/_repos/<row key>:
  *
  *   missing   git clone --branch <baseBranch> -- <url> <dir>   (a full clone)
- *   there     git -C <dir> fetch origin <baseBranch>
+ *   there     git -C <dir> remote set-url origin <url>
+ *             git -C <dir> fetch origin <baseBranch>
  *             git -C <dir> reset --hard origin/<baseBranch>
  *             git -C <dir> worktree prune
  *
@@ -230,6 +231,15 @@ function updateRepoCopy(
             error: `${row.dir} is there but isn't a git copy: move it away and it's cloned again`,
           };
         }
+        // The row's link may have changed since it was cloned.
+        await run("git remote", [
+          "-C",
+          row.dir,
+          "remote",
+          "set-url",
+          "origin",
+          row.url,
+        ]);
         await run("git fetch", [
           "-C",
           row.dir,
