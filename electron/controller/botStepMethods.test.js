@@ -631,6 +631,43 @@ describe("a check in setup (CHK-009)", () => {
     );
   });
 
+  it("runs in its bot's folder when the job has no workspace", async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
+    fs.writeFileSync(path.join(dir, "after.png"), PNG);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const say = JSON.stringify({
+      reason: "Opened it",
+      pictures: [{ label: "After", path: "after.png" }],
+    });
+    fs.writeFileSync(
+      path.join(dir, "shots.js"),
+      `console.log(${JSON.stringify(say)})`,
+    );
+    const { ctl } = fakeCtl({
+      bot: {
+        ...bot,
+        projects: [dir],
+        setup: [
+          {
+            name: "shots",
+            check: { kind: "command", command: `${node} shots.js` },
+          },
+        ],
+      },
+    });
+    const out = await setupThenRun(ctl, {
+      botId: "tester",
+      jobId: "job1",
+      where: null,
+      runOpts: { prompt: "Compare" },
+      selfTest: false,
+      run: async () => ({ status: "completed", output: "same" }),
+    });
+    assert.equal(out.error, undefined);
+    assert.equal(out.output, "same");
+    assert.equal(setupPictures(ctl, "job1", "tester")[0].path, "after.png");
+  });
+
   it("stops the bot before its AI when it fails", async (t) => {
     const { out, prompt } = await go(t, { pass: false, reason: "No branch" });
     assert.equal(out.status, "failed");

@@ -133,7 +133,8 @@ function filesOf(goalId) {
 /**
  * What a check needs to run for a job: its folder, scripts and tools.
  * `over` (DASH-185, a rerun's re-check, which has no goal): the job's
- * context, whether it's a self-test, and its step's log, given directly.
+ * context, whether it's a self-test, its step's log, and the folder to run
+ * in when the job has no workspace, given directly.
  */
 async function checkContext(goal, step, task = null, over = null) {
   const g = goals();
@@ -166,6 +167,8 @@ async function checkContext(goal, step, task = null, over = null) {
   let own = null;
   if (ws && fs.existsSync(ws)) {
     own = ws;
+  } else if (over && over.folder && fs.existsSync(over.folder)) {
+    own = over.folder;
   } else if (goal && goal.flow && goal.flow.botId) {
     const bot = bots.getBot
       ? bots.getBot(goal.flow.botId, { goalId: goal.id })
@@ -271,6 +274,7 @@ async function recheck({
   jobContext = null,
   selfTest = false,
   checkLog = null,
+  folder = null,
   run = runLoggedCheck,
 } = {}) {
   const goal = { id: null, flow: { botId }, workspaceId };
@@ -295,6 +299,7 @@ async function recheck({
         jobContext,
         selfTest,
         checkLog,
+        folder,
       });
       res = await run(
         step.check || {},

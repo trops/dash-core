@@ -238,6 +238,8 @@ async function runBotSteps(
           },
         ],
         answer,
+        // Its folder, filled in for this job: a check on its own can't.
+        folder: defaultCwd(now, resolved),
         jobContext: {
           ...(now || {}),
           ...(handed ? { handedOn: handed } : {}),
