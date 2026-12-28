@@ -40,6 +40,25 @@ function savedValues(ctl, jobId, botId) {
   return ctl._stepValues.get(key);
 }
 
+/**
+ * The pictures a bot's setup checks took on this job's try (CHK-009), as
+ * its handoff would name them: [{ label, path, note }].
+ */
+function setupPictures(ctl, jobId, botId) {
+  if (!jobId || !botId) return [];
+  return Object.values(savedValues(ctl, jobId, botId).setup || {}).flatMap(
+    (v) => (v && Array.isArray(v.pictures) ? v.pictures : []),
+  );
+}
+
+/** setupPictures for checkJobs, which may know only the bot's goal. */
+const setupPicturesOf = (ctl) => (jobId, goalId, botId) =>
+  setupPictures(
+    ctl,
+    jobId || (goalId && ctl._jobs ? ctl._jobs.jobForGoal(goalId) : null),
+    botId,
+  );
+
 /** A step list's lines on a job step's log, as check lines. */
 function stepLog(ctl, where) {
   if (!where || typeof ctl._stepCheckLog !== "function") return () => {};
@@ -521,6 +540,8 @@ function runAlways(ctl, job) {
 module.exports = {
   hasSteps,
   runBotSteps,
+  setupPictures,
+  setupPicturesOf,
   setupThenRun,
   teardownAfter,
   afterWork,

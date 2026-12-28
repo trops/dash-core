@@ -1,7 +1,7 @@
 /**
  * botSteps.js — a bot's setup, teardown and always (DASH-221): fixed steps
  * around its AI work, each one provider tool call, one command, or (in
- * teardown) one check. No AI reads them: they run the same way every time.
+ * setup and teardown) one check. No AI reads them: they run the same way every time.
  *
  *   setup     before the AI: gathers what it needs. Its results reach the
  *             prompt and later steps as {setup.<name>}.
@@ -14,7 +14,7 @@
  *   { name: "pr",                          // its result is {teardown.pr}
  *     tool: "GitHub › create_pull_request", // a provider and its tool, or
  *     run: "git push -u origin {workspace.branch}", in: "{workspace.dir}",
- *     check: { kind: "command", … },        // teardown only: a check
+ *     check: { kind: "command", … },        // setup, teardown: a check
  *     args: { … },                          // the tool's input
  *     when: "{mergeWhenGreen}",             // skipped unless true ("!" negates)
  *     ifEmpty: "end" | "fail",              // an empty result ends the job
@@ -171,8 +171,8 @@ function stepsError(list, which) {
       }
     }
     if (s.check !== undefined) {
-      if (which !== "teardown") {
-        return `${label} step "${name}": only teardown can run a check`;
+      if (which === "always") {
+        return `${label} step "${name}": only setup and teardown can run a check`;
       }
       if (!isObj(s.check) || typeof s.check.kind !== "string") {
         return `${label} step "${name}": check must be a check ({ kind, … })`;
@@ -680,7 +680,14 @@ async function runSteps(steps, deps) {
           ended({ pass: false, reason });
           return { status: "failed", values, step: s.name, reason };
         }
-        value = { pass: true, reason: str(r.reason) };
+        value = {
+          pass: true,
+          reason: str(r.reason),
+          // The pictures it took (CHK-009): kept with the bot's work.
+          ...(Array.isArray(r.pictures) && r.pictures.length
+            ? { pictures: r.pictures }
+            : {}),
+        };
       }
     } catch (e) {
       const reason = `${label}: ${(e && e.message) || e}`;

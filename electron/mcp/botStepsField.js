@@ -14,9 +14,9 @@ const {
 
 const WHEN = {
   setup:
-    'before its AI runs, once per job try. Each result reaches its prompt and later steps as {setup.<name>}. A step with ifEmpty "end" that finds nothing ends the job quietly (nothing to do) before any AI runs',
+    'before its AI runs, once per job try. Each result reaches its prompt and later steps as {setup.<name>}. A step with ifEmpty "end" that finds nothing ends the job quietly (nothing to do) before any AI runs. It can have a check step ({ name, check: { kind, … } }): one that fails stops the bot before its AI, and pictures it takes are kept with the job and shown to the bot',
   teardown:
-    "after its checks pass, before its work is handed on. A step that fails fails the job and nothing is handed on. Only teardown can have a check step ({ name, check: { kind, … } })",
+    "after its checks pass, before its work is handed on. A step that fails fails the job and nothing is handed on. It can have a check step ({ name, check: { kind, … } })",
   always:
     "once its job ends, done, failed or stopped: reporting and cleanup. {job.status} and {job.summary} say how it ended",
 };

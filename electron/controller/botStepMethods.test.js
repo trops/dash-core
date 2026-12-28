@@ -7,6 +7,9 @@
 
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const { __setLoginLookupForTest } = require("../bots/runEnv");
 const {
   setupThenRun,
@@ -528,5 +531,79 @@ describe("always, once a job ended", () => {
       s.summary,
       "Then its teardown ran: push, pr. https://github.com/o/r/pull/8",
     );
+  });
+});
+
+describe("a check in setup (CHK-009)", () => {
+  const { setupPictures, setupPicturesOf } = require("./botStepMethods");
+  const { methods } = require("./pictureMethods");
+  const flowController = require("./flowController");
+  const goalController = require("./goalController");
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const bot = {
+    id: "tester",
+    name: "Tester",
+    mcpServers: [],
+    setup: [
+      { name: "shots", check: { kind: "command", command: "npm run shots" } },
+    ],
+  };
+  const go = async (t, result) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
+    fs.writeFileSync(path.join(dir, "after.png"), PNG);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    t.mock.method(flowController, "recheck", async () => [result]);
+    t.mock.method(goalController, "store", () => ({ getGoal: () => null }));
+    const f = fakeCtl({
+      bot,
+      job: { steps: [{ botId: "tester", status: "running" }] },
+    });
+    f.ctl._jobs.workspaceOf = () => ({ dir });
+    let prompt = null;
+    const out = await setupThenRun(f.ctl, {
+      botId: "tester",
+      jobId: "job1",
+      where: null,
+      runOpts: { prompt: "Compare" },
+      selfTest: false,
+      run: async (o) => {
+        prompt = o.prompt;
+        return { status: "completed", output: "same" };
+      },
+    });
+    return { ...f, out, prompt };
+  };
+
+  it("keeps the pictures it took, and shows them to its bot while it works", async (t) => {
+    const { ctl, state, out } = await go(t, {
+      pass: true,
+      reason: "Opened it",
+      pictures: [{ label: "After", path: "after.png" }],
+    });
+    assert.equal(out.output, "same");
+    assert.equal(setupPictures(ctl, "job1", "tester")[0].label, "After");
+    ctl._jobs.jobForGoal = () => "job1";
+    assert.equal(setupPicturesOf(ctl)(null, "g1", "tester").length, 1);
+    assert.deepEqual(setupPictures(ctl, "job1", "coder"), []);
+    const seen = methods._picturesOfJob.call(ctl, "job1", null, "tester");
+    assert.equal(seen[0].by, "Tester");
+    assert.equal(seen[0].read().data, PNG.toString("base64"));
+    assert.deepEqual(methods._picturesOfJob.call(ctl, "job1"), []);
+    // Kept with its work by now: not shown twice.
+    state.steps[0].goalId = "g1";
+    assert.deepEqual(
+      methods._picturesOfJob.call(ctl, "job1", null, "tester"),
+      [],
+    );
+  });
+
+  it("stops the bot before its AI when it fails", async (t) => {
+    const { out, prompt } = await go(t, { pass: false, reason: "No branch" });
+    assert.equal(out.status, "failed");
+    assert.match(out.error, /No branch/);
+    assert.equal(prompt, null);
   });
 });

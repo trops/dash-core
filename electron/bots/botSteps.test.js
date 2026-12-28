@@ -94,13 +94,20 @@ describe("checking a bot's steps when it's saved", () => {
     );
   });
 
-  it("lets only teardown run a check, and only setup end the job quietly", () => {
+  it("lets setup and teardown run a check, and only setup end the job quietly", () => {
     assert.match(
+      stepsError(
+        [{ name: "ci", check: { kind: "command", command: "x" } }],
+        "always",
+      ),
+      /only setup and teardown/,
+    );
+    assert.equal(
       stepsError(
         [{ name: "ci", check: { kind: "command", command: "x" } }],
         "setup",
       ),
-      /only teardown/,
+      null,
     );
     assert.equal(
       stepsError(

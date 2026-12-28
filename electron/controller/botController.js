@@ -847,6 +847,7 @@ const botController = {
         const ws = id ? this._jobs.workspaceOf(id) : null;
         return (ws && ws.dir) || null;
       },
+      setupPicturesOf: stepMethods.setupPicturesOf(this),
       stepAnswered: (goalId, record) =>
         this._jobs &&
         this._jobs.checksMoved(goalId, "checking", null, { answer: record }),
@@ -10062,7 +10063,7 @@ const botController = {
           pictures: () => {
             const goalId = (opts.goal && opts.goal.goalId) || null;
             const jobId = this._jobOfRun(opts.botId, goalId);
-            return this._picturesOfJob(jobId, goalId);
+            return this._picturesOfJob(jobId, goalId, opts.botId);
           },
         },
         toolName,

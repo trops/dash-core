@@ -315,7 +315,15 @@ async function recheck({
     } else if (!pass && res && res.ask) {
       reason = `it asks a question now: ${res.ask}`;
     }
-    out.push({ stepId: step.id, name: step.name || "A check", pass, reason });
+    out.push({
+      stepId: step.id,
+      name: step.name || "A check",
+      pass,
+      reason,
+      ...(pass && Array.isArray(res.pictures)
+        ? { pictures: res.pictures }
+        : {}),
+    });
     if (!pass) break;
   }
   return out;
