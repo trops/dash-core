@@ -47,6 +47,7 @@ import {
   railLead,
 } from "./plannerRailView";
 import { BotFace } from "../Bots/BotFace";
+import { useAboutJob } from "./useAboutJob";
 import { useDashLead } from "./useDashLead";
 import { useLeadModel } from "./useLeadModel";
 import { WidthGrip, usePanelWidth } from "../Home/panelWidth";
@@ -140,7 +141,20 @@ export const PlannerRail = ({
       (leads || []).some((l) => String(l.dashboardId) === picked.dashboardId))
       ? picked.dashboardId
       : current;
-  useEffect(() => setPicked(null), [current]);
+  // The Jobs screen's "Ask the lead": the panel opens on that dashboard's
+  // lead, about that job (PRD AC10d).
+  const { aboutJob, clear: clearAboutJob } = useAboutJob((d) => {
+    setOpen(true);
+    setTab("lead");
+    setPicked({
+      dashboardId: d.workspaceId != null ? String(d.workspaceId) : null,
+      seq: Date.now(),
+    });
+  });
+  useEffect(() => {
+    setPicked(null);
+    clearAboutJob();
+  }, [current, clearAboutJob]);
   const dashboardLead = railLead(leads, about);
   // The head and the message box name who the chat is really with: a
   // conversation a door opened (Create's, with the Dash Lead) may not be
@@ -175,6 +189,7 @@ export const PlannerRail = ({
     if (seq == null) return;
     setOpen(true);
     setPicked(null);
+    clearAboutJob();
     setTab("lead");
     setFull(false);
     setAutoOff(false);
@@ -390,6 +405,7 @@ export const PlannerRail = ({
       close();
       return;
     }
+    clearAboutJob();
     setPicked({ dashboardId: l.dashboardId, seq: Date.now() });
     setTab("lead");
     setFull(false);
@@ -567,6 +583,7 @@ export const PlannerRail = ({
                 leadProps={doors}
                 sendRequest={send}
                 panelLead={lead.name}
+                aboutJob={aboutJob}
                 onWith={setChatWith}
               />
             ) : null}

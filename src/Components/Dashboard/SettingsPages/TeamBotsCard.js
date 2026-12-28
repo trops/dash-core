@@ -18,9 +18,14 @@ import { initialsOf } from "../../Bots/TeamStrip";
  * lead's tile turns the lead off (DASH-337, D8c).
  */
 
-/** A bot's face with its setup dot (56). */
-const TileAvatar = ({ bot, needs }) => {
-  const why = needs ? `Needs something: ${needs}` : "Has what it needs";
+/** A bot's face with its setup dot (56); a paused bot's is grey. */
+const TileAvatar = ({ bot, needs, paused = false }) => {
+  const why = needs
+    ? `Needs something: ${needs}`
+    : paused
+      ? "Paused"
+      : "Has what it needs";
+  const state = needs ? "warning" : paused ? "neutral" : "success";
   return (
     <span className="relative inline-flex align-top">
       <BotCharacter bot={bot} size={48}>
@@ -33,11 +38,11 @@ const TileAvatar = ({ bot, needs }) => {
         aria-label={why}
         title={why}
         data-testid="bot-setup-dot"
-        data-state={needs ? "warning" : "success"}
+        data-state={state}
         className="absolute"
         style={{ right: -4, bottom: -4 }}
       >
-        <StatusBadge compact state={needs ? "warning" : "success"} />
+        <StatusBadge compact state={state} />
       </span>
     </span>
   );
@@ -92,7 +97,9 @@ export const BotsCard = ({
           const tile = (
             <SelectableCard
               key={b.id}
-              icon={<TileAvatar bot={b} needs={needs} />}
+              icon={
+                <TileAvatar bot={b} needs={needs} paused={now === "Paused"} />
+              }
               label={b.name || "Untitled bot"}
               description={[
                 roles[b.id] || null,

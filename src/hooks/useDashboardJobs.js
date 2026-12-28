@@ -35,11 +35,13 @@ export function widgetChecks(goal) {
       status: CHECK_STATE[r.state] || "waiting",
       text: r.reason || "",
     })),
-    // The earlier tries a check sent back.
+    // The earlier tries a check sent back, or you did (byYou: `text` is
+    // your note).
     sentBack: list.earlier.map((e) => ({
       round: e.round,
       name: e.name,
       text: e.reason,
+      byYou: !!e.sentBack,
     })),
   };
 }

@@ -115,7 +115,7 @@ it("a job says each step's words, handoff and checks, and who's next", async () 
     ["You merge", "needs-you"],
   ]);
   expect(steps[0].checks.sentBack).toEqual([
-    { round: 1, name: "Tests pass", text: "One test failed" },
+    { round: 1, name: "Tests pass", text: "One test failed", byYou: false },
   ]);
   // Not the folder on this computer, nor what the bots were told.
   expect(JSON.stringify(result.current.job)).not.toMatch(/secret|\/Users/);

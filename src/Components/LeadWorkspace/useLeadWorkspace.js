@@ -87,6 +87,8 @@ export function useLeadWorkspace({
   // The lead named in the rail panel's head (DASH-330): the rail's chat
   // header is left out when the chat is with that lead.
   panelLead = null,
+  // The job the rail is asked about ({ text, questions, tell, clear }).
+  aboutJob = null,
 }) {
   const props = {
     onClose,
@@ -548,6 +550,7 @@ export function useLeadWorkspace({
     expanded,
     onPickKind,
     onBack,
+    aboutJob,
     aboutShown,
     all,
     allMode,

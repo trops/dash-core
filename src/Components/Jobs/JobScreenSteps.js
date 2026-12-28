@@ -3,21 +3,23 @@
  * (DASH-339, John's approved step-accordion board, 2026-12-16): each step
  * is a row that opens to its bot's log (JobStepLog). The step waiting on
  * you, failed or working opens on its own; a step opened from elsewhere
- * (a "needs you" anywhere) opens and scrolls into view. The bots still to
+ * (a "needs you" anywhere) opens and scrolls into view. A step that
+ * finishes closes, and once you've answered one, the next bot's step comes
+ * into view as it starts (lead-workspace PRD AC10c). The bots still to
  * come open to "<bot> hasn't started yet."
  *
  * What the job's Log showed apart from its steps stays here: earlier tries
  * (folded, above), the team's repo copies before its first bot, and what
  * fired after its bots.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Caption, ListRow, StatusBadge } from "@trops/dash-react";
 import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { EarlierTry, stepAnchor } from "./JobBuildLog";
 import { JobStepLog } from "./JobStepLog";
+import { codeText } from "./CodeText";
+import { OPEN_ON_ITS_OWN, stepChanges, stepStatuses } from "./followSteps";
 import { actionRows, repoCopyRows, thisTryParts } from "./jobLogView";
-
-const OPEN_ON_ITS_OWN = ["needs-you", "failed", "running", "checking"];
 
 const timeOf = (iso) => {
   const d = new Date(iso);
@@ -33,7 +35,10 @@ const botOf = (r) => String(r.title || "").split(" · ")[0];
  * @param {Array}  steps           jobScreenSteps rows
  * @param {Array}  approvals
  * @param {number} now
- * @param {string} needsYouStepId  its cards are in the job's Needs you card
+ * @param {string} needsYouStepId  the step that waits on you (its buttons
+ *                                 are in the job's bar)
+ * @param {node}   waits           why a step waits (its fix), in that step
+ * @param {string} waitsStepId     that step
  * @param {object} goTo            { stepId, nonce }: open it and go there
  */
 export const JobScreenSteps = ({
@@ -42,6 +47,8 @@ export const JobScreenSteps = ({
   approvals = [],
   now,
   needsYouStepId = null,
+  waits = null,
+  waitsStepId = null,
   goTo = null,
 }) => {
   const { muted, hairline } = useLogTones();
@@ -58,6 +65,32 @@ export const JobScreenSteps = ({
       return next;
     });
   }, [goStep, goNonce]);
+  // Follow the work: what you opened to answer closes once it's over, and
+  // after your answer the next step to start is brought into view.
+  const seen = useRef({ jobId: null, statuses: new Map() });
+  const following = useRef(false);
+  const statuses = stepStatuses(job);
+  const statusKey = JSON.stringify([...statuses]);
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { jobId: job.id, statuses };
+    if (was.jobId !== job.id) {
+      following.current = false;
+      return;
+    }
+    const { finished, answered, started } = stepChanges(was.statuses, statuses);
+    if (finished.length) {
+      setOpened((o) => new Set([...o].filter((id) => !finished.includes(id))));
+    }
+    if (answered) following.current = true;
+    if (!started || !following.current) return;
+    following.current = false;
+    const el = document.getElementById(stepAnchor({ id: started }));
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.id, statusKey]);
   const isOpen = (r) => {
     const id = r.step ? r.step.id : r.key;
     if (closed.has(id)) return false;
@@ -66,6 +99,8 @@ export const JobScreenSteps = ({
   };
   const toggle = (r, next) => {
     const id = r.step ? r.step.id : r.key;
+    // You're looking at something else: don't take you away from it.
+    following.current = false;
     setOpened((was) => {
       const s = new Set(was);
       if (next) s.add(id);
@@ -107,7 +142,7 @@ export const JobScreenSteps = ({
           <div key={r.key} id={r.step ? stepAnchor(r.step) : undefined}>
             <ListRow
               testId="job-step-line"
-              title={r.title}
+              title={codeText(r.title)}
               expanded={isOpen(r)}
               onToggle={(next) => toggle(r, next)}
               expandLabel={`${botOf(r)}'s log`}
@@ -122,6 +157,7 @@ export const JobScreenSteps = ({
                       needsYouApart={
                         needsYouStepId != null && r.step.id === needsYouStepId
                       }
+                      waits={r.step.id === waitsStepId ? waits : null}
                     />
                   ) : (
                     <Caption block>{`${botOf(r)} hasn't started yet.`}</Caption>

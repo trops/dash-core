@@ -19,6 +19,7 @@
  *
  * Pure: no React, no IPC.
  */
+import { retryText, sentBackTry } from "./sentBack";
 import { logDuration, logTime } from "../LeadWorkspace/workspaceBuild";
 import {
   WORK_STEP,
@@ -192,6 +193,11 @@ export function checkList(goal, { now = Date.now() } = {}) {
   const earlier = [];
   for (let r = 1; r < round; r++) {
     const failed = ofRound(r).find((h) => h.status === "failed");
+    const sent = failed ? null : sentBackTry(history, roundOf, r, checks);
+    if (sent) {
+      earlier.push(sent);
+      continue;
+    }
     const step = failed && checks.find((c) => c.id === failed.stepId);
     const { output, exitCode } = checkOutputOf(failed);
     earlier.push({
@@ -414,7 +420,7 @@ export function skipLine(name, { providers = null } = {}) {
 const ROLE_WORDS = {
   work: (who, told) =>
     told ? `${who} was told: ${short(firstLine(told), 80)}` : `${who} started`,
-  retry: (who) => `${who} tried again, told what failed`,
+  retry: (who, told) => retryText(who, told),
   review: (who) => `${who} started reviewing the work`,
   // A job run again (DASH-185): its earlier work is checked first.
   recheck: (who) => `Dash checks ${who}'s earlier work again`,

@@ -24,6 +24,7 @@ import {
   JOB_FILTERS,
   goalInFilter,
   goalMatches,
+  isQuestion,
   jobInFilter,
   jobRowTitle,
   jobRowWord,
@@ -81,7 +82,11 @@ export const GoalsView = ({
     (c) => c.toUpperCase(),
   );
   const { goals: allGoals, loading } = useGoals(workspaceId);
-  const { jobs, loading: jobsLoading } = useJobs(workspaceId, { limit: 300 });
+  const { jobs: allJobs, loading: jobsLoading } = useJobs(workspaceId, {
+    limit: 300,
+  });
+  // Questions to the lead aren't work (PRD AC10e).
+  const jobs = allJobs.filter((j) => !isQuestion(j));
   // A checks job that's a stage of one of these shows there instead.
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
@@ -146,7 +151,11 @@ export const GoalsView = ({
   // Open only while it's in the list shown (a filter can hide it). With
   // nothing picked, the first job shown is (the board always shows one).
   const pickedJob = jobId
-    ? shownJobs.find((j) => String(j.id) === String(jobId))
+    ? shownJobs.find((j) => String(j.id) === String(jobId)) ||
+      // A question opened from the lead's panel shows, though not listed.
+      (filter === "all" && !query
+        ? allJobs.find((j) => String(j.id) === String(jobId) && isQuestion(j))
+        : null)
     : null;
   const selectedJob =
     pickedJob || (!selectedId && shownJobs.length ? shownJobs[0] : null);
@@ -195,8 +204,10 @@ export const GoalsView = ({
       <div className="flex-1 min-h-0 flex flex-row items-stretch">
         <section
           aria-label="Jobs list"
-          className="flex-none min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4"
-          style={{ width: 520 }}
+          className="min-h-0 overflow-y-auto flex flex-col gap-3 px-6 py-4"
+          // Gives up its width first: with the lead's panel open in a small
+          // window, the job beside it stays readable (PRD AC10d).
+          style={{ flex: "0 1 520px", minWidth: 0 }}
         >
           <SearchInput
             placeholder="Search jobs"
@@ -207,6 +218,8 @@ export const GoalsView = ({
           <SegmentedControl
             size="sm"
             ariaLabel="Show"
+            // On two lines where the list is narrow.
+            className="flex-wrap"
             value={filter}
             onChange={setFilter}
             options={JOB_FILTERS}
@@ -239,11 +252,18 @@ export const GoalsView = ({
                           ariaCurrent={String(j.id) === String(shownJobId)}
                           onClick={() => pick("job", j.id)}
                           control={
-                            <StatusBadge dot={false} state={jobState(j)}>
-                              {jobRowWord(j, now)}
-                            </StatusBadge>
+                            <>
+                              {/* Before the badge, so every row's badge ends
+                                  at the same edge; shown like a trailing
+                                  action (on hover or focus). */}
+                              <span className="dr-list-row-trail flex items-center pr-2">
+                                <RowRetry job={j} />
+                              </span>
+                              <StatusBadge dot={false} state={jobState(j)}>
+                                {jobRowWord(j, now)}
+                              </StatusBadge>
+                            </>
                           }
-                          trailing={<RowRetry job={j} />}
                         />
                       </div>
                     ))}
@@ -281,8 +301,8 @@ export const GoalsView = ({
         </section>
         <section
           aria-label="Job"
-          className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
-          style={{ borderLeft: HAIRLINE }}
+          className="min-w-0 min-h-0 flex flex-col overflow-hidden"
+          style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 58%)" }}
         >
           {selectedJob ? (
             <div

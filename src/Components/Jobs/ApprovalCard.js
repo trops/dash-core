@@ -31,6 +31,7 @@ import { useGoal } from "../../hooks/useGoals";
 import { goalNeedsYou } from "./NeedsYouCards";
 import { approvalView, approveTitle, youCheckOf } from "./needsYouView";
 import { JobChecksWindow } from "./JobChecksWindow";
+import { BarButtons, BarWords, useBar, useCardButtonSize } from "./CardFrame";
 import { openJobOnDashboard } from "./jobText";
 
 function botsApi() {
@@ -108,6 +109,69 @@ export const ApprovalCard = ({
 }) => {
   const [noting, setNoting] = useState(false);
   const [reason, setReason] = useState("");
+  const bar = useBar();
+  const size = useCardButtonSize();
+  const note = noting ? (
+    <TextArea
+      label={`Note for ${botName} if you send it back`}
+      rows={2}
+      value={reason}
+      onChange={(v) => setReason(v)}
+    />
+  ) : null;
+  const approve = (
+    <Button
+      key="approve"
+      size={size}
+      disabled={busy}
+      onClick={() => onApprove()}
+    >
+      {approveLabel}
+    </Button>
+  );
+  const sendBack = noting ? (
+    <Button2
+      key="back"
+      size={size}
+      disabled={busy || !reason.trim()}
+      onClick={() => onSendBack(reason.trim())}
+    >
+      Send back
+    </Button2>
+  ) : (
+    <Button2
+      key="back"
+      size={size}
+      disabled={busy}
+      onClick={() => setNoting(true)}
+    >
+      Send back…
+    </Button2>
+  );
+  const problem = error ? (
+    <span className="text-xs dr-role-faint" role="alert">
+      {error}
+    </span>
+  ) : null;
+  // The Jobs screen's bar (PRD AC10a): its step has the words and Edit
+  // <bot>'s checks, the bar has Stop job. Here: the reviewer's verdict, the
+  // note, and the two buttons, Approve last.
+  if (bar) {
+    if (outcome) return problem ? <BarWords>{problem}</BarWords> : null;
+    return (
+      <>
+        <BarWords testId="job-waiting">
+          {children}
+          {note}
+          {problem}
+        </BarWords>
+        <BarButtons>
+          {sendBack}
+          {approve}
+        </BarButtons>
+      </>
+    );
+  }
   const head = [botName, jobNumber ? `Job #${jobNumber}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -146,35 +210,10 @@ export const ApprovalCard = ({
           </span>
         ) : (
           <>
-            {noting ? (
-              <TextArea
-                label={`Note for ${botName} if you send it back`}
-                rows={2}
-                value={reason}
-                onChange={(v) => setReason(v)}
-              />
-            ) : null}
+            {note}
             <div className="flex flex-row flex-wrap items-center gap-2">
-              <Button size="sm" disabled={busy} onClick={() => onApprove()}>
-                {approveLabel}
-              </Button>
-              {noting ? (
-                <Button2
-                  size="sm"
-                  disabled={busy || !reason.trim()}
-                  onClick={() => onSendBack(reason.trim())}
-                >
-                  Send back
-                </Button2>
-              ) : (
-                <Button2
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setNoting(true)}
-                >
-                  Send back…
-                </Button2>
-              )}
+              {approve}
+              {sendBack}
               {onOpenJob ? (
                 <Button2 size="sm" onClick={() => onOpenJob()}>
                   Open job
@@ -202,11 +241,7 @@ export const ApprovalCard = ({
             </div>
           </>
         )}
-        {error ? (
-          <span className="text-xs dr-role-faint" role="alert">
-            {error}
-          </span>
-        ) : null}
+        {problem}
       </div>
     </Card>
   );

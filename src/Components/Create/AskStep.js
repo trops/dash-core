@@ -130,6 +130,7 @@ export const AskStep = ({
   // leaves its bubble out; what renderAfter shows after it still shows.
   hideMessage = null,
   prepareSend = null,
+  prepareFirst = (t) => t,
   // A typed reply the host takes instead (a plain "yes" builds the plan):
   // (text) => true when it did, and nothing is sent.
   takeReply = null,
@@ -464,7 +465,7 @@ export const AskStep = ({
           .catch(() => {})
           // Asked even if closed meanwhile: the answer is saved to Recent
           // (add), so a reopened question isn't left unanswered.
-          .then(() => ask(withAbout(question), false, []));
+          .then(() => ask(withAbout(prepareFirst(question)), false, []));
       }
     }
     return () => {
@@ -1016,8 +1017,7 @@ export const AskStep = ({
           ) : null
         }
         {...(hint !== undefined ? { hint } : {})}
-        // Same word as the dock's first question (one label per action);
-        // the rail's composer says Send (the story's).
+        // The rail's composer says Send (the story's); elsewhere, Ask.
         sendLabel={inRail ? "Send" : "Ask"}
         // The rail's box is one line, as the board's (DASH-308).
         rows={inRail ? 1 : undefined}

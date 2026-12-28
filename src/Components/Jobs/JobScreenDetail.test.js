@@ -1,7 +1,7 @@
 /**
  * The picked job on a dashboard's Jobs screen (DASH-339, the screen map's
  * Jobs story): its header, steps, what needs you, Files, What the bots
- * know, Message the team, Stop job and Run again from here, and the ⋯
+ * know, Ask the lead, Stop job and Run again from here, and the ⋯
  * menu's Copy log and Delete job. Plus the screen's pure view.
  */
 import React from "react";
@@ -16,6 +16,7 @@ import {
 import { JobScreenDetail } from "./JobScreenDetail";
 import {
   goalInFilter,
+  isQuestion,
   jobCaption,
   jobInFilter,
   jobRowTitle,
@@ -129,7 +130,10 @@ describe("JobScreenDetail", () => {
     expect(lines[0]).toHaveTextContent("21 s");
     expect(lines[1]).toHaveTextContent("Coder");
     expect(lines[1]).toHaveTextContent("Working");
-    expect(screen.getByText("Nothing needs you on this job.")).toBeTruthy();
+    // Nothing waits on you: the bar has only its own two buttons.
+    expect(
+      within(screen.getByTestId("job-foot")).getAllByRole("button"),
+    ).toHaveLength(2);
     // Files: where its work is.
     expect(screen.getByTestId("job-files")).toHaveTextContent(
       "~/DashFactory/DASH-251 on fix/251",
@@ -208,26 +212,46 @@ describe("JobScreenDetail", () => {
     expect(await screen.findByText("Log copied.")).toBeInTheDocument();
   });
 
-  it("Message the team goes to its lead, about this job", async () => {
+  it("Ask the lead opens the lead's panel about this job; no message box here", async () => {
+    const asked = [];
+    const on = (e) => asked.push(e.detail);
+    window.addEventListener("dash:ask-lead-about-job", on);
     show(RUNNING);
-    const box = await screen.findByLabelText("Message the team");
-    const send = screen.getByRole("button", { name: "Send" });
-    expect(send).toBeDisabled();
-    fireEvent.change(box, { target: { value: "Use the shared helper" } });
-    fireEvent.click(send);
-    await waitFor(() => expect(calls.asked).toHaveLength(1));
-    expect(calls.asked[0]).toEqual([
-      "lead1",
-      "About job #12 · DASH-251 · formatCount(-1200): Use the shared helper",
-      true,
-    ]);
-    expect(
-      await screen.findByText("Sent to Code Factory Lead."),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ask the lead" }),
+    );
+    window.removeEventListener("dash:ask-lead-about-job", on);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].jobId).toBe(RUNNING.id);
+    expect(asked[0].workspaceId).toBe(RUNNING.workspaceId);
+    expect(screen.queryByLabelText("Message the team")).toBeNull();
   });
 });
 
 describe("jobScreenView", () => {
+  it("a question to the lead isn't work; anything else is", () => {
+    const q = {
+      leadId: "l",
+      status: "done",
+      startedBy: { kind: "you" },
+      steps: [{ botId: "l" }],
+    };
+    expect(isQuestion(q)).toBe(true);
+    expect(isQuestion({ ...q, status: "running" })).toBe(true);
+    // Waiting on you, another bot at work, checked, or started by a task.
+    expect(isQuestion({ ...q, status: "needs-you" })).toBe(false);
+    expect(
+      isQuestion({ ...q, steps: [{ botId: "l" }, { botId: "coder" }] }),
+    ).toBe(false);
+    expect(isQuestion({ ...q, steps: [{ botId: "l", goalId: "g" }] })).toBe(
+      false,
+    );
+    expect(isQuestion({ ...q, startedBy: { kind: "task" } })).toBe(false);
+    expect(isQuestion({ ...q, startedBy: { kind: "trigger" } })).toBe(false);
+    // No lead: a bot you ran.
+    expect(isQuestion({ ...q, leadId: null })).toBe(false);
+  });
+
   it("Show: Running holds every job still going; stopped shows under All only", () => {
     expect(jobInFilter({ status: "needs-you" }, "running")).toBe(true);
     expect(jobInFilter({ status: "queued" }, "running")).toBe(true);
@@ -402,14 +426,20 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
     ).toBe("~/D-1");
   });
 
-  it("stepFiles reads the handoff's files", () => {
+  it("a step's files: what it changed, or what a plan only named", () => {
     // eslint-disable-next-line global-require
-    const { stepFiles } = require("./JobStepLog");
-    expect(stepFiles({ handoff: { files: ["a.js", "b.js"] } })).toBe(
-      "a.js · b.js",
-    );
-    expect(stepFiles({ handoff: { files_changed: "a.js" } })).toBe("a.js");
-    expect(stepFiles({ handoff: null })).toBe("");
+    const { stepFilesView } = require("./jobText");
+    const of = (handoff) => stepFilesView({ handoff });
+    expect(of({ files: ["a.js", "b.js"], branch: "fix/D-1" })).toEqual({
+      label: "Files it changed",
+      names: "a.js · b.js",
+    });
+    expect(of({ files_changed: "a.js" }).names).toBe("a.js");
+    expect(of({ files: ["a.js"] })).toEqual({
+      label: "Files it named",
+      names: "a.js",
+    });
+    expect(of(null)).toEqual({ label: "Files it changed", names: "" });
   });
 });
 

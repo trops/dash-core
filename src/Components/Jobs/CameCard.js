@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { Button2, Button3 } from "@trops/dash-react";
-import { Box, Head } from "./CardFrame";
+import { Box, Head, useBar, useCardButtonSize } from "./CardFrame";
 
 /**
  * What the "came to you" card says and does (DASH-223), from the timeline's
@@ -48,40 +48,57 @@ export const CameCard = ({
   onRetry,
   onClose,
   onEditChecks = null,
-}) => (
-  <Box testId="job-came-card">
-    <Head>{title || "Waiting for you"}</Head>
-    {why ? (
-      <span className="text-sm" data-testid="job-came-why">
-        {why}
-      </span>
-    ) : null}
-    {means ? (
-      <span className="text-xs" data-testid="job-came-means">
-        {means}
-      </span>
-    ) : null}
-    <div className="flex flex-row flex-wrap gap-2">
-      {onEditChecks ? (
-        <Button3
-          title="Edit checks"
-          size="sm"
-          disabled={busy}
-          onClick={() => onEditChecks()}
-        />
+}) => {
+  const bar = useBar();
+  const size = useCardButtonSize();
+  const edit = onEditChecks ? (
+    <Button3
+      key="edit"
+      title="Edit checks"
+      size={size}
+      disabled={busy}
+      onClick={() => onEditChecks()}
+    />
+  ) : null;
+  const retry = (
+    <Button2
+      key="retry"
+      title={retryTitle || `Send it back to ${botName}`}
+      size={size}
+      disabled={busy}
+      onClick={() => onRetry()}
+    />
+  );
+  const close = (
+    <Button3
+      key="close"
+      title="Close it (it fails)"
+      size={size}
+      disabled={busy}
+      onClick={() => onClose()}
+    />
+  );
+  return (
+    <Box
+      testId="job-came-card"
+      actions={
+        <div className="flex flex-row flex-wrap gap-2">
+          {/* The bar's main button is its last. */}
+          {bar ? [edit, close, retry] : [edit, retry, close]}
+        </div>
+      }
+    >
+      <Head>{title || "Waiting for you"}</Head>
+      {why ? (
+        <span className="text-sm" data-testid="job-came-why">
+          {why}
+        </span>
       ) : null}
-      <Button2
-        title={retryTitle || `Send it back to ${botName}`}
-        size="sm"
-        disabled={busy}
-        onClick={() => onRetry()}
-      />
-      <Button3
-        title="Close it (it fails)"
-        size="sm"
-        disabled={busy}
-        onClick={() => onClose()}
-      />
-    </div>
-  </Box>
-);
+      {means ? (
+        <span className="text-xs" data-testid="job-came-means">
+          {means}
+        </span>
+      ) : null}
+    </Box>
+  );
+};
