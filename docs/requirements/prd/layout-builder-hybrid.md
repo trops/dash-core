@@ -23,15 +23,15 @@ The current LayoutBuilder forces users through a modal-based workflow for adding
 
 **Who experiences this problem?**
 
-- Primary: Dashboard users creating and configuring dashboards
-- Secondary: Widget developers whose widgets' provider requirements are hidden until after addition
+-   Primary: Dashboard users creating and configuring dashboards
+-   Secondary: Widget developers whose widgets' provider requirements are hidden until after addition
 
 **What happens if we don't solve it?**
 
-- Reduced user productivity in dashboard creation
-- Steeper learning curve for new users
-- Negative perception of platform responsiveness
-- Competitive disadvantage vs. modern low-code tools (Notion, Retool, etc.)
+-   Reduced user productivity in dashboard creation
+-   Steeper learning curve for new users
+-   Negative perception of platform responsiveness
+-   Competitive disadvantage vs. modern low-code tools (Notion, Retool, etc.)
 
 ### Current State
 
@@ -41,12 +41,12 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 **Limitations:**
 
-- Modal interrupts visual flow and context
-- No visibility of provider requirements during widget selection
-- Widget placement is slow (~10s per widget)
-- Provider configuration is disconnected from widget headers (~15-20s to configure)
-- No recent widgets for faster access
-- No keyboard navigation for power users
+-   Modal interrupts visual flow and context
+-   No visibility of provider requirements during widget selection
+-   Widget placement is slow (~10s per widget)
+-   Provider configuration is disconnected from widget headers (~15-20s to configure)
+-   No recent widgets for faster access
+-   No keyboard navigation for power users
 
 ---
 
@@ -71,11 +71,11 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 ### Non-Goals
 
-- Redesigning the drag-and-drop layout system
-- Changing workspace/container architecture
-- Modifying widget internal configuration (userConfig)
-- Real-time collaborative editing
-- Mobile/tablet optimization (desktop-first)
+-   Redesigning the drag-and-drop layout system
+-   Changing workspace/container architecture
+-   Modifying widget internal configuration (userConfig)
+-   Real-time collaborative editing
+-   Mobile/tablet optimization (desktop-first)
 
 ---
 
@@ -87,16 +87,16 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 **Goals:**
 
-- Build custom dashboards to track KPIs across multiple tools quickly
-- Experiment with different widget layouts to find optimal view
-- Configure providers without context switching
+-   Build custom dashboards to track KPIs across multiple tools quickly
+-   Experiment with different widget layouts to find optimal view
+-   Configure providers without context switching
 
 **Pain Points:**
 
-- Wastes time clicking through modals to add each widget
-- Forgets which widgets need which providers
-- Frustrated by slow iteration when experimenting with layouts
-- Loses visual context when modals open
+-   Wastes time clicking through modals to add each widget
+-   Forgets which widgets need which providers
+-   Frustrated by slow iteration when experimenting with layouts
+-   Loses visual context when modals open
 
 **Technical Level:** Beginner to Intermediate
 
@@ -108,15 +108,15 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 **Goals:**
 
-- Create widgets that integrate cleanly into dashboards
-- Ensure provider requirements are clearly visible to users
-- Understand how users discover and add widgets
+-   Create widgets that integrate cleanly into dashboards
+-   Ensure provider requirements are clearly visible to users
+-   Understand how users discover and add widgets
 
 **Pain Points:**
 
-- Provider requirements hidden until widget is added
-- No clear visual feedback on widget compatibility
-- Unclear how users discover widgets in large libraries
+-   Provider requirements hidden until widget is added
+-   No clear visual feedback on widget compatibility
+-   Unclear how users discover widgets in large libraries
 
 **Technical Level:** Advanced
 
@@ -128,14 +128,14 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 **Goals:**
 
-- Ensure providers are configured correctly across dashboards
-- Audit which widgets lack provider configuration
-- Maintain dashboard consistency
+-   Ensure providers are configured correctly across dashboards
+-   Audit which widgets lack provider configuration
+-   Maintain dashboard consistency
 
 **Pain Points:**
 
-- Cannot see at-a-glance which widgets lack provider configuration
-- Manual process to audit provider assignments
+-   Cannot see at-a-glance which widgets lack provider configuration
+-   Manual process to audit provider assignments
 
 **Technical Level:** Intermediate
 
@@ -202,16 +202,16 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 
 **Acceptance Criteria:**
 
-- [x] AC1: Splitting a previously merged cell restores all hidden cells with no gaps
-- [x] AC2: Multiple merge→split cycles produce no orphaned `hide: true` cells
-- [x] AC3: Merging cells that are already part of a merge cleans up old span/hide state first
-- [x] AC4: Deleting a row/column through a merged region clamps the span to new bounds
-- [x] AC5: Adding a row/column adjacent to a merged region rebuilds hide flags correctly
-- [x] AC6: Every cell in `1..rows × 1..cols` is always present (no missing keys)
-- [x] AC7: No cell key exists outside the current `rows × cols` bounds
-- [x] AC8: Corrupted grids loaded from storage are auto-repaired on initialization
-- [x] AC9: Fully-hidden columns/rows (orphaned or redundant from merges) are compacted away. Changed by DASH-325: only orphaned ones; those under a merge stay
-- [x] AC10: Stale component references on hidden cells don't prevent compaction
+-   [x] AC1: Splitting a previously merged cell restores all hidden cells with no gaps
+-   [x] AC2: Multiple merge→split cycles produce no orphaned `hide: true` cells
+-   [x] AC3: Merging cells that are already part of a merge cleans up old span/hide state first
+-   [x] AC4: Deleting a row/column through a merged region clamps the span to new bounds
+-   [x] AC5: Adding a row/column adjacent to a merged region rebuilds hide flags correctly
+-   [x] AC6: Every cell in `1..rows × 1..cols` is always present (no missing keys)
+-   [x] AC7: No cell key exists outside the current `rows × cols` bounds
+-   [x] AC8: Corrupted grids loaded from storage are auto-repaired on initialization
+-   [x] AC9: Fully-hidden columns/rows (orphaned or redundant from merges) are compacted away. Changed by DASH-325: only orphaned ones; those under a merge stay
+-   [x] AC10: Stale component references on hidden cells don't prevent compaction
 
 **Root Cause (Bug):**
 Merge sets `hide: true` on consumed cells and `span` on the kept cell, but split, add-row, add-col, delete-row, and delete-col operations never cleaned up these properties. Over time, orphaned `hide: true` cells accumulated (the renderer skips them) and stale `span` values caused CSS grid misalignment.
@@ -261,15 +261,15 @@ Scenario 5: Hidden Cell with Stale Component Ref (NEW)
 
 **Definition of Done:**
 
-- [x] `_normalizeGrid()` method implemented
-- [x] Unmerge pre-step added to `splitGridCell`
-- [x] Clear-old-state pre-step added to `mergeGridCells`
-- [x] Normalize call added to all 6 grid mutation methods
-- [x] Manual verification of all acceptance criteria scenarios
-- [x] `_normalizeAllGrids()` runs on `_initialize()` for load-time repair
-- [x] `LayoutBuilder` creates DashboardModel on workspace load to propagate repaired layout to UI
-- [x] Grid compaction (fully-hidden column/row removal) added to `_normalizeGrid`
-- [x] Console warning logged when grid is repaired on load
+-   [x] `_normalizeGrid()` method implemented
+-   [x] Unmerge pre-step added to `splitGridCell`
+-   [x] Clear-old-state pre-step added to `mergeGridCells`
+-   [x] Normalize call added to all 6 grid mutation methods
+-   [x] Manual verification of all acceptance criteria scenarios
+-   [x] `_normalizeAllGrids()` runs on `_initialize()` for load-time repair
+-   [x] `LayoutBuilder` creates DashboardModel on workspace load to propagate repaired layout to UI
+-   [x] Grid compaction (fully-hidden column/row removal) added to `_normalizeGrid`
+-   [x] Console warning logged when grid is repaired on load
 
 ---
 
@@ -284,12 +284,12 @@ Scenario 5: Hidden Cell with Stale Component Ref (NEW)
 
 **Acceptance Criteria:**
 
-- [x] AC1: Entering edit mode snapshots the current workspace state
-- [x] AC2: Layout changes (add/delete rows/columns, merge/split, widget moves) are preserved when changing name, folder, or theme during edit mode
-- [x] AC3: Clicking Cancel restores the workspace to its exact pre-edit state (layout, name, folder, theme all revert)
-- [x] AC4: Clicking Save persists all accumulated edits (layout + name + folder + theme) in a single save operation
-- [x] AC5: The snapshot is cleared after a successful save
-- [x] AC6: LayoutBuilder's `onTogglePreview` also triggers the snapshot/restore flow (not just the header Cancel button)
+-   [x] AC1: Entering edit mode snapshots the current workspace state
+-   [x] AC2: Layout changes (add/delete rows/columns, merge/split, widget moves) are preserved when changing name, folder, or theme during edit mode
+-   [x] AC3: Clicking Cancel restores the workspace to its exact pre-edit state (layout, name, folder, theme all revert)
+-   [x] AC4: Clicking Save persists all accumulated edits (layout + name + folder + theme) in a single save operation
+-   [x] AC5: The snapshot is cleared after a successful save
+-   [x] AC6: LayoutBuilder's `onTogglePreview` also triggers the snapshot/restore flow (not just the header Cancel button)
 
 **Root Cause (Bug):**
 
@@ -305,8 +305,8 @@ Three changes in `DashboardStage.js`:
 
 1. **`originalWorkspaceRef`** — a new ref that stores a deep copy of the workspace when entering edit mode
 2. **`handleToggleEditMode()`** — replaces the simple `setPreviewMode(!previewMode)` toggle:
-   - Entering edit mode: snapshots `workspaceSelected` into `originalWorkspaceRef`
-   - Canceling: restores the snapshot via `updateTabWorkspace`, clears both `currentWorkspaceRef` and `originalWorkspaceRef`
+    - Entering edit mode: snapshots `workspaceSelected` into `originalWorkspaceRef`
+    - Canceling: restores the snapshot via `updateTabWorkspace`, clears both `currentWorkspaceRef` and `originalWorkspaceRef`
 3. **Change handlers use `currentWorkspaceRef.current || workspaceSelected`** — ensures layout edits from LayoutBuilder are preserved when the user changes name, folder, or theme
 
 The save path (`handleClickSaveWorkspace` / `handleSaveWorkspaceComplete`) already read from `currentWorkspaceRef.current || workspaceSelected` and now also clears both refs after a successful save.
@@ -317,8 +317,8 @@ Implemented in `DashboardStage.js`. The fix touches only the edit-mode orchestra
 
 Key refs:
 
-- `currentWorkspaceRef` — existing ref synced by LayoutBuilder with latest layout state
-- `originalWorkspaceRef` — new ref holding the pre-edit snapshot
+-   `currentWorkspaceRef` — existing ref synced by LayoutBuilder with latest layout state
+-   `originalWorkspaceRef` — new ref holding the pre-edit snapshot
 
 **Example Scenarios:**
 
@@ -345,13 +345,13 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 
 **Definition of Done:**
 
-- [x] `originalWorkspaceRef` added to DashboardStage
-- [x] `handleToggleEditMode` replaces raw `setPreviewMode` toggle
-- [x] Name, folder, and theme handlers read from `currentWorkspaceRef.current || workspaceSelected`
-- [x] Cancel restores snapshot and clears both refs
-- [x] Save clears both refs after successful persistence
-- [x] Both `onClickEdit` (header) and `onTogglePreview` (LayoutBuilder) use `handleToggleEditMode`
-- [x] Manual verification of all acceptance criteria scenarios
+-   [x] `originalWorkspaceRef` added to DashboardStage
+-   [x] `handleToggleEditMode` replaces raw `setPreviewMode` toggle
+-   [x] Name, folder, and theme handlers read from `currentWorkspaceRef.current || workspaceSelected`
+-   [x] Cancel restores snapshot and clears both refs
+-   [x] Save clears both refs after successful persistence
+-   [x] Both `onClickEdit` (header) and `onTogglePreview` (LayoutBuilder) use `handleToggleEditMode`
+-   [x] Manual verification of all acceptance criteria scenarios
 
 ---
 
@@ -366,12 +366,12 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 
 **Acceptance Criteria:**
 
-- [x] AC1: With Scrollable off, a numbered row (1x / 2x / 3x) never goes below its full size (N x the row unit, 300px) and grows into spare room in its 1:2:3 share: `minmax(N*300px, Nfr)` (`gridShape.rowTemplate(grid, { fill: true })`, in the editor and on the dashboard). Two 1x rows share the window equally; 1x + 2x is one share and two. Before, 2x and 3x only counted once some row had a Shrink or Grow mode, and then as 600px / 900px.
-- [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
-- [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
-- [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
-- [x] AC4 (John, 2026-12-28): With Scrollable off, a row no widget starts in (it's under merged cells) keeps its share of the height but forces none: only rows a widget starts in have AC1's full size. The rows stay, so a merge can still be split (US-009). Before, merging three widgets over 4 rows made the page 968px in a 959px window and cut off the space at the bottom.
-- [x] AC5 (John, 2026-12-28): In Edit layout, each row and column a widget starts in has its controls, centred over the rows or columns it covers. Row controls share the widgets' grid, so they line up at any height. What doesn't fit the window scrolls, so every control can be reached.
+-   [x] AC1: With Scrollable off, a numbered row (1x / 2x / 3x) never goes below its full size (N x the row unit, 300px) and grows into spare room in its 1:2:3 share: `minmax(N*300px, Nfr)` (`gridShape.rowTemplate(grid, { fill: true })`, in the editor and on the dashboard). Two 1x rows share the window equally; 1x + 2x is one share and two. Before, 2x and 3x only counted once some row had a Shrink or Grow mode, and then as 600px / 900px.
+-   [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
+-   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
+-   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
+-   [x] AC4 (John, 2026-12-28): With Scrollable off, a row no widget starts in (it's under merged cells) keeps its share of the height but forces none: only rows a widget starts in have AC1's full size. The rows stay, so a merge can still be split (US-009). Before, merging three widgets over 4 rows made the page 968px in a 959px window and cut off the space at the bottom.
+-   [x] AC5 (John, 2026-12-28): In Edit layout, each row and column a widget starts in has its controls, centred over the rows or columns it covers. Row controls share the widgets' grid, so they line up at any height. What doesn't fit the window scrolls, so every control can be reached.
 
 ---
 
@@ -388,7 +388,7 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 
 A widget never belongs to a dashboard. It lists the events it sends and the handlers it has (`events`, `eventHandlers` in its `.dash.js`); who listens to what is the dashboard's (`listeners`). A swap compares the two.
 
-**Words:** a _connection_ is a Dash connection (MCP, API); _events and listeners_ are how widgets talk to each other. The screen never calls a listener a connection.
+**Words:** a *connection* is a Dash connection (MCP, API); *events and listeners* are how widgets talk to each other. The screen never calls a listener a connection.
 
 **Acceptance Criteria:**
 
@@ -425,14 +425,14 @@ The spec is the DASH-326 story **Layout Editor** (dash-react Storybook _Screens 
 
 **Acceptance Criteria:**
 
-- [x] AC1 (mark 19): **Edit layout** turns the dashboard's title row into edit mode: the name, an **Editing layout** badge, then **Cancel** and **Save** where Edit layout was. There's no separate Editing bar. With a widget or cell picked, the name is a button back to the dashboard, then "› <selection>" (kept from today; the board doesn't draw it).
-- [x] AC2 (marks 19, 20): Rows and columns are added, removed and sized only in the grid's gutters. There are no **+ Row** / **+ Column** buttons (approved removal). Each row gutter has, top to bottom: **Add row above row N** (+), the row's compact size picker, **Add row below row N** (+), **Delete row N** (trash, when there's more than one row). Each column gutter has the same, left to right (**Add column before / after column N**, the size picker, **Delete column N**). The + and trash are dash-react icon buttons; the old "R1" / "C1" labels are gone.
-- [x] AC3 (mark 20; John, 2026-12-18: "the UI for the picker was much cleaner ... more compact with S, G 1, 2, 3"): the size picker is the old editor's compact one, kept instead of the board's menu in words: a small button showing the size (**Row sizing (click to change)**: S, G, 1x, 2x or 3x; **Column sizing (click to change)**: G, S, 1/4, 1/3, 1/2 or 2/3) opens a row of those choices beside it, drawn in the board's look (`GutterSizePicker.js`). What each stores is unchanged: rows `rowModes` shrink / grow, else `rowHeights` 1–3 (a multiple of the grid's `rowUnit`, 300px, as before); columns `colModes`. A fixed (not scrollable) page shares its height between rows until a row has a size mode; a scrollable page can grow past the window. The board's dropdown differs on purpose: listed for the owner, not recorded as approved.
-- [x] AC4 (mark 21): No rounded frame around the grid while editing; the one divider is the side panel's left edge. With one page, **+ Add page** sits on its own row above the grid (no tab strip, no divider); with more, today's page tabs.
-- [x] AC5: A widget while editing is a WidgetChrome card (the raised surface, a hairline, 12px corners; no dashed accent edge) with a **Select <widget> for merge** checkbox before its name and its ⋮: Edit in panel, Change <widget>, View code, **Move to another cell**, **Move to page ▸**, Split side by side, Split top and bottom, Remove. An empty cell is a dashed box with **Add widget** and **Build with AI**, and no name (John 2026-12-18: it keeps its checkbox and ⋮, "Keep them") (Build with AI opens Create at Making a widget › Ask AI for that cell, mark 76); it keeps its checkbox and ⋮ (Split, merge).
-- [x] AC6 (mark 22): The side panel is **Add · Theme** on the raised surface, plus the selected widget's tab. Add is today's widget library, restyled: **Installed / Registry**, **Search widgets...**, **Show** (All widgets, Mine, Installed, Built in), **All Packages**, **All Providers**, **Events: Any**, **Handlers: Any**, the "N widgets" count, then the groups (Recently created first), each showing three widgets then **Show N more** (every match while a search or filter is on). A widget is a list row: its name, then its package (and the providers it needs, its events and handlers). Drag it onto the dashboard, or with an empty cell picked click it to place it. Theme is the theme list. **Since 2026-12-22 (John):** each widget is a box with a grip, so it reads as something to drag, and Installed / Registry are equal widths.
-- [x] AC7 (mark 22): No **Dashboard** tab (approved removal in the ticket): name, folder, Scrollable and Pinned sidebar are in Dashboard settings › General (app-navigation NAV-016 AC17; DASH-333, merged). Its "Open Dashboard settings" button goes with it: the ⚙ and the "N widgets need a provider" banner open the same window.
-- [x] AC8: Cancel and Save work as US-010 says (unchanged).
+-   [x] AC1 (mark 19): **Edit layout** turns the dashboard's title row into edit mode: the name, an **Editing layout** badge, then **Cancel** and **Save** where Edit layout was. There's no separate Editing bar. With a widget or cell picked, the name is a button back to the dashboard, then "› <selection>" (kept from today; the board doesn't draw it).
+-   [x] AC2 (marks 19, 20): Rows and columns are added, removed and sized only in the grid's gutters. There are no **+ Row** / **+ Column** buttons (approved removal). Each row gutter has, top to bottom: **Add row above row N** (+), the row's compact size picker, **Add row below row N** (+), **Delete row N** (trash, when there's more than one row). Each column gutter has the same, left to right (**Add column before / after column N**, the size picker, **Delete column N**). The + and trash are dash-react icon buttons; the old "R1" / "C1" labels are gone.
+-   [x] AC3 (mark 20; John, 2026-12-18: "the UI for the picker was much cleaner ... more compact with S, G 1, 2, 3"): the size picker is the old editor's compact one, kept instead of the board's menu in words: a small button showing the size (**Row sizing (click to change)**: S, G, 1x, 2x or 3x; **Column sizing (click to change)**: G, S, 1/4, 1/3, 1/2 or 2/3) opens a row of those choices beside it, drawn in the board's look (`GutterSizePicker.js`). What each stores is unchanged: rows `rowModes` shrink / grow, else `rowHeights` 1–3 (a multiple of the grid's `rowUnit`, 300px, as before); columns `colModes`. A fixed (not scrollable) page shares its height between rows until a row has a size mode; a scrollable page can grow past the window. The board's dropdown differs on purpose: listed for the owner, not recorded as approved.
+-   [x] AC4 (mark 21): No rounded frame around the grid while editing; the one divider is the side panel's left edge. With one page, **+ Add page** sits on its own row above the grid (no tab strip, no divider); with more, today's page tabs.
+-   [x] AC5: A widget while editing is a WidgetChrome card (the raised surface, a hairline, 12px corners; no dashed accent edge) with a **Select <widget> for merge** checkbox before its name and its ⋮: Edit in panel, Change <widget>, View code, **Move to another cell**, **Move to page ▸**, Split side by side, Split top and bottom, Remove. An empty cell is a dashed box with **Add widget** and **Build with AI**, and no name (John 2026-12-18: it keeps its checkbox and ⋮, "Keep them") (Build with AI opens Create at Making a widget › Ask AI for that cell, mark 76); it keeps its checkbox and ⋮ (Split, merge).
+-   [x] AC6 (mark 22): The side panel is **Add · Theme** on the raised surface, plus the selected widget's tab. Add is today's widget library, restyled: **Installed / Registry**, **Search widgets...**, **Show** (All widgets, Mine, Installed, Built in), **All Packages**, **All Providers**, **Events: Any**, **Handlers: Any**, the "N widgets" count, then the groups (Recently created first), each showing three widgets then **Show N more** (every match while a search or filter is on). A widget is a list row: its name, then its package (and the providers it needs, its events and handlers). Drag it onto the dashboard, or with an empty cell picked click it to place it. Theme is the theme list. **Since 2026-12-22 (John):** each widget is a box with a grip, so it reads as something to drag, and Installed / Registry are equal widths.
+-   [x] AC7 (mark 22): No **Dashboard** tab (approved removal in the ticket): name, folder, Scrollable and Pinned sidebar are in Dashboard settings › General (app-navigation NAV-016 AC17; DASH-333, merged). Its "Open Dashboard settings" button goes with it: the ⚙ and the "N widgets need a provider" banner open the same window.
+-   [x] AC8: Cancel and Save work as US-010 says (unchanged).
 
 **Settled by the boards:** C7 (Cancel puts back what the editor changes; name and folder are General's, which has its own Discard), C9 (the lead's sidebar stays beside the editor, as the Layout Editor story draws it), G1 (the theme is in both this Theme tab and General, as both boards draw it), G2 (Scrollable and Pinned sidebar live in General).
 
@@ -454,75 +454,75 @@ The spec is the DASH-326 story **Layout Editor** (dash-react Storybook _Screens 
 
 **FR-001: Inline Widget Selection**
 
-- **Description:** System provides inline dropdown for widget selection without modal overlay
-- **User Story:** US-001, US-002
-- **Priority:** P0
-- **Validation:** Dropdown renders without modal, search filters correctly, selection adds widget
+-   **Description:** System provides inline dropdown for widget selection without modal overlay
+-   **User Story:** US-001, US-002
+-   **Priority:** P0
+-   **Validation:** Dropdown renders without modal, search filters correctly, selection adds widget
 
 **FR-002: Provider Status Indicators**
 
-- **Description:** System displays provider requirements and status on widget headers using color-coded badges
-- **User Story:** US-003
-- **Priority:** P0
-- **Validation:** Badges show correct colors (green/yellow/gray), provider names display when configured
+-   **Description:** System displays provider requirements and status on widget headers using color-coded badges
+-   **User Story:** US-003
+-   **Priority:** P0
+-   **Validation:** Badges show correct colors (green/yellow/gray), provider names display when configured
 
 **FR-003: Inline Provider Configuration**
 
-- **Description:** System allows provider assignment from widget header without separate modal
-- **User Story:** US-004
-- **Priority:** P0
-- **Validation:** Clicking badge opens dropdown, selecting provider assigns it, badge updates immediately
+-   **Description:** System allows provider assignment from widget header without separate modal
+-   **User Story:** US-004
+-   **Priority:** P0
+-   **Validation:** Clicking badge opens dropdown, selecting provider assigns it, badge updates immediately
 
 **FR-004: Enhanced Widget Actions**
 
-- **Description:** System provides configure, duplicate, and delete actions from widget header
-- **User Story:** US-005
-- **Priority:** P0
-- **Validation:** All actions work correctly, tooltips display, confirmation for destructive actions
+-   **Description:** System provides configure, duplicate, and delete actions from widget header
+-   **User Story:** US-005
+-   **Priority:** P0
+-   **Validation:** All actions work correctly, tooltips display, confirmation for destructive actions
 
 **FR-005: Grid Cell Integrity (Normalize After Mutation)**
 
-- **Description:** System ensures grid cell consistency after every merge, split, add-row, add-col, delete-row, and delete-col operation by running an idempotent normalization pass
-- **User Story:** US-009
-- **Priority:** P0
-- **Validation:** Repeated merge/split cycles produce no orphaned cells; row/column operations correctly clamp spans; all cells in bounds are present
+-   **Description:** System ensures grid cell consistency after every merge, split, add-row, add-col, delete-row, and delete-col operation by running an idempotent normalization pass
+-   **User Story:** US-009
+-   **Priority:** P0
+-   **Validation:** Repeated merge/split cycles produce no orphaned cells; row/column operations correctly clamp spans; all cells in bounds are present
 
 **FR-006: Edit Mode Snapshot & Cancel Discard**
 
-- **Description:** System snapshots workspace state on edit mode entry; Cancel restores the snapshot (discarding all edits), Save persists all edits and clears the snapshot
-- **User Story:** US-010
-- **Priority:** P0
-- **Validation:** Layout + name + folder + theme changes all revert on Cancel; all persist on Save; layout edits survive header changes during editing
+-   **Description:** System snapshots workspace state on edit mode entry; Cancel restores the snapshot (discarding all edits), Save persists all edits and clears the snapshot
+-   **User Story:** US-010
+-   **Priority:** P0
+-   **Validation:** Layout + name + folder + theme changes all revert on Cancel; all persist on Save; layout edits survive header changes during editing
 
 ### Non-Functional Requirements
 
 **NFR-001: Performance**
 
-- Widget dropdown renders in <100ms with 100+ widgets
-- Search filtering updates in <50ms (debounced)
-- Provider dropdown renders in <50ms
-- No layout shift when badges appear/disappear
+-   Widget dropdown renders in <100ms with 100+ widgets
+-   Search filtering updates in <50ms (debounced)
+-   Provider dropdown renders in <50ms
+-   No layout shift when badges appear/disappear
 
 **NFR-002: Backward Compatibility**
 
-- All existing dashboards load and function correctly
-- Widget configs (\*.dash.js) remain unchanged
-- Provider system architecture unchanged
-- Layout engine drag-and-drop logic unchanged
+-   All existing dashboards load and function correctly
+-   Widget configs (\*.dash.js) remain unchanged
+-   Provider system architecture unchanged
+-   Layout engine drag-and-drop logic unchanged
 
 **NFR-003: Usability**
 
-- Widget addition completes in 3 clicks or less
-- Provider configuration completes in 2 clicks or less (if provider exists)
-- All interactions have visual feedback within 100ms
-- Error messages are clear and actionable
+-   Widget addition completes in 3 clicks or less
+-   Provider configuration completes in 2 clicks or less (if provider exists)
+-   All interactions have visual feedback within 100ms
+-   Error messages are clear and actionable
 
 **NFR-004: Accessibility**
 
-- WCAG 2.1 AA compliance
-- Full keyboard navigation (Tab, Enter, Escape, Arrow keys)
-- Screen reader announces dropdown state
-- Color contrast meets accessibility standards
+-   WCAG 2.1 AA compliance
+-   Full keyboard navigation (Tab, Enter, Escape, Arrow keys)
+-   Screen reader announces dropdown state
+-   Color contrast meets accessibility standards
 
 ---
 
@@ -552,8 +552,8 @@ The spec is the DASH-326 story **Layout Editor** (dash-react Storybook _Screens 
 
 **Error Scenarios:**
 
-- Widget addition fails (e.g., validation error) → Shows error message, dropdown stays open
-- No providers configured → Badge shows yellow, dropdown shows "Create New" option
+-   Widget addition fails (e.g., validation error) → Shows error message, dropdown stays open
+-   No providers configured → Badge shows yellow, dropdown shows "Create New" option
 
 **Time Estimate:** ~3 seconds (vs. ~10s with modal)
 
@@ -586,7 +586,7 @@ Total time: 3 seconds
 
 **Error Scenarios:**
 
-- No results for search → User sees "No widgets found" message
+-   No results for search → User sees "No widgets found" message
 
 **Time Estimate:** ~2 seconds
 
@@ -616,8 +616,8 @@ Time: 2 seconds
 
 **Error Scenarios:**
 
-- No providers available → Shows "No providers configured" with "Create New" button
-- Provider assignment fails → Error message, dropdown stays open
+-   No providers available → Shows "No providers configured" with "Create New" button
+-   Provider assignment fails → Error message, dropdown stays open
 
 **Time Estimate:** ~4 seconds (vs. ~15s with modal)
 
@@ -651,8 +651,8 @@ Time: 4 seconds
 
 **Error Scenarios:**
 
-- Invalid credentials → Validation error in provider modal
-- Network error during save → Error message with retry option
+-   Invalid credentials → Validation error in provider modal
+-   Network error during save → Error message with retry option
 
 **Time Estimate:** ~30 seconds (credential entry time unavoidable)
 
@@ -675,32 +675,32 @@ Time: 30 seconds (depends on typing speed)
 
 **WidgetDropdown Design:**
 
-- Size: 384px wide (w-96), max-height 384px (scrollable)
-- Position: Fixed center (top-50%, left-50%, transform)
-- Backdrop: Black 50% opacity, blur effect
-- Header: Blue gradient (bg-blue-600), white text
-- Search: Gray background, white input, blue focus ring
-- Widget Items: Hover state (bg-blue-50), selected state (bg-blue-100)
-- Icons: 2xl text size for widget icons
+-   Size: 384px wide (w-96), max-height 384px (scrollable)
+-   Position: Fixed center (top-50%, left-50%, transform)
+-   Backdrop: Black 50% opacity, blur effect
+-   Header: Blue gradient (bg-blue-600), white text
+-   Search: Gray background, white input, blue focus ring
+-   Widget Items: Hover state (bg-blue-50), selected state (bg-blue-100)
+-   Icons: 2xl text size for widget icons
 
 **ProviderBadge Design:**
 
-- States:
-  - Configured: Green background (bg-green-100), green border (border-green-500), ✓ icon
-  - Required: Yellow background (bg-yellow-100), yellow border (border-yellow-500), ⚠️ icon
-  - Optional: Gray background (bg-gray-100), gray border (border-gray-400), ○ icon
-- Text: xs font size, medium weight
-- Hover: 80% opacity
-- Max width: Provider name truncates at 100px
+-   States:
+    -   Configured: Green background (bg-green-100), green border (border-green-500), ✓ icon
+    -   Required: Yellow background (bg-yellow-100), yellow border (border-yellow-500), ⚠️ icon
+    -   Optional: Gray background (bg-gray-100), gray border (border-gray-400), ○ icon
+-   Text: xs font size, medium weight
+-   Hover: 80% opacity
+-   Max width: Provider name truncates at 100px
 
 **WidgetCardHeader Design:**
 
-- Background: Gray-50 (light mode) / Gray-900 (dark mode)
-- Border: Bottom border only
-- Spacing: px-3 py-2.5
-- Drag Handle: Gray-400, hover Gray-600
-- Action Buttons: Icon-only, hover changes color
-- Layout: Flexbox, gap-3, items-center
+-   Background: Gray-50 (light mode) / Gray-900 (dark mode)
+-   Border: Bottom border only
+-   Spacing: px-3 py-2.5
+-   Drag Handle: Gray-400, hover Gray-600
+-   Action Buttons: Icon-only, hover changes color
+-   Layout: Flexbox, gap-3, items-center
 
 **Mockups/Wireframes:** See Figma designs (link TBD)
 
@@ -708,36 +708,36 @@ Time: 30 seconds (depends on typing speed)
 
 **Component Structure:**
 
-- WidgetDropdown is portal-rendered to body (avoids z-index issues)
-- ProviderBadge is reusable across widget types
-- WidgetCardHeader integrates with existing LayoutBuilderConfigModal
-- Feature flags control gradual rollout (USE_ENHANCED_WIDGET_SELECTOR, USE_ENHANCED_WIDGET_HEADER)
+-   WidgetDropdown is portal-rendered to body (avoids z-index issues)
+-   ProviderBadge is reusable across widget types
+-   WidgetCardHeader integrates with existing LayoutBuilderConfigModal
+-   Feature flags control gradual rollout (USE_ENHANCED_WIDGET_SELECTOR, USE_ENHANCED_WIDGET_HEADER)
 
 **State Management:**
 
-- Dropdown state managed in LayoutBuilder (showWidgetDropdown, dropdownTarget)
-- Provider selection updates widget.selectedProviders object
-- Recent widgets stored in localStorage (key: "dash-recent-widgets", max 10 items)
+-   Dropdown state managed in LayoutBuilder (showWidgetDropdown, dropdownTarget)
+-   Provider selection updates widget.selectedProviders object
+-   Recent widgets stored in localStorage (key: "dash-recent-widgets", max 10 items)
 
 **See Technical Docs:**
 
-- [ComponentManager.js](../../src/ComponentManager.js) - Widget registration and retrieval
-- [DashboardContext.js](../../src/Context/DashboardContext.js) - Provider data source
+-   [ComponentManager.js](../../src/ComponentManager.js) - Widget registration and retrieval
+-   [DashboardContext.js](../../src/Context/DashboardContext.js) - Provider data source
 
 ### Dependencies
 
 **Internal:**
 
-- ComponentManager (existing) - Widget discovery
-- DashboardContext (existing) - Provider data
-- LayoutBuilderConfigModal (existing) - Widget configuration fallback
-- ThemeContext (from @trops/dash-react) - Theming
+-   ComponentManager (existing) - Widget discovery
+-   DashboardContext (existing) - Provider data
+-   LayoutBuilderConfigModal (existing) - Widget configuration fallback
+-   ThemeContext (from @trops/dash-react) - Theming
 
 **External:**
 
-- React 18 - Component library
-- TailwindCSS 3 - Styling
-- @trops/dash-react - UI components (ButtonIcon, Panel, etc.)
+-   React 18 - Component library
+-   TailwindCSS 3 - Styling
+-   @trops/dash-react - UI components (ButtonIcon, Panel, etc.)
 
 ---
 
@@ -758,18 +758,18 @@ Time: 30 seconds (depends on typing speed)
 
 **Explicitly excluded from this PRD:**
 
-- **Slash command support** (type "/" to search widgets) - Future enhancement (Phase 2)
-- **Widget favorites** - User-specific widget bookmarks - Future enhancement
-- **Collapsible sidebar widget library** - Alternative to dropdown - Different approach
-- **Provider health monitoring** - Live status checks for provider connections - Separate feature
-- **Undo/redo for layout changes** - Broader feature, not specific to this redesign
+-   **Slash command support** (type "/" to search widgets) - Future enhancement (Phase 2)
+-   **Widget favorites** - User-specific widget bookmarks - Future enhancement
+-   **Collapsible sidebar widget library** - Alternative to dropdown - Different approach
+-   **Provider health monitoring** - Live status checks for provider connections - Separate feature
+-   **Undo/redo for layout changes** - Broader feature, not specific to this redesign
 
 **Future Considerations:**
 
-- Context menu for right-click power user actions (US-008)
-- Keyboard shortcuts for common actions (Ctrl+D to duplicate, etc.)
-- Provider auto-configuration from environment variables
-- Widget templates (save configured widgets for reuse)
+-   Context menu for right-click power user actions (US-008)
+-   Keyboard shortcuts for common actions (Ctrl+D to duplicate, etc.)
+-   Provider auto-configuration from environment variables
+-   Widget templates (save configured widgets for reuse)
 
 ---
 
@@ -781,25 +781,25 @@ Time: 30 seconds (depends on typing speed)
 
 **Deliverables:**
 
-- [x] US-001: Quick widget addition (WidgetDropdown component)
-- [x] US-002: Widget search & filtering
-- [x] US-003: Provider status badges (ProviderBadge component)
-- US-004: Inline provider assignment — superseded by the widget panel's Connections section (CRE-015, 2026-10-22)
-- US-005: Enhanced widget card header (WidgetCardHeader component) — superseded by the one widget panel and the ⋮ menu (CRE-015 AC6, 2026-10-22)
-- [x] US-010: Edit mode snapshot & cancel discard
+-   [x] US-001: Quick widget addition (WidgetDropdown component)
+-   [x] US-002: Widget search & filtering
+-   [x] US-003: Provider status badges (ProviderBadge component)
+-   US-004: Inline provider assignment — superseded by the widget panel's Connections section (CRE-015, 2026-10-22)
+-   US-005: Enhanced widget card header (WidgetCardHeader component) — superseded by the one widget panel and the ⋮ menu (CRE-015 AC6, 2026-10-22)
+-   [x] US-010: Edit mode snapshot & cancel discard
 
 **Success Criteria:**
 
-- Widget addition workflow completes in <5 seconds
-- Provider configuration workflow completes in <10 seconds
-- No modal interruptions
-- All P0 acceptance criteria verified
-- Backward compatible with existing dashboards
+-   Widget addition workflow completes in <5 seconds
+-   Provider configuration workflow completes in <10 seconds
+-   No modal interruptions
+-   All P0 acceptance criteria verified
+-   Backward compatible with existing dashboards
 
 **Risks:**
 
-- Provider dropdown positioning edge cases - Mitigation: Extensive testing across layouts
-- Performance with 100+ widgets - Mitigation: Virtualized list if needed
+-   Provider dropdown positioning edge cases - Mitigation: Extensive testing across layouts
+-   Performance with 100+ widgets - Mitigation: Virtualized list if needed
 
 **Current Status (2026-10-22):** US-001–US-003 shipped in this form; all five P0 stories (US-001–US-005) are now replaced by the dashboard editor's panel (see each story). US-010 is built.
 
@@ -811,18 +811,18 @@ Time: 30 seconds (depends on typing speed)
 
 **Deliverables:**
 
-- US-006: Provider requirements in widget dropdown — superseded by the edit panel's Add tab (CRE-006, 2026-10-22)
-- [x] US-007: Recent widgets section — built only in the fallback pop-up; the edit panel's Add tab has none (2026-10-22)
+-   US-006: Provider requirements in widget dropdown — superseded by the edit panel's Add tab (CRE-006, 2026-10-22)
+-   [x] US-007: Recent widgets section — built only in the fallback pop-up; the edit panel's Add tab has none (2026-10-22)
 
 **Success Criteria:**
 
-- Provider requirements visible before widget addition
-- Recent widgets reduce time for frequently used widgets by 50%
+-   Provider requirements visible before widget addition
+-   Recent widgets reduce time for frequently used widgets by 50%
 
 **Dependencies:**
 
-- Requires Phase 1 completion
-- Requires user testing feedback from Phase 1
+-   Requires Phase 1 completion
+-   Requires user testing feedback from Phase 1
 
 ---
 
@@ -832,16 +832,16 @@ Time: 30 seconds (depends on typing speed)
 
 **Deliverables:**
 
-- US-008: Context menu for power users — superseded by the widget's ⋮ menu (2026-10-22)
+-   US-008: Context menu for power users — superseded by the widget's ⋮ menu (2026-10-22)
 
 **Success Criteria:**
 
-- Power users can access all actions via keyboard + right-click
+-   Power users can access all actions via keyboard + right-click
 
 **Dependencies:**
 
-- Requires Phase 1 and 2 completion
-- Requires user feedback on need for context menu
+-   Requires Phase 1 and 2 completion
+-   Requires user feedback on need for context menu
 
 ---
 
@@ -849,25 +849,25 @@ Time: 30 seconds (depends on typing speed)
 
 **See related technical docs:**
 
-- [LayoutBuilder.js](../../src/Components/Layout/Builder/LayoutBuilder.js) - Main orchestrator, feature flags
-- [ComponentManager.js](../../src/ComponentManager.js) - Widget registration and config
-- [WIDGET_PROVIDER_CONFIGURATION.md](../WIDGET_PROVIDER_CONFIGURATION.md) - Provider system guide
-- [PROVIDER_ARCHITECTURE.md](../PROVIDER_ARCHITECTURE.md) - Three-tier provider storage
+-   [LayoutBuilder.js](../../src/Components/Layout/Builder/LayoutBuilder.js) - Main orchestrator, feature flags
+-   [ComponentManager.js](../../src/ComponentManager.js) - Widget registration and config
+-   [WIDGET_PROVIDER_CONFIGURATION.md](../WIDGET_PROVIDER_CONFIGURATION.md) - Provider system guide
+-   [PROVIDER_ARCHITECTURE.md](../PROVIDER_ARCHITECTURE.md) - Three-tier provider storage
 
 **Implementation Status:**
 
-- WidgetDropdown: Created (src/Components/Layout/Builder/Enhanced/WidgetDropdown.js)
-- ProviderBadge: Created (src/Components/Layout/Builder/Enhanced/ProviderBadge.js)
-- WidgetCardHeader: Created (src/Components/Layout/Builder/Enhanced/WidgetCardHeader.js)
-- Integration: done, then superseded (2026-10-22) — in the editor, cells select into the edit panel (`EditPanel`, `WidgetPanel`); the pop-up is a fallback outside it, and `ProviderBadge` is no longer rendered
+-   WidgetDropdown: Created (src/Components/Layout/Builder/Enhanced/WidgetDropdown.js)
+-   ProviderBadge: Created (src/Components/Layout/Builder/Enhanced/ProviderBadge.js)
+-   WidgetCardHeader: Created (src/Components/Layout/Builder/Enhanced/WidgetCardHeader.js)
+-   Integration: done, then superseded (2026-10-22) — in the editor, cells select into the edit panel (`EditPanel`, `WidgetPanel`); the pop-up is a fallback outside it, and `ProviderBadge` is no longer rendered
 
 ### Grid Cell Normalization System
 
 **Files:**
 
-- [DashboardModel.js](../../src/Models/DashboardModel.js) — normalization engine
-- [LayoutBuilder.js](../../src/Components/Layout/Builder/LayoutBuilder.js) — load-time repair integration
-- [LayoutGridContainer.js](../../src/Components/Layout/Builder/LayoutGridContainer.js) — gutter rendering
+-   [DashboardModel.js](../../src/Models/DashboardModel.js) — normalization engine
+-   [LayoutBuilder.js](../../src/Components/Layout/Builder/LayoutBuilder.js) — load-time repair integration
+-   [LayoutGridContainer.js](../../src/Components/Layout/Builder/LayoutGridContainer.js) — gutter rendering
 
 **Problem:** Grid merge/split operations use two cell properties to represent merged regions: `span` (on the kept cell, defining how many rows/cols it covers) and `hide: true` (on consumed cells, so the renderer skips them). Without cleanup, these properties become orphaned after subsequent operations, causing invisible cells and layout gaps. Additionally, corrupted grids persisted to storage were never repaired on load, because normalization only ran after mutations.
 
@@ -942,17 +942,17 @@ Step 5: Rebuild hide from spans (row-major)
 
 Before the shift logic runs, if the target cell has a `span`:
 
-- Unhide all cells the span covers
-- Delete the span
-- This prevents the shift from carrying stale `hide: true` cells to new positions
+-   Unhide all cells the span covers
+-   Delete the span
+-   This prevents the shift from carrying stale `hide: true` cells to new positions
 
 **Pre-step in `mergeGridCells` (clear old state):**
 
 Before setting new hide/span values, for each cell in the selection:
 
-- If it has a `span`, unhide its previously-covered cells and delete the span
-- Set `hide: false`
-- This handles re-merging (merging a cell that is already part of a merge group)
+-   If it has a `span`, unhide its previously-covered cells and delete the span
+-   Set `hide: false`
+-   This handles re-merging (merging a cell that is already part of a merge group)
 
 **Methods that call `_normalizeGrid`:**
 
@@ -989,14 +989,14 @@ Column/row gutter labels in `LayoutGridContainer.js` use `getColGutterSpan()` / 
 
 **Test Cases:**
 
-- [ ] WidgetDropdown renders correctly
-- [ ] Search filtering works with various queries
-- [ ] Keyboard navigation cycles through widgets
-- [ ] Recent widgets stored/retrieved from localStorage
-- [ ] ProviderBadge shows correct status colors
-- [ ] ProviderBadge displays provider name when configured
-- [ ] WidgetCardHeader renders all action buttons
-- [ ] Provider dropdown opens/closes correctly
+-   [ ] WidgetDropdown renders correctly
+-   [ ] Search filtering works with various queries
+-   [ ] Keyboard navigation cycles through widgets
+-   [ ] Recent widgets stored/retrieved from localStorage
+-   [ ] ProviderBadge shows correct status colors
+-   [ ] ProviderBadge displays provider name when configured
+-   [ ] WidgetCardHeader renders all action buttons
+-   [ ] Provider dropdown opens/closes correctly
 
 **Test File:** `tests/prd/layout-builder-hybrid.test.js`
 
@@ -1004,11 +1004,11 @@ Column/row gutter labels in `LayoutGridContainer.js` use `getColGutterSpan()` / 
 
 **Test Scenarios:**
 
-- [ ] Widget addition updates layout correctly
-- [ ] Provider selection saves to widget config
-- [ ] Feature flags toggle between old/new UI correctly
-- [ ] Dashboard saves/loads with enhanced widgets
-- [ ] Multiple widgets can share same provider
+-   [ ] Widget addition updates layout correctly
+-   [ ] Provider selection saves to widget config
+-   [ ] Feature flags toggle between old/new UI correctly
+-   [ ] Dashboard saves/loads with enhanced widgets
+-   [ ] Multiple widgets can share same provider
 
 **Test File:** `tests/integration/layout-builder-enhanced.test.js`
 
@@ -1016,11 +1016,11 @@ Column/row gutter labels in `LayoutGridContainer.js` use `getColGutterSpan()` / 
 
 **Test Workflows:**
 
-- [ ] Complete Workflow 1 (Add widget with provider) end-to-end
-- [ ] Time measurement: Widget addition <5 seconds
-- [ ] Time measurement: Provider configuration <10 seconds
-- [ ] Keyboard-only widget addition works
-- [ ] Cross-browser compatibility (Chrome, Firefox, Safari, Edge)
+-   [ ] Complete Workflow 1 (Add widget with provider) end-to-end
+-   [ ] Time measurement: Widget addition <5 seconds
+-   [ ] Time measurement: Provider configuration <10 seconds
+-   [ ] Keyboard-only widget addition works
+-   [ ] Cross-browser compatibility (Chrome, Firefox, Safari, Edge)
 
 **Test File:** `tests/e2e/layout-builder-workflows.spec.js`
 
@@ -1028,12 +1028,12 @@ Column/row gutter labels in `LayoutGridContainer.js` use `getColGutterSpan()` / 
 
 **Test Checklist:**
 
-- [ ] Visual design matches specifications
-- [ ] Accessibility (keyboard navigation tested)
-- [ ] Screen reader announces dropdown state
-- [ ] Color contrast meets WCAG AA
-- [ ] Performance benchmarks met (100ms dropdown render)
-- [ ] Edge cases behave as expected (empty list, no providers, etc.)
+-   [ ] Visual design matches specifications
+-   [ ] Accessibility (keyboard navigation tested)
+-   [ ] Screen reader announces dropdown state
+-   [ ] Color contrast meets WCAG AA
+-   [ ] Performance benchmarks met (100ms dropdown render)
+-   [ ] Edge cases behave as expected (empty list, no providers, etc.)
 
 **Test Evidence:** Screenshots in `/docs/testing/layout-builder-hybrid/`
 
@@ -1041,14 +1041,14 @@ Column/row gutter labels in `LayoutGridContainer.js` use `getColGutterSpan()` / 
 
 ## Revision History
 
-| Version | Date       | Author    | Changes                                                                                                                                                                                                                                                                                          |
-| ------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1.0     | 2026-02-14 | Core Team | Initial PRD created from planning session                                                                                                                                                                                                                                                        |
-| 1.1     | 2026-02-16 | Core Team | Added US-009, FR-005: Grid cell integrity fix (\_normalizeGrid + pre-steps)                                                                                                                                                                                                                      |
-| 1.2     | 2026-02-19 | Core Team | US-009: Added load-time grid repair, column/row compaction, gutter span fix                                                                                                                                                                                                                      |
-| 1.3     | 2026-02-19 | Core Team | Added US-010, FR-006: Edit mode snapshot/restore — Cancel discards all edits                                                                                                                                                                                                                     |
+| Version | Date       | Author    | Changes                                                                      |
+| ------- | ---------- | --------- | ---------------------------------------------------------------------------- |
+| 1.0     | 2026-02-14 | Core Team | Initial PRD created from planning session                                    |
+| 1.1     | 2026-02-16 | Core Team | Added US-009, FR-005: Grid cell integrity fix (\_normalizeGrid + pre-steps)  |
+| 1.2     | 2026-02-19 | Core Team | US-009: Added load-time grid repair, column/row compaction, gutter span fix  |
+| 1.3     | 2026-02-19 | Core Team | Added US-010, FR-006: Edit mode snapshot/restore — Cancel discards all edits |
 | 1.4     | 2026-04-24 | Core Team | Mutation handlers (swap/drop/delete/place) now propagate via `onWorkspaceChange` so the Dashboard Config modal and publish flow see the same state as the save path. `packageId` recorded on new layout items. Added Implementation Notes section with invariants. dash-core v0.1.422, v0.1.425. |
-| 1.5     | 2026-10-22 | Core Team | Consolidation Phase 5: US-001–US-008 superseded by the dashboard editor's panel (create-entry CRE-006, CRE-015); the Configure dialog is retired; originals moved to the Appendix.                                                                                                               |
+| 1.5     | 2026-10-22 | Core Team | Consolidation Phase 5: US-001–US-008 superseded by the dashboard editor's panel (create-entry CRE-006, CRE-015); the Configure dialog is retired; originals moved to the Appendix. |
 
 ---
 
@@ -1069,17 +1069,17 @@ published — and the publish modal showed the pre-drag widget because
 
 **Invariants to preserve:**
 
-- Every mutation handler that calls `setCurrentWorkspace` MUST also
-  call `onWorkspaceChangeRef.current(newWorkspace)`. Use the ref
-  pattern (see `LayoutBuilder.js`) so the empty-deps useEffect that
-  registers window listeners doesn't need to resubscribe.
-- `handleWorkspaceChange` in `DashboardStage` mirrors the incoming
-  workspace into `sidebarWorkspaceRef` and `pageRefsMap` — refs and
-  openTabs stay in sync regardless of which code path mutated them.
-  Any new ref introduced for save-path reads MUST be added here too.
-- When a widget is added to any layout, stamp `packageId` (from
-  `config._sourcePackage`) onto the new layout item. Publish reads
-  this to route the widget to its exact source package.
+-   Every mutation handler that calls `setCurrentWorkspace` MUST also
+    call `onWorkspaceChangeRef.current(newWorkspace)`. Use the ref
+    pattern (see `LayoutBuilder.js`) so the empty-deps useEffect that
+    registers window listeners doesn't need to resubscribe.
+-   `handleWorkspaceChange` in `DashboardStage` mirrors the incoming
+    workspace into `sidebarWorkspaceRef` and `pageRefsMap` — refs and
+    openTabs stay in sync regardless of which code path mutated them.
+    Any new ref introduced for save-path reads MUST be added here too.
+-   When a widget is added to any layout, stamp `packageId` (from
+    `config._sourcePackage`) onto the new layout item. Publish reads
+    this to route the widget to its exact source package.
 
 ---
 
@@ -1098,20 +1098,20 @@ Stories superseded by the dashboard editor's panel (consolidation Phase 5, 2026-
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Clicking "+" button opens an inline dropdown (no modal overlay)
-- [ ] AC2: Dropdown appears centered on screen with backdrop
-- [ ] AC3: Dropdown shows search input auto-focused
-- [ ] AC4: Widget list displays with icons, names, and workspace categories
-- [ ] AC5: Clicking a widget adds it immediately to the layout
-- [ ] AC6: Dropdown closes automatically after selection
-- [ ] AC7: Recent widgets section shows last 3 used widgets
-- [ ] AC8: Keyboard navigation (↑/↓/Enter/Esc) works correctly
+-   [ ] AC1: Clicking "+" button opens an inline dropdown (no modal overlay)
+-   [ ] AC2: Dropdown appears centered on screen with backdrop
+-   [ ] AC3: Dropdown shows search input auto-focused
+-   [ ] AC4: Widget list displays with icons, names, and workspace categories
+-   [ ] AC5: Clicking a widget adds it immediately to the layout
+-   [ ] AC6: Dropdown closes automatically after selection
+-   [ ] AC7: Recent widgets section shows last 3 used widgets
+-   [ ] AC8: Keyboard navigation (↑/↓/Enter/Esc) works correctly
 
 **Edge Cases:**
 
-- Empty widget list → Shows "No widgets found" message
-- Search with no results → Shows helpful message with suggestion
-- Widget addition fails → Shows error, keeps dropdown open
+-   Empty widget list → Shows "No widgets found" message
+-   Search with no results → Shows helpful message with suggestion
+-   Widget addition fails → Shows error, keeps dropdown open
 
 **Technical Notes:**
 Implemented by `WidgetDropdown` component in `src/Components/Layout/Builder/Enhanced/WidgetDropdown.js`. Uses ComponentManager.map() to get all widgets. Recent widgets stored in localStorage (max 10).
@@ -1127,11 +1127,11 @@ Time: <100ms to render
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests pass for WidgetDropdown component
-- [ ] Integration tests verify dropdown opens/closes correctly
-- [ ] Acceptance criteria verified with manual testing
-- [ ] Documentation updated in CLAUDE.md
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests pass for WidgetDropdown component
+-   [ ] Integration tests verify dropdown opens/closes correctly
+-   [ ] Acceptance criteria verified with manual testing
+-   [ ] Documentation updated in CLAUDE.md
 
 ### US-002: Widget Search & Filtering
 
@@ -1144,16 +1144,16 @@ Time: <100ms to render
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Search input filters widgets in real-time
-- [ ] AC2: Search is case-insensitive
-- [ ] AC3: Search matches widget name and key
-- [ ] AC4: Empty search shows all widgets categorized by workspace
-- [ ] AC5: Search results highlight matching text (nice-to-have)
+-   [ ] AC1: Search input filters widgets in real-time
+-   [ ] AC2: Search is case-insensitive
+-   [ ] AC3: Search matches widget name and key
+-   [ ] AC4: Empty search shows all widgets categorized by workspace
+-   [ ] AC5: Search results highlight matching text (nice-to-have)
 
 **Edge Cases:**
 
-- Search query with special characters → Escapes regex properly
-- Very long search query → Truncates display if needed
+-   Search query with special characters → Escapes regex properly
+-   Very long search query → Truncates display if needed
 
 **Technical Notes:**
 Uses JavaScript filter() method on widget list. Debounced to 50ms for performance.
@@ -1169,11 +1169,11 @@ Time: <50ms to update
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests verify filter logic
-- [ ] Case-insensitive search tested
-- [ ] Performance verified with 100+ widgets
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests verify filter logic
+-   [ ] Case-insensitive search tested
+-   [ ] Performance verified with 100+ widgets
+-   [ ] Documentation updated
 
 ### US-003: Provider Status Visibility
 
@@ -1186,18 +1186,18 @@ Time: <50ms to update
 
 **Acceptance Criteria:**
 
-- [ ] AC1: ProviderBadge component displays on widget headers
-- [ ] AC2: Badge shows provider type (e.g., "slack", "github")
-- [ ] AC3: Badge color indicates status (green=configured, yellow=required, gray=optional)
-- [ ] AC4: Badge shows provider name when configured (e.g., "slack · My Workspace")
-- [ ] AC5: Badge is visible in both edit and preview modes
-- [ ] AC6: Multiple badges shown if widget requires multiple providers
+-   [ ] AC1: ProviderBadge component displays on widget headers
+-   [ ] AC2: Badge shows provider type (e.g., "slack", "github")
+-   [ ] AC3: Badge color indicates status (green=configured, yellow=required, gray=optional)
+-   [ ] AC4: Badge shows provider name when configured (e.g., "slack · My Workspace")
+-   [ ] AC5: Badge is visible in both edit and preview modes
+-   [ ] AC6: Multiple badges shown if widget requires multiple providers
 
 **Edge Cases:**
 
-- Widget with no provider requirements → No badges shown
-- Provider deleted after widget configured → Shows error state badge
-- Provider type doesn't exist → Shows warning badge
+-   Widget with no provider requirements → No badges shown
+-   Provider deleted after widget configured → Shows error state badge
+-   Provider type doesn't exist → Shows warning badge
 
 **Technical Notes:**
 Implemented by `ProviderBadge` component in `src/Components/Layout/Builder/Enhanced/ProviderBadge.js`. Uses widgetConfig.providers to get requirements. Reads selectedProviders from widget item data.
@@ -1213,11 +1213,11 @@ Expected: Yellow badge with "⚠️ slack" displayed on widget header
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests verify badge color logic
-- [ ] Visual design matches mockups
-- [ ] Accessibility verified (color contrast, ARIA labels)
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests verify badge color logic
+-   [ ] Visual design matches mockups
+-   [ ] Accessibility verified (color contrast, ARIA labels)
+-   [ ] Documentation updated
 
 ### US-004: Inline Provider Assignment
 
@@ -1230,21 +1230,21 @@ Expected: Yellow badge with "⚠️ slack" displayed on widget header
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Clicking provider badge opens dropdown menu
-- [ ] AC2: Dropdown lists available providers of that type
-- [ ] AC3: Selected provider is highlighted in dropdown
-- [ ] AC4: Clicking provider in dropdown assigns it to widget
-- [ ] AC5: Dropdown shows "Create New Provider" option
-- [ ] AC6: Clicking "Create New" opens provider creation modal (fallback)
-- [ ] AC7: Badge updates immediately after assignment
-- [ ] AC8: Dropdown closes after selection
-- [ ] AC9: Click outside dropdown closes it
+-   [ ] AC1: Clicking provider badge opens dropdown menu
+-   [ ] AC2: Dropdown lists available providers of that type
+-   [ ] AC3: Selected provider is highlighted in dropdown
+-   [ ] AC4: Clicking provider in dropdown assigns it to widget
+-   [ ] AC5: Dropdown shows "Create New Provider" option
+-   [ ] AC6: Clicking "Create New" opens provider creation modal (fallback)
+-   [ ] AC7: Badge updates immediately after assignment
+-   [ ] AC8: Dropdown closes after selection
+-   [ ] AC9: Click outside dropdown closes it
 
 **Edge Cases:**
 
-- No providers of required type configured → Shows "No providers configured" with "Create New" button
-- Provider assignment fails → Shows error message, dropdown stays open
-- Multiple widgets share same provider → All update when provider edited
+-   No providers of required type configured → Shows "No providers configured" with "Create New" button
+-   Provider assignment fails → Shows error message, dropdown stays open
+-   Multiple widgets share same provider → All update when provider edited
 
 **Technical Notes:**
 Provider dropdown implemented in WidgetCardHeader. Uses providers from DashboardContext. Calls onProviderChange handler to update widget.selectedProviders.
@@ -1262,11 +1262,11 @@ Time: ~4s total
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests for provider selection logic
-- [ ] Integration tests for provider assignment
-- [ ] Error handling tested
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests for provider selection logic
+-   [ ] Integration tests for provider assignment
+-   [ ] Error handling tested
+-   [ ] Documentation updated
 
 ### US-005: Enhanced Widget Card Header
 
@@ -1279,20 +1279,20 @@ Time: ~4s total
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Widget header shows drag handle (⋮⋮)
-- [ ] AC2: Widget icon and name displayed clearly
-- [ ] AC3: Action buttons shown: Configure (⚙️), Duplicate (📋), Delete (🗑️)
-- [ ] AC4: Buttons show on hover or always visible (configurable)
-- [ ] AC5: Configure button opens widget config modal
-- [ ] AC6: Duplicate creates a copy below the original
-- [ ] AC7: Delete confirms before removal
-- [ ] AC8: All actions have tooltips
+-   [ ] AC1: Widget header shows drag handle (⋮⋮)
+-   [ ] AC2: Widget icon and name displayed clearly
+-   [ ] AC3: Action buttons shown: Configure (⚙️), Duplicate (📋), Delete (🗑️)
+-   [ ] AC4: Buttons show on hover or always visible (configurable)
+-   [ ] AC5: Configure button opens widget config modal
+-   [ ] AC6: Duplicate creates a copy below the original
+-   [ ] AC7: Delete confirms before removal
+-   [ ] AC8: All actions have tooltips
 
 **Edge Cases:**
 
-- Duplicate fails (no space) → Shows error message
-- Delete last widget in container → Confirms with stronger warning
-- Widget too narrow to show all buttons → Truncates with "more" menu
+-   Duplicate fails (no space) → Shows error message
+-   Delete last widget in container → Confirms with stronger warning
+-   Widget too narrow to show all buttons → Truncates with "more" menu
 
 **Technical Notes:**
 Implemented by `WidgetCardHeader` component. Integrates with existing LayoutBuilderConfigModal for configuration. Uses ComponentManager.config() to get widget metadata.
@@ -1307,11 +1307,11 @@ Hover state: Buttons highlight
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests for all actions
-- [ ] Accessibility tested (keyboard navigation, tooltips)
-- [ ] Visual design matches specification
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests for all actions
+-   [ ] Accessibility tested (keyboard navigation, tooltips)
+-   [ ] Visual design matches specification
+-   [ ] Documentation updated
 
 ### US-006: Widget Dropdown Shows Provider Requirements
 
@@ -1324,15 +1324,15 @@ Hover state: Buttons highlight
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Widget items in dropdown show 🔌 icon if they require providers
-- [ ] AC2: Hovering/focusing widget item shows provider details (tooltip or expanded view)
-- [ ] AC3: Widget description mentions provider requirements
-- [ ] AC4: Required vs. optional providers are distinguished visually
+-   [ ] AC1: Widget items in dropdown show 🔌 icon if they require providers
+-   [ ] AC2: Hovering/focusing widget item shows provider details (tooltip or expanded view)
+-   [ ] AC3: Widget description mentions provider requirements
+-   [ ] AC4: Required vs. optional providers are distinguished visually
 
 **Edge Cases:**
 
-- Widget with many providers → Truncates with "+N more" indicator
-- Provider type unknown → Shows warning icon
+-   Widget with many providers → Truncates with "+N more" indicator
+-   Provider type unknown → Shows warning icon
 
 **Technical Notes:**
 Enhancement to WidgetDropdown component. Reads providers from widgetConfig.
@@ -1348,10 +1348,10 @@ Dropdown showing widgets:
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests verify provider display
-- [ ] Visual design approved
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests verify provider display
+-   [ ] Visual design approved
+-   [ ] Documentation updated
 
 ### US-007: Recent Widgets Section
 
@@ -1364,15 +1364,15 @@ Dropdown showing widgets:
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Dropdown shows "Recent" section with last 3-5 used widgets
-- [ ] AC2: Recent widgets stored in localStorage
-- [ ] AC3: Recent list updates when widget is added
-- [ ] AC4: Recent section can be cleared (optional)
+-   [ ] AC1: Dropdown shows "Recent" section with last 3-5 used widgets
+-   [ ] AC2: Recent widgets stored in localStorage
+-   [ ] AC3: Recent list updates when widget is added
+-   [ ] AC4: Recent section can be cleared (optional)
 
 **Edge Cases:**
 
-- localStorage quota exceeded → Fails gracefully, doesn't block widget addition
-- Widget removed from system → Filters out of recent list
+-   localStorage quota exceeded → Fails gracefully, doesn't block widget addition
+-   Widget removed from system → Filters out of recent list
 
 **Technical Notes:**
 Uses localStorage with key "dash-recent-widgets". Stores widget keys, not full configs.
@@ -1387,10 +1387,10 @@ Selecting from recent: Instantly adds without searching
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests for localStorage operations
-- [ ] Edge cases tested (quota, deleted widgets)
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests for localStorage operations
+-   [ ] Edge cases tested (quota, deleted widgets)
+-   [ ] Documentation updated
 
 ### US-008: Context Menu for Power Users
 
@@ -1403,16 +1403,16 @@ Selecting from recent: Instantly adds without searching
 
 **Acceptance Criteria:**
 
-- [ ] AC1: Right-click widget opens context menu
-- [ ] AC2: Menu options: Configure, Duplicate, Delete, Move Up, Move Down, Export Config
-- [ ] AC3: Menu appears at cursor position
-- [ ] AC4: Menu closes on click outside or selection
-- [ ] AC5: Keyboard shortcut hints shown in menu
+-   [ ] AC1: Right-click widget opens context menu
+-   [ ] AC2: Menu options: Configure, Duplicate, Delete, Move Up, Move Down, Export Config
+-   [ ] AC3: Menu appears at cursor position
+-   [ ] AC4: Menu closes on click outside or selection
+-   [ ] AC5: Keyboard shortcut hints shown in menu
 
 **Edge Cases:**
 
-- Right-click on widget boundary → Menu positions to stay in viewport
-- Menu too large for screen → Scrollable
+-   Right-click on widget boundary → Menu positions to stay in viewport
+-   Menu too large for screen → Scrollable
 
 **Technical Notes:**
 Future enhancement. Would use react-contextmenu or custom implementation.
@@ -1426,7 +1426,7 @@ Menu appears: [⚙️ Configure] [📋 Duplicate] [🗑️ Delete] [↑ Move Up]
 
 **Definition of Done:**
 
-- [ ] Code implemented and reviewed
-- [ ] Unit tests for menu interactions
-- [ ] Keyboard navigation tested
-- [ ] Documentation updated
+-   [ ] Code implemented and reviewed
+-   [ ] Unit tests for menu interactions
+-   [ ] Keyboard navigation tested
+-   [ ] Documentation updated
