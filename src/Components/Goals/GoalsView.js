@@ -24,6 +24,7 @@ import {
   JOB_FILTERS,
   goalInFilter,
   goalMatches,
+  isQuestion,
   jobInFilter,
   jobRowTitle,
   jobRowWord,
@@ -81,7 +82,11 @@ export const GoalsView = ({
     (c) => c.toUpperCase(),
   );
   const { goals: allGoals, loading } = useGoals(workspaceId);
-  const { jobs, loading: jobsLoading } = useJobs(workspaceId, { limit: 300 });
+  const { jobs: allJobs, loading: jobsLoading } = useJobs(workspaceId, {
+    limit: 300,
+  });
+  // Questions to the lead aren't work (PRD AC10e).
+  const jobs = allJobs.filter((j) => !isQuestion(j));
   // A checks job that's a stage of one of these shows there instead.
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
@@ -146,7 +151,11 @@ export const GoalsView = ({
   // Open only while it's in the list shown (a filter can hide it). With
   // nothing picked, the first job shown is (the board always shows one).
   const pickedJob = jobId
-    ? shownJobs.find((j) => String(j.id) === String(jobId))
+    ? shownJobs.find((j) => String(j.id) === String(jobId)) ||
+      // A question opened from the lead's panel shows, though not listed.
+      (filter === "all" && !query
+        ? allJobs.find((j) => String(j.id) === String(jobId) && isQuestion(j))
+        : null)
     : null;
   const selectedJob =
     pickedJob || (!selectedId && shownJobs.length ? shownJobs[0] : null);

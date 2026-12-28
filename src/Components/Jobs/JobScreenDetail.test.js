@@ -16,6 +16,7 @@ import {
 import { JobScreenDetail } from "./JobScreenDetail";
 import {
   goalInFilter,
+  isQuestion,
   jobCaption,
   jobInFilter,
   jobRowTitle,
@@ -228,6 +229,29 @@ describe("JobScreenDetail", () => {
 });
 
 describe("jobScreenView", () => {
+  it("a question to the lead isn't work; anything else is", () => {
+    const q = {
+      leadId: "l",
+      status: "done",
+      startedBy: { kind: "you" },
+      steps: [{ botId: "l" }],
+    };
+    expect(isQuestion(q)).toBe(true);
+    expect(isQuestion({ ...q, status: "running" })).toBe(true);
+    // Waiting on you, another bot at work, checked, or started by a task.
+    expect(isQuestion({ ...q, status: "needs-you" })).toBe(false);
+    expect(
+      isQuestion({ ...q, steps: [{ botId: "l" }, { botId: "coder" }] }),
+    ).toBe(false);
+    expect(isQuestion({ ...q, steps: [{ botId: "l", goalId: "g" }] })).toBe(
+      false,
+    );
+    expect(isQuestion({ ...q, startedBy: { kind: "task" } })).toBe(false);
+    expect(isQuestion({ ...q, startedBy: { kind: "trigger" } })).toBe(false);
+    // No lead: a bot you ran.
+    expect(isQuestion({ ...q, leadId: null })).toBe(false);
+  });
+
   it("Show: Running holds every job still going; stopped shows under All only", () => {
     expect(jobInFilter({ status: "needs-you" }, "running")).toBe(true);
     expect(jobInFilter({ status: "queued" }, "running")).toBe(true);
