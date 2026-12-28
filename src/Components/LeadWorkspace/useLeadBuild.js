@@ -153,15 +153,17 @@ export function useLeadBuild(ctx) {
     setSideOpen(null);
     setMakingOn(false);
   };
-  const ask = (text) => {
+  // `pictures`: sent with it (LW-PIC).
+  const ask = (text, pictures = null) => {
     const q = String(text || draft).trim();
-    if (!q || !contact) return;
+    if ((!q && !(pictures && pictures.length)) || !contact) return;
     moveOn();
     setDraft("");
     setSideOpen(null);
     setOpen({
       key: `new:${Date.now()}`,
       question: q,
+      ...(pictures && pictures.length ? { pictures } : {}),
       // A widget that's gone isn't what this question is about.
       making: makingShown && !making.gone,
     });

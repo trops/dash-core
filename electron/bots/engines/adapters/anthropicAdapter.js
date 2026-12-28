@@ -20,6 +20,7 @@
 "use strict";
 
 const Anthropic = require("@anthropic-ai/sdk");
+const { anthropicPrompt } = require("../../toolImages");
 
 // Server-side tool prefixes Anthropic executes itself — passed through as-is,
 // no input_schema, no local execution (mirrors llmController.js).
@@ -68,6 +69,9 @@ function toolResultContent(r) {
 
 const anthropicAdapter = {
   id: "anthropic",
+
+  /** The user's message: words, with pictures when there are any. */
+  formatPrompt: anthropicPrompt,
 
   toProviderTools(mcpTools) {
     return (mcpTools || []).map(mcpToolToAnthropic);

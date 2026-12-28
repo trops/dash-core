@@ -34,7 +34,7 @@ const API_ERROR_STATUS = {
 
 const { createEventStream } = require("./eventStream");
 const { BOT_MCP_SERVER, buildBotMcpServer } = require("./agentToolBridge");
-const { imagePlaceholder } = require("../toolImages");
+const { anthropicPrompt, imagePlaceholder } = require("../toolImages");
 const { commandDecision } = require("../../checks/commandRules");
 const { skippedAnswer, skipsInTest } = require("../selfTest");
 const { runEnv } = require("../runEnv");
@@ -727,12 +727,15 @@ async function _runAgent(ctx, stream) {
   // Claude Code loads them a second or so after it starts, and a task sent
   // sooner meets a model without their tools.
   let prompt = ctx.prompt || "";
+  // Pictures sent with it (LW-PIC) can only go as a message too.
   let sendTask = null;
-  if (linked) {
-    const text = prompt;
-    const ready = new Promise((resolve) => {
-      sendTask = resolve;
-    });
+  if (linked || (ctx.images && ctx.images.length)) {
+    const text = anthropicPrompt(prompt, ctx.images);
+    const ready = linked
+      ? new Promise((resolve) => {
+          sendTask = resolve;
+        })
+      : null;
     prompt = (async function* () {
       await ready;
       yield {

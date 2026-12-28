@@ -271,8 +271,9 @@ function setupSkillIpc(ctl) {
     ctl,
   );
   // The pictures a job keeps (CHK-009): here too.
-  require("./pictureMethods").registerPictureHandlers((channel, fn) =>
-    ipcMain.handle(channel, fn),
+  require("./pictureMethods").registerPictureHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
   );
   // A job waiting for a folder: Wait for it / Start anyway (DASH-330).
   require("./folderWaitMethods").registerFolderWaitHandlers(

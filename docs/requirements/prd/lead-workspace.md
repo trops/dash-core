@@ -640,3 +640,15 @@ _(John, 2026-12-23: "I do like the idea of having all of the leads in the right 
 ### Files (split, not wrapped)
 
 LeadWorkspace.js (3.9k lines) became: `useLeadWorkspace` (composing `useLeadContacts`, `useLeadBuild`, `useLeadMaking`), `chatSteps`, `wayScreens`, `leadHelpers`, and the views `LeadNav`, `LeadConversation`, `LeadStart`, `LeadOutputs`; `LeadWorkspace.js` is the shell (rail or window). BotNotificationsPanel became `NeedsYouSection`, `ActivitySection`, `useNeedsList`, `useRecentRuns`, `notificationPlaces`; the panel composes them and stays exported.
+
+## Release 9 — Give the lead a picture (2026-12-28, approved drawing 30, part D)
+
+**Why (John):** "our leads conversations should be able to use images as inputs as well from either a drag or by clicking a plus button". It works for every dashboard's lead and for the Dash Lead.
+
+- [ ] LW-PIC-1 **Adding.** **+** (Add a picture) left in the message box opens the file picker; or a picture is dropped anywhere on the conversation, which shows a dashed box, "Drop a picture here", while it's over it. The + is in the box on every tab of the panel, in the full window and in Create.
+- [ ] LW-PIC-2 **Before it's sent** each picture shows small over the box, with ✕ to take it off. A message can be a picture alone. Up to 5 in a message; PNG, JPEG, GIF or WebP, 5 MB each; one over 2000 px across is made smaller first. Anything else says why under the pictures.
+- [ ] LW-PIC-3 **Sent.** The bubble shows the pictures over the words; a click opens them large. They're there when the conversation is opened again.
+- [ ] LW-PIC-4 **The lead sees them** whatever runs it (Claude Code, an Anthropic key, an OpenAI-compatible model). A model that can't read pictures says so. A bot the lead asks while it answers (its own team's, the Dash Lead, the Planner) is given them with the request; a later message, or the build, goes by the words. A conversation carried on after its model session is gone says an earlier message had a picture, without sending it again.
+- [ ] LW-PIC-5 **Kept** sealed on this computer beside the bots' files (`bots/conversation-pictures`), and deleted with the last conversation that shows them; one added and never sent goes after a day.
+
+**Code:** `src/Components/LeadWorkspace/pictureInput.js` (the +, drop area, small pictures), `Create/YouMessage.js`, `ChatComposer`'s `leading` and `ready` (dash-react), `electron/bots/conversationPictures.js`, `electron/controller/talkPictureMethods.js` (registers its own channels), `formatPrompt` on each model adapter.

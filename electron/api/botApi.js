@@ -66,6 +66,9 @@ const {
   CREATE_RECENT_CHANGED,
   BOTS_SET_SETTINGS,
   BOTS_ASK_LEAD,
+  BOTS_KEEP_PICTURE,
+  BOTS_PICTURE,
+  BOTS_ASK_WITH_PICTURES,
   BOTS_LIST_LEADS,
   BOTS_LIST_MCP_TASKS,
   BOTS_LIST_JOBS,
@@ -426,6 +429,24 @@ const botApi = {
       question,
       continueConversation,
       via,
+      conversationId,
+    }),
+  /** Keep a picture for a lead (LW-PIC), a data URL: { file } or { error }. */
+  keepPicture: (dataUrl) => ipcRenderer.invoke(BOTS_KEEP_PICTURE, { dataUrl }),
+  /** A picture kept that way, as a data URL, or null. */
+  picture: (file) => ipcRenderer.invoke(BOTS_PICTURE, { file }),
+  /** Ask a team's lead or the Dash Lead with pictures ([file]). */
+  askWithPictures: (
+    botId,
+    text,
+    pictures,
+    { continueConversation = false, conversationId = null } = {},
+  ) =>
+    ipcRenderer.invoke(BOTS_ASK_WITH_PICTURES, {
+      botId,
+      text,
+      pictures,
+      continueConversation,
       conversationId,
     }),
   /**

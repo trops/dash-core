@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Button2, ChatComposer } from "@trops/dash-react";
+import { usePictureInput } from "../LeadWorkspace/pictureInput";
 import { RAIL_STARTERS } from "./plannerRailView";
 
 export { RAIL_STARTERS };
@@ -27,14 +28,15 @@ export const RailSuggestions = ({ items = RAIL_STARTERS, onPick }) => (
  * sent goes to the Lead tab, into its open conversation or a new one.
  *
  * @param {string} name  the lead's name
- * @param {(text) => void} onSend
+ * @param {(text, pictures) => void} onSend
  */
 export const RailComposer = ({ name, onSend }) => {
   const [draft, setDraft] = useState("");
+  const pics = usePictureInput();
   const send = (text) => {
     const t = String(text || "").trim();
-    if (!t) return;
-    onSend(t);
+    if ((!t && !pics.ready) || pics.waiting) return;
+    onSend(t, pics.take());
     setDraft("");
   };
   return (
@@ -48,7 +50,14 @@ export const RailComposer = ({ name, onSend }) => {
       rows={1}
       hint={null}
       className="flex-shrink-0"
-      above={<RailSuggestions onPick={send} />}
+      leading={pics.button}
+      ready={pics.ready}
+      above={
+        <>
+          <RailSuggestions onPick={send} />
+          {pics.strip}
+        </>
+      }
     />
   );
 };

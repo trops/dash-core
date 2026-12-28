@@ -49,6 +49,8 @@ export async function runTeamRole(
     onEvent,
     continueConversation = false,
     planId = null,
+    // Pictures sent with it, to the Dash Lead (LW-PIC).
+    pictures = null,
   } = {},
 ) {
   const api = bots();
@@ -75,9 +77,17 @@ export async function runTeamRole(
         })
       : null;
   try {
-    const record = planId
-      ? await api.run(bot.id, prompt, !!continueConversation, { planId })
-      : await api.run(bot.id, prompt, !!continueConversation);
+    const record =
+      pictures && pictures.length
+        ? await api.askWithPictures(
+            bot.id,
+            prompt,
+            pictures.map((p) => p.file),
+            { continueConversation, conversationId: planId },
+          )
+        : planId
+          ? await api.run(bot.id, prompt, !!continueConversation, { planId })
+          : await api.run(bot.id, prompt, !!continueConversation);
     if (!record) return { status: "failed", error: "no answer", bot };
     if (record.skipped) {
       return { skipped: true, reason: record.reason || "it didn't run", bot };

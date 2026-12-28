@@ -8,18 +8,18 @@ import { useEffect, useState } from "react";
 const MAX_KEPT = 60;
 const kept = new Map();
 
-export const pictureKey = (p) => `${p.goalId}/${p.file}`;
+// One in a lead's conversation has no goal (lead workspace LW-PIC).
+export const pictureKey = (p) => `${p.goalId || "talk"}/${p.file}`;
 
 function read(p) {
   const key = pictureKey(p);
   if (kept.has(key)) return kept.get(key);
   const api = typeof window !== "undefined" && window.mainApi;
-  const goals = api && api.goals;
-  if (!goals || typeof goals.picture !== "function")
-    return Promise.resolve(null);
-  const got = Promise.resolve(goals.picture(p.goalId, p.file)).catch(
-    () => null,
-  );
+  const from = api && (p.goalId ? api.goals : api.bots);
+  if (!from || typeof from.picture !== "function") return Promise.resolve(null);
+  const got = Promise.resolve(
+    p.goalId ? from.picture(p.goalId, p.file) : from.picture(p.file),
+  ).catch(() => null);
   kept.set(key, got);
   got.then((url) => !url && kept.delete(key));
   if (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value);

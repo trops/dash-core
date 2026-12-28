@@ -801,6 +801,7 @@ const botController = {
       console.error("[botController] Recent couldn't be read:", err);
     }
     this._recent.onChange(() => this._broadcast(CREATE_RECENT_CHANGED, {}));
+    this._setupTalkPictures(host); // pictures given to a lead (LW-PIC)
 
     // Event-bus bridge (P1: FR-009): per-bot cooldown so a chatty event can't
     // flood the runner with event-triggered runs.
@@ -2359,6 +2360,7 @@ const botController = {
     botId,
     prompt,
     { continueConversation = false, planId = null, workspaceId = null } = {},
+    images = null, // what the user gave with it (LW-PIC)
   ) {
     // Only the Dash team works inside a plan (and so sees its memory).
     const inPlan =
@@ -2372,6 +2374,7 @@ const botController = {
           planId: inPlan ? planId : null,
           // The team it runs for (DASH-347), when the user ran it from one.
           workspaceId,
+          images,
         }),
       ),
     );
@@ -4701,6 +4704,7 @@ const botController = {
       jobId = null,
       // What it's about, when a widget's message says (TEAM-019).
       item = null,
+      images = null, // pictures sent with it (LW-PIC)
     } = {},
   ) {
     const bot = this._store.get(botId);
@@ -4723,6 +4727,7 @@ const botController = {
         trigger: "ask",
         continueSession: !!continueConversation,
         via,
+        ...(images ? { images } : {}),
         // The lead-workspace conversation asking (release 5): the bots it
         // asks record it on their runs.
         conversationId: conversationId || (kept && kept.id) || null,
@@ -6869,6 +6874,7 @@ const botController = {
         conversationId: opts.conversationId || null,
         jobId,
         trigger: opts.trigger || null, // a bot it asks goes by it (DASH-321)
+        images: opts.images || null, // and is shown these too (LW-PIC)
       };
       this._runVia.set(botId, viaEntry);
       // The run's goal, so a goal deleted mid-run is forgotten by it.
@@ -6913,6 +6919,7 @@ const botController = {
         : {}),
       // Follow-ups (Ask the lead) resume the session; runs start fresh.
       continueSession: !!opts.continueSession,
+      ...(opts.images ? { images: opts.images } : {}),
       // A plan build's own team runs: no prompts (the plan was the consent).
       approvalPolicy: opts.approvalPolicy || undefined,
       // A run its team lead started: tools that delete or send still ask
@@ -9588,6 +9595,7 @@ const botController = {
         trigger: "ask",
         via: `dash-team:${(caller && caller.role) || "planner"}`,
         adviseOnly: true,
+        images: this._picturesGiven(callerId),
       });
     // For the user's own request, a paused role still answers.
     const record = await this._reviewedRun(target, request, () =>

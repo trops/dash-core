@@ -39,6 +39,18 @@ function normalizeStopReason(finishReason) {
 const openAICompatibleAdapter = {
   id: "openai-compatible",
 
+  /** The user's message: words, with pictures when there are any. */
+  formatPrompt(text, images) {
+    if (!images || !images.length) return text || "";
+    return [
+      ...(text ? [{ type: "text", text }] : []),
+      ...images.map((img) => ({
+        type: "image_url",
+        image_url: { url: `data:${img.mimeType};base64,${img.data}` },
+      })),
+    ];
+  },
+
   toProviderTools(mcpTools) {
     return (mcpTools || []).map(mcpToolToOpenAI);
   },
