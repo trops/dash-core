@@ -42,6 +42,29 @@ export function pageScrolls(grid, scrollable, editing = false) {
   return false;
 }
 
+/** Whether a cell starts in this row ("row") or column ("col"): the rest are
+ * only there under merged cells. */
+export function startsIn(grid, kind, n) {
+  const across = (kind === "row" ? grid.cols : grid.rows) || 0;
+  for (let i = 1; i <= across; i++) {
+    const cell = grid[kind === "row" ? `${n}.${i}` : `${i}.${n}`];
+    if (!cell || !cell.hide) return true;
+  }
+  return !across;
+}
+
+/** The rows or columns to draw controls for, each with the ones after it
+ * that merged cells cover: [{ n, span }]. */
+export function gutterTracks(grid, kind) {
+  const out = [];
+  const count = (kind === "row" ? grid.rows : grid.cols) || 0;
+  for (let n = 1; n <= count; n++) {
+    if (!out.length || startsIn(grid, kind, n)) out.push({ n, span: 1 });
+    else out[out.length - 1].span += 1;
+  }
+  return out;
+}
+
 /**
  * A grid's CSS row tracks (layout-builder-hybrid US-012, John 2026-12-19).
  *
@@ -50,7 +73,9 @@ export function pageScrolls(grid, scrollable, editing = false) {
  * - `fill` true (the page isn't scrollable): a numbered row never goes
  *   below its full size (N x the row unit) and grows into spare room in its
  *   1:2:3 share: `minmax(N*300px, Nfr)`. Two 1x rows share the window
- *   equally; 1x + 2x is one share and two.
+ *   equally; 1x + 2x is one share and two. A row no cell starts in (it's
+ *   under merged cells) keeps its share but forces no height, so a merge
+ *   can't push the page past the window (John, 2026-12-28).
  *
  * Either way a "grow" (G) row grows into what's left and a "shrink" (S) row
  * is its content's height: S rows are the only ones that shrink (John,
@@ -69,7 +94,9 @@ export function rowTemplate(grid, { fill = false } = {}) {
     else {
       const mult = Number(heights[String(r)]) || 1;
       tracks.push(
-        fill ? `minmax(${unit * mult}px, ${mult}fr)` : `${unit * mult}px`,
+        fill
+          ? `minmax(${startsIn(grid, "row", r) ? `${unit * mult}px` : 0}, ${mult}fr)`
+          : `${unit * mult}px`,
       );
     }
   }

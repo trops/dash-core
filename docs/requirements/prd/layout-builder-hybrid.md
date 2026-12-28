@@ -210,7 +210,7 @@ LayoutBuilder uses `LayoutBuilderAddItemModal` for widget selection - a full-scr
 -   [x] AC6: Every cell in `1..rows × 1..cols` is always present (no missing keys)
 -   [x] AC7: No cell key exists outside the current `rows × cols` bounds
 -   [x] AC8: Corrupted grids loaded from storage are auto-repaired on initialization
--   [x] AC9: Fully-hidden columns/rows (orphaned or redundant from merges) are compacted away
+-   [x] AC9: Fully-hidden columns/rows (orphaned or redundant from merges) are compacted away. Changed by DASH-325: only orphaned ones; those under a merge stay
 -   [x] AC10: Stale component references on hidden cells don't prevent compaction
 
 **Root Cause (Bug):**
@@ -370,6 +370,8 @@ Each header change reads from currentWorkspaceRef (which has the merged layout)
 -   [x] AC1b: S (Shrink) rows are the only rows that shrink; G (Grow) rows grow into the space left.
 -   [x] AC2: A scrollable page keeps 300px a step (`grid.rowUnit`): 1x 300px, 2x 600px, 3x 900px.
 -   [x] AC3: Grow takes one share of what's left and Shrink is its content's height, on either kind of page.
+-   [x] AC4 (John, 2026-12-28): With Scrollable off, a row no widget starts in (it's under merged cells) keeps its share of the height but forces none: only rows a widget starts in have AC1's full size. The rows stay, so a merge can still be split (US-009). Before, merging three widgets over 4 rows made the page 968px in a 959px window and cut off the space at the bottom.
+-   [x] AC5 (John, 2026-12-28): In Edit layout, each row and column a widget starts in has its controls, centred over the rows or columns it covers. Row controls share the widgets' grid, so they line up at any height. What doesn't fit the window scrolls, so every control can be reached.
 
 ---
 

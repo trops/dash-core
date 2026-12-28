@@ -1,4 +1,5 @@
 import {
+  gutterTracks,
   firstFreeCell,
   mainGridOf,
   pageScrolls,
@@ -118,5 +119,43 @@ describe("rowTemplate", () => {
     expect(rowTemplate({ rows: 1, rowUnit: 200, rowHeights: { 1: 3 } })).toBe(
       "600px",
     );
+  });
+});
+
+describe("merged cells", () => {
+  const hidden = { component: null, hide: true };
+  // Algolia merchandising (John, 2026-12-28): three widgets over 4 rows.
+  const all = { rows: 4, cols: 3, rowModes: { 1: "shrink" } };
+  // Code Factory's columns: widgets start at 1, 4 and 9 of 15.
+  const line = { rows: 2, cols: 15 };
+  for (let c = 1; c <= 15; c++) {
+    if (c <= 3) {
+      all[`1.${c}`] = { component: c, span: { row: 4, col: 1 } };
+      for (let r = 2; r <= 4; r++) all[`${r}.${c}`] = hidden;
+    }
+    line[`1.${c}`] = [1, 4].includes(c) ? { component: c } : hidden;
+    line[`2.${c}`] = [1, 4, 9].includes(c) ? { component: c } : hidden;
+  }
+
+  test("rows under merged cells force no height on a page that doesn't scroll", () => {
+    expect(rowTemplate(all, { fill: true })).toBe(
+      "auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)",
+    );
+    // A widget starting in one of them needs its row's full size again.
+    const grid = { ...all, 3.1: { component: 9 } };
+    expect(rowTemplate(grid, { fill: true })).toBe(
+      "auto minmax(0, 1fr) minmax(300px, 1fr) minmax(0, 1fr)",
+    );
+    expect(rowTemplate(all)).toBe("auto 300px 300px 300px");
+  });
+
+  test("controls only for rows and columns a widget starts in, over all they cover", () => {
+    expect(gutterTracks(all, "row")).toEqual([{ n: 1, span: 4 }]);
+    expect(gutterTracks(all, "col").map((t) => t.n)).toEqual([1, 2, 3]);
+    expect(gutterTracks(line, "col")).toEqual([
+      { n: 1, span: 3 },
+      { n: 4, span: 5 },
+      { n: 9, span: 7 },
+    ]);
   });
 });
