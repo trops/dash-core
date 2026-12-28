@@ -32,7 +32,7 @@ import { ComponentManager } from "../../../ComponentManager";
 import { WidgetNotFound } from "../../../Widget/WidgetNotFound";
 import { changeWithAi } from "../../../Widget/canFixWithAi";
 import { addInPlaceCell, pageScrolls, widgetMenuItems } from "./viewCellParts";
-import { rowTemplate } from "./gridShape";
+import { gutterTracks, rowTemplate } from "./gridShape";
 import {
   AddInPlaceContext,
   usePreviewGhost,
@@ -385,7 +385,7 @@ export const LayoutGridContainer = memo(
     const useGridLayout =
       hasGrid && (item.type === "grid" || item.grid !== null);
 
-    // Gutter layout constants (match main grid's p-4 and gap-5)
+    // Gutter layout constants (the main grid's padding and gap-5)
     const GUTTER_WIDTH = 88; // px — the left row gutter (the board's, DASH-331)
     const GUTTER_HEIGHT = 40; // px — the top column gutter (the board's)
     const GRID_PAD = 16; // px — matches p-4 (1rem)
@@ -624,140 +624,58 @@ export const LayoutGridContainer = memo(
       }
     }
 
-    // Check if a row has any visible (non-hidden) cells starting in it
-    function rowHasVisibleCells(row) {
-      if (!hasGrid) return true;
-      const { cols } = item.grid;
-      for (let col = 1; col <= cols; col++) {
-        const cellDef = item.grid[`${row}.${col}`];
-        if (!cellDef || !cellDef.hide) return true;
-      }
-      return false;
-    }
-
-    // Get the gutter span for this column label. Only spans into
-    // consecutive hidden columns (where no row has a visible cell).
-    // Cell spans are visualized by the cells themselves and should
-    // not affect the gutter label positioning.
-    function getColGutterSpan(col) {
-      if (!hasGrid) return 1;
-      const { cols } = item.grid;
-      let hiddenAfter = 0;
-      for (let c = col + 1; c <= cols; c++) {
-        if (!colHasVisibleCells(c)) hiddenAfter++;
-        else break;
-      }
-      return 1 + hiddenAfter;
-    }
-
-    // Get the gutter span for this row label. Only spans into
-    // consecutive hidden rows (where no column has a visible cell).
-    function getRowGutterSpan(row) {
-      if (!hasGrid) return 1;
-      const { rows } = item.grid;
-      let hiddenAfter = 0;
-      for (let r = row + 1; r <= rows; r++) {
-        if (!rowHasVisibleCells(r)) hiddenAfter++;
-        else break;
-      }
-      return 1 + hiddenAfter;
-    }
-
-    // Check if a column has any visible (non-hidden) cells starting in it
-    function colHasVisibleCells(col) {
-      if (!hasGrid) return true;
-      const { rows } = item.grid;
-      for (let row = 1; row <= rows; row++) {
-        const cellDef = item.grid[`${row}.${col}`];
-        if (!cellDef || !cellDef.hide) return true;
-      }
-      return false;
-    }
-
-    // Render left gutter with row controls (always-visible, CSS Grid aligned)
+    // The row controls: in the same grid as the cells, so each lines up with
+    // its row whatever its height. They sit in the grid's left padding.
     function renderRowGutter() {
       if (!hasGrid || preview) return null;
-
-      const { rows } = item.grid;
-      const rowItems = [];
-
-      const visibleRowCount = Array.from(
-        { length: rows },
-        (_, i) => i + 1,
-      ).filter(rowHasVisibleCells).length;
-
-      for (let row = 1; row <= rows; row++) {
-        const hasVisible = rowHasVisibleCells(row);
-        const rowSpan = hasVisible ? getRowGutterSpan(row) : 1;
-        rowItems.push(
-          <div
-            key={`row-gutter-${row}`}
-            className="flex w-full items-center justify-center group"
-            style={
-              rowSpan > 1 ? { gridRow: `${row} / span ${rowSpan}` } : undefined
-            }
-          >
-            {hasVisible && (
-              // The row gutter (DASH-331, mark 20): add above, the compact
-              // size picker (kept, John 2026-12-18), add below, delete.
-              <div className="flex flex-col items-center gap-2 py-1">
-                <ButtonIcon3
-                  icon="plus"
-                  size="sm"
-                  ariaLabel={`Add row above row ${row}`}
-                  onClick={() => handleAddRow(row - 1)}
-                />
-                <GutterSizePicker
-                  kind="row"
-                  options={ROW_SIZE_OPTIONS}
-                  value={rowSizeValue(item.grid, row)}
-                  changed={rowSizeValue(item.grid, row) !== "fixed-1"}
-                  onPick={(v) => handleRowSizeSelect(row, v)}
-                />
-                <ButtonIcon3
-                  icon="plus"
-                  size="sm"
-                  ariaLabel={`Add row below row ${row}`}
-                  onClick={() => handleAddRow(row)}
-                />
-                {visibleRowCount > 1 && (
-                  <ButtonIcon3
-                    icon="trash"
-                    size="sm"
-                    danger
-                    ariaLabel={`Delete row ${row}`}
-                    onClick={() => handleDeleteRow(row)}
-                  />
-                )}
-              </div>
-            )}
-          </div>,
-        );
-      }
-
-      return (
+      const tracks = gutterTracks(item.grid, "row");
+      return tracks.map(({ n: row, span }) => (
         <div
-          className="flex flex-col flex-shrink-0"
-          style={{ width: GUTTER_WIDTH }}
+          key={`row-gutter-${row}`}
+          className="flex items-center justify-center group"
+          style={{
+            gridColumn: 1,
+            gridRow: `${row} / span ${span}`,
+            width: GUTTER_WIDTH,
+            marginLeft: -(GUTTER_WIDTH + GRID_PAD),
+          }}
         >
-          {/* Top spacer */}
-          <div style={{ height: GRID_PAD }} />
-          {/* CSS Grid matching main grid's row template */}
-          <div
-            className={`grid ${scrollable ? "" : "flex-1"}`}
-            style={{
-              gridTemplateRows: scrollable
-                ? getRowTemplate(item.grid)
-                : getFillRowTemplate(item.grid),
-              gap: GRID_GAP,
-            }}
-          >
-            {rowItems}
-          </div>
-          {/* Bottom spacer */}
-          <div style={{ height: GRID_PAD }} />
+          {
+            // The row gutter (DASH-331, mark 20): add above, the compact
+            // size picker (kept, John 2026-12-18), add below, delete.
+            <div className="flex flex-col items-center gap-2 py-1">
+              <ButtonIcon3
+                icon="plus"
+                size="sm"
+                ariaLabel={`Add row above row ${row}`}
+                onClick={() => handleAddRow(row - 1)}
+              />
+              <GutterSizePicker
+                kind="row"
+                options={ROW_SIZE_OPTIONS}
+                value={rowSizeValue(item.grid, row)}
+                changed={rowSizeValue(item.grid, row) !== "fixed-1"}
+                onPick={(v) => handleRowSizeSelect(row, v)}
+              />
+              <ButtonIcon3
+                icon="plus"
+                size="sm"
+                ariaLabel={`Add row below row ${row}`}
+                onClick={() => handleAddRow(row)}
+              />
+              {tracks.length > 1 && (
+                <ButtonIcon3
+                  icon="trash"
+                  size="sm"
+                  danger
+                  ariaLabel={`Delete row ${row}`}
+                  onClick={() => handleDeleteRow(row)}
+                />
+              )}
+            </div>
+          }
         </div>
-      );
+      ));
     }
 
     // Render top gutter with column controls (always-visible, CSS Grid aligned)
@@ -765,63 +683,49 @@ export const LayoutGridContainer = memo(
       if (!hasGrid || preview) return null;
 
       const { cols } = item.grid;
-      const colItems = [];
-
-      const visibleColCount = Array.from(
-        { length: cols },
-        (_, i) => i + 1,
-      ).filter(colHasVisibleCells).length;
-
-      for (let col = 1; col <= cols; col++) {
-        const hasVisible = colHasVisibleCells(col);
-        const colSpan = hasVisible ? getColGutterSpan(col) : 1;
-        colItems.push(
-          <div
-            key={`col-gutter-${col}`}
-            className="flex h-full items-center justify-center group"
-            style={
-              colSpan > 1
-                ? { gridColumn: `${col} / span ${colSpan}` }
-                : undefined
-            }
-          >
-            {hasVisible && (
-              // The column gutter (DASH-331, mark 20): add before, the
-              // compact size picker (kept), add after, delete.
-              <div className="flex items-center justify-center gap-2 px-1">
+      const tracks = gutterTracks(item.grid, "col");
+      const colItems = tracks.map(({ n: col, span }) => (
+        <div
+          key={`col-gutter-${col}`}
+          className="flex h-full min-w-0 items-center justify-center group"
+          style={{ gridRow: 1, gridColumn: `${col} / span ${span}` }}
+        >
+          {
+            // The column gutter (DASH-331, mark 20): add before, the
+            // compact size picker (kept), add after, delete.
+            <div className="flex items-center justify-center gap-2 px-1">
+              <ButtonIcon3
+                icon="plus"
+                size="sm"
+                ariaLabel={`Add column before column ${col}`}
+                onClick={() => handleAddColumn(col - 1)}
+              />
+              <GutterSizePicker
+                kind="col"
+                options={COL_SIZE_OPTIONS}
+                value={colSizeValue(item.grid, col)}
+                changed={colSizeValue(item.grid, col) !== "grow"}
+                onPick={(v) => handleColSizeSelect(col, v)}
+              />
+              <ButtonIcon3
+                icon="plus"
+                size="sm"
+                ariaLabel={`Add column after column ${col}`}
+                onClick={() => handleAddColumn(col)}
+              />
+              {tracks.length > 1 && (
                 <ButtonIcon3
-                  icon="plus"
+                  icon="trash"
                   size="sm"
-                  ariaLabel={`Add column before column ${col}`}
-                  onClick={() => handleAddColumn(col - 1)}
+                  danger
+                  ariaLabel={`Delete column ${col}`}
+                  onClick={() => handleDeleteColumn(col)}
                 />
-                <GutterSizePicker
-                  kind="col"
-                  options={COL_SIZE_OPTIONS}
-                  value={colSizeValue(item.grid, col)}
-                  changed={colSizeValue(item.grid, col) !== "grow"}
-                  onPick={(v) => handleColSizeSelect(col, v)}
-                />
-                <ButtonIcon3
-                  icon="plus"
-                  size="sm"
-                  ariaLabel={`Add column after column ${col}`}
-                  onClick={() => handleAddColumn(col)}
-                />
-                {visibleColCount > 1 && (
-                  <ButtonIcon3
-                    icon="trash"
-                    size="sm"
-                    danger
-                    ariaLabel={`Delete column ${col}`}
-                    onClick={() => handleDeleteColumn(col)}
-                  />
-                )}
-              </div>
-            )}
-          </div>,
-        );
-      }
+              )}
+            </div>
+          }
+        </div>
+      ));
 
       return (
         <div
@@ -1555,17 +1459,17 @@ export const LayoutGridContainer = memo(
                 }
                 style={hidden}
               >
-                {editing ? renderRowGutter() : null}
                 <div
                   id={`grid-container-${id}`}
                   className={
                     editing
-                      ? "grid flex-1 min-h-24 p-4 gap-5"
+                      ? "grid flex-1 min-h-24 py-4 pr-4 gap-5"
                       : `dr-grid ${viewGap} grid w-full min-h-24 p-3`
                   }
                   style={
                     editing
                       ? {
+                          paddingLeft: GUTTER_WIDTH + GRID_PAD,
                           gridTemplateRows: getRowTemplate(item.grid),
                           gridTemplateColumns: hasExplicitColModes()
                             ? getColTemplate(item.grid)
@@ -1574,6 +1478,7 @@ export const LayoutGridContainer = memo(
                       : viewGridStyle("auto", getRowTemplate(item.grid))
                   }
                 >
+                  {editing ? renderRowGutter() : null}
                   {renderGridCells()}
                 </div>
               </div>
@@ -1587,19 +1492,14 @@ export const LayoutGridContainer = memo(
               }
             >
               <div
-                className={
-                  editing
-                    ? "absolute inset-0 flex flex-row overflow-hidden"
-                    : undefined
-                }
+                className={editing ? "absolute inset-0" : undefined}
                 style={hidden}
               >
-                {editing ? renderRowGutter() : null}
                 <div
                   id={`grid-container-${id}`}
                   className={
                     editing
-                      ? "grid flex-1 p-4 gap-5"
+                      ? "absolute inset-0 grid py-4 pr-4 gap-5 overflow-x-hidden overflow-y-auto"
                       : `dr-grid ${viewGap} absolute inset-0 grid p-3`
                   }
                   style={
@@ -1609,11 +1509,12 @@ export const LayoutGridContainer = memo(
                           gridTemplateColumns: hasExplicitColModes()
                             ? getColTemplate(item.grid)
                             : `repeat(${item.grid.cols}, 1fr)`,
-                          overflow: "hidden",
+                          paddingLeft: GUTTER_WIDTH + GRID_PAD,
                         }
                       : viewGridStyle("clip", getFillRowTemplate(item.grid))
                   }
                 >
+                  {editing ? renderRowGutter() : null}
                   {renderGridCells()}
                 </div>
               </div>
