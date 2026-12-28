@@ -27,12 +27,21 @@
 
 const { teamOf } = require("./teams");
 const { describeFindings } = require("./providerDiscovery");
+const {
+  KNOWLEDGE_TOOLS,
+  jobsText,
+  reachText,
+  workflowText,
+  settingsText,
+} = require("./teamKnowledge");
 
 const TEAM_SERVER = "bot-team";
 const RUN_ANSWER_LIMIT = 1500;
 const MAX_RUNS = 25;
 
 const TEAM_TOOLS = [
+  // Its jobs, workflow and settings: what it knows without asking a bot.
+  ...KNOWLEDGE_TOOLS,
   {
     name: "team_list_bots",
     description:
@@ -243,6 +252,28 @@ function handleTeamTool(deps, ctx, toolName, args = {}) {
   const team = members(deps, ctx);
   try {
     switch (toolName) {
+      case "team_jobs":
+        return ok(
+          jobsText(
+            {
+              jobs: deps.listJobs(ctx.workspaceId),
+              bots: teamOf(deps.store.list(), ctx.workspaceId),
+              approvals: deps.listApprovals(),
+            },
+            args || {},
+          ),
+        );
+      case "team_workflow":
+        return ok(
+          workflowText({
+            store: deps.store,
+            bots: teamOf(deps.store.list(), ctx.workspaceId),
+            settings: deps.getTeamSettings(ctx.workspaceId),
+            isPaused: deps.isPaused,
+          }),
+        );
+      case "team_settings":
+        return ok(settingsText(deps.getTeamSettings(ctx.workspaceId)));
       case "team_list_bots": {
         const lines = team.length
           ? team.map((b) => {
@@ -272,6 +303,7 @@ function handleTeamTool(deps, ctx, toolName, args = {}) {
             `Instructions: ${clip(b.instructions, 1000)}`,
             `Providers: ${(b.mcpServers || []).join(", ") || "none"}`,
             `Tools: ${tools || "all its providers allow"}`,
+            ...reachText(b, deps.getTeamSettings(ctx.workspaceId)),
             `Starts: ${howItStarts(b)}`,
             `Runs on events: ${events || "none"}`,
           ].join("\n"),
