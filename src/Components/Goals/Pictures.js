@@ -18,6 +18,8 @@ import { pictureKey, usePictures } from "../../hooks/usePictures";
 const WIDTH = {
   md: { width: 300 },
   sm: { width: 168 },
+  // In a sent message: no name over it.
+  chat: { width: 240 },
   // Side by side across the room there is.
   fill: { flex: "1 1 0%", minWidth: 160 },
 };
@@ -52,7 +54,8 @@ const Shown = ({ picture: p, url, whole = false, large = false }) => {
  *                           `src` (a widget's)
  * @param {string} title     the window's title
  * @param {string} text      a line above them in the window
- * @param {string} size      "md" (Jobs) | "sm" (a list of checks) | "fill"
+ * @param {string} size      "md" (Jobs) | "sm" (a list of checks) | "fill" |
+ *                           "chat" (a sent message)
  */
 export const Pictures = ({
   pictures,
@@ -80,7 +83,9 @@ export const Pictures = ({
           className="flex flex-col gap-1.5 max-w-full text-left cursor-pointer"
           style={WIDTH[size]}
         >
-          <span className={`text-xs font-medium ${muted}`}>{p.label}</span>
+          {size === "chat" ? null : (
+            <span className={`text-xs font-medium ${muted}`}>{p.label}</span>
+          )}
           <Shown picture={p} url={urlOf(p)} whole={size === "fill"} />
           {p.note ? <span className={`text-xs ${muted}`}>{p.note}</span> : null}
         </button>

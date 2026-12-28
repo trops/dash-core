@@ -77,6 +77,21 @@ function imagePlaceholder(image) {
   return `[image: ${image.mimeType}, ${formatSize(byteLength(image.data))}]`;
 }
 
+/**
+ * What the user sent, words and pictures, as Anthropic blocks (the Claude
+ * engine takes the same). Without pictures, the plain words.
+ */
+function anthropicPrompt(text, images) {
+  if (!images || !images.length) return text || "";
+  return [
+    ...images.map((img) => ({
+      type: "image",
+      source: { type: "base64", media_type: img.mimeType, data: img.data },
+    })),
+    ...(text ? [{ type: "text", text }] : []),
+  ];
+}
+
 /** Text for the Activity feed: the result text plus a line per image/note. */
 function describeResult({ text, images, notes }) {
   const lines = [];
@@ -146,6 +161,7 @@ function imageRejectionMessage(err, model) {
 }
 
 module.exports = {
+  anthropicPrompt,
   SUPPORTED_TYPES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,

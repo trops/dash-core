@@ -10,9 +10,13 @@ const { GOALS_PICTURE } = require("../events/goalEvents");
 const { picturesOfGoals } = require("../goals/pictures");
 const goalController = require("./goalController");
 
+const talk = require("./talkPictureMethods");
+
 const LIVE = ["running", "checking"];
 
 const methods = {
+  ...talk.methods, // pictures in a lead's conversation (LW-PIC)
+
   /** The job a bot is working on now, or null. */
   _jobOfRun(botId, goalId = null) {
     if (!this._jobs) return null;
@@ -42,7 +46,8 @@ const methods = {
 };
 
 /** `handle(channel, fn)` is ipcMain.handle. */
-function registerPictureHandlers(handle) {
+function registerPictureHandlers(handle, ctl) {
+  talk.registerTalkPictureHandlers(handle, ctl);
   handle(GOALS_PICTURE, (_e, msg) => {
     const store = goalController.store();
     const got = store && store.readPicture(msg && msg.goalId, msg && msg.file);

@@ -37,6 +37,8 @@ import {
 import { HandoffStep } from "../LeadWorkspace/HandoffStep";
 import { LeadLayoutContext } from "../LeadWorkspace/leadLayoutContext";
 import { RailSuggestions } from "../PlannerRail/RailComposer";
+import { usePictureInput } from "../LeadWorkspace/pictureInput";
+import { YouMessage } from "./YouMessage";
 import { useReplyFace } from "./useReplyFace";
 import { planWithDashTeam } from "../../utils/openCreate";
 import {
@@ -107,6 +109,8 @@ function keptMessages(conv, asked) {
 
 export const AskStep = ({
   question = "",
+  // Pictures sent with the first question (LW-PIC): [{ file, label }].
+  pictures = null,
   recentId = null,
   recipient = null,
   onOpenPlan = null,
@@ -164,7 +168,9 @@ export const AskStep = ({
   // A step is a hand-off ("Asked Inbox Watch"): { id, bot, label, request,
   // status, answer?, result? } (handoffSteps.js).
   const [messages, setMessages] = useState(
-    recentId ? [] : [{ who: "you", text: question }],
+    recentId
+      ? []
+      : [{ who: "you", text: question, ...(pictures ? { pictures } : {}) }],
   );
   const [busy, setBusy] = useState(!recentId);
   // The app asked the Planner itself (askPlanner): its step shows working.
@@ -237,7 +243,7 @@ export const AskStep = ({
   };
   const note = (text) => add({ who: "note", text });
 
-  const ask = async (text, continueConversation, history) => {
+  const ask = async (text, continueConversation, history, pics = null) => {
     setBusy(true);
     setSoFar("");
     const to = leadRef.current;
@@ -289,6 +295,7 @@ export const AskStep = ({
       res = await askTeamLead(live, request, {
         continueConversation: cont,
         conversationId: askId.current,
+        pictures: pics,
         onText,
         onEvent,
       });
@@ -296,6 +303,7 @@ export const AskStep = ({
       res = await runTeamRole(role, request, {
         continueConversation: cont,
         planId: askId.current,
+        pictures: pics,
         onText,
         onEvent,
       });
@@ -465,7 +473,9 @@ export const AskStep = ({
           .catch(() => {})
           // Asked even if closed meanwhile: the answer is saved to Recent
           // (add), so a reopened question isn't left unanswered.
-          .then(() => ask(withAbout(prepareFirst(question)), false, []));
+          .then(() =>
+            ask(withAbout(prepareFirst(question)), false, [], pictures),
+          );
       }
     }
     return () => {
@@ -704,18 +714,26 @@ export const AskStep = ({
   // problems behind "Ask the Planner to fix it").
   // `fresh`: a new question (a suggestion chip) — never taken as an answer
   // to a plan's question or a fix for a built widget.
-  const send = (text, details = "", fresh = false) => {
+  // `given`: pictures sent from the rail's box on another tab (LW-PIC).
+  const pics = usePictureInput(
+    !!lead || !!(teamRole && teamRole.role === "dashlead"),
+  );
+  const send = (text, details = "", fresh = false, given = null) => {
     const t = String(text || "").trim();
-    if (!t || busy || plannerBusy || bgBusy || working) return;
-    if (!details && !fresh && takeReply && takeReply(t)) {
+    const some = pics.ready || !!(given && given.length);
+    if ((!t && !some) || pics.waiting) return;
+    if (busy || plannerBusy || bgBusy || working) return;
+    if (!some && !details && !fresh && takeReply && takeReply(t)) {
       setReply("");
       return;
     }
     const history = messages;
     setReply("");
-    setMessages((m) => [...m, { who: "you", text: t }]);
+    const sent = some ? (given || []).concat(pics.take()) : null;
+    const you = { who: "you", text: t, ...(sent ? { pictures: sent } : {}) };
+    setMessages((m) => [...m, you]);
     const full = details ? `${t}\n\n${details}` : t;
-    ask(prepareSend ? prepareSend(full) : full, true, history);
+    ask(prepareSend ? prepareSend(full) : full, true, history, sent);
   };
 
   // The reply box, for Change something.
@@ -735,7 +753,7 @@ export const AskStep = ({
       say: (msg) => add(msg),
       focusReply,
       // Send as if typed in the reply box (the Planner rail's composer).
-      send: (text) => send(text),
+      send: (text, given) => send(text, "", false, given),
     };
   }
   // After you send, your message goes to the top of the view and the team's
@@ -821,9 +839,11 @@ export const AskStep = ({
   return (
     <div
       ref={root}
-      className="flex-1 min-h-0 flex flex-col"
+      className="relative flex-1 min-h-0 flex flex-col"
       data-testid="ask-step"
+      {...pics.dropProps}
     >
+      {pics.overlay}
       <div
         ref={scroller}
         className="flex-1 min-h-0 overflow-y-auto"
@@ -840,41 +860,7 @@ export const AskStep = ({
                   ref={i === anchor ? anchorEl : undefined}
                   data-testid={i === anchor ? "answer-on-top" : undefined}
                 >
-                  {/* Asked from outside the app: who sent it. */}
-                  {m.via ? (
-                    <span
-                      className={`block text-right text-xs pb-1 ${muted}`}
-                      data-testid="ask-sent-via"
-                    >
-                      {m.via === "mcp"
-                        ? "Sent through Dash's MCP server"
-                        : `Sent by ${m.via} through Dash's MCP server`}
-                    </span>
-                  ) : null}
-                  <ChatMessage role="you">
-                    {m.text}
-                    {/* A fix with marked spots: what you marked, small. */}
-                    {m.marks && m.marks.count ? (
-                      <span
-                        className="flex flex-row items-center gap-2 mt-2"
-                        data-testid="ask-you-marks"
-                      >
-                        {m.marks.thumb ? (
-                          <img
-                            src={m.marks.thumb}
-                            alt="The spots you marked on the preview"
-                            className="rounded"
-                            style={{ width: 72 }}
-                          />
-                        ) : null}
-                        <span className="text-xs font-semibold">
-                          {m.marks.count === 1
-                            ? "Marked spot · 1"
-                            : `Marked spots · ${m.marks.count}`}
-                        </span>
-                      </span>
-                    ) : null}
-                  </ChatMessage>
+                  <YouMessage message={m} />
                 </div>
               ) : m.who === "note" ? (
                 <ChatMessage key={i} role="note">
@@ -1004,17 +990,22 @@ export const AskStep = ({
                     ? `Ask the ${roleName} a follow-up…`
                     : "Ask a follow-up…"
         }
+        leading={pics.button}
+        ready={pics.ready}
         above={
-          suggestions && suggestions.length && !busy ? (
-            <RailSuggestions
-              items={suggestions}
-              onPick={(t) => send(t, "", true)}
-            />
-          ) : !hideTo && (lead || teamRole) ? (
-            <span className={`text-xs ${muted}`} data-testid="ask-to">
-              To: {lead ? leadLabel(lead) : `${roleName} · Dash team`}
-            </span>
-          ) : null
+          <>
+            {suggestions && suggestions.length && !busy ? (
+              <RailSuggestions
+                items={suggestions}
+                onPick={(t) => send(t, "", true)}
+              />
+            ) : !hideTo && (lead || teamRole) ? (
+              <span className={`text-xs ${muted}`} data-testid="ask-to">
+                To: {lead ? leadLabel(lead) : `${roleName} · Dash team`}
+              </span>
+            ) : null}
+            {pics.strip}
+          </>
         }
         {...(hint !== undefined ? { hint } : {})}
         // The rail's composer says Send (the story's); elsewhere, Ask.

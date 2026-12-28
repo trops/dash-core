@@ -767,6 +767,7 @@ class BotRunner {
       const ctx = {
         botId,
         prompt: changed ? `${changed}\n\n${opts.prompt || ""}` : opts.prompt,
+        images: opts.images || null, // sent with it (LW-PIC)
         // A bot that runs a program (DASH-221): the program and its settings
         // (team values filled in), and the job it was handed as data.
         ...(bot.step

@@ -93,6 +93,8 @@ function withLeadRun(opts, jobId, leadEntry) {
     ...opts,
     ...(jobId ? { jobId } : {}),
     ...(leadTrigger ? { leadTrigger } : {}),
+    // The pictures the user gave the lead go along (LW-PIC).
+    ...(leadEntry && leadEntry.images ? { images: leadEntry.images } : {}),
   };
 }
 

@@ -526,14 +526,15 @@ export function useLeadWorkspace({
   const sendSeq = sendRequest ? sendRequest.seq : null;
   const sentSeq = useRef(null);
   useEffect(() => {
-    if (sendSeq == null || !sendRequest.text || sentSeq.current === sendSeq)
-      return;
+    if (sendSeq == null || sentSeq.current === sendSeq) return;
+    const { text, pictures = null } = sendRequest;
+    if (!text && !(pictures && pictures.length)) return;
     // Not before who it's with is known (a first open of the rail).
     if (!contact) return;
     sentSeq.current = sendSeq;
     const ctl = askCtl.current;
-    if (open && ctl && ctl.send) ctl.send(sendRequest.text);
-    else ask(sendRequest.text);
+    if (open && ctl && ctl.send) ctl.send(text, pictures);
+    else ask(text, pictures);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendSeq, contact]);
   // The rail follows the dashboard shown only while no conversation is
