@@ -298,8 +298,9 @@ export const GoalsView = ({
         <section
           aria-label="Job"
           // Off the lines around it (John, 2026-12-28).
-          className="min-w-0 min-h-0 flex flex-col overflow-hidden px-6 py-4"
-          style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 58%)" }}
+          className="min-w-0 min-h-0 flex flex-col overflow-hidden p-4"
+          // Its padding included, so the job itself keeps its width.
+          style={{ borderLeft: HAIRLINE, flex: "1 0 min(512px, 62%)" }}
         >
           {selectedJob ? (
             <div
