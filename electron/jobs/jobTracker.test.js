@@ -377,6 +377,8 @@ describe("after the review", () => {
       return job.id;
     };
     const plan = waits("plan");
+    // A step that never ran (skipped) isn't one still going.
+    t.skipStep(plan, { botId: "s", botName: "S", why: "it dropped the event" });
     const both = waits("both");
     t.startStep(both, { botId: "other", botName: "Other" });
     const paused = t.startJob({ leadId: "l" }).id;
@@ -393,7 +395,7 @@ describe("after the review", () => {
     again.startStep(plan, { botId: "c", botName: "Coder" });
     assert.deepEqual(
       again.get(plan).steps.map((s) => s.status),
-      ["done", "running"],
+      ["done", "skipped", "running"],
     );
   });
 

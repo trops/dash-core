@@ -977,7 +977,9 @@ function createJobTracker({
       }
       // All that's open is work waiting for your answer (its approval is on
       // the ledger, what it hands on is kept: heldWork.js): it still waits.
-      const open = job.steps.filter((s) => !FINAL.has(s.status));
+      const open = job.steps.filter(
+        (s) => ACTIVE.has(s.status) || s.status === "needs-you",
+      );
       if (open.length && open.every(waitsForAnswer)) continue;
       let changed = false;
       for (const s of job.steps) {
