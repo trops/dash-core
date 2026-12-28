@@ -7,8 +7,10 @@
  * dashboard) is pointed at the copy, so the workflow's steps are the copied
  * bots. The original is untouched.
  *
- * The bots are saved first (they need ids), then the dashboard; if either
- * fails, the bots already made are deleted (duplicateWithTeam).
+ * The bots are saved first (they need ids), then the dashboard, then what
+ * names a bot or a widget of the copy: Dash refuses a trigger from a widget
+ * that isn't on a saved dashboard. If any of it fails, everything already
+ * made is deleted (duplicateWithTeam).
  */
 import { dashboardCopy } from "./dashboardCopy";
 import { botRefOf } from "../Components/Bots/teamDiagram";
@@ -76,19 +78,37 @@ const fromCopy = (subscriptions, fromId, toId) =>
 /**
  * @param {object} ws  the dashboard
  * @param {{ bots: object[], save: (definition) => Promise<object>,
- *   remove?: (id) => Promise, copyTeamSettings?: Function,
+ *   saveDashboard?: (workspace) => Promise, remove?: (id) => Promise,
+ *   deleteDashboard?: (id) => Promise, copyTeamSettings?: Function,
  *   now?: number }} deps  every bot, and window.mainApi.bots' save, delete
  *   and copyTeamSettings
- * @returns {Promise<{ workspace, bots: object[], pairs }>}
- *   the copy to save (its team's ids swapped in) and the bots made
+ * @returns {Promise<{ workspace, bots: object[], pairs, saved }>}
+ *   the copy (its team's ids swapped in), the bots made and what
+ *   saveDashboard gave back
  */
 export async function copyDashboardWithTeam(
   ws,
-  { bots = [], save, remove = null, copyTeamSettings = null, now },
+  {
+    bots = [],
+    save,
+    saveDashboard = null,
+    remove = null,
+    deleteDashboard = null,
+    copyTeamSettings = null,
+    now,
+  },
 ) {
   const copy = dashboardCopy(ws, now);
-  const team = teamOf(ws, bots);
+  // The lead last: once made it can't be deleted without its dashboard.
+  const members = teamOf(ws, bots);
+  const team = [
+    ...members.filter((b) => b.role !== "lead"),
+    ...members.filter((b) => b.role === "lead"),
+  ];
   const pairs = [];
+  let workspace = null;
+  let saved = null;
+  let onDisk = false;
   // A setting that names a bot of the team (a trigger, a check that sends
   // work back…) comes once every copy has an id.
   const waits = (k, v) =>
@@ -110,6 +130,11 @@ export async function copyDashboardWithTeam(
       });
       if (!to || !to.id) throw new Error(`${from.name} couldn't be copied.`);
       pairs.push({ from, to });
+    }
+    workspace = swapBots(copy, pairs);
+    if (saveDashboard) {
+      saved = await saveDashboard(workspace);
+      onDisk = true;
     }
     for (const { from, to } of pairs) {
       const rest = Object.fromEntries(
@@ -134,14 +159,14 @@ export async function copyDashboardWithTeam(
         pairs.map((p) => ({ from: p.from.id, to: p.to.id })),
       );
   } catch (err) {
+    // The dashboard first: a lead can't be deleted while its dashboard is
+    // there (and goes with it).
+    if (onDisk && deleteDashboard)
+      await Promise.resolve(deleteDashboard(copy.id)).catch(() => {});
     await removeBots(pairs, remove);
     throw err;
   }
-  return {
-    workspace: swapBots(copy, pairs),
-    bots: pairs.map((p) => p.to),
-    pairs,
-  };
+  return { workspace, bots: pairs.map((p) => p.to), pairs, saved };
 }
 
 async function removeBots(pairs, remove) {
@@ -151,27 +176,28 @@ async function removeBots(pairs, remove) {
 }
 
 /**
- * Copy a dashboard with its team and save it. If the dashboard can't be
- * saved, its copied bots go too.
+ * Copy a dashboard with its team and save it. If any of it can't be saved,
+ * the copy and its bots go.
  * @param {object} ws  the dashboard
- * @param {{ bots?: object[], saveDashboard: (ws) => Promise }} deps  `bots`:
- *   every bot, asked for when left out
+ * @param {{ bots?: object[], saveDashboard: (ws) => Promise,
+ *   deleteDashboard?: (id) => Promise }} deps  `bots`: every bot, asked for
+ *   when left out
  * @returns {Promise<*>} what saveDashboard gave back
  */
-export async function duplicateWithTeam(ws, { bots = null, saveDashboard }) {
+export async function duplicateWithTeam(
+  ws,
+  { bots = null, saveDashboard, deleteDashboard = null },
+) {
   const api = (typeof window !== "undefined" && window.mainApi?.bots) || {};
   if (!api.save) return saveDashboard(dashboardCopy(ws));
   const all = bots || (api.list ? await api.list() : []);
-  const team = await copyDashboardWithTeam(ws, {
+  const { saved } = await copyDashboardWithTeam(ws, {
     bots: Array.isArray(all) ? all : [],
     save: api.save,
+    saveDashboard,
     remove: api.delete,
+    deleteDashboard,
     copyTeamSettings: api.copyTeamSettings,
   });
-  try {
-    return await saveDashboard(team.workspace);
-  } catch (err) {
-    await removeBots(team.pairs, api.delete);
-    throw err;
-  }
+  return saved;
 }
