@@ -30,6 +30,7 @@ const { describeFindings } = require("./providerDiscovery");
 const {
   KNOWLEDGE_TOOLS,
   jobsText,
+  reachText,
   workflowText,
   settingsText,
 } = require("./teamKnowledge");
@@ -302,6 +303,7 @@ function handleTeamTool(deps, ctx, toolName, args = {}) {
             `Instructions: ${clip(b.instructions, 1000)}`,
             `Providers: ${(b.mcpServers || []).join(", ") || "none"}`,
             `Tools: ${tools || "all its providers allow"}`,
+            ...reachText(b, deps.getTeamSettings(ctx.workspaceId)),
             `Starts: ${howItStarts(b)}`,
             `Runs on events: ${events || "none"}`,
           ].join("\n"),

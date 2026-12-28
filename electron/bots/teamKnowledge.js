@@ -9,7 +9,7 @@
 "use strict";
 
 const { chainAfter } = require("../jobs/chainJobs");
-const { rowsText, settingTexts } = require("./teamValues");
+const { fill, rowsText, settingTexts } = require("./teamValues");
 
 const MAX_JOBS = 30;
 const SAID_LIMIT = 1500;
@@ -37,7 +37,7 @@ const KNOWLEDGE_TOOLS = [
   {
     name: "team_workflow",
     description:
-      "Your dashboard's workflow: its bots in order, what starts it, each bot's checks, where the user approves, which bots are paused, and the bots that aren't in it.",
+      "Your dashboard's workflow: its bots in order, what starts it, each bot's folders and commands, its checks, where the user approves, which bots are paused, and the bots that aren't in it.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -193,6 +193,28 @@ const startsText = (bot) => {
   return on.length ? on.join("; ") : "when the user runs it";
 };
 
+/**
+ * Where a bot works and what it may run, the team's settings filled in
+ * ("{workRoot}/app" → "/Users/me/work/app").
+ */
+function reachText(bot, settings) {
+  const { text } = settingTexts({
+    declared: (settings && settings.declared) || [],
+    values: (settings && settings.values) || {},
+  });
+  const folders = (Array.isArray(bot.projects) ? bot.projects : [])
+    .map((p) => fill(String(p || ""), text))
+    .filter(Boolean);
+  const cmd = bot.commands || {};
+  const may = (cmd.allowed || []).join(", ");
+  const never = (cmd.blocked || []).join(", ");
+  return [
+    `Works in: ${folders.join(", ") || "no folder of its own"}`,
+    may ? `May run without asking: ${clip(may, 600)}` : "",
+    never ? `Never runs: ${clip(never, 300)}` : "",
+  ].filter(Boolean);
+}
+
 /** The team's lines: each starts at a bot no other bot of the team starts. */
 function workflowLines(store, bots) {
   const lines = (bots || []).map((b) => [
@@ -220,6 +242,7 @@ function workflowText({ store, bots, settings, isPaused }) {
     return [
       `${i + 1}. ${b.name}${isPaused(b.id) ? " (paused)" : ""}`,
       i === 0 ? `   Starts on: ${startsText(b)}` : "",
+      ...reachText(b, settings).map((l) => `   ${l}`),
       ran.length ? `   Its checks: ${ran.filter(Boolean).join(", ")}` : "",
       yours.length ? `   The user approves: ${yours.join(", ")}` : "",
     ]
@@ -239,7 +262,7 @@ function workflowText({ store, bots, settings, isPaused }) {
       `Not in the workflow:\n${others
         .map(
           (b) =>
-            `- ${b.name}${isPaused(b.id) ? " (paused)" : ""}, starts: ${startsText(b)}`,
+            `- ${b.name}${isPaused(b.id) ? " (paused)" : ""}, starts: ${startsText(b)}\n  ${reachText(b, settings).join("\n  ")}`,
         )
         .join("\n")}`,
     );
@@ -267,4 +290,10 @@ function settingsText(settings) {
     .join("\n");
 }
 
-module.exports = { KNOWLEDGE_TOOLS, jobsText, workflowText, settingsText };
+module.exports = {
+  KNOWLEDGE_TOOLS,
+  jobsText,
+  reachText,
+  workflowText,
+  settingsText,
+};

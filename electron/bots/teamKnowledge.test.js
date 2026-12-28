@@ -33,6 +33,8 @@ const bots = [
     name: "Coder",
     workspaceId: "1",
     subscriptions: [done("planner", "local/planner")],
+    projects: ["{workRoot}/dash-core"],
+    commands: { allowed: ["npm test"], blocked: ["git push"] },
     checks: { steps: [{ kind: "check", name: "Lint passes" }] },
   },
   { id: "tester", name: "Tester", workspaceId: "1" },
@@ -167,10 +169,14 @@ describe("a lead knows its own dashboard (TEAM-002 AC11)", () => {
     assert.match(text, /Workflow: Fix DASH bugs/);
     assert.match(
       text,
-      /1\. Triage\n {3}Starts on: Tickets › Work requested\n2\. Planner\n {3}The user approves: You approve the plan\n3\. Coder\n {3}Its checks: Lint passes/,
+      /1\. Triage\n {3}Starts on: Tickets › Work requested\n {3}Works in: no folder of its own\n2\. Planner\n {3}Works in: no folder of its own\n {3}The user approves: You approve the plan\n3\. Coder\n {3}Works in: \/Users\/me\/factory\/dash-core\n {3}May run without asking: npm test\n {3}Never runs: git push\n {3}Its checks: Lint passes/,
     );
     assert.match(text, /Not in the workflow:\n- Tester \(paused\)/);
     assert.doesNotMatch(text, /Factory Lead|Elsewhere/);
+    assert.match(
+      ask("team_get_bot", { name: "Coder" }),
+      /Works in: \/Users\/me\/factory\/dash-core/,
+    );
   });
 
   it("gives the team settings, and what isn't set", () => {

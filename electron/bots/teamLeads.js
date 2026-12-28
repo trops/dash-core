@@ -79,7 +79,7 @@ const PASS_TO_DASH_LEAD =
 // TEAM-002 AC11 (John, 2026-12-27: "it may not need to ask another bot about
 // a job it should know that"): the dashboard is its own business.
 const KNOWS_ITS_DASHBOARD =
-  "You know this dashboard yourself: its jobs (team_jobs; with a job's number, that job in full), its workflow (team_workflow), its team settings such as the work folder and repos (team_settings), and its bots. Look these up before you answer, and never ask a bot about a job, its own status or its settings. Never guess what happened in a job: say what team_jobs shows. ";
+  "You know this dashboard yourself: its jobs (team_jobs; with a job's number, that job in full), its workflow, and where each bot works and what it may run (team_workflow), its team settings such as the work folder and repos (team_settings), and its bots. Look these up before you answer, and never ask a bot about a job, its own status or its settings. Never guess what happened in a job: say what team_jobs shows. ";
 const CURRENT_LEAD_ACTION = KNOWS_ITS_DASHBOARD + ASK_BOTS + PASS_TO_DASH_LEAD;
 const LEAD_ACTION_HISTORY = [
   // Before DASH-341 (it asked the Planner or the Scout itself)
