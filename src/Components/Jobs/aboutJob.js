@@ -10,7 +10,7 @@ export const ASK_LEAD_EVENT = "dash:ask-lead-about-job";
 
 /** Open the lead's panel beside the screen, about this job. */
 export function askLeadAbout(job) {
-  if (!job || !job.leadId || typeof window === "undefined") return;
+  if (!job || typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent(ASK_LEAD_EVENT, {
       detail: { jobId: job.id, workspaceId: job.workspaceId, job },

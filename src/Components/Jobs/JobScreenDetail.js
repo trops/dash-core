@@ -35,7 +35,7 @@ import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
 import { useJob, useJobAhead } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
 import { FailureHeader } from "./FailureHeader";
-import { askLeadAbout } from "./aboutJob";
+import { AskLeadButton } from "./AskLeadButton";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
 import { StepNeedsYou, useApprovals } from "./NeedsYouCards";
@@ -197,12 +197,7 @@ export const JobScreenDetail = ({
           }
           actions={
             <>
-              <Button2
-                size="sm"
-                title="Ask the lead"
-                disabled={!job.leadId}
-                onClick={() => askLeadAbout(job)}
-              />
+              <AskLeadButton job={job} />
               {ticket ? (
                 <Button3
                   size="sm"
