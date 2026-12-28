@@ -92,7 +92,7 @@ export const GoalsView = ({
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
   );
-  // Checked runs (DASH-170): newest started first, like jobs.
+  // Bots' own runs (DASH-170), in the same list as the jobs (LJV-003 AC7).
   const index = jobIndex(jobs);
   const goals = shownGoals(allGoals)
     .filter((g) => !inJobs.has(g.id))
