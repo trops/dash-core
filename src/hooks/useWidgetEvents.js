@@ -1,6 +1,7 @@
 import { useContext, useCallback } from "react";
 import { DashboardContext } from "../Context/DashboardContext";
 import { WidgetContext } from "../Context/WidgetContext";
+import { showListener } from "../utils/showListener";
 
 /**
  * useWidgetEvents Hook
@@ -13,6 +14,8 @@ import { WidgetContext } from "../Context/WidgetContext";
  *     remember: true for what is true now ("this project is open"): a widget
  *     that starts listening later gets the last one, marked replay: true.
  *     Never for a command ("send this").
+ *     show: true when a click opens something: if no widget on this page
+ *     listens, the dashboard goes to the page with one that does.
  *   - listen(listeners, handlers) — register listener subscriptions
  *   - widgetEventNames — array of event names from widget config
  *   - listeners — current listener configuration from layout
@@ -55,6 +58,8 @@ export const useWidgetEvents = () => {
           workspaceId: dashboardId,
           ...(options && options.remember === true ? { remember: true } : {}),
         });
+        if (options && options.show === true)
+          showListener(dashboardId, formattedName);
       }
     },
     [publisher, componentName, id, dashboardId],

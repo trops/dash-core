@@ -59,6 +59,7 @@ import { PinnedSidebar } from "./PinnedSidebar";
 import { DashSidebar } from "../Navigation/DashSidebar";
 import { EditPanel } from "./EditPanel";
 import { useWidgetSwap } from "./useWidgetSwap";
+import { useShowListener } from "./useShowListener";
 import { SwapNotice } from "./SwapWidget";
 import { WidgetPanel } from "./WidgetPanel";
 import { WidgetSheet } from "./WidgetSheet";
@@ -2507,6 +2508,13 @@ const DashboardStageInner = ({
   });
   // For an empty cell's and a widget's doors (registered once, above).
   activePageRef.current = currentActivePageId;
+  useShowListener({
+    workspaceId: workspaceSelected?.id,
+    pages: livePages,
+    pageId: currentActivePageId,
+    editing: isEditingDashboard,
+    go: navigateToPage,
+  });
 
   // The add flows while viewing (DASH-315): an empty cell's "+ Add
   // something here", the gallery, Try with your data, the lead's preview.

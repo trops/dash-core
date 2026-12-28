@@ -10,6 +10,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { whenText } from "../Issues/issueText";
 import { CheckOutput } from "./JobCheckRows";
 import { durationText } from "./jobTimeline";
+import { Pictures } from "./Pictures";
 
 /** One row: an icon on the line, then what happened. */
 export const SequenceRow = ({
@@ -80,6 +81,7 @@ export const SequenceEvent = ({ row: r, botName, now, last = false }) => {
         {r.reason ? (
           <span className={`text-sm ${muted}`}>{r.reason}</span>
         ) : null}
+        <Pictures pictures={r.pictures} title={r.name} />
         <CheckOutput output={r.output} exitCode={r.exitCode} />
         <span className={`text-xs ${muted}`}>
           {r.then === "back"

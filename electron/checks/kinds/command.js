@@ -4,7 +4,8 @@
  * and in the file named by $DASH_INPUT. It passes when the command finishes
  * without an error (exit code 0), or when its output contains or matches
  * what was set. Anything it prints as {"reason", "details"} on its last
- * line becomes the proof; its output is kept either way.
+ * line becomes the proof; its output is kept either way. "pictures" there
+ * ([{"label", "path", "note"}]) are kept with it (CHK-009).
  *
  * With several lines, it stops and fails at the first line that fails.
  *
@@ -53,7 +54,7 @@ function proofLine(out) {
       if (
         v &&
         typeof v === "object" &&
-        ("reason" in v || "details" in v || "handOn" in v)
+        ("reason" in v || "details" in v || "handOn" in v || "pictures" in v)
       )
         return v;
     } catch (_e) {
@@ -196,6 +197,9 @@ function runCommand(check, input, opts = {}) {
           (ok ? `Passed (exit ${code})` : `Failed (exit ${code})`),
         details: proof && proof.details !== undefined ? proof.details : null,
         ...(ok && proof && proof.handOn === false ? { handOn: false } : {}),
+        ...(proof && Array.isArray(proof.pictures)
+          ? { pictures: proof.pictures }
+          : {}),
         output: tail(out + (err ? `\n${err}` : "")),
         exitCode: code,
       });

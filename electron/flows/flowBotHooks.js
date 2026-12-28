@@ -165,6 +165,11 @@ function flowBotHooks(ctl) {
       const test = !!(ctl._jobs.isTest && ctl._jobs.isTest(jobId));
       return test ? { ...(ctx || {}), test: true } : ctx;
     },
+    // The pictures kept on a goal's job (CHK-009).
+    picturesOf: (goalId) =>
+      ctl._picturesOfJob
+        ? ctl._picturesOfJob(ctl._jobs && ctl._jobs.jobForGoal(goalId), goalId)
+        : [],
     // The bot's GitHub sign-in for its command checks (DASH-66), or null.
     // Never logged.
     gitToken: async (botId) => {

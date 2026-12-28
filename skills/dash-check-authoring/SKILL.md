@@ -60,6 +60,8 @@ check("the work is ready for review", async (ctx) => {
 });
 ```
 
+**Pictures:** a command's last line may name pictures it took: `{"reason": "…", "pictures": [{"label": "Before", "path": "pictures/before.png", "note": "Nothing happens."}, {"label": "After", "path": "pictures/after.png"}]}`. A bot names its own the same way, as `pictures` in its handoff (a drawing: label "Drawing"). Up to 6, PNG, JPEG, GIF or WebP, 5 MB each, inside the job's folders. Dash keeps a copy, shows them in Jobs and to widgets, and the job's bots and reviewers look at them with see_pictures. A named picture that isn't there fails the check.
+
 **Which to use:** a built-in kind (git-on-branch, git-committed, pr-ci, handoff-has) when one fits; else one helper as a step (kind "helper", e.g. git.changesMatchPlan); else a recipe; else a `.check.js` file; a plain executable (sh, python) only for a repo whose CI is already a script.
 
 ## 3. The contract (every file check)
