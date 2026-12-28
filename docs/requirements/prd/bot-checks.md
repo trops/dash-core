@@ -134,6 +134,7 @@ John (2026-12-28): "do we have a bot that draws pictures according to the plan f
 - [x] AC7: `useDashboardJob` gives a widget each step's and check's pictures (`{ label, note, src }`).
 - [x] AC8: Deleting the job deletes its pictures.
 - [x] AC9 (2026-12-28, John: "Yes, move the Tester"): **A check can run before a bot, in its setup, as well as after it.** One that fails stops the bot before its AI. The pictures it takes are shown to that bot while it works (`see_pictures`) and kept with its work. It's told what was handed on (`handedOn`: the last bot's handoff, and the whole job). So Dash can push a branch and picture the app, then the Tester compares, with no key given to the bot that writes the code.
+- [x] AC10 (2026-12-28, John: "Yes, move it in Jira"): **A fixed step the work doesn't depend on may fail without stopping the job** (`ifFails: "continue"` on a setup, teardown or always step). Its line on the job says "Didn't work, so the job went on without it" and why; it isn't shown as passed or failed. Used for moving a ticket in Jira: a Jira that says no never loses the work.
 
 **Engine:** `electron/goals/pictures.js` (reads a named picture, lists a job's), `goalStore` (`keepPictures`, `readPicture`, `sawPictures`), `electron/controller/pictureMethods.js` (IPC `goals-picture`, `mainApi.goals.picture`), `src/Components/Goals/Pictures.js`, `src/hooks/usePictures.js`.
 

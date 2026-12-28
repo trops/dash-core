@@ -20,6 +20,7 @@
  *     ifEmpty: "end" | "fail",              // an empty result ends the job
  *                                           // quietly, or fails it
  *     ifExists: "reuse",                    // "already exists" (or git's "already used by worktree") counts as done
+ *     ifFails: "continue",                  // a failure is noted and the job goes on
  *     sets: { item: {…}, workspace: {…} },  // names the job's item / folder
  *     timeoutSec: 600 }                     // a command's limit
  *
@@ -38,6 +39,7 @@
 
 const os = require("os");
 const { partsOf } = require("../checks/commandRules");
+const { setupPromptSection } = require("./setupPrompt");
 
 /** "~" or "~/x" → the home folder (DASH-242); anything else as it is. */
 function expandHome(dir) {
@@ -66,8 +68,6 @@ const SCOPES = [
 ];
 const VALUE_RE =
   /\{(setup|teardown|always|answer|job|item|workspace|each)((?:\.[A-Za-z0-9_-]+)*)(?:\|(slug|lower|upper|json))?\}/g;
-// What a step's value may hold in the prompt, at most.
-const MAX_PROMPT_CHARS = 12000;
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => (typeof v === "string" ? v : "");
@@ -94,6 +94,7 @@ function cleanStep(input) {
     s.ifEmpty = input.ifEmpty;
   }
   if (input.ifExists === "reuse") s.ifExists = "reuse";
+  if (input.ifFails === "continue") s.ifFails = "continue";
   if (typeof input.each === "string" && input.each.trim()) {
     s.each = input.each.trim();
   }
@@ -190,6 +191,15 @@ function stepsError(list, which) {
     }
     if (s.ifExists !== undefined && s.ifExists !== "reuse") {
       return `${label} step "${name}": ifExists is "reuse"`;
+    }
+    if (s.ifFails !== undefined && s.ifFails !== "continue") {
+      return `${label} step "${name}": ifFails is "continue"`;
+    }
+    if (
+      s.ifFails === "continue" &&
+      (s.sets !== undefined || s.each !== undefined || s.ifEmpty !== undefined)
+    ) {
+      return `${label} step "${name}": a step with ifFails can't have sets, each or ifEmpty`;
     }
     if (s.sets !== undefined && !isObj(s.sets)) {
       return `${label} step "${name}": sets is { item, workspace }`;
@@ -534,6 +544,32 @@ async function runEach(s, label, scope, deps, log) {
 }
 
 /**
+ * A step with ifFails "continue": run like any other, but a failure is
+ * logged as carried on (not as failed) and the job goes on. It leaves no
+ * value, so a later step's when: "{setup.<name>}" is off.
+ */
+async function runCarryOn(s, scope, deps, log) {
+  const { ifFails: _ifFails, ...one } = s;
+  const r = await runSteps([one], {
+    ...deps,
+    scope,
+    log: (e) =>
+      log(
+        e.type === "end" && e.pass === false
+          ? {
+              ...e,
+              pass: true,
+              carriedOn: true,
+              reason:
+                `Didn't work, so the job went on without it. ${e.reason || ""}`.trim(),
+            }
+          : e,
+      ),
+  });
+  return r.status === "failed" ? {} : r.values;
+}
+
+/**
  * Run one list of steps in order.
  * @param {object[]} steps   the list (team settings already filled in)
  * @param {{
@@ -569,6 +605,13 @@ async function runSteps(steps, deps) {
         ms: Date.now() - started,
         ...res,
       });
+    if (s.ifFails === "continue") {
+      const got = await runCarryOn(s, scope, deps, log);
+      if (Object.prototype.hasOwnProperty.call(got, s.name)) {
+        values[s.name] = got[s.name];
+      }
+      continue;
+    }
     if (s.each) {
       const r = await runEach(s, label, scope, deps, log);
       if (r.failed) return { status: "failed", values, ...r.failed };
@@ -730,36 +773,6 @@ async function runSteps(steps, deps) {
     });
   }
   return { status: "ok", values };
-}
-
-/**
- * What setup found, for the bot's prompt (capped). Each step's result gets
- * a fair share of the cap (DASH-248): a big early result (a search, a list
- * a step went through with each) is cut, not the steps after it.
- */
-function setupPromptSection(values) {
-  if (!isObj(values) || !Object.keys(values).length) return "";
-  let parts;
-  try {
-    parts = Object.entries(values).map(([name, v]) => ({
-      name,
-      text: JSON.stringify(v === undefined ? null : v, null, 2),
-    }));
-  } catch (_e) {
-    return "";
-  }
-  // Small results whole; what's left is shared by the big ones.
-  let left = MAX_PROMPT_CHARS;
-  const bySize = [...parts].sort((a, b) => a.text.length - b.text.length);
-  bySize.forEach((p, i) => {
-    const share = Math.floor(left / (bySize.length - i));
-    if (p.text.length > share) p.text = `${p.text.slice(0, share)}\n… (cut)`;
-    left -= Math.min(p.text.length, share);
-  });
-  const body = parts
-    .map((p) => `{setup.${p.name}}:\n\`\`\`json\n${p.text}\n\`\`\``)
-    .join("\n\n");
-  return `## What your setup found\nDash ran these steps before you started. Use them; don't fetch them again.\n\n${body}`;
 }
 
 module.exports = {

@@ -96,7 +96,8 @@ function stepLog(ctl, where) {
     else if (e.type === "end") {
       log.end({
         pass: e.pass === true,
-        ...(e.skipped ? { skipped: true } : {}),
+        // Carried on (ifFails): neither passed nor failed, and why is said.
+        ...(e.skipped || e.carriedOn ? { skipped: true } : {}),
         reason: e.skipped
           ? `Skipped: ${e.reason || "in a self-test"}`
           : e.reason || "",
