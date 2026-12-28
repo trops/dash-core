@@ -120,30 +120,32 @@ afterEach(() => {
 
 const rows = () => screen.getAllByTestId("goal-row");
 const renderView = () => render(<GoalsView workspace={{ id: 7 }} />);
+const openRow = (title) =>
+  fireEvent.click(
+    within(screen.getByRole("list", { name: "Jobs" })).getByRole("button", {
+      name: title,
+    }),
+  );
+const WORKING = "Count conversations per lead";
 
-test("lists this dashboard's jobs with status, source, line and task pills", async () => {
+test("one list: what waits on you first, then newest, each with its state (John, 2026-12-28)", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  const first = rows()[0];
-  expect(
-    within(first).getByText("Count conversations per lead"),
-  ).toBeInTheDocument();
-  expect(within(first).getByText("Ticket DASH-421")).toBeInTheDocument();
-  expect(
-    within(first).getByText("Builder: passed — Opened the PR"),
-  ).toBeInTheDocument();
-  expect(within(first).getByText("Build it")).toBeInTheDocument();
-  expect(within(first).getByText("Round 1 of 3")).toBeInTheDocument();
-  expect(
-    within(rows()[1]).getByText("Stopped after 2 rounds: Sort leads"),
-  ).toBeInTheDocument();
+  expect(screen.queryByText("Checked runs")).not.toBeInTheDocument();
+  const text = rows().map((r) => r.textContent);
+  expect(text[0]).toMatch(/Needs you$/);
+  expect(text[1]).toMatch(/Needs you$/);
+  expect(text[2]).toBe(`${WORKING}Working`);
+  // The first one is open.
+  const detail = await screen.findByTestId("goal-detail");
+  expect(text[0]).toContain(within(detail).getByRole("heading").textContent);
 });
 
 test("filters by Needs you", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[0]);
-  await screen.findByTestId("goal-detail");
+  openRow(WORKING);
+  await screen.findByRole("heading", { name: WORKING });
   fireEvent.click(screen.getByRole("radio", { name: "Needs you" }));
   expect(rows()).toHaveLength(2);
   // The open goal isn't in this filter, so its detail closes.
@@ -156,7 +158,7 @@ test("a closed job offers no moves on its tasks", async () => {
   ]);
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(1));
-  fireEvent.click(rows()[0]);
+  openRow("Sort leads by recent activity");
   await screen.findByTestId("goal-detail");
   expect(screen.queryByTestId("goal-waiting")).not.toBeInTheDocument();
   expect(
@@ -167,8 +169,9 @@ test("a closed job offers no moves on its tasks", async () => {
 test("a job opens beside the list with its records, labelled as said by the bot", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[0]);
-  const detail = await screen.findByTestId("goal-detail");
+  openRow(WORKING);
+  await screen.findByRole("heading", { name: WORKING });
+  const detail = screen.getByTestId("goal-detail");
   expect(within(detail).getByText("Opened the PR")).toBeInTheDocument();
   expect(within(detail).getByText("said by the bot")).toBeInTheDocument();
   expect(
@@ -179,7 +182,7 @@ test("a job opens beside the list with its records, labelled as said by the bot"
 test("a stopped task shows its rounds and gets one more round", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[1]);
+  openRow("Sort leads by recent activity");
   const waiting = await screen.findByTestId("goal-waiting");
   expect(waiting).toHaveTextContent("“Sort leads” stopped after 2 rounds");
   expect(waiting).toHaveTextContent(
@@ -199,8 +202,9 @@ test("a stopped task shows its rounds and gets one more round", async () => {
 test("a ready task is marked done by you", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[2]);
-  const detail = await screen.findByTestId("goal-detail");
+  openRow("Morning brief");
+  await screen.findByRole("heading", { name: "Morning brief" });
+  const detail = screen.getByTestId("goal-detail");
   fireEvent.click(within(detail).getByRole("button", { name: "Mark done" }));
   await waitFor(() =>
     expect(mock.api.taskAction).toHaveBeenCalledWith("task_brief", "done"),
@@ -210,8 +214,9 @@ test("a ready task is marked done by you", async () => {
 test("Delete job asks first, then removes it", async () => {
   renderView();
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(rows()[0]);
-  const detail = await screen.findByTestId("goal-detail");
+  openRow(WORKING);
+  await screen.findByRole("heading", { name: WORKING });
+  const detail = screen.getByTestId("goal-detail");
   fireEvent.click(within(detail).getByRole("button", { name: "Delete job" }));
   expect(screen.getByTestId("goal-delete-confirm")).toHaveTextContent(
     "Its 1 task, 0 runs, proof and work files are removed",
@@ -310,4 +315,27 @@ test("onStage: ← <dashboard> and Workflow move the dashboard's stage (DASH-339
   );
   fireEvent.click(screen.getByRole("button", { name: /Workflow/ }));
   expect(onStage.mock.calls).toEqual([["dashboard"], ["bots"]]);
+});
+
+test("a job's earlier tries aren't listed again, unless one waits on you (LJV-003 AC7)", async () => {
+  const job = {
+    id: "job_16",
+    number: 16,
+    title: "Triage",
+    status: "failed",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    workspaceId: "7",
+    steps: [],
+    tries: [{ try: 1, refs: [{ goalId: working.id }, { goalId: ready.id }] }],
+  };
+  window.mainApi.bots = {
+    listJobs: jest.fn(async () => [job]),
+    getJob: jest.fn(async () => job),
+  };
+  renderView();
+  await screen.findByTestId("job-row");
+  await waitFor(() => expect(screen.queryByText(WORKING)).toBeNull());
+  const text = rows().map((r) => r.textContent);
+  expect(text.some((t) => t.includes(ready.title))).toBe(true);
 });

@@ -1,25 +1,31 @@
 /**
- * JobScreenSteps — the picked job's steps on a dashboard's Jobs screen
- * (DASH-339, John's approved step-accordion board, 2026-12-16): each step
- * is a row that opens to its bot's log (JobStepLog). The step waiting on
- * you, failed or working opens on its own; a step opened from elsewhere
+ * JobScreenSteps — the picked job's steps on a dashboard's Jobs screen,
+ * told top to bottom like a bot's own run (John's drawing 27, 2026-12-28;
+ * jobSequence.js): who asked whom, each try, its checks, what was handed on.
+ * Each bot's View its work opens its whole log (JobStepLog; DASH-339, John's
+ * approved step-accordion board, 2026-12-16). The step waiting on you, failed or working opens on its own; a step opened from elsewhere
  * (a "needs you" anywhere) opens and scrolls into view. A step that
  * finishes closes, and once you've answered one, the next bot's step comes
  * into view as it starts (lead-workspace PRD AC10c). The bots still to
- * come open to "<bot> hasn't started yet."
+ * come say "<bot> hasn't started yet".
  *
  * What the job's Log showed apart from its steps stays here: earlier tries
  * (folded, above), the team's repo copies before its first bot, and what
  * fired after its bots.
  */
 import React, { useEffect, useRef, useState } from "react";
-import { Caption, ListRow, StatusBadge } from "@trops/dash-react";
+import { Button3, useStatusTokens } from "@trops/dash-react";
+import { RowTime, SequenceEvent, SequenceRow } from "../Goals/SequenceRow";
+import { useGoal } from "../../hooks/useGoals";
 import { BuildLogRow, useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { EarlierTry, stepAnchor } from "./JobBuildLog";
 import { JobStepLog } from "./JobStepLog";
+import { StepProse } from "./StepMessage";
 import { codeText } from "./CodeText";
 import { OPEN_ON_ITS_OWN, stepChanges, stepStatuses } from "./followSteps";
 import { actionRows, repoCopyRows, thisTryParts } from "./jobLogView";
+import { partsOf, sequenceOf, startOf } from "./jobSequence";
+import { jobTitleText } from "./jobText";
 
 const timeOf = (iso) => {
   const d = new Date(iso);
@@ -28,7 +34,152 @@ const timeOf = (iso) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const botOf = (r) => String(r.title || "").split(" · ")[0];
+const WORK_ICON = {
+  "needs-you": ["hand", "warning"],
+  failed: ["xmark", "error"],
+  stopped: ["circle-stop", null],
+  skipped: ["forward", null],
+};
+const NOW_ICON = {
+  done: ["check-double", "success"],
+  wait: ["hand", "warning"],
+  stop: ["circle-stop", null],
+  run: ["spinner", "info"],
+};
+
+/** Who started a step: "You asked Triage · 9:58 AM". */
+const StartRow = ({ job, item, now }) => {
+  const { muted, strong } = useLogTones();
+  const start = startOf(job, item);
+  if (!start) return null;
+  const quote = item.first && start.who === "You" && !job.test;
+  return (
+    <SequenceRow icon="comment" testId="job-asked">
+      <span className={`text-sm ${strong}`}>
+        <span className="font-semibold">{start.who}</span>
+        {start.did}
+        <RowTime at={start.at} now={now} />
+      </span>
+      {quote && jobTitleText(job) ? (
+        <span
+          className={`text-sm italic ${muted}`}
+        >{`"${jobTitleText(job)}"`}</span>
+      ) : null}
+    </SequenceRow>
+  );
+};
+
+/** A bot's part of the job: its tries, their checks, and its whole log. */
+const StepRows = ({
+  job,
+  row,
+  next,
+  now,
+  approvals,
+  isOpen,
+  onToggle,
+  needsYouApart,
+  waits,
+  last,
+}) => {
+  const { muted, strong } = useLogTones();
+  const status = useStatusTokens();
+  const step = row.step;
+  const { goal, refresh } = useGoal(step.goalId || null);
+  useEffect(() => {
+    if (step.goalId) refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step.status, step.summary]);
+  // An earlier try's own answer, opened in place.
+  const [openTry, setOpenTry] = useState(null);
+  const parts = partsOf(step, goal);
+  const viewButton = (open, onClick, of = "") => (
+    <Button3
+      title={open ? "Hide its work" : "View its work"}
+      ariaLabel={`${open ? "Hide" : "View"} its work: ${row.name}${of}`}
+      size="sm"
+      onClick={onClick}
+    />
+  );
+  return parts.map((r, i) => {
+    const end = last && i === parts.length - 1;
+    if (r.type === "work" || r.type === "try") {
+      const [icon, tone] = WORK_ICON[r.state] || ["robot", null];
+      const earlier = !r.log && !!r.answer;
+      const tryOpen = earlier && openTry === r.n;
+      return (
+        <SequenceRow
+          key={i}
+          icon={icon}
+          iconClass={tone ? status[tone].icon : ""}
+          testId={r.log ? "job-step-line" : "job-try"}
+          last={end}
+        >
+          <span className="flex flex-row flex-wrap items-center gap-2">
+            <span className={`text-sm ${strong}`}>
+              <span className="font-semibold">{row.name}</span>
+              {r.type === "try"
+                ? ` finished, try ${r.n} of ${r.of}`
+                : ` ${r.words}`}
+              <RowTime at={r.at} ms={r.ms} now={now} />
+            </span>
+            {r.log
+              ? viewButton(isOpen, () => onToggle(!isOpen))
+              : earlier
+                ? viewButton(
+                    tryOpen,
+                    () => setOpenTry(tryOpen ? null : r.n),
+                    `, try ${r.n}`,
+                  )
+                : null}
+          </span>
+          {r.log && row.text ? (
+            <span className={`text-sm ${muted}`}>{codeText(row.text)}</span>
+          ) : null}
+          {tryOpen ? (
+            <div data-testid="job-try-work">
+              <StepProse text={r.answer} full />
+            </div>
+          ) : null}
+          {r.log && isOpen ? (
+            <div className="pt-2">
+              <JobStepLog
+                job={job}
+                step={step}
+                approvals={approvals}
+                now={now.getTime()}
+                needsYouApart={needsYouApart}
+                waits={waits}
+              />
+            </div>
+          ) : null}
+        </SequenceRow>
+      );
+    }
+    if (r.type === "now") {
+      const [icon, tone] = NOW_ICON[r.state];
+      return (
+        <SequenceRow
+          key={i}
+          icon={icon}
+          iconClass={tone ? status[tone].icon : muted}
+          testId="job-now"
+          last={end}
+        >
+          <span className={`text-sm ${strong}`}>
+            <span className="font-semibold">{r.words}</span>
+            {r.state === "done" && next ? (
+              <span className={muted}>{` → ${next}`}</span>
+            ) : null}
+          </span>
+        </SequenceRow>
+      );
+    }
+    return (
+      <SequenceEvent key={i} row={r} botName={row.name} now={now} last={end} />
+    );
+  });
+};
 
 /**
  * @param {object} job
@@ -52,6 +203,8 @@ export const JobScreenSteps = ({
   goTo = null,
 }) => {
   const { muted, hairline } = useLogTones();
+  const at = new Date(now || Date.now());
+  const sequence = sequenceOf(job, steps);
   const [opened, setOpened] = useState(() => new Set());
   const [closed, setClosed] = useState(() => new Set());
   const goStep = goTo ? goTo.stepId : null;
@@ -137,46 +290,47 @@ export const JobScreenSteps = ({
           ))}
         </div>
       ) : null}
-      <div>
-        {steps.map((r) => (
-          <div key={r.key} id={r.step ? stepAnchor(r.step) : undefined}>
-            <ListRow
-              testId="job-step-line"
-              title={codeText(r.title)}
-              expanded={isOpen(r)}
-              onToggle={(next) => toggle(r, next)}
-              expandLabel={`${botOf(r)}'s log`}
-              details={
-                isOpen(r) ? (
-                  r.step ? (
-                    <JobStepLog
-                      job={job}
-                      step={r.step}
-                      approvals={approvals}
-                      now={now}
-                      needsYouApart={
-                        needsYouStepId != null && r.step.id === needsYouStepId
-                      }
-                      waits={r.step.id === waitsStepId ? waits : null}
-                    />
-                  ) : (
-                    <Caption block>{`${botOf(r)} hasn't started yet.`}</Caption>
-                  )
-                ) : null
-              }
-              leading={<StatusBadge compact state={r.state} />}
-              control={
-                r.time ? (
-                  <Caption>{r.time}</Caption>
-                ) : (
-                  <StatusBadge dot={false} state={r.state}>
-                    {r.word}
-                  </StatusBadge>
-                )
-              }
-            />
-          </div>
-        ))}
+      <div className="flex flex-col">
+        {sequence.map((item, i) => {
+          const r = item.row;
+          const last = i === sequence.length - 1;
+          if (item.kind === "start")
+            return (
+              <StartRow key={`start:${r.key}`} job={job} item={item} now={at} />
+            );
+          if (item.kind === "ahead")
+            return (
+              <SequenceRow
+                key={r.key}
+                icon="robot"
+                iconClass={muted}
+                testId="job-step-ahead"
+                last={last}
+              >
+                <span className={`text-sm ${muted}`}>
+                  {`${r.name} hasn't started yet`}
+                </span>
+              </SequenceRow>
+            );
+          return (
+            <div key={r.key} id={stepAnchor(r.step)} data-testid="job-step">
+              <StepRows
+                job={job}
+                row={r}
+                next={item.next}
+                now={at}
+                approvals={approvals}
+                isOpen={isOpen(r)}
+                onToggle={(open) => toggle(r, open)}
+                needsYouApart={
+                  needsYouStepId != null && r.step.id === needsYouStepId
+                }
+                waits={r.step.id === waitsStepId ? waits : null}
+                last={last}
+              />
+            </div>
+          );
+        })}
       </div>
       {actions.length ? (
         <div

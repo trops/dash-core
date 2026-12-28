@@ -97,11 +97,8 @@ afterEach(() => {
 async function openJob() {
   render(<GoalsView workspace={{ id: 7 }} />);
   const row = await screen.findByTestId("goal-row");
-  expect(row).toHaveTextContent(
-    "Coordinator · the lead asked · waiting for you",
-  );
-  expect(row).toHaveTextContent("Try 2 of 3");
-  fireEvent.click(row);
+  expect(row).toHaveTextContent("Needs you");
+  fireEvent.click(within(row).getByRole("button"));
   return screen.findByTestId("job-timeline");
 }
 
@@ -215,7 +212,9 @@ describe("sent back to a paused bot (DASH-12)", () => {
   };
   const open = async () => {
     render(<GoalsView workspace={{ id: 7 }} />);
-    fireEvent.click(await screen.findByTestId("goal-row"));
+    fireEvent.click(
+      within(await screen.findByTestId("goal-row")).getByRole("button"),
+    );
     return screen.findByTestId("job-timeline");
   };
 
@@ -293,8 +292,8 @@ test("a bot that asked a question in its handoff gets your answer (DASH-101)", a
   mock = mockGoalsApi([asking]);
   render(<GoalsView workspace={{ id: 7 }} />);
   const row = await screen.findByTestId("goal-row");
-  expect(row).toHaveTextContent("asks you a question");
-  fireEvent.click(row);
+  expect(row).toHaveTextContent("Needs you");
+  fireEvent.click(within(row).getByRole("button"));
   const box = await screen.findByTestId("job-asking");
   expect(within(box).getByTestId("job-question")).toHaveTextContent(
     "Which repo is this for?",

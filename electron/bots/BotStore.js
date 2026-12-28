@@ -474,6 +474,28 @@ class BotStore {
     return out.sort((a, b) => t(a.startedAt) - t(b.startedAt));
   }
 
+  /**
+   * When each goal's first run started, by goal id: the Jobs list's order
+   * and how long a run took. One pass, for a whole list of goals.
+   */
+  goalStarts() {
+    const { runs } = this._load();
+    const out = new Map();
+    for (const list of Object.values(runs || {})) {
+      for (const r of list || []) {
+        const id = r && (r.goalId || (r.checks && r.checks.goalId));
+        const at =
+          r &&
+          (typeof r.startedAt === "number"
+            ? r.startedAt
+            : Date.parse(r.startedAt || ""));
+        if (!id || !Number.isFinite(at)) continue;
+        if (!out.has(id) || at < out.get(id)) out.set(id, at);
+      }
+    }
+    return out;
+  }
+
   /** Remove the runs that worked on a deleted goal. @returns {number} */
   removeRunsForGoal(goalId) {
     if (!goalId) return 0;

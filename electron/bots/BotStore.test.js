@@ -59,6 +59,11 @@ describe("BotStore runs of a goal (goals ledger)", () => {
     store.appendRun(a.id, { status: "completed", startedAt: 2 });
     store.appendRun(b.id, { status: "failed", startedAt: 3, goalId: "goal_x" });
     const runs = store.runsForGoal("goal_x");
+    // The list's start time is its first run's (LJV-003 AC7).
+    assert.equal(
+      store.goalStarts().get("goal_x"),
+      new Date(runs[0].startedAt).getTime(),
+    );
     assert.deepEqual(
       runs.map((r) => [r.botId, r.startedAt]),
       [

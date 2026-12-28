@@ -21,7 +21,12 @@ const DIR = "goals";
 let store = null;
 let getWindows = () => [];
 let box = null;
-let runs = { runsFor: () => [], removeRuns: () => 0, forget: () => {} };
+let runs = {
+  runsFor: () => [],
+  starts: () => new Map(),
+  removeRuns: () => 0,
+  forget: () => {},
+};
 
 function defaultBox() {
   try {
@@ -127,6 +132,8 @@ const goalController = {
   useRuns(hooks = {}) {
     runs = {
       runsFor: typeof hooks.runsFor === "function" ? hooks.runsFor : () => [],
+      starts:
+        typeof hooks.starts === "function" ? hooks.starts : () => new Map(),
       removeRuns:
         typeof hooks.removeRuns === "function" ? hooks.removeRuns : () => 0,
       forget: typeof hooks.forget === "function" ? hooks.forget : () => {},
@@ -136,7 +143,17 @@ const goalController = {
   list(workspaceId) {
     const s = ensure();
     if (!s || workspaceId == null || workspaceId === "") return [];
-    return s.listGoals({ workspaceId });
+    const goals = s.listGoals({ workspaceId });
+    let starts = new Map();
+    try {
+      starts = runs.starts();
+    } catch (_e) {
+      // The list still shows, by when each goal was made.
+    }
+    // A goal is made when its bot first answers: its run started before.
+    return goals.map((g) =>
+      starts.has(g.id) ? { ...g, startedAt: starts.get(g.id) } : g,
+    );
   },
 
   get(goalId) {
