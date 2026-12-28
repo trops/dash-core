@@ -37,6 +37,7 @@ const {
 } = require("./botChecks");
 
 const { MAX_SENDS } = require("./sendBack");
+const { readHandoff } = require("./botHandoff");
 
 const MAX_BODY = 4000;
 
@@ -46,6 +47,17 @@ const MAX_BODY = 4000;
  */
 function answerOf(record) {
   return (record && (record.wholeAnswer || record.output)) || "";
+}
+
+/**
+ * The pictures its handoff names (CHK-009) and the folders they may be in:
+ * its job's workspace, then its own.
+ */
+function picturesIn(record, bot, workspaceDir) {
+  const list = readHandoff(answerOf(record)).data.pictures;
+  if (!Array.isArray(list)) return {};
+  const roots = [workspaceDir, ...((bot && bot.projects) || [])];
+  return { pictures: { list, roots: roots.filter(Boolean) } };
 }
 const NOT_DONE = ["failed", "stopped", "interrupted"];
 
@@ -77,6 +89,8 @@ function createCheckJobs(deps) {
     // A check's retry answered: (goalId, record) → the job's step shows
     // that answer and its handoff, not the first try's.
     stepAnswered = null,
+    // A job's workspace folder: (jobId | null, goalId | null) → dir | null.
+    workspaceDirOf = () => null,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
   } = deps;
@@ -301,6 +315,7 @@ function createCheckJobs(deps) {
             summary: `Answered again (try ${task.round || 1})`,
             output: workOutput(answerOf(record), refusalsOf(record)),
             bot: { botId, botName: bot.name },
+            ...picturesIn(record, bot, workspaceDirOf(jobId, job.goal.id)),
           });
         } catch (_e) {
           // Not recorded: the runner starts it once more, then asks you.
@@ -335,6 +350,7 @@ function createCheckJobs(deps) {
           botName: bot.name,
           summary: "Did the work",
           output: workOutput(answerOf(record), refusalsOf(record)),
+          ...picturesIn(record, bot, workspaceDirOf(jobId, null)),
         },
       });
     } catch (_e) {

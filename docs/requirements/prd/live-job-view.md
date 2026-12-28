@@ -184,3 +184,4 @@ on (team-dashboards TD-005), and only the user approves or stops a job, on the J
 - 2026-11-28: DASH-166 built: the Jobs panel, one Needs you.
 - 2026-11-28: DASH-175: the Jobs panel moved from the dashboard header to the app's right rail (JobsRailPanel). LJV-003 updated (DASH-176).
 - 2026-12-15: DASH-339: LJV-003 is the dashboard's own Jobs screen (the screen map's Jobs story, call 2 A); the lead's Running, History and Inbox open jobs there.
+- 2026-12-28: LJV-003: a step and its checks show their pictures in the job, side by side; a click opens them large (bot-checks CHK-009).

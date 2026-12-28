@@ -27,6 +27,7 @@ import {
   checkOutputOf,
   jobBot,
   jobTimeline,
+  picturesOf,
 } from "../Goals/jobTimeline";
 import { stepParts } from "./stepView";
 import { nothingToDo } from "./jobText";
@@ -139,6 +140,8 @@ export function checkList(goal, { now = Date.now() } = {}) {
       const { output, exitCode } = checkOutputOf(rec);
       row.output = output;
       row.exitCode = exitCode;
+      row.pictures = picturesOf(rec, goal.id);
+      row.at = rec.at || null;
       row.reason = rec.summary || "";
       row.ms = typeof rec.ms === "number" ? rec.ms : null;
       if (reviewer) row.said = rec.summary || "";
@@ -205,6 +208,7 @@ export function checkList(goal, { now = Date.now() } = {}) {
       name: (step && step.name) || (failed ? "A check" : ""),
       checkId: failed ? failed.stepId : null,
       reason: (failed && failed.summary) || "",
+      pictures: picturesOf(failed, goal.id),
       output,
       exitCode,
       at: failed ? failed.at : null,

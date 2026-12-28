@@ -209,7 +209,7 @@ publishEvent("searchCompleted", { query: "test", results: 42 });
 publishEvent("projectOpened", { name: "Bath Vanity" }, { remember: true });
 ```
 
-List every event in `events` in the widget's `.dash.js`. Use `remember` for what is open or selected, never for a command such as "send this".
+List every event in `events` in the widget's `.dash.js`. Use `remember` for what is open or selected, never for a command such as "send this". Add `show: true` when a click opens something: if no widget on the open page listens, the dashboard goes to the first page with one that does. The user's wiring decides which, so never name a page.
 
 ### Event Listening
 
@@ -233,9 +233,17 @@ import { useDashboardJob, useDashboardJobs } from "@trops/dash-core";
 
 const { jobs, loading } = useDashboardJobs({ limit: 20 }); // newest first, live
 const { job, open } = useDashboardJob(jobs[0]?.id);
-// job.steps: [{ id, name, status, text, handoff, checks }], job.next: bots still to come
+// job.steps: [{ id, name, status, text, handoff, checks, pictures }], job.next: bots still to come
 // job.talk: only the lead so far (it's answering a question); step.lead: the lead's own step
 // open(stepId) shows the job on Dash's Jobs screen
+```
+
+A step and each of its checks may have `pictures`: `[{ label, note, src }]` (a drawing, before and after). `JobPictures` shows them side by side, and a click opens them large:
+
+```javascript
+import { JobPictures } from "@trops/dash-core";
+
+<JobPictures pictures={check.pictures} title="DASH-295 · Before and after" size="sm" />;
 ```
 
 A widget reads its own dashboard's jobs. It can't start, approve or stop one. To start one, publish an event and let the user pick it under a bot's "Runs when…". Say what the job is about in `item`:

@@ -362,6 +362,7 @@ function startRunner() {
     isBusy: (botId) => bots.isBusy(botId),
     runCheck: (check, input, ctx) => runLoggedCheck(check, input, ctx),
     filesOf,
+    picturesOf: (goalId) => (bots.picturesOf ? bots.picturesOf(goalId) : []),
     checkContext,
     // A rerun's check of a bot that ran for real, reused when what it
     // judged is unchanged (DASH-185).

@@ -5,6 +5,7 @@ import { whenText } from "../Issues/issueText";
 import { diagramWidgets, widgetEdges } from "../Bots/widgetDiagram";
 import { handsOnTargets } from "../Bots/checksView";
 import { SequenceEvent, SequenceRow } from "./SequenceRow";
+import { Pictures } from "./Pictures";
 import {
   BotApprovals,
   GoalNeedsYouCard,
@@ -155,6 +156,7 @@ export const BotJobDetail = ({
                 />
               ) : null}
             </span>
+            <Pictures pictures={r.pictures} title={bot.name} />
             {openTry === r.n ? (
               <div
                 data-testid="job-try-work"

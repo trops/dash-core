@@ -18,6 +18,8 @@
 
 const { isChecksFlow } = require("../bots/botChecks");
 
+const { MAX_IMAGES } = require("../bots/toolImages");
+
 const GOALS_SERVER = "bot-goals";
 
 const GOAL_TOOLS = [
@@ -110,6 +112,20 @@ const GOAL_TOOLS = [
       type: "object",
       properties: { taskId: { type: "string" } },
       required: ["taskId"],
+    },
+  },
+  {
+    name: "see_pictures",
+    description:
+      "See the pictures kept on the job you're working on: a drawing of what was agreed, how a screen was before, how it is after. Give a label to see only that one.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        label: {
+          type: "string",
+          description: 'e.g. "Drawing", "Before" or "After".',
+        },
+      },
     },
   },
   {
@@ -264,6 +280,37 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
       String(goal.flow.botId) === String(ctx.botId)
     );
   }
+  const see = (label) => {
+    const want = String(label || "")
+      .trim()
+      .toLowerCase();
+    const all = typeof ctx.pictures === "function" ? ctx.pictures() || [] : [];
+    const list = all
+      .filter((p) => !want || p.label.toLowerCase() === want)
+      .slice(-MAX_IMAGES);
+    if (!list.length)
+      return ok(
+        all.length
+          ? `No picture is called "${label}". There are: ${all.map((p) => p.label).join(", ")}.`
+          : "This job has no pictures.",
+      );
+    const images = [];
+    const lines = [];
+    const shown = [];
+    for (const p of list) {
+      const got = store.readPicture(p.goalId, p.file);
+      if (!got) continue;
+      images.push({ data: got.data, mimeType: got.mimeType });
+      shown.push(p);
+      lines.push(
+        `Picture ${images.length}: "${p.label}", from ${p.by}${p.note ? ` (${p.note})` : ""}`,
+      );
+    }
+    if (ctx.goal && ctx.goal.taskId) store.sawPictures(ctx.goal.taskId, shown);
+    return images.length
+      ? { text: lines.join("\n"), images, isError: false }
+      : fail("The job's pictures couldn't be read.");
+  };
   const forBots = (task) => !checksOfMe(task && store.getGoal(task.goalId));
   try {
     switch (toolName) {
@@ -324,6 +371,8 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
         if (!task) return fail("No such task on your dashboard.");
         return ok(taskText(store, task));
       }
+      case "see_pictures":
+        return see(a.label);
       case "claim_task": {
         if (!own(a.taskId)) return fail("No such task on your dashboard.");
         const r = store.claimTask(a.taskId, {

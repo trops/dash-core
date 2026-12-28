@@ -42,7 +42,7 @@ function clip(json) {
 }
 
 /** What a reviewer is told when the job hands it the work. */
-function stepPrompt({ goal, task, step, input, workFolder }) {
+function stepPrompt({ goal, task, step, input, workFolder, pictures = [] }) {
   const flow = goal.flow;
   const lines = [
     `You're the "${step.name}" step of the "${flow.name}" flow on this dashboard.`,
@@ -105,6 +105,14 @@ function stepPrompt({ goal, task, step, input, workFolder }) {
       `The goal's work folder (files the steps share): ${workFolder}`,
     );
   }
+  if (pictures.length) {
+    lines.push(
+      "",
+      `Pictures kept on this job: ${pictures
+        .map((p) => `"${p.label}" (from ${p.by})`)
+        .join(", ")}. Look at them with see_pictures before you judge.`,
+    );
+  }
   if (input.files && input.files.length) {
     lines.push(`Files in it: ${input.files.slice(0, 50).join(", ")}`);
   }
@@ -129,6 +137,8 @@ function createFlowRunner(deps) {
     runCheck,
     filesOf = () => [],
     checkContext = () => ({}),
+    // The pictures kept on a goal's job (CHK-009): (goalId) => [{ label, by }].
+    picturesOf = () => [],
     // A rerun's approval or reviewer verdict reused when what it judged is
     // unchanged (DASH-185): (goal, task, step) => { summary } | null.
     reuseVerdict = null,
@@ -206,13 +216,17 @@ function createFlowRunner(deps) {
       p = Promise.resolve(
         runBot(step.botId, {
           prompt: again
-            ? retryPrompt({ goal, task, input })
+            ? retryPrompt({ goal, task, input }) +
+              (picturesOf(goal.id).length
+                ? "\n\nThis job has pictures: look at them with see_pictures."
+                : "")
             : stepPrompt({
                 goal,
                 task,
                 step,
                 input,
                 workFolder: paths ? paths.work : null,
+                pictures: picturesOf(goal.id),
               }),
           trigger: "flow",
           // Its own work again (not a reviewer): what it answers is the
@@ -347,6 +361,10 @@ function createFlowRunner(deps) {
         details: res.details,
         kind: res.kind,
         ms: res.ms,
+        // The pictures it took (CHK-009), from the folder it ran in.
+        ...(res.pictures
+          ? { pictures: { list: res.pictures, roots: [ctx && ctx.cwd] } }
+          : {}),
         evidence: [
           ...(res.exitCode !== undefined && res.exitCode !== null
             ? [{ label: "exit code", value: String(res.exitCode) }]

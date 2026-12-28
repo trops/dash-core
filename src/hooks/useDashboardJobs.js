@@ -2,6 +2,8 @@ import { useContext, useEffect, useState } from "react";
 import { WidgetContext } from "../Context/WidgetContext";
 import { onJobsChanged, useJob, useJobAhead, useJobs } from "./useJobs";
 import { checkList } from "../Components/Jobs/jobLogView";
+import { picturesOf, WORK_STEP } from "../Components/Goals/jobTimeline";
+import { pictureKey, usePictures } from "./usePictures";
 import { stepParts } from "../Components/Jobs/stepView";
 import { openJobOnDashboard } from "../Components/Jobs/jobText";
 
@@ -20,8 +22,39 @@ const CHECK_STATE = {
   warn: "needs-you",
 };
 
+/**
+ * Pictures as a widget shows them: { label, note, src } (src null while it's
+ * read). `urls`: usePictures' map.
+ */
+const shownPictures = (list, urls) =>
+  (list || []).map((p) => ({
+    label: p.label,
+    note: p.note || "",
+    src: urls[pictureKey(p)] || null,
+  }));
+
+/** The pictures a step's bot handed on with its latest try. */
+function workPictures(goal) {
+  const task = goal && (goal.tasks || [])[0];
+  const last = [...((task && task.history) || [])]
+    .reverse()
+    .find((r) => r && r.stepId === WORK_STEP);
+  return last ? picturesOf(last, goal.id) : [];
+}
+
+/** Every picture kept on these goals, to read. */
+function allPictures(goals) {
+  return Object.values(goals)
+    .filter(Boolean)
+    .flatMap((g) =>
+      (g.tasks || []).flatMap((t) =>
+        (t.history || []).flatMap((r) => picturesOf(r, g.id)),
+      ),
+    );
+}
+
 /** A step's checks: { round, rows, sentBack }, or null. */
-export function widgetChecks(goal) {
+export function widgetChecks(goal, urls = {}) {
   const list = checkList(goal);
   if (!list) return null;
   return {
@@ -34,6 +67,8 @@ export function widgetChecks(goal) {
       reviewer: r.reviewer || null,
       status: CHECK_STATE[r.state] || "waiting",
       text: r.reason || "",
+      pictures: shownPictures(r.pictures, urls),
+      endedAt: r.at || null,
     })),
     // The earlier tries a check sent back, or you did (byYou: `text` is
     // your note).
@@ -42,12 +77,13 @@ export function widgetChecks(goal) {
       name: e.name,
       text: e.reason,
       byYou: !!e.sentBack,
+      pictures: shownPictures(e.pictures, urls),
     })),
   };
 }
 
 /** One job as a widget sees it. `goals`: the steps' checks, by goal id. */
-export function widgetJob(job, goals = {}, ahead = []) {
+export function widgetJob(job, goals = {}, ahead = [], urls = {}) {
   if (!job) return null;
   const byLead = (s) => !!job.leadId && s.botId === job.leadId;
   return {
@@ -71,7 +107,8 @@ export function widgetJob(job, goals = {}, ahead = []) {
         status: s.status,
         text: said.prose,
         handoff: said.handoff,
-        checks: s.goalId ? widgetChecks(goals[s.goalId]) : null,
+        checks: s.goalId ? widgetChecks(goals[s.goalId], urls) : null,
+        pictures: shownPictures(workPictures(goals[s.goalId]), urls),
         startedAt: s.startedAt || null,
         endedAt: s.endedAt || null,
       };
@@ -115,8 +152,9 @@ export function useDashboardJob(jobId) {
       : null;
   const ahead = useJobAhead(mine);
   const goals = useStepGoals(mine);
+  const urls = usePictures(allPictures(goals));
   return {
-    job: widgetJob(mine, goals, ahead),
+    job: widgetJob(mine, goals, ahead, urls),
     open: (stepId = null) => {
       if (mine) openJobOnDashboard(mine.id, stepId, mine.workspaceId);
     },

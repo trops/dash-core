@@ -20,6 +20,7 @@ import {
 } from "../LeadWorkspace/BuildLogRows";
 import { failedThenText } from "../Goals/JobCheckRows";
 import { useStepLog } from "../../hooks/useJobs";
+import { Pictures } from "../Goals/Pictures";
 import { openJob } from "./jobText";
 import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
 import {
@@ -542,6 +543,7 @@ const CheckRow = ({
                 />
               ))
             : null}
+          <Pictures pictures={r.pictures} title={r.name} size="sm" />
           {r.state === "running" && full ? (
             <OutputBox text={full} lines={5} live testId="check-live-output" />
           ) : null}
@@ -654,6 +656,11 @@ export const CheckList = ({
               {thenText(e.then, list.botName)}
             </span>
           ) : null}
+          {brief ? null : (
+            <div className="pl-6">
+              <Pictures pictures={e.pictures} title={e.name} size="sm" />
+            </div>
+          )}
           {outputs[`${e.checkId}:${e.round}`] || e.output ? (
             <div className="pl-6">
               <EarlierOutput

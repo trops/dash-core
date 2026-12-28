@@ -118,6 +118,24 @@ The approved Workflow check step board (screen map marks 95, 96) draws **If it f
 
 **Engine:** `flowModel.cleanStep` and `botChecks.cleanCheckStep` keep a check step's `onFail: "keep"`; `goalStore.writeStepRecord` moves a kept failure on; `checks/kinds/rules.js` `equals` reads `values`.
 
+### CHK-009: Pictures as proof (P0)
+
+> As a user, I want to see what a change looks like, and see it drawn before it's built, so I approve and check a screen by looking at it.
+
+John (2026-12-28): "do we have a bot that draws pictures according to the plan from the planner?", "this way the checks can have images, and the before and after also make sense possibly". Drawings 28 and 29 approved ("Yes, build it").
+
+- **The names the user sees:** a picture's own label (**Now**, **Drawing**, **Before**, **After**), and the step's words.
+- [x] AC1: A command check's last line may name pictures: `{"reason": "…", "pictures": [{ "label", "path", "note" }]}`. A bot names its own the same way, as `pictures` in its handoff. Up to 6 a step.
+- [x] AC2: Dash keeps a copy with the job when the step ends, sealed like the job's records, so an earlier try still shows what it showed. Only a PNG, JPEG, GIF or WebP of at most 5 MB, inside the job's workspace or the bot's folders (links followed first), is kept.
+- [x] AC3: A named picture that isn't there, isn't a picture or is outside those folders fails the check (or the Handoff check), saying which: a check never passes with proof that's missing.
+- [x] AC4: Every bot on the job can look at them with `see_pictures` (all, or one by its label), and is told they're there: a reviewer, the next bot, and a bot trying again.
+- [x] AC5: A reviewer's verdict keeps the pictures it looked at, so the check shows what it judged.
+- [x] AC6: Jobs shows a bot's pictures under its try, side by side, and a failed check's under its reason. A passed check's are under **View its work**, with its Checks. A click opens them all large in a window.
+- [x] AC7: `useDashboardJob` gives a widget each step's and check's pictures (`{ label, note, src }`).
+- [x] AC8: Deleting the job deletes its pictures.
+
+**Engine:** `electron/goals/pictures.js` (reads a named picture, lists a job's), `goalStore` (`keepPictures`, `readPicture`, `sawPictures`), `electron/controller/pictureMethods.js` (IPC `goals-picture`, `mainApi.goals.picture`), `src/Components/Goals/Pictures.js`, `src/hooks/usePictures.js`.
+
 ## Out of Scope
 
 - Different checks per outgoing line (checks are per bot for now).
@@ -149,6 +167,7 @@ The approved Workflow check step board (screen map marks 95, 96) draws **If it f
 
 | Date       | Change                                                                                                                                                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-28 | CHK-009: a check or a bot keeps pictures as proof; Jobs, reviewers and widgets show them (John). |
 | 2026-12-27 | A lead that is a step of the workflow can answer again when its checks, or you, send its work back.                                                           |
 | 2026-12-25 | CHK-006: If it fails says what it does; Ask me and a stop keep where Dash asks (`askIn`).                                                                     |
 | 2026-12-16 | DASH-337 (CHK-006): a check sends its failures back to another bot of the team (`backTo`), the owner's call.                                                  |

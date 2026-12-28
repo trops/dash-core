@@ -90,6 +90,20 @@ export function checkOutputOf(record) {
   return { output: find("output"), exitCode: find("exit code") };
 }
 
+/**
+ * The pictures a record kept (CHK-009), each with the goal it's kept on (a
+ * reviewer's are the ones it looked at, from the job's other steps).
+ */
+export function picturesOf(record, goalId) {
+  const list = (record && record.pictures) || [];
+  return list.map((p) => ({ ...p, goalId: p.goalId || goalId }));
+}
+
+const withPictures = (record, goalId) => {
+  const pictures = picturesOf(record, goalId);
+  return pictures.length ? { pictures } : {};
+};
+
 // A run's times are ISO strings; a record's are numbers.
 const msOf = (v) => (typeof v === "number" ? v : Date.parse(v));
 
@@ -186,6 +200,7 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
         at: r.at,
         ms: tryMs(r, goal.runs, bot.id),
         answer: answerOf(r),
+        ...withPictures(r, goal.id),
       });
       return;
     }
@@ -211,6 +226,7 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
           ? { reviewer: r.botName || "a reviewer", said: r.summary || "" }
           : {}),
         ...(output ? { output } : {}),
+        ...withPictures(r, goal.id),
       });
       return;
     }
@@ -234,6 +250,7 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
         reviewer: reviewer ? r.botName || "a reviewer" : null,
         then,
         ...checkOutputOf(r),
+        ...withPictures(r, goal.id),
         at: r.at,
       });
       return;

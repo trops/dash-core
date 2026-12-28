@@ -64,3 +64,5 @@ ComponentManager.registerContainerTypes(LayoutContainer, LayoutGridContainer);
 import { registerBotWidgets } from "./Widgets/Bots";
 registerBotWidgets(ComponentManager);
 export { BOT_WIDGET_CONFIGS } from "./Widgets/Bots";
+// A widget's pictures of a job, opened large like in Jobs (bot-checks CHK-009).
+export { Pictures as JobPictures } from "./Components/Goals/Pictures";
