@@ -93,6 +93,10 @@ const BOTS_DRY_RUN = "bots-dry-run";
 const BOTS_DESCRIBE_MESSAGE_WAY = "bots-describe-message-way";
 const BOTS_ADD_MESSAGE_WAY = "bots-add-message-way";
 const BOTS_SET_END_ACTIONS = "bots-set-end-actions";
+// Pictures in a lead's conversation (lead workspace LW-PIC).
+const BOTS_KEEP_PICTURE = "bots-keep-picture";
+const BOTS_PICTURE = "bots-picture";
+const BOTS_ASK_WITH_PICTURES = "bots-ask-with-pictures";
 // A job waiting for a folder another team's job works in (DASH-330, W3):
 // Wait for it, or Start anyway.
 const BOTS_WAIT_FOR_FOLDER = "bots-wait-for-folder";
@@ -243,6 +247,9 @@ module.exports = {
   BOTS_GET_SETTINGS,
   BOTS_SET_SETTINGS,
   BOTS_ASK_LEAD,
+  BOTS_KEEP_PICTURE,
+  BOTS_PICTURE,
+  BOTS_ASK_WITH_PICTURES,
   BOTS_LIST_LEADS,
   BOTS_LIST_DASH_TEAM,
   BOTS_LIST_MCP_TASKS,

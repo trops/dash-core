@@ -349,9 +349,9 @@ export const PlannerRail = ({
     },
     [openHere],
   );
-  const sendToLead = useCallback((text) => {
+  const sendToLead = useCallback((text, pictures = null) => {
     setTab("lead");
-    setSend({ text, seq: Date.now() });
+    setSend({ text, pictures, seq: Date.now() });
   }, []);
 
   const count = list.needs.length;

@@ -277,6 +277,11 @@ class CreateRecent {
     return () => this._listeners.delete(fn);
   }
 
+  /** Every entry, whole: { [id]: entry }. */
+  all() {
+    return this._read().entries;
+  }
+
   /** Summaries, newest first. */
   list() {
     return Object.values(this._read().entries)

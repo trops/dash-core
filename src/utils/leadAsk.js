@@ -45,7 +45,14 @@ export function skipReason(name, reason) {
 export async function askTeamLead(
   lead,
   question,
-  { onText, onEvent, continueConversation = false, conversationId = null } = {},
+  {
+    onText,
+    onEvent,
+    continueConversation = false,
+    conversationId = null,
+    // Pictures sent with it (LW-PIC): [{ file, label }].
+    pictures = null,
+  } = {},
 ) {
   const api = bots();
   if (!lead || !lead.botId) {
@@ -75,14 +82,22 @@ export async function askTeamLead(
         })
       : null;
   try {
-    const record = await api.askLead(
-      lead.botId,
-      question,
-      !!continueConversation,
-      "create",
-      // The conversation asking: the bots the lead asks record it.
-      conversationId,
-    );
+    const record =
+      pictures && pictures.length
+        ? await api.askWithPictures(
+            lead.botId,
+            question,
+            pictures.map((p) => p.file),
+            { continueConversation, conversationId },
+          )
+        : await api.askLead(
+            lead.botId,
+            question,
+            !!continueConversation,
+            "create",
+            // The conversation asking: the bots the lead asks record it.
+            conversationId,
+          );
     if (!record) return { status: "failed", error: "no answer" };
     if (record.skipped) {
       return {

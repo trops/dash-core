@@ -11,6 +11,7 @@ import { START_FROM, waysFor } from "./workspaceStart";
 import { KIND_CARDS } from "../Create/createModel";
 import { RailSuggestions } from "../PlannerRail/RailComposer";
 import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
+import { usePictureInput } from "./pictureInput";
 
 /**
  * LeadStart — a new conversation's start (split from LeadWorkspace,
@@ -58,8 +59,13 @@ export const LeadStart = ({ ws }) => {
   // the suggestion chips over it.
   const railBox = ws.layout === "rail";
   const name = contact ? contact.name : "Planner";
+  const pics = usePictureInput(!!contact);
+  const sendDraft = () => {
+    if (!pics.waiting) ask(draft, pics.take());
+  };
   return (
-    <>
+    <div className="relative flex-1 min-h-0 flex flex-col" {...pics.dropProps}>
+      {pics.overlay}
       <div
         className={`flex-1 min-h-0 overflow-y-auto flex flex-col ${
           railBox ? "px-4 py-2" : "px-6 py-6"
@@ -245,29 +251,34 @@ export const LeadStart = ({ ws }) => {
           }
           value={draft}
           onChange={(v) => setDraft(v)}
-          onSend={() => ask()}
+          onSend={sendDraft}
+          leading={pics.button}
+          ready={pics.ready}
           placeholder={railBox ? "Message the lead" : "Reply"}
           hint={null}
           sendLabel={railBox ? "Send" : "Ask"}
           above={
-            railBox ? (
-              <RailSuggestions
-                items={
-                  aboutJob
-                    ? aboutJob.questions
-                    : start.starters.length
-                      ? start.starters
-                      : RAIL_STARTERS
-                }
-                onPick={(t) => ask(t)}
-              />
-            ) : null
+            <>
+              {railBox ? (
+                <RailSuggestions
+                  items={
+                    aboutJob
+                      ? aboutJob.questions
+                      : start.starters.length
+                        ? start.starters
+                        : RAIL_STARTERS
+                  }
+                  onPick={(t) => ask(t)}
+                />
+              ) : null}
+              {pics.strip}
+            </>
           }
           rows={railBox ? 1 : undefined}
           className="flex-shrink-0"
         />
       </div>
-    </>
+    </div>
   );
 };
 

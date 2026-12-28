@@ -63,7 +63,14 @@ async function runLoop(ctx, stream, state) {
     ctx.session && Array.isArray(ctx.session.messages)
       ? ctx.session.messages.slice()
       : [];
-  if (ctx.prompt) messages.push({ role: "user", content: ctx.prompt });
+  const images = ctx.images && ctx.images.length ? ctx.images : null;
+  if (images) {
+    state.sentImages = true;
+    messages.push({
+      role: "user",
+      content: adapter.formatPrompt(ctx.prompt, images),
+    });
+  } else if (ctx.prompt) messages.push({ role: "user", content: ctx.prompt });
 
   const aborted = () => ctx.signal && ctx.signal.aborted;
   // The stored session keeps placeholders, not image data (CAP-001); the live

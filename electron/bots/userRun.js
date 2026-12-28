@@ -19,12 +19,15 @@ function userRunOptions(
     continueConversation = false,
     planId = null,
     workspaceId = null,
+    images = null,
   } = {},
 ) {
   return {
     prompt,
     trigger: continueConversation ? "reply" : "manual",
     continueSession: !!continueConversation,
+    // Pictures sent with it (lead workspace LW-PIC).
+    ...(images ? { images } : {}),
     ...(planId ? { planId: String(planId) } : {}),
     // The team it runs for (DASH-347: a bot on several teams).
     ...(workspaceId != null && workspaceId !== ""

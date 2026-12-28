@@ -366,6 +366,7 @@ export const LeadConversation = ({ ws }) => {
             // A new lead is a new conversation (never a carried-over one).
             key={`${contact.key}:${open.key}`}
             question={open.question || ""}
+            pictures={open.pictures || null}
             // A page's New: saved with it, and the Dash Lead is told
             // what's being made.
             about={open.making ? makingAbout(making) : null}

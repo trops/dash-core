@@ -26,6 +26,13 @@ export function leadQuestion(text) {
   return String(text || "").trim();
 }
 
+// An earlier message's pictures don't go along again: say so.
+const picturesNote = (m) => {
+  const n = (m.pictures || []).length;
+  if (!n) return "";
+  return ` (with ${n === 1 ? "a picture" : `${n} pictures`}, not sent again)`;
+};
+
 /**
  * A reopened conversation's next question: the Planner's (or lead's) own
  * session has moved on, so it gets the conversation so far (the last few
@@ -47,10 +54,13 @@ export function reopenedQuestion(
           m.who === "planner" ||
           m.who === "lead" ||
           m.who === "role") &&
-        m.text,
+        (m.text || (m.pictures && m.pictures.length)),
     )
     .slice(-keep)
-    .map((m) => `${m.who === "you" ? "Me" : "You"}: ${m.text}`);
+    .map(
+      (m) =>
+        `${m.who === "you" ? "Me" : "You"}: ${m.text || ""}${picturesNote(m)}`,
+    );
   const now = wrap(text);
   return turns.length
     ? `Earlier in this conversation:\n${turns.join("\n")}\n\n${now}`
