@@ -114,8 +114,6 @@ const LISTENERS_VIEW = {
  *   each entry `{ receiverItemId, receiverComponent, handlerName,
  *   sourceComponent, sourceItemId, eventName }`
  * @param {(changes: Array<{widgetId, key, value}>) => void} [onSaveUserPrefs]
- * @param {() => void} [onSkip]  "Skip for now" while a required provider is
- *   missing: closes and hides the dashboard's banner for this session
  * @param {string} [initialTab]  the page to open on ("general",
  *   "providers" …)
  * @param {Array} [menuItems]  the folders (General's Folder)
@@ -145,7 +143,6 @@ export const DashboardConfigModal = ({
   onSaveListeners,
   onSaveUserPrefs = null,
   onSaveAll = null,
-  onSkip = null,
   initialTab = "providers",
   initialProviderType = null,
   onOpenBotsView = null,
@@ -171,7 +168,6 @@ export const DashboardConfigModal = ({
       onSaveListeners={onSaveListeners}
       onSaveUserPrefs={onSaveUserPrefs}
       onSaveAll={onSaveAll}
-      onSkip={onSkip}
       initialTab={initialTab}
       initialProviderType={initialProviderType}
       onOpenBotsView={onOpenBotsView}
@@ -198,7 +194,6 @@ function DashboardSettingsWindow({
   onSaveListeners,
   onSaveUserPrefs,
   onSaveAll,
-  onSkip,
   initialTab,
   initialProviderType,
   onOpenBotsView,
@@ -225,8 +220,8 @@ function DashboardSettingsWindow({
     initialDashboardPage(link.tab || initialTab),
   );
   const linkType = initialProviderType || link.providerType || null;
-  // "close" | "skip" waiting on "Discard unsaved changes?".
-  const [leaveTo, setLeaveTo] = useState(null);
+  // Waiting on "Discard unsaved changes?".
+  const [leaving, setLeaving] = useState(false);
   // The Listeners page's picked event, search and "Show more", kept here so
   // switching pages doesn't lose them.
   const [listenersView, setListenersView] = useState(LISTENERS_VIEW);
@@ -293,11 +288,7 @@ function DashboardSettingsWindow({
   // Connections (DASH-335): each service with the dashboard's account,
   // its widgets and the team's bots, with what's staged.
   const conn = useConnections(workspace, effectiveBindings, appProviders);
-  const missing = (list) =>
-    list.filter((b) => b.required && !b.resolvedProviderName).length;
   const unresolvedCount = conn.widgetsMissing;
-  // As saved: "Skip for now" is for a dashboard that opened needing one.
-  const savedUnresolved = missing(bindings);
 
   const dependencies = useMemo(
     () => dashboardDependencies(workspace),
@@ -543,16 +534,15 @@ function DashboardSettingsWindow({
     if (onEditInPanel) onEditInPanel(target);
   }
 
-  function leave(to) {
-    if (to === "skip" && typeof onSkip === "function") onSkip();
+  function leave() {
     discard();
     setIsOpen(false);
   }
-  // ✕, Escape, a click outside, or Skip for now: asks first when there's
+  // ✕, Escape or a click outside: asks first when there's
   // something unsaved.
-  function requestLeave(to) {
-    if (dirty) setLeaveTo(to);
-    else leave(to);
+  function requestLeave() {
+    if (dirty) setLeaving(true);
+    else leave();
   }
 
   const name = (workspace && workspace.name) || "Dashboard";
@@ -639,7 +629,7 @@ function DashboardSettingsWindow({
     <Modal
       isOpen
       setIsOpen={(open) => {
-        if (!open) requestLeave("close");
+        if (!open) requestLeave();
       }}
       width={WINDOW_WIDTH}
       height={WINDOW_HEIGHT}
@@ -662,7 +652,7 @@ function DashboardSettingsWindow({
                 </span>
               ) : null
             }
-            onClose={() => requestLeave("close")}
+            onClose={requestLeave}
             closable
           />
           <Sidebar width="w-60">
@@ -714,12 +704,6 @@ function DashboardSettingsWindow({
             </div>
           </SettingsModal.Body>
           <SettingsModal.Footer note={footNote}>
-            {typeof onSkip === "function" && savedUnresolved > 0 ? (
-              <Button2
-                title="Skip for now"
-                onClick={() => requestLeave("skip")}
-              />
-            ) : null}
             <span
               className={`text-sm ${dirty ? t.text : t.muted}`}
               data-testid="dashboard-settings-changes"
@@ -733,20 +717,19 @@ function DashboardSettingsWindow({
         {createHere}
         {/* Mounted only while asking: a dialog's layer is placed when it
             mounts, and one mounted with the window would sit beneath it. */}
-        {leaveTo ? (
+        {leaving ? (
           <ConfirmationModal
             isOpen
-            setIsOpen={() => setLeaveTo(null)}
+            setIsOpen={() => setLeaving(false)}
             title="Discard unsaved changes?"
             message={`Your changes to ${name} haven't been saved.`}
             confirmLabel="Discard"
             variant="danger"
             onConfirm={() => {
-              const to = leaveTo;
-              setLeaveTo(null);
-              leave(to);
+              setLeaving(false);
+              leave();
             }}
-            onCancel={() => setLeaveTo(null)}
+            onCancel={() => setLeaving(false)}
           />
         ) : null}
       </div>

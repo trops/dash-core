@@ -32,7 +32,7 @@ export const DASHBOARD_ACCOUNT_HELP =
  * Dashboard settings › Connections (DASH-335; screen map marks 33–37; was
  * Providers, DASH-289). The menu key stays `providers`.
  *
- * Left, **Services**: every service this dashboard's widgets and bots use
+ * Left, every service this dashboard's widgets and bots use
  * (a dot where one needs an account, or a bot won't run), with how many
  * use it. Right, the picked service: **+ Connect a <service> account** in
  * its header (opens the service's own setup on the page, ConnectAccount; a
@@ -170,7 +170,6 @@ export function ProvidersPage({
         <div
           className={`col-span-2 flex flex-col min-w-0 border-r ${t.hairline}`}
         >
-          <PanelHeader title="Services" />
           {services.map((s) => (
             <ListRow
               key={s.type}
