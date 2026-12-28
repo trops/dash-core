@@ -228,6 +228,12 @@ export const DashboardsPage = ({
       );
     });
 
+  // Undoes a copy that couldn't be finished.
+  const deleteDashboard = (id) =>
+    new Promise((resolve, reject) =>
+      dashApi.deleteWorkspace(appId, id, resolve, (e, err) => reject(err || e)),
+    );
+
   const saveFolder = (folder) =>
     new Promise((resolve, reject) => {
       if (!dashApi || !appId) return reject(new Error("Not ready"));
@@ -262,7 +268,7 @@ export const DashboardsPage = ({
   // Its bots come too, copied (duplicateWithTeam), unless told otherwise.
   const duplicate = (ws, { withBots = true } = {}) =>
     (withBots
-      ? duplicateWithTeam(ws, { saveDashboard })
+      ? duplicateWithTeam(ws, { saveDashboard, deleteDashboard })
       : saveDashboard(dashboardCopy(ws))
     )
       .then(() => onReloadWorkspaces && onReloadWorkspaces())
