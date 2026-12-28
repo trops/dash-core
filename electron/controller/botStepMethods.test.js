@@ -7,6 +7,9 @@
 
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const { __setLoginLookupForTest } = require("../bots/runEnv");
 const {
   setupThenRun,
@@ -528,5 +531,176 @@ describe("always, once a job ended", () => {
       s.summary,
       "Then its teardown ran: push, pr. https://github.com/o/r/pull/8",
     );
+  });
+});
+
+describe("a check in setup (CHK-009)", () => {
+  const { setupPictures, setupPicturesOf } = require("./botStepMethods");
+  const { methods } = require("./pictureMethods");
+  const flowController = require("./flowController");
+  const goalController = require("./goalController");
+  const PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const bot = {
+    id: "tester",
+    name: "Tester",
+    mcpServers: [],
+    setup: [
+      { name: "shots", check: { kind: "command", command: "npm run shots" } },
+    ],
+  };
+  const go = async (t, result) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
+    fs.writeFileSync(path.join(dir, "after.png"), PNG);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    let asked = null;
+    t.mock.method(flowController, "recheck", async (o) => {
+      asked = o;
+      return [result];
+    });
+    t.mock.method(goalController, "store", () => ({ getGoal: () => null }));
+    const f = fakeCtl({
+      bot,
+      job: {
+        steps: [
+          {
+            botId: "designer",
+            botName: "Designer",
+            handoff: { screen: { name: "Permissions" } },
+            ledger: {
+              read: "ok",
+              handoff: { screen: { name: "Permissions" } },
+            },
+          },
+          {
+            botId: "coder",
+            botName: "Coder",
+            handoff: { branch: "fix/1" },
+            ledger: { read: "ok", handoff: { branch: "fix/1", files: ["a"] } },
+          },
+          { botId: "tester", status: "running" },
+        ],
+      },
+    });
+    f.ctl._jobs.workspaceOf = () => ({ dir });
+    let prompt = null;
+    const out = await setupThenRun(f.ctl, {
+      botId: "tester",
+      jobId: "job1",
+      where: null,
+      runOpts: { prompt: "Compare" },
+      selfTest: false,
+      run: async (o) => {
+        prompt = o.prompt;
+        return { status: "completed", output: "same" };
+      },
+    });
+    return { ...f, out, prompt, asked };
+  };
+
+  it("keeps the pictures it took, and shows them to its bot while it works", async (t) => {
+    const { ctl, state, out, asked } = await go(t, {
+      pass: true,
+      reason: "Opened it",
+      pictures: [{ label: "After", path: "after.png" }],
+    });
+    assert.equal(out.output, "same");
+    // It's told what was handed on, and what the whole job said.
+    const { handedOn } = asked.jobContext;
+    assert.equal(handedOn.from, "Coder");
+    assert.deepEqual(handedOn.handoff.files, ["a"]);
+    assert.equal(
+      handedOn.job.entries.find((e) => e.handoff.screen).botName,
+      "Designer",
+    );
+    assert.equal(setupPictures(ctl, "job1", "tester")[0].label, "After");
+    ctl._jobs.jobForGoal = () => "job1";
+    assert.equal(setupPicturesOf(ctl)(null, "g1", "tester").length, 1);
+    assert.deepEqual(setupPictures(ctl, "job1", "coder"), []);
+    const seen = methods._picturesOfJob.call(ctl, "job1", null, "tester");
+    assert.equal(seen[0].by, "Tester");
+    assert.equal(seen[0].read().data, PNG.toString("base64"));
+    assert.deepEqual(methods._picturesOfJob.call(ctl, "job1"), []);
+    // Kept with its work by now: not shown twice.
+    state.steps[2].goalId = "g1";
+    assert.deepEqual(
+      methods._picturesOfJob.call(ctl, "job1", null, "tester"),
+      [],
+    );
+  });
+
+  it("a reused step's pictures are still the job's", (t) => {
+    const goals = {
+      g1: {
+        id: "g1",
+        tasks: [
+          {
+            history: [
+              {
+                stepId: "step_work",
+                botName: "Designer",
+                pictures: [{ file: "a.png", label: "Drawing" }],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    t.mock.method(goalController, "store", () => ({
+      getGoal: (id) => goals[id] || null,
+    }));
+    const { ctl } = fakeCtl({
+      bot,
+      job: { steps: [{ botId: "designer", reused: { goalId: "g1" } }] },
+    });
+    const [p] = methods._picturesOfJob.call(ctl, "job1");
+    assert.equal(p.label, "Drawing");
+    assert.equal(p.goalId, "g1");
+  });
+
+  it("runs in its bot's folder when the job has no workspace", async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
+    fs.writeFileSync(path.join(dir, "after.png"), PNG);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const say = JSON.stringify({
+      reason: "Opened it",
+      pictures: [{ label: "After", path: "after.png" }],
+    });
+    fs.writeFileSync(
+      path.join(dir, "shots.js"),
+      `console.log(${JSON.stringify(say)})`,
+    );
+    const { ctl } = fakeCtl({
+      bot: {
+        ...bot,
+        projects: [dir],
+        setup: [
+          {
+            name: "shots",
+            check: { kind: "command", command: `${node} shots.js` },
+          },
+        ],
+      },
+    });
+    const out = await setupThenRun(ctl, {
+      botId: "tester",
+      jobId: "job1",
+      where: null,
+      runOpts: { prompt: "Compare" },
+      selfTest: false,
+      run: async () => ({ status: "completed", output: "same" }),
+    });
+    assert.equal(out.error, undefined);
+    assert.equal(out.output, "same");
+    assert.equal(setupPictures(ctl, "job1", "tester")[0].path, "after.png");
+  });
+
+  it("stops the bot before its AI when it fails", async (t) => {
+    const { out, prompt } = await go(t, { pass: false, reason: "No branch" });
+    assert.equal(out.status, "failed");
+    assert.match(out.error, /No branch/);
+    assert.equal(prompt, null);
   });
 });

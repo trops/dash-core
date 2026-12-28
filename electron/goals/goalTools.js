@@ -298,7 +298,8 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
     const lines = [];
     const shown = [];
     for (const p of list) {
-      const got = store.readPicture(p.goalId, p.file);
+      // One its setup just took isn't kept yet: read where it is.
+      const got = p.read ? p.read() : store.readPicture(p.goalId, p.file);
       if (!got) continue;
       images.push({ data: got.data, mimeType: got.mimeType });
       shown.push(p);
@@ -306,7 +307,11 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
         `Picture ${images.length}: "${p.label}", from ${p.by}${p.note ? ` (${p.note})` : ""}`,
       );
     }
-    if (ctx.goal && ctx.goal.taskId) store.sawPictures(ctx.goal.taskId, shown);
+    if (ctx.goal && ctx.goal.taskId)
+      store.sawPictures(
+        ctx.goal.taskId,
+        shown.filter((p) => !p.read),
+      );
     return images.length
       ? { text: lines.join("\n"), images, isError: false }
       : fail("The job's pictures couldn't be read.");

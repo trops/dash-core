@@ -145,3 +145,29 @@ it("says when a job is only the lead answering, not work on the item", () => {
   // In the line, with no conversation behind it, the lead is a step too.
   expect(widgetJob({ id: "j", steps: [lead] }).talk).toBe(false);
 });
+
+it("shows a reused step's pictures, kept with the try that made them", () => {
+  const made = {
+    id: "g1",
+    tasks: [
+      {
+        history: [
+          {
+            stepId: "step_work",
+            pictures: [{ file: "a.png", label: "Drawing" }],
+          },
+        ],
+      },
+    ],
+  };
+  const step = { id: "s1", botId: "d", botName: "Designer", status: "done" };
+  const seen = widgetJob(
+    { id: "j", steps: [{ ...step, reused: { fromTry: 1, goalId: "g1" } }] },
+    { g1: made },
+    [],
+    { "g1/a.png": "data:x" },
+  );
+  expect(seen.steps[0].pictures).toEqual([
+    { label: "Drawing", note: "", src: "data:x" },
+  ]);
+});

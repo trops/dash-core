@@ -211,6 +211,14 @@ describe("what a reused step hands on and says", () => {
     assert.equal(answerOf(step({ handoff: { clipped: true } })), "");
   });
 
+  it("knows where the reused work's pictures are, however often it's reused", () => {
+    const of = (st) =>
+      reusedRecord({ fromTry: 1, step: st, approvals: [], reviewers: [] });
+    assert.equal(of(step({ goalId: "g1" })).goalId, "g1");
+    assert.equal(of(step({ reused: { goalId: "g1" } })).goalId, "g1");
+    assert.equal("goalId" in of(step()), false);
+  });
+
   it("says where it's from and what was checked again", () => {
     const p = reusePlan({
       job: job(),

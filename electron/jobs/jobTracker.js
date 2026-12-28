@@ -199,6 +199,7 @@ function problemsOf(record) {
 function cleanReused(r) {
   const out = { fromTry: Math.max(1, Math.floor(Number(r.fromTry)) || 1) };
   if (r.noChecks) out.noChecks = true;
+  if (r.goalId) out.goalId = String(r.goalId);
   out.checks = (Array.isArray(r.checks) ? r.checks : [])
     .slice(0, 12)
     .filter((c) => c && typeof c === "object")

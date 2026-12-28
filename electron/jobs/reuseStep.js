@@ -210,8 +210,13 @@ function reusedLine(reused) {
 
 /** The step's `reused` record: where from, and what was checked again. */
 function reusedRecord(plan, results = []) {
+  // Where its work is kept, its pictures too: a step reused twice points at
+  // the try that made it.
+  const from = plan.step || {};
+  const goalId = from.goalId || (from.reused && from.reused.goalId) || null;
   return {
     fromTry: plan.fromTry,
+    ...(goalId ? { goalId } : {}),
     ...(plan.noChecks ? { noChecks: true } : {}),
     checks: (results || []).map((r) => ({
       name: clip(r.name, 80),

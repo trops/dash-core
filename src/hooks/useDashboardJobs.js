@@ -33,6 +33,9 @@ const shownPictures = (list, urls) =>
     src: urls[pictureKey(p)] || null,
   }));
 
+/** Where a step's pictures are kept: a reused one's, with its first try. */
+const picturesGoal = (s) => s.goalId || (s.reused && s.reused.goalId) || null;
+
 /** The pictures a step's bot handed on with its latest try. */
 function workPictures(goal) {
   const task = goal && (goal.tasks || [])[0];
@@ -108,7 +111,7 @@ export function widgetJob(job, goals = {}, ahead = [], urls = {}) {
         text: said.prose,
         handoff: said.handoff,
         checks: s.goalId ? widgetChecks(goals[s.goalId], urls) : null,
-        pictures: shownPictures(workPictures(goals[s.goalId]), urls),
+        pictures: shownPictures(workPictures(goals[picturesGoal(s)]), urls),
         startedAt: s.startedAt || null,
         endedAt: s.endedAt || null,
       };
@@ -165,7 +168,7 @@ export function useDashboardJob(jobId) {
 function useStepGoals(job) {
   const [goals, setGoals] = useState({});
   const ids = ((job && job.steps) || [])
-    .map((s) => s.goalId)
+    .map(picturesGoal)
     .filter(Boolean)
     .join(",");
   const at = job ? job.updatedAt : null;

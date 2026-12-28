@@ -50,12 +50,13 @@ function answerOf(record) {
 }
 
 /**
- * The pictures its handoff names (CHK-009) and the folders they may be in:
- * its job's workspace, then its own.
+ * The pictures its setup took and its handoff names (CHK-009), and the
+ * folders they may be in: its job's workspace, then its own.
  */
-function picturesIn(record, bot, workspaceDir) {
-  const list = readHandoff(answerOf(record)).data.pictures;
-  if (!Array.isArray(list)) return {};
+function picturesIn(record, bot, workspaceDir, fromSetup = []) {
+  const named = readHandoff(answerOf(record)).data.pictures;
+  const list = [...fromSetup, ...(Array.isArray(named) ? named : [])];
+  if (!list.length) return {};
   const roots = [workspaceDir, ...((bot && bot.projects) || [])];
   return { pictures: { list, roots: roots.filter(Boolean) } };
 }
@@ -91,6 +92,8 @@ function createCheckJobs(deps) {
     stepAnswered = null,
     // A job's workspace folder: (jobId | null, goalId | null) → dir | null.
     workspaceDirOf = () => null,
+    // The pictures its setup's checks took: (jobId, goalId, botId) => [].
+    setupPicturesOf = () => [],
     // Where held work is kept through a restart: { load, save }.
     heldWork = null,
     // The job a goal's work is in: goalId → jobId | null.
@@ -341,7 +344,12 @@ function createCheckJobs(deps) {
             summary: `Answered again (try ${task.round || 1})`,
             output: workOutput(answerOf(record), refusalsOf(record)),
             bot: { botId, botName: bot.name },
-            ...picturesIn(record, bot, workspaceDirOf(jobId, job.goal.id)),
+            ...picturesIn(
+              record,
+              bot,
+              workspaceDirOf(jobId, job.goal.id),
+              setupPicturesOf(jobId, job.goal.id, botId),
+            ),
           });
         } catch (_e) {
           // Not recorded: the runner starts it once more, then asks you.
@@ -376,7 +384,12 @@ function createCheckJobs(deps) {
           botName: bot.name,
           summary: "Did the work",
           output: workOutput(answerOf(record), refusalsOf(record)),
-          ...picturesIn(record, bot, workspaceDirOf(jobId, null)),
+          ...picturesIn(
+            record,
+            bot,
+            workspaceDirOf(jobId, null),
+            setupPicturesOf(jobId, null, botId),
+          ),
         },
       });
     } catch (_e) {

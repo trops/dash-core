@@ -11,7 +11,7 @@ export const STEP_LISTS = [
   {
     id: "teardown",
     label: "Teardown",
-    help: "Runs after its checks pass, before its work is handed on. A step that fails fails the job. Only teardown can have a check step.",
+    help: "Runs after its checks pass, before its work is handed on. A step that fails fails the job. It can have a check step, as setup can.",
   },
   {
     id: "always",
