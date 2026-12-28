@@ -434,22 +434,13 @@ describe("BotPage pages (DASH-287)", () => {
     ).toEqual(["Commands"]);
   });
 
-  it("a lead's menu: Results it reports, Setup and teardown and Its own settings (the Lead Window board, DASH-340); no When it runs", () => {
+  it("a lead's menu has no pages for doing work: its job is built in (TEAM-002 AC12)", () => {
     setup({ botId: "lead7" });
     expect(
       within(screen.getByRole("group", { name: "The bot" }))
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual([
-      "SOUL.md",
-      "Skills",
-      "Tools and permissions",
-      "Commands",
-      "Model",
-      "Results it reports",
-      "Setup and teardown",
-      "Its own settings",
-    ]);
+    ).toEqual(["SOUL.md", "Skills", "Model"]);
     expect(screen.queryByRole("button", { name: "When it runs" })).toBeNull();
   });
 

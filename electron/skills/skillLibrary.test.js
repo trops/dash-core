@@ -128,6 +128,9 @@ describe("defaultBuiltinDir", () => {
       "dash-skill-planning",
       "dash-change-widget",
       "dash-wire-bot-to-widget",
+      "explain-a-job",
+      "pick-the-right-bot",
+      "find-your-way-in-dash",
     ]) {
       const s = list.find((x) => x.name === name);
       assert.ok(s, `${name} is shipped`);

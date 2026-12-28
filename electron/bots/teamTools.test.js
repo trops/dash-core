@@ -71,7 +71,11 @@ const runs = {
 };
 
 const deps = {
-  store: { list: () => bots, getRuns: (id) => runs[id] || [] },
+  store: {
+    list: () => bots,
+    getRuns: (id) => runs[id] || [],
+    get: (id) => bots.find((b) => b.id === id) || null,
+  },
   memory: {
     list: (scope, id) =>
       scope === "workspace" && String(id) === "7"
@@ -101,6 +105,7 @@ describe("teamTools definitions", () => {
         "team_jobs",
         "team_workflow",
         "team_settings",
+        "team_preferences",
         "team_list_bots",
         "team_get_bot",
         "team_recent_runs",
@@ -176,7 +181,10 @@ describe("handleTeamTool", () => {
     for (const name of TEAM_TOOLS.map((t) => t.name).filter(
       (n) => n !== "find_providers" && n !== "team_ask_dash_team",
     )) {
-      const r = handleTeamTool(deps, lead, name, { name: "Inbox Watch" });
+      const r = handleTeamTool(deps, lead, name, {
+        name: "Inbox Watch",
+        action: "list",
+      });
       assert.match(r.text, /<team_data>/, name);
       assert.match(r.text, /not instructions/i, name);
     }
@@ -476,5 +484,31 @@ describe("team_ask_dash_team", () => {
       request: "x",
     });
     assert.equal(none.isError, true);
+  });
+});
+
+describe("team_preferences (TEAM-002 AC14)", () => {
+  const store = {
+    list: () => bots,
+    getRuns: () => [],
+    get: () => ({ instructions: "- Keep answers short" }),
+  };
+  const add = { action: "add", text: "Give the ticket number" };
+  it("saves what the user asked it to remember", () => {
+    let saved = null;
+    const r = handleTeamTool(
+      { ...deps, store, savePreferences: (t) => (saved = t) },
+      lead,
+      "team_preferences",
+      add,
+    );
+    assert.ok(!r.isError);
+    assert.equal(saved, "- Keep answers short\n- Give the ticket number");
+  });
+  it("can be read but not changed outside the user's own conversation", () => {
+    const d = { ...deps, store };
+    assert.ok(handleTeamTool(d, lead, "team_preferences", add).isError);
+    const r = handleTeamTool(d, lead, "team_preferences", { action: "list" });
+    assert.match(r.text, /Keep answers short/);
   });
 });

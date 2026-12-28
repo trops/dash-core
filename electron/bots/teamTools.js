@@ -35,6 +35,8 @@ const {
   settingsText,
 } = require("./teamKnowledge");
 
+const { PREFERENCES_TOOL, changePreferences } = require("./leadBuiltIn");
+
 const TEAM_SERVER = "bot-team";
 const RUN_ANSWER_LIMIT = 1500;
 const MAX_RUNS = 25;
@@ -42,6 +44,7 @@ const MAX_RUNS = 25;
 const TEAM_TOOLS = [
   // Its jobs, workflow and settings: what it knows without asking a bot.
   ...KNOWLEDGE_TOOLS,
+  PREFERENCES_TOOL,
   {
     name: "team_list_bots",
     description:
@@ -274,6 +277,18 @@ function handleTeamTool(deps, ctx, toolName, args = {}) {
         );
       case "team_settings":
         return ok(settingsText(deps.getTeamSettings(ctx.workspaceId)));
+      case "team_preferences": {
+        const lead = deps.store.get(ctx.botId);
+        const r = changePreferences(lead && lead.instructions, args || {});
+        if (r.instructions === undefined)
+          return r.isError ? fail(r.text) : ok(r.text);
+        // Only the user, in a conversation in Dash, changes them.
+        if (typeof deps.savePreferences !== "function") {
+          return fail("Only the user can change this, by asking you in Dash.");
+        }
+        deps.savePreferences(r.instructions);
+        return ok(r.text);
+      }
       case "team_list_bots": {
         const lines = team.length
           ? team.map((b) => {

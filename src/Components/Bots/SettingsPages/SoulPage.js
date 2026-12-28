@@ -13,6 +13,8 @@ import {
 import { BuiltinInstructions } from "../../Settings/details/BuiltinInstructions";
 import { TestResult } from "../TestResult";
 import { AvatarField } from "./AvatarField";
+import { LeadWhatItDoes } from "./LeadWhatItDoes";
+import { MoveLeadWork } from "./MoveLeadWork";
 import {
   BOT_TEMPLATES,
   editedSinceTemplate,
@@ -194,6 +196,7 @@ export const SoulPage = ({ form }) => {
     schedulePrompt,
     isCreating,
     newBot,
+    bots,
   } = form;
   const soul = (
     <TextArea
@@ -233,6 +236,9 @@ export const SoulPage = ({ form }) => {
   );
   return (
     <>
+      {hasBuiltin && !isTeamRole ? (
+        <MoveLeadWork lead={bot} bots={bots} />
+      ) : null}
       {nameField}
       {/* The Dash team's roles keep their icons; you talk to its lead. */}
       {newBot || (isTeamRole && bot.role !== "dashlead") ? null : (
@@ -245,10 +251,10 @@ export const SoulPage = ({ form }) => {
         />
       )}
       {hasBuiltin && !isTeamRole ? (
-        // A lead, as the Lead Window board (DASH-340): Your instructions,
-        // then the built-in instructions' button under them.
+        // A lead (TEAM-002 AC12): what it does is Dash's, read-only, with
+        // the full text behind the built-in instructions' button.
         <>
-          <Field label="Your instructions">{soul}</Field>
+          <LeadWhatItDoes />
           <BuiltinInstructions botId={bot && bot.id} kind="lead" />
         </>
       ) : hasBuiltin ? (

@@ -73,7 +73,11 @@ export const BuiltinInstructions = ({ botId = null, kind = "bot" }) => {
           <AlertBanner
             variant="info"
             size="compact"
-            message="Dash's built-in instructions now always come first, so this bot keeps what Dash needs it to do. Your own text is kept below as your instructions; the copy of Dash's text that was in it was taken out."
+            message={
+              kind === "lead"
+                ? "Dash's built-in instructions now always come first. Your own text is kept, and the lead still follows it: ask it what it remembers, or to forget something."
+                : "Dash's built-in instructions now always come first, so this bot keeps what Dash needs it to do. Your own text is kept below as your instructions; the copy of Dash's text that was in it was taken out."
+            }
             onClose={dismissNotice}
           />
         ) : null}
