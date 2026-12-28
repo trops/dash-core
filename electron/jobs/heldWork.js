@@ -67,4 +67,28 @@ function endGoneWaits(jobs, goals) {
   }
 }
 
-module.exports = { createHeldWork, endGoneWaits };
+/** Held work in the jobs folder, beside the bots'. */
+const heldWorkBeside = (botsRoot, box) =>
+  createHeldWork({
+    root: path.join(path.dirname(botsRoot), "jobs"),
+    box: box || null,
+  });
+
+/**
+ * A moment after start, once the goals ledger is open with the app's own
+ * key: jobs that can't go on stop, and ended jobs' open checks close.
+ */
+function sweepAfterStart(ctl, goals) {
+  const sweep = setTimeout(() => {
+    endGoneWaits(ctl._jobs, goals);
+    for (const job of ctl._jobs.list()) ctl._closeEndedJobChecks(job);
+  }, 10000);
+  if (typeof sweep.unref === "function") sweep.unref();
+}
+
+module.exports = {
+  createHeldWork,
+  endGoneWaits,
+  heldWorkBeside,
+  sweepAfterStart,
+};
