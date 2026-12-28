@@ -28,6 +28,7 @@ const { without } = require("../skills/skillPlan");
 const { isDashTeam, roleSpec } = require("../bots/dashTeam");
 const { isOnTeam, asTeamMember } = require("../bots/teams");
 const { LEAD_SKILLS } = require("../bots/leadBuiltIn");
+const { copyTeamSettings } = require("../bots/teamCopy");
 
 /** The user's skills folder: <userData>/skills. */
 function userSkillsDir() {
@@ -223,6 +224,10 @@ const methods = {
       workflowName: clean || undefined,
     });
   },
+  /** A copied dashboard's team gets the original's settings (teamCopy.js). */
+  copyTeamSettings(fromId, toId, bots = []) {
+    return copyTeamSettings(this, { fromId, toId, bots });
+  },
 };
 
 /**
@@ -250,6 +255,10 @@ function setupSkillIpc(ctl) {
   const { BOTS_SET_WORKFLOW_NAME } = require("../events/botEvents");
   ipcMain.handle(BOTS_SET_WORKFLOW_NAME, (_e, msg) =>
     ctl.setWorkflowName(msg && msg.workspaceId, msg && msg.name),
+  );
+  const { BOTS_COPY_TEAM_SETTINGS } = require("../events/botEvents");
+  ipcMain.handle(BOTS_COPY_TEAM_SETTINGS, (_e, msg) =>
+    ctl.copyTeamSettings(msg && msg.fromId, msg && msg.toId, msg && msg.bots),
   );
   // What each bot of a team spent per period (DASH-334): here too.
   const { BOTS_SPENDING_FOR_PERIOD } = require("../events/botEvents");

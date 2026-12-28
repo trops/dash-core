@@ -7,8 +7,8 @@ import { remixSourceOf } from "./remixSource";
  * Its widgets and layout come along. It isn't the registry package the
  * original came from or was published as (publishing it must never update
  * the original's); where it came from otherwise — author, can it be
- * published — stays. Its bots don't come along: they belong to the
- * original's team.
+ * published — stays. Its bots don't come along here: dashboardTeamCopy.js
+ * brings them.
  *
  * @param {object} ws  the dashboard
  * @param {number} [now]  the copy's id and version

@@ -79,6 +79,7 @@ const {
   BOTS_SET_ASKS_TASK_PASSPHRASE,
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
+  BOTS_COPY_TEAM_SETTINGS,
   BOTS_DRY_RUN,
   BOTS_DESCRIBE_MESSAGE_WAY,
   BOTS_ADD_MESSAGE_WAY,
@@ -335,6 +336,12 @@ const botApi = {
   /** Name a team's workflow ("" clears it) → its team settings. */
   setWorkflowName: (workspaceId, name) =>
     ipcRenderer.invoke(BOTS_SET_WORKFLOW_NAME, { workspaceId, name }),
+  /**
+   * Give a copied dashboard's team the original's settings and spending
+   * limits. `bots`: [{ from, to }] ids, each original bot and its copy.
+   */
+  copyTeamSettings: (fromId, toId, bots = []) =>
+    ipcRenderer.invoke(BOTS_COPY_TEAM_SETTINGS, { fromId, toId, bots }),
   /** A team's settings (DASH-57): { declared, values, usedBy }. */
   getTeamValues: (workspaceId) =>
     ipcRenderer.invoke(BOTS_GET_TEAM_VALUES, { workspaceId }),

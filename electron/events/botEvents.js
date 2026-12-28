@@ -87,6 +87,8 @@ const BOTS_SET_ASKS_TASK_PASSPHRASE = "bots-set-asks-task-passphrase";
 const BOTS_SET_ONE_JOB_AT_A_TIME = "bots-set-one-job-at-a-time";
 // A team's workflow name (Create's dashboard copy, release 8).
 const BOTS_SET_WORKFLOW_NAME = "bots-set-workflow-name";
+// A copied dashboard's team gets the original's settings.
+const BOTS_COPY_TEAM_SETTINGS = "bots-copy-team-settings";
 // The Workflow's Dry run (DASH-349).
 const BOTS_DRY_RUN = "bots-dry-run";
 // Messages to the user (TEAM-018 AC31, AC33).
@@ -257,6 +259,7 @@ module.exports = {
   BOTS_SET_ASKS_TASK_PASSPHRASE,
   BOTS_SET_ONE_JOB_AT_A_TIME,
   BOTS_SET_WORKFLOW_NAME,
+  BOTS_COPY_TEAM_SETTINGS,
   BOTS_DRY_RUN,
   BOTS_DESCRIBE_MESSAGE_WAY,
   BOTS_ADD_MESSAGE_WAY,
