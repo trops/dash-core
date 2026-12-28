@@ -1350,7 +1350,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 **Status:** Implemented (epic DASH-174, mockups Main and BotsDiagram).
 
 - [x] Every job has a number per team, `job.number` ("#42"): given when it's made (`jobStore.nextNumber`, kept in `jobs/numbers.json`), counting up, never reused after a delete. Jobs kept before this get theirs on load, by when they started. Run again keeps it.
-- [x] The Jobs list (and `listJobs`) is ordered by when each job started, newest first; nothing that happens in a job moves it. Checked runs too, and one of an earlier try says "Job #N" (`tries[].refs` in `listJobs`).
+- [x] The Jobs list (and `listJobs`) is ordered by when each job started, newest first; nothing that happens in a job moves it (on the Jobs screen, what waits on you is first). A bot's own run is in the same list (live-job-view LJV-003 AC7), and one of an earlier try says "Job #N" (`tries[].refs` in `listJobs`).
 - [x] Shown on the row and the job's header, the diagram's check line ("Checking #44 · try 1 of 3", "#43 needs you", opening that job; an ended job's checks aren't counted), Needs you cards, the notifications panel's Needs you and Activity entries (a click on #N opens the job), and a bot's Activity tab per run. Over MCP: `jobNumber` in get_task_status and list_tasks.
 - [x] A job's row has no bot chain (DASH-169): "Running · Coder · checks", "Needs you · Triage asks you a question", "Done on try 2 · 31 min", "Failed at Coder · command refused", "Stopped at Triage" (`Jobs/jobRowView.js`). The job's page keeps every step.
 

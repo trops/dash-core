@@ -249,8 +249,9 @@ export function jobTimeline(goal, { nameOf = () => null } = {}) {
   const status = task ? task.status : null;
   const since = last ? last.at : goal.createdAt;
   let state;
-  if (goal.closed || status === "closed") state = "closed";
-  else if (status === "done") state = "done";
+  // Done first: an ended job closes its finished runs too (endedJobGoals).
+  if (status === "done") state = "done";
+  else if (goal.closed || status === "closed") state = "closed";
   else if (status === "ready") state = "waiting";
   else if (status === "needs-you") state = "needs-you";
   else if (task && task.stepId === WORK_STEP && tries > 0) state = "working";

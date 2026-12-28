@@ -26,6 +26,7 @@ import {
   goalMatches,
   isQuestion,
   jobInFilter,
+  jobsAndRuns,
   jobRowTitle,
   jobRowWord,
   jobState,
@@ -58,8 +59,8 @@ const RowRetry = ({ job }) => {
  * GoalsView — a dashboard's own Jobs screen (DASH-339, the screen map's
  * Jobs story, John's call 2 A; goals-ledger PRD, DASH-31): "← <dashboard>"
  * and Workflow in its header; the list on the left (Search jobs, Show: All
- * / Needs you / Running / Done / Failed, its jobs, then checked runs that
- * aren't part of one); the picked job on the right. The team bar's and the
+ * / Needs you / Running / Done / Failed, its jobs and the bots' own runs in
+ * one list); the picked job on the right. The team bar's and the
  * Workflow's Jobs, and the lead's Running and History, open it.
  */
 export const GoalsView = ({
@@ -134,20 +135,15 @@ export const GoalsView = ({
     if (onOpenedGoal) onOpenedGoal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSeq, openGoalId, openJobId]);
-  const { goal: opened } = useGoal(selectedId);
-  // The jobs waiting on you first (the board's Job #12 above #13), the
-  // rest newest first.
-  const shownJobs = searchJobs(jobs, query)
-    .filter((j) => jobInFilter(j, filter))
-    .map((j, i) => [j, i])
-    .sort(
-      ([a, i], [b, k]) =>
-        (b.status === "needs-you") - (a.status === "needs-you") || i - k,
-    )
-    .map(([j]) => j);
+  const shownJobs = searchJobs(jobs, query).filter((j) =>
+    jobInFilter(j, filter),
+  );
   const shown = goals.filter(
     (g) => goalInFilter(g, filter) && goalMatches(g, query),
   );
+  // What waits on you first (the board's Job #12 above #13), the rest
+  // newest first.
+  const items = jobsAndRuns(shownJobs, shown);
   // Open only while it's in the list shown (a filter can hide it). With
   // nothing picked, the first job shown is (the board always shows one).
   const pickedJob = jobId
@@ -157,16 +153,20 @@ export const GoalsView = ({
         ? allJobs.find((j) => String(j.id) === String(jobId) && isQuestion(j))
         : null)
     : null;
-  const selectedJob =
-    pickedJob || (!selectedId && shownJobs.length ? shownJobs[0] : null);
+  const first = !pickedJob && !selectedId && items.length ? items[0] : null;
+  const selectedJob = pickedJob || (first && first.job) || null;
+  const shownGoalId = selectedJob
+    ? null
+    : selectedId || (first && first.goal ? first.id : null);
   const shownJobId = selectedJob ? selectedJob.id : null;
   // A checks job opened from elsewhere (See checks) shows even when it's
   // listed as a stage of its job rather than a row of its own.
   const selected =
     !selectedJob &&
-    selectedId &&
-    (shown.some((g) => g.id === selectedId) ||
-      (filter === "all" && inJobs.has(selectedId)));
+    shownGoalId &&
+    (shown.some((g) => g.id === shownGoalId) ||
+      (filter === "all" && inJobs.has(shownGoalId)));
+  const { goal: opened } = useGoal(shownGoalId);
   const pick = (kind, id) => {
     setGoTo(null);
     if (kind === "job") {
@@ -233,65 +233,56 @@ export const GoalsView = ({
             </Card>
           ) : (
             <>
-              {shownJobs.length ? (
+              {items.length ? (
                 <Card variant="outline" padding="p-2">
                   <div role="list" aria-label="Jobs">
-                    {shownJobs.map((j, i) => (
+                    {items.map((x, i) => (
                       // A line between jobs: long titles ran together
                       // (John, 2026-12-27).
                       <div
                         role="listitem"
-                        key={j.id}
+                        key={`${x.kind}:${x.id}`}
                         className="py-1"
                         style={i ? { borderTop: HAIRLINE } : undefined}
                       >
-                        <ListRow
-                          testId="job-row"
-                          title={jobRowTitle(j)}
-                          chosen={String(j.id) === String(shownJobId)}
-                          ariaCurrent={String(j.id) === String(shownJobId)}
-                          onClick={() => pick("job", j.id)}
-                          control={
-                            <>
-                              {/* Before the badge, so every row's badge ends
-                                  at the same edge; shown like a trailing
-                                  action (on hover or focus). */}
-                              <span className="dr-list-row-trail flex items-center pr-2">
-                                <RowRetry job={j} />
-                              </span>
-                              <StatusBadge dot={false} state={jobState(j)}>
-                                {jobRowWord(j, now)}
-                              </StatusBadge>
-                            </>
-                          }
-                        />
+                        {x.kind === "job" ? (
+                          <ListRow
+                            testId="job-row"
+                            title={jobRowTitle(x.job)}
+                            chosen={String(x.id) === String(shownJobId)}
+                            ariaCurrent={String(x.id) === String(shownJobId)}
+                            onClick={() => pick("job", x.id)}
+                            control={
+                              <>
+                                {/* Before the badge, so every row's badge ends
+                                    at the same edge; shown like a trailing
+                                    action (on hover or focus). */}
+                                <span className="dr-list-row-trail flex items-center pr-2">
+                                  <RowRetry job={x.job} />
+                                </span>
+                                <StatusBadge
+                                  dot={false}
+                                  state={jobState(x.job)}
+                                >
+                                  {jobRowWord(x.job, now)}
+                                </StatusBadge>
+                              </>
+                            }
+                          />
+                        ) : (
+                          <GoalRow
+                            goal={x.goal}
+                            job={index.ofGoal(x.id)}
+                            active={x.id === shownGoalId}
+                            onClick={() => pick("goal", x.id)}
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
                 </Card>
               ) : null}
-              {shown.length ? (
-                <div className="flex flex-col gap-2">
-                  {shownJobs.length ? (
-                    <span
-                      className={`text-xs font-semibold uppercase tracking-wider px-1 pt-2 ${muted}`}
-                    >
-                      Checked runs
-                    </span>
-                  ) : null}
-                  {shown.map((g) => (
-                    <GoalRow
-                      key={g.id}
-                      goal={g}
-                      job={index.ofGoal(g.id)}
-                      now={now}
-                      active={g.id === selectedId}
-                      onClick={() => pick("goal", g.id)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {!shown.length && !shownJobs.length && !loading ? (
+              {!items.length && !loading ? (
                 <Card variant="outline" padding="p-2">
                   <EmptyState title="No jobs here" />
                 </Card>
@@ -301,7 +292,8 @@ export const GoalsView = ({
         </section>
         <section
           aria-label="Job"
-          className="min-w-0 min-h-0 flex flex-col overflow-hidden"
+          // Off the lines around it (John, 2026-12-28).
+          className="min-w-0 min-h-0 flex flex-col overflow-hidden px-6 py-4"
           style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 58%)" }}
         >
           {selectedJob ? (
@@ -320,11 +312,12 @@ export const GoalsView = ({
           ) : selected ? (
             <div
               data-testid="goal-detail-pane"
-              className="flex-1 min-h-0 overflow-y-auto px-5 py-4"
+              className="flex-1 min-h-0 flex flex-col overflow-hidden"
             >
-              {opened && opened.id === selectedId ? (
+              {opened && opened.id === shownGoalId ? (
                 <GoalDetail
                   goal={opened}
+                  dashboardName={dashboardName}
                   now={now}
                   workspace={workspace}
                   onDeleted={() => setSelectedId(null)}

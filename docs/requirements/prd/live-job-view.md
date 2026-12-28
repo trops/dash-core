@@ -56,7 +56,7 @@ never shown (DASH-168).
   A **Jobs** button on the dashboard (app-navigation NAV-016 AC16), with the count of its jobs running and
   needing you, opens **this dashboard's Jobs screen** in place of the dashboard (**← <dashboard>** back,
   **Workflow** beside it). It lists the dashboard's jobs (Search jobs; Show: All / Needs you / Running / Done /
-  Failed), then its checked runs; a picked job opens beside the list: its state and "Job #12 · <dashboard> ·
+  Failed) and the bots' own runs in the same list (AC7); a picked job opens beside the list: its state and "Job #12 · <dashboard> ·
   try 1", Open <ticket>, ⋯ (Copy log, Delete job), its steps, what it needs from you (a "You approve" check as **Approve plan** — the
   check's name, "You approve the plan" or "Plan approved" → "Approve plan", else "Approve" — and **Send back…**, which opens the note for
   the bot; a question; a tool approval), Files, What the bots know, Message the team (through its lead), and
@@ -71,14 +71,26 @@ never shown (DASH-168).
   - [x] AC6 (DASH-339, John 2026-12-16: "Drop them"): nothing under the job's title but its steps: no "Bot 3 of 6 ·
         waiting for you" and no "<who>, from a trigger · <when>" (the job view before it had them; the header's state
         and "Job #N · <dashboard> · try N" say it). A later try still says which try failed and how.
-  - [x] AC5 (DASH-339, John's approved board 2026-12-16): each step is a row that opens to its bot's log, in
-        this order: when it started and why (and, when they apply, reused, ran for real, a self-test's skips, a
+  - [x] AC5 (DASH-339, John's approved board 2026-12-16; told as a sequence since AC8): each bot's **View its
+        work** opens its log, in this order: when it started and why (and, when they apply, reused, ran for real, a self-test's skips, a
         refusal), **What it was told** (see what it was told, What this bot was given), **Its activity** (Copy
         log), **What <bot> said**, its **Checks** (each with pass or fail, who judged it, why, its output, earlier
         tries and what happened then), **Its handoff** (every field, Show handoff JSON), **Files it changed**,
         what it needs from you, and See checks / <bot>'s earlier runs. A step waiting on you, failed or working
         opens on its own. There is no Log under the job: earlier tries, repo copies and what fired after its bots
         show with the steps.
+  - [x] AC7 (2026-12-28, John: "I couldn't find a job that had run, because it only showed up in the Checked
+        Runs way at the bottom"; drawing 27): **one list.** A bot you ran by itself is a row like a job's (its
+        title, "Done · 2 min"), among the jobs by when it started; what waits on you comes first, runs too.
+        There is no "Checked runs" heading. Search and Show find both (Failed too). Its source, tries and
+        checks are on its page, not its row. It opens in the same panel as a job.
+  - [x] AC8 (2026-12-28, John: "this looks great, but the job runs dont look like this in this sequence";
+        drawing 27): **a job reads top to bottom, like a bot's own run**: who asked whom, each bot's tries, the
+        check that failed and where it went, what passed, what you did, and who it was handed on to. A lead
+        that asked its bots finishes after them. An earlier try's View its work shows its answer; the latest
+        try's opens the whole log (AC5). What a bot said (its first line) is under its latest try. Bots still
+        to come say "<bot> hasn't started yet".
+  - [x] AC9 (2026-12-28, drawing 27): the job's panel keeps the page's padding on every side.
   - [x] AC3 (DASH-339): a failed job's row has **Retry** (run again from where it stopped).
   - [x] AC4 (DASH-339): **Message the team** sends the text to the job's lead, in its conversation, as
         "About job #N · <title>: <text>". Replaced 2026-12-27 by **Ask the lead** (lead-workspace AC10d).

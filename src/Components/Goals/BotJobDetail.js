@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Button3, FontAwesomeIcon, useStatusTokens } from "@trops/dash-react";
+import { Button3, useStatusTokens } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { whenText } from "../Issues/issueText";
 import { diagramWidgets, widgetEdges } from "../Bots/widgetDiagram";
 import { handsOnTargets } from "../Bots/checksView";
-import { CheckOutput } from "./JobCheckRows";
+import { SequenceEvent, SequenceRow } from "./SequenceRow";
 import {
   BotApprovals,
   GoalNeedsYouCard,
@@ -79,32 +79,6 @@ function useBotPaused(botId, job) {
   return { paused, all, resume };
 }
 
-const YOU_TEXT = {
-  "send-back": "You sent it back",
-  done: "You approved it",
-  close: "You closed it",
-  "one-more-round": "You gave it one more try",
-  answer: "You answered",
-};
-
-/** One row: an icon on the line, then what happened. */
-const Row = ({ icon, iconClass, testId, children, last = false }) => {
-  const { hairline } = useConfigTokens();
-  return (
-    <div className="flex flex-row gap-3" data-testid={testId}>
-      <div className="flex flex-col items-center flex-shrink-0 w-6">
-        <span
-          className={`h-6 w-6 rounded-full border flex items-center justify-center text-xs ${hairline} ${iconClass || ""}`}
-        >
-          <FontAwesomeIcon icon={icon} />
-        </span>
-        {last ? null : <span className={`flex-1 w-px border-l ${hairline}`} />}
-      </div>
-      <div className="flex-1 min-w-0 flex flex-col gap-1 pb-4">{children}</div>
-    </div>
-  );
-};
-
 /**
  * BotJobDetail — a bot's job in Jobs (bot-checks PRD CHK-003, frame 4),
  * read top to bottom like a pull request: who asked, each try with its
@@ -149,7 +123,7 @@ export const BotJobDetail = ({
     switch (r.type) {
       case "asked":
         return (
-          <Row key={i} icon="comment" testId="job-asked">
+          <SequenceRow key={i} icon="comment" testId="job-asked">
             <span className={`text-sm ${strong}`}>
               <span className="font-semibold">{r.who}</span>
               {r.kind === "schedule" || r.kind === "event"
@@ -160,11 +134,11 @@ export const BotJobDetail = ({
             {r.text ? (
               <span className={`text-sm italic ${muted}`}>{`"${r.text}"`}</span>
             ) : null}
-          </Row>
+          </SequenceRow>
         );
       case "try":
         return (
-          <Row key={i} icon="robot" testId="job-try">
+          <SequenceRow key={i} icon="robot" testId="job-try">
             <span className="flex flex-row flex-wrap items-center gap-2">
               <span className={`text-sm ${strong}`}>
                 <span className="font-semibold">{bot.name}</span>
@@ -189,105 +163,10 @@ export const BotJobDetail = ({
                 {r.answer}
               </div>
             ) : null}
-          </Row>
-        );
-      case "failed":
-        return (
-          <Row
-            key={i}
-            icon="xmark"
-            iconClass={status.error.icon}
-            testId="job-failed"
-          >
-            <span className={`text-sm ${strong}`}>
-              <span className="font-semibold">{r.name}</span>
-              <span className={status.error.text}> failed</span>
-              {r.reviewer ? (
-                <span className={muted}>{` · reviewer ${r.reviewer}`}</span>
-              ) : null}
-            </span>
-            {r.reason ? (
-              <span className={`text-sm ${muted}`}>{r.reason}</span>
-            ) : null}
-            <CheckOutput output={r.output} exitCode={r.exitCode} />
-            <span className={`text-xs ${muted}`}>
-              {r.then === "back"
-                ? `Sent back to ${bot.name} with that.`
-                : r.then === "stop"
-                  ? "It failed: nothing was handed on."
-                  : "It came to you."}
-            </span>
-          </Row>
-        );
-      case "passed":
-        return (
-          <Row
-            key={i}
-            icon="check"
-            iconClass={status.success.icon}
-            testId="job-passed"
-          >
-            <span className={`text-sm font-semibold ${strong}`}>
-              {r.names.length === 1
-                ? `${r.names[0].name} passed`
-                : `${r.names.length} checks passed`}
-            </span>
-            {r.names.length > 1 || r.names[0].said ? (
-              <span className={`text-sm ${muted}`}>
-                {r.names
-                  .map((n) =>
-                    n.reviewer && n.said
-                      ? `${n.name} (${n.reviewer}: "${n.said}")`
-                      : n.name,
-                  )
-                  .join(" · ")}
-              </span>
-            ) : null}
-            {r.names
-              .filter((n) => n.output)
-              .map((n, j) => (
-                <CheckOutput
-                  key={j}
-                  output={n.output}
-                  label={r.names.length > 1 ? n.name : null}
-                />
-              ))}
-          </Row>
-        );
-      case "you":
-        return (
-          <Row key={i} icon="user" testId="job-you">
-            <span className={`text-sm ${strong}`}>
-              <span className="font-semibold">
-                {YOU_TEXT[r.action] || "You moved it"}
-              </span>
-              <span className={muted}>{` · ${whenText(r.at, now)}`}</span>
-            </span>
-            {r.reason ? (
-              <span className={`text-sm ${muted}`}>{`"${r.reason}"`}</span>
-            ) : null}
-          </Row>
-        );
-      case "came":
-        return (
-          <Row
-            key={i}
-            icon="hand"
-            iconClass={status.warning.icon}
-            testId="job-came"
-          >
-            <span className={`text-sm font-semibold ${strong}`}>
-              {r.ask
-                ? `${r.ask.reviewer} is unsure, so it came to you`
-                : "It came to you"}
-            </span>
-            {r.reason ? (
-              <span className={`text-sm ${muted}`}>{r.reason}</span>
-            ) : null}
-          </Row>
+          </SequenceRow>
         );
       default:
-        return null;
+        return <SequenceEvent key={i} row={r} botName={bot.name} now={now} />;
     }
   };
 
@@ -296,7 +175,7 @@ export const BotJobDetail = ({
     // What it waits on you for: the same cards as the Jobs page (DASH-113).
     if ((r.state === "waiting" || r.state === "needs-you") && task) {
       return (
-        <Row
+        <SequenceRow
           icon={r.state === "waiting" ? "user-check" : "hand"}
           iconClass={status.warning.icon}
           testId="job-now"
@@ -307,13 +186,13 @@ export const BotJobDetail = ({
             onAction={onAction}
             now={now}
           />
-        </Row>
+        </SequenceRow>
       );
     }
     // Sent back to a paused bot: its next try waits for it to be resumed.
     if (r.state === "working" && pause.paused) {
       return (
-        <Row
+        <SequenceRow
           icon="pause"
           iconClass={status.warning.icon}
           testId="job-now"
@@ -326,7 +205,7 @@ export const BotJobDetail = ({
             resumeTitle={pause.all ? "Resume all bots" : `Resume ${bot.name}`}
             onResume={() => pause.resume()}
           />
-        </Row>
+        </SequenceRow>
       );
     }
     // A tool its run asks you to allow (DASH-113).
@@ -335,13 +214,17 @@ export const BotJobDetail = ({
       approvalsOf(approvals, bot.id).length
     ) {
       return (
-        <Row icon="hand" iconClass={status.warning.icon} testId="job-now">
+        <SequenceRow
+          icon="hand"
+          iconClass={status.warning.icon}
+          testId="job-now"
+        >
           <BotApprovals
             botId={bot.id}
             botName={bot.name}
             approvals={approvals}
           />
-        </Row>
+        </SequenceRow>
       );
     }
     const text = {
@@ -353,7 +236,7 @@ export const BotJobDetail = ({
         : "Closed: nothing was handed on",
     }[r.state];
     return (
-      <Row
+      <SequenceRow
         icon={
           r.state === "done"
             ? "check-double"
@@ -372,7 +255,7 @@ export const BotJobDetail = ({
         last={false}
       >
         <span className={`text-sm font-semibold ${strong}`}>{text}</span>
-      </Row>
+      </SequenceRow>
     );
   })();
 
@@ -397,19 +280,19 @@ export const BotJobDetail = ({
         nowRow.state === "done" ? (
           // The event it sent, and who listens for it — shown even when
           // nothing does, so you know it's there (DASH-12).
-          <Row icon="bolt" testId="job-event" last>
+          <SequenceRow icon="bolt" testId="job-event" last>
             <span className={`text-sm ${muted}`}>
               {nowRow.state === "done"
                 ? eventText(bot.name, "completed", targets)
                 : eventText(bot.name, "failed", onFailed)}
             </span>
-          </Row>
+          </SequenceRow>
         ) : nowRow.state === "closed" ? null : (
-          <Row icon="arrow-right" testId="job-next" last>
+          <SequenceRow icon="arrow-right" testId="job-next" last>
             <span className={`text-sm ${muted}`}>
               {nextText(goal, nowRow.state, targets, nameOf)}
             </span>
-          </Row>
+          </SequenceRow>
         )}
       </div>
     </div>

@@ -3,8 +3,12 @@ import {
   Button,
   Button2,
   Button3,
+  Caption,
   ConfirmationModal,
+  Panel,
+  PanelHeader,
   StatusBadge,
+  SubHeading2,
   useStatusTokens,
 } from "@trops/dash-react";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
@@ -212,6 +216,7 @@ export const GoalDetail = ({
   now,
   onDeleted = null,
   workspace = null,
+  dashboardName = "",
 }) => {
   const { muted, strong, hairline, accent } = useConfigTokens();
   const status = useStatusTokens();
@@ -245,117 +250,135 @@ export const GoalDetail = ({
     act(() => goalsApi().taskAction(taskId, action));
 
   return (
-    <div className="flex flex-col gap-4" data-testid="goal-detail">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-row items-center gap-2 min-w-0">
-          <StatusBadge
-            state={goalState(shownStatus(goal))}
-            label={goalLabel(shownStatus(goal))}
-          />
-          <span className={`text-base font-semibold truncate ${strong}`}>
-            {goal.title}
-          </span>
-        </div>
-        <span className={`text-xs ${muted}`}>
-          {"From "}
-          {link ? (
-            <button
-              type="button"
-              className={`underline ${accent}`}
-              onClick={() => window.mainApi?.shell?.openExternal(link)}
+    <Panel
+      padding={false}
+      spacing="p-0"
+      // The same panel as a job's (JobScreenDetail).
+      className="dr-modal-surface relative h-full min-h-0 overflow-hidden"
+    >
+      <div className="flex flex-col h-full min-h-0" data-testid="goal-detail">
+        <PanelHeader
+          title={
+            <span
+              className="flex flex-row items-center gap-2 min-w-0"
+              // As tall as a job's, which has buttons.
+              style={{ minHeight: 32 }}
             >
-              {sourceText(goal)}
-            </button>
-          ) : (
-            sourceText(goal)
-          )}
-          {` · started ${whenLongText(goal.createdAt, now)} · ${runs.length} ${runs.length === 1 ? "run" : "runs"}`}
-        </span>
-        {goal.body && !isBotJob(goal) ? (
-          <span className={`text-sm pt-1 ${strong}`}>{goal.body}</span>
-        ) : null}
-      </div>
-
-      {error ? (
-        <span className={`text-sm ${status.error.text}`} role="alert">
-          {error}
-        </span>
-      ) : null}
-
-      {isBotJob(goal) ? (
-        // A bot's job (bot-checks CHK-003): read top to bottom.
-        <BotJobDetail
-          goal={goal}
-          workspace={workspace}
-          now={now}
-          busy={busy}
-          onAction={(taskId, action) =>
-            finished ? null : onAction(taskId, action)
+              <StatusBadge dot={false} state={goalState(shownStatus(goal))}>
+                {goalLabel(shownStatus(goal))}
+              </StatusBadge>
+              <Caption>{dashboardName}</Caption>
+            </span>
           }
         />
-      ) : (
-        <>
-          {/* A closed goal's tasks can't be picked up again: no moves offered. */}
-          {finished
-            ? null
-            : waiting.map((t) => (
-                <WaitingForYou
-                  key={t.id}
-                  task={t}
-                  onAction={onAction}
-                  busy={busy}
-                />
-              ))}
-
-          <div className="flex flex-col gap-2">
-            <SectionLabel>Tasks</SectionLabel>
-            {tasks.length ? (
-              tasks.map((t) => (
-                <TaskCard
-                  key={t.id}
-                  task={t}
-                  onAction={onAction}
-                  busy={busy}
-                  canAct={!finished}
-                  now={now}
-                />
-              ))
-            ) : (
-              <span className={`text-sm ${muted}`}>
-                No tasks yet. The bot that started this job adds them.
-              </span>
-            )}
+        <div className="relative flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 px-5 py-4">
+          <div className="flex flex-col gap-1">
+            <SubHeading2 padding={false} title={goal.title} />
+            <span className={`text-xs ${muted}`}>
+              {"From "}
+              {link ? (
+                <button
+                  type="button"
+                  className={`underline ${accent}`}
+                  onClick={() => window.mainApi?.shell?.openExternal(link)}
+                >
+                  {sourceText(goal)}
+                </button>
+              ) : (
+                sourceText(goal)
+              )}
+              {` · started ${whenLongText(goal.createdAt, now)} · ${runs.length} ${runs.length === 1 ? "run" : "runs"}`}
+            </span>
+            {goal.body && !isBotJob(goal) ? (
+              <span className={`text-sm pt-1 ${strong}`}>{goal.body}</span>
+            ) : null}
           </div>
-        </>
-      )}
 
-      <div
-        className={`flex flex-row flex-wrap items-center gap-2 pt-3 border-t ${hairline}`}
-      >
-        {!finished ? (
-          <Button3
-            title="Close the job"
-            size="sm"
-            disabled={busy}
-            onClick={() => act(() => goalsApi().close(goal.id))}
-          />
-        ) : null}
-        <Button3
-          title="Delete job"
-          size="sm"
-          disabled={busy || busyBot}
-          onClick={() => setConfirmDelete(true)}
-        />
-        <span className="flex-1" />
-        <span className={`text-xs ${muted}`}>
-          {`Kept for this job: ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} · ${runs.length} ${runs.length === 1 ? "run" : "runs"}`}
-        </span>
+          {error ? (
+            <span className={`text-sm ${status.error.text}`} role="alert">
+              {error}
+            </span>
+          ) : null}
+
+          {isBotJob(goal) ? (
+            // A bot's job (bot-checks CHK-003): read top to bottom.
+            <BotJobDetail
+              goal={goal}
+              workspace={workspace}
+              now={now}
+              busy={busy}
+              onAction={(taskId, action) =>
+                finished ? null : onAction(taskId, action)
+              }
+            />
+          ) : (
+            <>
+              {/* A closed goal's tasks can't be picked up again: no moves offered. */}
+              {finished
+                ? null
+                : waiting.map((t) => (
+                    <WaitingForYou
+                      key={t.id}
+                      task={t}
+                      onAction={onAction}
+                      busy={busy}
+                    />
+                  ))}
+
+              <div className="flex flex-col gap-2">
+                <SectionLabel>Tasks</SectionLabel>
+                {tasks.length ? (
+                  tasks.map((t) => (
+                    <TaskCard
+                      key={t.id}
+                      task={t}
+                      onAction={onAction}
+                      busy={busy}
+                      canAct={!finished}
+                      now={now}
+                    />
+                  ))
+                ) : (
+                  <span className={`text-sm ${muted}`}>
+                    No tasks yet. The bot that started this job adds them.
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        <div
+          className={`flex-shrink-0 flex flex-col gap-2 px-5 py-3 border-t ${hairline}`}
+          data-testid="goal-foot"
+        >
+          <div className="flex flex-row flex-wrap items-center gap-2">
+            {!finished ? (
+              <Button3
+                title="Close the job"
+                size="sm"
+                disabled={busy}
+                onClick={() => act(() => goalsApi().close(goal.id))}
+              />
+            ) : null}
+            <Button3
+              title="Delete job"
+              size="sm"
+              disabled={busy || busyBot}
+              onClick={() => setConfirmDelete(true)}
+            />
+            <span className="flex-1" />
+            <span className={`text-xs ${muted}`}>
+              {`Kept for this job: ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} · ${runs.length} ${runs.length === 1 ? "run" : "runs"}`}
+            </span>
+          </div>
+          {busyBot ? (
+            <span className={`text-xs ${muted}`}>
+              A bot is working on it, so it can't be deleted until that run
+              ends.
+            </span>
+          ) : null}
+        </div>
       </div>
-      {busyBot ? (
-        <span className={`text-xs ${muted}`}>
-          A bot is working on it, so it can't be deleted until that run ends.
-        </span>
-      ) : null}
 
       {confirmDelete ? (
         <ConfirmationModal
@@ -383,7 +406,7 @@ export const GoalDetail = ({
           </div>
         </ConfirmationModal>
       ) : null}
-    </div>
+    </Panel>
   );
 };
 

@@ -1062,6 +1062,7 @@ const botController = {
     // goal id, and deleting a goal removes them.
     goalController.useRuns({
       runsFor: (goalId) => this._store.runsForGoal(goalId),
+      starts: () => this._store.goalStarts(),
       removeRuns: (goalId) => this._store.removeRunsForGoal(goalId),
       // A run still working on a deleted goal drops its id, so the record
       // it saves and the events it sends don't bring the goal back.

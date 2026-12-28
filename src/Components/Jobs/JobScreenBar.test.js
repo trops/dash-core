@@ -160,7 +160,9 @@ describe("the Jobs screen's bar", () => {
   it("closing Planner's step keeps its buttons in the bar", async () => {
     await show({});
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Planner's log" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Hide its work: Planner" }),
+      );
     });
     expect(screen.queryByTestId("job-step-log")).toBeNull();
     expect(names()).toContain("Approve plan");
@@ -305,9 +307,8 @@ describe("following the work after you answer (AC10c)", () => {
   );
   const opened = () =>
     screen
-      .queryAllByRole("button", { expanded: true })
-      .map((b) => b.getAttribute("aria-label"))
-      .filter((n) => /'s log$/.test(n || ""));
+      .queryAllByRole("button", { name: /^Hide its work: / })
+      .map((b) => b.getAttribute("aria-label").replace("Hide its work: ", ""));
   let scrolled;
   beforeEach(() => {
     window.mainApi = {
@@ -330,13 +331,13 @@ describe("following the work after you answer (AC10c)", () => {
     await act(async () => {
       view = render(el(jobWith("needs-you"), answer));
     });
-    expect(opened()).toEqual(["Planner's log"]);
+    expect(opened()).toEqual(["Planner"]);
     await act(async () => view.rerender(el(jobWith("done"), answer)));
     expect(opened()).toEqual([]);
     await act(async () =>
       view.rerender(el(jobWith("done", step("c", "Coder", "running")), answer)),
     );
-    expect(opened()).toEqual(["Coder's log"]);
+    expect(opened()).toEqual(["Coder"]);
     expect(scrolled).toHaveLength(1);
     expect(scrolled[0]).toMatch(/^.*Coder/);
   });
@@ -349,12 +350,14 @@ describe("following the work after you answer (AC10c)", () => {
     });
     await act(async () => view.rerender(el(jobWith("done", triage))));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Triage's log" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "View its work: Triage" }),
+      );
     });
     await act(async () =>
       view.rerender(el(jobWith("done", triage, step("c", "Coder", "running")))),
     );
-    expect(opened()).toEqual(["Triage's log", "Coder's log"]);
+    expect(opened()).toEqual(["Triage", "Coder"]);
     expect(scrolled).toEqual([]);
   });
 });

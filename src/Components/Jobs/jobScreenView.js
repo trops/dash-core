@@ -7,7 +7,8 @@
 import { failureStep } from "./failureView";
 import { jobStepRows } from "./JobBoardParts";
 import { jobNumberText, jobTitleText, tookText } from "./jobText";
-import { goalBucket } from "../Goals/goalText";
+import { goalBucket, goalLabel, shownStatus } from "../Goals/goalText";
+import { isBotJob } from "../Goals/jobTimeline";
 
 /** The board's Show: All / Needs you / Running / Done / Failed. */
 export const JOB_FILTERS = [
@@ -52,17 +53,19 @@ export function isQuestion(job) {
   );
 }
 
-/** A checked run (a goal) under the same filter. */
+/** A bot's own run (a goal) under the same filter. */
 export function goalInFilter(goal, filter) {
   if (!filter || filter === "all") return true;
+  const failed = shownStatus(goal) === "failed";
+  if (filter === "failed") return failed;
   const b = goalBucket(goal);
   if (filter === "needs") return b === "needs-you";
   if (filter === "running") return b === "working";
-  if (filter === "done") return b === "done";
+  if (filter === "done") return b === "done" && !failed;
   return false;
 }
 
-/** A checked run found by "Search jobs": its title or its tasks'. */
+/** A bot's own run found by "Search jobs": its title or its tasks'. */
 export function goalMatches(goal, query) {
   const q = String(query || "")
     .trim()
@@ -74,6 +77,52 @@ export function goalMatches(goal, query) {
   ]
     .filter(Boolean)
     .some((t) => String(t).toLowerCase().includes(q));
+}
+
+const when = (v) => {
+  const t = typeof v === "number" ? v : Date.parse(v || "");
+  return Number.isFinite(t) ? t : 0;
+};
+
+/**
+ * The Jobs list: the jobs and the bots' own runs together, what waits on
+ * you first, then newest started first (LJV-003, John 2026-12-28: a run
+ * under a heading of its own, below every job, wasn't found).
+ * [{ kind: "job"|"goal", id, job? | goal? }]
+ */
+export function jobsAndRuns(jobs = [], goals = []) {
+  const items = [
+    ...jobs.map((job) => ({
+      kind: "job",
+      id: job.id,
+      job,
+      at: when(job.createdAt),
+      needs: job.status === "needs-you",
+    })),
+    ...goals.map((goal) => ({
+      kind: "goal",
+      id: goal.id,
+      goal,
+      at: when(goal.startedAt || goal.createdAt || goal.updatedAt),
+      needs: goalBucket(goal) === "needs-you",
+    })),
+  ];
+  return items
+    .map((x, i) => [x, i])
+    .sort(([a, i], [b, k]) => b.needs - a.needs || b.at - a.at || i - k)
+    .map(([x]) => x);
+}
+
+/** A run's word, as a job's: "Done · 2 min", "Needs you", "Failed". */
+export function goalRowWord(goal) {
+  if (goalBucket(goal) === "needs-you") return "Needs you";
+  const word = goalLabel(shownStatus(goal));
+  if (word !== "Done" || !isBotJob(goal) || !goal.startedAt) return word;
+  const took = tookText({
+    createdAt: new Date(when(goal.startedAt)).toISOString(),
+    endedAt: new Date(when(goal.updatedAt || goal.startedAt)).toISOString(),
+  });
+  return took ? `${word} · ${took}` : word;
 }
 
 /** A job's colour (dash-react StatusBadge state). */
@@ -186,6 +235,8 @@ export function jobScreenSteps(job, ahead = [], now = Date.now()) {
     const ended = r.tone === "done" && !skipped;
     return {
       key: r.key,
+      name: r.name,
+      text: r.text,
       title: r.text ? `${r.name} · ${r.text}` : r.name,
       state,
       word,

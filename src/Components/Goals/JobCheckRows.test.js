@@ -248,7 +248,9 @@ describe("See checks in the dashboard's Jobs tab", () => {
     const pane = await screen.findByTestId("job-detail-pane");
     // The done step folds to a line (DASH-168); opened, it lists every
     // check of its try (DASH-150).
-    fireEvent.click(await within(pane).findByRole("button", { name: /Coder/ }));
+    fireEvent.click(
+      await within(pane).findByRole("button", { name: "View its work: Coder" }),
+    );
     await waitFor(() =>
       expect(within(pane).getByTestId("job-check-list")).toBeInTheDocument(),
     );

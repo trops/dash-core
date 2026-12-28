@@ -14,8 +14,10 @@ function setup() {
   goalController.init({ dataDir: tempDir("dash-goalctl-") });
   const removed = [];
   const forgot = [];
+  const starts = new Map();
   goalController.useRuns({
     runsFor: (goalId) => [{ goalId, botId: "b", status: "completed" }],
+    starts: () => starts,
     removeRuns: (goalId) => {
       removed.push(goalId);
       return 1;
@@ -23,7 +25,7 @@ function setup() {
     forget: (goalId) => forgot.push(goalId),
   });
   const store = goalController.store();
-  return { store, removed, forgot };
+  return { store, removed, forgot, starts };
 }
 
 describe("goalController", () => {
@@ -33,6 +35,14 @@ describe("goalController", () => {
     assert.equal(goalController.list("7").length, 1);
     assert.deepEqual(goalController.list(null), []);
     assert.equal(goalController.get(goal.id).runs.length, 1);
+  });
+
+  it("says when a goal's first run started, before the goal was made", () => {
+    const { store, starts } = setup();
+    const { goal } = store.createGoal({ workspaceId: "7", title: "G" });
+    assert.equal("startedAt" in goalController.list("7")[0], false);
+    starts.set(goal.id, 5);
+    assert.equal(goalController.list("7")[0].startedAt, 5);
   });
 
   it("deleting a goal removes its runs; a busy one is kept", () => {

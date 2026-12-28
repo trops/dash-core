@@ -126,10 +126,11 @@ describe("JobScreenDetail", () => {
       screen.getByText("Job #12 · Code Factory · try 1"),
     ).toBeInTheDocument();
     const lines = await screen.findAllByTestId("job-step-line");
-    expect(lines[0]).toHaveTextContent("Triage · picked up DASH-251");
-    expect(lines[0]).toHaveTextContent("21 s");
+    expect(lines[0]).toHaveTextContent("Triage finished");
+    expect(lines[0]).toHaveTextContent("21s");
+    expect(lines[0]).toHaveTextContent("picked up DASH-251");
     expect(lines[1]).toHaveTextContent("Coder");
-    expect(lines[1]).toHaveTextContent("Working");
+    expect(lines[1]).toHaveTextContent("is working");
     // Nothing waits on you: the bar has only its own two buttons.
     expect(
       within(screen.getByTestId("job-foot")).getAllByRole("button"),
@@ -389,7 +390,9 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
       screen.getByText("Its checks, if it has any, run after it answers."),
     ).toBeInTheDocument();
     // Triage is done: its row opens it.
-    fireEvent.click(screen.getByRole("button", { name: "Triage's log" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "View its work: Triage" }),
+    );
     await waitFor(() =>
       expect(screen.getAllByTestId("job-step-log")).toHaveLength(2),
     );
