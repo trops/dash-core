@@ -166,7 +166,7 @@ Bots stay a power-user feature. Multi-bot workflows remain hand-assembled and un
 **Edge Cases:**
 
 - Dashboard deleted → its team's bots become unassigned and paused (never deleted silently); the lead is deleted. _(DASH-347: a bot still on another team only leaves this one and isn't paused.)_
-- Dashboard duplicated → bots are not duplicated; the copy gets its own (idle) lead and an empty team.
+- Dashboard duplicated → its bots come along as copies, the lead included (John, 2026-12-28: Duplicate brings what publishing would). Settings › Dashboards › ⋯ has **Duplicate** and, when the dashboard has bots, **Duplicate without bots** (its own idle lead, an empty team). Create's "Copy one of yours" makes the same copy (`utils/dashboardTeamCopy.js`). A bot is copied whole (folders, fixed steps, checks, skills, permission level, what it does after); its hand-ons, widget triggers and checks point at the copy. The team's settings and spending limits come too (`electron/bots/teamCopy.js`). Not copied: conversations, runs, memory, Always allow permissions, the registry package it came from, and taking work from other apps. Copied bots start off, like every new bot; the lead doesn't. If anything can't be saved, no copied bots are left behind.
 
 **Implementation notes (slice 1, 2026-10-01):**
 
