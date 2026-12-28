@@ -72,7 +72,10 @@ const methods = {
     const store = goalController.store();
     if (!store) return [];
     const job = jobId && this._jobs ? this._jobs.get(jobId) : null;
-    const ids = ((job && job.steps) || []).map((s) => s.goalId);
+    // A reused step's are kept with the try that made them.
+    const ids = ((job && job.steps) || []).map(
+      (s) => s.goalId || (s.reused && s.reused.goalId),
+    );
     if (goalId) ids.push(goalId);
     const kept = picturesOfGoals(
       [...new Set(ids.filter(Boolean))].map((id) => store.getGoal(id)),

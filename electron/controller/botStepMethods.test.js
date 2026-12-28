@@ -631,6 +631,35 @@ describe("a check in setup (CHK-009)", () => {
     );
   });
 
+  it("a reused step's pictures are still the job's", (t) => {
+    const goals = {
+      g1: {
+        id: "g1",
+        tasks: [
+          {
+            history: [
+              {
+                stepId: "step_work",
+                botName: "Designer",
+                pictures: [{ file: "a.png", label: "Drawing" }],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    t.mock.method(goalController, "store", () => ({
+      getGoal: (id) => goals[id] || null,
+    }));
+    const { ctl } = fakeCtl({
+      bot,
+      job: { steps: [{ botId: "designer", reused: { goalId: "g1" } }] },
+    });
+    const [p] = methods._picturesOfJob.call(ctl, "job1");
+    assert.equal(p.label, "Drawing");
+    assert.equal(p.goalId, "g1");
+  });
+
   it("runs in its bot's folder when the job has no workspace", async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
     fs.writeFileSync(path.join(dir, "after.png"), PNG);
