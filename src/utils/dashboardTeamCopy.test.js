@@ -1,7 +1,12 @@
 /**
  * Copy one of your dashboards, its team included (Create, mark 72).
  */
-import { copyDashboardWithTeam, swapBots, teamOf } from "./dashboardTeamCopy";
+import {
+  copyDashboardWithTeam,
+  duplicateWithTeam,
+  swapBots,
+  teamOf,
+} from "./dashboardTeamCopy";
 
 const ev = (ref, id) => `bot:${ref}[${id}].completed`;
 const WS = {
@@ -108,35 +113,117 @@ test("one id inside another is never half-swapped", () => {
   expect(swapBots({ a: "b_1", b: "b_10" }, pairs)).toEqual({ a: "x", b: "y" });
 });
 
-test("its team's shared values come along", async () => {
+test("a bot comes whole: folders, fixed steps, permissions level, what it does after; never its sessions, ids or package", async () => {
+  const { save, saves } = saver();
+  const bot = {
+    id: "b_cod",
+    name: "Coder",
+    ref: "trops/coder",
+    workspaceId: 1,
+    teams: ["1", "2"],
+    instructions: "Write code",
+    approvalPolicy: "unattended",
+    projects: ["{workRoot}/app"],
+    setup: [{ run: "npm ci" }],
+    after: { pass: [{ do: "lead" }] },
+    commands: { allow: ["npm"] },
+    someSettingAddedLater: 1,
+    session: { state: "s" },
+    chatSession: { state: "c" },
+    teamSessions: { 2: {} },
+    installedFrom: { package: "trops/coder" },
+    createdAt: "2026-01-01",
+  };
+  await copyDashboardWithTeam(WS, { bots: [bot], save, now: 99 });
+  expect(saves).toEqual([
+    {
+      name: "Coder",
+      workspaceId: "99",
+      instructions: "Write code",
+      approvalPolicy: "unattended",
+      projects: ["{workRoot}/app"],
+      setup: [{ run: "npm ci" }],
+      after: { pass: [{ do: "lead" }] },
+      commands: { allow: ["npm"] },
+      someSettingAddedLater: 1,
+      subscriptions: [],
+    },
+  ]);
+});
+
+test("a widget that starts a bot does so on the copy, not from the original dashboard", async () => {
+  const { save, saves } = saver();
+  const sub = {
+    eventType: "trops.x.Board[5].picked",
+    source: { kind: "widget", instanceId: "5", workspaceId: "1" },
+  };
+  await copyDashboardWithTeam(WS, {
+    bots: [
+      { id: "b_1", name: "Planner", workspaceId: 1, subscriptions: [sub] },
+    ],
+    save,
+    now: 99,
+  });
+  expect(saves[1]).toEqual({
+    id: "new_1",
+    subscriptions: [{ ...sub, source: { ...sub.source, workspaceId: "99" } }],
+  });
+});
+
+test("its team's settings are copied, each bot named with its copy", async () => {
   const { save } = saver();
-  const setTeamValues = jest.fn(async () => ({}));
+  const copyTeamSettings = jest.fn(async () => ({ ok: true }));
   await copyDashboardWithTeam(WS, {
     bots: BOTS,
     save,
     now: 7,
-    getTeamValues: async () => ({
-      declared: [{ name: "repoUrl" }],
-      values: { repoUrl: "x" },
-    }),
-    setTeamValues,
+    copyTeamSettings,
   });
-  expect(setTeamValues).toHaveBeenCalledWith(7, {
-    declare: [{ name: "repoUrl" }],
-    values: { repoUrl: "x" },
-  });
+  expect(copyTeamSettings).toHaveBeenCalledWith(1, 7, [
+    { from: "b_lead", to: "new_1" },
+    { from: "b_tri", to: "new_2" },
+    { from: "b_cod", to: "new_3" },
+  ]);
 });
 
-test("its workflow's name comes along", async () => {
-  const { save } = saver();
-  const setWorkflowName = jest.fn(async () => ({}));
-  await copyDashboardWithTeam(WS, {
-    bots: BOTS,
-    save,
-    now: 8,
-    getTeamSettings: async (id) =>
-      id === 1 ? { workflowName: "Fix DASH bugs" } : {},
-    setWorkflowName,
+describe("duplicateWithTeam", () => {
+  afterEach(() => delete window.mainApi);
+
+  test("saves the bots, then the dashboard", async () => {
+    const { save } = saver();
+    window.mainApi = { bots: { save, list: async () => BOTS } };
+    const saveDashboard = jest.fn(async (d) => d);
+    const made = await duplicateWithTeam(WS, { saveDashboard });
+    expect(made.name).toBe("Code Factory (Copy)");
+    expect(made.workflow.first).toBe("new_2");
   });
-  expect(setWorkflowName).toHaveBeenCalledWith(8, "Fix DASH bugs");
+
+  test("leaves no bots behind when a bot or the dashboard can't be saved", async () => {
+    const { save } = saver();
+    const remove = jest.fn(async () => true);
+    window.mainApi = { bots: { save, delete: remove, list: async () => BOTS } };
+    const full = async () => {
+      throw new Error("disk full");
+    };
+    await expect(
+      duplicateWithTeam(WS, { saveDashboard: full }),
+    ).rejects.toThrow("disk full");
+    expect(remove.mock.calls.map((c) => c[0])).toEqual([
+      "new_1",
+      "new_2",
+      "new_3",
+    ]);
+
+    remove.mockClear();
+    let n = 0;
+    window.mainApi.bots.save = async (d) => {
+      n += 1;
+      if (n === 2) throw new Error("no");
+      return { ...d, id: "only" };
+    };
+    const saveDashboard = jest.fn();
+    await expect(duplicateWithTeam(WS, { saveDashboard })).rejects.toThrow();
+    expect(remove.mock.calls).toEqual([["only"]]);
+    expect(saveDashboard).not.toHaveBeenCalled();
+  });
 });

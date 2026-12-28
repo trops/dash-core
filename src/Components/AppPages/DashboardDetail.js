@@ -77,7 +77,7 @@ export function teamText(team) {
 /**
  * DashboardDetail — a dashboard on Settings › Dashboards (DASH-301, the
  * mockup). A header — "Dashboard · in <folder>", the name renamed in place,
- * Open and a ··· menu (Duplicate, Export ZIP with / without bots,
+ * Open and a ··· menu (Duplicate with / without bots, Export ZIP with / without bots,
  * Publish…, Dashboard settings…, Remove from <profile>, Delete
  * dashboard…) — then flat sections:
  *
@@ -249,6 +249,13 @@ export const DashboardDetail = ({
                     label: "Duplicate",
                     icon: "clone",
                     onClick: () => onDuplicate(ws),
+                  }
+                : null,
+              onDuplicate && hasBots
+                ? {
+                    label: "Duplicate without bots",
+                    icon: "clone",
+                    onClick: () => onDuplicate(ws, { withBots: false }),
                   }
                 : null,
               {
