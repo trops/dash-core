@@ -3,6 +3,7 @@
  * brand colour, its category and what a bot can work with there. Logos are
  * from Simple Icons (CC0).
  */
+import { OWN, connectorOf } from "../../../utils/connectorIdentity";
 import logos from "./logos.json";
 
 const INFO = {
@@ -183,6 +184,21 @@ export function lookOf(...names) {
     glyph: black ? "#0b0c12" : l > 0.78 ? "#111" : "#fff",
   };
 }
+
+/** Who makes a server, for its label: "Official" (the company itself) or
+ * "Community". Null when Dash can't say. */
+export function madeBy(server) {
+  const is = connectorOf({
+    type: server.id,
+    providerClass: "mcp",
+    mcpConfig: server.mcpConfig,
+  });
+  return is && is.id !== OWN && ["Official", "Community"].includes(is.label)
+    ? is.label
+    : null;
+}
+export const isOfficial = (app) =>
+  [app.mcp, app.api].some((s) => !!s && madeBy(s) === "Official");
 
 const isFolder = (f) => /^directory/.test(f.type || "");
 
@@ -441,13 +457,17 @@ export const needsSetup = (app) =>
 
 // The switches over an app list; each one on narrows it.
 const WAYS = {
+  // With API on alone, it's the API that has to be the company's own.
+  Official: (a, on) =>
+    isOfficial(on.includes("API") && !on.includes("MCP") ? { api: a.api } : a),
   MCP: (a) => !!a.mcp,
   API: (a) => !!a.api,
   "Sign in": (a) => !!a.mcp && howOf(a.mcp) === "Sign in",
   "No key": (a) => [a.mcp, a.api].some((s) => s && howOf(s) === "No key"),
 };
-export const WAY_NAMES = Object.keys(WAYS);
+export const FILTER_NAMES = Object.keys(WAYS);
+export const WAY_NAMES = FILTER_NAMES.filter((w) => w !== "Official");
 export const byWays = (apps, on) =>
-  apps.filter((a) => on.every((w) => WAYS[w](a)));
+  apps.filter((a) => on.every((w) => WAYS[w](a, on)));
 export const flip = (list, x) =>
   list.includes(x) ? list.filter((y) => y !== x) : [...list, x];

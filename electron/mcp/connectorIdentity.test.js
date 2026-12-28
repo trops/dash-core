@@ -71,6 +71,37 @@ describe("connectorOf", () => {
     }
   });
 
+  it("an address the company gave the user is its own, and only surely", () => {
+    const algolia = (url, field = "{{url}}") =>
+      connectorOf(
+        {
+          type: "algolia",
+          providerClass: "mcp",
+          mcpConfig: { transport: "streamable_http", url: field },
+        },
+        { url },
+      );
+    const theirs = { id: OWN, label: "Official", maker: "Algolia" };
+    assert.deepEqual(algolia("https://mcp.eu.algolia.com/1/a/mcp"), theirs);
+    assert.deepEqual(algolia("https://abc.algolia.net/mcp"), theirs);
+    for (const url of [
+      "http://mcp.eu.algolia.com/mcp",
+      "https://algolia.com.evil.io/mcp",
+      "https://notalgolia.com/mcp",
+      "https://mcp.algolia.com@evil.io/mcp",
+      "https://evil.io\\.algolia.com/mcp",
+      "https://evil.io/?x=.algolia.com",
+      "not an address",
+      undefined,
+    ]) {
+      assert.deepEqual(algolia(url), { id: OWN, label: "Custom" });
+    }
+    assert.equal(
+      algolia("https://mcp.eu.algolia.com", "https://{{url}}.io").label,
+      "Custom",
+    );
+  });
+
   it("an app's API through OpenConnector", () => {
     const c = mcp({ transport: "openconnector", service: "algolia" });
     assert.equal(c.id, "@oomol-lab/open-connector/algolia");

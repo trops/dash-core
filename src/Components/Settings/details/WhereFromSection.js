@@ -20,16 +20,20 @@ export const WhereFromSection = ({ provider }) => {
     : c.label === "Built into Dash"
       ? "Dash"
       : "Not known";
+  // The company's own, at an address it gave only them.
+  const theirs = c.id === OWN && !!c.maker;
   const rows = [
-    [
-      "Connector",
-      c.id === OWN ? (
-        "Custom server"
-      ) : (
-        <span className="font-mono text-xs">{c.id}</span>
-      ),
-    ],
-    c.id === OWN ? null : ["Made by", maker],
+    theirs
+      ? null
+      : [
+          "Connector",
+          c.id === OWN ? (
+            "Custom server"
+          ) : (
+            <span className="font-mono text-xs">{c.id}</span>
+          ),
+        ],
+    c.id === OWN && !theirs ? null : ["Made by", maker],
     c.source
       ? [
           "Source",

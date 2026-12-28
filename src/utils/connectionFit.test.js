@@ -60,6 +60,9 @@ test("what each connection is shows under its name, the user's own too", () => {
   expect(is({ id: OC })).toBe(OC);
   expect(is({ id: "own", runs: "@x/files" })).toBe("Custom · @x/files");
   expect(is({ id: "own" })).toBe("Custom");
+  expect(is({ id: "own", label: "Official", maker: "Algolia" })).toBe(
+    "Official · Algolia",
+  );
   expect(is(null)).toBeNull();
 });
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../Bots/BotFace";
-import { AppLogo, lookVars } from "./AppLogo";
-import { fieldsOf, howOf, isSignIn, slug } from "./apps";
+import { AppLogo, MadeBy, lookVars } from "./AppLogo";
+import { fieldsOf, howOf, isSignIn, madeBy, slug } from "./apps";
 
 const CAN = {
   github: [
@@ -82,7 +82,10 @@ const Ways = ({ app, via, onPick }) => {
           aria-pressed={via === v}
           onClick={() => onPick(v)}
         >
-          <b>{title}</b>
+          <b>
+            {title}
+            {madeBy(app[v]) ? <MadeBy label={madeBy(app[v])} /> : null}
+          </b>
           <span>{hint}</span>
         </button>
       ))}
