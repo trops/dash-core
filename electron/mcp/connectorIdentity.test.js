@@ -48,6 +48,29 @@ describe("connectorOf", () => {
     }
   });
 
+  it("the user's own: what it runs, and nothing that could be a key", () => {
+    const run = (command, ...args) =>
+      mcp({ transport: "stdio", command, args });
+    const pkg =
+      "/u/_npx/a1/node_modules/@modelcontextprotocol/server-filesystem";
+    assert.deepEqual(run("node", `${pkg}/dist/index.js`, "/u/files"), {
+      id: OWN,
+      label: "Your own",
+      runs: "@modelcontextprotocol/server-filesystem",
+    });
+    assert.equal(
+      run("python3", "/u/code/notes/server.py").runs,
+      "notes/server.py",
+    );
+    for (const c of [
+      run("node", "--token", "sk-secret", "/u/x/server.js"),
+      run("mytool", "sk-secret"),
+      mcp({ transport: "streamable_http", url: "{{url}}" }),
+    ]) {
+      assert.deepEqual(c, { id: OWN, label: "Your own" });
+    }
+  });
+
   it("an app's API through OpenConnector", () => {
     const c = mcp({ transport: "openconnector", service: "algolia" });
     assert.equal(c.id, "@oomol-lab/open-connector/algolia");

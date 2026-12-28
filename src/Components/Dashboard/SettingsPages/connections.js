@@ -25,7 +25,7 @@
  */
 import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { botsOnTeam } from "../../Bots/teamUtils";
-import { connectionOption } from "../../../utils/connectionFit";
+import { connectionOption, whatItIs } from "../../../utils/connectionFit";
 import { canUseProvider } from "../../../utils/providerUtils";
 import { sharedConnection } from "../../../utils/providerResolution";
 import {
@@ -232,6 +232,7 @@ export function buildConnections({
       accounts: list.map((p) => ({
         name: p.name,
         isDefaultForType: !!p.isDefaultForType,
+        is: whatItIs(p),
       })),
       connectors,
       saved,
@@ -255,6 +256,7 @@ export function accountOptions(svc) {
   return svc.accounts.map((a) => ({
     value: a.name,
     label: accountLabel(a),
+    ...(a.is ? { description: a.is } : {}),
   }));
 }
 

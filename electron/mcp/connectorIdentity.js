@@ -105,7 +105,11 @@ const HOSTS = {
 // "@<username>/<name>", as the Dash registry names a package.
 const REGISTRY_ID = /^@[a-z0-9][\w.-]*\/[a-z0-9][a-z0-9-]*$/i;
 
-const own = () => ({ id: OWN, label: "Your own" });
+const own = (runs) => ({
+  id: OWN,
+  label: "Your own",
+  ...(runs ? { runs } : {}),
+});
 const base = (cmd) =>
   String(cmd || "")
     .split(/[\\/]/)
@@ -136,6 +140,27 @@ function packageRun(command, args) {
     : null;
 }
 
+/**
+ * What the user's own server runs, to tell it by (never what it's matched or
+ * published by): the package its script is in, else the script's folder and
+ * name. Only the script itself, right after the program that runs it: any
+ * other argument could be a key.
+ */
+function scriptRun(command, args) {
+  if (!/^(node|bun|deno|python3?|tsx)$/i.test(base(command))) return null;
+  const script = String((args || [])[0] || "");
+  if (!/\.(js|mjs|cjs|ts|py)$/i.test(script) || /[{}]/.test(script))
+    return null;
+  const parts = script.split(/[\\/]/).filter(Boolean);
+  const at = parts.lastIndexOf("node_modules") + 1;
+  if (at && parts[at + 1]) {
+    return parts[at].startsWith("@")
+      ? `${parts[at]}/${parts[at + 1]}`
+      : parts[at];
+  }
+  return parts.slice(-2).join("/");
+}
+
 function hostOf(url) {
   // A placeholder anywhere in the host is the user's own address.
   const m = /^https:\/\/([^/?#{}@]+)(?:[/?#]|$)/i.exec(String(url || ""));
@@ -146,7 +171,8 @@ function hostOf(url) {
  * @param {object} p  a saved provider ({ type, providerClass, mcpConfig })
  * @returns {null | { id: string, label: "Official"|"Community"|"Your own"|
  *   "Built into Dash"|"Through Claude", maker?: string, notBy?: string,
- *   source?: string, published?: string }}  null: a key or a live data connection
+ *   source?: string, published?: string, runs?: string }}  runs: what the
+ *   user's own server is, for showing. null: a key or a live data connection
  */
 function connectorOf(p) {
   const c = p && p.mcpConfig;
@@ -192,13 +218,13 @@ function whatItIs(p, c) {
       return { id: host, label: "Official", maker: HOSTS[host] };
     }
     // From the public MCP list: anyone can add the same one.
-    return host && c.publicId ? { id: host, label: "Community" } : own();
+    return host && c.publicId ? { id: host, label: "Community" } : own(host);
   }
   if ((c.args || []).some((a) => String(a).includes("{{MCP_DIR}}"))) {
     return { id: `@trops/dash-core/${p.type}`, label: "Built into Dash" };
   }
   const run = packageRun(c.command, c.args);
-  if (!run) return own();
+  if (!run) return own(scriptRun(c.command, c.args));
   const known = PACKAGES[run.name] || {};
   const page = run.npm
     ? `https://www.npmjs.com/package/${run.name}`
