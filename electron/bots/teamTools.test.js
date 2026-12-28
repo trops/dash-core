@@ -86,6 +86,9 @@ const deps = {
   },
   isRunning: (id) => id === "b1",
   isPaused: () => false,
+  listJobs: () => [],
+  getTeamSettings: () => ({}),
+  listApprovals: () => [],
 };
 const lead = { workspaceId: "7", botId: "lead_7" };
 
@@ -95,6 +98,9 @@ describe("teamTools definitions", () => {
     assert.deepEqual(
       TEAM_TOOLS.map((t) => t.name),
       [
+        "team_jobs",
+        "team_workflow",
+        "team_settings",
         "team_list_bots",
         "team_get_bot",
         "team_recent_runs",

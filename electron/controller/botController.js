@@ -10070,6 +10070,13 @@ const botController = {
           findProviders: (teamCtx, capability) =>
             this._findProviders(teamCtx, capability),
           listProviders: () => this.listToolSources(caller.workspaceId),
+          // What it knows of its dashboard itself (TEAM-002 AC11).
+          listJobs: (workspaceId) =>
+            this._jobs ? this._jobs.list({ workspaceId }) : [],
+          getTeamSettings: (workspaceId) =>
+            this._store.getTeamSettings(workspaceId),
+          listApprovals: () =>
+            this._approvals.list().map((a) => a.request || {}),
           askBot: (_teamCtx, member, request) =>
             this._leadAskBot(caller, member, request),
           askDashTeam: (_teamCtx, role, request) =>
