@@ -1,7 +1,7 @@
 /**
  * The picked job on a dashboard's Jobs screen (DASH-339, the screen map's
  * Jobs story): its header, steps, what needs you, Files, What the bots
- * know, Message the team, Stop job and Run again from here, and the ⋯
+ * know, Ask the lead, Stop job and Run again from here, and the ⋯
  * menu's Copy log and Delete job. Plus the screen's pure view.
  */
 import React from "react";
@@ -211,22 +211,19 @@ describe("JobScreenDetail", () => {
     expect(await screen.findByText("Log copied.")).toBeInTheDocument();
   });
 
-  it("Message the team goes to its lead, about this job", async () => {
+  it("Ask the lead opens the lead's panel about this job; no message box here", async () => {
+    const asked = [];
+    const on = (e) => asked.push(e.detail);
+    window.addEventListener("dash:ask-lead-about-job", on);
     show(RUNNING);
-    const box = await screen.findByLabelText("Message the team");
-    const send = screen.getByRole("button", { name: "Send" });
-    expect(send).toBeDisabled();
-    fireEvent.change(box, { target: { value: "Use the shared helper" } });
-    fireEvent.click(send);
-    await waitFor(() => expect(calls.asked).toHaveLength(1));
-    expect(calls.asked[0]).toEqual([
-      "lead1",
-      "About job #12 · DASH-251 · formatCount(-1200): Use the shared helper",
-      true,
-    ]);
-    expect(
-      await screen.findByText("Sent to Code Factory Lead."),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ask the lead" }),
+    );
+    window.removeEventListener("dash:ask-lead-about-job", on);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].jobId).toBe(RUNNING.id);
+    expect(asked[0].workspaceId).toBe(RUNNING.workspaceId);
+    expect(screen.queryByLabelText("Message the team")).toBeNull();
   });
 });
 

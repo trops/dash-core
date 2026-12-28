@@ -81,7 +81,7 @@ never shown (DASH-168).
         show with the steps.
   - [x] AC3 (DASH-339): a failed job's row has **Retry** (run again from where it stopped).
   - [x] AC4 (DASH-339): **Message the team** sends the text to the job's lead, in its conversation, as
-        "About job #N · <title>: <text>".
+        "About job #N · <title>: <text>". Replaced 2026-12-27 by **Ask the lead** (lead-workspace AC10d).
 - The panel: NEEDS YOU first (each "#43 · Triage asks you a question", the
   job's title under it; a click opens job #43 on the Jobs page at that
   step), RUNNING as each job's compact Build log ("Bot 6 of 9 · running for

@@ -58,7 +58,14 @@ jest.mock("../LeadWorkspace/LeadWorkspace", () => {
           "data-layout": p.layout,
           "data-expanded": String(!!p.expanded),
           "data-sent": p.sendRequest ? p.sendRequest.text : "",
+          "data-about": p.aboutJob ? p.aboutJob.text : "",
+          "data-asks": p.aboutJob ? p.aboutJob.questions.join("|") : "",
         },
+        React.createElement(
+          "button",
+          { onClick: () => p.aboutJob && p.aboutJob.clear() },
+          "stop asking about it",
+        ),
         React.createElement(
           "button",
           { onClick: () => p.onActiveChange(true) },
@@ -760,5 +767,35 @@ describe("PlannerRail — every team's lead in the right sidebar (Release 7c)", 
     expect(names()[2]).toBe("Close Dash Lead");
     pick(/^Open Code Factory lead/);
     expect(key()).toBe("lead:lead1");
+  });
+});
+
+describe("Ask the lead about a job (PRD AC10d)", () => {
+  const ask = () =>
+    act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("dash:ask-lead-about-job", {
+          detail: { jobId: "job_11", workspaceId: "1", job: JOBS[1] },
+        }),
+      );
+    });
+  const stub = () => screen.getByTestId("lead-stub");
+
+  it("opens the panel on that dashboard's lead, with the job and its questions; ✕ ends it", async () => {
+    render(<Rail ws="1" />);
+    await ask();
+    expect(screen.getByTestId("planner-rail")).toBeVisible();
+    expect(stub()).toHaveAttribute("data-key", "lead:lead1");
+    expect(stub()).toHaveAttribute("data-about", "Job #11 · formatBytes");
+    expect(stub().getAttribute("data-asks")).toMatch(/^What changed\?/);
+    fireEvent.click(screen.getByText("stop asking about it"));
+    expect(stub()).toHaveAttribute("data-about", "");
+  });
+
+  it("another dashboard ends it", async () => {
+    const { rerender } = render(<Rail ws="1" />);
+    await ask();
+    rerender(<Rail ws="2" />);
+    await waitFor(() => expect(stub()).toHaveAttribute("data-about", ""));
   });
 });

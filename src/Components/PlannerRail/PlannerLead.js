@@ -35,6 +35,7 @@ import { defaultLeadRequest } from "./plannerRailView";
  *   head: { name, botId }
  * @param {string} [panelLead]  the name in the panel's head (DASH-330):
  *   the chat doesn't say it again when it's with that lead
+ * @param {object|null} [aboutJob]  the job it's asked about (useAboutJob)
  * @param {object} [latest]  each lead's newest chat ({ [leadKey]: id }):
  *   the Lead opens straight into it (DASH-308)
  */
@@ -52,6 +53,7 @@ const PlannerLeadView = ({
   onExpand,
   latest = null,
   panelLead = null,
+  aboutJob = null,
   onWith,
 }) => {
   const [asked, setAsked] = useState(request);
@@ -101,6 +103,7 @@ const PlannerLeadView = ({
         onClose={onBack}
         sendRequest={sendRequest}
         panelLead={panelLead}
+        aboutJob={aboutJob}
         onWith={onWith}
       />
     </div>

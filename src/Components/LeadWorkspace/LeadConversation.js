@@ -1,7 +1,12 @@
 import React, { useState } from "react";
 import { AskStep } from "../Create/AskStep";
 import { BotChat } from "../Bots/BotChat";
-import { Button3, ConfirmationModal, FontAwesomeIcon } from "@trops/dash-react";
+import {
+  Button3,
+  ButtonIcon3,
+  ConfirmationModal,
+  FontAwesomeIcon,
+} from "@trops/dash-react";
 import { DashTeamApprovals } from "../Bots/DashTeamApprovals";
 import { LOOKS_GOOD, PLEASANTRY, railChipsShown } from "./leadHelpers";
 import { makingAbout } from "./workspaceStart";
@@ -27,6 +32,7 @@ import { BotFace } from "../Bots/BotFace";
  */
 export const LeadConversation = ({ ws }) => {
   const {
+    aboutJob,
     aboutShown,
     all,
     answering,
@@ -252,6 +258,24 @@ export const LeadConversation = ({ ws }) => {
           </span>
         </div>
       ) : null}
+      {/* The job it's asked about, from the Jobs screen's Ask the lead (PRD
+          AC10d): told with each message until its ✕. */}
+      {aboutJob ? (
+        <div
+          className="flex-shrink-0 flex flex-row items-center justify-between gap-2 px-4 pt-2 text-sm"
+          data-testid="lead-about-job"
+        >
+          <span className="truncate">
+            <span className={muted}>About</span>{" "}
+            <span className={`font-semibold ${strong}`}>{aboutJob.text}</span>
+          </span>
+          <ButtonIcon3
+            icon="xmark"
+            ariaLabel={`Stop asking about ${aboutJob.text}`}
+            onClick={aboutJob.clear}
+          />
+        </div>
+      ) : null}
       {leaving ? (
         <ConfirmationModal
           isOpen
@@ -362,7 +386,11 @@ export const LeadConversation = ({ ws }) => {
             hideMessage={hideMessage}
             // A typed reply takes the plan (and the changes made to it on
             // the right) along, so a change reaches the Planner whole.
-            prepareSend={(t) => withPlanContext(t, wp.plan, wp.takeEdits())}
+            prepareSend={(t) => {
+              const full = withPlanContext(t, wp.plan, wp.takeEdits());
+              return aboutJob ? aboutJob.tell(full) : full;
+            }}
+            prepareFirst={aboutJob ? aboutJob.tell : undefined}
             // A typed "yes" to a plan that can be built builds it, as Yes;
             // a reply while the plan has questions answers them — straight
             // to the Planner.
@@ -450,7 +478,9 @@ export const LeadConversation = ({ ws }) => {
                 answering,
                 walking,
               })
-                ? RAIL_STARTERS
+                ? aboutJob
+                  ? aboutJob.questions
+                  : RAIL_STARTERS
                 : null
             }
             hint={null}

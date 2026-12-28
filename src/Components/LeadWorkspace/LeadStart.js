@@ -21,6 +21,7 @@ import { RAIL_STARTERS } from "../PlannerRail/plannerRailView";
  */
 export const LeadStart = ({ ws }) => {
   const {
+    aboutJob,
     ask,
     backToWays,
     composer,
@@ -251,7 +252,13 @@ export const LeadStart = ({ ws }) => {
           above={
             railBox ? (
               <RailSuggestions
-                items={start.starters.length ? start.starters : RAIL_STARTERS}
+                items={
+                  aboutJob
+                    ? aboutJob.questions
+                    : start.starters.length
+                      ? start.starters
+                      : RAIL_STARTERS
+                }
                 onPick={(t) => ask(t)}
               />
             ) : null

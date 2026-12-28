@@ -1,9 +1,10 @@
 /**
  * JobScreenDetail — the picked job on a dashboard's Jobs screen (DASH-339,
  * the screen map's Jobs story): a header with its state, "Job #12 · Code
- * Factory · try 1", Open <ticket> and ⋯ (Copy log, Delete job); its title;
+ * Factory · try 1", Ask the lead (its panel opens beside the screen, about
+ * this job: PRD AC10d), Open <ticket> and ⋯ (Copy log, Delete job); its title;
  * its steps (the one that waits on you says what for, in its place); Files;
- * What the bots know; Message the team (through its lead); and the bar at
+ * What the bots know; and the bar at
  * the foot: Stop job, Run again from here, and what the waiting step needs
  * from you (Approve / Send back, a question, a tool approval), in view
  * however long the job is (lead-workspace PRD AC10a, AC10b).
@@ -24,7 +25,6 @@ import {
   Code,
   ConfirmationModal,
   FontAwesomeIcon,
-  InputText,
   ListRow,
   Panel,
   PanelHeader,
@@ -35,6 +35,7 @@ import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
 import { useJob, useJobAhead } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
 import { FailureHeader } from "./FailureHeader";
+import { askLeadAbout } from "./aboutJob";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
 import { StepNeedsYou, useApprovals } from "./NeedsYouCards";
@@ -129,13 +130,10 @@ export const JobScreenDetail = ({
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
   const jobId = job ? job.id : null;
   useEffect(() => {
     setConfirmDelete(false);
     setNote("");
-    setMessage("");
   }, [jobId]);
   if (!job) return null;
 
@@ -180,28 +178,6 @@ export const JobScreenDetail = ({
     if (!(r && r.ok)) setNote((r && r.error) || "It couldn't be deleted.");
     else if (onDeleted) onDeleted();
   };
-  // Message the team (through its lead): the lead's conversation, about
-  // this job.
-  const send = async () => {
-    const text = message.trim();
-    const api = botsApi();
-    if (!text || !job.leadId || !api || !api.askLead) return;
-    setSending(true);
-    const number = jobNumberText(job);
-    try {
-      const about = [number ? `job ${number}` : "this job", jobTitleText(job)]
-        .filter(Boolean)
-        .join(" · ");
-      await api.askLead(job.leadId, `About ${about}: ${text}`, true);
-      setMessage("");
-      setNote(`Sent to ${job.leadName || "the team's lead"}.`);
-    } catch (e) {
-      setNote("It couldn't be sent.");
-    } finally {
-      setSending(false);
-    }
-  };
-
   return (
     <Panel
       padding={false}
@@ -221,6 +197,12 @@ export const JobScreenDetail = ({
           }
           actions={
             <>
+              <Button2
+                size="sm"
+                title="Ask the lead"
+                disabled={!job.leadId}
+                onClick={() => askLeadAbout(job)}
+              />
               {ticket ? (
                 <Button3
                   size="sm"
@@ -367,28 +349,6 @@ export const JobScreenDetail = ({
           ) : null}
 
           <JobLedger job={job} />
-
-          <div className="flex flex-col gap-2">
-            <Caption>Message the team (through its lead)</Caption>
-            <div className="flex flex-row items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <InputText
-                  ariaLabel="Message the team"
-                  value={message}
-                  onChange={setMessage}
-                  disabled={!job.leadId || sending}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") send();
-                  }}
-                />
-              </div>
-              <Button2
-                title="Send"
-                disabled={!message.trim() || !job.leadId || sending}
-                onClick={send}
-              />
-            </div>
-          </div>
         </div>
         <div
           className="flex-shrink-0 px-5 py-3"
