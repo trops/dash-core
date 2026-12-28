@@ -218,6 +218,8 @@ export const GoalsView = ({
           <SegmentedControl
             size="sm"
             ariaLabel="Show"
+            // On two lines where the list is narrow.
+            className="flex-wrap"
             value={filter}
             onChange={setFilter}
             options={JOB_FILTERS}
@@ -300,7 +302,7 @@ export const GoalsView = ({
         <section
           aria-label="Job"
           className="min-w-0 min-h-0 flex flex-col overflow-hidden"
-          style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 55%)" }}
+          style={{ borderLeft: HAIRLINE, flex: "1 0 min(480px, 58%)" }}
         >
           {selectedJob ? (
             <div
