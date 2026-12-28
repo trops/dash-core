@@ -80,6 +80,10 @@ const PICKUP_MS = 60000;
 
 const ACTIVE = new Set(["queued", "running", "checking"]);
 const WAITING = new Set(["queued", "needs-you"]);
+// Its work is done and its checks wait for you: nothing of it is running.
+// (A step waiting for a paused bot or a budget holds its start in memory.)
+const waitsForAnswer = (s) =>
+  s.status === "needs-you" && !!s.goalId && !s.waiting;
 // "sent-back" (DASH-337): its check sent the work back to another bot,
 // which goes on in the same job; the step ended, the job didn't fail.
 const FINAL = new Set(["done", "failed", "stopped", "sent-back"]);
@@ -935,7 +939,7 @@ function createJobTracker({
 
   /**
    * After a restart: what was still going when Dash closed is stopped, said
-   * plainly. Runs don't survive a restart.
+   * plainly. Runs don't survive a restart; work waiting for your answer does.
    */
   function interruptLeftovers() {
     const teams = new Set();
@@ -971,6 +975,10 @@ function createJobTracker({
         commit(job);
         continue;
       }
+      // All that's open is work waiting for your answer (its approval is on
+      // the ledger, what it hands on is kept: heldWork.js): it still waits.
+      const open = job.steps.filter((s) => !FINAL.has(s.status));
+      if (open.length && open.every(waitsForAnswer)) continue;
       let changed = false;
       for (const s of job.steps) {
         if (ACTIVE.has(s.status) || s.status === "needs-you") {

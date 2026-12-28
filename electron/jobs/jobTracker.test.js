@@ -12,6 +12,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createJobStore } = require("./jobStore");
+const { endGoneWaits } = require("./heldWork");
 const { createJobTracker, jobStatus } = require("./jobTracker");
 
 let dir;
@@ -360,6 +361,62 @@ describe("after the review", () => {
     const ended = t.waitForEnd(job.id);
     t.remove(job.id);
     assert.equal((await ended).status, "stopped");
+  });
+
+  it("waiting for your answer survives a restart; anything else open stops the job", () => {
+    const t = make();
+    const waits = (title) => {
+      const job = t.startJob({ leadId: "l", title });
+      t.startStep(job.id, { botId: "w", botName: "Planner" });
+      t.endStep(job.id, {
+        botId: "w",
+        record: done("x"),
+        checking: { goalId: `g_${title}` },
+      });
+      t.checksMoved(`g_${title}`, "waiting");
+      return job.id;
+    };
+    const plan = waits("plan");
+    const both = waits("both");
+    t.startStep(both, { botId: "other", botName: "Other" });
+    const paused = t.startJob({ leadId: "l" }).id;
+    t.waitStep(paused, { botId: "p", botName: "P", waiting: "paused" });
+
+    const again = make();
+    again.interruptLeftovers();
+    assert.equal(again.get(plan).status, "needs-you");
+    assert.equal(again.get(plan).steps[0].endedAt || null, null);
+    assert.equal(again.get(both).status, "stopped");
+    assert.equal(again.get(paused).status, "stopped");
+    // Approved: its step is done, and the next bot joins the same job.
+    again.checksMoved("g_plan", "passed");
+    again.startStep(plan, { botId: "c", botName: "Coder" });
+    assert.deepEqual(
+      again.get(plan).steps.map((s) => s.status),
+      ["done", "running"],
+    );
+  });
+
+  it("one waiting on an approval that's gone or closed stops, once the ledger is open", () => {
+    const t = make();
+    const ids = ["open", "closed", "gone"].map((g) => {
+      const job = t.startJob({ leadId: "l" });
+      t.startStep(job.id, { botId: "w", botName: "W" });
+      t.endStep(job.id, {
+        botId: "w",
+        record: done("x"),
+        checking: { goalId: g },
+      });
+      t.checksMoved(g, "waiting");
+      return job.id;
+    });
+    const statuses = () => ids.map((id) => t.get(id).status);
+    endGoneWaits(t, { store: () => null });
+    assert.deepEqual(statuses(), ["needs-you", "needs-you", "needs-you"]);
+    const ledger = { open: {}, closed: { closed: true } };
+    endGoneWaits(t, { store: () => ({ getGoal: (g) => ledger[g] || null }) });
+    settle();
+    assert.deepEqual(statuses(), ["needs-you", "stopped", "stopped"]);
   });
 
   it("a task's job whose lead never started stops after a restart", () => {

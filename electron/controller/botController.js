@@ -50,6 +50,7 @@ const { normalizeMcpResult } = require("../bots/mcpResult");
 const BotEventPublisher = require("../bots/BotEventPublisher");
 const { createCheckJobs } = require("../bots/checkJobs");
 const { createJobStore } = require("../jobs/jobStore");
+const { createHeldWork, endGoneWaits } = require("../jobs/heldWork");
 const { createJobTracker, nothingToDo } = require("../jobs/jobTracker");
 const { PausedQueue, drainBot } = require("../bots/pausedQueue");
 const { BusyQueue } = require("../bots/busyQueue");
@@ -829,6 +830,10 @@ const botController = {
       // As it runs: its team's settings filled in (DASH-57).
       getBot: (id, ctx) => this.resolvedBot(id, ctx),
       publisher: this._events,
+      heldWork: createHeldWork({
+        root: path.join(path.dirname(this._botsRoot), "jobs"),
+        box: host.secretBox || null,
+      }),
       patchRun: (id, startedAt, patch) => {
         const r = this._store.patchRun(id, startedAt, patch);
         // The job's step follows its checks (DASH-31).
@@ -838,6 +843,7 @@ const botController = {
         return r;
       },
       getRuns: (id) => this._store.getRuns(id),
+      jobIdOf: (goalId) => this._jobs.jobForGoal(goalId),
       // Where a job's bots work: its pictures may be there (CHK-009).
       workspaceDirOf: (jobId, goalId) => {
         const id = jobId || (goalId && this._jobs.jobForGoal(goalId));
@@ -948,6 +954,7 @@ const botController = {
     // And the ones ended jobs left open before this was done: a moment
     // after start, once the goals ledger is open with the app's own key.
     const sweep = setTimeout(() => {
+      endGoneWaits(this._jobs, goalController);
       for (const job of this._jobs.list()) this._closeEndedJobChecks(job);
     }, 10000);
     if (typeof sweep.unref === "function") sweep.unref();
