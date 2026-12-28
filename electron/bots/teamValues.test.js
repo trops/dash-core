@@ -914,3 +914,60 @@ describe("a List's items are any one line of text (DASH-334)", () => {
     );
   });
 });
+
+describe("a project's settings in a bot's fixed steps", () => {
+  const team = {
+    declared: [
+      {
+        name: "repo",
+        type: "table",
+        columns: [
+          { name: "url", type: "url" },
+          { name: "pullRequests", type: "boolean" },
+        ],
+      },
+    ],
+    values: {
+      repo: [
+        {
+          key: "web",
+          url: "https://github.com/acme/web.git",
+          pullRequests: true,
+        },
+        { key: "notes", url: "/Users/me/notes" },
+      ],
+    },
+  };
+  const bot = {
+    id: "b",
+    setup: [
+      {
+        name: "pr",
+        tool: "GitHub › create_pull_request",
+        when: "{repo.pullRequests}",
+        args: { owner: "{repo.owner}", repo: "{repo.name}" },
+      },
+    ],
+  };
+  const run = (key) => withTeamValues(bot, team, { picks: { repo: key } });
+
+  it("has the owner and name from its GitHub link", () => {
+    const { bot: b, missing } = run("web");
+    assert.deepEqual(missing, []);
+    assert.deepEqual(b.setup[0].args, { owner: "acme", repo: "web" });
+  });
+
+  it("doesn't ask for what a switched-off step uses", () => {
+    assert.deepEqual(run("notes").missing, []);
+  });
+
+  it("still asks when the step is on", () => {
+    const on = structuredClone(team);
+    on.values.repo[1].pullRequests = true;
+    const { missing } = withTeamValues(bot, on, { picks: { repo: "notes" } });
+    assert.deepEqual(
+      missing.map((m) => m.field),
+      ["owner", "name"],
+    );
+  });
+});

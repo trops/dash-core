@@ -26,7 +26,7 @@ function stepsFieldSchema(which) {
   return {
     type: ["array", "null"],
     maxItems: MAX_STEPS,
-    description: `Fixed steps (DASH-221) that run ${WHEN[which]}. No AI reads them: each is one provider tool call ({ name, tool: "<provider> › <tool>", args }) or one command ({ name, run, in }), run in order. Values: {team settings}, {repo.*}, and as it runs {setup.x.y}, {teardown.x}, {answer.x} (the bot's handoff), {item.id}, {item.title|slug}, {workspace.dir}, {workspace.branch}. Optional: when (skipped unless true; "!" negates), ifEmpty ("end" | "fail"), ifExists ("reuse": "already exists" counts as done), each (a value holding a list: the step runs once per item as {each}; its result is [{ item, value }]), sets ({ item: { id, title, url }, workspace: { dir, branch } } names the job's item or folder), timeoutSec. null or [] removes them.`,
+    description: `Fixed steps (DASH-221) that run ${WHEN[which]}. No AI reads them: each is one provider tool call ({ name, tool: "<provider> › <tool>", args }) or one command ({ name, run, in }), run in order. Values: {team settings}, {repo.*}, and as it runs {setup.x.y}, {teardown.x}, {answer.x} (the bot's handoff), {item.id}, {item.title|slug}, {workspace.dir}, {workspace.branch}. Optional: when (skipped unless true; "!" negates), ifEmpty ("end" | "fail"), ifExists ("reuse": "already exists" counts as done), ifFails ("continue": a failure is noted on the job, which goes on; for a step the work doesn't depend on, like moving a finished ticket; never for the move that takes a ticket off the To Do list, or it's picked up again), each (a value holding a list: the step runs once per item as {each}; its result is [{ item, value }]), sets ({ item: { id, title, url }, workspace: { dir, branch } } names the job's item or folder), timeoutSec. null or [] removes them.`,
     items: {
       type: "object",
       properties: {
@@ -53,6 +53,7 @@ function stepsFieldSchema(which) {
         when: { type: ["string", "boolean"] },
         ifEmpty: { type: "string", enum: ["end", "fail"] },
         ifExists: { type: "string", enum: ["reuse"] },
+        ifFails: { type: "string", enum: ["continue"] },
         each: {
           type: "string",
           description:

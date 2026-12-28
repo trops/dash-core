@@ -6,7 +6,7 @@ export const STEP_LISTS = [
   {
     id: "setup",
     label: "Setup",
-    help: 'Runs before its AI, once per job try. A step\'s result is {setup.<name>} in its prompt and later steps. ifEmpty "end" ends the job quietly when a step finds nothing.',
+    help: 'Runs before its AI, once per job try. A step\'s result is {setup.<name>} in its prompt and later steps. ifEmpty "end" ends the job quietly when a step finds nothing. ifFails "continue" notes a failure and goes on.',
   },
   {
     id: "teardown",

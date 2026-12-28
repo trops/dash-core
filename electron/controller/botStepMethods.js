@@ -14,6 +14,10 @@
 "use strict";
 
 const fs = require("fs");
+const {
+  accountsResolver,
+  runnerWorkspaceDeps,
+} = require("../bots/botAccounts");
 const { runSteps, hasSteps, setupPromptSection } = require("../bots/botSteps");
 const { runStepCommand, testBlockOf } = require("../bots/stepCommand");
 const { skipsInTest, skippedAnswer, SKIP_PREFIX } = require("../bots/selfTest");
@@ -96,7 +100,8 @@ function stepLog(ctl, where) {
     else if (e.type === "end") {
       log.end({
         pass: e.pass === true,
-        ...(e.skipped ? { skipped: true } : {}),
+        // Carried on (ifFails): neither passed nor failed, and why is said.
+        ...(e.skipped || e.carriedOn ? { skipped: true } : {}),
         reason: e.skipped
           ? `Skipped: ${e.reason || "in a self-test"}`
           : e.reason || "",
@@ -136,10 +141,12 @@ async function runBotSteps(
     selfTest = false,
   },
 ) {
-  const resolved =
+  // On the accounts its dashboard uses, as its AI runs (DASH-335).
+  const resolved = accountsResolver(runnerWorkspaceDeps(ctl).accountsFor)(
     typeof ctl.resolvedBot === "function"
       ? ctl.resolvedBot(botId, { jobId, output: answer || null })
-      : ctl._store.get(botId);
+      : ctl._store.get(botId),
+  );
   const list = resolved && resolved[which];
   if (!Array.isArray(list) || !list.length) return { status: "ok", values: {} };
   const botName = resolved.name || botId;

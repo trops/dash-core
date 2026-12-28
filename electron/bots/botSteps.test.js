@@ -7,6 +7,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  cleanSteps,
   stepsError,
   botStepsError,
   fillValues,
@@ -520,6 +521,61 @@ describe("a command's values (found testing in Dash)", () => {
     );
     assert.equal(calls[0].command, "git push -u origin fix/DASH-234");
     assert.equal(calls[1].args.body, "a b");
+  });
+});
+
+describe("a step that may fail (ifFails continue)", () => {
+  const move = {
+    name: "move",
+    tool: "Jira › transitionJiraIssue",
+    ifFails: "continue",
+  };
+  it("notes the failure and goes on, leaving no value", async () => {
+    const { deps, calls, lines } = fakeDeps({
+      answers: {
+        transitionJiraIssue: { text: "No such status", isError: true },
+      },
+    });
+    const r = await runSteps(
+      [
+        move,
+        { name: "ifMoved", run: "echo moved", when: "{setup.move}" },
+        { name: "after", run: "echo after" },
+      ],
+      deps,
+    );
+    assert.equal(r.status, "ok");
+    assert.equal("move" in r.values, false);
+    assert.equal("ifMoved" in r.values, false);
+    assert.equal(calls.length, 2);
+    const end = lines.find((l) => l.type === "end" && l.step === "move");
+    assert.equal(end.carriedOn, true);
+    assert.match(end.reason, /went on without it.*No such status/);
+  });
+
+  it("goes on when a value it needs isn't there", async () => {
+    const { deps, calls } = fakeDeps();
+    const r = await runSteps([{ ...move, args: { id: "{item.id}" } }], deps);
+    assert.equal(r.status, "ok");
+    assert.equal(calls.length, 0);
+  });
+
+  it("keeps its value when it works", async () => {
+    const { deps } = fakeDeps({
+      answers: { transitionJiraIssue: { text: '{"ok":true}' } },
+    });
+    const r = await runSteps([move], deps);
+    assert.deepEqual(r.values.move, { ok: true });
+  });
+
+  it("is only continue, and not with sets, each or ifEmpty", () => {
+    assert.equal(stepsError([move], "setup"), null);
+    assert.equal(cleanSteps([move])[0].ifFails, "continue");
+    assert.match(stepsError([{ ...move, ifFails: "x" }], "setup"), /ifFails/);
+    assert.match(
+      stepsError([{ ...move, sets: { item: {} } }], "setup"),
+      /can't have sets/,
+    );
   });
 });
 

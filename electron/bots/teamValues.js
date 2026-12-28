@@ -47,6 +47,7 @@
 const { contextText, CONTEXT_NAMES } = require("../jobs/jobContext");
 const { lastJsonObject } = require("./answerJson");
 const { withProgramDefaults } = require("./programBot");
+const { repoParts, fillSteps } = require("./teamStepValues");
 // The "tracker" type (DASH-135): where a bot's tickets come from.
 const {
   TRACKER_TYPE,
@@ -588,6 +589,7 @@ function withTeamValues(
     if (listed) text[`${t.name}.rows`] = listed;
     if (!row) continue;
     text[`${t.name}.key`] = row.key;
+    Object.assign(text, repoParts(t, row));
     for (const c of t.columns || []) {
       const v = row[c.name];
       if (v === undefined || v === null || v === "") {
@@ -625,11 +627,9 @@ function withTeamValues(
     const stepTables = new Set(
       [...tableNames].filter((n) => !CONTEXT_NAMES.includes(n)),
     );
-    for (const w of LIST_FIELDS) {
-      if (Array.isArray(bot[w])) {
-        out[w] = fillDeep(bot[w], stepText, used, stepTables);
-      }
-    }
+    const fillIn = (v, u) => fillDeep(v, stepText, u, stepTables);
+    for (const w of LIST_FIELDS)
+      if (Array.isArray(bot[w])) out[w] = fillSteps(bot[w], used, fillIn);
   }
   if (Array.isArray(bot.schedules)) {
     out.schedules = bot.schedules.map((s) =>
