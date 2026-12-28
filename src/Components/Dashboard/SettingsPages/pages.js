@@ -167,7 +167,7 @@ export function realProviderChanges(staged = {}, bindings = []) {
           String(x.widgetId) === String(widgetId) && x.providerType === type,
       );
       // Against the widget's own pick (Connections, DASH-335): choosing
-      // "Same as dashboard" clears it.
+      // "Dashboard default" clears it.
       const current = b
         ? b.ownProviderName !== undefined
           ? b.ownProviderName || ""

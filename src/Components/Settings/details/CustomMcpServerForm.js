@@ -96,7 +96,7 @@ const pickedStyle = (on) =>
 export const CustomMcpServerForm = ({
   onSave,
   onBack,
-  // Opened by "Add your own": the page above it has the way back.
+  // Opened by "Add custom": the page above it has the way back.
   addingOwn = false,
   isEditMode = false,
   initialName = "",
@@ -615,7 +615,7 @@ export const CustomMcpServerForm = ({
           <SubHeading3
             title={
               addingOwn
-                ? "Add your own MCP server"
+                ? "Add custom MCP server"
                 : isEditMode
                   ? "Edit MCP Server"
                   : "Configure Custom MCP Server"

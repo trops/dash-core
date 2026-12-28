@@ -308,7 +308,7 @@ function Services({ form }) {
   // The app being connected, in Settings › Connections' own window.
   const [connecting, setConnecting] = useState(null);
   const [ways, setWays] = useState([]);
-  // Google's setup, or "+ Add your own": the Providers dialog.
+  // Google's setup, or "+ Add custom": the Providers dialog.
   const [adding, setAdding] = useState(null);
   const apps = useApps();
   const app = useContext(AppContext) || {};
@@ -528,7 +528,7 @@ function Services({ form }) {
           <div>
             <Button3
               size="sm"
-              title="+ Add your own MCP server (URL or command)"
+              title="+ Add custom MCP server (URL or command)"
               onClick={() => setAdding({ custom: {} })}
             />
           </div>

@@ -112,13 +112,13 @@ describe("McpCatalogDetail pre-filled custom server (bot-capabilities CAP-005)",
 });
 
 describe("McpCatalogDetail — the board's list and words (DASH-342)", () => {
-  it("Add MCP server: a search, a row per server, then Your own server", async () => {
+  it("Add MCP server: a search, a row per server, then Custom server", async () => {
     const { fireEvent } = require("@testing-library/react");
     renderDetail({ onBack: jest.fn() });
     expect(await screen.findByText("Add MCP server")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search servers")).toBeInTheDocument();
     expect(screen.getAllByTestId("mcp-catalog-row").length).toBe(3);
-    expect(screen.getByText("Your own server")).toBeInTheDocument();
+    expect(screen.getByText("Custom server")).toBeInTheDocument();
     expect(screen.getByText("‹ Back")).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("Search servers"), {
       target: { value: "slack" },

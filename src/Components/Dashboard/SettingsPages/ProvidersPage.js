@@ -24,28 +24,28 @@ import {
   NeededConnector,
 } from "../../Connections/ConnectionNote";
 
-// The ⓘ beside "This dashboard uses" (John, 2026-12-20).
+// The ⓘ beside "Default for this dashboard" (John, 2026-12-20).
 export const DASHBOARD_ACCOUNT_HELP =
-  "The account every widget and bot on this dashboard uses for this service, unless it picks its own below. Those set to Same as dashboard switch with it.";
+  "Used by every widget and bot below that hasn't picked its own: the ones set to Dashboard default. Change it here and they all change. It's only for this dashboard.";
 
 /**
  * Dashboard settings › Connections (DASH-335; screen map marks 33–37; was
  * Providers, DASH-289). The menu key stays `providers`.
  *
- * Left, **Services**: every service this dashboard's widgets and bots use
+ * Left, every service this dashboard's widgets and bots use
  * (a dot where one needs an account, or a bot won't run), with how many
  * use it. Right, the picked service: **+ Connect a <service> account** in
  * its header (opens the service's own setup on the page, ConnectAccount; a
  * service with no account yet takes the new one as the dashboard's),
- * **This dashboard uses** (one account for everything here), then each
- * widget and each of the team's bots with its own pick ("Same as dashboard
+ * **Default for this dashboard** (one account for everything here), then each
+ * widget and each of the team's bots with its own pick ("Dashboard default
  * (trops)" until it picks another). A bot's picker also lists the LLM
  * connectors for the service; on an API key they show but can't be picked,
  * and a bot set to one says Won't run. Changes are staged and saved by the
  * window's footer.
  *
  * @param {Array} services  buildConnections()
- * @param {(type, name) => void} onAccount  This dashboard uses
+ * @param {(type, name) => void} onAccount  Default for this dashboard
  * @param {(widgetId, type, name) => void} onPerWidget
  * @param {(botId, type, value) => void} onPerBot
  * @param {string} [initialType]  the type shown first (Settings ›
@@ -170,7 +170,6 @@ export function ProvidersPage({
         <div
           className={`col-span-2 flex flex-col min-w-0 border-r ${t.hairline}`}
         >
-          <PanelHeader title="Services" />
           {services.map((s) => (
             <ListRow
               key={s.type}
@@ -215,10 +214,17 @@ export function ProvidersPage({
             }
           />
           <div className="p-4 flex flex-col gap-3">
-            <Field label="This dashboard uses" help={DASHBOARD_ACCOUNT_HELP}>
+            <Field
+              label="Default for this dashboard"
+              help={DASHBOARD_ACCOUNT_HELP}
+            >
               <SelectInput
                 ariaLabel={`${svc.label} account for this dashboard`}
-                placeholder={`No ${svc.label} account yet`}
+                placeholder={
+                  svc.accounts.length
+                    ? "None: each widget and bot uses its own"
+                    : `No ${svc.label} account yet`
+                }
                 value={svc.dashboard}
                 onChange={(v) => onAccount(type, v)}
                 options={accountOptions(svc)}

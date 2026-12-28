@@ -752,7 +752,7 @@ const providerController = {
 
           provider.setupChangedAt = data.setupChangedAt;
           // What it really is, and every tool it has (null: not known).
-          provider.connector = connectorOf(provider);
+          provider.connector = connectorOf(provider, credentials);
           provider.toolNames = toolNamesOf(name, data, credentials);
           provider.version = versionOf(name, data);
 

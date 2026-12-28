@@ -85,7 +85,7 @@ describe("Connections (DASH-335)", () => {
     expect(rev.value).toBe("trops-reviewer");
   });
 
-  it("changing This dashboard uses records each listed bot's own picks; followers follow at run time (AC-C6)", () => {
+  it("changing Default for this dashboard records each listed bot's own picks; followers follow at run time (AC-C6)", () => {
     const list = build({ accounts: { github: "trops-reviewer" } });
     expect(accountChanges(list, { github: "trops-reviewer" })).toEqual({
       github: "trops-reviewer",
@@ -229,7 +229,7 @@ describe("Connections (DASH-335)", () => {
     );
   });
 
-  it("a widget with no account says Required; This dashboard uses fixes it", () => {
+  it("a widget with no account says Required; Default for this dashboard fixes it", () => {
     const none = buildConnections({
       workspace,
       bindings: [bindings[0]],
@@ -275,10 +275,10 @@ describe("Connections (DASH-335)", () => {
           ? `${o.label}: ${o.description}`
           : o.label,
       );
-    expect(names(row("Key"))).toEqual(["No account yet", "Key"]);
+    expect(names(row("Key"))).toEqual(["Dashboard default (none)", "Key"]);
     // Picked before: still shown, said plainly, and Required.
     expect(names(row("Tools"))).toEqual([
-      "No account yet",
+      "Dashboard default (none)",
       "Key",
       "Tools: Doesn't work with this widget",
     ]);

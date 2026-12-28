@@ -1,4 +1,10 @@
-import { appFor, connectionOption, fitOf, toolsOff } from "./connectionFit";
+import {
+  appFor,
+  connectionOption,
+  fitOf,
+  toolsOff,
+  whatItIs,
+} from "./connectionFit";
 import { canUseProvider } from "./providerUtils";
 import { withNeeds, loadWidgetNeeds } from "./widgetNeeds";
 
@@ -47,6 +53,17 @@ describe("fitOf", () => {
     expect(fitOf(need, { type: "algolia" })).toBe("yes");
     expect(fitOf(need, api({ toolNames: null }))).toBe("yes");
   });
+});
+
+test("what each connection is shows under its name, the user's own too", () => {
+  const is = (connector) => whatItIs({ name: "Mine", connector });
+  expect(is({ id: OC })).toBe(OC);
+  expect(is({ id: "own", runs: "@x/files" })).toBe("Custom · @x/files");
+  expect(is({ id: "own" })).toBe("Custom");
+  expect(is({ id: "own", label: "Official", maker: "Algolia" })).toBe(
+    "Official · Algolia",
+  );
+  expect(is(null)).toBeNull();
 });
 
 test("the connect window for a connector", () => {

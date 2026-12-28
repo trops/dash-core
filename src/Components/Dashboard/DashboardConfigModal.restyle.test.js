@@ -211,19 +211,8 @@ describe("Dashboard settings — footer", () => {
     expect(setIsOpen).toHaveBeenCalledWith(false);
   });
 
-  it("Skip for now shows while a provider is missing, and hides the banner", () => {
-    const onSkip = jest.fn();
-    const { setIsOpen } = renderModal({ onSkip });
-    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(onSkip).toHaveBeenCalled();
-    expect(setIsOpen).toHaveBeenCalledWith(false);
-  });
-
-  it("no Skip for now when nothing is missing", () => {
-    renderModal({
-      onSkip: () => {},
-      getWidgetRequirements: () => [],
-    });
+  it("no Skip for now, with a connection missing (John, 2026-12-28)", () => {
+    renderModal();
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });
 
@@ -310,7 +299,7 @@ describe("Dashboard settings — Connections page", () => {
     expect(within(row).queryByText("Required")).toBeNull();
   });
 
-  it("This dashboard uses sets one account that every widget on Same as dashboard follows (34)", () => {
+  it("Default for this dashboard sets one account that every widget on Dashboard default follows (34)", () => {
     renderModal();
     openSlack();
     const row = screen.getByTestId("provider-row");
@@ -324,7 +313,7 @@ describe("Dashboard settings — Connections page", () => {
     expect(slackPick()).toHaveValue("");
     expect(
       within(screen.getByTestId("provider-row")).getByText(
-        "Same as dashboard (Slack Work)",
+        "Dashboard default (Slack Work)",
       ),
     ).toBeInTheDocument();
     expect(
@@ -335,12 +324,12 @@ describe("Dashboard settings — Connections page", () => {
     );
   });
 
-  it("the headers are Services and the service's name (33), with + Connect in it (36)", () => {
+  it("the service's name is the only header (33), with + Connect in it (36)", () => {
     const seen = [];
     const on = (e) => seen.push(e.detail);
     window.addEventListener("dash:open-settings-create-provider", on);
     renderModal();
-    expect(screen.getByText("Services")).toBeInTheDocument();
+    expect(screen.queryByText("Services")).toBeNull();
     expect(screen.queryByText("Connection types")).toBeNull();
     openSlack();
     fireEvent.click(

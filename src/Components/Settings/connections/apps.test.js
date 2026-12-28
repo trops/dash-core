@@ -6,6 +6,8 @@ import {
   byWays,
   fieldsOf,
   howOf,
+  isOfficial,
+  madeBy,
   notConnected,
   notListed,
 } from "./apps";
@@ -104,4 +106,23 @@ it("runs A to Z, and each switch turned on narrows it", () => {
   expect(byWays(apps, ["MCP", "API"]).map((a) => a.name)).toEqual(["Notion"]);
   expect(byWays(apps, ["API"]).map((a) => a.name)).toEqual(["Jira", "Notion"]);
   expect(byWays(apps, ["No key"]).map((a) => a.name)).toContain("Memory");
+});
+
+it("says who makes it only when that's sure", () => {
+  expect(madeBy(get("notion").mcp)).toBe("Official");
+  expect(madeBy(get("notion").api)).toBe("Community");
+  expect(madeBy(get("github").mcp)).toBe("Community");
+  // An address the user fills in could be anyone's.
+  expect(madeBy(get("algolia").mcp)).toBeNull();
+  expect(isOfficial(get("atlassian"))).toBe(true);
+  expect(isOfficial(get("slack"))).toBe(false);
+});
+
+it("Official shows only the companies' own, whichever way is on with it", () => {
+  const names = byWays(apps, ["Official"]).map((a) => a.name);
+  expect(names).toEqual(expect.arrayContaining(["Atlassian", "Notion"]));
+  expect(names).not.toContain("GitHub");
+  expect(byWays(apps, ["Official", "Sign in"]).length).toBeGreaterThan(15);
+  // Notion's API goes through OpenConnector.
+  expect(byWays(apps, ["Official", "API"])).toEqual([]);
 });

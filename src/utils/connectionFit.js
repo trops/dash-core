@@ -37,11 +37,23 @@ export function fitOf(need, connection) {
 
 export const TOOL_OFF = "A tool this widget needs is turned off";
 
-/** A connection as a picker's option: its connector under its name. */
+/**
+ * What a connection is, whatever the user named it: its connector's ID, or
+ * "Custom" and what it runs ("Official · Algolia" at an address the company
+ * gave them). Null for a key on its own.
+ */
+export function whatItIs(connection) {
+  const c = connection && connection.connector;
+  if (!c || !c.id) return null;
+  if (c.id !== OWN) return c.id;
+  if (c.maker) return `${c.label} · ${c.maker}`;
+  return c.runs ? `Custom · ${c.runs}` : "Custom";
+}
+
+/** A connection as a picker's option: what it is, under its name. */
 export function connectionOption(need, connection, label = connection.name) {
   const off = fitOf(need, connection) === "off";
-  const id = connection.connector && connection.connector.id;
-  const under = off ? TOOL_OFF : id && id !== OWN ? id : null;
+  const under = off ? TOOL_OFF : whatItIs(connection);
   return {
     value: connection.name,
     label,

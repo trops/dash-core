@@ -6,9 +6,9 @@
  * A service is a provider type ("github"). On one dashboard:
  *
  *   - the dashboard's account for it (`workspace.serviceAccounts[type]`,
- *     "This dashboard uses"), else the app's default for the type;
+ *     "Default for this dashboard"), else the app's default for the type;
  *   - each widget that needs it, with its own pick (layout item, then
- *     `workspace.selectedProviders`) or none ("Same as dashboard");
+ *     `workspace.selectedProviders`) or none ("Dashboard default");
  *   - each of the team's bots that uses it (a provider of that type in its
  *     `mcpServers`), with its own pick on this dashboard
  *     (`workspace.botAccounts[botId][type]`; a bot can be on several teams,
@@ -25,7 +25,7 @@
  */
 import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { botsOnTeam } from "../../Bots/teamUtils";
-import { connectionOption } from "../../../utils/connectionFit";
+import { connectionOption, whatItIs } from "../../../utils/connectionFit";
 import { canUseProvider } from "../../../utils/providerUtils";
 import { sharedConnection } from "../../../utils/providerResolution";
 import {
@@ -232,6 +232,7 @@ export function buildConnections({
       accounts: list.map((p) => ({
         name: p.name,
         isDefaultForType: !!p.isDefaultForType,
+        is: whatItIs(p),
       })),
       connectors,
       saved,
@@ -255,10 +256,11 @@ export function accountOptions(svc) {
   return svc.accounts.map((a) => ({
     value: a.name,
     label: accountLabel(a),
+    ...(a.is ? { description: a.is } : {}),
   }));
 }
 
-/** A widget's picker: Same as dashboard, then the accounts it can use. */
+/** A widget's picker: Dashboard default, then the accounts it can use. */
 export function widgetOptions(svc, row) {
   return [
     row.shared === undefined || row.shared === svc.dashboard
@@ -277,18 +279,23 @@ export function widgetOptions(svc, row) {
   ];
 }
 
-/** "Same as dashboard (trops)", or "No account yet" when it has none. */
+/**
+ * "Dashboard default (trops)"; "(none)" when the dashboard hasn't picked one
+ * of the accounts there are; "No account yet" when there are none to pick.
+ */
 export function sameAsDashboard(svc) {
   return {
     value: "",
     label: svc.dashboard
-      ? `Same as dashboard (${svc.dashboard})`
-      : "No account yet",
+      ? `Dashboard default (${svc.dashboard})`
+      : svc.accounts.length
+        ? "Dashboard default (none)"
+        : "No account yet",
   };
 }
 
 /**
- * A bot's picker: Same as dashboard, the accounts, then its LLM's
+ * A bot's picker: Dashboard default, the accounts, then its LLM's
  * connectors under "LLM connectors" (muted, with the reason, on a key).
  */
 export function botOptions(svc, row) {
@@ -339,7 +346,7 @@ export function botPickChanges(services, botPicks = {}) {
 /**
  * What Save writes for the team's bots (DASH-335): every listed bot's own
  * picks on this dashboard, { [botId]: { [type]: providerName } } (a bot on
- * "Same as dashboard" has none for the service, and its run follows the
+ * "Dashboard default" has none for the service, and its run follows the
  * dashboard, electron/bots/botAccounts.js). Saved with the dashboard
  * (`workspace.botAccounts`), so a bot on several teams keeps each team's.
  */

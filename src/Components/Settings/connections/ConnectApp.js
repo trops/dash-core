@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../Bots/BotFace";
-import { AppLogo, lookVars } from "./AppLogo";
-import { fieldsOf, howOf, isSignIn, slug } from "./apps";
+import { AppLogo, MadeBy, lookVars } from "./AppLogo";
+import { fieldsOf, howOf, isSignIn, madeBy, slug } from "./apps";
 
 const CAN = {
   github: [
@@ -27,7 +27,7 @@ const canDo = (app) =>
 /** What went wrong, without the app's own jargon where it's a known one. */
 const whyNot = (app, why) => {
   if (/dynamic client registration/i.test(why)) {
-    return `${app.name} doesn't let Dash sign in by itself. It needs a client ID: use Add your own.`;
+    return `${app.name} doesn't let Dash sign in by itself. It needs a client ID: use Add custom.`;
   }
   if (/access_denied/i.test(why)) return `${app.name} wasn't allowed.`;
   if (/timed out/i.test(why)) return "The sign-in wasn't finished in time.";
@@ -82,7 +82,10 @@ const Ways = ({ app, via, onPick }) => {
           aria-pressed={via === v}
           onClick={() => onPick(v)}
         >
-          <b>{title}</b>
+          <b>
+            {title}
+            {madeBy(app[v]) ? <MadeBy label={madeBy(app[v])} /> : null}
+          </b>
           <span>{hint}</span>
         </button>
       ))}

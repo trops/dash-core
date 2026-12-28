@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BotFace } from "../../Bots/BotFace";
 import { providerShort } from "../../AppPages/providerSummary";
-import { AppLogo, lookVars } from "./AppLogo";
+import { AppLogo, MadeBy, lookVars } from "./AppLogo";
 import { ConnectApp } from "./ConnectApp";
 import {
-  WAY_NAMES,
+  FILTER_NAMES,
   appNameOf,
   appsFrom,
   byWays,
   flip,
   howOf,
+  isOfficial,
   lookOf,
   needsSetup,
   notListed,
@@ -89,7 +90,10 @@ const Tile = ({ app, onClick }) => {
         {how}
         <small>{!app.api ? "MCP" : app.mcp ? "MCP or API" : "API"}</small>
       </em>
-      <b>{app.name}</b>
+      <b>
+        {app.name}
+        {isOfficial(app) ? <MadeBy label="Official" /> : null}
+      </b>
       {app.maker ? <span className="cx-dim cx-by">by {app.maker}</span> : null}
       <span className="cx-dim">{app.about}</span>
     </button>
@@ -172,7 +176,7 @@ export const ConnectionsPage = ({
           />
         </label>
         <button type="button" className="cx-own" onClick={onAddOwn}>
-          Add your own
+          Add custom
         </button>
       </div>
 
@@ -221,13 +225,7 @@ export const ConnectionsPage = ({
                           {provider.connector.id}
                         </code>
                       )}
-                      <em
-                        className={
-                          provider.connector.label === "Official" ? "ok" : ""
-                        }
-                      >
-                        {provider.connector.label}
-                      </em>
+                      <MadeBy label={provider.connector.label} />
                     </span>
                   ) : null}
                   <span className="cx-f">
@@ -270,9 +268,9 @@ export const ConnectionsPage = ({
           <span
             className="cx-ways-on"
             role="group"
-            aria-label="How it connects"
+            aria-label="Who makes it and how it connects"
           >
-            {WAY_NAMES.map((w) => (
+            {FILTER_NAMES.map((w) => (
               <button
                 key={w}
                 type="button"
@@ -294,7 +292,7 @@ export const ConnectionsPage = ({
         </div>
       ) : null}
       {!q && !shown.length ? (
-        <p className="cx-dim">No apps here connect that way.</p>
+        <p className="cx-dim">No apps here match.</p>
       ) : null}
       {others.length ? (
         <>
@@ -323,7 +321,7 @@ export const ConnectionsPage = ({
         <div className="cx-none">
           <p>Nothing found for “{query.trim()}”.</p>
           <button type="button" className="cx-own" onClick={onAddOwn}>
-            Add your own
+            Add custom
           </button>
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 /**
  * Behaviour pins that used to be source regexes (DASH-289 review):
- * - Connections' "This dashboard uses" (DASH-335, replacing "Every
+ * - Connections' "Default for this dashboard" (DASH-335, replacing "Every
  *   widget") sets one account; a widget that picked another keeps it;
  * - Notifications lists each widget once on a legacy dashboard whose
  *   pages[0].layout is its layout, alphabetised by title.
@@ -37,7 +37,7 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-it("This dashboard uses replaces Every widget: one account, widgets that picked another keep it (34)", () => {
+it("Default for this dashboard replaces Every widget: one account, widgets that picked another keep it (34)", () => {
   const onSaveAll = jest.fn();
   render(
     <DashboardConfigModal
@@ -69,7 +69,7 @@ it("This dashboard uses replaces Every widget: one account, widgets that picked 
   expect(within(rows[0]).getByRole("combobox")).toHaveValue("Slack");
   expect(within(rows[1]).getByRole("combobox")).toHaveValue("");
   expect(
-    within(rows[1]).getByText("Same as dashboard (Slack Dash Comms)"),
+    within(rows[1]).getByText("Dashboard default (Slack Dash Comms)"),
   ).toBeInTheDocument();
   expect(screen.getByTestId("dashboard-settings-changes")).toHaveTextContent(
     "1 unsaved change",

@@ -92,7 +92,7 @@ it("stages an account, a listener and a widget setting, saves them in one call, 
       onSaveAll={onSaveAll}
     />,
   );
-  // Connections: This dashboard uses
+  // Connections: Default for this dashboard
   fireEvent.change(screen.getByLabelText("Jira account for this dashboard"), {
     target: { value: "Jira Work" },
   });

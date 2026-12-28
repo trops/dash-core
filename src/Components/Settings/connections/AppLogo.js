@@ -19,3 +19,8 @@ export const AppLogo = ({ look }) => (
     )}
   </span>
 );
+
+/** Who makes a connection: "Official", "Community", "Custom"… */
+export const MadeBy = ({ label }) => (
+  <em className={`cx-by-tag ${label === "Official" ? "ok" : ""}`}>{label}</em>
+);

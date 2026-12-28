@@ -19,7 +19,7 @@ import { useConnectionSetup } from "./connectionSetup";
 
 /** What a connection is, whatever the user named theirs. */
 const idOf = (need, ways) => {
-  if (need.connector === OWN) return "A server of your own";
+  if (need.connector === OWN) return "Custom server";
   return need.named || need.connector || (ways.length ? ways[0].id : "");
 };
 

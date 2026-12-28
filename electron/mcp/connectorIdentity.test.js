@@ -44,8 +44,62 @@ describe("connectorOf", () => {
       ["-y", "{{package}}"],
       [],
     ]) {
-      assert.deepEqual(npx(...args), { id: OWN, label: "Your own" });
+      assert.deepEqual(npx(...args), { id: OWN, label: "Custom" });
     }
+  });
+
+  it("the user's own: what it runs, and nothing that could be a key", () => {
+    const run = (command, ...args) =>
+      mcp({ transport: "stdio", command, args });
+    const pkg =
+      "/u/_npx/a1/node_modules/@modelcontextprotocol/server-filesystem";
+    assert.deepEqual(run("node", `${pkg}/dist/index.js`, "/u/files"), {
+      id: OWN,
+      label: "Custom",
+      runs: "@modelcontextprotocol/server-filesystem",
+    });
+    assert.equal(
+      run("python3", "/u/code/notes/server.py").runs,
+      "notes/server.py",
+    );
+    for (const c of [
+      run("node", "--token", "sk-secret", "/u/x/server.js"),
+      run("mytool", "sk-secret"),
+      mcp({ transport: "streamable_http", url: "{{url}}" }),
+    ]) {
+      assert.deepEqual(c, { id: OWN, label: "Custom" });
+    }
+  });
+
+  it("an address the company gave the user is its own, and only surely", () => {
+    const algolia = (url, field = "{{url}}") =>
+      connectorOf(
+        {
+          type: "algolia",
+          providerClass: "mcp",
+          mcpConfig: { transport: "streamable_http", url: field },
+        },
+        { url },
+      );
+    const theirs = { id: OWN, label: "Official", maker: "Algolia" };
+    assert.deepEqual(algolia("https://mcp.eu.algolia.com/1/a/mcp"), theirs);
+    assert.deepEqual(algolia("https://abc.algolia.net/mcp"), theirs);
+    for (const url of [
+      "http://mcp.eu.algolia.com/mcp",
+      "https://algolia.com.evil.io/mcp",
+      "https://notalgolia.com/mcp",
+      "https://mcp.algolia.com@evil.io/mcp",
+      "https://evil.io\\.algolia.com/mcp",
+      "https://evil.io/?x=.algolia.com",
+      "not an address",
+      undefined,
+    ]) {
+      assert.deepEqual(algolia(url), { id: OWN, label: "Custom" });
+    }
+    assert.equal(
+      algolia("https://mcp.eu.algolia.com", "https://{{url}}.io").label,
+      "Custom",
+    );
   });
 
   it("an app's API through OpenConnector", () => {

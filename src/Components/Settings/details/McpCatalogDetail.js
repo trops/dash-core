@@ -806,7 +806,7 @@ export const McpCatalogDetail = ({
 
   // ── Stage 1: Catalog Browser ──
   // The board's list (Settings New Provider, DASH-342): ‹ Back, "Add MCP
-  // server", a search, a row per catalog server, then Your own server.
+  // server", a search, a row per catalog server, then Custom server.
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
@@ -848,7 +848,7 @@ export const McpCatalogDetail = ({
             ) : null}
             <ListRow
               testId="mcp-catalog-custom"
-              title="Your own server"
+              title="Custom server"
               meta="A command on this Mac, or a hosted server's address."
               onClick={handleSelectCustom}
               control={
