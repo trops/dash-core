@@ -971,3 +971,43 @@ describe("a project's settings in a bot's fixed steps", () => {
     );
   });
 });
+
+describe("a helper check's own defaults that name a setting", () => {
+  const team = {
+    declared: [
+      {
+        name: "repo",
+        type: "table",
+        columns: [{ name: "baseBranch", type: "text" }],
+      },
+    ],
+    values: { repo: [{ key: "web", baseBranch: "develop" }] },
+  };
+  const check = { kind: "helper", use: "git.changesMatchPlan" };
+  const baseOf = (c, t = team) =>
+    withTeamValues(
+      { id: "b", checks: { steps: [{ id: "s", kind: "check", check: c }] } },
+      t,
+      { picks: { repo: "web" } },
+    );
+
+  it("uses the project's main branch, not a guess", () => {
+    const { bot, missing } = baseOf(check);
+    assert.deepEqual(missing, []);
+    assert.equal(bot.checks.steps[0].check.with.base, "develop");
+  });
+
+  it("keeps what the check says itself", () => {
+    const { bot } = baseOf({ ...check, with: { base: "release" } });
+    assert.equal(bot.checks.steps[0].check.with.base, "release");
+  });
+
+  it("asks for nothing on a team without that setting", () => {
+    const { bot, missing } = baseOf(check, {
+      declared: [{ name: "x", type: "text" }],
+      values: {},
+    });
+    assert.deepEqual(missing, []);
+    assert.equal(bot.checks.steps[0].check.with, undefined);
+  });
+});

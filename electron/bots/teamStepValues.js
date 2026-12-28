@@ -6,6 +6,7 @@
 "use strict";
 
 const { whenTrue } = require("./botSteps");
+const { withHelperDefaults } = require("../checks/helperDefaults");
 
 const REPO_URL_RE =
   /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
@@ -53,4 +54,4 @@ function fillSteps(list, used, fillIn) {
   });
 }
 
-module.exports = { githubRepoOf, repoParts, fillSteps };
+module.exports = { githubRepoOf, repoParts, fillSteps, withHelperDefaults };
