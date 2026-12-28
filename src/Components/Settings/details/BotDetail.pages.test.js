@@ -235,7 +235,7 @@ describe("BotDetail pages (DASH-287)", () => {
       await screen.findByRole("searchbox", { name: "Find a service" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Add your own MCP server/ }),
+      screen.getByRole("button", { name: /Add custom MCP server/ }),
     ).toBeInTheDocument();
   });
 

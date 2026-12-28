@@ -24,7 +24,7 @@ export const WhereFromSection = ({ provider }) => {
     [
       "Connector",
       c.id === OWN ? (
-        "Your own server"
+        "Custom server"
       ) : (
         <span className="font-mono text-xs">{c.id}</span>
       ),

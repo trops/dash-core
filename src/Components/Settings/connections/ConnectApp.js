@@ -27,7 +27,7 @@ const canDo = (app) =>
 /** What went wrong, without the app's own jargon where it's a known one. */
 const whyNot = (app, why) => {
   if (/dynamic client registration/i.test(why)) {
-    return `${app.name} doesn't let Dash sign in by itself. It needs a client ID: use Add your own.`;
+    return `${app.name} doesn't let Dash sign in by itself. It needs a client ID: use Add custom.`;
   }
   if (/access_denied/i.test(why)) return `${app.name} wasn't allowed.`;
   if (/timed out/i.test(why)) return "The sign-in wasn't finished in time.";

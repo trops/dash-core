@@ -58,8 +58,8 @@ describe("fitOf", () => {
 test("what each connection is shows under its name, the user's own too", () => {
   const is = (connector) => whatItIs({ name: "Mine", connector });
   expect(is({ id: OC })).toBe(OC);
-  expect(is({ id: "own", runs: "@x/files" })).toBe("Your own · @x/files");
-  expect(is({ id: "own" })).toBe("Your own");
+  expect(is({ id: "own", runs: "@x/files" })).toBe("Custom · @x/files");
+  expect(is({ id: "own" })).toBe("Custom");
   expect(is(null)).toBeNull();
 });
 

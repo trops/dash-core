@@ -39,13 +39,13 @@ export const TOOL_OFF = "A tool this widget needs is turned off";
 
 /**
  * What a connection is, whatever the user named it: its connector's ID, or
- * "Your own" and what it runs. Null for a key on its own.
+ * "Custom" and what it runs. Null for a key on its own.
  */
 export function whatItIs(connection) {
   const c = connection && connection.connector;
   if (!c || !c.id) return null;
   if (c.id !== OWN) return c.id;
-  return c.runs ? `Your own · ${c.runs}` : "Your own";
+  return c.runs ? `Custom · ${c.runs}` : "Custom";
 }
 
 /** A connection as a picker's option: what it is, under its name. */

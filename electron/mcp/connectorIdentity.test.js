@@ -44,7 +44,7 @@ describe("connectorOf", () => {
       ["-y", "{{package}}"],
       [],
     ]) {
-      assert.deepEqual(npx(...args), { id: OWN, label: "Your own" });
+      assert.deepEqual(npx(...args), { id: OWN, label: "Custom" });
     }
   });
 
@@ -55,7 +55,7 @@ describe("connectorOf", () => {
       "/u/_npx/a1/node_modules/@modelcontextprotocol/server-filesystem";
     assert.deepEqual(run("node", `${pkg}/dist/index.js`, "/u/files"), {
       id: OWN,
-      label: "Your own",
+      label: "Custom",
       runs: "@modelcontextprotocol/server-filesystem",
     });
     assert.equal(
@@ -67,7 +67,7 @@ describe("connectorOf", () => {
       run("mytool", "sk-secret"),
       mcp({ transport: "streamable_http", url: "{{url}}" }),
     ]) {
-      assert.deepEqual(c, { id: OWN, label: "Your own" });
+      assert.deepEqual(c, { id: OWN, label: "Custom" });
     }
   });
 

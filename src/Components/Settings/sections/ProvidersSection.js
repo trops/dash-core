@@ -131,7 +131,7 @@ export const ProvidersSection = ({
   const [setUpId, setSetUpId] = useState(null);
   // The app a link names (a workflow's Setup › Connect): its connect window.
   const [linkType, setLinkType] = useState(null);
-  // "Add your own": the custom MCP server form, with no list before it.
+  // "Add custom": the custom MCP server form, with no list before it.
   const [isAddingOwn, setIsAddingOwn] = useState(false);
   const [isEditingMcp, setIsEditingMcp] = useState(false);
   const [isAddingWs, setIsAddingWs] = useState(false);

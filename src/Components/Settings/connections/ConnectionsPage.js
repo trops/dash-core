@@ -172,7 +172,7 @@ export const ConnectionsPage = ({
           />
         </label>
         <button type="button" className="cx-own" onClick={onAddOwn}>
-          Add your own
+          Add custom
         </button>
       </div>
 
@@ -323,7 +323,7 @@ export const ConnectionsPage = ({
         <div className="cx-none">
           <p>Nothing found for “{query.trim()}”.</p>
           <button type="button" className="cx-own" onClick={onAddOwn}>
-            Add your own
+            Add custom
           </button>
         </div>
       ) : null}

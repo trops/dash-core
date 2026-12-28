@@ -107,7 +107,7 @@ const REGISTRY_ID = /^@[a-z0-9][\w.-]*\/[a-z0-9][a-z0-9-]*$/i;
 
 const own = (runs) => ({
   id: OWN,
-  label: "Your own",
+  label: "Custom",
   ...(runs ? { runs } : {}),
 });
 const base = (cmd) =>
@@ -169,7 +169,7 @@ function hostOf(url) {
 
 /**
  * @param {object} p  a saved provider ({ type, providerClass, mcpConfig })
- * @returns {null | { id: string, label: "Official"|"Community"|"Your own"|
+ * @returns {null | { id: string, label: "Official"|"Community"|"Custom"|
  *   "Built into Dash"|"Through Claude", maker?: string, notBy?: string,
  *   source?: string, published?: string, runs?: string }}  runs: what the
  *   user's own server is, for showing. null: a key or a live data connection

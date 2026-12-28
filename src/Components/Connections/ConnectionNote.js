@@ -18,7 +18,7 @@ export const NeededConnector = ({ need }) => {
     <span className={`text-xs ${t.muted}`} data-testid="needs-connector">
       Needs{" "}
       {need.connector === OWN ? (
-        "a server of your own"
+        "a custom server"
       ) : (
         <span className="font-mono break-all">{need.connector}</span>
       )}
