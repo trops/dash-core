@@ -21,7 +21,7 @@ const { runEnv } = require("../bots/runEnv");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
 const { lastJsonObject } = require("../bots/answerJson");
-const { checksLine } = require("../jobs/jobLedger");
+const { checksLine, ledgerOf } = require("../jobs/jobLedger");
 
 const FINAL = new Set(["done", "failed", "stopped"]);
 const LABEL = { setup: "Setup", teardown: "Teardown", always: "Always" };
@@ -38,6 +38,30 @@ function savedValues(ctl, jobId, botId) {
     ctl._stepValues.delete(first);
   }
   return ctl._stepValues.get(key);
+}
+
+/**
+ * What a check in a bot's steps is told was handed on, as a program bot is:
+ * { from, handoff, job } — the last handoff before this bot's step and the
+ * whole job, so a check finds what an earlier bot said ("screen") too.
+ */
+function handedTo(ctl, jobId, botId) {
+  const job = jobId && ctl._jobs && ctl._jobs.get ? ctl._jobs.get(jobId) : null;
+  if (!job) return null;
+  const ledger = ledgerOf(job);
+  const steps = job.steps || [];
+  const at = steps.map((s) => s.botId).lastIndexOf(botId);
+  const before = steps
+    .slice(0, at < 0 ? steps.length : at)
+    .filter((s) => s.botId !== botId && s.handoff)
+    .pop();
+  if (!before) return null;
+  const whole = ledger.entries.find((e) => e.botId === before.botId);
+  return {
+    from: before.botName || null,
+    handoff: { ...((whole && whole.handoff) || before.handoff) },
+    job: ledger,
+  };
 }
 
 /**
@@ -202,6 +226,7 @@ async function runBotSteps(
         typeof ctl._runContext === "function"
           ? ctl._runContext(jobId, answer || null)
           : ctx;
+      const handed = handedTo(ctl, jobId, botId);
       const results = await flowController.recheck({
         botId,
         workspaceId: resolved.workspaceId,
@@ -213,7 +238,11 @@ async function runBotSteps(
           },
         ],
         answer,
-        jobContext: { ...(now || {}), ...(selfTest ? { test: true } : {}) },
+        jobContext: {
+          ...(now || {}),
+          ...(handed ? { handedOn: handed } : {}),
+          ...(selfTest ? { test: true } : {}),
+        },
         selfTest,
       });
       return (

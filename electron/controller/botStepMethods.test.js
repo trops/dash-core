@@ -555,11 +555,34 @@ describe("a check in setup (CHK-009)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dash-setup-"));
     fs.writeFileSync(path.join(dir, "after.png"), PNG);
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    t.mock.method(flowController, "recheck", async () => [result]);
+    let asked = null;
+    t.mock.method(flowController, "recheck", async (o) => {
+      asked = o;
+      return [result];
+    });
     t.mock.method(goalController, "store", () => ({ getGoal: () => null }));
     const f = fakeCtl({
       bot,
-      job: { steps: [{ botId: "tester", status: "running" }] },
+      job: {
+        steps: [
+          {
+            botId: "designer",
+            botName: "Designer",
+            handoff: { screen: { name: "Permissions" } },
+            ledger: {
+              read: "ok",
+              handoff: { screen: { name: "Permissions" } },
+            },
+          },
+          {
+            botId: "coder",
+            botName: "Coder",
+            handoff: { branch: "fix/1" },
+            ledger: { read: "ok", handoff: { branch: "fix/1", files: ["a"] } },
+          },
+          { botId: "tester", status: "running" },
+        ],
+      },
     });
     f.ctl._jobs.workspaceOf = () => ({ dir });
     let prompt = null;
@@ -574,16 +597,24 @@ describe("a check in setup (CHK-009)", () => {
         return { status: "completed", output: "same" };
       },
     });
-    return { ...f, out, prompt };
+    return { ...f, out, prompt, asked };
   };
 
   it("keeps the pictures it took, and shows them to its bot while it works", async (t) => {
-    const { ctl, state, out } = await go(t, {
+    const { ctl, state, out, asked } = await go(t, {
       pass: true,
       reason: "Opened it",
       pictures: [{ label: "After", path: "after.png" }],
     });
     assert.equal(out.output, "same");
+    // It's told what was handed on, and what the whole job said.
+    const { handedOn } = asked.jobContext;
+    assert.equal(handedOn.from, "Coder");
+    assert.deepEqual(handedOn.handoff.files, ["a"]);
+    assert.equal(
+      handedOn.job.entries.find((e) => e.handoff.screen).botName,
+      "Designer",
+    );
     assert.equal(setupPictures(ctl, "job1", "tester")[0].label, "After");
     ctl._jobs.jobForGoal = () => "job1";
     assert.equal(setupPicturesOf(ctl)(null, "g1", "tester").length, 1);
@@ -593,7 +624,7 @@ describe("a check in setup (CHK-009)", () => {
     assert.equal(seen[0].read().data, PNG.toString("base64"));
     assert.deepEqual(methods._picturesOfJob.call(ctl, "job1"), []);
     // Kept with its work by now: not shown twice.
-    state.steps[0].goalId = "g1";
+    state.steps[2].goalId = "g1";
     assert.deepEqual(
       methods._picturesOfJob.call(ctl, "job1", null, "tester"),
       [],
