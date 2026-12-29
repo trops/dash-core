@@ -107,7 +107,8 @@ export function pageContext(bot, { hasDashboard = false } = {}) {
     isLead,
     hasBuiltin: isTeamRole || isLead,
     program: !!(bot && bot.step),
-    helps: isHelper(bot),
+    // Not loaded yet: its page may be the one asked for (Edit bot on a step).
+    helps: !bot || isHelper(bot),
     hasDashboard,
   };
 }

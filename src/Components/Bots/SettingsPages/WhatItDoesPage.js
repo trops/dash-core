@@ -172,7 +172,7 @@ export const WhatItDoesPage = ({ form }) => {
                   className={`flex gap-2 px-4 py-2 text-sm ${t.text}`}
                   style={{ borderTop: "1px solid var(--hairline)" }}
                 >
-                  <span className="shrink-0">{i + 1}.</span>
+                  <span className="shrink-0 w-4">{i + 1}.</span>
                   <span className="min-w-0">{stepWords(s)}</span>
                 </div>
               ))

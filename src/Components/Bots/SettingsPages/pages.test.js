@@ -452,3 +452,11 @@ describe("the board's new parts (DASH-313)", () => {
     );
   });
 });
+
+// TEAM-018 AC35: a helper's jobs, first under The bot.
+it("What it does is a helper's page, and opens before the bot has loaded", () => {
+  const helper = pageContext({ jobs: [] });
+  expect(pageGroups(helper)[1].items[0].label).toBe("What it does");
+  expect(initialPage("does", null, pageContext(null))).toBe("does");
+  expect(initialPage("does", null, pageContext({}))).toBe("activity");
+});
