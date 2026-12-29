@@ -1434,6 +1434,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
   - A job can have choices the step fills in (Tickets: **Status**).
   - It needs no SOUL.md to be saved.
 - [x] AC36 (2026-12-28, John: "is that a floating step in the workflow? ... I dont know who is in charge of that"): **A helper's job is a step of its own on the line**: numbered, with the helper's name, a **No AI** tag and its own icon. The same helper can be on the line more than once. It's added with the same **+** as any bot.
+  - _(2026-12-29:)_ A helper's commands that came with a package and are off show in **Setup** under the first step that does one of its jobs, and **Review and turn on** turns them on for the helper. The question names every command in full.
   - Its panel: "Step N of M", its name, ‹ ›, **Edit bot** (opens the helper), its sentence, then **What it does here** (one of its jobs), that job's choices, **Works with**; **On success**; **On failure** with **Stop the job** or **Carry on** (noted, its other steps are left out, and the workflow goes on). It has no limits and no checks.
   - A step that didn't do its job says so in the job: "Not done, it's turned off: Moves the ticket to In Progress", "Didn't work, so the job went on without it: …".
   - The team bar counts a helper once, however many steps it does. A dry run that skips a step in the middle goes on from the handoff before it.

@@ -49,6 +49,17 @@ const short = (s, n = 80) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
+// The commands that are off for a step's bot: its own, or those of the helper
+// whose job the step does (they're kept on the helper).
+const offOf = (off, bot) => {
+  const ids = [bot.id, isObj(bot.doesJob) ? bot.doesJob.bot : null]
+    .filter((id) => id != null)
+    .map(String);
+  return (off || []).filter(
+    (o) => o && o.botId != null && ids.includes(String(o.botId)),
+  );
+};
+
 // A ticket source in words: "Jira · DASH".
 const trackerText = (t, label) =>
   [label, isObj(t.value) ? t.value.project : null].filter(Boolean).join(" · ");
@@ -518,14 +529,12 @@ function setupNeeds({
 
     // The commands its checks run (the board's "Commands for Lint passes"),
     // while none of them is off.
-    const mineOff = (off || []).some(
-      (o) => o && o.botId != null && String(o.botId) === String(bot.id),
-    );
+    const mine = offOf(off, bot);
     const steps =
       isObj(bot.checks) && Array.isArray(bot.checks.steps)
         ? bot.checks.steps
         : [];
-    if (!mineOff)
+    if (!mine.length)
       steps
         .filter(
           (st) =>
@@ -546,15 +555,16 @@ function setupNeeds({
         );
 
     // Commands that came with its package and are off.
-    const mine = (off || []).filter(
-      (o) => o && o.botId != null && String(o.botId) === String(bot.id),
-    );
     if (mine.length)
       items.push({
         key: "commands",
         kind: "commands",
         label: "Package commands",
         ok: false,
+        // Whose they are and every one in full, for the question that turns
+        // them on.
+        owner: mine[0].botId,
+        commands: mine.map((o) => o.command),
         text: `Off: ${short(mine.map((o) => o.command).join(", "), 100)}`,
         need: "commands",
         todo: "turn on its package commands",

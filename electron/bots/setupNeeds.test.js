@@ -136,6 +136,30 @@ describe("setupNeeds through preflight", () => {
     assert.equal(n.team[0].text, "no read");
   });
 
+  it("a helper's off commands show on the step that does its job", () => {
+    const n = setupNeeds({
+      bots: [
+        {
+          id: "s1",
+          name: "Version control",
+          doesJob: { bot: "vc", job: "copy" },
+        },
+        coder,
+      ],
+      team: null,
+      problems: [],
+      off: [
+        { botId: "vc", command: "git worktree add" },
+        { botId: "vc", command: "npm ci" },
+      ],
+    });
+    const row = byKey(n.bots[0].items, "commands");
+    assert.equal(row.ok, false);
+    assert.equal(row.owner, "vc");
+    assert.deepEqual(row.commands, ["git worktree add", "npm ci"]);
+    assert.equal(byKey(n.bots[1].items, "commands"), undefined);
+  });
+
   it("a repo no bot can read without a GitHub provider: Connect GitHub", () => {
     const n = setupNeeds({
       bots: [coder],

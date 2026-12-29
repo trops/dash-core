@@ -204,6 +204,45 @@ describe("the Setup panel", () => {
     expect(saved.checks.steps[0].held).toBeUndefined();
   });
 
+  it("turns a helper's commands on where they're kept, naming each one", async () => {
+    const step = {
+      id: "s1",
+      name: "Version control",
+      doesJob: { bot: "vc", job: "copy" },
+    };
+    const vc = {
+      id: "vc",
+      name: "Version control",
+      jobs: [{ id: "copy", steps: [{ name: "f", run: "git a", held: true }] }],
+    };
+    const long = `git worktree add ${"x".repeat(120)}`;
+    const row = {
+      key: "commands",
+      kind: "commands",
+      label: "Package commands",
+      ok: false,
+      text: "Off: git worktree add…",
+      need: "commands",
+      owner: "vc",
+      commands: [long, "npm ci"],
+    };
+    const { api } = draw({
+      bots: [step, vc],
+      groups: [{ botId: "s1", name: step.name, items: [row], fails: 1 }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review and turn on" }));
+    expect(document.body.textContent).toContain(
+      `${long}, npm ci (Version control)`,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByText("Turn them on"));
+    });
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    const saved = api.save.mock.calls[0][0];
+    expect(saved.id).toBe("vc");
+    expect(saved.jobs[0].steps[0].held).toBeUndefined();
+  });
+
   it("Go to it opens the service, closing the panel", () => {
     const on = (e) => events.push(e.detail);
     window.addEventListener("dash:open-page", on);
