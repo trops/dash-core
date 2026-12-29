@@ -52,6 +52,8 @@ const cleanWhen = (w) =>
  * @param {(notice) => void} deps.mac    show a Mac notification
  * @param {(way, args) => Promise<{ isError?, text? }>} deps.call  send with
  *   the way's connection
+ * @param {(way, notice, text) => void} [deps.sent]  a connection took it;
+ *   `text`: what its tool answered
  * @param {(notice) => boolean} [deps.stillTrue]  a kept message's still so
  */
 function createMessenger({
@@ -59,6 +61,7 @@ function createMessenger({
   savePrefs,
   mac,
   call,
+  sent: onSent = () => {},
   stillTrue = () => true,
   now = () => new Date(),
   setTimer = setInterval,
@@ -78,7 +81,20 @@ function createMessenger({
     savePrefs({ problems });
   };
 
-  async function deliver(way, notice) {
+  // Whether this message can be answered where it's sent (AC22a).
+  const answerable = (way, notice) =>
+    !!(notice.answer && way.replies && way.replies.user);
+
+  /** The notice with its last line: where it's answered from this way. */
+  function ended(way, notice) {
+    if (!notice.ends) return notice;
+    const { ends, ...rest } = notice;
+    const last = answerable(way, notice) ? ends.reply : ends.dash;
+    return { ...rest, body: [notice.body, last].filter(Boolean).join("\n\n") };
+  }
+
+  async function deliver(way, given) {
+    const notice = ended(way, given);
     if (way.id === MAC) {
       mac(notice);
       return { ok: true };
@@ -87,12 +103,13 @@ function createMessenger({
     try {
       const r = await call(way, messageArgs(way, notice));
       if (r && r.isError) error = r.text || "It didn't take the message.";
+      else if (answerable(way, given)) onSent(way, given, (r && r.text) || "");
     } catch (e) {
       error = (e && e.message) || "It didn't take the message.";
     }
     problem(way, error);
     // On this Mac whatever window is in front: it was meant to be seen.
-    if (error) mac({ ...notice, kind: "trigger" });
+    if (error) mac({ ...ended({ id: MAC }, given), kind: "trigger" });
     return error ? { ok: false, error } : { ok: true };
   }
 
@@ -129,7 +146,12 @@ function createMessenger({
       if (!by.has(way.id)) by.set(way.id, { way, notices: [] });
       by.get(way.id).notices.push(h.notice);
     }
-    for (const { way, notices } of by.values()) {
+    for (const { way, notices: all } of by.values()) {
+      // One you can reply to is its own message: a reply answers just that.
+      const own = (n) => answerable(way, n);
+      for (const n of all.filter(own)) await deliver(way, n);
+      const notices = all.filter((n) => !own(n));
+      if (!notices.length) continue;
       const [first] = notices;
       await deliver(
         way,
@@ -139,7 +161,9 @@ function createMessenger({
               kind: "trigger",
               botId: first.botId,
               title: "While you were away",
-              body: notices.map((n) => `${n.title}: ${n.body}`).join("\n\n"),
+              body: notices
+                .map((n) => `${n.title}: ${ended(way, n).body}`)
+                .join("\n\n"),
             },
       );
     }
@@ -184,7 +208,7 @@ function createMessenger({
           (r) =>
             r && r.isError
               ? { error: r.text || "It didn't take the message." }
-              : { ok: true },
+              : { ok: true, text: (r && r.text) || "" },
           (e) => ({ error: (e && e.message) || "It couldn't be sent." }),
         ),
     stop: () => {

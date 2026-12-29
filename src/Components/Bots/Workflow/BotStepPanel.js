@@ -448,6 +448,8 @@ export function StopStepPanel({
   onName,
   askIn = null,
   onAskIn,
+  dashOnly = false,
+  onDashOnly,
   ...footer
 }) {
   const [text, setText] = useState(name);
@@ -471,7 +473,14 @@ export function StopStepPanel({
           />
         </Field>
       </div>
-      <WaysPicker asking label="Ask me in" value={askIn} onChange={onAskIn} />
+      <WaysPicker
+        asking
+        label="Ask me in"
+        value={askIn}
+        onChange={onAskIn}
+        dashOnly={dashOnly}
+        onDashOnly={onDashOnly}
+      />
       <StepFooter {...footer} what="stop" />
     </>
   );

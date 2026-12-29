@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { Fragment, useEffect, useRef, useState } from "react";
 import {
   AlertBanner,
   Button2,
@@ -32,6 +32,7 @@ const DAYS = [
 ];
 const HOURS = ["on", "days", "from", "to"];
 const gone = (id) => `gone:${id}`;
+const answers = (id) => `replies:${id}`;
 
 /** "09:00" → "9:00 AM". */
 export const clock = (t) => {
@@ -54,11 +55,22 @@ export const flatMessages = ({ ways, defaultWay, when, hours }) => ({
   defaultWay,
   ...Object.fromEntries(WHEN.map(([k]) => [`when:${k}`, when[k]])),
   ...Object.fromEntries(HOURS.map((k) => [`hours:${k}`, hours[k]])),
-  ...Object.fromEntries(ways.map((w) => [gone(w.id), false])),
+  ...Object.fromEntries(
+    ways.flatMap((w) => [
+      [gone(w.id), false],
+      [answers(w.id), !!w.replies],
+    ]),
+  ),
 });
 
 export const isMessageKey = (k) =>
-  k === "defaultWay" || /^(when|hours|gone):/.test(k);
+  k === "defaultWay" || /^(when|hours|gone|replies):/.test(k);
+
+/** The ways whose replies were turned on or off: [{ id, on }]. */
+export const replyChanges = (changes) =>
+  Object.keys(changes)
+    .filter((k) => k.startsWith("replies:") && !changes[gone(k.slice(8))])
+    .map((k) => ({ id: k.slice(8), on: changes[k] }));
 
 /** What Save sends: each changed setting, whole. `ways`: those saved now. */
 export function messagePatch(changes, value, ways) {
@@ -89,6 +101,17 @@ const whoGets = (w) =>
     : Object.values(w.to || {})
         .map((x) => x.value)
         .join(" · ") || "To you";
+
+/** What answering from a way does, and whose replies count (AC22a). */
+const repliesSay = (w, on) => {
+  if (on && w.replies && !w.replies.user)
+    return `Almost on: Dash sent a message to ${whoGets(w)}. Reply "ok" to it, so Dash knows which ${w.connection} account is yours.`;
+  const say =
+    "Reply \"approved\" to Dash's message and the job carries on. Replies also answer a bot's questions.";
+  return on && w.replies
+    ? `${say} Only replies from ${w.replies.user.name} count.`
+    : say;
+};
 
 /**
  * @param {object} settings  messageWays.readSettings, as saved
@@ -152,35 +175,50 @@ export function AllNotifications({ settings, draft, onAdded }) {
       >
         <div className="flex flex-col" data-testid="message-ways">
           {ways.map((w) => (
-            <ListRow
-              key={w.id}
-              icon={w.kind === "mac" ? "desktop" : "envelope"}
-              title={w.name}
-              meta={whoGets(w)}
-              testId={`message-way-${w.id}`}
-              control={
-                <span className="flex items-center gap-2 pr-2">
-                  {v.defaultWay === w.id ? (
-                    <StatusBadge dot={false} state="neutral" label="Default" />
-                  ) : (
-                    <Button2
-                      title="Make default"
-                      ariaLabel={`Make ${w.name} the default`}
-                      size="sm"
-                      onClick={() => draft.set("defaultWay", w.id)}
-                    />
-                  )}
-                  {w.kind === "mac" ? null : (
-                    <ButtonIcon3
-                      icon="xmark"
-                      size="sm"
-                      ariaLabel={`Remove ${w.name}`}
-                      onClick={() => remove(w)}
-                    />
-                  )}
-                </span>
-              }
-            />
+            <Fragment key={w.id}>
+              <ListRow
+                icon={w.kind === "mac" ? "desktop" : "envelope"}
+                title={w.name}
+                meta={whoGets(w)}
+                testId={`message-way-${w.id}`}
+                control={
+                  <span className="flex items-center gap-2 pr-2">
+                    {v.defaultWay === w.id ? (
+                      <StatusBadge
+                        dot={false}
+                        state="neutral"
+                        label="Default"
+                      />
+                    ) : (
+                      <Button2
+                        title="Make default"
+                        ariaLabel={`Make ${w.name} the default`}
+                        size="sm"
+                        onClick={() => draft.set("defaultWay", w.id)}
+                      />
+                    )}
+                    {w.kind === "mac" ? null : (
+                      <ButtonIcon3
+                        icon="xmark"
+                        size="sm"
+                        ariaLabel={`Remove ${w.name}`}
+                        onClick={() => remove(w)}
+                      />
+                    )}
+                  </span>
+                }
+              />
+              {w.kind === "mac" ? null : (
+                <div className="pl-9" data-testid={`message-replies-${w.id}`}>
+                  <SwitchRow
+                    label={`Approve by replying in ${w.connection}`}
+                    description={repliesSay(w, v[answers(w.id)])}
+                    checked={v[answers(w.id)]}
+                    onChange={(on) => draft.set(answers(w.id), on)}
+                  />
+                </div>
+              )}
+            </Fragment>
           ))}
           {ways.length < settings.ways.length ? (
             <Caption className="px-4 py-2">

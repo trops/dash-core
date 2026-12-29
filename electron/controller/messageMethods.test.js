@@ -124,7 +124,8 @@ describe("a job that moves", () => {
     ctl._jobMoved(wait);
     assert.equal(sent.length, 1);
     assert.match(sent[0][0].title, /Coder needs your OK/);
-    assert.match(sent[0][0].body, /^Looks right\n/);
+    assert.match(sent[0][0].body, /^Looks right/);
+    assert.match(sent[0][0].ends.dash, /in Dash/i);
     assert.deepEqual(sent[0][1], { ways: ["mac"] });
     ctl._jobMoved(
       job({ status: "running", steps: [step({ status: "running" })] }),
@@ -150,9 +151,10 @@ describe("a job that moves", () => {
       }),
     );
     assert.match(sent[0][0].title, /Coder has a question/);
+    assert.equal(sent[0][0].body, `DASH-1 Fix it\n\n${question}`);
     assert.equal(
-      sent[0][0].body,
-      `DASH-1 Fix it\n\n${question}\n\nAnswer in Dash: the job waits for you.`,
+      sent[0][0].ends.dash,
+      "Answer in Dash: the job waits for you.",
     );
   });
 
@@ -220,7 +222,8 @@ describe("a bot on its own, no job", () => {
     ctl._aloneMoved("g");
     assert.equal(sent.length, 1);
     assert.equal(sent[0][0].kind, "approval");
-    assert.match(sent[0][0].body, /^Looks right\n/);
+    assert.match(sent[0][0].body, /^Looks right/);
+    assert.match(sent[0][0].ends.dash, /in Dash/i);
     assert.deepEqual(sent[0][1], { ways: ["mac"] });
     assert.equal(ctl._stillWaits(sent[0][0].wait), true);
     state.now = { state: "passed" };

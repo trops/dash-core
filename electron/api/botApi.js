@@ -86,6 +86,7 @@ const {
   BOTS_DRY_RUN,
   BOTS_DESCRIBE_MESSAGE_WAY,
   BOTS_ADD_MESSAGE_WAY,
+  BOTS_SET_MESSAGE_REPLIES,
   BOTS_SET_END_ACTIONS,
   BOTS_WAIT_FOR_FOLDER,
   BOTS_START_ANYWAY,
@@ -533,6 +534,9 @@ const botApi = {
   /** Send a test there and keep it: { way, ways } or { error }. */
   addMessageWay: (connection, to = {}) =>
     ipcRenderer.invoke(BOTS_ADD_MESSAGE_WAY, { connection, to }),
+  /** Your replies there answer Dash, or not: { ways } or { error }. */
+  setMessageReplies: (wayId, on) =>
+    ipcRenderer.invoke(BOTS_SET_MESSAGE_REPLIES, { wayId, on }),
   /** What a workflow does when a job ends: { pass, fail }. */
   setEndActions: (workspaceId, actions) =>
     ipcRenderer.invoke(BOTS_SET_END_ACTIONS, { workspaceId, actions }),

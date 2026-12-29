@@ -30,6 +30,7 @@ const { isLead } = require("../bots/teamLeads");
 const { isDashTeam } = require("../bots/dashTeam");
 const { normalizeMcpResult } = require("../bots/mcpResult");
 const { eventName } = require("../bots/triggerActions");
+const replies = require("./replyMethods");
 const { itemFromEvent } = require("../jobs/jobContext");
 
 const AFTER_ACTIONS = ["message", "lead"];
@@ -178,6 +179,7 @@ function hearGoals(fn) {
 const WAITS = ["needs-you", "waiting"];
 
 const methods = {
+  ...replies.methods, // answered by a reply (AC22a)
   _initMessages(settings = savedSettings()) {
     if (this._messenger) this._messenger.stop();
     this._messageSettings = settings || null;
@@ -202,8 +204,10 @@ const methods = {
         if (this._notify) this._notify(notice);
       },
       call: (way, args) => this._sendWithConnection(way, args),
+      sent: (way, notice, text) => this._messageSent(way, notice, text),
       stillTrue: (n) => !n.wait || this._stillWaits(n.wait),
     });
+    this._watchReplies();
     // What already waited or ended before this start was told then.
     if (this._jobs) for (const job of this._jobs.list()) this._seenJob(job);
   },
@@ -263,17 +267,21 @@ const methods = {
     return { tools: live.tools || [], allowed: limits[name] || null };
   },
 
-  async _sendWithConnection(way, args) {
-    const { allowed } = await this._messageServer(way.connection);
-    if (Array.isArray(allowed) && !allowed.includes(way.tool)) {
+  _sendWithConnection(way, args) {
+    return this._useConnection(way.connection, way.tool, args);
+  },
+
+  async _useConnection(connection, tool, args) {
+    const { allowed } = await this._messageServer(connection);
+    if (Array.isArray(allowed) && !allowed.includes(tool)) {
       throw new Error(
-        `${way.connection} isn't allowed to use ${way.tool}. Turn it on in Settings › Connections.`,
+        `${connection} isn't allowed to use ${tool}. Turn it on in Settings › Connections.`,
       );
     }
     const res = await this._mcp.callTool(
       this._getMainWindow(),
-      way.connection,
-      way.tool,
+      connection,
+      tool,
       args,
       allowed,
       null,
@@ -491,14 +499,18 @@ const methods = {
         this._waitsTold.add(key);
         const check = waitingCheck(this, s);
         const { what, said } = waitWords(s, check);
+        const answer = this._answerFor(s.goalId, check, s.botName);
         this._tellUser(
           {
             kind: "approval",
             botId: s.botId,
             title: title(what),
-            body: [job.title, said, "Answer in Dash: the job waits for you."]
-              .filter(Boolean)
-              .join("\n\n"),
+            body: [job.title, said].filter(Boolean).join("\n\n"),
+            ends: replies.endsFor(
+              answer,
+              "Answer in Dash: the job waits for you.",
+            ),
+            ...(answer ? { answer } : {}),
             wait: { jobId: job.id, stepId: s.id },
           },
           { ways: (check && check.askIn) || null },
@@ -598,14 +610,17 @@ const methods = {
         if (this._waitsTold.has(waits)) return;
         this._waitsTold.add(waits);
         const check = waitingCheck(this, { goalId, botId: bot.id });
+        const answer = this._answerFor(goalId, check, bot.name);
         this._tellUser(
           {
             kind: "approval",
             botId: bot.id,
             title: this._teamTitle(bot, `${bot.name} needs your OK`),
-            body: `${[check && check.name, clip(info.reason, MAX_TEXT)]
+            body: [check && check.name, clip(info.reason, MAX_QUESTION)]
               .filter(Boolean)
-              .join("\n")}\nIt waits for you in Dash.`.trim(),
+              .join("\n"),
+            ends: replies.endsFor(answer, "It waits for you in Dash."),
+            ...(answer ? { answer } : {}),
             wait: { goalId },
           },
           { ways: (check && check.askIn) || null },
@@ -671,12 +686,16 @@ function registerMessageHandlers(handle, ctl) {
   const {
     BOTS_DESCRIBE_MESSAGE_WAY,
     BOTS_ADD_MESSAGE_WAY,
+    BOTS_SET_MESSAGE_REPLIES,
     BOTS_SET_END_ACTIONS,
   } = require("../events/botEvents");
   handle(BOTS_DESCRIBE_MESSAGE_WAY, (_e, msg) =>
     ctl.describeMessageWay(msg && msg.connection),
   );
   handle(BOTS_ADD_MESSAGE_WAY, (_e, msg) => ctl.addMessageWay(msg || {}));
+  handle(BOTS_SET_MESSAGE_REPLIES, (_e, msg) =>
+    ctl.setMessageReplies(msg && msg.wayId, !!(msg && msg.on)),
+  );
   handle(BOTS_SET_END_ACTIONS, (_e, msg) =>
     ctl.setEndActions(msg && msg.workspaceId, msg && msg.actions),
   );

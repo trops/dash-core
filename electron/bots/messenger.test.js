@@ -209,6 +209,72 @@ function rig(start = {}, { fail = false } = {}) {
 }
 const failed = { kind: "failed", botId: "b", title: "Coder failed", body: "x" };
 
+describe("a message that can be answered where it's sent (AC22a)", () => {
+  const replies = {
+    ...{ tool: "r", threadArg: "ts", sendThreadArg: "ts" },
+    user: { id: "U1", name: "Sam" },
+  };
+  const asks = {
+    ...{ kind: "approval", title: "T", body: "B" },
+    ends: { dash: "In Dash.", reply: "Reply here." },
+    answer: { goalId: "g", kind: "ok", mark: "t:1" },
+  };
+  const way = (r) => ({
+    ...{ id: "way_a", kind: "connection", connection: "Slack", tool: "p" },
+    ...{ textArg: "text", to: {} },
+    ...(r ? { replies: r } : {}),
+  });
+  const run = async (r, prefs = {}) => {
+    let saved = { ways: [way(r)], defaultWay: "way_a", ...prefs };
+    const texts = [];
+    const sent = [];
+    const m = createMessenger({
+      getPrefs: () => saved,
+      savePrefs: (p) => (saved = { ...saved, ...p }),
+      mac: (n) => texts.push(n.body),
+      call: async (_w, args) => {
+        texts.push(args.text);
+        return { text: "id" };
+      },
+      sent: (w, n, t) => sent.push([w.id, n.title, t]),
+      setTimer: () => 1,
+      clearTimer: () => {},
+    });
+    return { m, texts, sent, set: (p) => (saved = { ...saved, ...p }) };
+  };
+
+  it("says so, and its thread is kept", async () => {
+    const r = await run(replies);
+    await r.m.send(asks);
+    assert.deepEqual(r.texts, ["T\n\nB\n\nReply here."]);
+    assert.deepEqual(r.sent, [["way_a", "T", "id"]]);
+  });
+  it("answered in Dash when replies aren't read, or whose isn't known", async () => {
+    for (const x of [null, { ...replies, user: null }]) {
+      const r = await run(x);
+      await r.m.send(asks);
+      assert.deepEqual(r.texts, ["T\n\nB\n\nIn Dash."]);
+      assert.deepEqual(r.sent, []);
+    }
+  });
+  it("after hours each one you can answer is its own message", async () => {
+    const n = new Date();
+    const hours = { on: true, days: "every", from: "00:00", to: "00:01" };
+    if (n.getHours() === 0 && n.getMinutes() === 0) return;
+    const r = await run(replies, { hours });
+    const plain = { kind: "failed", title: "F", body: "x" };
+    for (const x of [asks, { ...asks, title: "T2" }, plain]) await r.m.send(x);
+    assert.equal(r.texts.length, 0);
+    r.set({ hours: { on: false } });
+    await r.m.flush();
+    assert.deepEqual(r.texts, [
+      "T\n\nB\n\nReply here.",
+      "T2\n\nB\n\nReply here.",
+      "F\n\nx",
+    ]);
+  });
+});
+
 describe("createMessenger", () => {
   it("goes to the default", async () => {
     const { m, out } = rig();

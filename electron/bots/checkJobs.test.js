@@ -942,3 +942,37 @@ describe("a bot's teardown, after its checks pass (DASH-221)", () => {
     assert.match(n.reason, /Bad credentials/);
   });
 });
+
+describe("waitOf: what a reply can answer (AC22a)", () => {
+  const you = { id: "step_ok", kind: "you", name: "You approve" };
+  const waits = () => until(() => onlyJob() && jobs.waitOf(onlyJob().id));
+
+  it("a stop: an OK, one mark for each wait", async () => {
+    bot("bot_w", { checks: { steps: [you] } });
+    answers.push("The brief, shorter");
+    userRun("bot_w", "The brief");
+    assert.ok(await waits());
+    const first = jobs.waitOf(onlyJob().id);
+    assert.equal(first.kind, "ok");
+    goals.userAction(first.taskId, { type: "send-back", reason: "Shorter" });
+    assert.equal(jobs.waitOf(onlyJob().id), null);
+    assert.ok(await waits());
+    const second = jobs.waitOf(onlyJob().id);
+    assert.notEqual(second.mark, first.mark);
+    goals.userAction(second.taskId, { type: "done" });
+    assert.equal(jobs.waitOf(onlyJob().id), null);
+    assert.ok(await until(() => completedEvents().length === 1));
+  });
+
+  it("a check that failed and asks can't be answered by one", async () => {
+    bot("bot_w", { checks: { steps: [NO_TODOS], maxTries: 1, onFail: "you" } });
+    userRun("bot_w", "TODO");
+    assert.ok(
+      await until(
+        () => onlyJob() && jobs.stateOf(onlyJob().id).state === "needs-you",
+      ),
+    );
+    assert.equal(jobs.waitOf(onlyJob().id), null);
+    assert.equal(jobs.waitOf("nope"), null);
+  });
+});
