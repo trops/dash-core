@@ -145,7 +145,7 @@ const StepRows = ({
                   )
                 : null}
           </span>
-          {r.log && row.text ? (
+          {r.log && row.text && !r.again ? (
             <span className={`text-sm ${muted}`}>{codeText(row.text)}</span>
           ) : null}
           <Pictures

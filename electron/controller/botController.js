@@ -4295,6 +4295,7 @@ const botController = {
       return {
         status: "completed",
         output: answer,
+        ...this._answerFromOf(botId, plan.step.runAt, answer),
         trigger: runOpts.trigger,
         reused: reusedRecord(plan, results),
       };
@@ -4338,7 +4339,7 @@ const botController = {
       const st = steps[i];
       if (!st || st.botId === bot.id) continue;
       if (st.handoff && typeof st.handoff === "object") {
-        ctx.handedOn = { from: st.botName || null, handoff: { ...st.handoff } };
+        ctx.handedOn = this._handedBefore(job, bot.id, st);
         break;
       }
     }

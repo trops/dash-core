@@ -354,7 +354,8 @@ export const JobScreenDetail = ({
             ref={setBarWords}
             // A long question or command scrolls here, not the bar away.
             className="flex flex-col overflow-y-auto"
-            style={{ maxHeight: "40vh" }}
+            // The room at the sides is for a text button's edge and focus ring.
+            style={{ maxHeight: "40vh", margin: "0 -12px", padding: "0 12px" }}
           />
           <div className="flex flex-row flex-wrap items-center justify-between gap-2">
             <Button3 danger="text" disabled={!live} onClick={stop}>

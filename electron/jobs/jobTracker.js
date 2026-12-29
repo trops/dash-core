@@ -57,6 +57,7 @@ const {
 const { refusalsOf } = require("../bots/refusals");
 const { stepAnswer, finalAnswerOf } = require("./stepAnswer");
 const { summaryOf, setAnswer } = require("./stepRecord");
+const { plansBefore } = require("./plannedFiles");
 const { givenOf } = require("./jobLedger");
 const { noteCheckOn } = require("./stepChecks");
 const { createTeamQueue } = require("./jobQueue");
@@ -848,7 +849,8 @@ function createJobTracker({
   /**
    * The handoff a goal's bot was handed (DASH-160): the last step before
    * the goal's, of another bot, that ended with one — e.g. the Planner's
-   * for the Coder's checks. { from, handoff } or null.
+   * for the Coder's checks. { from, handoff } or null. `plans`: what the
+   * bots before its first step handed on, newest first (plannedFiles.js).
    */
   function handedTo(goalId) {
     const job = jobOf(jobForGoal(goalId));
@@ -861,7 +863,11 @@ function createJobTracker({
       const st = steps[i];
       if (!st || st.botId === me.botId) continue;
       if (st.handoff && typeof st.handoff === "object") {
-        return { from: st.botName || null, handoff: { ...st.handoff } };
+        return {
+          from: st.botName || null,
+          handoff: { ...st.handoff },
+          plans: plansBefore(job, me.botId),
+        };
       }
     }
     return null;

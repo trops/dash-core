@@ -94,6 +94,7 @@ never shown (DASH-168).
         to come say "<bot> hasn't started yet".
   - [x] AC9 (2026-12-28, drawing 27): the job's panel keeps the page's padding on every side.
   - [x] AC10 (2026-12-29, John: "there is no indicator of 'working' ... and it auto expands the work which I do
+  - [x] AC11 (2026-12-29, the first real ticket; John: "Yes, fix those first"): **A bot doing its work again says so.** After you answer its question, or a check sends it back, its row says "is trying again, try 2" and not "Checking try 1…", and what it said before isn't repeated under it. What a step says it did is the bot's final answer, also when the answer is long or reused in a later try. The approval box's text buttons aren't cut off at the left.
         find a little annoying"): **a bot at work shows a turning spinner on its row and stays folded** until you
         press View its work; what you opened stays open while it works. Only a step that failed opens on its own:
         what a step needs you for is in the bar (lead-workspace AC10a, AC10f).

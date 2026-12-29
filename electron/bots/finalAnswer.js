@@ -5,17 +5,19 @@
  */
 "use strict";
 
-const { PAYLOAD_TEXT_LIMIT } = require("./botEvents");
-
 /**
- * Where the final answer starts in a run's whole answer: `from` when the
- * text after its last tool call says something and the answer isn't cut
- * (over the limit it's truncated, and the index means nothing), else 0.
+ * Where the final answer starts in a run's kept `output`: `from` is where
+ * it starts in the whole answer. An answer over the limit is kept as its
+ * end, so the start moves by what was cut. 0 when there's nothing after the
+ * last tool, or the cut took the start of it too.
  */
-function finalAnswerFrom(answer, from, limit = PAYLOAD_TEXT_LIMIT) {
+function finalAnswerFrom(answer, from, output = answer) {
   const s = typeof answer === "string" ? answer : "";
-  if (!(from > 0) || from >= s.length || s.length > limit) return 0;
-  return s.slice(from).trim() ? from : 0;
+  const kept = typeof output === "string" ? output : "";
+  if (!(from > 0) || from >= s.length) return 0;
+  const tail = s.slice(from);
+  if (!tail.trim() || !kept.endsWith(tail)) return 0;
+  return kept.length - tail.length;
 }
 
 /** A run record's final answer; its whole output when it has none. */

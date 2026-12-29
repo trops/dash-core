@@ -16,10 +16,19 @@ describe("finalAnswerFrom", () => {
     assert.equal(finalAnswerFrom(answer, from), from);
   });
 
-  it("is 0 with no tool, nothing after it, or a cut answer", () => {
+  it("is 0 with no tool, or nothing after it", () => {
     assert.equal(finalAnswerFrom(answer, 0), 0);
     assert.equal(finalAnswerFrom("Notes.\n\n  ", "Notes.\n\n".length), 0);
-    assert.equal(finalAnswerFrom(answer, from, 10), 0);
+  });
+
+  it("moves with a long answer's cut, to where the final answer is kept", () => {
+    const kept = `…[truncated]committing.\n\nI fixed formatCount.`;
+    const at = finalAnswerFrom(answer, from, kept);
+    assert.equal(kept.slice(at), "I fixed formatCount.");
+  });
+
+  it("is 0 when the cut took the start of the final answer", () => {
+    assert.equal(finalAnswerFrom(answer, from, "…[truncated]Count."), 0);
   });
 });
 

@@ -116,7 +116,8 @@ const WORD = {
 /**
  * A step's rows. One of them has `log: true`: its button opens the step's
  * whole log (told, activity, checks, handoff, files).
- *   { type: "work", words, state, at, ms, log, said? }
+ *   { type: "work", words, state, at, ms, log, said?, again? }
+ *     (again: it's redoing its work, so what it said before is old)
  *   { type: "try", … as jobTimeline, log? } · failed · passed · you · came
  *   { type: "now", state: "done"|"wait"|"stop"|"run", words }
  */
@@ -135,12 +136,17 @@ export function partsOf(step, goal) {
   const now = all[all.length - 1];
   const rows = all.slice(1, -1).map((r) => ({ ...r }));
   const tries = rows.filter((r) => r.type === "try");
-  // Working on its first try, or trying again: that's the row to open.
-  if (!tries.length || (step.status === "running" && now.state === "working")) {
+  // Working on its first try, or trying again (its step stays "checking" while
+  // it does what you answered): that's the row to open.
+  if (!tries.length || (live && now.state === "working")) {
     return [
       ...rows,
       tries.length
-        ? { ...work, words: `is trying again, try ${tries.length + 1}` }
+        ? {
+            ...work,
+            words: `is trying again, try ${tries.length + 1}`,
+            again: true,
+          }
         : work,
     ];
   }
