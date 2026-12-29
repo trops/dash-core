@@ -102,24 +102,25 @@ export function SetupPanel({
     else if (to.settings && onOpenSettings) onOpenSettings(to.settings);
   };
 
-  const offBots = useMemo(() => {
-    const ids = new Set();
-    for (const g of groups)
-      if ((g.items || []).some((i) => i && i.kind === "commands" && !i.ok))
-        ids.add(String(g.botId));
-    return ids;
-  }, [groups]);
-  const offList = useMemo(
+  // What's off, by whose it is: a helper's commands are kept on the helper,
+  // not on the step that does its job.
+  const offItems = useMemo(
     () =>
-      groups
-        .flatMap((g) =>
-          (g.items || [])
-            .filter((i) => i && i.kind === "commands" && !i.ok)
-            .map((i) => `${i.text.replace(/^Off: /, "")} (${g.name})`),
-        )
-        .join(", "),
+      groups.flatMap((g) =>
+        (g.items || [])
+          .filter((i) => i && i.kind === "commands" && !i.ok)
+          .map((i) => ({
+            owner: String(i.owner ?? g.botId),
+            name: g.name,
+            what: i.commands
+              ? i.commands.join(", ")
+              : i.text.replace(/^Off: /, ""),
+          })),
+      ),
     [groups],
   );
+  const offBots = new Set(offItems.map((i) => i.owner));
+  const offList = offItems.map((i) => `${i.what} (${i.name})`).join(", ");
   const turnOn = async () => {
     setAskTurnOn(false);
     const api = botsApi();
