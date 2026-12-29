@@ -40,6 +40,7 @@ const goalsApi = require("./goalsApi");
 const skillsApi = require("./skillsApi");
 const connectorsApi = require("./connectorsApi");
 const checkLibraryApi = require("./checkLibraryApi");
+const stepBuilderApi = require("./stepBuilderApi");
 const flowsApi = require("./flowsApi");
 const schedulerApi = require("./schedulerApi");
 const themeFromUrlApi = require("./themeFromUrlApi");
@@ -175,6 +176,7 @@ function createMainApi(extensions = {}) {
     connectors: connectorsApi,
     // The workflow checks library (DASH-350).
     checkLibrary: checkLibraryApi,
+    stepBuilder: stepBuilderApi,
     flows: flowsApi,
     scheduler: schedulerApi,
     themeFromUrl: themeFromUrlApi,

@@ -25,6 +25,33 @@ const helper = {
 
 beforeEach(() => {
   window.mainApi = {
+    stepBuilder: {
+      actions: jest.fn(async () => ({
+        actions: [
+          {
+            name: "create",
+            title: "Create a pull request",
+            what: "Opens one",
+            looks: false,
+            inputs: {
+              type: "object",
+              required: ["title"],
+              properties: {
+                title: { type: "string" },
+                body: { type: "string" },
+              },
+            },
+          },
+          { name: "list", title: "List pull requests", what: "", looks: true },
+        ],
+      })),
+      test: jest.fn(async () => ({
+        steps: [
+          { name: "push", status: "held", sends: { command: "git push" } },
+          { name: "open", status: "waits" },
+        ],
+      })),
+    },
     bots: {
       get: jest.fn(async () => helper),
       listToolSources: jest.fn(async () => [
@@ -70,7 +97,7 @@ it("Edit changes a job; Save keeps it", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Edit Open the pull request" }),
   );
-  fireEvent.change(screen.getByLabelText("Name"), {
+  fireEvent.change(screen.getByLabelText("Job"), {
     target: { value: "Open it" },
   });
   await waitFor(() => expect(status().canSave).toBe(true));
@@ -83,6 +110,7 @@ it("steps that can't be read aren't saved, and say why", async () => {
   fireEvent.click(
     screen.getByRole("button", { name: "Edit Open the pull request" }),
   );
+  fireEvent.click(screen.getByRole("button", { name: "Edit as code" }));
   fireEvent.change(screen.getByLabelText("Its steps"), {
     target: { value: "[ {" },
   });
@@ -95,5 +123,66 @@ it("steps that can't be read aren't saved, and say why", async () => {
 it("+ Add a job opens a new one to fill in", async () => {
   await setup();
   fireEvent.click(screen.getByRole("button", { name: "Add a job" }));
-  expect(screen.getByLabelText("Name")).toHaveValue("");
+  expect(screen.getByLabelText("Job")).toHaveValue("");
+});
+
+const edit = async () => {
+  const r = await setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Edit Open the pull request" }),
+  );
+  await waitFor(() =>
+    expect(window.mainApi.stepBuilder.actions).toHaveBeenCalledWith("GitHub"),
+  );
+  return r;
+};
+const saved = async ({ onSave, formRef, status }) => {
+  await waitFor(() => expect(status().canSave).toBe(true));
+  await formRef.current.save();
+  return onSave.mock.calls[0][0].jobs[0].steps;
+};
+
+it("a blank is filled from the job, without code", async () => {
+  const r = await edit();
+  fireEvent.click(screen.getByRole("button", { name: /^Step 2:/ }));
+  fireEvent.change(await screen.findByLabelText("Title comes from"), {
+    target: { value: "job" },
+  });
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "{item.title}" },
+  });
+  expect((await saved(r))[1].args).toEqual({ title: "{item.title}" });
+});
+
+it("+ Add a step adds what the connection can do", async () => {
+  const r = await edit();
+  fireEvent.click(screen.getByRole("button", { name: "Add a step" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add List pull requests" }),
+  );
+  expect((await saved(r))[2]).toEqual({
+    name: "list",
+    note: "List pull requests",
+    tool: "GitHub › list",
+    args: {},
+  });
+});
+
+it("a job is moved, set to carry on, and a step removed", async () => {
+  const r = await edit();
+  fireEvent.click(screen.getByRole("button", { name: /^Step 1:/ }));
+  fireEvent.change(screen.getByLabelText("If it fails"), {
+    target: { value: "continue" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Move down" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Step 1:/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove step" }));
+  expect(await saved(r)).toEqual([
+    {
+      name: "push",
+      run: "git push",
+      note: "Pushes the branch",
+      ifFails: "continue",
+    },
+  ]);
 });

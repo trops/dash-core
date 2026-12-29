@@ -131,6 +131,48 @@ export function createWays(kind) {
   };
 }
 
+/** What kind of bot (bot-teams TEAM-018 AC38): asked before how to make it. */
+export const BOT_KINDS = [
+  {
+    kind: "ai",
+    title: "Uses AI",
+    sub: "Reads, writes and decides. For planning, coding or answering. Each run costs AI.",
+    icon: "brain",
+  },
+  {
+    kind: "none",
+    title: "No AI",
+    sub: "Does the same steps every time. For moving a ticket or adding an event. Free to run.",
+    icon: "list-check",
+  },
+];
+
+/** A bot's ways, by its kind; a No AI bot is described or built from steps. */
+export function botWays(botKind) {
+  const ways = createWays("bot");
+  const title = "What kind of bot?";
+  if (botKind !== "none") return { ...ways, title };
+  return {
+    ...ways,
+    title,
+    ai: {
+      title: "Describe it",
+      sub: "Say what it should do. AI writes the steps once, you read them, and from then on it runs without AI.",
+      icon: "wand-magic-sparkles",
+    },
+    from: [
+      {
+        way: "steps",
+        title: "Pick the steps yourself",
+        sub: "Choose from what your connections can do, and fill in the blanks",
+        icon: "list-ol",
+        none: false,
+      },
+      ...ways.from.filter((w) => w.way !== "blank"),
+    ],
+  };
+}
+
 /**
  * Making a check's ways (DASH-350, mark 98; John, 2026-12-16: never only
  * AI-made checks): Describe it first, then the others ("Or make it").

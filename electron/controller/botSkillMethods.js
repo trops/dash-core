@@ -270,6 +270,11 @@ function setupSkillIpc(ctl) {
     (channel, fn) => ipcMain.handle(channel, fn),
     ctl,
   );
+  // Making a No AI bot (TEAM-018 AC38): here too.
+  require("./stepBuilderController").registerStepBuilderHandlers(
+    (channel, fn) => ipcMain.handle(channel, fn),
+    ctl,
+  );
   // The pictures a job keeps (CHK-009): here too.
   require("./pictureMethods").registerPictureHandlers(
     (channel, fn) => ipcMain.handle(channel, fn),

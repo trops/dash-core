@@ -26,6 +26,7 @@ const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
 const { isJobStep, passedOn, runStepsOf } = require("../bots/botJobs");
 const { lastJsonObject } = require("../bots/answerJson");
+const { callWithRetry } = require("../bots/stepRetry");
 const { checksLine, ledgerOf } = require("../jobs/jobLedger");
 
 const FINAL = new Set(["done", "failed", "stopped"]);
@@ -70,6 +71,49 @@ function handedTo(ctl, jobId, botId) {
 }
 
 /**
+ * {before.x} in a job's steps (TEAM-018 AC39): what the step before handed
+ * on, and `answer`, what the last bot that isn't a helper said in words.
+ */
+function beforeScope(ctl, jobId, botId) {
+  const job = jobId && ctl._jobs && ctl._jobs.get ? ctl._jobs.get(jobId) : null;
+  if (!job) return {};
+  const handed = handedTo(ctl, jobId, botId);
+  const steps = job.steps || [];
+  const at = steps.map((s) => s.botId).lastIndexOf(botId);
+  const said = steps
+    .slice(0, at < 0 ? steps.length : at)
+    .filter((s) => s.botId !== botId && !isJobStep(ctl._store.get(s.botId)))
+    .pop();
+  const answer = said && (said.answer || said.summary);
+  return {
+    ...((handed && handed.handoff) || {}),
+    ...(answer ? { answer } : {}),
+  };
+}
+
+/** One call of a step, tried again when its connection drops (AC41). */
+function stepCall(ctl, { bot, which, jobId, tool, provider, onRetry }, call) {
+  return callWithRetry(call, {
+    changes: skipsInTest(tool),
+    onRetry,
+    goOn: () =>
+      which === "always" ||
+      !jobId ||
+      !ctl._jobs.isOpen ||
+      ctl._jobs.isOpen(jobId),
+    reconnect: async () => {
+      // Its program may have gone while Dash still lists it: start afresh.
+      if (ctl._mcp && ctl._mcp.stopServer) {
+        const win = ctl._getMainWindow ? ctl._getMainWindow() : null;
+        await ctl._mcp.stopServer(win, provider, null);
+      }
+      await ctl._resolveTools(bot, {});
+    },
+    ...(ctl._retrySleep ? { sleep: ctl._retrySleep } : {}),
+  });
+}
+
+/**
  * The pictures a bot's setup checks took on this job's try (CHK-009), as
  * its handoff would name them: [{ label, path, note }].
  */
@@ -91,14 +135,22 @@ const setupPicturesOf = (ctl) => (jobId, goalId, botId) =>
 /** A step list's lines on a job step's log, as check lines. */
 function stepLog(ctl, where) {
   if (!where || typeof ctl._stepCheckLog !== "function") return () => {};
+  let tried = false; // it said it's trying again
   return (e) => {
     const log = ctl._stepCheckLog(where, {
       id: `${e.which}:${e.step}`,
       name: e.what ? `${e.label}: ${e.what}` : e.label,
       round: 1,
     });
-    if (e.type === "start") log.start();
-    else if (e.type === "end") {
+    if (e.type === "start") {
+      tried = false;
+      log.start();
+    } else if (e.type === "retry") {
+      tried = true;
+      log.output(`${e.text}\n`);
+    } else if (e.type === "end") {
+      // The log shows what was streamed, else what's kept: both, then.
+      if (tried && e.output) log.output(e.output);
       log.end({
         pass: e.pass === true,
         // Carried on (ifFails): neither passed nor failed, and why is said.
@@ -165,6 +217,8 @@ async function runBotSteps(
       ? ctl._runContext(jobId, answer || null)
       : { item: null, workspace: null };
   const saved = savedValues(ctl, jobId, botId);
+  const send = stepLog(ctl, where);
+  let running = null; // the step that's running, for a line on its log
   const handoff = answer ? lastJsonObject(answer) : null;
   const res = await runStepsOf(resolved, list, {
     which,
@@ -172,6 +226,7 @@ async function runBotSteps(
       setup: saved.setup || {},
       teardown: saved.teardown || {},
       answer: handoff && typeof handoff === "object" ? handoff : {},
+      before: beforeScope(ctl, jobId, botId),
       ...(job ? { job } : {}),
       ...(ctx.item ? { item: ctx.item } : {}),
       ...(ctx.workspace ? { workspace: ctx.workspace } : {}),
@@ -193,17 +248,23 @@ async function runBotSteps(
         }
         return { ...result, skipped: true };
       }
-      return ctl._callTool(provider, tool, args, {
-        workspaceId: resolved.workspaceId,
-        botId,
-        botName,
-        // What its connections allow, not what its AI was given: a step
-        // names its tool itself, so a bot whose step merges a pull request
-        // needn't be able to merge one.
-        ...(typeof ctl._providerToolLimits === "function"
-          ? { stepLimits: ctl._providerToolLimits() }
-          : {}),
-      });
+      const onRetry = (text) => send({ ...running, type: "retry", text });
+      return stepCall(
+        ctl,
+        { bot: resolved, which, jobId, tool, provider, onRetry },
+        () =>
+          ctl._callTool(provider, tool, args, {
+            workspaceId: resolved.workspaceId,
+            botId,
+            botName,
+            // What its connections allow, not what its AI was given: a step
+            // names its tool itself, so a bot whose step merges a pull request
+            // needn't be able to merge one.
+            ...(typeof ctl._providerToolLimits === "function"
+              ? { stepLimits: ctl._providerToolLimits() }
+              : {}),
+          }),
+      );
     },
     runCommand: async (command, { cwd, timeoutSec }) => {
       if (selfTest) {
@@ -275,7 +336,10 @@ async function runBotSteps(
         ctl._jobs.setWorkspace(jobId, c.workspace);
       }
     },
-    log: stepLog(ctl, where),
+    log: (e) => {
+      if (e.type === "start") running = e;
+      send(e);
+    },
   });
   saved[which] = res.values;
   return res;

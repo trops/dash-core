@@ -13,30 +13,24 @@ import {
   useDashTokens,
 } from "@trops/dash-react";
 import { SELECT_ROOM } from "./parts";
+import { AddStep } from "../steps/AddStep";
+import {
+  Field as Row,
+  Fields,
+  LINE,
+  OtherChoices,
+  StepEditor,
+} from "../steps/StepEditor";
+import { TestAgain, TestJob } from "../steps/TestJob";
+import { connectionsOf, jobProblem, newStep } from "../steps/stepModel";
+import { useActions, useTeamSettings } from "../steps/useStepBuilder";
+import { useJobTest } from "../steps/useJobTest";
 import { newJob, othersWith, stepWords, swapConnection } from "../helperJobs";
 
-/** One job's fields, in place of its steps while it's edited. */
-function JobEditor({ job, state, used, onRemove }) {
-  const change = (patch) => state.changeJob(job.id, patch);
+/** Its steps as code: the way to anything the step editor can't show. */
+function StepsAsCode({ job, state }) {
   return (
-    <div
-      className="flex flex-col gap-3 px-4 py-3"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <Field label="Name">
-        <InputText
-          ariaLabel="Name"
-          value={job.name}
-          onChange={(name) => change({ name })}
-        />
-      </Field>
-      <Field label="What it does, in one sentence">
-        <InputText
-          ariaLabel="What it does, in one sentence"
-          value={job.says || ""}
-          onChange={(says) => change({ says })}
-        />
-      </Field>
+    <>
       {(job.params || []).map((p, i) => (
         <Field key={p.key} label={`${p.label || p.key} choices, one per line`}>
           <TextArea
@@ -45,7 +39,7 @@ function JobEditor({ job, state, used, onRemove }) {
             ariaLabel={`${p.label || p.key} choices`}
             value={(p.options || []).join("\n")}
             onChange={(text) =>
-              change({
+              state.changeJob(job.id, {
                 params: job.params.map((x, at) =>
                   at === i ? { ...x, options: text.split("\n") } : x,
                 ),
@@ -68,17 +62,138 @@ function JobEditor({ job, state, used, onRemove }) {
         Each step is one call to a connection&apos;s tool or one command, in
         order. Its &quot;note&quot; is the line people read here.
       </Caption>
-      <div>
-        <Button3
-          title="Remove job"
-          size="sm"
-          danger="text"
-          disabled={used}
-          onClick={onRemove}
-        />
-        {used ? <Caption>A workflow uses it.</Caption> : null}
-      </div>
+    </>
+  );
+}
+
+/**
+ * A job open for editing, in its card (bot-teams TEAM-018 AC39): its name
+ * and sentence, its steps, then + Add a step. Edit as code keeps the JSON.
+ */
+function JobEditor({ job, state, used, head, server, workspaceId, onRemove }) {
+  // "steps" | "code" | "add" | "test"
+  const [view, setView] = useState("steps");
+  const [open, setOpen] = useState(null);
+  const settings = useTeamSettings(workspaceId);
+  const known = useActions(
+    [...new Set([server, ...connectionsOf(job)])].filter(Boolean),
+  );
+  const test = useJobTest(job, settings);
+  const setJob = (next) => state.setJob(next);
+  const back = (
+    <div>
+      <Button3 size="sm" title="← Back" onClick={() => setView("steps")} />
     </div>
+  );
+  return (
+    <>
+      {head(
+        <>
+          <Button3
+            size="sm"
+            title={view === "code" ? "Edit the steps" : "Edit as code"}
+            // Code that can't be read is put right as code first.
+            disabled={view === "code" && !!state.error}
+            onClick={() => setView(view === "code" ? "steps" : "code")}
+          />
+          <Button2
+            size="sm"
+            title="Test it"
+            disabled={
+              view === "test" ||
+              !!state.error ||
+              !!jobProblem(job, known.actions)
+            }
+            onClick={() => {
+              setView("test");
+              test.start();
+            }}
+          />
+        </>,
+      )}
+      {view === "add" || view === "test" ? null : (
+        <div className="px-4 py-3" style={LINE}>
+          <Fields>
+            <Row label="Job">
+              <InputText
+                ariaLabel="Job"
+                value={job.name}
+                onChange={(name) => state.changeJob(job.id, { name })}
+              />
+            </Row>
+            <Row label="In one sentence">
+              <InputText
+                ariaLabel="In one sentence"
+                value={job.says || ""}
+                onChange={(says) => state.changeJob(job.id, { says })}
+              />
+            </Row>
+            {view === "steps" ? (
+              <OtherChoices job={job} onJob={setJob} />
+            ) : null}
+          </Fields>
+        </div>
+      )}
+      <div
+        className="px-4 pb-3 flex flex-col gap-2"
+        style={
+          view === "add" || view === "test" ? { ...LINE, paddingTop: 12 } : null
+        }
+      >
+        {view === "code" ? <StepsAsCode job={job} state={state} /> : null}
+        {view === "steps" ? (
+          <StepEditor
+            job={job}
+            onJob={setJob}
+            actions={known.actions}
+            loading={known.loading}
+            settings={settings}
+            found={test.found}
+            open={open}
+            onOpen={setOpen}
+            onAdd={() => setView("add")}
+          />
+        ) : null}
+        {view === "add" ? (
+          <>
+            {back}
+            <AddStep
+              connection={server}
+              actions={known.actions[server] || null}
+              error={known.errors[server] || null}
+              onRetry={() => known.retry(server)}
+              onAdd={(action) => {
+                const step = newStep(server, action, job.steps);
+                setJob({ ...job, steps: [...job.steps, step] });
+                setOpen(step.name);
+                setView("steps");
+              }}
+            />
+          </>
+        ) : null}
+        {view === "test" ? (
+          <>
+            {back}
+            <TestJob job={job} actions={known.actions} test={test} />
+            <div>
+              <TestAgain test={test} />
+            </div>
+          </>
+        ) : null}
+        {view === "steps" || view === "code" ? (
+          <div className="flex items-center gap-2">
+            <Button3
+              title="Remove job"
+              size="sm"
+              danger="text"
+              disabled={used}
+              onClick={onRemove}
+            />
+            {used ? <Caption>A workflow uses it.</Caption> : null}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -134,20 +249,21 @@ export const WhatItDoesPage = ({ form }) => {
       {jobs.map((job) => {
         const uses = jobUses[job.id] || [];
         const editing = open === job.id;
-        return (
-          <Card key={job.id} variant="outline" padding="p-0">
-            <div
-              className="flex items-center justify-between gap-3 px-4 py-3"
-              data-testid={`helper-job-${job.id}`}
-            >
-              <div className="flex flex-col min-w-0">
-                <span className={`text-sm font-semibold ${t.text}`}>
-                  {job.name || "New job"}
-                </span>
-                <Caption>
-                  {uses.length ? `Used: ${uses.join(", ")}` : "Not used yet"}
-                </Caption>
-              </div>
+        const head = (buttons = null) => (
+          <div
+            className="flex items-center justify-between gap-3 px-4 py-3"
+            data-testid={`helper-job-${job.id}`}
+          >
+            <div className="flex flex-col min-w-0">
+              <span className={`text-sm font-semibold ${t.text}`}>
+                {job.name || "New job"}
+              </span>
+              <Caption>
+                {uses.length ? `Used: ${uses.join(", ")}` : "Not used yet"}
+              </Caption>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {buttons}
               <Button2
                 size="sm"
                 title={editing ? "Close" : "Edit"}
@@ -155,10 +271,18 @@ export const WhatItDoesPage = ({ form }) => {
                 onClick={() => setOpen(editing ? null : job.id)}
               />
             </div>
+          </div>
+        );
+        return (
+          <Card key={job.id} variant="outline" padding="p-0">
+            {editing ? null : head()}
             {editing ? (
               <JobEditor
                 job={job}
                 state={helper}
+                head={head}
+                server={server}
+                workspaceId={bot ? bot.workspaceId : null}
                 used={uses.length > 0}
                 onRemove={() => {
                   setOpen(null);

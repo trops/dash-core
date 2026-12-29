@@ -208,6 +208,7 @@ function helperDeleteRefusal(bot, bots) {
 }
 
 module.exports = {
+  withChoices,
   helperDeleteRefusal,
   isHelper,
   isJobStep,

@@ -37,6 +37,11 @@ export function useHelperJobs(from) {
     },
     changeJob: (id, patch) =>
       setKept((l) => l.map((j) => (j.id === id ? { ...j, ...patch } : j))),
+    /** The step editor's job, whole: what was typed as code goes. */
+    setJob: (job) => {
+      setKept((l) => l.map((j) => (j.id === job.id ? job : j)));
+      setTexts(({ [job.id]: _typed, ...rest }) => rest);
+    },
     stepsOf: (job) => texts[job.id] ?? stepsText(job.steps),
     setSteps: (id, text) => setTexts((t) => ({ ...t, [id]: text })),
     // What its form's snapshot compares.

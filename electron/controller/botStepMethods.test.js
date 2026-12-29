@@ -737,3 +737,62 @@ describe("a check in setup (CHK-009)", () => {
     assert.equal(prompt, null);
   });
 });
+
+describe("a step whose connection drops (AC41)", () => {
+  const bot = {
+    id: "b1",
+    name: "Tickets",
+    mcpServers: ["Jira"],
+    jobs: undefined,
+    setup: [
+      { name: "find", tool: "Jira › get_issue", args: { key: "{item.id}" } },
+      {
+        name: "say",
+        tool: "Jira › get_note",
+        args: { a: "{before.answer}", b: "{before.pr}" },
+      },
+    ],
+  };
+  it("tries again, says so on its log, and reads what came before", async () => {
+    let n = 0;
+    const said = [];
+    const { ctl, calls, logs } = fakeCtl({
+      bot,
+      job: {
+        item: { id: "D-1" },
+        steps: [
+          {
+            id: "s0",
+            botId: "b0",
+            botName: "Coder",
+            status: "done",
+            summary: "Fixed the button",
+            handoff: { pr: 7 },
+          },
+          { id: "s1", botId: "b1", status: "running" },
+        ],
+      },
+      answers: {
+        get_issue: () =>
+          n++ ? { text: '{"ok":1}' } : { text: "fetch failed", isError: true },
+      },
+    });
+    ctl._retrySleep = async () => {};
+    const log = ctl._stepCheckLog;
+    ctl._stepCheckLog = (w, c) => ({
+      ...log(w, c),
+      output: (t) => said.push(t),
+    });
+    await setupThenRun(ctl, {
+      botId: "b1",
+      jobId: "job1",
+      where: { jobId: "job1", stepId: "s1" },
+      runOpts: {},
+      run: async () => ({ status: "completed" }),
+    });
+    assert.equal(calls.filter((c) => c.tool === "get_issue").length, 2);
+    assert.equal(said[0], "Connection dropped, trying again (2 of 3)\n");
+    assert.deepEqual(calls.at(-1).args, { a: "Fixed the button", b: 7 });
+    assert.ok(logs.filter((l) => l.type === "end").every((l) => l.pass));
+  });
+});
