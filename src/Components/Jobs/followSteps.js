@@ -3,10 +3,16 @@
  * so the screen can follow the work (lead-workspace PRD AC10c). Pure.
  */
 
-/** The statuses that open a step on their own. */
-export const OPEN_ON_ITS_OWN = ["needs-you", "failed", "running", "checking"];
+/**
+ * The statuses that open a step on their own: what you need to act on. A bot
+ * at work stays folded (John, 2026-12-29: "it auto expands the work which I
+ * do find a little annoying").
+ */
+export const OPEN_ON_ITS_OWN = ["needs-you", "failed"];
 
-const opens = (status) => OPEN_ON_ITS_OWN.includes(status);
+/** The step the job is at: working, or waiting for something. */
+const current = (status) =>
+  ["needs-you", "failed", "running", "checking"].includes(status);
 
 /** Each step's status, by its id. */
 export const stepStatuses = (job) =>
@@ -23,9 +29,9 @@ export function stepChanges(before, after) {
   const out = { finished: [], answered: false, started: null };
   for (const [id, status] of after) {
     const was = before.get(id);
-    if (opens(was) && !opens(status)) out.finished.push(id);
+    if (current(was) && !current(status)) out.finished.push(id);
     if (was === "needs-you" && status !== "needs-you") out.answered = true;
-    if (!opens(was) && opens(status)) out.started = id;
+    if (!current(was) && current(status)) out.started = id;
   }
   return out;
 }

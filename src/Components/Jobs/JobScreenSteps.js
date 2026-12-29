@@ -3,8 +3,10 @@
  * told top to bottom like a bot's own run (John's drawing 27, 2026-12-28;
  * jobSequence.js): who asked whom, each try, its checks, what was handed on.
  * Each bot's View its work opens its whole log (JobStepLog; DASH-339, John's
- * approved step-accordion board, 2026-12-16). The step waiting on you, failed or working opens on its own; a step opened from elsewhere
- * (a "needs you" anywhere) opens and scrolls into view. A step that
+ * approved step-accordion board, 2026-12-16). The step waiting on you or failed
+ * opens on its own; a bot at work turns a spinner and stays folded (John,
+ * 2026-12-29). A step opened from elsewhere (a "needs you" anywhere) opens
+ * and scrolls into view. A step that
  * finishes closes, and once you've answered one, the next bot's step comes
  * into view as it starts (lead-workspace PRD AC10c). The bots still to
  * come say "<bot> hasn't started yet".
@@ -36,6 +38,9 @@ const timeOf = (iso) => {
 };
 
 const WORK_ICON = {
+  // Seen at a glance, with the work folded.
+  running: ["spinner", "warning"],
+  checking: ["spinner", "warning"],
   "needs-you": ["hand", "warning"],
   failed: ["xmark", "error"],
   stopped: ["circle-stop", null],
@@ -45,7 +50,7 @@ const NOW_ICON = {
   done: ["check-double", "success"],
   wait: ["hand", "warning"],
   stop: ["circle-stop", null],
-  run: ["spinner", "info"],
+  run: ["spinner", "warning"],
 };
 
 /** Who started a step: "You asked Triage · 9:58 AM". */
@@ -93,7 +98,13 @@ const StepRows = ({
   }, [step.status, step.summary]);
   // An earlier try's own answer, opened in place.
   const [openTry, setOpenTry] = useState(null);
-  const parts = partsOf(step, goal);
+  // At work, but stopped to ask you something (a tool to allow).
+  const asks = needsYouApart && ["running", "checking"].includes(step.status);
+  const parts = partsOf(step, goal).map((r) =>
+    asks && r.type === "work"
+      ? { ...r, state: "needs-you", words: "is waiting on you" }
+      : r,
+  );
   const viewButton = (open, onClick, of = "") => (
     <Button3
       title={open ? "Hide its work" : "View its work"}
@@ -255,7 +266,10 @@ export const JobScreenSteps = ({
     const id = r.step ? r.step.id : r.key;
     if (closed.has(id)) return false;
     if (opened.has(id)) return true;
-    return !!(r.step && OPEN_ON_ITS_OWN.includes(r.step.status));
+    return !!(
+      r.step &&
+      (OPEN_ON_ITS_OWN.includes(r.step.status) || id === needsYouStepId)
+    );
   };
   const toggle = (r, next) => {
     const id = r.step ? r.step.id : r.key;

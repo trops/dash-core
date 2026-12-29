@@ -297,8 +297,9 @@ describe("following the work after you answer (AC10c)", () => {
     ...jobOf({}),
     steps: [step("p", "Planner", planner), ...rest],
   });
-  const el = (job, goTo) => (
+  const el = (job, goTo, needs = null) => (
     <JobScreenSteps
+      needsYouStepId={needs}
       job={job}
       steps={jobScreenSteps(job, [], Date.parse(T))}
       now={Date.parse(T)}
@@ -326,7 +327,7 @@ describe("following the work after you answer (AC10c)", () => {
   // Opened from "See and answer", as John did.
   const answer = { stepId: "p", nonce: 1 };
 
-  it("Planner's step closes, Coder's opens and comes into view", async () => {
+  it("Planner's step closes, Coder's comes into view, folded, with a turning spinner", async () => {
     let view;
     await act(async () => {
       view = render(el(jobWith("needs-you"), answer));
@@ -337,7 +338,11 @@ describe("following the work after you answer (AC10c)", () => {
     await act(async () =>
       view.rerender(el(jobWith("done", step("c", "Coder", "running")), answer)),
     );
-    expect(opened()).toEqual(["Coder"]);
+    expect(opened()).toEqual([]);
+    expect(screen.getAllByTestId("row-working")).toHaveLength(1);
+    expect(
+      screen.getByTestId("row-working").querySelector(".animate-spin"),
+    ).not.toBeNull();
     expect(scrolled).toHaveLength(1);
     expect(scrolled[0]).toMatch(/^.*Coder/);
   });
@@ -357,7 +362,35 @@ describe("following the work after you answer (AC10c)", () => {
     await act(async () =>
       view.rerender(el(jobWith("done", triage, step("c", "Coder", "running")))),
     );
-    expect(opened()).toEqual(["Triage", "Coder"]);
+    expect(opened()).toEqual(["Triage"]);
     expect(scrolled).toEqual([]);
+  });
+
+  it("a bot at work that asks you something opens, and doesn't look busy", async () => {
+    const job = jobWith("done", step("c", "Coder", "running"));
+    let view;
+    await act(async () => {
+      view = render(el(job));
+    });
+    expect(opened()).toEqual([]);
+    await act(async () => view.rerender(el(job, undefined, "c")));
+    expect(opened()).toEqual(["Coder"]);
+    expect(screen.queryByTestId("row-working")).toBeNull();
+    expect(screen.getByText(/is waiting on you/)).toBeInTheDocument();
+  });
+
+  it("work you open stays open while the bot works", async () => {
+    const job = jobWith("done", step("c", "Coder", "running"));
+    let view;
+    await act(async () => {
+      view = render(el(job));
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "View its work: Coder" }),
+      );
+    });
+    await act(async () => view.rerender(el({ ...job })));
+    expect(opened()).toEqual(["Coder"]);
   });
 });

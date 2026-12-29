@@ -364,7 +364,7 @@ describe("the approve card on the Jobs screen (DASH-339)", () => {
 });
 
 describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
-  it("a working step opens on its own; a done one opens from its row; told, activity, checks, handoff and files", async () => {
+  it("a working step stays folded until you open it; a done one opens from its row; told, activity, checks, handoff and files", async () => {
     const withHandoff = {
       ...RUNNING,
       steps: [
@@ -381,7 +381,12 @@ describe("each step opens to its bot's log (DASH-339, John 2026-12-16)", () => {
     };
     window.mainApi.bots.getJob = jest.fn(async () => withHandoff);
     show(withHandoff);
-    // Coder is working: its log is open, and there's no bottom Log.
+    // Coder is working: folded until you open it, and there's no bottom Log.
+    const coder = await screen.findByRole("button", {
+      name: "View its work: Coder",
+    });
+    expect(screen.queryByTestId("job-step-log")).toBeNull();
+    fireEvent.click(coder);
     await waitFor(() =>
       expect(screen.getAllByTestId("job-step-log")).toHaveLength(1),
     );

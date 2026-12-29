@@ -12,7 +12,10 @@ import { CheckOutput } from "./JobCheckRows";
 import { durationText } from "./jobTimeline";
 import { Pictures } from "./Pictures";
 
-/** One row: an icon on the line, then what happened. */
+/**
+ * One row: an icon on the line, then what happened. A spinner turns: that
+ * row is still going.
+ */
 export const SequenceRow = ({
   icon,
   iconClass,
@@ -26,8 +29,12 @@ export const SequenceRow = ({
       <div className="flex flex-col items-center flex-shrink-0 w-6">
         <span
           className={`h-6 w-6 rounded-full border flex items-center justify-center text-xs ${hairline} ${iconClass || ""}`}
+          data-testid={icon === "spinner" ? "row-working" : undefined}
         >
-          <FontAwesomeIcon icon={icon} />
+          <FontAwesomeIcon
+            icon={icon}
+            className={icon === "spinner" ? "animate-spin" : ""}
+          />
         </span>
         {last ? null : <span className={`flex-1 w-px border-l ${hairline}`} />}
       </div>
