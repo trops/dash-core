@@ -42,7 +42,10 @@ const CODE = /```[\s\S]*?```/g;
 
 const clip = (text, max) => {
   const t = String(text || "").trim();
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+  if (t.length <= max) return t;
+  // At a word's end, so a cut never leaves half a word or half a mark.
+  const cut = t.slice(0, max - 1);
+  return `${cut.replace(/\s+\S*$/, "") || cut}…`;
 };
 
 /**
@@ -144,7 +147,7 @@ function waitingCheck(ctl, { goalId, botId }) {
  * What a waiting step's message says: a bot's question is the question
  * itself, whole; anything else is the check's name and what the bot did.
  */
-function waitWords(step, check) {
+function waitWords(step, check, work = "") {
   const q = step.handoff && step.handoff.question;
   const question = typeof q === "string" ? q.trim() : "";
   const who = step.botName || "A bot";
@@ -152,9 +155,14 @@ function waitWords(step, check) {
     ? { what: `${who} has a question`, said: clip(question, MAX_QUESTION) }
     : {
         what: `${who} needs your OK`,
-        said: [check && check.name, clip(step.summary, MAX_TEXT)]
+        // Whole, as a question is: it's what's being approved. (The step
+        // keeps its first words only.)
+        said: [
+          check && check.name,
+          clip(work.replace(CODE, "") || step.summary, MAX_QUESTION),
+        ]
           .filter(Boolean)
-          .join("\n"),
+          .join("\n\n"),
       };
 }
 
@@ -498,7 +506,8 @@ const methods = {
         if (this._waitsTold.has(key)) continue;
         this._waitsTold.add(key);
         const check = waitingCheck(this, s);
-        const { what, said } = waitWords(s, check);
+        const wait = this._checkJobs.waitOf && this._checkJobs.waitOf(s.goalId);
+        const { what, said } = waitWords(s, check, (wait && wait.work) || "");
         const answer = this._answerFor(s.goalId, check, s.botName);
         this._tellUser(
           {
@@ -618,7 +627,7 @@ const methods = {
             title: this._teamTitle(bot, `${bot.name} needs your OK`),
             body: [check && check.name, clip(info.reason, MAX_QUESTION)]
               .filter(Boolean)
-              .join("\n"),
+              .join("\n\n"),
             ends: replies.endsFor(answer, "It waits for you in Dash."),
             ...(answer ? { answer } : {}),
             wait: { goalId },

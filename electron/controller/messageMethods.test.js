@@ -68,6 +68,26 @@ describe("what's saved", () => {
       { pass: [{ do: "message" }], fail: [] },
     );
   });
+  it("a stop says the bot's whole work, its handoff left out", () => {
+    const { ctl, sent } = rig();
+    const work = `${"The drawing shows it. ".repeat(60)}End.`;
+    ctl._checkJobs.waitOf = () => ({
+      ...{ taskId: "t", kind: "ok", mark: "t:1" },
+      work: `${work}\n\n\`\`\`json\n{"summary":"x"}\n\`\`\``,
+    });
+    ctl._jobMoved({
+      ...{ id: "j", workspaceId: "7", leadId: "l", title: "DASH-1" },
+      ...{ status: "needs-you" },
+      steps: [
+        {
+          ...{ id: "s", botId: "c", botName: "Coder", goalId: "g" },
+          ...{ status: "needs-you", summary: "The drawing sho…" },
+        },
+      ],
+    });
+    assert.equal(sent[0][0].body, `DASH-1\n\nLooks right\n\n${work}`);
+    assert.match(sent[0][0].ends.reply, /in this message's thread/);
+  });
   it("a workflow's end only messages", () => {
     assert.equal(cleanEndActions(null), null);
     assert.equal(cleanEndActions({ pass: [{ do: "lead" }] }), null);

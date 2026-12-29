@@ -40,8 +40,8 @@ function endsFor(answer, dash) {
     dash,
     reply:
       answer.kind === "question"
-        ? "Reply here with your answer, or answer in Dash."
-        : 'Reply "approved" here, or say what to change. You can also answer in Dash.',
+        ? "Reply in this message's thread with your answer, or answer in Dash."
+        : 'Reply "approved" in this message\'s thread, or say there what to change. You can also answer in Dash.',
   };
 }
 
