@@ -315,6 +315,12 @@ export function useCheckStep({
             next[index] = { ...step, askIn: askIn || undefined };
             return saveBot(owner, next);
           }}
+          dashOnly={!!step.dashOnly}
+          onDashOnly={(on) => {
+            const next = ownSteps.slice();
+            next[index] = { ...step, dashOnly: on || undefined };
+            return saveBot(owner, next);
+          }}
           {...footer}
         />
       </>

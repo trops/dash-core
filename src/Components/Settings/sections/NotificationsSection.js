@@ -22,6 +22,7 @@ import {
   flatMessages,
   isMessageKey,
   messagePatch,
+  replyChanges,
 } from "./AllNotifications";
 
 /**
@@ -77,6 +78,15 @@ const NotificationsBody = ({ workspaces }) => {
   useEffect(() => {
     load();
   }, [load]);
+  // Until the user's "ok" is read, the page looks for it.
+  const almost = !!saved?.messages.ways.some(
+    (w) => w.replies && !w.replies.user,
+  );
+  useEffect(() => {
+    if (!almost) return undefined;
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [almost, load]);
 
   // Every widget instance with notifications, alphabetized by title.
   // ComponentManager.resolve finds the scoped form of a legacy bare name.
@@ -201,6 +211,17 @@ const NotificationsBody = ({ workspaces }) => {
           messages: { ...prev.messages, ...global },
         };
       });
+      // Turning replies on sends a message there first; one that can't be
+      // answered stays unsaved, with why.
+      const replies = replyChanges(changes);
+      for (const { id, on } of replies) {
+        const r = await window.mainApi?.bots?.setMessageReplies?.(id, on);
+        if (r?.error) {
+          await load();
+          throw new Error(r.error);
+        }
+      }
+      if (replies.length) await load();
       waysChanged();
       draft.reset();
     },

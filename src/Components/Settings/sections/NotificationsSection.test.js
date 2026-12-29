@@ -248,6 +248,60 @@ describe("where, what and when (app-navigation AC22)", () => {
     );
   });
 
+  describe("Approve by replying (AC22a)", () => {
+    const label = "Approve by replying in Slack";
+    const ways = (replies) => [
+      WAYS[0],
+      { ...WAYS[1], connection: "Slack", ...(replies ? { replies } : {}) },
+    ];
+    const setReplies = (r) => {
+      window.mainApi.bots = { setMessageReplies: jest.fn(async () => r) };
+      return window.mainApi.bots.setMessageReplies;
+    };
+
+    test("off until Save turns it on, then it says whose ok it waits for", async () => {
+      withWays({ ways: ways() });
+      const set = setReplies({ ways: [] });
+      renderPage();
+      await screen.findByText(label);
+      expect(screen.getAllByText(/^Approve by replying/)).toHaveLength(1);
+      expect(sw(label)).not.toBeChecked();
+      fireEvent.click(sw(label));
+      expect(set).not.toHaveBeenCalled();
+      withWays({ ways: ways({ user: null }) });
+      save();
+      await waitFor(() => expect(set).toHaveBeenCalledWith("way_t", true));
+      expect(
+        await screen.findByText(
+          'Almost on: Dash sent a message to John. Reply "ok" to it, so Dash knows which Slack account is yours.',
+        ),
+      ).toBeInTheDocument();
+      expect(sw(label)).toBeChecked();
+      expect(saved()).not.toHaveBeenCalled();
+    });
+
+    test("on: whose replies count; off again on Save", async () => {
+      withWays({ ways: ways({ user: { id: "U1", name: "Sam" } }) });
+      const set = setReplies({ ways: [] });
+      renderPage();
+      await screen.findByText(/Only replies from Sam count\./);
+      fireEvent.click(sw(label));
+      save();
+      await waitFor(() => expect(set).toHaveBeenCalledWith("way_t", false));
+    });
+
+    test("one that can't be answered says why", async () => {
+      withWays({ ways: ways() });
+      setReplies({ error: "Slack has no way to read replies." });
+      renderPage();
+      fireEvent.click(await screen.findByRole("switch", { name: label }));
+      save();
+      expect(
+        await screen.findByText(/Slack has no way to read replies/),
+      ).toBeInTheDocument();
+    });
+  });
+
   test("one that didn't take the last message says so", async () => {
     withWays({ problems: { way_t: { at: "x", error: "chat not found" } } });
     renderPage();

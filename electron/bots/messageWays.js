@@ -14,6 +14,8 @@
  */
 "use strict";
 
+const { cleanReplies } = require("./messageReplies");
+
 const MAC = "mac";
 const MAC_WAY = Object.freeze({ id: MAC, kind: "mac", name: "This Mac" });
 const MAX_WAYS = 12;
@@ -125,7 +127,8 @@ function messageArgs(way, { title, body }) {
           : value;
   }
   if (way.subjectArg) args[way.subjectArg] = title;
-  args[way.textArg] = way.subjectArg ? body : `${title}\n${body}`;
+  // An empty line: a markdown reader (Slack's) joins lines without one.
+  args[way.textArg] = way.subjectArg ? body : `${title}\n\n${body}`;
   return args;
 }
 
@@ -145,10 +148,13 @@ function cleanWay(w) {
     to[k] = { type: FIELD_TYPES.includes(v.type) ? v.type : "string", value };
   }
   const subjectArg = str(w.subjectArg, 80);
+  const replies = cleanReplies(w.replies);
   return {
     ...{ id, kind: "connection", connection, tool, textArg, to },
     name: str(w.name, 80) || connection,
     ...(subjectArg ? { subjectArg } : {}),
+    // Its replies are read (AC22a); none: they aren't.
+    ...(replies ? { replies } : {}),
   };
 }
 

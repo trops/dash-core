@@ -167,6 +167,25 @@ function createCheckJobs(deps) {
     return (job && job.task && job.task.stepId) || null;
   }
 
+  /**
+   * What a goal waits for from the user that a reply can give: { taskId,
+   * kind: "question" | "ok", mark, work }, or null. `mark` is this one
+   * wait: a later one of the same step has another. `work`: the bot's whole
+   * answer.
+   */
+  function waitOf(goalId) {
+    const { state, ask, reviewAsk } = stateOf(goalId);
+    const kind = ask
+      ? "question"
+      : state === "waiting" || reviewAsk
+        ? "ok"
+        : null;
+    if (!kind) return null;
+    const { task } = jobOf(goalId);
+    const mark = `${task.id}:${(task.history || []).length}`;
+    return { taskId: task.id, kind, mark, work: passedWork(task) };
+  }
+
   /** The bot whose work a goal's checks try, or null. */
   function workerOf(goalId) {
     const job = jobOf(goalId);
@@ -750,6 +769,7 @@ function createCheckJobs(deps) {
   return {
     ...{ afterRun, onChange, waitFor, stateOf, holdsRun, checkingFor },
     stepWaiting,
+    waitOf,
     workerOf,
   };
 }

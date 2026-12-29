@@ -15,7 +15,7 @@ const store = new Store({ name: "dash-notifications" });
 
 /**
  * Where Dash reaches you, when, and about what (app-navigation AC22). `held`
- * and `problems` are messenger.js's own.
+ * and `problems` are messenger.js's own, `threads` replyMethods.js's.
  */
 function messagePreferences() {
   const ways = cleanWays(store.get("ways", []));
@@ -27,6 +27,7 @@ function messagePreferences() {
     hours: cleanHours(store.get("hours", null)),
     problems: store.get("problems", {}),
     held: store.get("held", []),
+    threads: store.get("threads", []),
   };
 }
 
@@ -270,6 +271,8 @@ const notificationController = {
       if (settings.hours) store.set("hours", cleanHours(settings.hours));
       if (settings.problems) store.set("problems", settings.problems);
       if (Array.isArray(settings.held)) store.set("held", settings.held);
+      if (Array.isArray(settings.threads))
+        store.set("threads", settings.threads);
       console.log(
         "[notificationController] Global settings updated:",
         Object.keys(settings).join(", "),

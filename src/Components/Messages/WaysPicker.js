@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Button3, Caption, FontAwesomeIcon } from "@trops/dash-react";
+import { SwitchRow } from "../Settings/AppSettingsPage";
 import { AddWayDialog } from "./AddWayDialog";
 import {
   forAsking,
@@ -25,12 +26,27 @@ const CHIP = {
  * @param {string[]|null} value      the ways picked; null: the default
  * @param {(value) => void} onChange
  * @param {boolean} [asking]  it asks for your OK: says where you answer
+ * @param {(on) => void} [onDashOnly]  a stop: its OK can be given by a reply
+ *   (AC31a), unless `dashOnly`
  */
-export function WaysPicker({ label, value = null, onChange, asking = false }) {
+export function WaysPicker({
+  label,
+  value = null,
+  onChange,
+  asking = false,
+  dashOnly = false,
+  onDashOnly = null,
+}) {
   const saved = useMessageSettings();
   const settings = asking ? forAsking(saved) : saved;
   const [adding, setAdding] = useState(false);
   const on = tickedWays(value, settings);
+  const ticked = settings.ways.filter((w) => on.includes(w.id));
+  // Where a reply is an OK: replies are on there, and whose is known.
+  const answered = onDashOnly
+    ? ticked.filter((w) => w.replies && w.replies.user).map((w) => w.name)
+    : [];
+  const tells = ticked.filter((w) => w.kind !== "mac").map((w) => w.name);
   return (
     <div className="flex flex-col gap-1.5" data-testid="ways-picker">
       <span className="text-xs font-semibold">{label}</span>
@@ -40,22 +56,22 @@ export function WaysPicker({ label, value = null, onChange, asking = false }) {
         className="flex flex-wrap items-center gap-2"
       >
         {settings.ways.map((w) => {
-          const ticked = on.includes(w.id);
+          const picked = on.includes(w.id);
           return (
             <button
               key={w.id}
               type="button"
-              aria-pressed={ticked}
+              aria-pressed={picked}
               onClick={() => onChange(toggleWay(value, w.id, settings))}
               className="flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2"
               style={{
                 ...CHIP,
-                background: ticked ? "var(--hairline-strong)" : "transparent",
-                color: ticked ? "var(--text)" : "var(--text-2)",
+                background: picked ? "var(--hairline-strong)" : "transparent",
+                color: picked ? "var(--text)" : "var(--text-2)",
               }}
             >
               <span aria-hidden="true" style={{ width: 11 }}>
-                {ticked ? (
+                {picked ? (
                   <FontAwesomeIcon icon="check" className="h-2.5 w-2.5" />
                 ) : null}
               </span>
@@ -71,9 +87,25 @@ export function WaysPicker({ label, value = null, onChange, asking = false }) {
       {asking ? (
         <Caption>
           {saved.when.approval
-            ? "It always shows in Dash too, where you answer it."
+            ? answered.length && !dashOnly
+              ? `Reply "approved" in ${answered.join(" or ")}, or approve it in Dash.`
+              : "It always shows in Dash too, where you answer it."
             : "Your Notifications settings don't send these: it only shows in Dash, unless you pick one here."}
         </Caption>
+      ) : null}
+      {onDashOnly ? (
+        <div className="pt-1" data-testid="dash-only">
+          <SwitchRow
+            label="Must be approved in Dash"
+            description={
+              tells.length
+                ? `${tells.join(" and ")} still tell${tells.length > 1 ? "" : "s"} you, but you have to open Dash to approve this step.`
+                : "You have to open Dash to approve this step."
+            }
+            checked={dashOnly}
+            onChange={onDashOnly}
+          />
+        </div>
       ) : null}
       {adding ? (
         <AddWayDialog

@@ -79,6 +79,8 @@ function cleanCheckStep(s, i) {
   // Where you're asked (TEAM-018 AC31); none: the default way.
   const askIn = cleanPicked(s.askIn);
   if (askIn) step.askIn = askIn;
+  // Its OK is given in Dash only, never by a reply (AC31a).
+  if (s.dashOnly === true) step.dashOnly = true;
   // A check from the library (DASH-350): its id there and this step's own
   // input values. The step still keeps what it runs (below).
   const libraryId = str(s.libraryId, 120);

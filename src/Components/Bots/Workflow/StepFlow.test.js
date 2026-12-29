@@ -387,6 +387,29 @@ describe("where Dash asks you (AC31)", () => {
     expect(flow()).toHaveTextContent("waits for my OK (Telegram, Slack)");
   });
 
+  it("a stop you can approve by reply, unless it must be in Dash (AC31a)", async () => {
+    prefs.ways[1].replies = { user: { id: "U1", name: "Sam" } };
+    draw();
+    open(0);
+    fireEvent.click(line(/^Approve the plan/));
+    const reply = 'Reply "approved" in Telegram, or approve it in Dash.';
+    await screen.findByText(reply);
+    screen.getByText(
+      "Telegram still tells you, but you have to open Dash to approve this step.",
+    );
+    const must = screen.getByRole("switch", {
+      name: "Must be approved in Dash",
+    });
+    expect(must).not.toBeChecked();
+    fireEvent.click(must);
+    await waitFor(() => expect(lastSave().checks.steps[2].dashOnly).toBe(true));
+    await waitFor(() => expect(screen.queryByText(reply)).toBeNull());
+    fireEvent.click(must);
+    await waitFor(() =>
+      expect(lastSave().checks.steps[2].dashOnly).toBeUndefined(),
+    );
+  });
+
   it("+ Add new, over a check: Dash sends a test, then it's ticked with the other edits kept", async () => {
     draw();
     open(0);

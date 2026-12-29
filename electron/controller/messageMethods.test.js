@@ -68,6 +68,26 @@ describe("what's saved", () => {
       { pass: [{ do: "message" }], fail: [] },
     );
   });
+  it("a stop says the bot's whole work, its handoff left out", () => {
+    const { ctl, sent } = rig();
+    const work = `${"The drawing shows it. ".repeat(60)}End.`;
+    ctl._checkJobs.waitOf = () => ({
+      ...{ taskId: "t", kind: "ok", mark: "t:1" },
+      work: `${work}\n\n\`\`\`json\n{"summary":"x"}\n\`\`\``,
+    });
+    ctl._jobMoved({
+      ...{ id: "j", workspaceId: "7", leadId: "l", title: "DASH-1" },
+      ...{ status: "needs-you" },
+      steps: [
+        {
+          ...{ id: "s", botId: "c", botName: "Coder", goalId: "g" },
+          ...{ status: "needs-you", summary: "The drawing sho…" },
+        },
+      ],
+    });
+    assert.equal(sent[0][0].body, `DASH-1\n\nLooks right\n\n${work}`);
+    assert.match(sent[0][0].ends.reply, /in this message's thread/);
+  });
   it("a workflow's end only messages", () => {
     assert.equal(cleanEndActions(null), null);
     assert.equal(cleanEndActions({ pass: [{ do: "lead" }] }), null);
@@ -124,13 +144,38 @@ describe("a job that moves", () => {
     ctl._jobMoved(wait);
     assert.equal(sent.length, 1);
     assert.match(sent[0][0].title, /Coder needs your OK/);
-    assert.match(sent[0][0].body, /^Looks right\n/);
+    assert.match(sent[0][0].body, /^Looks right/);
+    assert.match(sent[0][0].ends.dash, /in Dash/i);
     assert.deepEqual(sent[0][1], { ways: ["mac"] });
     ctl._jobMoved(
       job({ status: "running", steps: [step({ status: "running" })] }),
     );
     ctl._jobMoved(wait);
     assert.equal(sent.length, 2);
+  });
+
+  it("a bot's question is the message, whole, with the job it's about", () => {
+    const { ctl, sent } = rig();
+    const question = `${"The folder has the fix already. ".repeat(25)}Keep it?`;
+    ctl._jobMoved(
+      job({
+        title: "DASH-1 Fix it",
+        status: "needs-you",
+        steps: [
+          step({
+            status: "needs-you",
+            summary: "A long account of the work.",
+            handoff: { status: "ask", question },
+          }),
+        ],
+      }),
+    );
+    assert.match(sent[0][0].title, /Coder has a question/);
+    assert.equal(sent[0][0].body, `DASH-1 Fix it\n\n${question}`);
+    assert.equal(
+      sent[0][0].ends.dash,
+      "Answer in Dash: the job waits for you.",
+    );
   });
 
   it("one already waiting when Dash starts isn't told again", () => {
@@ -197,7 +242,8 @@ describe("a bot on its own, no job", () => {
     ctl._aloneMoved("g");
     assert.equal(sent.length, 1);
     assert.equal(sent[0][0].kind, "approval");
-    assert.match(sent[0][0].body, /^Looks right\n/);
+    assert.match(sent[0][0].body, /^Looks right/);
+    assert.match(sent[0][0].ends.dash, /in Dash/i);
     assert.deepEqual(sent[0][1], { ways: ["mac"] });
     assert.equal(ctl._stillWaits(sent[0][0].wait), true);
     state.now = { state: "passed" };
