@@ -112,12 +112,18 @@ describe("On a schedule (DASH-67)", () => {
     );
   });
 
-  it("the words turn it on even when the row stops the click", async () => {
+  it("the words are the row's button, and pressing it turns it on", async () => {
     const { saveAll } = setup(null);
-    const words = screen.getByText("On a schedule");
-    // dash-react's row may stop a click on its words before it bubbles.
-    words.addEventListener("click", (e) => e.stopPropagation());
-    fireEvent.click(words);
+    // A press by the words finds a button to press (the screen's pictures
+    // press "On a schedule" that way), not plain text.
+    const row = screen.getByRole("button", { name: "On a schedule" });
+    expect(row).toContainElement(screen.getByText("On a schedule"));
+    fireEvent.click(row);
+    expect(
+      screen.getByRole("button", {
+        name: "On a schedule Every 10 minutes on weekdays",
+      }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("switch", {
         name: "On a schedule Every 10 minutes on weekdays",
