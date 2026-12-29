@@ -18,7 +18,10 @@ import { AppContext } from "../../Context/App/AppContext";
 const workspace = {
   id: 7,
   name: "Kitchen Sink",
-  layout: [{ id: 1, component: "trops.slack.SlackWidget", dashboardId: 7 }],
+  layout: [
+    { id: 1, component: "trops.slack.SlackWidget", dashboardId: 7 },
+    { id: 2, component: "trops.legacy.Legacy", dashboardId: 7 },
+  ],
 };
 
 const row = {
@@ -28,9 +31,17 @@ const row = {
   granted: { servers: { slack: { tools: ["send_message"] } } },
 };
 
+// No manifest, nothing found, nothing granted: shows "Grant manually".
+const legacyRow = {
+  widgetId: "trops.legacy.Legacy",
+  hasManifest: false,
+  declared: null,
+  granted: null,
+};
+
 function setup() {
   const api = {
-    listAll: jest.fn().mockResolvedValue([row]),
+    listAll: jest.fn().mockResolvedValue([row, legacyRow]),
     revoke: jest.fn().mockResolvedValue(true),
     setGrant: jest.fn().mockResolvedValue(true),
   };
@@ -79,6 +90,57 @@ describe("PermissionsTab — Revoke all asks first", () => {
     );
     await waitFor(() =>
       expect(api.revoke).toHaveBeenCalledWith("trops.slack.SlackWidget"),
+    );
+  });
+});
+
+describe("PermissionsTab — Grant manually (DASH-295)", () => {
+  it("opens the Grant manually window for that widget", async () => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Grant manually" }),
+    );
+    expect(
+      await screen.findByText("Grant manually: trops.legacy.Legacy"),
+    ).toBeInTheDocument();
+  });
+
+  it("grants, reloads and closes the window", async () => {
+    const { api } = setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Grant manually" }),
+    );
+    await screen.findByText("Grant manually: trops.legacy.Legacy");
+    fireEvent.change(
+      screen.getByPlaceholderText("e.g. filesystem, github, slack"),
+      { target: { value: "filesystem" } },
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText("e.g. read_file, list_directory"),
+      { target: { value: "read_file" } },
+    );
+    expect(api.listAll).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    await waitFor(() =>
+      expect(api.setGrant).toHaveBeenCalledWith(
+        "trops.legacy.Legacy",
+        expect.objectContaining({
+          grantOrigin: "manual",
+          servers: {
+            filesystem: {
+              tools: ["read_file"],
+              readPaths: [],
+              writePaths: [],
+            },
+          },
+        }),
+      ),
+    );
+    await waitFor(() => expect(api.listAll).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Grant manually: trops.legacy.Legacy"),
+      ).toBeNull(),
     );
   });
 });
