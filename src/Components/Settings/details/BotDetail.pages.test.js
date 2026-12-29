@@ -61,11 +61,9 @@ function Window({ initialPage = "soul", bot = triage, bots = null, onSave }) {
   const formRef = useRef(null);
   return (
     <div>
-      {["soul", "skills", "tools", "cmds", "model", "runs", "activity"].map(
-        (p) => (
-          <button key={p} onClick={() => setPage(p)}>{`go-${p}`}</button>
-        ),
-      )}
+      {["soul", "skills", "tools", "cmds", "model", "activity"].map((p) => (
+        <button key={p} onClick={() => setPage(p)}>{`go-${p}`}</button>
+      ))}
       <span data-testid="changes">{status ? status.changes : "-"}</span>
       <span data-testid="can-save">
         {status && status.canSave ? "yes" : "no"}
@@ -321,57 +319,6 @@ describe("BotDetail pages (DASH-287)", () => {
     );
     expect(screen.getByText("2 of 3 tools")).toBeInTheDocument();
     expect(screen.getByLabelText("Create issue")).not.toBeChecked();
-  });
-
-  it("When it runs: where its work goes waits for Save, then saves the other bot", async () => {
-    const coder = { ...triage, id: "c", name: "Coder" };
-    const reviewer = {
-      id: "r",
-      name: "Reviewer",
-      workspaceId: 7,
-      subscriptions: [{ eventType: "bot:local/c[c].completed" }],
-    };
-    const { api, onSave } = setup({
-      initialPage: "runs",
-      bot: coder,
-      bots: [coder, reviewer],
-    });
-    const sends = screen.getByTestId("sends-work-to");
-    expect(within(sends).getByText("Reviewer")).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stop sending to Reviewer" }),
-    );
-    // Off the list, and back in "+ Send to another bot".
-    expect(
-      screen.queryByRole("button", { name: "Stop sending to Reviewer" }),
-    ).toBeNull();
-    expect(
-      within(sends).getByRole("option", { name: "Reviewer" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("changes")).toHaveTextContent("1");
-    expect(api.save).not.toHaveBeenCalled();
-    api.get.mockImplementation((id) =>
-      Promise.resolve(id === "r" ? reviewer : coder),
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByText("window-save"));
-    });
-    await waitFor(() =>
-      expect(api.save).toHaveBeenCalledWith({ id: "r", subscriptions: [] }),
-    );
-    expect(onSave).toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.getByTestId("changes")).toHaveTextContent("0"),
-    );
-  });
-
-  it("When it runs: a lead's team tasks moved to Dashboard settings › Team (DASH-338)", () => {
-    const lead = { id: "l", name: "Lead", role: "lead", workspaceId: 7 };
-    setup({ initialPage: "runs", bot: lead });
-    expect(
-      screen.queryByRole("switch", { name: "Takes tasks via MCP" }),
-    ).toBeNull();
-    expect(screen.queryByTestId("mcp-task-settings")).toBeNull();
   });
 
   it("Model: the board's Engine on the page; source and limits behind More", () => {
