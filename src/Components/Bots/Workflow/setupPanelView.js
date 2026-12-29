@@ -74,6 +74,44 @@ function fallbackItems(bot, check, status) {
   return items;
 }
 
+/** The bot that's turned on or off for this one: a helper for its step. */
+export const switchOf = (bot) =>
+  (isObj(bot.doesJob) && bot.doesJob.bot) || bot.id;
+export const isOff = (bot, pausedIds) => pausedIds.has(switchOf(bot));
+
+/** Whether a step's bot is on: a package's bots come turned off. */
+function onRow(bot, pausedIds) {
+  const owner = switchOf(bot);
+  const ok = !isOff(bot, pausedIds);
+  return {
+    key: "on",
+    kind: "on",
+    label: "Turned on",
+    ok,
+    text: ok ? "On" : "Off",
+    owner,
+    need: `on:${owner}`,
+    todo: "turn it on",
+  };
+}
+
+/** The bots that are off, each once: [{ id, name }]. */
+export const offBotsOf = (groups) =>
+  (groups || []).flatMap((g) =>
+    (g.items || [])
+      .filter((i) => i && i.kind === "on" && !i.ok)
+      .map((i) => ({ id: i.owner, name: g.name })),
+  );
+
+/** "Triage, Coder, Tester, Planner, Designer and 3 more" */
+export function namesText(names, most = 5) {
+  const more = names.length - most;
+  if (more > 0) return `${names.slice(0, most).join(", ")} and ${more} more`;
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+    : names.join("");
+}
+
 /**
  * The Setup panel's groups: each step's bot on the line, in order, with
  * one item per thing it needs (✓ or ✗). What's no one bot's goes under the
@@ -82,9 +120,17 @@ function fallbackItems(bot, check, status) {
  * @param {object|null} p.check   the last Check setup ({ ok, needs, … })
  * @param {object[]} p.line       the workflow's bots, in order
  * @param {object|null} [p.status] teamSetupStatus (as saved now)
+ * @param {Set<string>|null} [p.pausedIds]  the bots that are off now: each
+ *   card then starts with whether its bot is on. Null (a whole team that's
+ *   paused has Resume) leaves that row out.
  * @returns {{ botId, name, items: object[], fails: number }[]}
  */
-export function setupGroups({ check = null, line = [], status = null } = {}) {
+export function setupGroups({
+  check = null,
+  line = [],
+  status = null,
+  pausedIds = null,
+} = {}) {
   const needs = checkedOf(check) && isObj(check.needs) ? check.needs : null;
   const byId = new Map(
     ((needs && needs.bots) || [])
@@ -104,7 +150,11 @@ export function setupGroups({ check = null, line = [], status = null } = {}) {
       const items = n
         ? (n.items || []).filter(Boolean)
         : fallbackItems(bot, checkedOf(check) ? check : null, status);
-      return { botId: bot.id, name: bot.name || String(bot.id), items };
+      return {
+        botId: bot.id,
+        name: bot.name || String(bot.id),
+        items: pausedIds ? [onRow(bot, pausedIds), ...items] : items,
+      };
     });
   const team = ((needs && needs.team) || []).filter(Boolean);
   if (groups.length && team.length)
@@ -164,6 +214,7 @@ export function setupLabel({ checking = false, checked = true, count = 0 }) {
  *                            value: the work folder, a team setting)
  *   { botId, tab? }          the bot's window (its own settings, or
  *                            "tools")
+ *   { switchOn: [botId] }    that bot turned on, here
  *   { turnOn: true }         "Turn on the package's commands?", here
  * or null.
  * @param {object} item
@@ -202,6 +253,8 @@ export function fixOf(item, botId) {
       return go({ page: "providers" });
     case "repo-check":
       return go({ botId });
+    case "on":
+      return { label: "Turn on", to: { switchOn: [item.owner] } };
     case "commands":
       return { label: "Review and turn on", to: { turnOn: true } };
     default:

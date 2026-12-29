@@ -302,6 +302,29 @@ describe("the Workflow header's run controls", () => {
     expect(again.bots.resumeBot).toHaveBeenCalledWith("b1");
   });
 
+  it("a helper's step is paused with its helper", async () => {
+    const step = {
+      id: "s1",
+      name: "Tickets",
+      workspaceId: 7,
+      doesJob: { bot: "tk", job: "move" },
+    };
+    const members = [step, coder];
+    const { bots } = setup({
+      t: team({ members, pausedIds: new Set(["l1", "tk", "b3"]) }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Resume").closest("button"));
+    });
+    expect(bots.resumeBot).toHaveBeenCalledWith("s1");
+  });
+
+  it("bots off with the lead on isn't a paused team", () => {
+    setup({ t: team({ pausedIds: new Set(["b1", "b2", "b3"]) }) });
+    expect(screen.queryByText("Paused")).toBeNull();
+    expect(screen.getByLabelText("Pause the workflow")).toBeInTheDocument();
+  });
+
   it("Resume is disabled, Fix setup first, while the setup fails", async () => {
     const { bots } = setup({
       t: team({ pausedIds: new Set(["l1", "b1", "b2", "b3"]) }),

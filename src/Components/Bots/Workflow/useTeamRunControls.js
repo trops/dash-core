@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBotRun } from "../BotRunControls";
 import { openJob } from "../../Jobs/jobText";
 import { entryBot, runTeam, testTeam } from "../teamRun";
+import { isOff } from "./setupPanelView";
 import { SCHEDULE_ONLY, byHandOn } from "../../../utils/dashboardWorkflow";
 
 /**
@@ -85,10 +86,12 @@ export function useTeamRunControls({
   const [confirmStop, setConfirmStop] = useState(false);
 
   const hasMembers = members.length > 0;
-  // Its bots say whether it's paused (the lead pauses with them).
-  const paused = hasMembers
-    ? members.every((b) => pausedIds.has(b.id))
-    : !!(lead && pausedIds.has(lead.id));
+  // Paused: its lead and every bot. A package's bots come off with the lead
+  // on, which is "8 bots off" (Setup turns them on), not a paused team.
+  const paused =
+    !!(lead || hasMembers) &&
+    (!lead || pausedIds.has(lead.id)) &&
+    members.every((b) => isOff(b, pausedIds));
   const runningIds = new Set(running.map((r) => (r && r.id) || r));
   const runningBots = members.filter((b) => runningIds.has(b.id));
   const busy = jobsRunning > 0 || runningBots.length > 0;
@@ -104,7 +107,7 @@ export function useTeamRunControls({
     const pause = !paused;
     say(null);
     for (const b of [lead, ...members].filter(Boolean)) {
-      if (pausedIds.has(b.id) !== pause) await setBotPaused(b.id, pause);
+      if (isOff(b, pausedIds) !== pause) await setBotPaused(b.id, pause);
     }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("dash:bots-pause-changed"));
