@@ -27,9 +27,11 @@
  * Values: the team's settings ({workRoot}, {repo.url}) are filled in when
  * the bot runs, like its checks (teamValues.js). These fill in as each step
  * runs: {setup.x.y}, {teardown.x}, {answer.x} (the bot's handoff), {job.x}
- * (its status and why, in always), {item.x}, {workspace.x}. A path may go
+ * (its status and why, in always), {item.x}, {workspace.x}, {before.x} (what
+ * the step before handed on; {before.answer}: what it said), {date.today},
+ * {date.in_7_days} (stepValues.js). A path may go
  * into lists ({setup.found.issues.0.key}) and end with a filter: |slug,
- * |lower, |upper, |json. A value that isn't there fails the step, naming it.
+ * |lower, |upper, |json, |day. A value that isn't there fails the step, naming it.
  * A string that is only one value keeps its type (a number stays a number).
  *
  * Pure: the caller hands in how to call a tool, run a command and run a
@@ -40,6 +42,7 @@
 const os = require("os");
 const { partsOf } = require("../checks/commandRules");
 const { setupPromptSection } = require("./setupPrompt");
+const { VALUE_RE, asText, fillValues, slug } = require("./stepValues");
 
 /** "~" or "~/x" → the home folder (DASH-242); anything else as it is. */
 function expandHome(dir) {
@@ -57,17 +60,6 @@ const MAX_EACH = 50;
 const MAX_TIMEOUT_SEC = 1800;
 // "GitHub Dash Code Factory › create_pull_request" (or ">").
 const TOOL_RE = /^(.+?)\s*(?:›|>)\s*([A-Za-z0-9_.:-]+)$/;
-const SCOPES = [
-  "setup",
-  "teardown",
-  "always",
-  "answer",
-  "job",
-  "item",
-  "workspace",
-];
-const VALUE_RE =
-  /\{(setup|teardown|always|answer|job|item|workspace|each)((?:\.[A-Za-z0-9_-]+)*)(?:\|(slug|lower|upper|json))?\}/g;
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => (typeof v === "string" ? v : "");
@@ -231,111 +223,7 @@ function hasSteps(bot, which = null) {
   return !!bot && lists.some((w) => Array.isArray(bot[w]) && bot[w].length);
 }
 
-// ---- Values -----------------------------------------------------------
-
-function slug(s) {
-  return String(s)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
-    .replace(/-+$/g, "");
-}
-
-function asText(v) {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "string") return v;
-  if (typeof v === "number" || typeof v === "boolean") return String(v);
-  try {
-    return JSON.stringify(v);
-  } catch (_e) {
-    return String(v);
-  }
-}
-
-function applyFilter(v, filter) {
-  if (!filter) return v;
-  if (filter === "json") return asText(v);
-  const t = asText(v);
-  if (filter === "slug") return slug(t);
-  if (filter === "lower") return t.toLowerCase();
-  if (filter === "upper") return t.toUpperCase();
-  return v;
-}
-
-/** The value at a path in the scope: { found, value }. */
-function lookup(scope, root, path) {
-  let v = scope ? scope[root] : undefined;
-  if (v === undefined) return { found: false };
-  for (const key of path) {
-    if (v === null || v === undefined) return { found: false };
-    if (typeof v === "string") {
-      // A tool's text that is JSON is read as JSON.
-      try {
-        v = JSON.parse(v);
-      } catch (_e) {
-        return { found: false };
-      }
-    }
-    if (Array.isArray(v) && /^\d+$/.test(key)) v = v[Number(key)];
-    else if (
-      v &&
-      typeof v === "object" &&
-      Object.prototype.hasOwnProperty.call(v, key)
-    ) {
-      v = v[key];
-    } else return { found: false };
-  }
-  return v === undefined ? { found: false } : { found: true, value: v };
-}
-
-/**
- * `value` with every {setup.x}, {answer.x}… filled from `scope`. Returns
- * { value, missing: string[] } — the placeholders that had no value (left
- * as they were).
- */
-function fillValues(value, scope, opts = {}) {
-  const missing = [];
-  const quote = typeof opts.quote === "function" ? opts.quote : null;
-  const one = (s) => {
-    if (typeof s !== "string" || s.indexOf("{") === -1) return s;
-    VALUE_RE.lastIndex = 0;
-    const whole = VALUE_RE.exec(s);
-    // Only one value, nothing around it: its own type.
-    if (whole && whole.index === 0 && whole[0].length === s.length) {
-      const path = whole[2] ? whole[2].slice(1).split(".") : [];
-      const got = lookup(scope, whole[1], path);
-      if (!got.found) {
-        missing.push(whole[0]);
-        return s;
-      }
-      const v = applyFilter(got.value, whole[3]);
-      return quote ? quote(asText(v)) : v;
-    }
-    VALUE_RE.lastIndex = 0;
-    return s.replace(VALUE_RE, (m, root, rest, filter) => {
-      const path = rest ? rest.slice(1).split(".") : [];
-      const got = lookup(scope, root, path);
-      if (!got.found) {
-        missing.push(m);
-        return m;
-      }
-      const t = asText(applyFilter(got.value, filter));
-      return quote ? quote(t) : t;
-    });
-  };
-  const deep = (v) => {
-    if (typeof v === "string") return one(v);
-    if (Array.isArray(v)) return v.map(deep);
-    if (isObj(v)) {
-      const o = {};
-      for (const [k, x] of Object.entries(v)) o[k] = deep(x);
-      return o;
-    }
-    return v;
-  };
-  return { value: deep(value), missing };
-}
+// ---- Running ----------------------------------------------------------
 
 /** What "it's already there" says: a provider's, and git's for a worktree or branch. */
 const ALREADY_RE =

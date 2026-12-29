@@ -80,7 +80,9 @@ const responseCache = {
     inflight.set(key, promise);
     try {
       const data = await promise;
-      if (data && !data.error) {
+      // A failure isn't kept (a tool's comes as a result): asked again, it's
+      // really asked.
+      if (data && !data.error && !(data.result && data.result.isError)) {
         store(key, { data, timestamp: Date.now(), ttl });
       }
       return data;
