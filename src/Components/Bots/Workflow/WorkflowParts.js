@@ -21,6 +21,7 @@ import { TeamBudgetDialog } from "../TeamBudgetDialog";
 import { STOP_ROWS } from "../TeamSetupParts";
 import { noteSetupChanged } from "../teamSetupStore";
 import { canDoView } from "../canDoView";
+import { isJobStep } from "../teamUtils";
 import { prettyTool } from "../../Settings/details/botDetailOptions";
 
 // How it runs' words (the board, mark 57).
@@ -61,17 +62,30 @@ export const FAIL_INK = {
 };
 
 /** The kind's icon on its tinted square (the board's `.ic`). */
-export function KindIcon({ icon, tile, ink }) {
+export function KindIcon({ icon, tile, ink, size = 28 }) {
   return (
     <span
       aria-hidden="true"
       className="flex items-center justify-center shrink-0 rounded-lg"
-      style={{ width: 28, height: 28, background: tile, color: ink }}
+      style={{ width: size, height: size, background: tile, color: ink }}
     >
-      <FontAwesomeIcon icon={icon} className="h-3 w-3" />
+      <FontAwesomeIcon
+        icon={icon}
+        className={size > 28 ? "h-4 w-4" : "h-3 w-3"}
+      />
     </span>
   );
 }
+
+/** A helper bot's own icon, on a grey square (AC36). */
+export const HelperIcon = ({ bot, size }) => (
+  <KindIcon
+    icon={(bot && bot.icon) || "gears"}
+    tile="var(--hairline-strong)"
+    ink="var(--text)"
+    size={size}
+  />
+);
 
 /**
  * One block in the line (`.blk`): a bordered box that is one button (the
@@ -142,11 +156,14 @@ export function StepRow({
   name,
   n,
   checks = [],
+  // The bot, for its sentence and, on a helper's step, its icon (AC36, AC37).
+  bot = null,
   selected = false,
   onPick,
   // What happens in it, shown under it while it's open (AC28).
   flow = null,
 }) {
+  const helps = isJobStep(bot);
   const m = KINDS.bot;
   const stops = checks.filter((s) => s.k === "stop").length;
   const many = checks.length - stops;
@@ -157,9 +174,10 @@ export function StepRow({
           className="rounded-none px-2 py-1"
           onClick={onPick}
           ariaCurrent={!!selected}
-          {...(flow
+          // A helper's step has nothing inside: its details are in the panel.
+          {...(flow || helps
             ? {
-                expanded: selected,
+                expanded: selected && !!flow,
                 onToggle: onPick,
                 expandLabel: `What ${name} does`,
               }
@@ -175,7 +193,11 @@ export function StepRow({
                   {n}
                 </Tag>
               </span>
-              <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
+              {helps ? (
+                <HelperIcon bot={bot} />
+              ) : (
+                <KindIcon icon={m.icon} tile={m.tile} ink={m.ink} />
+              )}
             </span>
           }
           title={
@@ -183,9 +205,13 @@ export function StepRow({
               {name}
             </span>
           }
+          meta={(bot && bot.says) || null}
           control={
-            checks.length ? (
+            checks.length || helps ? (
               <span className="flex items-center gap-3 pr-2">
+                {helps ? (
+                  <Tag text="No AI" size="sm" rounded="rounded-full" />
+                ) : null}
                 {stops ? (
                   <StatusBadge dot={false} state="warning" label="⏸ Your OK" />
                 ) : null}

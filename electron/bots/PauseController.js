@@ -15,7 +15,9 @@
 "use strict";
 
 class PauseController {
-  constructor({ audit, persistence } = {}) {
+  constructor({ audit, persistence, helperOf } = {}) {
+    // A helper's step on a line is paused with its helper (botJobs.js).
+    this._helperOf = helperOf || (() => null);
     this._global = false;
     this._bots = new Set();
     this._audit = audit || (() => {});
@@ -55,13 +57,15 @@ class PauseController {
     return this._global;
   }
 
-  pauseBot(botId) {
+  pauseBot(id) {
+    const botId = this._helperOf(id) || id;
     this._bots.add(botId);
     this._persist();
     this._audit({ type: "pause-bot", botId });
   }
 
-  resumeBot(botId) {
+  resumeBot(id) {
+    const botId = this._helperOf(id) || id;
     this._bots.delete(botId);
     this._persist();
     this._audit({ type: "resume-bot", botId });
@@ -69,7 +73,7 @@ class PauseController {
 
   /** True when the global switch is on OR this bot is individually paused. */
   isPaused(botId) {
-    return this._global || this._bots.has(botId);
+    return this._global || this._bots.has(this._helperOf(botId) || botId);
   }
 
   /** @returns {{ global: boolean, bots: string[] }} */

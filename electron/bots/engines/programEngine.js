@@ -20,6 +20,7 @@ const os = require("os");
 const { runProgram, answerOf } = require("@trops/dash-check/programs");
 const { expandPaths } = require("../programBot");
 const { runEnv } = require("../runEnv");
+const { DOES_JOB, jobAnswer } = require("../jobProgram");
 
 const STOPPED = "PROGRAM_STOPPED";
 
@@ -65,6 +66,24 @@ const programEngine = {
       return;
     }
     const h = ctx.handedOn || {};
+    // A helper's step (botJobs.js): its setup did the work.
+    if (step.use === DOES_JOB) {
+      const says = step.with && step.with.says;
+      if (!says) {
+        yield {
+          type: "error",
+          message: "The bot whose job this step does isn't here anymore",
+        };
+        return;
+      }
+      yield { type: "text", text: jobAnswer(says, h.handoff) };
+      yield {
+        type: "done",
+        stopReason: "end_turn",
+        usage: { inputTokens: 0, outputTokens: 0 },
+      };
+      return;
+    }
     const input = {
       item: h.item || null,
       workspace: h.workspace || null,

@@ -10,6 +10,8 @@ const {
   checkProgramSettings,
 } = require("@trops/dash-check/programs");
 
+const { DOES_JOB } = require("./jobProgram");
+
 const PLACEHOLDER = /\{[\w.]+\}/;
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -35,6 +37,8 @@ function stepError(step) {
     return "Pick the program this bot runs (step.use)";
   if (step.with !== undefined && !isObj(step.with))
     return "A program's settings (step.with) must be an object";
+  // A helper's step (botJobs.js): Dash's own, not one to pick.
+  if (step.use.trim() === DOES_JOB) return null;
   // A {team setting} is filled in when it runs, so only its name is checked
   // here: its value is left to the program's default for now.
   const given = {};

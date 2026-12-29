@@ -1,4 +1,5 @@
 import React from "react";
+import { WhatItDoesPage } from "./WhatItDoesPage";
 import { SoulPage } from "./SoulPage";
 import { SkillsPage } from "./SkillsPage";
 import { ToolsPage } from "./ToolsPage";
@@ -7,6 +8,7 @@ import { ModelPage } from "./ModelPage";
 import { RunsPage, ResultsPage, StepsPage, JobPage } from "./RunsPages";
 
 const PAGES = {
+  does: WhatItDoesPage,
   soul: SoulPage,
   skills: SkillsPage,
   tools: ToolsPage,

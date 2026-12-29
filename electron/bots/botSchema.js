@@ -16,6 +16,7 @@ const { isSkillName } = require("../skills/skillFormat");
 
 const { checksError } = require("./botChecks");
 const { runsProgram, stepError } = require("./programBot");
+const { isHelper, isJobStep, jobsError, doesJobError } = require("./botJobs");
 const { botStepsError } = require("./botSteps");
 const { normalizeBotSettings } = require("./teamValues");
 const { subscriptionActionError } = require("./triggerActions");
@@ -95,6 +96,12 @@ function withDefaults(def = {}) {
     // A program it runs instead of an AI (DASH-221): { use, with }; null →
     // it runs on a model.
     step: null,
+    // One plain sentence for its step on the workflow (AC37); "" → none.
+    says: "",
+    // A helper's named jobs, and a step that does one (botJobs.js).
+    jobs: null,
+    icon: null, // a helper's icon on the line ("ticket")
+    doesJob: null,
     // Fixed steps around its AI work (DASH-221, botSteps.js): before it,
     // after its checks pass, and at every end of its job. null → none.
     setup: null,
@@ -129,7 +136,7 @@ function validateBotDefinition(def) {
   const builtIn = def.role === "lead" || def.system === "dash-team";
   // A bot that runs a program (DASH-221) has no instructions: no AI reads
   // them.
-  const program = runsProgram(def);
+  const program = runsProgram(def) || isHelper(def) || isJobStep(def);
   if (
     typeof def.instructions !== "string" ||
     (!builtIn && !program && !def.instructions.trim())
@@ -138,6 +145,10 @@ function validateBotDefinition(def) {
   }
   const stepErr = stepError(def.step);
   if (stepErr) errors.push(stepErr);
+  for (const e of [jobsError(def.jobs), doesJobError(def.doesJob)]) {
+    if (e) errors.push(e);
+  }
+  if (typeof (def.says ?? "") !== "string") errors.push("says must be text");
   if (program && def.role === "lead") {
     errors.push("A team lead talks with you, so it can't run a program");
   }

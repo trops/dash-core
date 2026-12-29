@@ -1,9 +1,12 @@
 import React from "react";
 import { Gap, StepRow } from "./WorkflowParts";
 import { checksOf } from "./workflowModel";
+import { isJobStep } from "../teamUtils";
 
-// Before the first bot there's no work to check yet: only a bot.
-const kindsAt = (at) => (at > 0 ? ["bot", "check", "stop"] : ["bot"]);
+// Before the first bot there's no work to check yet, nor after a helper's
+// step, which does the same every time: only a bot.
+const kindsAt = (before) =>
+  before && !isJobStep(before) ? ["bot", "check", "stop"] : ["bot"];
 
 /**
  * WorkflowLine — the Workflow's line between its start and its end
@@ -35,7 +38,11 @@ export function WorkflowLine({
 }) {
   const adding = newAt !== null;
   const gap = (at, label) => (
-    <Gap label={label} kinds={kindsAt(at)} onAdd={(k) => onAdd(at, k)} />
+    <Gap
+      label={label}
+      kinds={kindsAt(line[at - 1])}
+      onAdd={(k) => onAdd(at, k)}
+    />
   );
   // The + over the new step adds before it (the board, DASH-337): what it
   // adds lands above, and the new step stays before the bot it was put
@@ -62,6 +69,7 @@ export function WorkflowLine({
             <StepRow
               name={b.name || "Bot"}
               n={n}
+              bot={b}
               checks={checksOf(steps, b.id)}
               selected={picked === b.id}
               onPick={() => onPick(b.id)}

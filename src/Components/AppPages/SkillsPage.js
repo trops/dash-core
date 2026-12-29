@@ -30,6 +30,7 @@ import { SkillSuggestions } from "./SkillSuggestions";
 import { SkillDetail, SkillIcon } from "./SkillDetail";
 import { filterSkills, groupSkills, skillRowTag } from "./skillsSummary";
 import { useSettingsDirty } from "../Settings/settingsLeaveGuard";
+import { shownBots } from "../Bots/teamUtils";
 
 const skillsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.skills) ||
@@ -137,7 +138,7 @@ export const SkillsPage = ({
     const list = (await api.list()) || [];
     setSkills(list);
     const b = botsApi();
-    if (b) setBots(((await b.list()) || []).filter((x) => x && x.id));
+    if (b) setBots(shownBots(await b.list()).filter((x) => x && x.id));
     if (pick) setSelected(pick);
   }, []);
 

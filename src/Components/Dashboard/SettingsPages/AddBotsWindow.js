@@ -17,7 +17,7 @@ import {
 } from "@trops/dash-react";
 import { BotCharacter } from "../../Bots/BotCharacter";
 import { initialsOf } from "../../Bots/TeamStrip";
-import { isOnTeam } from "../../Bots/teamUtils";
+import { isOnTeam, shownBots } from "../../Bots/teamUtils";
 import { registryPageUrl } from "../../Create/createModel";
 
 /**
@@ -216,7 +216,7 @@ export const AddBotsWindow = ({
     setError(null);
     const b = botsApi();
     Promise.resolve(b && b.list ? b.list() : [])
-      .then((all) => alive && setMine(list(all)))
+      .then((all) => alive && setMine(shownBots(all)))
       .catch(() => alive && setMine([]));
     Promise.resolve(
       b && b.searchRegistry ? b.searchRegistry({ query: "", type: null }) : [],

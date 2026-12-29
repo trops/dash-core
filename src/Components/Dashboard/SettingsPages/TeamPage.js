@@ -25,7 +25,7 @@ import { useSpending } from "../../Bots/useSpending";
 import { money } from "../../Bots/spendingText";
 import { useTeamActions } from "../../Bots/Workflow/useTeamActions";
 import {
-  botNumber,
+  botPlaces,
   lineBots,
   storedFirst,
 } from "../../Bots/Workflow/workflowModel";
@@ -36,6 +36,8 @@ import { SharedValueForm, kindLabel } from "./SharedValueForm";
 import { noteSetupChanged } from "../../Bots/teamSetupStore";
 import { TeamTasksField } from "../../Bots/SettingsPages/RunsPages";
 import { useTeamTasksDraft } from "../../Bots/SettingsPages/staged";
+import { stepsText } from "../../Bots/SettingsPages/UsedInPage";
+import { shownBots } from "../../Bots/teamUtils";
 
 /**
  * TeamPage — Dashboard settings › Team (DASH-334; screen map marks 16,
@@ -85,15 +87,21 @@ const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
   null;
 
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Where a bot works: "Lead", "Step N" in the workflow, or not in it. */
 export function botRoles(bots = [], workspace = null) {
   const line = lineBots(bots, storedFirst(workspace));
   const out = {};
   for (const b of bots) {
     if (!b) continue;
-    const n = botNumber(line, b.id);
+    const at = botPlaces(line, b);
     out[b.id] =
-      b.role === "lead" ? "Lead" : n ? `Step ${n}` : "Not in the workflow";
+      b.role === "lead"
+        ? "Lead"
+        : at.length
+          ? capital(stepsText(at))
+          : "Not in the workflow";
   }
   return out;
 }
@@ -110,7 +118,7 @@ export function setupReason(row) {
 
 /** The lead first, then the others in the team's order. */
 function teamOrder(lead, members) {
-  return [...(lead ? [lead] : []), ...(members || [])];
+  return [...(lead ? [lead] : []), ...shownBots(members)];
 }
 
 /** Typed dollars → a positive amount, null (no limit) or NaN (not money). */

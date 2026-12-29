@@ -10,6 +10,8 @@
 // bot; DASH-338's Bot Window story). No When it runs page for any bot
 // (John, 2026-12-17): a bot runs as a workflow step, as a check's verdict,
 // or when you or the lead ask; Results it reports is its own page.
+import { isHelper } from "../teamUtils";
+
 export const WATCH_PAGES = ["activity", "log", "spend", "used"];
 
 /**
@@ -35,6 +37,13 @@ const ALL_GROUPS = [
   {
     label: "The bot",
     items: [
+      // A helper bot's jobs (TEAM-018 AC35).
+      {
+        key: "does",
+        label: "What it does",
+        words: "jobs steps works with connection",
+        when: (c) => c.helps,
+      },
       {
         key: "soul",
         label: "SOUL.md",
@@ -98,6 +107,7 @@ export function pageContext(bot, { hasDashboard = false } = {}) {
     isLead,
     hasBuiltin: isTeamRole || isLead,
     program: !!(bot && bot.step),
+    helps: isHelper(bot),
     hasDashboard,
   };
 }
@@ -200,6 +210,11 @@ export function pageText(page, name = "this bot") {
       "Used in",
       "The workflows this bot is a step in.",
       "Before a change, to see what it affects.",
+    ],
+    does: [
+      "What it does",
+      "The jobs a workflow can give this bot. Each runs the same steps every time, with no AI.",
+      "A step does the wrong thing, or it should use another connection.",
     ],
     soul: [
       "SOUL.md",

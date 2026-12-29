@@ -189,16 +189,16 @@ describe("schedules", () => {
     const bots = team();
     const ids = new Set(bots.map((b) => b.id));
     expect(triggerLine({ entry: bots[1], teamIds: ids })).toBe(
-      "Weekdays at 09:00 · or when you ask",
+      "Starts weekdays at 09:00, or when you ask",
     );
     expect(triggerLine({ entry: bot("x"), teamIds: ids })).toBe(
-      "Only when you ask. Click to add a schedule.",
+      "Starts when you ask",
     );
     const other = bot("x", { subscriptions: [after("elsewhere")] });
     expect(entryTriggers(other, ids)).toHaveLength(1);
     expect(
       triggerLine({ entry: other, teamIds: ids, names: () => "Release notes" }),
-    ).toBe("after Release notes · or when you ask");
+    ).toBe("Starts after Release notes finishes, or when you ask");
   });
 });
 
@@ -368,13 +368,13 @@ describe("the trigger row when only the schedule starts it", () => {
     const ids = new Set(t.map((b) => b.id));
     const entry = t.find((b) => b.id === "triage");
     expect(triggerLine({ entry, teamIds: ids })).toBe(
-      "Weekdays at 09:00 · or when you ask",
+      "Starts weekdays at 09:00, or when you ask",
     );
     expect(triggerLine({ entry, teamIds: ids, byHand: false })).toBe(
-      "Weekdays at 09:00",
+      "Starts weekdays at 09:00",
     );
     expect(triggerLine({ entry: bot("x"), teamIds: ids, byHand: false })).toBe(
-      "Nothing starts it. Click to add a schedule or trigger.",
+      "Nothing starts it",
     );
   });
 
@@ -456,5 +456,26 @@ describe("lineSteps: a check sent back to another bot", () => {
     };
     const steps = lineSteps([coder, rev]);
     expect(steps.find((s) => s.name === "Review approved").back).toBe("Coder");
+  });
+});
+
+// TEAM-018 AC37: a widget's own words for its event, else the event's name
+// as words; never "workRequested".
+describe("the start row for a widget's event", () => {
+  const sub = {
+    eventType: "x.FactoryTicket[4].workRequested",
+    source: { kind: "widget", ref: "x.FactoryTicket", event: "workRequested" },
+    label: "Code Factory › Ticket › workRequested",
+  };
+  const entry = bot("x", { subscriptions: [sub] });
+  const line = (extra) =>
+    triggerLine({ entry, teamIds: new Set(["x"]), ...extra });
+  it("says it in words", () => {
+    expect(line({ says: () => "you press Start on a ticket" })).toBe(
+      "Starts when you press Start on a ticket, or when you ask",
+    );
+    expect(line()).toBe(
+      'Starts when Ticket says "work requested", or when you ask',
+    );
   });
 });

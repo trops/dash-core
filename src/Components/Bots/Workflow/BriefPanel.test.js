@@ -1,7 +1,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { BriefPanel, briefSays } from "./BriefPanel";
+import { BriefPanel, briefRow } from "./BriefPanel";
 
 const ASK = "Check my email for important messages.";
 const box = () =>
@@ -21,10 +21,14 @@ function setup(brief, onSave = jest.fn().mockResolvedValue({})) {
 }
 
 describe("Read the brief (AC34): one box", () => {
-  it("the line says its first line, or that it's optional", () => {
-    expect(briefSays({ goal: `${ASK}\nDaily.` })).toBe(ASK);
-    expect(briefSays({ rules: "Never merge." })).toBe("Never merge.");
-    expect(briefSays(null)).toMatch(/^Optional\./);
+  it("the line says its first sentence, or that it's optional", () => {
+    expect(briefRow({ goal: `${ASK} Then file them.\nDaily.` })).toEqual({
+      title: "Check my email for important messages",
+      meta: "The brief. Click to change what you want from this workflow.",
+    });
+    expect(briefRow({ rules: "Never merge" }).title).toBe("Never merge");
+    expect(briefRow(null).title).toBe("Read the brief");
+    expect(briefRow(null).meta).toMatch(/^Optional\./);
   });
   it("Save keeps your words; Discard puts them back", async () => {
     const { onSave, setDirty } = setup({ goal: "Old" });

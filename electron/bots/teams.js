@@ -239,6 +239,11 @@ function unassignTeam({ store, pause, deleteLead = null }, workspaceId) {
         continue;
       }
       const rest = teamIdsOf(bot).filter((t) => t !== ws);
+      // A helper's step on its line goes with the line (botJobs.js).
+      if (bot.doesJob && !rest.length && store.delete) {
+        store.delete(bot.id);
+        continue;
+      }
       if (typeof store.removeFromTeam === "function") {
         store.removeFromTeam(bot.id, ws);
       } else {

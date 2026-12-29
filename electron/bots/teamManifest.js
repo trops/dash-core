@@ -263,7 +263,7 @@ function buildTeamManifest({
         ...(checks ? { checks } : {}),
         ...(ownSettings.length ? { settings: ownSettings } : {}),
         // Its program and its setup, teardown and always (DASH-239).
-        ...exportBotSteps(bot, (n) => typeOf.get(n) || null, notIncluded),
+        ...exportBotSteps(bot, (n) => typeOf.get(n), notIncluded, roleOf),
       },
     };
   });
@@ -587,7 +587,7 @@ function validateTeamManifest(input) {
         errors.push(`${where}: name is required`);
       }
       // A program bot (DASH-239) runs no AI: no instructions needed.
-      const isProgram = e.step != null;
+      const isProgram = e.step != null || Array.isArray(e.jobs);
       if (
         isProgram
           ? e.instructions != null &&
@@ -679,7 +679,7 @@ function validateTeamManifest(input) {
       }
       const checksRead = importChecks(e.checks, m.role, allRoles);
       if (checksRead.error) errors.push(`${where}: ${checksRead.error}`);
-      const stepsRead = importBotSteps(e, where);
+      const stepsRead = importBotSteps(e, where, allRoles);
       errors.push(...stepsRead.errors);
       members.push({
         role: m.role,

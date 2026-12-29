@@ -123,6 +123,7 @@ const {
   wireWidgets,
   stripBotListeners,
 } = require("../bots/teamManifest");
+const { helperPatch } = require("../bots/teamSteps");
 const {
   mergeTeamValues,
   mergeBotSettings,
@@ -747,14 +748,14 @@ const botController = {
     // ask_role hand-offs per Planner run (CRE-011 AC4).
     this._handoffs = new HandoffCap();
 
-    // Pause state (global + per-bot), enforced at the gate; saved (CRE-011
-    // AC3) and broadcast as a bot list change to every window (DASH-290).
+    // Pause state, enforced at the gate; saved and broadcast (CRE-011 AC3).
     this._pause = new PauseController({
       persistence: {
         load: () => this._store.getPauseState(),
         save: (s) =>
           this._broadcast(BOT_LIST_CHANGED, this._store.setPauseState(s)),
       },
+      helperOf: (id) => this._store.get(id)?.doesJob?.bot,
       audit: (entry) => this._logAudit(entry),
     });
     // Events that came in for paused / over-budget bots, kept until they're
@@ -2127,10 +2128,9 @@ const botController = {
         profileMembership.addToActive(this._appId, "bots", saved.id);
       }
     }
-    // Every new bot starts paused until the user turns it on (Phase 1d) —
-    // never the Dash team or a lead (from a profile file too): a lead
-    // works when the user talks to it, and a paused one left them stuck.
-    if (isNew && saved && !isDashTeam(saved) && saved.role !== "lead") {
+    // A new bot starts paused (Phase 1d), but a lead or a helper's step.
+    const offFirst = saved && saved.role !== "lead" && !saved.doesJob;
+    if (isNew && offFirst && !isDashTeam(saved)) {
       // PauseController logs it (pause-bot).
       this._pause.pauseBot(saved.id);
     }
@@ -2314,9 +2314,9 @@ const botController = {
    */
   delete(botId, opts = {}) {
     const bot = this._store.get(botId);
-    const refusal = leadDeleteRefusal(bot, {
-      withDashboard: !!(opts && opts.withDashboard),
-    });
+    const refusal =
+      leadDeleteRefusal(bot, { withDashboard: !!opts?.withDashboard }) ||
+      this._store.deleteRefusal?.(bot);
     if (refusal) throw new Error(refusal);
     if (isDashTeam(bot)) {
       throw new Error(
@@ -5291,7 +5291,7 @@ const botController = {
       if (saved && saved.error) unwired.push(`listeners: ${saved.error}`);
     }
     for (const role of Object.keys(created)) {
-      const patch = {};
+      const patch = helperPatch(created[role], created); // AC36
       if (subs[role]) patch.subscriptions = subs[role];
       // Reviewer checks: the role it named is now a bot.
       const checks = created[role].checks;

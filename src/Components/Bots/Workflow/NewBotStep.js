@@ -8,6 +8,8 @@ import {
 } from "@trops/dash-react";
 import { DetailHead, StepFooter } from "./WorkflowParts";
 import { outsideBots } from "./workflowModel";
+import { isHelper } from "../teamUtils";
+import { newStepOf } from "../helperJobs";
 import {
   AddBotsWindow,
   BotChoice,
@@ -133,16 +135,23 @@ export function useNewBotStep({
   const at = Math.min(pending.at, line.length);
   const n = at + 1;
   const teamBots = outsideBots(bots, line).filter((b) => !isLead(b));
+  // A helper goes on the line as a step of its own (AC36), so it can be
+  // there again.
+  const place = async (bot) => {
+    const b = botsApi();
+    if (!isHelper(bot) || !bot.jobs.length || !b) return placeBot(bot, at);
+    return placeBot(await b.save(newStepOf(bot, bots, line, workspaceId)), at);
+  };
   const make = () => {
     setFinding(false);
-    addBot({ onMade: (bot) => placeBot(bot, at), step: n });
+    addBot({ onMade: place, step: n });
   };
   const use = async (c) => {
     setFinding(false);
     if (c.registry) {
       addBot({
         registryRef: c.ref,
-        onMade: (bot) => placeBot(bot, at),
+        onMade: place,
         step: n,
       });
       return;
@@ -154,10 +163,7 @@ export function useNewBotStep({
     const fresh = b.get
       ? await Promise.resolve(b.get(c.id)).catch(() => null)
       : null;
-    await placeBot(
-      { ...(fresh || { id: c.id, name: c.name }), workspaceId: ws },
-      at,
-    );
+    await place({ ...(fresh || { id: c.id, name: c.name }), workspaceId: ws });
   };
   const panel = (
     <NewBotStep
@@ -169,7 +175,7 @@ export function useNewBotStep({
       onMake={make}
       onPick={(id) => {
         const bot = bots.find((x) => x.id === id);
-        if (bot) placeBot(bot, at);
+        if (bot) place(bot);
       }}
       canUp={at > 0}
       canDown={at < line.length}

@@ -3,12 +3,22 @@ import { Button, Button2, Caption, TextArea } from "@trops/dash-react";
 import { briefText } from "../../../utils/dashboardBrief";
 import { DetailHead } from "./WorkflowParts";
 
-/** What the line's first row says under **Read the brief**. */
-export function briefSays(brief) {
-  return (
-    briefText(brief).split("\n")[0].trim() ||
-    "Optional. Click to say what you want from this workflow."
-  );
+/**
+ * The line's first row (AC37): the brief's first sentence, so the line says
+ * what it's for; with no brief, what the row is.
+ */
+export function briefRow(brief) {
+  const line = briefText(brief).split("\n")[0].trim();
+  if (!line)
+    return {
+      title: "Read the brief",
+      meta: "Optional. Click to say what you want from this workflow.",
+    };
+  const first = (/^.+?[.!?](?=\s|$)/.exec(line) || [line])[0];
+  return {
+    title: first.replace(/\.$/, ""),
+    meta: "The brief. Click to change what you want from this workflow.",
+  };
 }
 
 /**

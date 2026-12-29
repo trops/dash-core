@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useModelList } from "../useModelList";
+import { shownBots } from "../../Bots/teamUtils";
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -41,7 +42,7 @@ export function useAiSettings() {
     };
     const [settings, list, leadList, teamList] = await Promise.all([
       safe(() => b.getSettings(), {}),
-      safe(() => b.list(), []),
+      safe(async () => shownBots(await b.list()), []),
       safe(() => (b.listLeads ? b.listLeads() : []), []),
       safe(() => (b.listDashTeam ? b.listDashTeam() : []), []),
     ]);

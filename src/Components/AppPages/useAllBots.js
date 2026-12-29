@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { botStatus } from "../Bots/botConversation";
 import { lastRunsByBot } from "./botSummary";
+import { shownBots } from "../Bots/teamUtils";
 
 /**
  * useAllBots — every bot, live, for the Bots page (app-navigation NAV-006):
@@ -53,7 +54,7 @@ export function useAllBots() {
         b.listDashTeam ? b.listDashTeam() : EMPTY,
         loadRecent(),
       ]);
-      setBots(Array.isArray(list) ? list : EMPTY);
+      setBots(shownBots(list));
       setDashTeam(Array.isArray(team) ? team : EMPTY);
       setRunning((run || []).map((r) => (r && r.id) || r));
       setPaused(pause || NOT_PAUSED);

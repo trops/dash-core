@@ -22,6 +22,7 @@
  */
 import { addTrigger, botRefOf, parseBotEventType } from "../teamDiagram";
 import { actionOf } from "../triggerActionView";
+import { isJobStep, shownBots } from "../teamUtils";
 
 export const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 export const DAY_NAMES = [
@@ -156,7 +157,7 @@ export function lineBots(bots = [], first = undefined) {
       const kept = first ? byId.get(first) : null;
       if (kept || first === null) return kept ? [kept] : [];
     }
-    const solo = all.find((b) => b.role !== "lead");
+    const solo = shownBots(all).find((b) => b.role !== "lead");
     return solo ? [solo] : [];
   }
   let best = [];
@@ -170,7 +171,7 @@ export function lineBots(bots = [], first = undefined) {
 /** The team's bots that aren't in the workflow's line. */
 export function outsideBots(bots = [], line = []) {
   const ids = new Set(list(line).map((b) => b && b.id));
-  return list(bots).filter((b) => b && !ids.has(b.id));
+  return list(bots).filter((b) => b && !ids.has(b.id) && !isJobStep(b));
 }
 
 /** What a check does when it fails: back (to its bot), ask, stop. */
@@ -246,6 +247,15 @@ export function checksOf(steps = [], botId) {
 export function botNumber(line = [], botId) {
   return list(line).findIndex((b) => b && b.id === botId) + 1;
 }
+
+/**
+ * Every place a bot has on the line, from 1: a helper has one for each step
+ * that does one of its jobs (AC36).
+ */
+export const botPlaces = (line = [], bot) =>
+  list(line).flatMap((b, i) =>
+    b && bot && (b.id === bot.id || b.doesJob?.bot === bot.id) ? [i + 1] : [],
+  );
 
 /** "Coder · check 2 of 8", "Triage · stop for my OK": a check's place. */
 export function checkPlace(steps = [], botId, index) {
@@ -371,36 +381,51 @@ export function entryTriggers(entry, teamIds = new Set()) {
   return out;
 }
 
+/** "workRequested" → "work requested": an event with no words of its own. */
+const plainEvent = (name) =>
+  String(name || "an event")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+
+/** "Ticket", from a trigger's "Code Factory › Ticket › workRequested". */
+const widgetOf = (sub) => String((sub && sub.label) || "").split(" › ")[1];
+
 /**
- * The trigger row's words: what starts a job, then "or when you ask".
- * `names(botId)` → the workflow a bot finishing belongs to. `byHand`
- * false (DASH-321): only its schedule and triggers, so no "when you ask".
+ * The start row's words (AC37): what starts a job, in a sentence, then "or
+ * when you ask". `names(botId)` → the workflow a bot finishing belongs to.
+ * `says(sub)` → a widget's own words for its event ("you press Start on a
+ * ticket"). `byHand` false (DASH-321): only its schedule and triggers.
  */
 export function triggerLine({
   entry,
   teamIds,
   names = () => null,
+  says = () => null,
   byHand = true,
 }) {
   const parts = [];
   const sched = scheduleOf(entry);
-  if (sched) parts.push(scheduleText(sched.cron));
-  for (const t of entryTriggers(entry, teamIds)) {
-    if (t.kind === "event")
-      parts.push(`on ${t.sub.source?.event || t.sub.label || "an event"}`);
-    else if (t.event === "completed") {
-      const n = names(t.botId);
-      parts.push(`after ${n || "another workflow"}`);
-    }
+  if (sched) {
+    const text = scheduleText(sched.cron);
+    parts.push(text.charAt(0).toLowerCase() + text.slice(1));
   }
-  const uniq = [...new Set(parts)];
-  if (!byHand)
-    return uniq.length
-      ? uniq.join(" · ")
-      : "Nothing starts it. Click to add a schedule or trigger.";
-  return uniq.length
-    ? `${uniq.join(" · ")} · or when you ask`
-    : "Only when you ask. Click to add a schedule.";
+  for (const t of entryTriggers(entry, teamIds)) {
+    if (t.kind === "event") {
+      const from = widgetOf(t.sub);
+      parts.push(
+        `when ${
+          says(t.sub) ||
+          `${from ? `${from} says` : "a widget says"} "${plainEvent(t.sub.source?.event)}"`
+        }`,
+      );
+    } else if (t.event === "completed")
+      parts.push(`after ${names(t.botId) || "another workflow"} finishes`);
+  }
+  if (byHand) parts.push("when you ask");
+  const all = [...new Set(parts)];
+  if (!all.length) return "Nothing starts it";
+  const last = all.pop();
+  return `Starts ${all.length ? `${all.join(", ")}, or ` : ""}${last}`;
 }
 
 // ---- Changing the line --------------------------------------------------------

@@ -22,6 +22,7 @@ import {
 } from "../Checks/CheckParts";
 import { CHECK_KIND, copyOf } from "../Checks/checkLibraryView";
 import { CHECK_WAYS } from "./createModel";
+import { shownBots } from "../Bots/teamUtils";
 
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
@@ -133,7 +134,7 @@ const BotWay = ({ common, save, saving, notBotId = null }) => {
     if (!b || !b.list) return;
     Promise.resolve(b.list())
       .then((l) => {
-        const list = (Array.isArray(l) ? l : []).filter(
+        const list = shownBots(l).filter(
           (x) =>
             x &&
             x.id !== notBotId &&

@@ -5,7 +5,7 @@ import {
   resultsBotOf,
   showsOptions,
 } from "../../utils/resultsLink";
-import { isOnTeam } from "../Bots/teamUtils";
+import { isOnTeam, shownBots } from "../Bots/teamUtils";
 
 /** This dashboard's bots (bots.list, those on its team); [] meanwhile. */
 export function useDashboardBots(workspaceId) {
@@ -17,11 +17,7 @@ export function useDashboardBots(workspaceId) {
     Promise.resolve(api.list())
       .then((list) => {
         if (!alive) return;
-        setBots(
-          (Array.isArray(list) ? list : []).filter((b) =>
-            isOnTeam(b, workspaceId),
-          ),
-        );
+        setBots(shownBots(list).filter((b) => isOnTeam(b, workspaceId)));
       })
       .catch(() => alive && setBots([]));
     return () => {
