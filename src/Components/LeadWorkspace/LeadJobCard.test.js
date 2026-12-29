@@ -11,6 +11,7 @@ import {
   LeadJobCard,
   LeadJobOffer,
   offerTitle,
+  picturesForJob,
   stopNumber,
 } from "./LeadJobCard";
 import { lineSteps } from "../Bots/Workflow/workflowModel";
@@ -218,6 +219,27 @@ describe("LeadJobCard: reads the team and starts the job as Run now does", () =>
     );
     expect(await screen.findByText("Started · job #14")).toBeInTheDocument();
   });
+  it("Start job sends the pictures you gave along (LW-PIC-6)", async () => {
+    const run = jest.fn();
+    const runWithPictures = jest.fn().mockResolvedValue({ status: "done" });
+    window.mainApi = {
+      bots: {
+        list: jest.fn().mockResolvedValue(LINE),
+        listJobs: jest.fn().mockResolvedValue([]),
+        run,
+        runWithPictures,
+      },
+    };
+    render(<LeadJobCard job={WORK} workspaceId="1" pictures={["pic_a"]} />);
+    await screen.findByText("Skip Triage"); // its team is read
+    fireEvent.click(screen.getByText("Start job"));
+    await waitFor(() =>
+      expect(runWithPictures).toHaveBeenCalledWith("t", "Work on DASH-271", [
+        "pic_a",
+      ]),
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
   it("Use another workflow is a reply to the lead", async () => {
     window.mainApi = {
       bots: { list: jest.fn().mockResolvedValue(LINE) },
@@ -238,5 +260,33 @@ describe("LeadJobCard: reads the team and starts the job as Run now does", () =>
       await screen.findByText("Code Factory · DASH-271"),
     ).toBeInTheDocument();
     expect(offerTitle(null, null)).toBe("Workflow");
+  });
+});
+
+describe("picturesForJob: the ones you gave for that request (LW-PIC-6)", () => {
+  const you = (...files) => ({
+    who: "you",
+    pictures: files.map((file) => ({ file })),
+  });
+  const offer = (title) => ({ who: "lead", job: { title } });
+  it("yours, also from before the lead asked for sizes", () => {
+    const talk = [you("a"), { who: "lead" }, you(), you("b"), offer("Hook")];
+    expect(picturesForJob(talk, 4)).toEqual(["a", "b"]);
+  });
+  it("not another request's; the same one offered again keeps them", () => {
+    const talk = [
+      you("old"),
+      offer("Box"),
+      you("a"),
+      offer("Hook"),
+      you(),
+      offer("Hook"),
+    ];
+    expect(picturesForJob(talk, 5)).toEqual(["a"]);
+  });
+  it("the newest five, none when there's no offer", () => {
+    const talk = [you("1", "2", "3"), you("4", "5", "6"), offer("Hook")];
+    expect(picturesForJob(talk, 2)).toEqual(["2", "3", "4", "5", "6"]);
+    expect(picturesForJob([you("1")], 0)).toEqual([]);
   });
 });

@@ -217,6 +217,10 @@ function cleanReused(r) {
   return out;
 }
 
+/** The names of the conversation's pictures a job was given (LW-PIC-6). */
+const pictureFiles = (images) =>
+  (images || []).map((p) => p && p.file).filter((f) => typeof f === "string");
+
 /**
  * @param {{
  *   store: ReturnType<import("./jobStore").createJobStore>,
@@ -349,6 +353,8 @@ function createJobTracker({
     // Waiting for a folder another team's job works in (DASH-330, W3):
     // { kind: "folder", jobId, workspaceId, folder }. Queued with it.
     waitsFor = null,
+    // The pictures the user gave with it (LW-PIC-6).
+    images = null,
   } = {}) {
     const at = iso();
     const named = cleanItem(item);
@@ -375,8 +381,24 @@ function createJobTracker({
       ...(named ? { item: named } : {}),
       ...(test || dryRun ? { test: true, skippedInTest: [] } : {}),
       ...(dryRun ? { dryRun: cleanJobDryRun(dryRun) } : {}),
+      ...(pictureFiles(images).length
+        ? { pictures: pictureFiles(images) }
+        : {}),
     };
     return commit(job);
+  }
+
+  /**
+   * The pictures the user gave with the request (LW-PIC-6), by their names
+   * in the conversation: for a job run again whose first bot failed before
+   * its work, and so its copies, were kept.
+   */
+  function notePictures(jobId, images) {
+    const job = jobOf(jobId);
+    const files = pictureFiles(images);
+    if (!job || job.pictures || !files.length) return;
+    job.pictures = files;
+    commit(job);
   }
 
   /** A test job (DASH-109): what an outward tool would have done. */
@@ -1134,6 +1156,7 @@ function createJobTracker({
 
   return {
     startJob,
+    notePictures,
     noteSkipped,
     noteAction,
     noteRepoCopy,

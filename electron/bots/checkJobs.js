@@ -51,14 +51,21 @@ function answerOf(record) {
 
 /**
  * The pictures its setup took and its handoff names (CHK-009), and the
- * folders they may be in: its job's workspace, then its own.
+ * folders they may be in: its job's workspace, then its own. `given`: the
+ * pictures the user gave with the request (LW-PIC-6).
  */
-function picturesIn(record, bot, workspaceDir, fromSetup = []) {
+function picturesIn(record, bot, workspaceDir, fromSetup = [], given = null) {
   const named = readHandoff(answerOf(record)).data.pictures;
   const list = [...fromSetup, ...(Array.isArray(named) ? named : [])];
-  if (!list.length) return {};
+  if (!list.length && !(given && given.length)) return {};
   const roots = [workspaceDir, ...((bot && bot.projects) || [])];
-  return { pictures: { list, roots: roots.filter(Boolean) } };
+  return {
+    pictures: {
+      list,
+      roots: roots.filter(Boolean),
+      ...(given && given.length ? { given } : {}),
+    },
+  };
 }
 const NOT_DONE = ["failed", "stopped", "interrupted"];
 
@@ -408,6 +415,7 @@ function createCheckJobs(deps) {
             bot,
             workspaceDirOf(jobId, null),
             setupPicturesOf(jobId, null, botId),
+            opts.images,
           ),
         },
       });

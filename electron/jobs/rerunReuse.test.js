@@ -44,6 +44,7 @@ require.cache["__stub_electron_rerunreuse__"] = {
 
 const botController = require("../controller/botController");
 const goalController = require("../controller/goalController");
+const pictureMethods = require("../controller/pictureMethods");
 const { createJobStore } = require("./jobStore");
 const { createJobTracker } = require("./jobTracker");
 
@@ -105,7 +106,11 @@ function fakeCtl() {
       listActive: () => [...active.keys()],
       startedAt: () => null,
       run: (botId, opts) => {
-        runs.push({ botId, prompt: (opts && opts.prompt) || "" });
+        runs.push({
+          botId,
+          prompt: (opts && opts.prompt) || "",
+          images: (opts && opts.images) || null,
+        });
         return new Promise((resolve) => {
           active.set(botId, (output, record = null) => {
             active.delete(botId);
@@ -375,6 +380,38 @@ describe("Run again reuses what still passes (DASH-185)", () => {
     );
     ctl.finish("wb", "ok");
     await wb;
+  });
+
+  it("a job's pictures go to its first bot, again after it failed, and later bots are told (LW-PIC-6)", async () => {
+    const ctl = fakeCtl();
+    Object.assign(ctl, pictureMethods.methods);
+    const kept = { mimeType: "image/png", data: "UE5H" };
+    ctl._talkPictures = { read: (f) => (f === "pic_hook01" ? kept : null) };
+    const job = ctl._jobs.startJob({ workspaceId: "ws1", title: "Hook" });
+    let p = ctl._run("tb", {
+      prompt: "Make a hook",
+      trigger: "manual",
+      jobId: job.id,
+      images: [{ ...kept, file: "pic_hook01" }],
+    });
+    assert.equal(ctl.runs[0].images[0].data, "UE5H");
+    ctl.finish("tb", null, { status: "failed", error: "No model" });
+    await p;
+    settle();
+    assert.equal(ctl.getJob(job.id).status, "failed");
+    assert.equal(ctl.rerunJob(job.id).ok, true);
+    await until(() => ctl.runs.length === 2);
+    assert.equal(ctl.runs[1].botId, "tb");
+    assert.equal(ctl.runs[1].images[0].data, "UE5H");
+    // Its work is kept with the pictures by now: the next bot is told.
+    ctl._picturesOfJob = () => [{ given: true }];
+    ctl.finish("tb", answer("Took it.", { status: "ok" }));
+    await tick();
+    p = handOn(ctl, job.id, "tb", "pl");
+    assert.match(ctl.runs[2].prompt, /The user gave a picture with this job/);
+    assert.equal(ctl.runs[2].images, null);
+    ctl.finish("pl", answer("Planned it.", { status: "ok" }));
+    await p;
   });
 
   it("a plain Run again after a Start over reuses again", async () => {

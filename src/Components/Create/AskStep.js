@@ -27,7 +27,7 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { extractPlan } from "../../utils/teamPlan";
 import { runCostLabel } from "../../utils/runCostLabel";
 import { leadAnswer, leadText } from "../../utils/leadReplies";
-import { LeadJobCard } from "../LeadWorkspace/LeadJobCard";
+import { LeadJobCard, picturesForJob } from "../LeadWorkspace/LeadJobCard";
 import {
   backgroundMessages,
   stepFromCall,
@@ -923,6 +923,7 @@ export const AskStep = ({
                   job={m.job}
                   workspaceId={lead.dashboardId}
                   dashboardName={lead.dashboardName}
+                  pictures={picturesForJob(messages, i)}
                   onSend={send}
                 />
               ) : null}

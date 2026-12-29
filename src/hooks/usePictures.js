@@ -29,7 +29,8 @@ function read(p) {
 
 /**
  * The newest pictures a job's bots kept: what a stop for your OK shows
- * (lead-workspace PRD AC10f). The last step that has any, its last ones.
+ * (lead-workspace PRD AC10f). The last step that has any, its last ones;
+ * not the ones you gave with the request (LW-PIC-6).
  */
 export function useJobPictures(job, skip = false) {
   const [found, setFound] = useState([]);
@@ -52,7 +53,7 @@ export function useJobPictures(job, skip = false) {
         const goal = await Promise.resolve(goals.get(id)).catch(() => null);
         const with_ = ((goal && goal.tasks) || [])
           .flatMap((t) => (t && t.history) || [])
-          .map((r) => picturesOf(r, id))
+          .map((r) => picturesOf(r, id).filter((p) => !p.given))
           .filter((p) => p.length);
         last = with_[with_.length - 1] || [];
         if (last.length || !live) break;

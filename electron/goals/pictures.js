@@ -40,6 +40,26 @@ function namedPictures(value) {
     .slice(0, MAX_PICTURES);
 }
 
+/**
+ * The pictures a user gave with a request (lead workspace LW-PIC-6), as a
+ * job keeps them: [{ mimeType, data (base64) }] → { label, data (Buffer) }.
+ */
+function givenPictures(images) {
+  return (Array.isArray(images) ? images : [])
+    .slice(0, MAX_PICTURES)
+    .map((p) => {
+      const data = Buffer.from(String((p && p.data) || ""), "base64");
+      const kind = data.length <= MAX_BYTES && sniffImage(data);
+      return kind ? { data, ...kind } : null;
+    })
+    .filter(Boolean)
+    .map((p, i) => ({
+      ...p,
+      label: i ? `Your picture ${i + 1}` : "Your picture",
+      given: true,
+    }));
+}
+
 const inside = (file, root) => {
   const rel = path.relative(root, file);
   return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
@@ -113,7 +133,10 @@ function picturesOfGoals(goals) {
         for (const p of r.pictures || []) {
           // One a reviewer only looked at is kept on its own step.
           if (p.goalId) continue;
-          const key = `${goal.id}|${r.stepId}|${p.label}`;
+          // One you gave is the same one with every bot that was shown it.
+          const key = p.given
+            ? `given|${p.label}`
+            : `${goal.id}|${r.stepId}|${p.label}`;
           latest.delete(key);
           const steps = (goal.flow && goal.flow.steps) || [];
           const step = steps.find((s) => s.id === r.stepId);
@@ -122,8 +145,11 @@ function picturesOfGoals(goals) {
             file: p.file,
             label: p.label,
             note: p.note || "",
-            by: r.botName || (step && step.name) || "Dash",
+            by: p.given
+              ? "the user"
+              : r.botName || (step && step.name) || "Dash",
             round: r.round || 1,
+            ...(p.given ? { given: true } : {}),
           });
         }
       }
@@ -135,6 +161,7 @@ function picturesOfGoals(goals) {
 module.exports = {
   MAX_PICTURES,
   FILE,
+  givenPictures,
   namedPictures,
   readNamed,
   pictureProblems,

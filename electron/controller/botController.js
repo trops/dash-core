@@ -3562,8 +3562,7 @@ const botController = {
       return null;
     }
     if (!this.usesHandoffs(bot.workspaceId)) return null;
-    // A chain's first bot (a scheduled Ticket Bot, a Run): a lead's chat
-    // isn't held up by it.
+    // Only a chain's first bot: a lead's chat isn't held up by it.
     if (isLead(bot) || !startsChain(this._store, bot)) return null;
     return this._setupBeforeJob(bot.workspaceId).then((setup) => {
       if (setup.ok) return this._run(botId, { ...opts, preflighted: true });
@@ -3578,6 +3577,7 @@ const botController = {
           request: "",
           startedBy: chainStartedBy(bot, opts, jobStartedBy(opts)),
           conversationId: opts.conversationId || null,
+          images: opts.images, // for when it's run again (LW-PIC-6)
         });
         this._jobs.startStep(job.id, {
           botId,
@@ -4097,7 +4097,7 @@ const botController = {
       }
       return this._asUserRun(bot.id, () =>
         this._run(bot.id, {
-          ...userRunOptions(bot, { prompt }),
+          ...userRunOptions(bot, pictureMethods.again(this, job, prompt)),
           ...(restarted.test ? { trigger: "you" } : {}),
           jobId: job.id,
           preflighted: true,
@@ -6813,7 +6813,7 @@ const botController = {
         if (extra) prompt = prompt ? `${prompt}\n\n${extra}` : extra;
       }
     }
-    ledgerMethods._noteGiven.call(this, jobId, jobStep, bot, prompt);
+    prompt = pictureMethods.given(this, jobId, jobStep, bot, prompt, opts);
     // A job run again re-checks each bot's passed work first (DASH-185):
     // reused when its checks still pass, else the bot runs for real, told
     // why.
