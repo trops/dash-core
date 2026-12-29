@@ -34,6 +34,7 @@ const { itemFromEvent } = require("../jobs/jobContext");
 
 const AFTER_ACTIONS = ["message", "lead"];
 const MAX_TEXT = 600;
+const MAX_QUESTION = 2000;
 const MAX_LEAD_TEXT = 4000;
 const MAX_WIDGET_ASKS = 20;
 const CODE = /```[\s\S]*?```/g;
@@ -136,6 +137,24 @@ function waitingCheck(ctl, { goalId, botId }) {
   } catch (_e) {
     return null;
   }
+}
+
+/**
+ * What a waiting step's message says: a bot's question is the question
+ * itself, whole; anything else is the check's name and what the bot did.
+ */
+function waitWords(step, check) {
+  const q = step.handoff && step.handoff.question;
+  const question = typeof q === "string" ? q.trim() : "";
+  const who = step.botName || "A bot";
+  return question
+    ? { what: `${who} has a question`, said: clip(question, MAX_QUESTION) }
+    : {
+        what: `${who} needs your OK`,
+        said: [check && check.name, clip(step.summary, MAX_TEXT)]
+          .filter(Boolean)
+          .join("\n"),
+      };
 }
 
 /** Settings › Notifications' own store, or null (no Electron: tests). */
@@ -471,14 +490,15 @@ const methods = {
         if (this._waitsTold.has(key)) continue;
         this._waitsTold.add(key);
         const check = waitingCheck(this, s);
+        const { what, said } = waitWords(s, check);
         this._tellUser(
           {
             kind: "approval",
             botId: s.botId,
-            title: title(`${s.botName || "A bot"} needs your OK`),
-            body: `${[check && check.name, clip(s.summary, MAX_TEXT)]
+            title: title(what),
+            body: [job.title, said, "Answer in Dash: the job waits for you."]
               .filter(Boolean)
-              .join("\n")}\nThe job waits for you in Dash.`.trim(),
+              .join("\n\n"),
             wait: { jobId: job.id, stepId: s.id },
           },
           { ways: (check && check.askIn) || null },

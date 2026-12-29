@@ -128,7 +128,7 @@ describe("messageArgs", () => {
   it("the title first; numbers and lists as the tool wants them", () => {
     assert.deepEqual(messageArgs(WAY, { title: "T", body: "B" }), {
       channel_id: "C1",
-      text: "T\nB",
+      text: "T\n\nB",
     });
     assert.deepEqual(
       messageArgs(
@@ -213,7 +213,7 @@ describe("createMessenger", () => {
   it("goes to the default", async () => {
     const { m, out } = rig();
     await m.send(failed);
-    assert.equal(out.calls[0][1].text, "Coder failed\nx");
+    assert.equal(out.calls[0][1].text, "Coder failed\n\nx");
     assert.equal(out.mac.length, 0);
   });
 
@@ -266,7 +266,7 @@ describe("createMessenger", () => {
     await m.flush();
     assert.equal(out.calls.length, 1);
     const { text } = out.calls[0][1];
-    assert.match(text, /^While you were away\nCoder failed: x\n\nTester/);
+    assert.match(text, /^While you were away\n\nCoder failed: x\n\nTester/);
     assert.doesNotMatch(text, /Answered/);
     assert.equal(prefs().held.length, 0);
   });

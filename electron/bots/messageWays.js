@@ -125,7 +125,8 @@ function messageArgs(way, { title, body }) {
           : value;
   }
   if (way.subjectArg) args[way.subjectArg] = title;
-  args[way.textArg] = way.subjectArg ? body : `${title}\n${body}`;
+  // An empty line: a markdown reader (Slack's) joins lines without one.
+  args[way.textArg] = way.subjectArg ? body : `${title}\n\n${body}`;
   return args;
 }
 

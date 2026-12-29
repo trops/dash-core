@@ -133,6 +133,29 @@ describe("a job that moves", () => {
     assert.equal(sent.length, 2);
   });
 
+  it("a bot's question is the message, whole, with the job it's about", () => {
+    const { ctl, sent } = rig();
+    const question = `${"The folder has the fix already. ".repeat(25)}Keep it?`;
+    ctl._jobMoved(
+      job({
+        title: "DASH-1 Fix it",
+        status: "needs-you",
+        steps: [
+          step({
+            status: "needs-you",
+            summary: "A long account of the work.",
+            handoff: { status: "ask", question },
+          }),
+        ],
+      }),
+    );
+    assert.match(sent[0][0].title, /Coder has a question/);
+    assert.equal(
+      sent[0][0].body,
+      `DASH-1 Fix it\n\n${question}\n\nAnswer in Dash: the job waits for you.`,
+    );
+  });
+
   it("one already waiting when Dash starts isn't told again", () => {
     const wait = job({
       status: "needs-you",
