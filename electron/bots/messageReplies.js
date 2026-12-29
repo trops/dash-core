@@ -110,6 +110,10 @@ const NAME = ["realname", "displayname", "username", "name"];
 const BOT = ["botname", "botid"];
 const TEXT = ["text", "content", "message", "body"];
 
+// "ts=1.2", "message_id: 42", "Message ID 42"; not a channel's or thread's id.
+const SAID_ID =
+  /(?<![a-z_])(?:ts|message[ _-]?(?:ts|id))\s*[=:]?\s*"?(\d[\w.-]*\w)/gi;
+
 const plain = (k) => k.toLowerCase().replace(/[^a-z]/g, "");
 /** An object's first value under one of these names. */
 function pick(o, names) {
@@ -184,7 +188,11 @@ function sentId(text) {
     }
   }
   const [first] = readMessages(t);
-  return first ? first.id : null;
+  if (first) return first.id;
+  // A sentence: slack-mcp-server's "Successfully posted message to channel
+  // C1 in thread 1.1 (ts=1.2)". The message's own is the last one.
+  const said = [...t.matchAll(SAID_ID)].pop();
+  return said ? said[1] : null;
 }
 
 // The whole reply, or it's words for the bot. Never "yes, but…".

@@ -111,6 +111,16 @@ describe("readMessages", () => {
 it("sentId: the message a send tool sent", () => {
   assert.equal(sentId(CSV), "1.1");
   assert.equal(sentId('{"ok":true,"channel":"C","ts":"9.1"}'), "9.1");
+  assert.equal(
+    sentId("Successfully posted message to channel C0A1 (ts=1798505031.613)"),
+    "1798505031.613",
+  );
+  assert.equal(
+    sentId("Successfully posted message to channel C0 in thread 1.1 (ts=1.2)"),
+    "1.2",
+  );
+  assert.equal(sentId("Message ID: 4412."), "4412");
+  assert.equal(sentId("Sent to channel_id 55"), null);
   assert.equal(sentId("Sent!"), null);
 });
 
