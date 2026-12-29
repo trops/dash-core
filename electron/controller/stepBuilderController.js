@@ -45,14 +45,16 @@ function settingsFor(team) {
     const github = rows.some((r) =>
       Object.values(r || {}).some((v) => githubRepoOf(v)),
     );
+    const own = github
+      ? [
+          { name: `${s.name}.owner`, label: "The repo's owner on GitHub" },
+          { name: `${s.name}.name`, label: "The repo's name on GitHub" },
+        ]
+      : [];
+    // A column of that name wins, as in a job.
     return [
       ...cols,
-      ...(github
-        ? [
-            { name: `${s.name}.owner`, label: "The repo's owner on GitHub" },
-            { name: `${s.name}.name`, label: "The repo's name on GitHub" },
-          ]
-        : []),
+      ...own.filter((o) => !cols.some((c) => c.name === o.name)),
     ];
   });
 }

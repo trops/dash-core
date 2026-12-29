@@ -65,10 +65,21 @@ it("says what a held step would send, exactly", () => {
 it("says what a step found", () => {
   expect(foundRows("ok")).toEqual([["It found", "ok"]]);
   expect(foundRows({ items: [{ id: 1 }, { id: 2 }] })).toEqual([
-    ["It found", "2, the first one:"],
+    ["It found", "2 results. The first one:"],
     ["Id", "1"],
   ]);
   expect(foundRows(null)).toEqual([["It found", "Nothing"]]);
   expect(say("2026-12-30T10:00:00")).toMatch(/Wednesday, Dec 30/);
   expect(say("Tell me")).toBe("Tell me");
+});
+
+it("a GitHub repo's owner and name come from its address", () => {
+  const rows = teamSettings({
+    declared: [{ name: "repo", type: "table", columns: [{ name: "url" }] }],
+    values: { repo: [{ url: "https://github.com/me/app.git" }] },
+  });
+  expect(rows.map((r) => [r.name, r.value]).slice(1)).toEqual([
+    ["repo.owner", "me"],
+    ["repo.name", "app"],
+  ]);
 });

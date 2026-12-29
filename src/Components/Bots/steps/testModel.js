@@ -12,6 +12,18 @@ const SAID = Object.fromEntries(
   JOB_VALUES.map((j) => [j.value.slice(1, -1), j.label]),
 );
 
+// "https://github.com/me/app.git" → ["me", "app"]; as the main process
+// reads it (teamStepValues.githubRepoOf).
+const githubOf = (row) => {
+  for (const v of Object.values(row)) {
+    const m = /github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/.exec(
+      String(v || ""),
+    );
+    if (m) return [m[1], m[2]];
+  }
+  return null;
+};
+
 /** A team's settings: [{ name: "repo.url", label, value }], first rows' values. */
 export function teamSettings(team) {
   const values = (team && team.values) || {};
@@ -27,11 +39,25 @@ export function teamSettings(team) {
       ];
     }
     const row = list(values[s.name])[0] || {};
-    return list(s.columns).map((c) => ({
+    const cols = list(s.columns).map((c) => ({
       name: `${s.name}.${c.name}`,
       label: c.label || plain(c.name),
       value: row[c.name] ?? "",
     }));
+    const repo = githubOf(row);
+    const own = repo
+      ? [
+          ["owner", "The repo's owner on GitHub", repo[0]],
+          ["name", "The repo's name on GitHub", repo[1]],
+        ]
+      : [];
+    return [
+      ...cols,
+      // A column of that name wins, as in a job.
+      ...own
+        .map(([k, label, value]) => ({ name: `${s.name}.${k}`, label, value }))
+        .filter((o) => !cols.some((c) => c.name === o.name)),
+    ];
   });
 }
 
@@ -126,7 +152,7 @@ export function foundRows(found) {
   if (Array.isArray(found) && found.some(isObj)) {
     const n = found.length;
     return [
-      ["It found", `${n}${n > 1 ? ", the first one:" : ":"}`],
+      ["It found", n > 1 ? `${n} results. The first one:` : "1 result"],
       ...rowsOf(found[0], [], 8),
     ];
   }
