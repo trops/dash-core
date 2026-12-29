@@ -17,7 +17,7 @@ const { createGoalStore } = require("../goals/goalStore");
 const { createJobStore } = require("../jobs/jobStore");
 const { createJobTracker } = require("../jobs/jobTracker");
 const goalController = require("./goalController");
-const { methods } = require("./pictureMethods");
+const { methods, forget } = require("./pictureMethods");
 
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -34,12 +34,14 @@ describe("a job keeps the pictures it was started with (LW-PIC-6)", () => {
   let ctl;
   let ran;
   let file;
+  let talks; // the saved conversations
 
   beforeEach((t) => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "job-pics-"));
     goals = createGoalStore({ root: path.join(root, "goals") });
     t.mock.method(goalController, "store", () => goals);
     ran = [];
+    talks = {};
     ctl = {
       ...methods,
       _store: { get: (id) => BOTS[id] || null },
@@ -48,7 +50,9 @@ describe("a job keeps the pictures it was started with (LW-PIC-6)", () => {
       }),
       _jobs: createJobTracker({
         store: createJobStore({ root: path.join(root, "jobs") }),
+        onRemove: (_id, job) => forget(ctl, job),
       }),
+      _recent: { all: () => talks },
       run: (...args) => ran.push(args),
       askLead: (...args) => ran.push(["askLead", ...args]),
     };
@@ -121,8 +125,10 @@ describe("a job keeps the pictures it was started with (LW-PIC-6)", () => {
       mimeType: "image/png",
       data: PNG,
     });
-    goals.deleteGoal(goalId);
+    ctl._jobs.remove(id);
     assert.equal(goals.readPicture(p.goalId, p.file), null);
+    // Its record and what bots made stay, as before.
+    assert.ok(goals.getGoal(goalId));
   });
 
   it("several are numbered; what isn't a picture is left out", () => {
@@ -143,7 +149,7 @@ describe("a job keeps the pictures it was started with (LW-PIC-6)", () => {
     onJob(id, firstBotDone(id, given()));
     assert.equal(
       ctl._picturesNote(id, BOTS.next, null),
-      "The user gave a picture with this job: look at it with see_pictures.",
+      "The user gave a picture with this job: look at it with your see_pictures tool (its name may start with a prefix, as in mcp__bot-mcp__see_pictures).",
     );
     assert.equal(ctl._picturesNote(id, BOTS.lead, null), "");
     assert.equal(ctl._picturesNote(id, BOTS.prog, null), "");
@@ -169,6 +175,33 @@ describe("a job keeps the pictures it was started with (LW-PIC-6)", () => {
     const job = ctl._jobs.get(id);
     assert.deepEqual(job.pictures, [file]);
     assert.equal(ctl._picturesForRerun(job)[0].data, PNG);
+  });
+
+  it("a first bot that is a program: noted too, for a run again", () => {
+    const { id } = startJob();
+    assert.equal(ctl._picturesNote(id, BOTS.prog, given()), "");
+    assert.equal(ctl._picturesForRerun(ctl._jobs.get(id))[0].data, PNG);
+  });
+
+  it("a deleted conversation leaves them while the job is there", () => {
+    const shown = { conversation: { messages: [{ pictures: [{ file }] }] } };
+    talks = { a: shown };
+    ctl._followPictures();
+    const { id } = startJob();
+    ctl._picturesNote(id, BOTS.first, given());
+    talks = {};
+    ctl._followPictures();
+    assert.equal(ctl._picturesForRerun(ctl._jobs.get(id))[0].data, PNG);
+    ctl._jobs.remove(id);
+    assert.equal(ctl._talkPictures.read(file), null);
+  });
+
+  it("a deleted job leaves a conversation's own", () => {
+    talks = { a: { conversation: { messages: [{ pictures: [{ file }] }] } } };
+    const { id } = startJob();
+    ctl._picturesNote(id, BOTS.first, given());
+    ctl._jobs.remove(id);
+    assert.equal(ctl._talkPictures.read(file).data, PNG);
   });
 
   it("a job without pictures stays without", () => {

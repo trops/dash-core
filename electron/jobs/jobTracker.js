@@ -239,7 +239,8 @@ function createJobTracker({
   clearTimer = clearTimeout,
   settleMs = SETTLE_MS,
   pickupMs = PICKUP_MS,
-  // A job deleted (DASH-179): its step logs go with it.
+  // A job deleted (DASH-179), with the job: its step logs go with it, and
+  // the pictures it was given (LW-PIC-6).
   onRemove = () => {},
 }) {
   const iso = () => new Date(now()).toISOString();
@@ -1042,7 +1043,7 @@ function createJobTracker({
     const removed = store.remove(jobId);
     if (removed) {
       try {
-        onRemove(jobId);
+        onRemove(jobId, job);
       } catch (_e) {
         // Its logs stay; the job is gone either way.
       }

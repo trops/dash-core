@@ -7,6 +7,7 @@
  */
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
 const {
   FILE,
@@ -93,6 +94,18 @@ function createGoalPictures({
       : {};
   }
 
+  /** Its job was deleted: the copies of what the user gave go (LW-PIC-6). */
+  function dropGiven(goal) {
+    for (const task of (goal && goal.tasks) || [])
+      for (const r of task.history || [])
+        for (const p of r.pictures || []) {
+          if (!p.given || p.goalId || !FILE.test(p.file || "")) continue;
+          fs.rmSync(path.join(evidenceDir(goal.id), `${p.file}.json`), {
+            force: true,
+          });
+        }
+  }
+
   /** A kept picture: { mimeType, data (base64) }, or null. */
   function readPicture(goalId, file) {
     if (!hasGoal(goalId) || !FILE.test(file || "")) return null;
@@ -103,7 +116,7 @@ function createGoalPictures({
     }
   }
 
-  return { keepPictures, sawPictures, takeSeen, readPicture };
+  return { keepPictures, sawPictures, takeSeen, readPicture, dropGiven };
 }
 
 module.exports = { createGoalPictures };

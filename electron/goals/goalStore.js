@@ -321,7 +321,7 @@ function createGoalStore({
     };
   }
 
-  const { keepPictures, sawPictures, takeSeen, readPicture } =
+  const { keepPictures, sawPictures, takeSeen, readPicture, dropGiven } =
     createGoalPictures({
       evidenceDir: (id) => path.join(goalDir(id), "evidence"),
       hasGoal: (id) => goals.has(id),
@@ -912,6 +912,7 @@ function createGoalStore({
     goalsForConversation,
     paths,
     readPicture,
+    dropGiven,
     sawPictures,
     createGoal,
     findBySource,

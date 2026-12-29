@@ -906,8 +906,9 @@ const botController = {
         box: host.secretBox || null,
       }),
       // A deleted job's step logs go with it (DASH-179).
-      onRemove: (jobId) => {
+      onRemove: (jobId, job) => {
         if (this._jobLog) this._jobLog.remove(jobId);
+        pictureMethods.forget(this, job);
       },
       onChange: (job) => {
         // A self-test that ended done (DASH-109): the team is tested.

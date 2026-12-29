@@ -61,8 +61,8 @@ const MAX_PICTURES = 5;
 
 /**
  * The pictures you gave for the job message `at` offers (LW-PIC-6): yours
- * since the lead last offered a job with another title. The newest, by
- * file name.
+ * since the lead last offered another job (another title, or none). The
+ * newest, by file name.
  */
 export function picturesForJob(messages = [], at = 0) {
   const offer = messages[at] && messages[at].job;
@@ -70,7 +70,7 @@ export function picturesForJob(messages = [], at = 0) {
   const files = [];
   for (let i = at - 1; i >= 0; i--) {
     const m = messages[i] || {};
-    if (m.job && m.job.title !== offer.title) break;
+    if (m.job && !(offer.title && m.job.title === offer.title)) break;
     if (m.who !== "you") continue;
     files.unshift(...(m.pictures || []).map((p) => p.file).filter(Boolean));
   }

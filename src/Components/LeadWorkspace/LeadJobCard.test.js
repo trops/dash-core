@@ -284,6 +284,10 @@ describe("picturesForJob: the ones you gave for that request (LW-PIC-6)", () => 
     ];
     expect(picturesForJob(talk, 5)).toEqual(["a"]);
   });
+  it("an offer without a title never counts as the same one", () => {
+    const talk = [you("a"), offer(), you("b"), offer()];
+    expect(picturesForJob(talk, 3)).toEqual(["b"]);
+  });
   it("the newest five, none when there's no offer", () => {
     const talk = [you("1", "2", "3"), you("4", "5", "6"), offer("Hook")];
     expect(picturesForJob(talk, 2)).toEqual(["2", "3", "4", "5", "6"]);

@@ -48,6 +48,16 @@ function given(ctl, jobId, jobStep, bot, prompt, opts) {
   return told;
 }
 
+/** A job was deleted: so are the pictures it was given (LW-PIC-6). */
+function forget(ctl, job) {
+  if (!job) return;
+  const store = goalController.store();
+  for (const steps of [job, ...(job.tries || [])].map((t) => t.steps))
+    for (const s of steps || [])
+      if (store && s.goalId) store.dropGiven(store.getGoal(s.goalId));
+  ctl._followPictures();
+}
+
 const methods = {
   /** Set up with the bots' folder and box; follows the saved conversations. */
   _setupTalkPictures(host) {
@@ -56,13 +66,30 @@ const methods = {
       dir: root ? path.join(root, "conversation-pictures") : null,
       box: (host && host.secretBox) || null,
     });
-    const entries = () => Object.values(this._recent.all());
-    try {
-      this._talkPictures.sweep(entries());
-    } catch (err) {
-      console.error("[botController] Pictures couldn't be tidied:", err);
-    }
-    this._recent.onChange(() => this._talkPictures.follow(entries()));
+    // Once the jobs are read: theirs are kept too (LW-PIC-6).
+    this.whenJobsReady(() => {
+      try {
+        this._talkPictures.sweep(this._showsPictures());
+      } catch (err) {
+        console.error("[botController] Pictures couldn't be tidied:", err);
+      }
+    });
+    this._recent.onChange(() => this._followPictures());
+  },
+
+  /** What keeps a picture: a saved conversation, or a job started with it. */
+  _showsPictures() {
+    const jobs = this._jobs.list().filter((j) => j.pictures);
+    const asShown = (j) => ({ pictures: j.pictures.map((file) => ({ file })) });
+    return [
+      ...Object.values(this._recent.all()),
+      ...jobs.map((j) => ({ conversation: { messages: [asShown(j)] } })),
+    ];
+  },
+
+  /** A conversation or a job went: so do pictures nothing shows any more. */
+  _followPictures() {
+    if (this._jobs) this._talkPictures.follow(this._showsPictures());
   },
 
   /** The pictures a bot's current run was given: a bot it asks gets them. */
@@ -108,14 +135,15 @@ const methods = {
    * later bot, which isn't shown them. Returns the line to add, or "".
    */
   _picturesNote(jobId, bot, images) {
-    if (!jobId || isLead(bot) || runsProgram(bot)) return "";
+    if (!jobId || isLead(bot)) return "";
     if (images && images.length) {
       this._jobs.notePictures(jobId, images);
       return "";
     }
+    if (runsProgram(bot)) return "";
     const n = this._picturesOfJob(jobId).filter((p) => p.given).length;
     if (!n) return "";
-    return `The user gave ${n === 1 ? "a picture" : `${n} pictures`} with this job: look at ${n === 1 ? "it" : "them"} with see_pictures.`;
+    return `The user gave ${n === 1 ? "a picture" : `${n} pictures`} with this job: look at ${n === 1 ? "it" : "them"} with your see_pictures tool (its name may start with a prefix, as in mcp__bot-mcp__see_pictures).`;
   },
 
   /**
@@ -168,4 +196,10 @@ function registerTalkPictureHandlers(handle, ctl) {
   handle(BOTS_ASK_WITH_PICTURES, (_e, msg) => ctl.askWithPictures(msg));
 }
 
-module.exports = { methods, again, given, registerTalkPictureHandlers };
+module.exports = {
+  methods,
+  again,
+  given,
+  forget,
+  registerTalkPictureHandlers,
+};

@@ -98,5 +98,6 @@ module.exports = {
   methods,
   again: talk.again,
   given: talk.given,
+  forget: talk.forget,
   registerPictureHandlers,
 };
