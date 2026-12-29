@@ -3,3 +3,5 @@ dist/
 .DS_Store
 *.log
 .env
+# Pictures of a change (docs/PICTURES.md)
+/pictures/
