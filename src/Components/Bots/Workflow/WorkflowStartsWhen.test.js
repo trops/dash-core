@@ -112,6 +112,31 @@ describe("On a schedule (DASH-67)", () => {
     );
   });
 
+  it("the words turn it on even when the row stops the click", async () => {
+    const { saveAll } = setup(null);
+    const words = screen.getByText("On a schedule");
+    // dash-react's row may stop a click on its words before it bubbles.
+    words.addEventListener("click", (e) => e.stopPropagation());
+    fireEvent.click(words);
+    expect(
+      screen.getByRole("switch", {
+        name: "On a schedule Every 10 minutes on weekdays",
+      }),
+    ).toBeChecked();
+    expect(screen.getByLabelText("Repeat")).toHaveValue("every");
+    await waitFor(() =>
+      expect(savedCrons(saveAll)).toEqual(["*/10 * * * 1-5"]),
+    );
+  });
+
+  it("pressing a day under the row doesn't turn the schedule off", () => {
+    setup("*/10 * * * 1-5");
+    fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+    expect(
+      screen.getByRole("switch", { name: /^On a schedule/ }),
+    ).toBeChecked();
+  });
+
   it("reads an every-N schedule back into the controls", () => {
     setup("0 */2 * * 1-5");
     expect(

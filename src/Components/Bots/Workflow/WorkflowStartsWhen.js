@@ -171,9 +171,17 @@ export function StartsWhen({
     setSchedOn(on);
     saveSchedule(on);
   };
-  // Pressing the row's words flips it too, like its switch.
+  // Pressing the row's words flips it too, like its switch. Caught on the
+  // way down (capture), so a row that stops the click, or the words sitting
+  // in more than one element, can't swallow it; the switch and the
+  // controls under the row keep their own presses.
   const pressScheduleWords = (e) => {
-    if (!entry || e.target.textContent !== "On a schedule") return;
+    const el = e.target;
+    if (!entry || !el || !el.closest) return;
+    if (el.closest('[role="switch"], button, input, select, a, label')) return;
+    if (el.closest("[data-schedule-details]")) return;
+    const text = String(el.textContent || "").trim();
+    if (!text.startsWith("On a schedule")) return;
     flipSchedule(!schedOn);
   };
   const flipDay = (i) => {
@@ -290,7 +298,7 @@ export function StartsWhen({
           onFlip={onByHand || (() => {})}
           disabled={!onByHand}
         />
-        <div className="min-w-0" onClick={pressScheduleWords}>
+        <div className="min-w-0" onClickCapture={pressScheduleWords}>
           <TriggerRow
             label="On a schedule"
             meta={schedOn ? schedMeta : null}
@@ -299,7 +307,7 @@ export function StartsWhen({
             disabled={!entry}
           >
             {/* The board's spacing: 12 between the rows, 8 between the days. */}
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3" data-schedule-details>
               {advanced ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Caption className="w-14">Cron</Caption>
