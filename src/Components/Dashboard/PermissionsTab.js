@@ -10,6 +10,7 @@ import {
 import { useConfigTokens } from "./ConfigListRow";
 import { AppContext } from "../../Context/App/AppContext";
 import { WidgetGrantRow } from "../Settings/sections/WidgetGrantRow";
+import { GrantManuallyModal } from "../Settings/sections/GrantManuallyModal";
 import { normalizeGrantsByProviderType } from "../../utils/normalizeGrantsByProviderType";
 import { applyToolToggle } from "../Settings/sections/applyToolToggle";
 import { applyPathRemoval } from "../Settings/sections/applyPathRemoval";
@@ -44,6 +45,7 @@ export const PermissionsTab = ({ workspace }) => {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+  const [manualGrantWidgetId, setManualGrantWidgetId] = useState(null);
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
 
@@ -349,7 +351,7 @@ export const PermissionsTab = ({ workspace }) => {
             onRevokeServer={(serverName) =>
               revokeServer(row.widgetId, serverName)
             }
-            onGrantManually={() => {}}
+            onGrantManually={() => setManualGrantWidgetId(row.widgetId)}
             onToggleTool={toggleTool}
             onToggleAllForServer={toggleAllForServer}
             onDeletePath={deletePath}
@@ -357,6 +359,17 @@ export const PermissionsTab = ({ workspace }) => {
           />
         </div>
       ))}
+      <GrantManuallyModal
+        isOpen={!!manualGrantWidgetId}
+        setIsOpen={(open) => {
+          if (!open) setManualGrantWidgetId(null);
+        }}
+        widgetId={manualGrantWidgetId}
+        onGranted={() => {
+          setManualGrantWidgetId(null);
+          reload();
+        }}
+      />
     </Card>
   );
 };
