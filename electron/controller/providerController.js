@@ -16,6 +16,7 @@ const {
   providerChanged,
   noteSetupChange,
   signInFingerprint,
+  keepsSignIn,
 } = require("../utils/providerChanges");
 
 const { connectorOf } = require("../mcp/connectorIdentity");
@@ -257,9 +258,11 @@ const providerController = {
       // On a rename, a sign-in already under the new name is only kept if
       // it's this edit's own (Authorize writes one before Save, with no
       // credentials) — never a different provider's that had that name.
-      if (prev.oauth && (!renaming || !prev.credentials)) {
+      // Nor for a server at another address: it signs in there again.
+      const keeps = (p) => keepsSignIn(p, mcpConfig, decryptText);
+      if (prev.oauth && keeps(prev) && (!renaming || !prev.credentials)) {
         providerEntry.oauth = prev.oauth;
-      } else if (renaming && providers[renamedFrom]?.oauth) {
+      } else if (renaming && keeps(providers[renamedFrom])) {
         providerEntry.oauth = providers[renamedFrom].oauth;
       } else if (providerClass === "mcp") {
         // "Fetch Tools" signs in under a hidden test name

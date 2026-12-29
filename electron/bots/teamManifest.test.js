@@ -272,6 +272,71 @@ describe("validateTeamManifest", () => {
   });
 });
 
+describe("a team that hands work on (TEAM-007)", () => {
+  const { resolveReviewers, namesRole } = require("./teamCarry");
+  const step = (backTo) => ({
+    id: "s1",
+    kind: "check",
+    name: "Tests pass",
+    onFail: "retry",
+    backTo,
+    check: { kind: "command", command: "npm test" },
+  });
+  const bots = (backTo) => [
+    lead,
+    { ...agenda, projects: ["{workspace.dir}", "/Users/me/code"] },
+    {
+      ...inbox,
+      projects: ["{workspace.dir}/docs"],
+      checks: { steps: [step(backTo)] },
+    },
+  ];
+  const pack = (backTo) =>
+    buildTeamManifest({ name: "T", bots: bots(backTo), providers });
+  const memberOf = (m, role) => m.members.find((x) => x.role === role);
+
+  it("the job's own folder travels; a folder on this computer doesn't", () => {
+    const { manifest, notIncluded } = pack("bot_a");
+    const read = validateTeamManifest(manifest);
+    assert.deepEqual(read.errors, []);
+    assert.deepEqual(memberOf(read.manifest, "agenda").embedded.projects, [
+      "{workspace.dir}",
+    ]);
+    assert.deepEqual(memberOf(read.manifest, "inbox").embedded.projects, [
+      "{workspace.dir}/docs",
+    ]);
+    assert.equal(notIncluded.filter((n) => /folder/.test(n)).length, 1);
+  });
+
+  it("failed work goes back to the new team's bot, never this one's", () => {
+    const { manifest } = pack("bot_a");
+    assert.doesNotMatch(JSON.stringify(manifest), /bot_a/);
+    const { manifest: clean } = validateTeamManifest(manifest);
+    const plan = planTeamInstall(clean, { workspaceId: "ws2", providers });
+    const checks = plan.members.find((m) => m.role === "inbox").definition
+      .checks;
+    assert.ok(checks.steps.some(namesRole));
+    const made = resolveReviewers(checks, { agenda: { id: "new_a" } });
+    assert.equal(made.steps[0].backTo, "new_a");
+    assert.ok(!made.steps.some(namesRole));
+  });
+
+  it("to a bot that isn't there: back to the step's own bot", () => {
+    const { manifest } = pack("bot_elsewhere");
+    assert.equal(
+      memberOf(manifest, "inbox").embedded.checks.steps[0].backTo,
+      undefined,
+    );
+    // An older file, with its maker's bot id.
+    memberOf(manifest, "inbox").embedded.checks.steps[0].backTo = "bot_a";
+    const { manifest: clean } = validateTeamManifest(manifest);
+    assert.equal(
+      memberOf(clean, "inbox").embedded.checks.steps[0].backTo,
+      undefined,
+    );
+  });
+});
+
 describe("planTeamInstall", () => {
   const manifest = buildTeamManifest({
     name: "Daily Brief",
