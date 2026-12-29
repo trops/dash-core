@@ -16,6 +16,8 @@
  *   repo        it can read (and push to, when it pushes) each repo
  *   repo-check  each repo check its steps run is on the repo
  *   commands    the commands that came with its package are on
+ *   commands-asked  you allowed the shell commands it asked for
+ *               (askedCommands.js)
  *
  * Each item: { key, kind, label, ok, text, need?, todo?, …what a fix
  * needs }. `text` says what was found (ok) or what's wrong; `need` names
@@ -41,6 +43,7 @@ const {
   sourceLabel,
 } = require("../../src/utils/trackerSetting");
 const { deletesOrSends } = require("./riskyTools");
+const { askOf } = require("./askedCommands");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
@@ -48,6 +51,12 @@ const short = (s, n = 80) => {
   const t = String(s == null ? "" : s).trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
+
+// "Asks to run 14: git commit and 13 more"
+const firstAndMore = (words, list) =>
+  `${words} ${list.length}: ${short(list[0], 60)}${
+    list.length > 1 ? ` and ${list.length - 1} more` : ""
+  }`;
 
 // The commands that are off for a step's bot: its own, or those of the helper
 // whose job the step does (they're kept on the helper).
@@ -220,6 +229,29 @@ function setupNeeds({
         ...(p
           ? { need: `ai:${aiId}`, todo: `sign in to ${label}`, provider: aiId }
           : {}),
+      });
+    }
+
+    // The shell commands its package asked for: yours to allow.
+    const ask = askOf(bot, team);
+    if (ask) {
+      claim(list.find((x) => x.kind === "commands-asked" && isBot(x)));
+      items.push({
+        key: "commands-asked",
+        kind: "commands-asked",
+        label: "Commands it can run",
+        ok: ask.answered,
+        text: ask.answered
+          ? firstAndMore("Allowed", ask.allowed)
+          : firstAndMore("Asks to run", ask.asks),
+        ...(ask.answered
+          ? {}
+          : {
+              commands: ask.asks,
+              blocked: ask.blocked,
+              need: `commands-asked:${bot.id}`,
+              todo: "allow its commands",
+            }),
       });
     }
 

@@ -12,6 +12,7 @@ import {
 } from "@trops/dash-react";
 import { fixOf, namesText, offBotsOf, problemList } from "./setupPanelView";
 import { KindIcon } from "./WorkflowParts";
+import { AllowCommands } from "./AllowCommands";
 import { noteSetupChanged } from "../teamSetupStore";
 import { turnOnAll, turnOnSteps } from "../../../utils/offCommands";
 
@@ -41,6 +42,8 @@ const ROW = "rounded-none py-1 px-4";
  *   Fill in             the bot's window (one of its own setting)
  *   Go to it            Settings › Providers, or the bot's window
  *   Review and turn on  the package's commands, after you confirm, here
+ *   Review and allow    the commands a bot asks to run, here (or its step
+ *                       taken out of the workflow)
  * Closing Settings brings you back to the Workflow, and the setup is
  * checked again (useSetupCheck).
  *
@@ -48,6 +51,8 @@ const ROW = "rounded-none py-1 px-4";
  *
  * @param {{ id, name }} workspace
  * @param {object[]} bots      the team's bots (members)
+ * @param {object[]} [line]    the workflow's bots, in order
+ * @param {(botId) => void} [onRemoveStep]  takes a step out, with its Undo
  * @param {object[]} groups    setupPanelView.setupGroups
  * @param {boolean} checking   a check is running
  * @param {boolean} checked    a check has run
@@ -70,6 +75,8 @@ const fire = (name, detail) =>
 export function SetupPanel({
   workspace,
   bots = [],
+  line = [],
+  onRemoveStep = null,
   groups = [],
   checking = false,
   checked = false,
@@ -83,6 +90,7 @@ export function SetupPanel({
   const total = problemList(groups).length;
   const [askTurnOn, setAskTurnOn] = useState(false);
   const [turning, setTurning] = useState(false);
+  const [asking, setAsking] = useState(null); // whose commands to allow
   const [note, setNote] = useState(null);
 
   const [switching, setSwitching] = useState(false);
@@ -103,8 +111,28 @@ export function SetupPanel({
     }
   };
 
-  const go = (to) => {
+  const allow = async () => {
+    const { botId, commands, blocked } = asking;
+    setAsking(null);
+    setNote(null);
+    try {
+      const r = await botsApi().save({
+        id: botId,
+        commands: { allowed: commands, blocked: blocked || [] },
+      });
+      if (r && r.error) throw new Error(r.error);
+    } catch (e) {
+      setNote((e && e.message) || "The commands weren't allowed.");
+    }
+    noteSetupChanged(workspaceId);
+  };
+
+  const go = (to, g) => {
     if (!to) return;
+    if (to.allow) {
+      setAsking({ ...to.allow, botId: g.botId, name: g.name });
+      return;
+    }
     if (to.turnOn) {
       setAskTurnOn(true);
       return;
@@ -212,7 +240,7 @@ export function SetupPanel({
                   disabled={
                     !!(fix.to.turnOn ? turning : fix.to.switchOn && switching)
                   }
-                  onClick={() => go(fix.to)}
+                  onClick={() => go(fix.to, g)}
                 />
               ) : null
             }
@@ -322,6 +350,22 @@ export function SetupPanel({
           ))}
         </div>
       </Panel>
+      <AllowCommands
+        key={asking ? asking.botId : "none"}
+        ask={asking}
+        line={line}
+        onClose={() => setAsking(null)}
+        onAllow={allow}
+        onRemoveStep={
+          onRemoveStep
+            ? (id) => {
+                // The workflow shows what changed, with Undo.
+                onClose();
+                onRemoveStep(id);
+              }
+            : null
+        }
+      />
       <ConfirmationModal
         isOpen={askTurnOn}
         setIsOpen={(o) => !o && setAskTurnOn(false)}

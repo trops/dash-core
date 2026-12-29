@@ -11,6 +11,8 @@
  *   repo-push   …or can't be pushed to, when a bot on the team pushes
  *   repo-check  a repo check a step names isn't on a repo's base branch
  *               (and the step has no fallback, and doesn't skip)
+ *   commands-asked  a strict bot's package asked to run shell commands and
+ *               you haven't allowed any (askedCommands.js)
  *   tracker     a bot's ticket source (a "tracker" setting, DASH-135) is a
  *               tracker that isn't connected in Dash, or one the bot has no
  *               provider for; "no project chosen" is a setting problem
@@ -58,6 +60,7 @@ const {
 const { pickFile, CHECKS_DIR } = require("../checks/kinds/repo");
 const { aiLabel } = require("./aiLogin");
 const { strictCommandWarnings } = require("./strictMode");
+const { askOf } = require("./askedCommands");
 const { offCommands, offCommandsLine } = require("../../src/utils/offCommands");
 const { repoCopyPlan } = require("../jobs/repoCopies");
 const { githubRepoOf } = require("./teamStepValues");
@@ -540,6 +543,16 @@ async function preflight(
         }
       }
     }
+  }
+  for (const bot of list) {
+    const ask = askOf(bot, team);
+    if (ask && !ask.answered)
+      add({
+        kind: "commands-asked",
+        bot: bot.name,
+        botId: bot.id,
+        message: `${bot.name} isn't allowed to run the ${ask.asks.length === 1 ? "command" : `${ask.asks.length} commands`} its step needs: review and allow ${ask.asks.length === 1 ? "it" : "them"} in Setup, or remove its step`,
+      });
   }
   const warnings = strictWarnings(list, team);
   // Shown with the team's values filled in ("npm test", not "{test}").

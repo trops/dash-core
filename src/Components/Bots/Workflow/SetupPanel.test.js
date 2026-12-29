@@ -271,6 +271,76 @@ describe("the Setup panel", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  describe("a bot's package asks to run commands", () => {
+    const designer = {
+      id: "d",
+      name: "Designer",
+      checks: { steps: [{ id: "y", kind: "you", name: "You approve it" }] },
+    };
+    const line = [
+      { id: "p", name: "Planner" },
+      { id: "v", name: "Version control", doesJob: { bot: "vc", job: "x" } },
+      designer,
+      coder,
+    ];
+    const item = {
+      key: "commands-asked",
+      kind: "commands-asked",
+      label: "Commands it can run",
+      ok: false,
+      text: "Asks to run 2: npm run picture and 1 more",
+      commands: ["npm run picture", "mkdir -p pictures"],
+      blocked: ["git"],
+      need: "commands-asked:d",
+    };
+    const groups = [{ botId: "d", name: "Designer", items: [item], fails: 1 }];
+    const open = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Review and allow" }));
+
+    it("lists them, allows them on your yes, and keeps what it can never run", async () => {
+      const { api } = draw({ groups, line, onRemoveStep: jest.fn() });
+      open();
+      const win = document.body;
+      expect(win).toHaveTextContent("Allow the Designer's commands?");
+      expect(win).toHaveTextContent("mkdir -p pictures");
+      expect(win).toHaveTextContent("It can never run");
+      expect(api.save).not.toHaveBeenCalled();
+      fireEvent.click(within(win).getByRole("button", { name: "Allow them" }));
+      await waitFor(() =>
+        expect(api.save).toHaveBeenCalledWith({
+          id: "d",
+          commands: { allowed: item.commands, blocked: ["git"] },
+        }),
+      );
+    });
+
+    it("or removes its step, saying first what that changes", () => {
+      const onRemoveStep = jest.fn();
+      const { api, onClose } = draw({ groups, line, onRemoveStep });
+      open();
+      fireEvent.click(screen.getByRole("button", { name: "Remove its step…" }));
+      const win = document.body;
+      expect(win).toHaveTextContent("Remove the Designer's step?");
+      expect(win).toHaveTextContent("“You approve it” moves to Planner's step");
+      expect(win).toHaveTextContent(
+        "Coder gets its work from Version control, the step before.",
+      );
+      expect(onRemoveStep).not.toHaveBeenCalled();
+      fireEvent.click(within(win).getByRole("button", { name: "Remove step" }));
+      expect(onRemoveStep).toHaveBeenCalledWith("d");
+      expect(onClose).toHaveBeenCalled();
+      expect(api.save).not.toHaveBeenCalled();
+    });
+
+    it("Cancel changes nothing", () => {
+      const { api } = draw({ groups, line, onRemoveStep: jest.fn() });
+      open();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByText("It asks to run")).toBeNull();
+      expect(api.save).not.toHaveBeenCalled();
+    });
+  });
+
   it("Go to it opens the service, closing the panel", () => {
     const on = (e) => events.push(e.detail);
     window.addEventListener("dash:open-page", on);
