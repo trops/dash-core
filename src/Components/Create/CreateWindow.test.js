@@ -152,7 +152,7 @@ describe("Create — the window and its first screen (mark 64)", () => {
     fireEvent.click(screen.getByText("pick bot"));
     expect(title()).toHaveTextContent("Making a bot");
     expect(
-      screen.getByText("How do you want to make the bot?"),
+      screen.getByText("How do you want to make it?"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByText("← Back"));
     expect(title()).toHaveTextContent("Create");
@@ -185,8 +185,8 @@ describe("Create — ways (mark 69)", () => {
         .filter((b) =>
           (b.getAttribute("data-testid") || "").startsWith("selectable-card-"),
         );
-      // Ask AI and four ways.
-      expect(ways).toHaveLength(5);
+      // Ask AI and four ways; a bot's two kinds come first (TEAM-018 AC38).
+      expect(ways).toHaveLength(kind === "bot" ? 7 : 5);
       for (const d of dimmed) {
         expect(card(d)).toHaveAttribute("aria-disabled", "true");
       }
@@ -214,7 +214,7 @@ describe("Create — ways (mark 69)", () => {
     });
     fireEvent.click(screen.getByText("stub back"));
     expect(
-      screen.getByText("How do you want to make the bot?"),
+      screen.getByText("How do you want to make it?"),
     ).toBeInTheDocument();
   });
 

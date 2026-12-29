@@ -22,7 +22,15 @@ import { CopyWay } from "./CreateCopy";
 import { CheckMaking } from "./CheckMaking";
 import { forText as checkForText } from "../Checks/checkLibraryView";
 import { FileWay, WidgetFileWay } from "./CreateFile";
-import { CREATE_KINDS, createTitle, createWays, kindWhat } from "./createModel";
+import {
+  CREATE_KINDS,
+  botWays,
+  createTitle,
+  createWays,
+  kindWhat,
+} from "./createModel";
+import { BotKind, NoAiBot } from "./NoAiBot";
+import { useNoAiBot } from "./useNoAiBot";
 import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 // The New bot window's size (BotPageModal, DASH-287): the board's 1160 × 844.
@@ -106,6 +114,9 @@ export const CreateWindow = ({
   // A bot package or file being reviewed: { review, source, error, busy }.
   const [botReview, setBotReview] = useState(null);
   const [made, setMade] = useState(null);
+  // Uses AI, or No AI (TEAM-018 AC38), and the words an AI bot starts from.
+  const [botKind, setBotKind] = useState("ai");
+  const [aiWords, setAiWords] = useState("");
   const [bots, setBots] = useState(EMPTY);
   const formCancel = useRef(null);
   // The Widget Builder (a blank widget): its leave guard (unsaved work), and
@@ -172,6 +183,7 @@ export const CreateWindow = ({
 
   const targetId =
     target && !target.none && target.id != null ? String(target.id) : null;
+  const noAi = useNoAiBot(targetId);
   const making = kind
     ? {
         kind,
@@ -207,7 +219,8 @@ export const CreateWindow = ({
     setKind(null);
     setAiKey((k) => k + 1);
   };
-  const askAi = () => {
+  const askAi = (words = "") => {
+    setAiWords(typeof words === "string" ? words : "");
     setPending(null);
     setForm(null);
     setBotReview(null);
@@ -242,7 +255,36 @@ export const CreateWindow = ({
       <GoesOn target={target} onChange={changeWhere} />
     ) : null;
 
+  // A No AI bot: described, or its steps picked (NoAiBot).
+  const makeNoAi = (screen) => {
+    noAi.go(screen);
+    setWay("no-ai");
+  };
+  const describeInstead = () => makeNoAi("describe");
+  const saveNoAi = () =>
+    thenWhere(async (t) => {
+      const tid = t && !t.none && t.id != null ? String(t.id) : null;
+      setWay("no-ai");
+      noAi.setError(null);
+      try {
+        const saved = await botsApi().save({
+          ...noAi.record(),
+          workspaceId: tid,
+        });
+        if (!saved || saved.error)
+          throw new Error((saved && saved.error) || "The bot wasn't saved.");
+        await tellMade(saved);
+        madeIt({ name: saved.name, installed: false, bots: 1 });
+      } catch (e) {
+        noAi.setError((e && e.message) || "The bot wasn't saved.");
+      }
+    });
+
   const pickWay = (w) => {
+    if (kind === "bot" && botKind === "none" && (w === "ai" || w === "steps")) {
+      makeNoAi(w === "ai" ? "describe" : "steps");
+      return;
+    }
     if (w === "ai") {
       askAi();
       return;
@@ -391,7 +433,8 @@ export const CreateWindow = ({
   );
 
   // ---- the body --------------------------------------------------------
-  const ways = kind ? createWays(kind) : null;
+  const ways =
+    kind === "bot" ? botWays(botKind) : kind ? createWays(kind) : null;
   const wayInfo =
     ways && way ? ways.from.find((x) => x.way === way) || null : null;
   let title = plainTitle;
@@ -445,7 +488,9 @@ export const CreateWindow = ({
       request.draft &&
       aiKey === 0
         ? { draft: request.draft }
-        : {};
+        : aiWords
+          ? { draft: aiWords }
+          : {};
     const leadRequest = !kind
       ? { key: "role:dashlead", seq: aiKey, ...words }
       : cell
@@ -483,9 +528,28 @@ export const CreateWindow = ({
     body = (
       <CreateWays
         ways={ways}
-        goesOn={goesOn}
+        goesOn={
+          kind === "bot" ? (
+            <BotKind goesOn={goesOn} value={botKind} onChange={setBotKind} />
+          ) : (
+            goesOn
+          )
+        }
         onBack={toKinds}
         onPick={pickWay}
+      />
+    );
+  } else if (way === "no-ai") {
+    body = (
+      <NoAiBot
+        state={noAi}
+        goesOn={goesOn}
+        onBack={toWays}
+        onSave={saveNoAi}
+        onUseAi={(words) => {
+          setBotKind("ai");
+          askAi(words);
+        }}
       />
     );
   } else if (way === "where") {
