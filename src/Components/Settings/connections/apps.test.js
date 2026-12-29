@@ -60,6 +60,12 @@ it("says how each connects", () => {
   expect(how("exa")).toBe("No key");
 });
 
+it("Atlassian is its newer server: v1 stops 2027-03-01", () => {
+  expect(get("atlassian").mcp.mcpConfig.url).toBe(
+    "https://mcp.atlassian.com/v2/mcp",
+  );
+});
+
 it("asks only for what's needed", () => {
   expect(fieldsOf(get("slack").mcp).map((f) => [f.label, f.required])).toEqual([
     ["Your Slack bot token", true],
