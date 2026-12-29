@@ -373,4 +373,37 @@ describe("handleEvent in a dry run (the real controller)", () => {
       ),
     );
   });
+
+  it("past a skipped bot, the next one starts on the handoff before it", () => {
+    const gate = require("./botLedgerMethods")._handOnGate;
+    const steps = [
+      {
+        botId: "triage",
+        botName: "Triage",
+        status: "done",
+        ledger: { read: "ok", handoff: { a: 1 } },
+      },
+      { botId: "coder", botName: "Coder", status: "skipped" },
+    ];
+    const blocked = [];
+    const ctl = {
+      usesHandoffs: () => true,
+      _jobs: {
+        get: () => ({ id: "j", steps }),
+        blockStep: (_id, b) => blocked.push(b),
+      },
+    };
+    const event = {
+      jobId: "j",
+      eventType: "bot[coder].completed",
+      originBotId: "coder",
+    };
+    const next = { id: "reviewer", name: "Reviewer", workspaceId: WS };
+    assert.equal(
+      gate.call(ctl, next, { ...event, passedFrom: "triage" }),
+      true,
+    );
+    assert.equal(gate.call(ctl, next, event), false);
+    assert.equal(blocked.length, 1);
+  });
 });
