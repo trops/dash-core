@@ -40,6 +40,7 @@ For project setup and quick start, see the [README](../README.md).
 | Document              | Description                                                               |
 | --------------------- | ------------------------------------------------------------------------- |
 | [Testing](TESTING.md) | Provider testing workflows, manual testing steps, verification checklists |
+| [Pictures](PICTURES.md) | Picturing a screen before and after a change; the list of screens |
 
 ---
 

@@ -46,7 +46,9 @@
     "ci:push": "./scripts/ci.sh --push",
     "ci:pr": "./scripts/ci.sh --pr",
     "ci:release": "./scripts/ci.sh --release",
-    "prdize": "node scripts/prdize.js"
+    "prdize": "node scripts/prdize.js",
+    "picture": "node scripts/pictures.js draw",
+    "before-after": "node scripts/pictures.js before-after"
   },
   "config": {
     "eslintMaxWarnings": 329
