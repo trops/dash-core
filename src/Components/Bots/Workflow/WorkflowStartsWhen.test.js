@@ -90,6 +90,28 @@ describe("On a schedule (DASH-67)", () => {
     expect(saveAll).toHaveBeenCalledTimes(3);
   });
 
+  it("pressing the words turns on every 10 minutes on weekdays", async () => {
+    const { saveAll } = setup(null);
+    expect(screen.queryByLabelText("Repeat")).toBeNull();
+    fireEvent.click(screen.getByText("On a schedule"));
+    expect(
+      screen.getByRole("switch", {
+        name: "On a schedule Every 10 minutes on weekdays",
+      }),
+    ).toBeChecked();
+    expect(screen.getByLabelText("Repeat")).toHaveValue("every");
+    expect(screen.getByLabelText("Every")).toHaveValue("10");
+    expect(screen.getByLabelText("Unit")).toHaveValue("minutes");
+    expect(screen.getByRole("button", { name: "Friday" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Advanced: cron ›")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(savedCrons(saveAll)).toEqual(["*/10 * * * 1-5"]),
+    );
+  });
+
   it("reads an every-N schedule back into the controls", () => {
     setup("0 */2 * * 1-5");
     expect(

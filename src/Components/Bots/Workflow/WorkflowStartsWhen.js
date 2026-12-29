@@ -115,9 +115,10 @@ export function StartsWhen({
     parsed && parsed.kind === "days" ? parsed.time : DEFAULT_TIME,
   );
   // Repeat (DASH-67): "time" (days at a time) or "every" (every N
-  // minutes or hours on the days), like a widget's Interval schedule.
+  // minutes or hours on the days), like a widget's Interval schedule. A
+  // new schedule starts as every 10 minutes on weekdays.
   const [mode, setMode] = useState(
-    parsed && parsed.kind === "every" ? "every" : "time",
+    parsed && parsed.kind === "days" ? "time" : "every",
   );
   const [every, setEvery] = useState(
     parsed && parsed.kind === "every" ? String(parsed.n) : "10",
@@ -169,6 +170,11 @@ export function StartsWhen({
   const flipSchedule = (on) => {
     setSchedOn(on);
     saveSchedule(on);
+  };
+  // Pressing the row's words flips it too, like its switch.
+  const pressScheduleWords = (e) => {
+    if (!entry || e.target.textContent !== "On a schedule") return;
+    flipSchedule(!schedOn);
   };
   const flipDay = (i) => {
     const d = days.slice();
@@ -284,126 +290,128 @@ export function StartsWhen({
           onFlip={onByHand || (() => {})}
           disabled={!onByHand}
         />
-        <TriggerRow
-          label="On a schedule"
-          meta={schedOn ? schedMeta : null}
-          on={schedOn}
-          onFlip={flipSchedule}
-          disabled={!entry}
-        >
-          {/* The board's spacing: 12 between the rows, 8 between the days. */}
-          <div className="flex flex-col gap-3">
-            {advanced ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Caption className="w-14">Cron</Caption>
-                <InputText
-                  ariaLabel="Cron"
-                  value={cronText}
-                  onChange={setCronTo}
-                  placeholder="*/10 * * * *"
-                  className="w-40"
-                  height="h-8"
-                  padding="px-2.5"
-                  inputClassName="font-mono text-xs"
-                />
-                {cronText && !isCron(cronText) ? (
-                  <Caption>Five fields, like */10 * * * 1-5</Caption>
-                ) : null}
-              </div>
-            ) : (
-              <>
+        <div className="min-w-0" onClick={pressScheduleWords}>
+          <TriggerRow
+            label="On a schedule"
+            meta={schedOn ? schedMeta : null}
+            on={schedOn}
+            onFlip={flipSchedule}
+            disabled={!entry}
+          >
+            {/* The board's spacing: 12 between the rows, 8 between the days. */}
+            <div className="flex flex-col gap-3">
+              {advanced ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Caption className="w-14">Repeat</Caption>
-                  <SelectInput
-                    size="sm"
-                    ariaLabel="Repeat"
-                    value={mode}
-                    onChange={setModeTo}
-                    options={[
-                      { value: "time", label: "At a time" },
-                      { value: "every", label: "Every few minutes or hours" },
-                    ]}
+                  <Caption className="w-14">Cron</Caption>
+                  <InputText
+                    ariaLabel="Cron"
+                    value={cronText}
+                    onChange={setCronTo}
+                    placeholder="*/10 * * * *"
+                    className="w-40"
+                    height="h-8"
+                    padding="px-2.5"
+                    inputClassName="font-mono text-xs"
                   />
+                  {cronText && !isCron(cronText) ? (
+                    <Caption>Five fields, like */10 * * * 1-5</Caption>
+                  ) : null}
                 </div>
-                {mode === "every" ? (
+              ) : (
+                <>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Caption className="w-14">Every</Caption>
-                    <InputText
-                      ariaLabel="Every"
-                      value={every}
-                      onChange={setEveryTo}
-                      inputMode="numeric"
-                      className="w-16"
-                      height="h-8"
-                      padding="px-2.5"
-                      inputClassName="font-mono text-xs"
-                    />
+                    <Caption className="w-14">Repeat</Caption>
                     <SelectInput
                       size="sm"
-                      ariaLabel="Unit"
-                      value={unit}
-                      onChange={setUnitTo}
+                      ariaLabel="Repeat"
+                      value={mode}
+                      onChange={setModeTo}
                       options={[
-                        { value: "minutes", label: "Minutes" },
-                        { value: "hours", label: "Hours" },
+                        { value: "time", label: "At a time" },
+                        { value: "every", label: "Every few minutes or hours" },
                       ]}
                     />
-                    {everyOk(every, unit) ? null : (
-                      <Caption>1 to {EVERY_MAX[unit]}</Caption>
-                    )}
                   </div>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  {DAY_LETTERS.map((d, i) => (
-                    <ButtonIcon3
-                      key={i}
-                      text={d}
-                      ariaLabel={DAY_NAMES[i]}
-                      ariaPressed={!!days[i]}
-                      shape="square"
-                      onClick={() => flipDay(i)}
-                    />
-                  ))}
-                </div>
-                {mode === "time" ? (
+                  {mode === "every" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Caption className="w-14">Every</Caption>
+                      <InputText
+                        ariaLabel="Every"
+                        value={every}
+                        onChange={setEveryTo}
+                        inputMode="numeric"
+                        className="w-16"
+                        height="h-8"
+                        padding="px-2.5"
+                        inputClassName="font-mono text-xs"
+                      />
+                      <SelectInput
+                        size="sm"
+                        ariaLabel="Unit"
+                        value={unit}
+                        onChange={setUnitTo}
+                        options={[
+                          { value: "minutes", label: "Minutes" },
+                          { value: "hours", label: "Hours" },
+                        ]}
+                      />
+                      {everyOk(every, unit) ? null : (
+                        <Caption>1 to {EVERY_MAX[unit]}</Caption>
+                      )}
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2">
-                    <Caption>at</Caption>
-                    <InputText
-                      ariaLabel="Time"
-                      value={time}
-                      onChange={setTimeTo}
-                      className="w-20"
-                      height="h-8"
-                      padding="px-2.5"
-                      inputClassName="font-mono text-xs"
-                    />
-                    {/* The board's times: square chips, the set one pressed. */}
-                    {["07:00", "08:00", "09:00", "17:00"].map((x) => (
+                    {DAY_LETTERS.map((d, i) => (
                       <ButtonIcon3
-                        key={x}
-                        text={x}
-                        ariaLabel={`At ${x}`}
-                        ariaPressed={time === x}
+                        key={i}
+                        text={d}
+                        ariaLabel={DAY_NAMES[i]}
+                        ariaPressed={!!days[i]}
                         shape="square"
-                        onClick={() => setTimeTo(x)}
+                        onClick={() => flipDay(i)}
                       />
                     ))}
                   </div>
-                ) : null}
-              </>
-            )}
-            {/* Cron stays under Advanced (DASH-67). */}
-            <div>
-              <Button3
-                title={
-                  advanced ? "Use the simple schedule" : "Advanced: cron ›"
-                }
-                size="xs"
-                onClick={() => setAdvanced((a) => !a)}
-              />
+                  {mode === "time" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Caption>at</Caption>
+                      <InputText
+                        ariaLabel="Time"
+                        value={time}
+                        onChange={setTimeTo}
+                        className="w-20"
+                        height="h-8"
+                        padding="px-2.5"
+                        inputClassName="font-mono text-xs"
+                      />
+                      {/* The board's times: square chips, the set one pressed. */}
+                      {["07:00", "08:00", "09:00", "17:00"].map((x) => (
+                        <ButtonIcon3
+                          key={x}
+                          text={x}
+                          ariaLabel={`At ${x}`}
+                          ariaPressed={time === x}
+                          shape="square"
+                          onClick={() => setTimeTo(x)}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              )}
+              {/* Cron stays under Advanced (DASH-67). */}
+              <div>
+                <Button3
+                  title={
+                    advanced ? "Use the simple schedule" : "Advanced: cron ›"
+                  }
+                  size="xs"
+                  onClick={() => setAdvanced((a) => !a)}
+                />
+              </div>
             </div>
-          </div>
-        </TriggerRow>
+          </TriggerRow>
+        </div>
         <TriggerRow
           label="An event is published"
           on={!!eventTrig}
