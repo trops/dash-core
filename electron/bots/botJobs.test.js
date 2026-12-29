@@ -8,7 +8,7 @@ const path = require("path");
 const BotStore = require("./BotStore");
 const PauseController = require("./PauseController");
 const programEngine = require("./engines/programEngine");
-const { jobsError, jobSays, passedOn } = require("./botJobs");
+const { jobsError, jobSays, passedOn, runStepsOf } = require("./botJobs");
 
 const roots = [];
 after(() =>
@@ -91,17 +91,41 @@ describe("a helper's jobs (botJobs.js)", () => {
     );
   });
 
-  it("carries on past a failed step only when told to", () => {
+  it("On failure › Carry on: noted, the rest left out, and on it goes", async () => {
+    const steps = ["one", "two"].map((name) => ({
+      ...{ name, tool: "Jira › do", args: {} },
+      ...(name === "one" ? { ifEmpty: "fail" } : {}),
+    }));
+    const run = async (ifFails) => {
+      const seen = [];
+      const called = [];
+      const r = await runStepsOf(
+        { doesJob: { bot: "h", job: "j", ifFails } },
+        steps,
+        {
+          which: "setup",
+          scope: {},
+          callTool: async () => {
+            called.push(1);
+            return { isError: true, text: "no" };
+          },
+          log: (e) => seen.push(e),
+        },
+      );
+      return { status: r.status, calls: called.length, end: seen.pop() };
+    };
+    const on = await run("continue");
+    assert.deepEqual([on.status, on.calls], ["ok", 1]);
+    assert.equal(on.end.carriedOn, true);
+    assert.equal((await run()).status, "failed");
+    // It can be saved whatever the job's steps say.
     const s = store();
-    const helper = s.create(tickets);
-    const doesJob = { bot: helper.id, job: "move" };
-    const step = s.create({ name: "x", doesJob });
-    assert.equal(step.setup[0].ifFails, undefined);
-    assert.equal(
-      s.update(step.id, { doesJob: { ...doesJob, ifFails: "continue" } })
-        .setup[0].ifFails,
-      "continue",
-    );
+    const helper = s.create({
+      ...tickets,
+      jobs: [{ id: "j", name: "J", steps }],
+    });
+    const doesJob = { bot: helper.id, job: "j", ifFails: "continue" };
+    assert.ok(s.create({ name: "x", doesJob }).id);
   });
 
   it("a choice not made is the job's first", () => {

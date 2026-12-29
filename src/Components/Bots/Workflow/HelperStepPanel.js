@@ -2,6 +2,7 @@ import React from "react";
 import { Caption, Card, SelectInput, useDashTokens } from "@trops/dash-react";
 import { prettyServer } from "../../Settings/details/botDetailOptions";
 import { choicesOf, jobOf, jobPatch } from "../helperJobs";
+import { SELECT_ROOM } from "../SettingsPages/parts";
 import { StepOutcome } from "./StepOutcome";
 
 /** One line: what it is, a note under it, and its control at the right. */
@@ -50,7 +51,7 @@ export function HelperStepPanel({ bot, helper, onChange, outcome }) {
           note="One of this bot's jobs. The same every time, no AI"
         >
           <SelectInput
-            size="sm"
+            padding={SELECT_ROOM}
             ariaLabel="What it does here"
             value={job ? job.id : ""}
             placeholder="Pick a job"
@@ -61,7 +62,7 @@ export function HelperStepPanel({ bot, helper, onChange, outcome }) {
         {choicesOf(bot, job).map((c) => (
           <Row key={c.key} label={c.label}>
             <SelectInput
-              size="sm"
+              padding={SELECT_ROOM}
               ariaLabel={c.label}
               value={c.value}
               options={c.options.map((o) => ({ value: o, label: o }))}
@@ -86,7 +87,7 @@ export function HelperStepPanel({ bot, helper, onChange, outcome }) {
         }
         control={
           <SelectInput
-            size="sm"
+            padding={SELECT_ROOM}
             ariaLabel="If it fails"
             value={failOn}
             options={[

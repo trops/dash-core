@@ -12,6 +12,7 @@ import {
   TextArea,
   useDashTokens,
 } from "@trops/dash-react";
+import { SELECT_ROOM } from "./parts";
 import { newJob, othersWith, stepWords, swapConnection } from "../helperJobs";
 
 /** One job's fields, in place of its steps while it's edited. */
@@ -119,7 +120,7 @@ export const WhatItDoesPage = ({ form }) => {
             </Caption>
           </div>
           <SelectInput
-            size="sm"
+            padding={SELECT_ROOM}
             ariaLabel="Works with"
             placeholder="Pick a connection"
             value={server}

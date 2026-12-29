@@ -18,13 +18,13 @@ const {
   accountsResolver,
   runnerWorkspaceDeps,
 } = require("../bots/botAccounts");
-const { runSteps, hasSteps, setupPromptSection } = require("../bots/botSteps");
+const { hasSteps, setupPromptSection } = require("../bots/botSteps");
 const { runStepCommand, testBlockOf } = require("../bots/stepCommand");
 const { skipsInTest, skippedAnswer, SKIP_PREFIX } = require("../bots/selfTest");
 const { runEnv } = require("../bots/runEnv");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
-const { isJobStep, passedOn } = require("../bots/botJobs");
+const { isJobStep, passedOn, runStepsOf } = require("../bots/botJobs");
 const { lastJsonObject } = require("../bots/answerJson");
 const { checksLine, ledgerOf } = require("../jobs/jobLedger");
 
@@ -166,7 +166,7 @@ async function runBotSteps(
       : { item: null, workspace: null };
   const saved = savedValues(ctl, jobId, botId);
   const handoff = answer ? lastJsonObject(answer) : null;
-  const res = await runSteps(list, {
+  const res = await runStepsOf(resolved, list, {
     which,
     scope: {
       setup: saved.setup || {},

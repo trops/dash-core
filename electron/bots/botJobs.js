@@ -12,7 +12,7 @@
  * On the line, each use of it is a bot record of its own, so the same helper
  * can be on the line more than once:
  *   doesJob: { bot, job, with: { status: "In Progress" }, ifFails?, says? }
- *     ifFails "continue": a step that fails is noted and the job goes on
+ *     ifFails "continue": if it fails, that's noted and the workflow goes on
  *
  * The record's name, connections and steps are written from the helper
  * whenever either is saved (botStore), so running, logging, checking and
@@ -20,7 +20,13 @@
  */
 "use strict";
 
-const { cleanStep, stepsError, fillValues } = require("./botSteps");
+const {
+  cleanStep,
+  stepsError,
+  fillValues,
+  runSteps,
+  carriedOn,
+} = require("./botSteps");
 const { DOES_JOB } = require("./jobProgram");
 
 const MAX_JOBS = 20;
@@ -123,10 +129,7 @@ function filledStep(step, helper) {
   const choices = choicesOf(job, d.with);
   // Your own sentence, else its job's.
   const says = text(d.says) || jobSays(job, d.with);
-  const steps = withChoices(job.steps, choices).map((s) => {
-    const c = cleanStep(s) || s;
-    return d.ifFails === "continue" ? { ...c, ifFails: "continue" } : c;
-  });
+  const steps = withChoices(job.steps, choices).map((s) => cleanStep(s) || s);
   return {
     ...step,
     name: helper.name,
@@ -143,6 +146,18 @@ function filledStep(step, helper) {
     toolSelections: { ...(helper.toolSelections || {}) },
     projects: [...(helper.projects || [])],
   };
+}
+
+/**
+ * A bot's steps run; a helper's step with On failure › Carry on that fails
+ * is noted, its other steps are left out, and the workflow goes on.
+ */
+async function runStepsOf(bot, steps, deps) {
+  if (!isJobStep(bot) || bot.doesJob.ifFails !== "continue")
+    return runSteps(steps, deps);
+  const log = typeof deps.log === "function" ? deps.log : () => {};
+  const r = await runSteps(steps, { ...deps, log: (e) => log(carriedOn(e)) });
+  return r.status === "failed" ? { status: "ok", values: r.values } : r;
 }
 
 /**
@@ -187,5 +202,6 @@ module.exports = {
   choicesOf,
   jobSays,
   filledStep,
+  runStepsOf,
   passedOn,
 };

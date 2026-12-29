@@ -543,6 +543,18 @@ async function runEach(s, label, scope, deps, log) {
   return { value: out };
 }
 
+/** A step's end as the log keeps it when its job goes on without it. */
+const carriedOn = (e) =>
+  e.type === "end" && e.pass === false
+    ? {
+        ...e,
+        pass: true,
+        carriedOn: true,
+        reason:
+          `Didn't work, so the job went on without it. ${e.reason || ""}`.trim(),
+      }
+    : e;
+
 /**
  * A step with ifFails "continue": run like any other, but a failure is
  * logged as carried on (not as failed) and the job goes on. It leaves no
@@ -553,18 +565,7 @@ async function runCarryOn(s, scope, deps, log) {
   const r = await runSteps([one], {
     ...deps,
     scope,
-    log: (e) =>
-      log(
-        e.type === "end" && e.pass === false
-          ? {
-              ...e,
-              pass: true,
-              carriedOn: true,
-              reason:
-                `Didn't work, so the job went on without it. ${e.reason || ""}`.trim(),
-            }
-          : e,
-      ),
+    log: (e) => log(carriedOn(e)),
   });
   return r.status === "failed" ? {} : r.values;
 }
@@ -791,6 +792,7 @@ module.exports = {
   isEmptyResult,
   asData,
   commandData,
+  carriedOn,
   runSteps,
   setupPromptSection,
   slug,
