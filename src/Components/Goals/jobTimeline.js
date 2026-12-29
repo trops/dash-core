@@ -515,6 +515,12 @@ export function jobStateText(goal) {
   }[now.state];
 }
 
+/** Whether its bot is doing the work again (you answered, or sent back). */
+export function isTryingAgain(goal) {
+  const rows = jobTimeline(goal);
+  return !!rows.length && rows[rows.length - 1].state === "working";
+}
+
 /**
  * What a bot's checks did with one of its runs, for its Activity (DASH-13):
  * { state (a StatusBadge state), text } from the run's `checks` mark and

@@ -101,6 +101,14 @@ test("its tries, the check that failed, the one that passed, handed on", () => {
   expect(parts[4].words).toBe("Passed and handed on");
 });
 
+test("redoing its work after your answer: trying again, not checking", () => {
+  const g = goal([answer(1)], { status: "new", stepId: "step_work" });
+  const row = partsOf({ ...lister, status: "checking" }, g).pop();
+  expect(row.words).toBe("is trying again, try 2");
+  // What it said before is old: the row doesn't repeat it.
+  expect(row).toMatchObject({ type: "work", log: true, again: true });
+});
+
 test("a job that ended closes its finished runs: they still passed", () => {
   const g = { ...goal([answer(1), check("passed")]), closed: true };
   expect(partsOf(lister, g).pop().words).toBe("Passed and handed on");

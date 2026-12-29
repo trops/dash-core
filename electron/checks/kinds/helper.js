@@ -15,7 +15,11 @@
  * (the last bot before it in the job that ended with one, e.g. the
  * Planner's) instead of its own answer's. So a Coder's
  * git.changesMatchPlan checks its changes against the Planner's "files"
- * and "tests", and the Coder can't widen its own plan.
+ * and "tests", and the Coder can't widen its own plan. A helper that takes
+ * planKeys reads the newest handoff that names files from the bots before
+ * this one's first step (on a second round the bot just before it is the
+ * Tester), plus files it asked you for by name and you said yes to
+ * (jobs/plannedFiles.js).
  *
  * FACTORY_HELPERS are the helpers offered for it (Bots › Checks and the
  * guides): did the bot do only what it planned (dash-check's "Factory
@@ -26,6 +30,8 @@
 
 const { recipeError, isBuiltInHelper, core } = require("../dashCheck");
 const { runRecipeCheck } = require("./recipe");
+const { planFor } = require("../../jobs/plannedFiles");
+const { lastJsonObject } = require("../../bots/answerJson");
 
 const FACTORY_HELPERS = [
   "git.validateLeavesTreeClean",
@@ -113,7 +119,49 @@ function inputFor(check, input) {
         "This bot wasn't handed a handoff in this job (handoffFrom: handed reads the one the bot before it ended with)",
     };
   }
+  if (takesPlanKeys(check)) {
+    const plan = planFor({
+      plans: h.plans || [{ from: h.from, handoff: h.handoff }],
+      answered: h.answered,
+      own: ownHandoff(input),
+      planKeys: check.with && check.with.planKeys,
+    });
+    if (plan) {
+      return {
+        input: { ...input, handoff: plan.handoff },
+        from: plan.from,
+        agreed: plan.agreed,
+      };
+    }
+  }
   return { input: { ...input, handoff: { ...h.handoff } }, from: h.from };
+}
+
+/** What this bot's own answer hands on. */
+const ownHandoff = (input) =>
+  isObj(input.handoff)
+    ? input.handoff
+    : lastJsonObject(str(input.input && input.input.answer));
+
+const takesPlanKeys = (check) => {
+  const info = helperInfo(check.use);
+  return !!(info && info.params && info.params.planKeys);
+};
+
+/** The result's reason, with whose plan it is and what you added to it. */
+function planReason(res, got) {
+  const agreed = got.agreed || [];
+  if (res.pass) {
+    return agreed.length
+      ? `${res.reason} (you said yes to ${agreed.join(", ")})`
+      : res.reason;
+  }
+  // It isn't this bot's plan to add to.
+  const said = String(res.reason).replace(
+    "undo them, or add them to the plan",
+    "undo them, or ask the user for them by name",
+  );
+  return `${said}. The plan is from ${got.from || "the bot before it"}`;
 }
 
 /**
@@ -137,10 +185,14 @@ async function runHelperCheck(check, input, deps = {}) {
   delete details.recipe;
   return {
     ...res,
+    ...(got.agreed && res.reason ? { reason: planReason(res, got) } : {}),
     details: {
       helper: str(check.use),
       ...(check.handoffFrom === "handed"
-        ? { handoffFrom: got.from || "the bot before it" }
+        ? {
+            handoffFrom: got.from || "the bot before it",
+            ...(got.agreed && got.agreed.length ? { agreed: got.agreed } : {}),
+          }
         : {}),
       ...details,
     },

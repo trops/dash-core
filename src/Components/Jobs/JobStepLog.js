@@ -18,6 +18,7 @@ import React, { useEffect, useState } from "react";
 import { Button3, Caption, Code, SectionLabel } from "@trops/dash-react";
 import { useLogTones } from "../LeadWorkspace/BuildLogRows";
 import { openRunConversation } from "../Bots/runConversation";
+import { isTryingAgain } from "../Goals/jobTimeline";
 import { useGoal } from "../../hooks/useGoals";
 import { useStepLog } from "../../hooks/useJobs";
 import { HandoffCard, HandoffJson, StepProse } from "./StepMessage";
@@ -114,7 +115,8 @@ export const JobStepLog = ({
   const [editing, setEditing] = useState(false);
   const lines = feedLines(events);
   const told = lines.filter((l) => l.kind === "told");
-  const checking = step.status === "checking";
+  // Redoing its work (you answered, or a check sent it back) isn't checking.
+  const checking = step.status === "checking" && !(goal && isTryingAgain(goal));
   const work = lines.filter(
     (l) => l.kind !== "told" && !(checking && CHECK_KINDS.includes(l.kind)),
   );

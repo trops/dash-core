@@ -7,6 +7,7 @@
  */
 "use strict";
 
+const { answersInJob } = require("../jobs/answersInJob");
 const { isHelper } = require("../bots/botJobs");
 const { isLead } = require("../bots/teamLeads");
 const { isOnTeam, teamOf } = require("../bots/teams");
@@ -160,7 +161,14 @@ function flowBotHooks(ctl) {
       // The handoff its bot was handed (DASH-160): a helper check with
       // handoffFrom "handed" reads the Planner's plan, not the Coder's.
       const handed = ctl._jobs.handedTo ? ctl._jobs.handedTo(goalId) : null;
-      if (handed) ctx = { ...(ctx || {}), handedOn: handed };
+      // The files it asked you for and you answered, too (plannedFiles.js).
+      if (handed) {
+        const job = ctl._jobs.get ? ctl._jobs.get(jobId) : null;
+        const me = ((job && job.steps) || []).find((s) => s.goalId === goalId);
+        const answered = me ? answersInJob(job, me.botId) : [];
+        const handedOn = { ...handed, answered };
+        ctx = { ...(ctx || {}), handedOn };
+      }
       // A self-test's checks are told so (DASH-140): what a test skipped
       // (a comment, a push) isn't there to check.
       const test = !!(ctl._jobs.isTest && ctl._jobs.isTest(jobId));

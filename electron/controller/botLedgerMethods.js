@@ -8,6 +8,8 @@
 const { ledgerOf, gateFor } = require("../jobs/jobLedger");
 const { runsProgram } = require("../bots/programBot");
 const { lastJsonObject } = require("../bots/answerJson");
+const { plansBefore } = require("../jobs/plannedFiles");
+const { answersInJob } = require("../jobs/answersInJob");
 
 module.exports = {
   /**
@@ -28,6 +30,39 @@ module.exports = {
     } catch (_e) {
       return null;
     }
+  },
+
+  /**
+   * Where a reused answer's final part starts, from the run that gave it
+   * (DASH-249), so its step says that and not its notes along the way.
+   */
+  _answerFromOf(botId, runAt, answer) {
+    try {
+      const r = (this._store.getRuns(botId) || []).find(
+        (x) => x && x.startedAt === runAt,
+      );
+      if (!r || !(r.answerFrom > 0)) return {};
+      // Its answer may be kept trimmed: count from the end.
+      const tail = r.output.slice(r.answerFrom).trim();
+      return tail && answer.trim().endsWith(tail)
+        ? { answerFrom: answer.trimEnd().length - tail.length }
+        : {};
+    } catch (_e) {
+      return {};
+    }
+  },
+
+  /**
+   * What a reused bot was handed, for its checks: { from, handoff }, with
+   * the plan and your answers a planned-files check reads.
+   */
+  _handedBefore(job, botId, step) {
+    return {
+      from: step.botName || null,
+      handoff: { ...step.handoff },
+      plans: plansBefore(job, botId),
+      answered: answersInJob(job, botId),
+    };
   },
 
   /** A job's ledger, or null. */

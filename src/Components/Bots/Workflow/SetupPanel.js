@@ -15,6 +15,12 @@ import { KindIcon } from "./WorkflowParts";
 import { noteSetupChanged } from "../teamSetupStore";
 import { turnOnAll, turnOnSteps } from "../../../utils/offCommands";
 
+// A row's highlight runs to the card's edges, past its icon and button.
+const Wide = ({ children }) => (
+  <div style={{ margin: "0 -16px" }}>{children}</div>
+);
+const ROW = "rounded-none py-1 px-4";
+
 /**
  * SetupPanel — the Workflow's Setup (DASH-337; the owner's call,
  * 2026-12-15, replacing Test): someone who downloads a workflow has none of
@@ -180,36 +186,38 @@ export function SetupPanel({
         key={it.key}
         style={{ borderTop: i ? "1px solid var(--hairline)" : undefined }}
       >
-        <ListRow
-          flush
-          className="rounded-none py-1"
-          testId={`setup-row-${g.botId}-${it.key}`}
-          // The board's mark: ✓ on green, ✗ on amber.
-          leading={
-            <KindIcon
-              icon={it.ok ? "check" : "xmark"}
-              tile={it.ok ? "var(--green-soft)" : "var(--amber-soft)"}
-              ink={it.ok ? "var(--green)" : "var(--amber)"}
-            />
-          }
-          // Wraps: a long problem keeps its fix in sight.
-          title={
-            <span className="whitespace-normal break-words">{it.label}</span>
-          }
-          meta={it.text || null}
-          control={
-            fix ? (
-              <Button2
-                size="sm"
-                title={fix.to.turnOn && turning ? "Turning on…" : fix.label}
-                disabled={
-                  !!(fix.to.turnOn ? turning : fix.to.switchOn && switching)
-                }
-                onClick={() => go(fix.to)}
+        <Wide>
+          <ListRow
+            flush
+            className={ROW}
+            testId={`setup-row-${g.botId}-${it.key}`}
+            // The board's mark: ✓ on green, ✗ on amber.
+            leading={
+              <KindIcon
+                icon={it.ok ? "check" : "xmark"}
+                tile={it.ok ? "var(--green-soft)" : "var(--amber-soft)"}
+                ink={it.ok ? "var(--green)" : "var(--amber)"}
               />
-            ) : null
-          }
-        />
+            }
+            // Wraps: a long problem keeps its fix in sight.
+            title={
+              <span className="whitespace-normal break-words">{it.label}</span>
+            }
+            meta={it.text || null}
+            control={
+              fix ? (
+                <Button2
+                  size="sm"
+                  title={fix.to.turnOn && turning ? "Turning on…" : fix.label}
+                  disabled={
+                    !!(fix.to.turnOn ? turning : fix.to.switchOn && switching)
+                  }
+                  onClick={() => go(fix.to)}
+                />
+              ) : null
+            }
+          />
+        </Wide>
       </div>
     );
   };
@@ -253,28 +261,30 @@ export function SetupPanel({
           {note ? <Caption block>{note}</Caption> : null}
           {off.length > 1 ? (
             <Card variant="outline" padding="px-4 py-2">
-              <ListRow
-                flush
-                className="rounded-none py-1"
-                testId="setup-all-off"
-                leading={
-                  <KindIcon
-                    icon="xmark"
-                    tile="var(--amber-soft)"
-                    ink="var(--amber)"
-                  />
-                }
-                title={`${off.length} bots are off`}
-                meta={namesText(off.map((b) => b.name))}
-                control={
-                  <Button2
-                    size="sm"
-                    title="Turn all on"
-                    disabled={switching}
-                    onClick={() => switchOn(off.map((b) => b.id))}
-                  />
-                }
-              />
+              <Wide>
+                <ListRow
+                  flush
+                  className={ROW}
+                  testId="setup-all-off"
+                  leading={
+                    <KindIcon
+                      icon="xmark"
+                      tile="var(--amber-soft)"
+                      ink="var(--amber)"
+                    />
+                  }
+                  title={`${off.length} bots are off`}
+                  meta={namesText(off.map((b) => b.name))}
+                  control={
+                    <Button2
+                      size="sm"
+                      title="Turn all on"
+                      disabled={switching}
+                      onClick={() => switchOn(off.map((b) => b.id))}
+                    />
+                  }
+                />
+              </Wide>
             </Card>
           ) : null}
           {groups.length ? null : (

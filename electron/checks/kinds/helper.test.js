@@ -194,6 +194,36 @@ describe("running a helper check", () => {
     assert.equal(ok.pass, true, ok.reason);
   });
 
+  it("on a second round, judges by the plan, and by what you said yes to", async () => {
+    const check = {
+      kind: "helper",
+      use: "git.changesMatchPlan",
+      with: { base: "main" },
+      handoffFrom: "handed",
+    };
+    const coder = answer({ files: ["src/a.js", "src/b.js", "src/a.test.js"] });
+    const plan = { files: ["src/a.js"], tests: ["src/a.test.js"] };
+    // Handed on by the Tester, which passes the Coder's own list along.
+    const handedOn = {
+      from: "Tester",
+      handoff: { files: ["src/a.js", "src/b.js"] },
+      plans: [{ from: "Planner", handoff: plan }],
+    };
+    const no = await run(check, { ...coder, handedOn });
+    assert.equal(no.pass, false);
+    assert.match(
+      no.reason,
+      /ask the user for them by name.*The plan is from Planner/,
+    );
+    const answered = [{ question: "Can b.js be added?", answer: "yes" }];
+    const yes = await run(check, {
+      ...coder,
+      handedOn: { ...handedOn, answered },
+    });
+    assert.equal(yes.pass, true, yes.reason);
+    assert.match(yes.reason, /you said yes to src\/b\.js/);
+  });
+
   it("with handoffFrom handed and nothing handed, says so", async () => {
     const res = await run(
       {

@@ -147,6 +147,8 @@ function fakeCtl() {
     "_reuseOrRun",
     "_reuseContext",
     "_runOutputOf",
+    "_answerFromOf",
+    "_handedBefore",
     "_noteHead",
     "_stepCheckLog",
     "reuseVerdict",

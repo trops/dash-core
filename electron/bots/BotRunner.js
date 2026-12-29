@@ -1212,10 +1212,16 @@ class BotRunner {
           : null,
       error: errorMessage,
       output: truncateAnswer(answer),
-      // Its final answer starts here in output (DASH-249); only when output
-      // is the whole answer and it said something after its last tool.
-      ...(finalAnswerFrom(answer, finalFrom)
-        ? { answerFrom: finalAnswerFrom(answer, finalFrom) }
+      // Its final answer starts here in output (DASH-249), when it said
+      // something after its last tool.
+      ...(finalAnswerFrom(answer, finalFrom, truncateAnswer(answer))
+        ? {
+            answerFrom: finalAnswerFrom(
+              answer,
+              finalFrom,
+              truncateAnswer(answer),
+            ),
+          }
         : {}),
       // The conversation turn (Bots view, TEAM-011). The store seals the
       // prompt at rest like the answer.
