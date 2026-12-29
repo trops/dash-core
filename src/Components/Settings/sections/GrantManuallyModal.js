@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Modal, Button } from "@trops/dash-react";
+import { Modal, Button, Button2 } from "@trops/dash-react";
 
 /**
  * GrantManuallyModal
@@ -93,7 +93,7 @@ export const GrantManuallyModal = ({
 
   return (
     <Modal isOpen={isOpen} setIsOpen={setIsOpen}>
-      <div className="flex flex-col w-full max-w-xl border-2 border-amber-500 rounded">
+      <div className="flex flex-col w-full max-w-xl mx-auto border-2 border-amber-500 rounded">
         <div className="px-5 py-4 border-b border-gray-700">
           <div className="text-base font-semibold">
             Grant manually: {widgetId}
@@ -170,7 +170,7 @@ export const GrantManuallyModal = ({
         </div>
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-700">
-          <Button
+          <Button2
             title="Cancel"
             onClick={() => setIsOpen(false)}
             disabled={isSubmitting}

@@ -6,6 +6,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -14,6 +15,22 @@ import {
 } from "@testing-library/react";
 import { PermissionsTab } from "./PermissionsTab";
 import { AppContext } from "../../Context/App/AppContext";
+
+// The shared mock draws Button and Button2 alike; mark Button2 (the dark
+// grey secondary button) so the window's Cancel can be told apart.
+jest.mock("@trops/dash-react", () => {
+  const actual = jest.requireActual("@trops/dash-react");
+  const mockReact = jest.requireActual("react");
+  return {
+    ...actual,
+    Button2: ({ title, children, onClick, disabled }) =>
+      mockReact.createElement(
+        "button",
+        { onClick, disabled, "data-variant": "secondary" },
+        children || title,
+      ),
+  };
+});
 
 const workspace = {
   id: 7,
@@ -45,7 +62,11 @@ function setup() {
     revoke: jest.fn().mockResolvedValue(true),
     setGrant: jest.fn().mockResolvedValue(true),
   };
-  window.mainApi = { widgetMcp: api };
+  // A catalog is available, but the window keeps its default hint.
+  const getCatalog = jest.fn().mockResolvedValue({
+    catalog: [{ name: "GitHub" }, { name: "Slack" }, { name: "Notion" }],
+  });
+  window.mainApi = { widgetMcp: api, mcp: { getCatalog } };
   render(
     <AppContext.Provider value={{ providers: {} }}>
       <PermissionsTab workspace={workspace} />
@@ -103,6 +124,30 @@ describe("PermissionsTab — Grant manually (DASH-295)", () => {
     expect(
       await screen.findByText("Grant manually: trops.legacy.Legacy"),
     ).toBeInTheDocument();
+  });
+
+  it("looks like the drawing: default hint, grey Cancel, centred", async () => {
+    setup();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Grant manually" }),
+    );
+    const title = await screen.findByText(
+      "Grant manually: trops.legacy.Legacy",
+    );
+    // Let any catalog lookup settle before reading the hint.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(
+      screen.getByPlaceholderText("e.g. filesystem, github, slack"),
+    ).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/GitHub, Slack, Notion/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
+    expect(screen.getByRole("button", { name: "Grant" })).not.toHaveAttribute(
+      "data-variant",
+    );
+    expect(title.closest(".max-w-xl")).toHaveClass("mx-auto");
   });
 
   it("grants, reloads and closes the window", async () => {

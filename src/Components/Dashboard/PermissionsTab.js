@@ -46,7 +46,6 @@ export const PermissionsTab = ({ workspace }) => {
   const [busy, setBusy] = useState(false);
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
   const [manualGrantWidgetId, setManualGrantWidgetId] = useState(null);
-  const [knownServerNames, setKnownServerNames] = useState([]);
   const { muted, hairline } = useConfigTokens();
   const status = useStatusTokens();
 
@@ -87,29 +86,6 @@ export const PermissionsTab = ({ workspace }) => {
   useEffect(() => {
     reload();
   }, [reload]);
-
-  // Server names for the Grant manually placeholder (same as
-  // Settings → Privacy). An optional hint: failures are ignored.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const api = typeof window !== "undefined" ? window.mainApi : null;
-        const result = await api?.mcp?.getCatalog?.();
-        const servers = result?.catalog || [];
-        if (!cancelled && Array.isArray(servers)) {
-          setKnownServerNames(
-            servers.map((s) => s?.name).filter((n) => typeof n === "string"),
-          );
-        }
-      } catch {
-        // optional hint, ignore failures
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const filteredRows = useMemo(() => {
     if (dashboardWidgetIds.size === 0) return [];
@@ -389,7 +365,6 @@ export const PermissionsTab = ({ workspace }) => {
           if (!open) setManualGrantWidgetId(null);
         }}
         widgetId={manualGrantWidgetId}
-        knownServerNames={knownServerNames}
         onGranted={() => {
           setManualGrantWidgetId(null);
           reload();
