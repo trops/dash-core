@@ -168,16 +168,20 @@ function resolveOAuthConfig(oauth, credentials) {
 function createMcpOAuthProvider({ win, appId, serverName, mcpConfig }) {
   const oauth = (mcpConfig && mcpConfig.oauth) || {};
 
+  const server = mcpConfig && mcpConfig.url;
+
   // Lazy-hydrated cache of persisted { tokens, clientInformation, codeVerifier }.
   let state = null;
   const load = () => {
     if (state) return state;
     const res = providerController.getOAuthState(win, appId, serverName);
     state = (res && res.oauth) || {};
+    // Made for another address: its key never goes to this one.
+    if (state.server && server && state.server !== server) state = {};
     return state;
   };
   const persist = (patch) => {
-    state = { ...load(), ...patch };
+    state = { ...load(), ...patch, ...(server ? { server } : {}) };
     providerController.saveOAuthState(win, appId, serverName, state);
   };
 

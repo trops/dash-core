@@ -460,6 +460,37 @@ describe("providerController", () => {
       const got = controller.getOAuthState(null, "test-app", "Granola");
       assert.deepEqual(got.oauth, { tokens: { access_token: "keep-me" } });
     });
+
+    it("a new address signs in again: the old key never goes there", () => {
+      const save = (url) =>
+        controller.saveProvider(
+          null,
+          "test-app",
+          "Jira",
+          "atlassian",
+          {},
+          "mcp",
+          {
+            transport: "streamable_http",
+            url,
+            auth: "oauth",
+          },
+        );
+      const signedIn = () =>
+        controller.getOAuthState(null, "test-app", "Jira").oauth;
+      const signIn = (state) =>
+        controller.saveOAuthState(null, "test-app", "Jira", state);
+      save("https://x/v1");
+      signIn({ tokens: { access_token: "old" } });
+      save("https://x/v1");
+      assert.ok(signedIn());
+      save("https://x/v2");
+      assert.equal(signedIn(), undefined);
+      // Signed in to the new address before saving it: kept.
+      signIn({ tokens: { access_token: "new" }, server: "https://x/v3" });
+      save("https://x/v3");
+      assert.equal(signedIn().tokens.access_token, "new");
+    });
   });
 
   // ===================================================================

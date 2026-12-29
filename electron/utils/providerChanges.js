@@ -50,6 +50,24 @@ function signInFingerprint(mcpConfig, credentials) {
 }
 
 /**
+ * Whether a saved connection's sign-in stays when it's saved again: not when
+ * its server's address changed, unless the sign-in was made for the new one
+ * ("Authorize" before "Save"). A sign-in from before it kept its server's
+ * address (`server`) counts as made for the address saved with it.
+ */
+function keepsSignIn(entry, mcpConfig, decryptText) {
+  if (!entry || !entry.oauth) return false;
+  const before = entry.mcpConfig && entry.mcpConfig.url;
+  const now = mcpConfig && mcpConfig.url;
+  if (!before || !now || before === now) return true;
+  try {
+    return JSON.parse(decryptText(entry.oauth)).server === now;
+  } catch (_e) {
+    return false;
+  }
+}
+
+/**
  * A connection being saved: when its key or settings last changed goes on
  * its entry (setupChangedAt), so a conversation that used it can be told.
  * Its allowed tools and default flag don't count: every run reads them.
@@ -84,4 +102,5 @@ module.exports = {
   providerChanged,
   noteSetupChange,
   signInFingerprint,
+  keepsSignIn,
 };

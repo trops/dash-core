@@ -236,6 +236,24 @@ describe("publishing a dashboard", () => {
     assert.ok(ws.serviceAccounts, "the input isn't changed");
   });
 
+  it("leaves out what the user typed in a widget's settings", () => {
+    const widgetConfig = {
+      name: "Board",
+      userConfig: { project: { type: "text" } },
+      userPrefs: { project: "MINE" },
+      selectedProviders: { jira: "My Jira" },
+    };
+    const item = { id: 1, component: "Board", userPrefs: {}, widgetConfig };
+    const ws = { id: 1, layout: [item], pages: [{ id: "p", layout: [item] }] };
+    const cleaned = stripPersonalizationFromWorkspace(ws);
+    assert.doesNotMatch(JSON.stringify(cleaned), /MINE|My Jira/);
+    assert.deepEqual(cleaned.layout[0].widgetConfig, {
+      name: "Board",
+      userConfig: { project: { type: "text" } },
+    });
+    assert.equal(widgetConfig.userPrefs.project, "MINE");
+  });
+
   it("a bundled theme goes without its registryRef", () => {
     const theme = { name: "Ocean", registryRef: { package: "@trops/ocean" } };
     assert.deepEqual(withoutRegistryRef(theme), { name: "Ocean" });

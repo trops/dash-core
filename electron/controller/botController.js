@@ -123,6 +123,7 @@ const {
   wireWidgets,
   stripBotListeners,
 } = require("../bots/teamManifest");
+const { namesRole } = require("../bots/teamCarry");
 const { helperPatch } = require("../bots/teamSteps");
 const {
   mergeTeamValues,
@@ -5294,10 +5295,7 @@ const botController = {
       if (subs[role]) patch.subscriptions = subs[role];
       // Reviewer checks: the role it named is now a bot.
       const checks = created[role].checks;
-      if (
-        checks &&
-        (checks.steps || []).some((st) => /^role:/.test(String(st.botId)))
-      ) {
+      if (checks && (checks.steps || []).some(namesRole)) {
         patch.checks = resolveReviewers(checks, created);
       }
       if (Object.keys(patch).length) {

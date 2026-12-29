@@ -1147,6 +1147,15 @@ function stripPersonalizationFromWorkspace(workspace) {
     const cleaned = { ...item };
     if ("userPrefs" in cleaned) delete cleaned.userPrefs;
     if ("selectedProviders" in cleaned) delete cleaned.selectedProviders;
+    // A widget placed from its config keeps a copy of both in there.
+    if (cleaned.widgetConfig && typeof cleaned.widgetConfig === "object") {
+      const {
+        userPrefs: _prefs,
+        selectedProviders: _picked,
+        ...config
+      } = cleaned.widgetConfig;
+      cleaned.widgetConfig = config;
+    }
     if (Array.isArray(cleaned.items)) {
       cleaned.items = cleaned.items.map(cleanItem);
     }

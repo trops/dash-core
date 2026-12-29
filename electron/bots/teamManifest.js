@@ -50,7 +50,13 @@ const {
   withoutSecrets,
   readManifestChecks,
 } = require("../checks/manifestChecks");
-const { cleanSettings, usesSetting } = require("./teamValues");
+const { cleanSettings } = require("./teamValues");
+const {
+  folderTravels,
+  sendBackOut,
+  sendBackIn,
+  resolveReviewers,
+} = require("./teamCarry");
 const { resultsBotOf } = require("../utils/resultsLink");
 const {
   exportBotSteps,
@@ -223,7 +229,7 @@ function buildTeamManifest({
     // Folders from a setting travel; one on this computer doesn't.
     const projects = [];
     for (const p of Array.isArray(bot.projects) ? bot.projects : []) {
-      if (usesSetting(p, [...settingNames, ...ownNames])) {
+      if (folderTravels(p, [...settingNames, ...ownNames])) {
         projects.push(String(p));
       } else if (String(p || "").trim()) {
         notIncluded.push(
@@ -392,7 +398,8 @@ function exportChecks(bot, roleOf, notIncluded, library = []) {
   if (!cleaned) return null;
   const checks = { ...cleaned, steps: withoutSecrets(cleaned.steps, library) };
   const steps = [];
-  for (const s of checks.steps) {
+  for (const step of checks.steps) {
+    const s = sendBackOut(step, roleOf);
     if (s.kind === "reviewer") {
       const role = roleOf.get(s.botId);
       if (!role || s.botId === bot.id) {
@@ -454,7 +461,8 @@ function importChecks(input, role, roles) {
   return {
     checks: {
       ...clean,
-      steps: clean.steps.map((s) => {
+      steps: clean.steps.map((step) => {
+        const s = sendBackIn(step, roles);
         if (s.kind !== "reviewer") return s;
         const { botId, ...rest } = s;
         return { ...rest, role: botId.slice(5) };
@@ -467,7 +475,8 @@ function importChecks(input, role, roles) {
 function checksForInstall(checks, picked) {
   if (!checks) return null;
   const steps = [];
-  for (const s of checks.steps) {
+  for (const step of checks.steps) {
+    const s = sendBackIn(step, picked);
     if (s.kind === "reviewer") {
       if (!picked.has(s.role)) continue;
       const { role, ...rest } = s;
@@ -491,21 +500,6 @@ function checksForInstall(checks, picked) {
       steps.push(copy);
     }
   }
-  return steps.length ? { ...checks, steps } : null;
-}
-
-/** Installed bots' checks with each reviewer's role turned into its bot. */
-function resolveReviewers(checks, created) {
-  if (!checks || !Array.isArray(checks.steps)) return checks;
-  const steps = checks.steps
-    .map((s) => {
-      if (!s || s.kind !== "reviewer") return s;
-      const m = /^role:(.+)$/.exec(String(s.botId || ""));
-      if (!m) return s;
-      const bot = created[m[1]];
-      return bot ? { ...s, botId: bot.id } : null;
-    })
-    .filter(Boolean);
   return steps.length ? { ...checks, steps } : null;
 }
 
@@ -666,7 +660,7 @@ function validateTeamManifest(input) {
           for (const f of e.projects) {
             if (
               !str(f, LIMITS.short) ||
-              !usesSetting(f, [...settingNames, ...ownNames])
+              !folderTravels(f, [...settingNames, ...ownNames])
             ) {
               errors.push(
                 `${where}: a folder must start with one of the team's or the bot's settings, like {workFolder}`,
