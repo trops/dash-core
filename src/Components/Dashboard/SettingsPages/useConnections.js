@@ -5,6 +5,7 @@ import {
   botPickChanges,
   buildConnections,
 } from "./connections";
+import { shownBots } from "../../Bots/teamUtils";
 
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
@@ -26,7 +27,7 @@ function useTeam(workspaceId) {
     Promise.resolve(b.list ? b.list() : [])
       .then((list) => {
         // buildConnections picks this dashboard's team from them.
-        if (alive) setBots(Array.isArray(list) ? list : []);
+        if (alive) setBots(shownBots(list));
       })
       .catch(() => {});
     Promise.resolve(b.getSettings ? b.getSettings() : null)

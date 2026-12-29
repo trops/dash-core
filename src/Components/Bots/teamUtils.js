@@ -157,3 +157,21 @@ export function offTeamSubscriptions(subscriptions, teamWorkspaceId) {
       !sameWorkspace(s.source.workspaceId, teamWorkspaceId),
   );
 }
+
+/**
+ * A helper bot (TEAM-018 AC35): it has named jobs a workflow can give it.
+ * Mirrors electron/bots/botJobs.js.
+ */
+export const isHelper = (bot) => !!(bot && Array.isArray(bot.jobs));
+
+/** One use of a helper on a line (AC36): a step, not a bot to show or pick. */
+export const isJobStep = (bot) =>
+  !!(bot && bot.doesJob && typeof bot.doesJob === "object");
+
+/** The window Edit bot opens: a helper's step opens the helper's jobs. */
+export const editOf = (bot) =>
+  isJobStep(bot) ? [bot.doesJob.bot, "does"] : [bot.id, "settings"];
+
+/** The bots a list shows: a helper once, not each step that uses it. */
+export const shownBots = (bots) =>
+  (Array.isArray(bots) ? bots : []).filter((b) => !isJobStep(b));

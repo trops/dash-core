@@ -93,6 +93,12 @@ export function setupGroups({ check = null, line = [], status = null } = {}) {
   );
   const groups = (Array.isArray(line) ? line : [])
     .filter((b) => !isLead(b))
+    // A helper on the line more than once needs the same each time.
+    .filter(
+      (b, i, all) =>
+        !b.doesJob ||
+        all.findIndex((x) => x.doesJob?.bot === b.doesJob.bot) === i,
+    )
     .map((bot) => {
       const n = byId.get(String(bot.id));
       const items = n

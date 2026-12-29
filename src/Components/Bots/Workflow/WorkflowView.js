@@ -50,15 +50,19 @@ import {
   removeBot,
   restoreOf,
   storedFirst,
-  triggerLine,
 } from "./workflowModel";
-import { StartsWhen, hasActivity, useOtherFlows } from "./WorkflowStartsWhen";
+import {
+  StartsWhen,
+  hasActivity,
+  startRow,
+  useOtherFlows,
+} from "./WorkflowStartsWhen";
 import { byHandOn } from "../../../utils/dashboardWorkflow";
 import { WorkflowLine } from "./WorkflowLine";
 import { useOpenStep } from "./useOpenStep";
 import { WorkflowHeader } from "./WorkflowHeader";
-import { teamsWithout } from "../teamUtils";
-import { BriefPanel, briefSays } from "./BriefPanel";
+import { editOf, teamsWithout } from "../teamUtils";
+import { BriefPanel, briefRow } from "./BriefPanel";
 import { useTeamActions } from "./useTeamActions";
 import { useTeamRunControls } from "./useTeamRunControls";
 import { DetailHead, EdgeRow, Field, Gap, HowItRuns } from "./WorkflowParts";
@@ -382,11 +386,7 @@ export const WorkflowView = ({
   // "By hand, or by asking the lead" (DASH-321): off, only its schedule
   // and triggers start it — Run a first job shows disabled, saying so.
   const byHand = byHandOn(workspace);
-  const trigText = entry
-    ? triggerLine({ entry, teamIds, names: flowName, byHand })
-    : byHand
-      ? "Only when you ask. Click to add a schedule."
-      : "Nothing starts it. Click to add a schedule or trigger.";
+  const start = startRow({ entry, teamIds, names: flowName, byHand });
   const lastBot = line[line.length - 1] || null;
   const cleansUp = !!(
     lastBot &&
@@ -494,6 +494,7 @@ export const WorkflowView = ({
   const botStep = selBot ? (
     <BotStepPanel
       bot={selBot}
+      bots={bots}
       team={teamSettings}
       n={selIdx + 1}
       {...open.panel}
@@ -504,7 +505,7 @@ export const WorkflowView = ({
       steps={steps}
       canUp={selIdx > 0}
       canDown={selIdx >= 0 && selIdx < line.length - 1}
-      onEdit={() => openBot(selBot.id, "settings")}
+      onEdit={() => openBot(...editOf(selBot))}
       onChange={(patch) => edit(selBot.id, patch)}
       onPickCheck={(i) => setSel(checkSel(selBot.id, i))}
       onMoveCheck={(from, to) => {
@@ -666,8 +667,7 @@ export const WorkflowView = ({
             <>
               <EdgeRow
                 icon="book"
-                title="Read the brief"
-                meta={briefSays(workspace.brief)}
+                {...briefRow(workspace.brief)}
                 testId="workflow-brief-row"
                 selected={sel === "brief"}
                 onPick={() => toggle("brief")}
@@ -677,7 +677,7 @@ export const WorkflowView = ({
           ) : null}
           <EdgeRow
             icon="play"
-            title={trigText}
+            {...start}
             testId="workflow-start"
             selected={sel === "start"}
             onPick={() => toggle("start")}

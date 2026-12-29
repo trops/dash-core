@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../Bots/BotFace";
 import { AppLogo, MadeBy, lookVars } from "./AppLogo";
 import { fieldsOf, howOf, isSignIn, madeBy, slug } from "./apps";
+import { shownBots } from "../../Bots/teamUtils";
 
 const CAN = {
   github: [
@@ -172,7 +173,7 @@ export const ConnectApp = ({
         return;
       }
       const list = await window.mainApi.bots.list().catch(() => []);
-      setBots((list || []).filter(Boolean));
+      setBots(shownBots(list).filter(Boolean));
     } catch (err) {
       if (old()) return;
       const why = String(err.message).replace(/^Couldn't connect [^:]+: /, "");

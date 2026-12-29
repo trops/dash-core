@@ -32,6 +32,8 @@ export function StepOutcome({
   on = false,
   onChange,
   onAddWidget = null,
+  says = null,
+  control = null,
 }) {
   const pass = side === "pass";
   return (
@@ -41,10 +43,12 @@ export function StepOutcome({
       testId={`workflow-${side}`}
       title={OUTCOME[side]}
       says={
-        pass
+        says ||
+        (pass
           ? passSays(nextBot)
-          : "The job stops. A step fails when it runs out of tries, or a check stops it."
+          : "The job stops. A step fails when it runs out of tries, or a check stops it.")
       }
+      control={control}
       kinds={ACTIONS}
       rows={actionRows(bot, side, workspace)}
       onSet={(kind, action) =>

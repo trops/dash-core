@@ -57,7 +57,7 @@ describe("botController — team lead wiring", () => {
   it("a lead is deleted only with its dashboard; deleting never turns it off", () => {
     assert.match(
       ctrl,
-      /const refusal = leadDeleteRefusal\(bot, \{\s*withDashboard: !!\(opts && opts\.withDashboard\),\s*\}\);\s*if \(refusal\) throw new Error\(refusal\);/,
+      /const refusal =\s*leadDeleteRefusal\(bot, \{ withDashboard: !!opts\?\.withDashboard \}\) \|\|\s*this\._store\.deleteRefusal\?\.\(bot\);\s*if \(refusal\) throw new Error\(refusal\);/,
     );
     assert.match(
       ctrl,

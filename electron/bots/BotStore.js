@@ -32,6 +32,12 @@ const {
 } = require("./botSchema");
 const { botRef } = require("./botEvents");
 const {
+  isHelper,
+  isJobStep,
+  filledStep,
+  helperDeleteRefusal,
+} = require("./botJobs");
+const {
   normalizeWorkspaceId,
   teamIdsOf,
   isOnTeam,
@@ -174,7 +180,7 @@ class BotStore {
    * @throws if validation fails
    */
   create(def, { keepId = false } = {}) {
-    const filled = withDefaults(def);
+    const filled = this._withJob(withDefaults(def));
     const { valid, errors } = validateBotDefinition(filled);
     if (!valid) {
       throw new Error(`BotStore.create: invalid bot — ${errors.join("; ")}`);
@@ -251,14 +257,33 @@ class BotStore {
       }
     }
 
+    Object.assign(merged, this._withJob(merged));
     const { valid, errors } = validateBotDefinition(merged);
     if (!valid) {
       throw new Error(`BotStore.update: invalid bot — ${errors.join("; ")}`);
     }
     data.bots[id] = merged;
+    // A helper's steps on a line do what it says now (botJobs.js).
+    const steps = isHelper(merged)
+      ? Object.values(data.bots).filter(
+          (b) => isJobStep(b) && b.doesJob.bot === id,
+        )
+      : [];
+    for (const b of steps) data.bots[b.id] = filledStep(b, merged);
     this._save(data);
     this._changed("updated", id);
+    for (const b of steps) this._changed("updated", b.id);
     return merged;
+  }
+
+  /** A helper's step with its helper's job written in (botJobs.js). */
+  _withJob(bot) {
+    return isJobStep(bot) ? filledStep(bot, this.get(bot.doesJob.bot)) : bot;
+  }
+
+  /** Why a helper bot can't be deleted now, or null (botJobs.js). */
+  deleteRefusal(bot) {
+    return helperDeleteRefusal(bot, this.list());
   }
 
   /** Delete a bot, its runs, and its working directory. */

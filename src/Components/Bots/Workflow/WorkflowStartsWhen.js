@@ -30,6 +30,7 @@ import {
   scheduleOf,
   storedFirst,
   withSchedule,
+  triggerLine,
 } from "./workflowModel";
 import { DetailHead, Field, ServiceCard, TriggerRow } from "./WorkflowParts";
 
@@ -59,6 +60,22 @@ export function useOtherFlows(allBots, workspaces, workspaceId) {
     return out;
   }, [allBots, workspaces, workspaceId]);
 }
+
+/**
+ * A widget's own words for its event (its config's `eventSays`, by event):
+ * "you press Start on a ticket". Null without any.
+ */
+export function eventWords(sub) {
+  const src = (sub && sub.source) || {};
+  const config = (src.ref && ComponentManager.config(src.ref)) || {};
+  return (config.eventSays && config.eventSays[src.event]) || null;
+}
+
+/** The line's start row: what starts a job, in words (AC37). */
+export const startRow = (about) => ({
+  title: triggerLine({ ...about, says: eventWords }),
+  meta: "Click to change what starts it.",
+});
 
 const TIME_RE = /^\d{1,2}:\d{2}$/;
 

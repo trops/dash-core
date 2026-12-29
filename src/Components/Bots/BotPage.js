@@ -49,7 +49,10 @@ import {
   tabOfPage,
 } from "./SettingsPages/pages";
 
-import { isOnTeam } from "./teamUtils";
+import { isHelper, isOnTeam } from "./teamUtils";
+import { HelperIcon } from "./Workflow/WorkflowParts";
+import { prettyServer } from "../Settings/details/botDetailOptions";
+
 /**
  * BotPage — everything about one bot in one window (DASH-287, the Bot
  * settings mockup; dash-react's `Screens/Bot settings`): a SettingsModal
@@ -137,6 +140,26 @@ function useDashTeamBot(botId, look, version) {
     pending: can && !mine,
   };
 }
+
+/** Its character, or a helper's icon. */
+const BotFace = ({ bot, children }) =>
+  isHelper(bot) ? (
+    <HelperIcon bot={bot} size={36} />
+  ) : (
+    <BotCharacter bot={bot} size={40}>
+      {children}
+    </BotCharacter>
+  );
+
+/** A helper's status: no AI, its connection, the workflow it helps in. */
+const helperLine = (bot, row) => {
+  const uses = (bot.mcpServers || []).map(prettyServer).join(", ");
+  return [
+    "No AI",
+    uses ? `uses ${uses}` : null,
+    row && row.step ? `helps in ${row.workflow}` : "not in a workflow",
+  ];
+};
 
 export const BotPage = ({
   botId,
@@ -296,10 +319,10 @@ export const BotPage = ({
           : ws
             ? ws.name
             : "No dashboard";
+  const helps = isHelper(bot);
   const statusLine = [
     status === "Idle" ? (canPause ? "On" : null) : status,
-    place,
-    isLead ? null : talkLine,
+    ...(helps ? helperLine(bot, oneRow) : [place, isLead ? null : talkLine]),
     bot.installedFrom
       ? `From ${bot.installedFrom.package} v${bot.installedFrom.version}`
       : null,
@@ -449,11 +472,11 @@ export const BotPage = ({
           padding="px-5 py-4"
           closeIconSize="h-[13px] w-[13px]"
           avatar={
-            <BotCharacter bot={bot} size={40}>
+            <BotFace bot={bot}>
               <ChatAvatar size="lg" color={avatarFamily(bot)}>
                 {initialsOf(bot.name)}
               </ChatAvatar>
-            </BotCharacter>
+            </BotFace>
           }
           title={bot.name || "Untitled bot"}
           status={<span data-testid="bot-page-status">{statusLine}</span>}

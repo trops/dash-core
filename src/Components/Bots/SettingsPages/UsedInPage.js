@@ -6,7 +6,7 @@ import {
   ListRow,
   useDashTokens,
 } from "@trops/dash-react";
-import { botNumber, lineBots } from "../Workflow/workflowModel";
+import { botPlaces, lineBots } from "../Workflow/workflowModel";
 import {
   TRACKER_INFO,
   TRACKER_TYPE,
@@ -33,6 +33,10 @@ const EMPTY = [];
 // The ids of the teams (dashboards) a bot is on, and "is it on this one"
 // (DASH-347's, one place for the app).
 export { botTeamIds, isOnTeam };
+
+/** "step 3", or "steps 3, 7 and 11" for a helper used more than once. */
+export const stepsText = (steps) =>
+  `step${steps.length > 1 ? "s" : ""} ${andList(steps.map(String))}`;
 
 /**
  * One row per team the bot is on, in its membership order.
@@ -71,7 +75,8 @@ export function usedIn(bot, bots = [], workspaces = [], names = {}) {
     const team = (bots || []).filter((b) => b && isOnTeam(b, id));
     // Its number on the Workflow, where only bots are numbered ("step 3 of
     // Fix DASH bugs").
-    const step = isLead ? null : botNumber(lineBots(team), bot.id) || null;
+    const steps = isLead ? [] : botPlaces(lineBots(team), bot);
+    const step = steps[0] || null;
     return {
       key: id,
       team: ws.name,
@@ -81,7 +86,7 @@ export function usedIn(bot, bots = [], workspaces = [], names = {}) {
       place: isLead
         ? "its lead"
         : step
-          ? `step ${step} of ${workflow}`
+          ? `${stepsText(steps)} of ${workflow}`
           : "not in the workflow",
       ws,
     };

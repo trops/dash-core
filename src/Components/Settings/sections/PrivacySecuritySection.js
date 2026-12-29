@@ -22,6 +22,7 @@ import { normalizeGrantsByProviderType } from "../../../utils/normalizeGrantsByP
 import { applyToolToggle } from "./applyToolToggle";
 import { applyPathRemoval } from "./applyPathRemoval";
 import { applyDomainItemRemoval } from "./applyDomainItemRemoval";
+import { shownBots } from "../../Bots/teamUtils";
 
 /**
  * Privacy & Security
@@ -92,7 +93,7 @@ const PrivacySecurityBody = ({ workspaces }) => {
           Promise.resolve(api.bots.list()).catch(() => []),
           Promise.resolve(api.bots.listDashTeam?.()).catch(() => []),
         ]);
-        setBots([...(mine || []), ...(team || [])]);
+        setBots([...shownBots(mine), ...(team || [])]);
       }
       if (!api?.widgetMcp?.listAll) {
         setRows([]);

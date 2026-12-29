@@ -18,12 +18,13 @@ const {
   accountsResolver,
   runnerWorkspaceDeps,
 } = require("../bots/botAccounts");
-const { runSteps, hasSteps, setupPromptSection } = require("../bots/botSteps");
+const { hasSteps, setupPromptSection } = require("../bots/botSteps");
 const { runStepCommand, testBlockOf } = require("../bots/stepCommand");
 const { skipsInTest, skippedAnswer, SKIP_PREFIX } = require("../bots/selfTest");
 const { runEnv } = require("../bots/runEnv");
 const { gitSignInEnv } = require("../bots/gitSignIn");
 const { contextEnv } = require("../jobs/jobContext");
+const { isJobStep, passedOn, runStepsOf } = require("../bots/botJobs");
 const { lastJsonObject } = require("../bots/answerJson");
 const { checksLine, ledgerOf } = require("../jobs/jobLedger");
 
@@ -165,7 +166,7 @@ async function runBotSteps(
       : { item: null, workspace: null };
   const saved = savedValues(ctl, jobId, botId);
   const handoff = answer ? lastJsonObject(answer) : null;
-  const res = await runSteps(list, {
+  const res = await runStepsOf(resolved, list, {
     which,
     scope: {
       setup: saved.setup || {},
@@ -337,6 +338,21 @@ async function setupThenRun(
     jobId && ctl._jobs && typeof ctl._jobs.contextOf === "function"
       ? ctl._jobs.contextOf(jobId)
       : null;
+  // A helper's step passes on what it was handed and what its job adds.
+  const own = ctl._store.get(botId);
+  const given = isJobStep(own) ? handedTo(ctl, jobId, botId) : null;
+  const handedOn = isJobStep(own)
+    ? {
+        ...(runOpts.handedOn || {}),
+        ...(given || {}),
+        handoff: passedOn(
+          (given || runOpts.handedOn || {}).handoff,
+          own.gives,
+          res.values,
+        ),
+        undone: res.undone || null,
+      }
+    : null;
   const before = runOpts.teamContext || null;
   const teamContext =
     now || before
@@ -349,6 +365,7 @@ async function setupThenRun(
   return run({
     ...runOpts,
     prompt,
+    ...(handedOn ? { handedOn } : {}),
     ...(teamContext ? { teamContext } : {}),
   });
 }

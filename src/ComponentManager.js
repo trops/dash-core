@@ -453,6 +453,8 @@ export const ComponentManager = {
             userConfig: c["userConfig"],
             styles: "styles" in c ? c["styles"] : {},
             events: "events" in c ? c["events"] : [],
+            // An event in the workflow's words: { [event]: "you press Start" }.
+            eventSays: c["eventSays"] || {},
             eventHandlers: "eventHandlers" in c ? c["eventHandlers"] : [],
             providers: "providers" in c ? c["providers"] : [],
             notifications: "notifications" in c ? c["notifications"] : [],

@@ -188,6 +188,10 @@ async function checkContext(goal, step, task = null, over = null) {
   if (goal && goal.flow && goal.flow.botId && bots.gitToken) {
     try {
       token = await bots.gitToken(goal.flow.botId);
+      const kind = step && step.check && step.check.kind;
+      if (!token && kind === "pr-ci" && bots.helperGitToken) {
+        token = await bots.helperGitToken(goal.flow.botId);
+      }
     } catch (_e) {
       token = null;
     }

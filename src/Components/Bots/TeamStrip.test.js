@@ -162,3 +162,16 @@ describe("TeamStrip", () => {
     expect(screen.getByText("Workflow")).toBeInTheDocument();
   });
 });
+
+// TEAM-018: a helper's steps on the line aren't bots of their own.
+it("counts a helper once, however many steps it does", () => {
+  const helper = { id: "h", name: "Tickets", jobs: [{ id: "move" }] };
+  const steps = ["s1", "s2"].map((id) => ({
+    id,
+    name: "Tickets",
+    doesJob: { bot: "h", job: "move" },
+  }));
+  const bots = [triage, helper, ...steps];
+  render(<TeamStrip workspace={WS} team={{ bots, members: bots }} />);
+  expect(screen.getByTestId("team-name")).toHaveTextContent("2 bots");
+});

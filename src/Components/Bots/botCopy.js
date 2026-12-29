@@ -8,6 +8,10 @@
 // What a bot does: copied (deeply — the copy shares nothing with it).
 const COPIED = [
   "instructions",
+  // Its sentence on the workflow; a helper's jobs and icon.
+  "says",
+  "jobs",
+  "icon",
   // Its skills (the Create window's copy detail lists them, mark 72).
   "skills",
   "provider",

@@ -28,6 +28,8 @@ import {
 } from "./botDetailOptions";
 import { BotSettingsPage } from "../../Bots/SettingsPages/BotSettingsPage";
 import { changedCount, pageText } from "../../Bots/SettingsPages/pages";
+import { useHelperJobs } from "../../Bots/SettingsPages/useHelperJobs";
+import { usesOf } from "../../Bots/helperJobs";
 import { useStagedExtras } from "../../Bots/SettingsPages/staged";
 
 /**
@@ -47,7 +49,7 @@ function getMainApi() {
 }
 
 // A copied bot's settings the form doesn't show, saved as they came.
-const CARRIED = ["modelSelection", "allowedTools"];
+const CARRIED = ["modelSelection", "allowedTools", "says", "icon"];
 const carried = (initial) =>
   Object.fromEntries(
     CARRIED.filter((k) => initial[k] !== undefined).map((k) => [k, initial[k]]),
@@ -121,6 +123,14 @@ export const BotDetail = ({
   const [stepTexts, setStepTexts] = useState(() => stepTextsOf(from));
   const stepLists = useMemo(() => readStepTexts(stepTexts), [stepTexts]);
   const program = provider === PROGRAM_SOURCE;
+  // A helper's jobs (TEAM-018 AC35): it needs no instructions, and there's
+  // no answer of an AI to test.
+  const helper = useHelperJobs(from);
+  const helps = !!helper.jobs;
+  const jobUses = useMemo(
+    () => (bot && helps ? usesOf(bot, bots, bot.workspaceId) : {}),
+    [bot, helps, bots],
+  );
   // Settings › AI: the backend, each job's default model and style, limits.
   const [ai, setAi] = useState(null);
   useEffect(() => {
@@ -342,6 +352,7 @@ export const BotDetail = ({
     team,
     ownSettings,
     settingValues,
+    jobs: helper.typed,
   });
   const [baseline, setBaseline] = useState(snapshot);
   // The window's staged extras (sends to, team tasks) count too (DASH-287).
@@ -645,7 +656,9 @@ export const BotDetail = ({
   const needsTest = false;
   const canSave =
     name.trim() &&
-    (hasBuiltin || (program ? !!(step && step.use) : instructions.trim())) &&
+    (hasBuiltin ||
+      helps ||
+      (program ? !!(step && step.use) : instructions.trim())) &&
     !saving &&
     (isCreating || dirty);
   // What the footer says about testing: a new bot changed since its test.
@@ -656,6 +669,7 @@ export const BotDetail = ({
 
   const canTest =
     !hasBuiltin &&
+    !helps &&
     !!name.trim() &&
     (program ? !!(step && step.use) : !!instructions.trim()) &&
     botTest.phase !== "testing";
@@ -682,7 +696,8 @@ export const BotDetail = ({
     setError(null);
     setJustSaved(false);
     // Steps that aren't a JSON list can't be saved (DASH-221).
-    if (stepLists.error) return setError(stepLists.error);
+    if (stepLists.error || helper.error)
+      return setError(stepLists.error || helper.error);
     const edited = formDefinition();
     setSaving(true);
     try {
@@ -779,6 +794,7 @@ export const BotDetail = ({
         : {}),
       // Its setup, teardown and always (DASH-221).
       ...stepFields(stepTexts, stepLists, from),
+      ...(helps ? { jobs: helper.jobs } : {}),
     };
   }
 
@@ -812,7 +828,9 @@ export const BotDetail = ({
   // Add bot's title and the dot on its first step (DASH-288).
   const needsJob =
     !name.trim() ||
-    (!hasBuiltin && (program ? !(step && step.use) : !instructions.trim()));
+    (!hasBuiltin &&
+      !helps &&
+      (program ? !(step && step.use) : !instructions.trim()));
   const status = {
     changes,
     canSave: !!canSave,
@@ -871,7 +889,7 @@ export const BotDetail = ({
     ...{ newResultDescription, setNewResultDescription, stepTexts },
     ...{ setStepTexts, stepLists, ownSettings, settingValues },
     ...{ setOwnSettings, setSettingValues, saving, extras },
-    ...{ toolSelections, setToolSelections, newBot },
+    ...{ toolSelections, setToolSelections, newBot, helper, jobUses, bots },
   };
   // Several pages, one under another, each under its title (the tests show
   // every page at once this way).

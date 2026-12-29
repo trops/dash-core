@@ -17,7 +17,7 @@ import {
 } from "@trops/dash-react";
 import { BotCharacter } from "../../Bots/BotCharacter";
 import { initialsOf } from "../../Bots/TeamStrip";
-import { isOnTeam } from "../../Bots/teamUtils";
+import { isHelper, isOnTeam, shownBots } from "../../Bots/teamUtils";
 import { registryPageUrl } from "../../Create/createModel";
 
 /**
@@ -67,6 +67,9 @@ const isMine = (b) => !!b && b.role !== "lead" && b.system !== "dash-team";
 export function botLine(bot) {
   const d = String((bot && (bot.description || bot.summary)) || "").trim();
   if (d) return d;
+  // A helper's jobs (TEAM-018 AC35): it has no instructions.
+  if (isHelper(bot) && bot.jobs.length)
+    return `${bot.jobs.map((j) => j.name).join(" · ")}. No AI.`;
   // Its first line of words: a Markdown heading's marks left out.
   const first = String((bot && bot.instructions) || "")
     .split("\n")
@@ -216,7 +219,7 @@ export const AddBotsWindow = ({
     setError(null);
     const b = botsApi();
     Promise.resolve(b && b.list ? b.list() : [])
-      .then((all) => alive && setMine(list(all)))
+      .then((all) => alive && setMine(shownBots(all)))
       .catch(() => alive && setMine([]));
     Promise.resolve(
       b && b.searchRegistry ? b.searchRegistry({ query: "", type: null }) : [],

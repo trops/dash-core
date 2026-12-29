@@ -27,6 +27,9 @@ import {
   stepSummary,
 } from "./WorkflowParts";
 import { StepOutcome } from "./StepOutcome";
+import { HelperStepPanel } from "./HelperStepPanel";
+import { StepSays } from "./StepSays";
+import { helperOf } from "../helperJobs";
 import { WaysPicker } from "../../Messages/WaysPicker";
 
 /**
@@ -280,6 +283,7 @@ function BotChecks({ bot, steps, added, onPick, onMove, onRemove, onAdd }) {
 
 /**
  * @param {object} bot
+ * @param {object[]} [bots]  the team's bots (a helper's step reads its helper)
  * @param {object} [team]    the team's settings (what its bots may do)
  * @param {number} n         its number on the line (only bots are numbered)
  * @param {number} of        how many bots the line has
@@ -301,6 +305,7 @@ function BotChecks({ bot, steps, added, onPick, onMove, onRemove, onAdd }) {
  */
 export function BotStepPanel({
   bot,
+  bots = [],
   team = null,
   n,
   of = n,
@@ -326,6 +331,7 @@ export function BotStepPanel({
   onRemove,
 }) {
   const t = useDashTokens();
+  const helper = helperOf(bot, bots);
   return (
     <>
       <DetailHead
@@ -359,60 +365,78 @@ export function BotStepPanel({
           </div>
         }
       />
-      <Card variant="outline" padding="px-3 py-3">
-        <div
-          className="grid gap-x-3 gap-y-2 text-sm"
-          style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}
-          data-testid="workflow-bot-summary"
-        >
-          {stepSummary(bot, team).map(([k, v]) => (
-            <React.Fragment key={k}>
-              <span className={`text-xs ${t.muted}`}>{k}</span>
-              <div
-                className={`min-w-0 break-words ${t.text}`}
-                // SOUL.md's first two lines, so the checks stay in view;
-                // Edit bot has all of it.
-                style={
-                  k === "SOUL.md"
-                    ? {
-                        display: "-webkit-box",
-                        WebkitBoxOrient: "vertical",
-                        WebkitLineClamp: 2,
-                        overflow: "hidden",
-                      }
-                    : undefined
-                }
-              >
-                {v.map((line, i) => (
-                  <div key={i}>{line}</div>
-                ))}
-              </div>
-            </React.Fragment>
-          ))}
-        </div>
-      </Card>
-      <BotLimits bot={bot} on={at === "work"} onEdit={onChange} />
-      <BotChecks
-        bot={bot}
-        steps={steps}
-        added={added}
-        onPick={onPickCheck}
-        onMove={onMoveCheck}
-        onRemove={onRemoveCheck}
-        onAdd={onAddCheck}
-      />
-      {["pass", "fail"].map((side) => (
-        <StepOutcome
-          key={`${bot.id}-${side}`}
-          side={side}
+      <StepSays bot={bot} onChange={onChange} />
+      {helper ? (
+        <HelperStepPanel
           bot={bot}
-          workspace={workspace}
-          nextBot={nextBot}
-          on={at === side}
+          helper={helper}
           onChange={onChange}
-          onAddWidget={side === "pass" ? onAddWidget : onAddActivity}
+          outcome={{
+            bot,
+            workspace,
+            nextBot,
+            onChange,
+            onAddWidget: null,
+          }}
         />
-      ))}
+      ) : (
+        <>
+          <Card variant="outline" padding="px-3 py-3">
+            <div
+              className="grid gap-x-3 gap-y-2 text-sm"
+              style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}
+              data-testid="workflow-bot-summary"
+            >
+              {stepSummary(bot, team).map(([k, v]) => (
+                <React.Fragment key={k}>
+                  <span className={`text-xs ${t.muted}`}>{k}</span>
+                  <div
+                    className={`min-w-0 break-words ${t.text}`}
+                    // SOUL.md's first two lines, so the checks stay in view;
+                    // Edit bot has all of it.
+                    style={
+                      k === "SOUL.md"
+                        ? {
+                            display: "-webkit-box",
+                            WebkitBoxOrient: "vertical",
+                            WebkitLineClamp: 2,
+                            overflow: "hidden",
+                          }
+                        : undefined
+                    }
+                  >
+                    {v.map((line, i) => (
+                      <div key={i}>{line}</div>
+                    ))}
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+          </Card>
+          <BotLimits bot={bot} on={at === "work"} onEdit={onChange} />
+          <BotChecks
+            bot={bot}
+            steps={steps}
+            added={added}
+            onPick={onPickCheck}
+            onMove={onMoveCheck}
+            onRemove={onRemoveCheck}
+            onAdd={onAddCheck}
+          />
+          {["pass", "fail"].map((side) => (
+            <StepOutcome
+              key={`${bot.id}-${side}`}
+              side={side}
+              bot={bot}
+              workspace={workspace}
+              nextBot={nextBot}
+              on={at === side}
+              onChange={onChange}
+              onAddWidget={side === "pass" ? onAddWidget : onAddActivity}
+            />
+          ))}
+        </>
+      )}
       <StepFooter
         canUp={canUp}
         canDown={canDown}

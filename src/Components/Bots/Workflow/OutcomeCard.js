@@ -45,6 +45,8 @@ export function OutcomeCard({
   others = [],
   onWire,
   adds = [],
+  // Beside + Add: what a helper's step does when it fails (AC36).
+  control = null,
 }) {
   const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState(false); // a widget not picked yet
@@ -101,16 +103,19 @@ export function OutcomeCard({
             <SubHeading3 as="h3" padding={false} title={title} />
             <Caption>{says}</Caption>
           </div>
-          <Button2
-            size="sm"
-            ariaLabel={`Add to ${title}`}
-            onClick={() => setMenu((m) => !m)}
-          >
-            <span className="flex items-center gap-1.5">
-              <FontAwesomeIcon icon={menu ? "xmark" : "plus"} />
-              {menu ? "Close" : "Add"}
-            </span>
-          </Button2>
+          <div className="flex items-center gap-2 shrink-0">
+            {control}
+            <Button2
+              size="sm"
+              ariaLabel={`Add to ${title}`}
+              onClick={() => setMenu((m) => !m)}
+            >
+              <span className="flex items-center gap-1.5">
+                <FontAwesomeIcon icon={menu ? "xmark" : "plus"} />
+                {menu ? "Close" : "Add"}
+              </span>
+            </Button2>
+          </div>
         </div>
         {menu ? (
           <div className="p-1.5" style={LINE}>

@@ -59,7 +59,9 @@ module.exports = {
     }
     const ledger = module.exports._ledgerOf.call(this, event.jobId);
     if (!ledger) return true;
-    const gate = gateFor(ledger, event.originBotId, bot.name || "the next bot");
+    // Past a step its dry run skips, the handoff is the bot's before it.
+    const from = event.passedFrom || event.originBotId;
+    const gate = gateFor(ledger, from, bot.name || "the next bot");
     if (gate.ok) return true;
     if (this._jobs && typeof this._jobs.blockStep === "function") {
       this._jobs.blockStep(event.jobId, {

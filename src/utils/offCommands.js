@@ -37,6 +37,20 @@ const STEP_LISTS = [
 export function offCommands(bots) {
   const out = [];
   for (const bot of Array.isArray(bots) ? bots : []) {
+    // A helper's jobs; the steps that do them are written from it (AC36).
+    if (bot && bot.doesJob) continue;
+    for (const j of Array.isArray(bot && bot.jobs) ? bot.jobs : []) {
+      for (const s of Array.isArray(j && j.steps) ? j.steps : []) {
+        if (!s || s.held !== true || !s.run) continue;
+        out.push({
+          botId: bot.id == null ? null : String(bot.id),
+          bot: bot.name || "A bot",
+          stepId: `setup:${j.id}:${s.name || ""}`,
+          step: `${j.name} › ${s.name || "a step"}`,
+          command: String(s.run),
+        });
+      }
+    }
     // Its setup, teardown and always commands from a team file (DASH-239).
     for (const [which, label] of STEP_LISTS) {
       for (const s of Array.isArray(bot && bot[which]) ? bot[which] : []) {
@@ -122,15 +136,18 @@ export function turnOnAll(checks) {
  */
 export function turnOnSteps(bot) {
   const out = {};
-  for (const [which] of STEP_LISTS) {
-    const list = bot && bot[which];
-    if (!Array.isArray(list)) continue;
-    out[which] = list.map((s) => {
+  const on = (list) =>
+    list.map((s) => {
       if (!s || s.held !== true) return s;
       const { held: _h, ...rest } = s;
       return rest;
     });
+  for (const [which] of STEP_LISTS) {
+    const list = bot && bot[which];
+    if (Array.isArray(list)) out[which] = on(list);
   }
+  if (bot && Array.isArray(bot.jobs))
+    out.jobs = bot.jobs.map((j) => ({ ...j, steps: on(j.steps || []) }));
   return out;
 }
 

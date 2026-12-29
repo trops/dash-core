@@ -105,6 +105,8 @@ export function widgetJob(job, goals = {}, ahead = [], urls = {}) {
       const said = stepParts(s);
       return {
         id: s.id,
+        // Whose step it is: two steps can have one bot's name (a helper's).
+        botId: s.botId || null,
         name: s.botName || "A bot",
         lead: byLead(s),
         status: s.status,
@@ -116,7 +118,10 @@ export function widgetJob(job, goals = {}, ahead = [], urls = {}) {
         endedAt: s.endedAt || null,
       };
     }),
-    next: (ahead || []).map((b) => ({ name: b.botName || "A bot" })),
+    next: (ahead || []).map((b) => ({
+      botId: b.botId || null,
+      name: b.botName || "A bot",
+    })),
   };
 }
 

@@ -157,7 +157,7 @@ it("draws the line: trigger, the bots in order with their checks, end", async ()
   expect(rows[0]).toMatch(/^Triage1 check$/);
   expect(rows[1]).toMatch(/^Coder⏸ Your OK$/);
   expect(screen.getByTestId("workflow-start")).toHaveTextContent(
-    "Weekdays at 09:00 · or when you ask",
+    "Starts weekdays at 09:00, or when you ask",
   );
 });
 
@@ -389,7 +389,7 @@ it("By hand, or by asking the lead: flips and saves", async () => {
   );
   expect(sw()).not.toBeChecked();
   expect(screen.getByTestId("workflow-start")).toHaveTextContent(
-    /^Weekdays at 09:00$/,
+    /^Starts weekdays at 09:00Click/,
   );
   fireEvent.click(sw());
   expect(onSaveWorkflow).toHaveBeenLastCalledWith({ byHand: true });
@@ -1734,7 +1734,7 @@ it("Read the brief is above What starts a job; unsaved words ask first", async (
     />,
   );
   const row = screen.getByTestId("workflow-brief-row");
-  expect(row).toHaveTextContent("Read the briefShip fixes");
+  expect(row).toHaveTextContent("Ship fixesThe brief.");
   expect(
     row.compareDocumentPosition(screen.getByTestId("workflow-start")) &
       Node.DOCUMENT_POSITION_FOLLOWING,

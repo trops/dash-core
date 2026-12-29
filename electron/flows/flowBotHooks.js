@@ -7,6 +7,7 @@
  */
 "use strict";
 
+const { isHelper } = require("../bots/botJobs");
 const { isLead } = require("../bots/teamLeads");
 const { isOnTeam, teamOf } = require("../bots/teams");
 const { normalizeMcpResult } = require("../bots/mcpResult");
@@ -176,6 +177,17 @@ function flowBotHooks(ctl) {
       const bot = ctl._store.get(botId);
       if (!bot || !ctl._gitTokenFor) return null;
       return ctl._gitTokenFor(bot);
+    },
+    // The sign-in of the team's helper that has one (Version control), for
+    // a check that only reads the pull request's tests (TEAM-018 AC35).
+    helperGitToken: async (botId) => {
+      const bot = ctl._store.get(botId);
+      if (!bot || bot.workspaceId == null || !ctl._gitTokenFor) return null;
+      for (const b of teamOf(ctl._store.list(), bot.workspaceId)) {
+        const token = isHelper(b) ? await ctl._gitTokenFor(b) : null;
+        if (token) return token;
+      }
+      return null;
     },
     listBots: (workspaceId) => teamOf(ctl._store.list(), workspaceId),
 
