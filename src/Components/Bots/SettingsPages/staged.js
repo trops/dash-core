@@ -1,19 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  HANDS_ON,
-  sendToSave,
-  sendsWorkTo,
-  stopSendingSave,
-} from "../checksView";
-
-import { isOnTeam } from "../teamUtils";
+import { useCallback, useEffect, useState } from "react";
 /**
- * The Bot settings window's staged extras (DASH-287): edits on "When it
- * runs" that aren't fields of the bot itself — where it sends its work
- * (other bots' triggers, and what it sends) and a lead's team tasks via
- * MCP (team settings). They wait in the form with its other edits, count
- * as unsaved changes, and are saved by the footer's Save (or dropped by
- * Discard) through the same IPC calls that saved them right away before.
+ * Dashboard settings' staged edits that aren't a bot's own fields: a team's
+ * tasks via MCP. They wait with the page's other edits and are saved by the
+ * footer's Save (or dropped by Discard).
  */
 
 const botsApi = () =>
@@ -21,117 +10,6 @@ const botsApi = () =>
   null;
 
 const WAIT_DEFAULT = "4";
-
-/** Where it sends its work, staged: adds and removes, and what it sends. */
-export function useSendsDraft(bot, bots = []) {
-  const [adds, setAdds] = useState([]); // target bot ids
-  const [removes, setRemoves] = useState([]); // { id, eventType }
-  const savedHandsOn =
-    bot && bot.checks && HANDS_ON.includes(bot.checks.handsOn)
-      ? bot.checks.handsOn
-      : "answer";
-  const [handsOn, setHandsOn] = useState(savedHandsOn);
-  // Saved here before the list catches up.
-  const [savedBots, setSavedBots] = useState({});
-  const team = useMemo(
-    () =>
-      (bots || [])
-        .filter(
-          (b) =>
-            b && bot && b.workspaceId != null && isOnTeam(b, bot.workspaceId),
-        )
-        .map((b) => (savedBots[b.id] ? { ...b, ...savedBots[b.id] } : b)),
-    [bots, bot, savedBots],
-  );
-  const { targets: savedTargets, choices: savedChoices } = useMemo(
-    () => (bot ? sendsWorkTo(bot, team) : { targets: [], choices: [] }),
-    [bot, team],
-  );
-  const removed = (t) =>
-    removes.some((r) => r.id === t.id && r.eventType === t.eventType);
-  const targets = [
-    ...savedTargets.filter((t) => !removed(t)),
-    ...adds.map((id) => {
-      const c = savedChoices.find((x) => x.id === id) || {};
-      return { key: `add:${id}`, id, name: c.name || id, staged: true };
-    }),
-  ];
-  const choices = [
-    ...savedChoices.filter((c) => !adds.includes(c.id)),
-    ...savedTargets
-      .filter(removed)
-      .map((t) => ({ key: `back:${t.id}`, id: t.id, name: t.name, back: t })),
-  ];
-  const add = (key) => {
-    const c = choices.find((x) => x.key === key);
-    if (!c) return;
-    if (c.back) {
-      setRemoves((r) =>
-        r.filter(
-          (x) => !(x.id === c.back.id && x.eventType === c.back.eventType),
-        ),
-      );
-    } else {
-      setAdds((a) => (a.includes(c.id) ? a : [...a, c.id]));
-    }
-  };
-  const remove = (t) => {
-    if (t.staged) setAdds((a) => a.filter((id) => id !== t.id));
-    else setRemoves((r) => [...r, { id: t.id, eventType: t.eventType }]);
-  };
-  const pending = {
-    ...(adds.length ? { adds } : {}),
-    ...(removes.length ? { removes } : {}),
-    ...(handsOn !== savedHandsOn ? { handsOn } : {}),
-  };
-  const count =
-    (adds.length || removes.length ? 1 : 0) +
-    (handsOn !== savedHandsOn ? 1 : 0);
-
-  const save = async () => {
-    const api = botsApi();
-    if (!api || !api.save || !bot || !count) return;
-    const latest = async (id) => {
-      const fresh =
-        api.get && (await Promise.resolve(api.get(id)).catch(() => null));
-      return fresh || team.find((b) => b.id === id) || null;
-    };
-    const done = {};
-    for (const id of adds) {
-      const target = await latest(id);
-      if (!target) throw new Error("a bot it sends to no longer exists");
-      const change = sendToSave(target, bot);
-      await api.save(change);
-      done[id] = change;
-    }
-    for (const r of removes) {
-      const target = await latest(r.id);
-      if (!target) continue;
-      const change = stopSendingSave(target, r.eventType);
-      await api.save(change);
-      done[r.id] = change;
-    }
-    if (handsOn !== savedHandsOn) {
-      const me = (await latest(bot.id)) || bot;
-      await api.save({ id: bot.id, checks: { ...me.checks, handsOn } });
-    }
-    setSavedBots((m) => ({ ...m, ...done }));
-    setAdds([]);
-    setRemoves([]);
-  };
-  return {
-    targets,
-    choices,
-    add,
-    remove,
-    handsOn,
-    setHandsOn,
-    hasChecks: !!(bot && bot.checks && (bot.checks.steps || []).length),
-    pending,
-    count,
-    save,
-  };
-}
 
 /**
  * A team's tasks via MCP, staged: { takes, asks, wait } (Dashboard
@@ -213,26 +91,5 @@ export function useTeamTasksDraft(workspaceId, enabled) {
       : {},
     count: changed.length,
     save,
-  };
-}
-
-/**
- * Both, for the form: `count` unsaved changes and `save()` after the bot's
- * own save. Off (nothing loaded or counted) outside the window.
- */
-export function useStagedExtras(bot, bots, enabled) {
-  const on = !!enabled && !!bot && !!bot.id;
-  const sends = useSendsDraft(on ? bot : null, bots);
-  // A lead's team tasks moved to Dashboard settings › Team (John,
-  // 2026-12-17, DASH-338): not staged in the bot window any more.
-  const count = sends.count;
-  return {
-    sends,
-    tasks: null,
-    count,
-    dirty: count > 0,
-    save: async () => {
-      await sends.save();
-    },
   };
 }
