@@ -32,12 +32,12 @@ const Win = ({ title, onClose, left = null, children, action }) => (
     >
       <PanelHeader title={title} />
       <div
-        className="flex flex-col gap-4 p-5 overflow-y-auto"
+        className="flex flex-col gap-4 p-4 overflow-y-auto"
         style={{ maxHeight: "65vh" }}
       >
         {children}
       </div>
-      <div className="flex items-center gap-2 px-5 py-3" style={LINE}>
+      <div className="flex items-center gap-2 px-4 py-3" style={LINE}>
         {left}
         <span className="flex-1" />
         <Button2 title="Cancel" onClick={onClose} />
@@ -105,7 +105,13 @@ export function AllowCommands({
       onClose={onClose}
       left={
         onRemoveStep ? (
-          <Button3 title="Remove its step…" onClick={() => setRemoving(true)} />
+          // Its words line up with the text above, not its box.
+          <span style={{ marginLeft: -12 }}>
+            <Button3
+              title="Remove its step…"
+              onClick={() => setRemoving(true)}
+            />
+          </span>
         ) : null
       }
       action={
