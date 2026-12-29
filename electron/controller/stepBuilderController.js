@@ -29,6 +29,8 @@ const { expandHome } = require("../bots/botSteps");
 const { githubRepoOf } = require("../bots/teamStepValues");
 
 const TRIES = 2;
+// The files server's own look-up of what it may touch.
+const FOLDERS = "list_allowed_directories";
 const said = (e, or) => (e && e.message) || or;
 
 /** The team's settings a step can use: [{ name: "repo.url", label }]. */
@@ -87,6 +89,29 @@ function createStepBuilder(bots) {
     return bots._messageServer(name);
   };
 
+  /**
+   * The folders a files connection may use, so nobody is asked for a path
+   * Dash can look up. What can't be read is left out.
+   */
+  const withFolders = async (c) => {
+    const files =
+      (c.names || (c.actions || []).map((a) => a.name)).includes(FOLDERS) ||
+      /filesystem/i.test(c.type || "");
+    if (!files) return c;
+    try {
+      const r = await bots._useConnection(c.name, FOLDERS, {});
+      const folders = r.isError
+        ? []
+        : String(r.text || "")
+            .split("\n")
+            .map((l) => l.trim())
+            .filter((l) => /^(\/|~|[A-Za-z]:\\)/.test(l));
+      return folders.length ? { ...c, folders: folders.join(", ") } : c;
+    } catch (_e) {
+      return c;
+    }
+  };
+
   const withActions = async (name) => {
     const { tools, allowed } = await open(name);
     return { name, actions: actionsOf(tools, allowed) };
@@ -121,7 +146,7 @@ function createStepBuilder(bots) {
       const settings = settingsFor(
         workspaceId ? bots._store.getTeamSettings(workspaceId) : null,
       );
-      let have = connections();
+      let have = await Promise.all(connections().map(withFolders));
       let wrong = null;
       for (let n = 1; n <= TRIES; n++) {
         const record = await bots._run(lead.id, {
