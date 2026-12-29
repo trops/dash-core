@@ -151,9 +151,7 @@ describe("Create — the window and its first screen (mark 64)", () => {
     setup();
     fireEvent.click(screen.getByText("pick bot"));
     expect(title()).toHaveTextContent("Making a bot");
-    expect(
-      screen.getByText("How do you want to make it?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("How do you want to make it?")).toBeInTheDocument();
     fireEvent.click(screen.getByText("← Back"));
     expect(title()).toHaveTextContent("Create");
     expect(screen.getByTestId("lead-stub")).toBeInTheDocument();
@@ -213,9 +211,7 @@ describe("Create — ways (mark 69)", () => {
       making: { kind: "bot", target: { id: "ws1", name: "Code Factory" } },
     });
     fireEvent.click(screen.getByText("stub back"));
-    expect(
-      screen.getByText("How do you want to make it?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("How do you want to make it?")).toBeInTheDocument();
   });
 
   test("Ask AI instead from a way's screen opens the conversation", () => {
