@@ -128,6 +128,14 @@ export function jobResult(job) {
   return null;
 }
 
+/** The pull request a job's bots opened: its url, or null. */
+export function jobChange(job) {
+  const r = jobResult(job);
+  return r && /\/(pull|pulls|merge_requests|pull-requests)\/\d+/.test(r.url)
+    ? r.url
+    : null;
+}
+
 /**
  * The Steps section's lines (the mockup): each step's bot, what it did
  * (why it failed, for a failed one) and its state; then the bots still to

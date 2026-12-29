@@ -4,11 +4,11 @@
  */
 
 /**
- * The statuses that open a step on their own: what you need to act on. A bot
- * at work stays folded (John, 2026-12-29: "it auto expands the work which I
- * do find a little annoying").
+ * The statuses that open a step on their own: why it failed. A bot at work,
+ * or waiting for you (the bar says what it asks), stays folded (John,
+ * 2026-12-29: "it auto expands the work which I do find a little annoying").
  */
-export const OPEN_ON_ITS_OWN = ["needs-you", "failed"];
+export const OPEN_ON_ITS_OWN = ["failed"];
 
 /** The step the job is at: working, or waiting for something. */
 const current = (status) =>

@@ -95,10 +95,26 @@ function chainAfter(store, fromBot, max = 20) {
       )[0];
     if (!next) break;
     seen.add(next.id);
-    out.push({ botId: next.id, botName: next.name || next.id });
+    out.push({
+      botId: next.id,
+      botName: next.name || next.id,
+      // What it does, in its own sentence (TEAM-018 AC37).
+      ...(typeof next.says === "string" && next.says.trim()
+        ? { says: next.says.trim() }
+        : {}),
+    });
     at = next;
   }
   return out;
+}
+
+/**
+ * chainAfter without the bots already in the job; the very next one runs
+ * even when it's been in it (sent back).
+ */
+function aheadOf(store, fromBot, steps) {
+  const there = new Set(steps.map((s) => s.botId));
+  return chainAfter(store, fromBot).filter((b, i) => !i || !there.has(b.botId));
 }
 
 /**
@@ -142,6 +158,7 @@ module.exports = {
   chainTitle,
   startsChain,
   chainStartedBy,
+  aheadOf,
   chainAfter,
   leadInLine,
   leadTalks,

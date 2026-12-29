@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { picturesOf } from "../Components/Goals/jobTimeline";
 
 /**
  * usePictures — the pictures kept on a job (bot-checks CHK-009), read from
@@ -24,6 +25,45 @@ function read(p) {
   got.then((url) => !url && kept.delete(key));
   if (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value);
   return got;
+}
+
+/**
+ * The newest pictures a job's bots kept: what a stop for your OK shows
+ * (lead-workspace PRD AC10f). The last step that has any, its last ones.
+ */
+export function useJobPictures(job, skip = false) {
+  const [found, setFound] = useState([]);
+  const ids = skip
+    ? ""
+    : ((job && job.steps) || [])
+        .map((s) => s && (s.goalId || (s.reused && s.reused.goalId)))
+        .filter(Boolean)
+        .join(",");
+  useEffect(() => {
+    let live = true;
+    const goals = typeof window !== "undefined" && window.mainApi?.goals;
+    if (!ids || !goals || typeof goals.get !== "function") {
+      setFound([]);
+      return undefined;
+    }
+    (async () => {
+      let last = [];
+      for (const id of ids.split(",").reverse()) {
+        const goal = await Promise.resolve(goals.get(id)).catch(() => null);
+        const with_ = ((goal && goal.tasks) || [])
+          .flatMap((t) => (t && t.history) || [])
+          .map((r) => picturesOf(r, id))
+          .filter((p) => p.length);
+        last = with_[with_.length - 1] || [];
+        if (last.length || !live) break;
+      }
+      if (live) setFound(last);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [ids]);
+  return found;
 }
 
 export function usePictures(pictures) {

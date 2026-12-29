@@ -266,10 +266,7 @@ export const JobScreenSteps = ({
     const id = r.step ? r.step.id : r.key;
     if (closed.has(id)) return false;
     if (opened.has(id)) return true;
-    return !!(
-      r.step &&
-      (OPEN_ON_ITS_OWN.includes(r.step.status) || id === needsYouStepId)
-    );
+    return !!(r.step && OPEN_ON_ITS_OWN.includes(r.step.status));
   };
   const toggle = (r, next) => {
     const id = r.step ? r.step.id : r.key;

@@ -95,8 +95,8 @@ never shown (DASH-168).
   - [x] AC9 (2026-12-28, drawing 27): the job's panel keeps the page's padding on every side.
   - [x] AC10 (2026-12-29, John: "there is no indicator of 'working' ... and it auto expands the work which I do
         find a little annoying"): **a bot at work shows a turning spinner on its row and stays folded** until you
-        press View its work; what you opened stays open while it works. Only a step that needs you (waiting for
-        your OK, a question, a tool to allow) or that failed opens on its own.
+        press View its work; what you opened stays open while it works. Only a step that failed opens on its own:
+        what a step needs you for is in the bar (lead-workspace AC10a, AC10f).
   - [x] AC3 (DASH-339): a failed job's row has **Retry** (run again from where it stopped).
   - [x] AC4 (DASH-339): **Message the team** sends the text to the job's lead, in its conversation, as
         "About job #N · <title>: <text>". Replaced 2026-12-27 by **Ask the lead** (lead-workspace AC10d).

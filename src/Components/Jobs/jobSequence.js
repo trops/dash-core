@@ -10,6 +10,7 @@
  *   partsOf     a step's rows, with the one that opens to its log
  */
 import { isBotJob, jobTimeline } from "../Goals/jobTimeline";
+import { youCheckOf } from "./needsYouView";
 
 const msOf = (v) => {
   const t = typeof v === "number" ? v : Date.parse(v || "");
@@ -160,7 +161,13 @@ export function partsOf(step, goal) {
         ? `Failed after try ${Math.max(1, now.tries)}: nothing was handed on`
         : "Closed: nothing was handed on",
     );
-  if (now.state === "waiting") return end("wait", "Waiting for you");
+  if (now.state === "waiting") {
+    const stop = youCheckOf(goal);
+    return end(
+      "wait",
+      stop ? `Waiting for you: ${stop.name}` : "Waiting for you",
+    );
+  }
   if (now.state === "needs-you") {
     const said = rows[rows.length - 1];
     if (now.asks) return end("wait", "It asks you a question");

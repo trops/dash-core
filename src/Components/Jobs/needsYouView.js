@@ -10,6 +10,7 @@
  */
 import { WORK_STEP, isBotJob, jobBot, jobTimeline } from "../Goals/jobTimeline";
 import { canAlwaysAllow as canRemember } from "../Bots/alwaysAllow";
+import { jobTitleText } from "./jobText";
 import { keyLabel, splitStepText } from "./stepView";
 
 /** The check a bot's job waits on you at: { id, name } or null. */
@@ -62,6 +63,59 @@ export function approveTitle(checkName) {
   if (you) return `Approve ${you[1]}`;
   const done = name.match(/^(.+?)\s+approved$/i);
   return done ? `Approve ${done[1].toLowerCase()}` : "Approve";
+}
+
+/**
+ * What a stop for your OK asks and does (lead-workspace PRD AC10f): its own
+ * name, what you're approving, and what happens after each button. Pure.
+ *
+ * @param {object} o
+ * @param {string} o.checkName  the stop's name in the workflow
+ * @param {string} o.botName
+ * @param {object} o.job
+ * @param {string} o.summary    what the bot says about its work
+ * @param {object|null|undefined} o.next  useJobNext
+ * @param {boolean} o.moreChecks  the bot has checks after this stop
+ * @param {boolean} o.leadGoesOn  it's the lead's own step
+ * @returns {{ title: string, rows: { label: string, lines: string[] }[] }}
+ */
+export function stopAsks({
+  checkName = "",
+  botName = "A bot",
+  job = null,
+  summary = "",
+  next = undefined,
+  moreChecks = false,
+  leadGoesOn = false,
+}) {
+  const said = String(summary || "").trim();
+  const title = job ? jobTitleText(job) : "";
+  const end = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
+  let then = "";
+  if (next) {
+    then = `${next.botName} goes next${next.says ? `: ${end(next.says)}` : "."}`;
+  } else if (next === null) {
+    // A lead decides who goes next as it goes.
+    then = leadGoesOn ? "The work goes on." : "The job is finished.";
+  }
+  if (then && moreChecks) then = `${botName}'s other checks run. ${then}`;
+  return {
+    title: checkName || `${botName} needs your OK`,
+    rows: [
+      {
+        label: "What you're approving",
+        lines: [
+          title ? `The work on ${title}` : "",
+          said ? `${botName} says: ${said}` : "",
+        ].filter(Boolean),
+      },
+      { label: "If you approve", lines: then ? [then] : [] },
+      {
+        label: "If you send it back",
+        lines: [`${botName} does its work again, with your note.`],
+      },
+    ].filter((r) => r.lines.length),
+  };
 }
 
 /** `Planner's check "Plan approved"` — the line under it. */
