@@ -196,6 +196,12 @@ async function runBotSteps(
         workspaceId: resolved.workspaceId,
         botId,
         botName,
+        // What its connections allow, not what its AI was given: a step
+        // names its tool itself, so a bot whose step merges a pull request
+        // needn't be able to merge one.
+        ...(typeof ctl._providerToolLimits === "function"
+          ? { stepLimits: ctl._providerToolLimits() }
+          : {}),
       });
     },
     runCommand: async (command, { cwd, timeoutSec }) => {

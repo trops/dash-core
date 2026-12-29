@@ -10160,7 +10160,7 @@ const botController = {
     // mirroring the allowedTools enforcement widgets get. If no entry exists
     // for this provider, the bot never had it resolved → deny.
     const check = checkToolCall(
-      this._allowedByBot.get(opts.botId),
+      opts.stepLimits || this._allowedByBot.get(opts.botId), // a fixed step's own
       serverName,
       toolName,
     );

@@ -212,6 +212,39 @@ describe("setup before the AI", () => {
     assert.match(out.error, /isn't installed or isn't on the PATH/);
   });
 
+  it("is held to what its connection allows, not to its AI's tools", async () => {
+    const { checkToolCall } = require("../bots/toolSources");
+    const bot = {
+      id: "reviewer",
+      name: "Reviewer",
+      mcpServers: ["GitHub"],
+      toolSelections: { GitHub: [] },
+      setup: [{ name: "merge", tool: "GitHub › merge_pull_request" }],
+    };
+    const { ctl } = fakeCtl({ bot });
+    // The controller's rule: a step's own limits, else the bot's AI's.
+    ctl._callTool = async (provider, tool, _args, opts) => {
+      const ok = checkToolCall(
+        opts.stepLimits || { GitHub: [] },
+        provider,
+        tool,
+      );
+      return ok.ok ? { text: "{}" } : { text: ok.message, isError: true };
+    };
+    const go = () =>
+      setupThenRun(ctl, {
+        botId: "reviewer",
+        jobId: "job1",
+        runOpts: { prompt: "" },
+        run: async () => ({ status: "completed" }),
+      });
+    ctl._providerToolLimits = () => ({ GitHub: null });
+    assert.equal((await go()).status, "completed");
+    // Turned off on the connection itself: off for its steps too.
+    ctl._providerToolLimits = () => ({ GitHub: ["list_pull_requests"] });
+    assert.match((await go()).error, /not allowed/);
+  });
+
   it("calls only the bot's own providers", async () => {
     const bot = {
       id: "triage",
