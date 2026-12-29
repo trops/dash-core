@@ -594,16 +594,83 @@ export function insertBot(bots, line, steps, at, bot) {
   return rewire(all, line, next, checks);
 }
 
+/** The bot before step `i` whose checks a removed step's would join. */
+const takesChecks = (line, i) =>
+  line
+    .slice(0, i)
+    .reverse()
+    .find((b) => !isJobStep(b)) || null;
+
 /**
- * Take a bot out of the line. Its checks stay in the line on the bot
- * before it (they now send work back there); `moved` says how many.
+ * What removing a bot's step changes, for the question that asks first
+ * (drawing 34): [{ title, text }].
+ */
+export function removalSays(line, botId) {
+  const i = line.findIndex((b) => String(b.id) === String(botId));
+  if (i < 0) return [];
+  const named = (b) => b.name || "a bot";
+  const own = list(line[i].checks && line[i].checks.steps);
+  const names = (l, none) => l.map((s) => `“${s.name || none}”`).join(", ");
+  const to = takesChecks(line, i);
+  const [prev, next] = [line[i - 1], line[i + 1]];
+  const out = [];
+  const stops = own.filter((s) => s.kind === "you");
+  if (stops.length) {
+    const many = stops.length > 1;
+    out.push({
+      title: `Your ${many ? "approvals" : "approval"} ${to ? (many ? "stay" : "stays") : many ? "go with it" : "goes with it"}`,
+      text: to
+        ? `${names(stops, "You approve")} ${many ? "move" : "moves"} to ${named(to)}'s step. You're still asked, after ${named(to)} finishes.`
+        : `${names(stops, "You approve")} ${many ? "are" : "is"} on this step. Without it, the work goes on without asking you.`,
+    });
+  }
+  const checks = own.filter((s) => s.kind !== "you");
+  if (checks.length) {
+    const many = checks.length > 1;
+    out.push({
+      title: many
+        ? `Its ${checks.length} checks ${to ? "move" : "go with it"}`
+        : `Its check ${to ? "moves" : "goes with it"}`,
+      text: to
+        ? `${names(checks, "Check")} ${many ? "check" : "checks"} ${named(to)}'s work instead.`
+        : names(checks, "Check"),
+    });
+  }
+  if (prev && next)
+    out.push({
+      title: "The line joins back up",
+      text: `${named(next)} gets its work from ${named(prev)}, the step before.`,
+    });
+  else if (next)
+    out.push({
+      title: "The job starts at the next step",
+      text: `${named(next)} gets the job first.`,
+    });
+  else if (prev)
+    out.push({
+      title: "The workflow ends sooner",
+      text: `${named(prev)}'s step is the last one.`,
+    });
+  if (next)
+    out.push({
+      title: "Later steps may count on its work",
+      text: "Dash can't tell. Do a dry run before the first real job.",
+    });
+  return out;
+}
+
+/**
+ * Take a bot out of the line. Its checks and stops stay in the line, on the
+ * bot before it that can have them: never a helper's step, which has none
+ * and would hide them (AC36). `moved` says how many now send work back
+ * there. With no such bot they stay on the one taken out.
  */
 export function removeBot(bots, line, botId) {
   const i = line.findIndex((b) => b.id === botId);
   if (i < 0) return { saves: [], line, moved: 0, to: null };
   const bot = line[i];
   const next = line.filter((b) => b.id !== botId);
-  const prevBot = i > 0 ? line[i - 1] : null;
+  const prevBot = takesChecks(line, i);
   const own = list(bot.checks && bot.checks.steps);
   const checks = {};
   if (prevBot && own.length) {

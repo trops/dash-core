@@ -17,6 +17,7 @@ import {
   moveBot,
   ownerAt,
   parseCron,
+  removalSays,
   removeBot,
   restoreOf,
   rewire,
@@ -254,6 +255,38 @@ describe("changing the line", () => {
     const undo = restoreOf(bots, r.saves);
     expect(save(undo, "coder").subscriptions).toEqual(bots[2].subscriptions);
     expect(save(undo, "planner").checks).toEqual(bots[0].checks);
+  });
+
+  it("never onto a helper's step, which can't show them (AC36)", () => {
+    const stop = { id: "s", kind: "you", name: "You approve the drawing" };
+    const bots = [
+      bot("planner"),
+      bot("vc", {
+        doesJob: { bot: "h", job: "copy" },
+        subscriptions: [after("planner")],
+      }),
+      bot("designer", {
+        subscriptions: [after("vc")],
+        checks: { steps: [stop], onFail: "back", maxTries: 3 },
+      }),
+      bot("coder", { subscriptions: [after("designer")] }),
+    ];
+    const line = lineBots(bots);
+    const r = removeBot(bots, line, "designer");
+    expect(save(r.saves, "vc")?.checks).toBeUndefined();
+    expect(save(r.saves, "planner").checks.steps.map((s) => s.name)).toEqual([
+      "You approve the drawing",
+    ]);
+    expect(save(r.saves, "coder").subscriptions[0].eventType).toBe(ev("vc"));
+    expect(removalSays(line, "designer").map((x) => x.title)).toEqual([
+      "Your approval stays",
+      "The line joins back up",
+      "Later steps may count on its work",
+    ]);
+    // No bot before it to keep the stop: it goes, and that's said.
+    expect(removalSays(line.slice(1), "designer")[0].title).toBe(
+      "Your approval goes with it",
+    );
   });
 
   it("moving a bot swaps it with its neighbour", () => {

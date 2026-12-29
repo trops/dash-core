@@ -215,6 +215,7 @@ export function setupLabel({ checking = false, checked = true, count = 0 }) {
  *   { botId, tab? }          the bot's window (its own settings, or
  *                            "tools")
  *   { switchOn: [botId] }    that bot turned on, here
+ *   { allow: item }          "Allow the Coder's commands?", here
  *   { turnOn: true }         "Turn on the package's commands?", here
  * or null.
  * @param {object} item
@@ -255,6 +256,8 @@ export function fixOf(item, botId) {
       return go({ botId });
     case "on":
       return { label: "Turn on", to: { switchOn: [item.owner] } };
+    case "commands-asked":
+      return { label: "Review and allow", to: { allow: item } };
     case "commands":
       return { label: "Review and turn on", to: { turnOn: true } };
     default:

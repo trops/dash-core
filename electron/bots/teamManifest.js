@@ -57,6 +57,7 @@ const {
   sendBackIn,
   resolveReviewers,
 } = require("./teamCarry");
+const asked = require("./askedCommands");
 const { resultsBotOf } = require("../utils/resultsLink");
 const {
   exportBotSteps,
@@ -254,6 +255,8 @@ function buildTeamManifest({
           : {}),
         // Strict (DASH-116), only when set; else its team's default.
         ...(typeof bot.strict === "boolean" ? { strict: bot.strict } : {}),
+        // Its shell commands: asked for, never granted (askedCommands.js).
+        ...asked.commandsForFile(bot, notIncluded),
         schedules: (bot.schedules || [])
           .filter((s) => s && typeof s.cron === "string")
           .map((s) => ({ cron: s.cron, prompt: s.prompt || "" })),
@@ -606,6 +609,7 @@ function validateTeamManifest(input) {
       if (e.strict != null && typeof e.strict !== "boolean") {
         errors.push(`${where}: strict must be true or false`);
       }
+      const commandsRead = asked.readCommands(e.commands, where, errors);
       const schedules = Array.isArray(e.schedules) ? e.schedules : [];
       if (
         schedules.length > LIMITS.schedules ||
@@ -690,6 +694,7 @@ function validateTeamManifest(input) {
             ? { builtinTools: e.builtinTools }
             : {}),
           ...(typeof e.strict === "boolean" ? { strict: e.strict } : {}),
+          ...commandsRead,
           schedules: schedules.map((s) => ({
             cron: s && s.cron,
             prompt: (s && s.prompt) || "",
@@ -928,6 +933,7 @@ function planTeamInstall(
             : {}),
           // Strict as the file says (DASH-116).
           ...(typeof e.strict === "boolean" ? { strict: e.strict } : {}),
+          ...asked.commandsForInstall(e.commands),
           workspaceId,
           mcpServers,
           toolSelections,

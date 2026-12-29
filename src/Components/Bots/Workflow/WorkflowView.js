@@ -745,8 +745,7 @@ export const WorkflowView = ({
       {setupOpen ? (
         <SetupPanel
           workspace={workspace}
-          bots={members}
-          groups={groups}
+          {...{ bots: members, line, groups, onRemoveStep: removeStep }}
           checking={checking}
           checked={checked}
           error={checkError}
