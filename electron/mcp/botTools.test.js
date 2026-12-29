@@ -2057,3 +2057,57 @@ describe("a bot's setup, teardown and always (DASH-221)", () => {
     assert.equal(state.saves.length, 0);
   });
 });
+
+describe("friendly schedules over MCP (DASH-67)", () => {
+  const save = async (schedules) => {
+    const { handlers, state } = setup({ state: { asks: false } });
+    const b = body(await handlers.update_bot({ bot: "b_writer", schedules }));
+    return { b, state };
+  };
+
+  it("saves every N minutes/hours and at a time on days as a cron", async () => {
+    const { b, state } = await save([
+      { every: 10, unit: "minutes", prompt: "Check" },
+      {
+        every: 2,
+        unit: "hours",
+        days: ["mon", "tue", "wed", "thu", "fri"],
+      },
+      { at: "07:30", days: ["sat", "sun"], prompt: "Weekend" },
+      { cron: "0 8 * * *", prompt: "Morning" },
+    ]);
+    assert.equal(b.status, "changed", JSON.stringify(b));
+    assert.deepEqual(state.saves[0].def, {
+      id: "b_writer",
+      schedules: [
+        { cron: "*/10 * * * *", prompt: "Check" },
+        { cron: "0 */2 * * 1-5", prompt: "" },
+        { cron: "30 7 * * 0,6", prompt: "Weekend" },
+        { cron: "0 8 * * *", prompt: "Morning" },
+      ],
+    });
+  });
+
+  it("refuses an every out of range, or two ways at once, and saves nothing", async () => {
+    const { b, state } = await save([
+      { every: 90, unit: "minutes" },
+      { cron: "0 8 * * *", every: 5, unit: "minutes" },
+    ]);
+    assert.equal(b.status, "invalid");
+    const said = JSON.stringify(b);
+    assert.match(
+      said,
+      /schedules\[0\]: every minutes must be a whole number, 1 to 59/,
+    );
+    assert.match(said, /schedules\[1\]: Give each schedule exactly one of/);
+    assert.equal(state.saves.length, 0);
+  });
+
+  it("the tool's schedules take every, unit, days and at; cron isn't required", () => {
+    const tool = BOT_TOOLS.find((t) => t.name === "update_bot");
+    const item = tool.inputSchema.properties.schedules.items;
+    for (const k of ["every", "unit", "days", "at", "cron", "prompt"])
+      assert.ok(item.properties[k], k);
+    assert.equal(item.required, undefined);
+  });
+});

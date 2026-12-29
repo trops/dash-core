@@ -58,6 +58,7 @@ const {
 } = require("./botStepField");
 const stepsField = require("./botStepsField"); // setup, teardown, always (DASH-221)
 const { mergeBotSettings } = require("../bots/teamValues");
+const { cleanSchedules, SCHEDULES_FIELD } = require("../bots/friendlySchedule");
 const { oneTypeProblems } = require("./botProviderRule");
 
 const BUILTIN = ["none", "read-only", "all"];
@@ -278,21 +279,7 @@ const BOT_FIELDS = {
     description:
       "Folders it works in: whole paths, or one of its team's settings like '{workFolder}' or '{workFolder}/repo' (set_team_settings), filled in when it runs.",
   },
-  schedules: {
-    type: "array",
-    items: {
-      type: "object",
-      properties: {
-        cron: {
-          type: "string",
-          description: "A cron expression, e.g. '0 8 * * *'.",
-        },
-        prompt: { type: "string", description: "What to ask it each time." },
-      },
-      required: ["cron"],
-    },
-    description: "When it runs on its own (replaces the list).",
-  },
+  schedules: SCHEDULES_FIELD, // every N minutes/hours, at, or cron (DASH-67)
   subscriptions: {
     type: "array",
     items: {
@@ -1001,11 +988,9 @@ function readFields(
     if (!Array.isArray(args.schedules)) {
       problems.push("schedules must be a list.");
     } else {
+      // Every N minutes/hours or at a time on days, kept as a cron (DASH-67).
       fields.schedules = {
-        schedules: args.schedules.map((s) => ({
-          cron: String((s && s.cron) || "").trim(),
-          prompt: String((s && s.prompt) || "").trim(),
-        })),
+        schedules: cleanSchedules(args.schedules, problems),
       };
     }
   }

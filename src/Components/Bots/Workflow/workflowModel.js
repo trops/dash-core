@@ -287,48 +287,101 @@ export function scheduleOf(bot) {
 
 const pad = (n) => String(n).padStart(2, "0");
 
+export const EVERY_DAY = [1, 1, 1, 1, 1, 1, 1];
+// The most an "every N" schedule may take, by unit (DASH-67).
+export const EVERY_MAX = { minutes: 59, hours: 23 };
+
+/** Days (Monday … Sunday, 1/0) from a cron's day field, or null. */
+function parseDow(dow) {
+  const on = new Set(dow === "*" ? CRON_DAY : []);
+  for (const piece of dow === "*" ? [] : String(dow).split(",")) {
+    const r = piece.match(/^(\d)(?:-(\d))?$/);
+    if (!r) return null;
+    const [a, b] = [Number(r[1]), Number(r[2] ?? r[1])];
+    if (a > 7 || b > 7 || b < a) return null;
+    for (let d = a; d <= b; d++) on.add(d === 7 ? 0 : d);
+  }
+  return CRON_DAY.map((d) => (on.has(d) ? 1 : 0));
+}
+
+/** A cron's day field for days (Monday … Sunday): *, 1-5, 1,3,5; null: none. */
+function dowFor(days = []) {
+  const picked = CRON_DAY.filter((_, i) => days[i]);
+  if (!picked.length) return null;
+  if (picked.length === 7) return "*";
+  if (same(days.map(Number), WEEKDAYS)) return "1-5";
+  return picked.sort((a, b) => a - b).join(",");
+}
+
+const cronParts = (cron) => {
+  const parts = String(cron || "").match(/\S+/g) || [];
+  return parts.length === 5 ? parts : null;
+};
+
 /**
  * Days (Monday … Sunday, 1/0) and "HH:MM" from a cron "m h * * dow", or
  * null when it isn't one the board's days and time can show.
  */
 export function parseCron(cron) {
-  const parts = String(cron || "")
-    .trim()
-    .split(/\s+/);
-  if (parts.length !== 5) return null;
+  const parts = cronParts(cron);
+  if (!parts) return null;
   const [m, h, dom, mon, dow] = parts;
   if (!/^\d+$/.test(m) || !/^\d+$/.test(h) || dom !== "*" || mon !== "*")
     return null;
   if (Number(m) > 59 || Number(h) > 23) return null;
-  const on = new Set();
-  if (dow === "*") CRON_DAY.forEach((d) => on.add(d));
-  else {
-    for (const piece of dow.split(",")) {
-      const r = piece.match(/^(\d)(?:-(\d))?$/);
-      if (!r) return null;
-      const a = Number(r[1]);
-      const b = r[2] !== undefined ? Number(r[2]) : a;
-      if (a > 7 || b > 7 || b < a) return null;
-      for (let d = a; d <= b; d++) on.add(d === 7 ? 0 : d);
-    }
-  }
-  return {
-    days: CRON_DAY.map((d) => (on.has(d) ? 1 : 0)),
-    time: `${pad(h)}:${pad(m)}`,
-  };
+  const days = parseDow(dow);
+  return days ? { days, time: `${pad(h)}:${pad(m)}` } : null;
 }
 
 /** The cron for days (Monday … Sunday) at "HH:MM"; null with no day. */
 export function cronFor(days = WEEKDAYS, time = DEFAULT_TIME) {
   const t = String(time || "").match(/^(\d{1,2}):(\d{2})$/);
   if (!t || Number(t[1]) > 23 || Number(t[2]) > 59) return null;
-  const picked = CRON_DAY.filter((_, i) => days[i]);
-  if (!picked.length) return null;
-  let dow;
-  if (picked.length === 7) dow = "*";
-  else if (same(days, WEEKDAYS)) dow = "1-5";
-  else dow = picked.sort((a, b) => a - b).join(",");
-  return `${Number(t[2])} ${Number(t[1])} * * ${dow}`;
+  const dow = dowFor(days);
+  return dow ? `${Number(t[2])} ${Number(t[1])} * * ${dow}` : null;
+}
+
+/** Whether `n` is a whole number an "every N <unit>" schedule may take. */
+export function everyOk(n, unit) {
+  const v = String(n).trim() === "" ? NaN : Number(n);
+  return Number.isInteger(v) && v >= 1 && v <= (EVERY_MAX[unit] || 0);
+}
+
+/** "*\/N * * * dow" / "0 *\/N * * dow" ("*": N = 1); null: no day, N too big. */
+export function cronEvery(n, unit, days = EVERY_DAY) {
+  const dow = everyOk(n, unit) ? dowFor(days) : null;
+  if (!dow) return null;
+  const step = Number(n) === 1 ? "*" : `*/${Number(n)}`;
+  return unit === "minutes" ? `${step} * * * ${dow}` : `0 ${step} * * ${dow}`;
+}
+
+/** "*" → 1, "*\/N" → N, else null. */
+const stepOf = (f) =>
+  f === "*" ? 1 : /^\*\/\d+$/.test(f) ? Number(f.slice(2)) : null;
+
+/**
+ * What the board can show of a cron: `{ kind: "days", days, time }`,
+ * `{ kind: "every", n, unit, days }`, or null (keep it as a cron).
+ */
+export function parseSchedule(cron) {
+  const p = parseCron(cron);
+  if (p) return { kind: "days", ...p };
+  const [m, h, dom, mon, dow] = cronParts(cron) || [];
+  const days = dom === "*" && mon === "*" ? parseDow(dow) : null;
+  if (!days) return null;
+  const mins = stepOf(m);
+  if (mins !== null && h === "*" && everyOk(mins, "minutes"))
+    return { kind: "every", n: mins, unit: "minutes", days };
+  const hours = stepOf(h);
+  if (m === "0" && hours !== null && everyOk(hours, "hours"))
+    return { kind: "every", n: hours, unit: "hours", days };
+  return null;
+}
+
+/** Whether text looks like a cron: five fields of digits and * , / -. */
+export function isCron(text) {
+  const parts = cronParts(text);
+  return !!parts && parts.every((f) => /^[\d*,/-]+$/.test(f));
 }
 
 /** "Weekdays", "Every day", "M W F", "No days picked". */
@@ -340,10 +393,19 @@ export function daysText(days = []) {
   return DAY_LETTERS.filter((_, i) => days[i]).join(" ");
 }
 
-/** "Weekdays at 09:00", or the cron itself when the days can't show it. */
+/**
+ * "Weekdays at 09:00", "Every 10 minutes", "Every 2 hours on weekdays", or
+ * the cron itself when the board can't show it.
+ */
 export function scheduleText(cron) {
-  const p = parseCron(cron);
-  return p ? `${daysText(p.days)} at ${p.time}` : `on the schedule ${cron}`;
+  const p = parseSchedule(cron);
+  if (!p) return `on the schedule ${cron}`;
+  if (p.kind === "days") return `${daysText(p.days)} at ${p.time}`;
+  const one = p.unit === "minutes" ? "minute" : "hour";
+  const every = p.n === 1 ? `Every ${one}` : `Every ${p.n} ${p.unit}`;
+  const d = daysText(p.days);
+  if (d === "Every day") return every;
+  return `${every} on ${d === "Weekdays" ? "weekdays" : d}`;
 }
 
 /** The first bot with its schedule set (days and time), or removed. */
