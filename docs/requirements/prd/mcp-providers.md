@@ -736,6 +736,7 @@ const calendar = useConnection("@cocal/google-calendar-mcp");
 - **Which one it uses:** the widget's own pick; the dashboard's; the default; the only one that fits. The last three only when they fit: a dashboard's or default connection that isn't the one named is passed over. The only one that fits is used by itself for tool connections alone (their permissions ask first); a raw key always needs a pick or a default.
 - **Several connections in one widget:** each tool is credited to the connection it's called on. Where the code doesn't show which, no connection is ruled out by its tools.
 - **The version** a connection reports is recorded when the widget is built or published (`dash.connectorVersions`). It never decides a fit. A failed call names both versions when they differ.
+- **The same connection between redraws** (2026-12-29): `callTool` stays the same function while the widget is on the same connection and dashboard, so a widget that reads in an effect asks its service once. It always uses the tools allowed now. Before, each redraw handed it a new one, and a widget could send the same question hundreds of times until the service refused.
 - **Publishing** warns when a named connection isn't one Dash can set up for others.
 
 #### Setting up a widget's connections (2026-12-26, John approved the drawing)

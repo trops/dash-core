@@ -10,6 +10,7 @@ import {
 } from "../utils/issues";
 import { sendReadEvent } from "../utils/widgetEvents";
 import { resolveProviderName } from "../utils/providerResolution";
+import { useSteady } from "./useSteady";
 
 /**
  * Module-level shared state for MCP server connections.
@@ -660,9 +661,10 @@ export const useMcpProvider = (providerType, options = {}) => {
   );
 
   /**
-   * Call a tool on the MCP server
+   * Call a tool on the MCP server. The same function between redraws: a
+   * widget that reads in an effect asks once, not on every redraw.
    */
-  const callTool = useCallback(
+  const callTool = useSteady(
     async (toolName, args = {}) => {
       if (!dashApi || !selectedProviderName) {
         throw new Error("MCP server not connected");
@@ -717,17 +719,7 @@ export const useMcpProvider = (providerType, options = {}) => {
         return call();
       }
     },
-    [
-      dashApi,
-      selectedProviderName,
-      effectiveAllowedTools,
-      widgetData,
-      providerType,
-      workspace,
-      connect,
-      callOnce,
-      internal,
-    ],
+    [!!dashApi, selectedProviderName, workspace?.workspaceData?.id],
   );
 
   // Issues (issues PRD): a widget whose provider can't connect shows its

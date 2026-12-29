@@ -75,7 +75,7 @@ describe("useMcpProvider — a server stopped under a call", () => {
     expect(isServerGone('Tool "x" is not allowed for this widget')).toBe(false);
   });
   test("callTool retries through connect() once — never in a loop", () => {
-    const body = SOURCE.slice(SOURCE.indexOf("const callTool = useCallback"));
+    const body = SOURCE.slice(SOURCE.indexOf("const callTool = useSteady"));
     expect(body).toMatch(
       /if \(!isServerGone\(e && e\.message\)\) throw e;[\s\S]{0,200}await connect\(\);\s*return call\(\);/,
     );
