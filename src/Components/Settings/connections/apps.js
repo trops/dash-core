@@ -80,7 +80,7 @@ const http = (url, more) => ({ transport: "streamable_http", url, ...more });
 const SIGN_IN = [
   ["notion", "Notion", "https://mcp.notion.com/mcp"],
   ["linear", "Linear", "https://mcp.linear.app/mcp"],
-  ["atlassian", "Atlassian", "https://mcp.atlassian.com/v1/mcp"],
+  ["atlassian", "Atlassian", "https://mcp.atlassian.com/v2/mcp"],
   ["stripe", "Stripe", "https://mcp.stripe.com"],
   ["airtable", "Airtable", "https://mcp.airtable.com/mcp"],
   ["canva", "Canva", "https://mcp.canva.com/mcp"],
