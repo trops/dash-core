@@ -50,7 +50,9 @@ function takes(schema, depth = 0) {
 function connectionLines(connections) {
   let left = MAX_ACTIONS;
   return connections.flatMap((c) => {
-    const head = `### ${c.name}${c.type && c.type !== c.name ? ` (${c.type})` : ""}`;
+    const head = `### ${c.name}${c.type && c.type !== c.name ? ` (${c.type})` : ""}${
+      c.folders ? `\nIts folders: ${c.folders}` : ""
+    }`;
     if (!Array.isArray(c.actions) || !c.actions.length) {
       return [
         head,
@@ -98,7 +100,7 @@ function draftPrompt({
     "- {before.answer}: what the bot before said, in words. {before.<field>}: a field it handed on",
     "- {setup.<step name>.<path>}: what an earlier step found, e.g. {setup.find_time.slots.0.start}. The path must be in that action's answer; use the whole {setup.<step name>} if you aren't sure",
     "- {date.now} {date.today} {date.tomorrow} {date.in_7_days} {date.in_2_hours} {date.3_days_ago}: dates with a time. Add |day for only the day: {date.today|day}",
-    "- {with.<key>}: what the user picks each time they put this job in a workflow. Give each one in params",
+    "- {with.<key>}: what the user picks each time they put this job in a workflow. Give each one in params, with its options: real values you know or they named. Use it only when they'd pick a different one each time. A value that's always the same goes straight in args; one you don't know, ask for (a question)",
     ...(settings.length
       ? [
           `- Their team's settings: ${settings.map((s) => `{${s.name}} (${s.label})`).join(", ")}`,
@@ -186,6 +188,14 @@ function valuesIn(v) {
 function jobProblem(job, connections, settings = []) {
   const err = jobsError([job]);
   if (err) return `${err}.`;
+  // The workflow offers a choice's options, so one with none can't be made.
+  const none = (job.params || []).find(
+    (p) =>
+      !(Array.isArray(p.options) && p.options.some((o) => String(o).trim())),
+  );
+  if (none) {
+    return `the choice "${none.label || none.key}" has no options. Write the value in args if it's known, or ask the user for it with a question.`;
+  }
   const before = new Set();
   const params = new Set((job.params || []).map((p) => p.key));
   const team = new Set(settings.map((s) => s.name));

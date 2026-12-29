@@ -226,11 +226,7 @@ export const NoAiBot = ({ state, goesOn, onBack, onSave, onUseAi }) => {
             avatar={faceOf("Dash Lead")}
           >
             <div className="flex flex-col gap-3">
-              <span>
-                {reply.needsAi
-                  ? `This needs AI each time it runs: ${reply.needsAi}`
-                  : reply.question}
-              </span>
+              <span>{reply.needsAi || reply.question}</span>
               <div className="flex flex-row flex-wrap gap-2">
                 {reply.needsAi ? (
                   <Button2

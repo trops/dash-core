@@ -298,3 +298,49 @@ describe("Test it (AC40)", () => {
     assert.equal(two.steps[0].found, "Fix the button");
   });
 });
+
+describe("nobody is left with a blank they can't fill", () => {
+  const noOptions = {
+    ...JOB,
+    params: [{ key: "calendar", label: "Calendar", options: [] }],
+  };
+  it("a choice with no options goes back, and a question comes out", async () => {
+    const { b, prompts } = fake({
+      answers: [
+        answer({ name: "Calendar", job: noOptions }),
+        answer({ question: "Which calendar?" }),
+      ],
+    });
+    assert.deepEqual(await b.draft({ ask: "Block an hour" }), {
+      question: "Which calendar?",
+    });
+    assert.match(prompts[1], /"Calendar" has no options/);
+  });
+
+  it("a files connection's folders are looked up, not asked for", async () => {
+    const prompts = [];
+    const ctl = {
+      _store: {
+        list: () => [{ id: "l", system: "dash-team", role: "dashlead" }],
+      },
+      _connectedServers: () => [],
+      _providerList: () => [
+        { name: "Files", type: "filesystem", providerClass: "mcp" },
+        { name: "Broken", type: "filesystem", providerClass: "mcp" },
+        { name: "Chat", type: "slack", providerClass: "mcp" },
+      ],
+      _useConnection: async (c) => {
+        assert.notEqual(c, "Chat");
+        if (c === "Broken") throw new Error("didn't start");
+        return { text: "Allowed directories:\n/Users/me/notes" };
+      },
+      _run: async (_id, o) => {
+        prompts.push(o.prompt);
+        return answer({ question: "?" });
+      },
+    };
+    await createStepBuilder(ctl).draft({ ask: "Save a file" });
+    assert.match(prompts[0], /### Files.*\nIts folders: \/Users\/me\/notes/);
+    assert.equal(prompts[0].match(/Its folders/g).length, 1);
+  });
+});
