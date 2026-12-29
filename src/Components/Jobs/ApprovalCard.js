@@ -24,12 +24,21 @@ import {
   Card,
   Paragraph2,
   StatusBadge,
+  SubHeading3,
   TextArea,
 } from "@trops/dash-react";
-import { useJob } from "../../hooks/useJobs";
+import { useJob, useJobNext } from "../../hooks/useJobs";
+import { useJobPictures } from "../../hooks/usePictures";
+import { Pictures } from "../Goals/Pictures";
+import { jobChange } from "./jobDetailView";
 import { useGoal } from "../../hooks/useGoals";
 import { goalNeedsYou } from "./NeedsYouCards";
-import { approvalView, approveTitle, youCheckOf } from "./needsYouView";
+import {
+  approvalView,
+  approveTitle,
+  stopAsks,
+  youCheckOf,
+} from "./needsYouView";
 import { JobChecksWindow } from "./JobChecksWindow";
 import { BarButtons, BarWords, useBar, useCardButtonSize } from "./CardFrame";
 import { openJobOnDashboard } from "./jobText";
@@ -89,9 +98,33 @@ export function outcomeOf(step) {
   return "Approved";
 }
 
+/**
+ * What this stop is: its name in the workflow, what you're approving, and
+ * what each button does (John, 2026-12-29: "nothing telling the user what
+ * the approval will do").
+ */
+const Asks = ({ asks, steps, links }) => (
+  <div className="flex flex-col gap-2" data-testid="approval-asks">
+    <SubHeading3 padding={false} title={asks.title} />
+    {asks.rows.map((r, i) => (
+      <div key={r.label} className="flex flex-col gap-0.5">
+        <Caption>{r.label}</Caption>
+        {r.lines.map((l) => (
+          <Paragraph2 key={l} padding={false} text={l} />
+        ))}
+        {i === 0 ? steps : null}
+        {i === 0 ? links : null}
+      </div>
+    ))}
+  </div>
+);
+
 /** The card itself: what it shows and its buttons. */
 export const ApprovalCard = ({
   what = "Approval",
+  asks = null,
+  pictures = [],
+  onSeeChange = null,
   botName = "A bot",
   jobNumber = null,
   summary = "",
@@ -153,14 +186,48 @@ export const ApprovalCard = ({
       {error}
     </span>
   ) : null;
-  // The Jobs screen's bar (PRD AC10a): its step has the words and Edit
-  // <bot>'s checks, the bar has Stop job. Here: the reviewer's verdict, the
-  // note, and the two buttons, Approve last.
+  const planSteps = steps.length ? (
+    <ol
+      style={{ margin: 0, paddingLeft: 16 }}
+      className="text-sm"
+      data-testid="approval-steps"
+    >
+      {steps.map((st, i) => (
+        <li key={`${i}-${st}`} style={{ listStyleType: "decimal" }}>
+          {st}
+        </li>
+      ))}
+    </ol>
+  ) : null;
+  const links =
+    pictures.length || onSeeChange ? (
+      <div
+        className="flex flex-row flex-wrap items-center gap-2"
+        style={{ marginLeft: -10 }} // the words line up, not the button's edge
+      >
+        <Pictures
+          pictures={pictures}
+          title="Pictures"
+          link="See the pictures"
+        />
+        {onSeeChange ? (
+          <Button3
+            size="sm"
+            title="See the code change"
+            onClick={() => onSeeChange()}
+          />
+        ) : null}
+      </div>
+    ) : null;
+  // The Jobs screen's bar (PRD AC10a): its step has Edit <bot>'s
+  // checks, the bar has Stop job. Here: what this stop asks, the reviewer's
+  // verdict, the note, and the two buttons, Approve last.
   if (bar) {
     if (outcome) return problem ? <BarWords>{problem}</BarWords> : null;
     return (
       <>
         <BarWords testId="job-waiting">
+          {asks ? <Asks asks={asks} steps={planSteps} links={links} /> : null}
           {children}
           {note}
           {problem}
@@ -184,20 +251,14 @@ export const ApprovalCard = ({
           </StatusBadge>
           <Caption>{head}</Caption>
         </div>
-        {summary ? <Paragraph2 padding={false} text={summary} /> : null}
-        {steps.length ? (
-          <ol
-            style={{ margin: 0, paddingLeft: 16 }}
-            className="text-sm"
-            data-testid="approval-steps"
-          >
-            {steps.map((st, i) => (
-              <li key={`${i}-${st}`} style={{ listStyleType: "decimal" }}>
-                {st}
-              </li>
-            ))}
-          </ol>
-        ) : null}
+        {asks && !outcome ? (
+          <Asks asks={asks} steps={planSteps} links={links} />
+        ) : (
+          <>
+            {summary ? <Paragraph2 padding={false} text={summary} /> : null}
+            {planSteps}
+          </>
+        )}
         {children}
         {outcome ? (
           <span className="self-start" data-testid="approval-outcome">
@@ -278,6 +339,8 @@ export const ApprovalStop = ({
   const [error, setError] = useState("");
   const [answered, setAnswered] = useState("");
   const [editing, setEditing] = useState(false);
+  const next = useJobNext(job);
+  const pictures = useJobPictures(job, !step || step.status !== "needs-you");
   if (!step) return null;
   const need = goal ? goalNeedsYou(goal) : null;
   const check = goal ? youCheckOf(goal) : null;
@@ -287,6 +350,20 @@ export const ApprovalStop = ({
   );
   const botName =
     step.botName || (need && need.bot && need.bot.name) || "A bot";
+  const change = need ? jobChange(job) : null;
+  const flowSteps = (goal && goal.flow && goal.flow.steps) || [];
+  const at = check ? flowSteps.findIndex((s) => s && s.id === check.id) : -1;
+  const asks = need
+    ? stopAsks({
+        checkName: check ? check.name : "",
+        botName,
+        job,
+        summary: plan.summary,
+        next,
+        moreChecks: at >= 0 && at < flowSteps.length - 1,
+        leadGoesOn: !!(job && job.leadId && job.leadId === step.botId),
+      })
+    : null;
   const outcome =
     answered ||
     outcomeOf(step) ||
@@ -320,6 +397,11 @@ export const ApprovalStop = ({
     <>
       <ApprovalCard
         what={approvesWhat(check ? check.name : "")}
+        asks={asks}
+        pictures={pictures}
+        onSeeChange={
+          change ? () => window.mainApi?.shell?.openExternal(change) : null
+        }
         botName={botName}
         jobNumber={job && job.number ? job.number : null}
         summary={plan.summary}

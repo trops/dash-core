@@ -58,7 +58,7 @@ const {
   startsChain,
   chainTitle,
   chainStartedBy,
-  chainAfter,
+  aheadOf,
   leadTalks,
 } = require("../jobs/chainJobs");
 const { createJobLog } = require("../jobs/jobLog");
@@ -4519,7 +4519,7 @@ const botController = {
   /**
    * The bots still to come in a job (DASH-168): the rest of its chain after
    * the newest bot in it, from who hands on to whom on its team. A lead's
-   * job asks bots as it goes: none known ahead. [{ botId, botName }].
+   * job asks bots as it goes: none known ahead. [{ botId, botName, says }].
    */
   jobAhead(jobId) {
     if (!this._jobs) return [];
@@ -4531,8 +4531,7 @@ const botController = {
     const last = steps[steps.length - 1];
     if (!last || (job.leadId && last.botId === job.leadId)) return [];
     const from = this._store.get(last.botId);
-    const there = new Set(steps.map((s) => s.botId));
-    return chainAfter(this._store, from).filter((b) => !there.has(b.botId));
+    return aheadOf(this._store, from, steps);
   },
 
   /** The job step a goal's checks belong to: { jobId, stepId, botId }. */

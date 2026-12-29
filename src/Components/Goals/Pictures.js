@@ -6,6 +6,7 @@
  */
 import React, { useContext, useState } from "react";
 import {
+  Button3,
   FontAwesomeIcon,
   Modal,
   ThemeContext,
@@ -56,12 +57,14 @@ const Shown = ({ picture: p, url, whole = false, large = false }) => {
  * @param {string} text      a line above them in the window
  * @param {string} size      "md" (Jobs) | "sm" (a list of checks) | "fill" |
  *                           "chat" (a sent message)
+ * @param {string} link      a button with these words instead of them
  */
 export const Pictures = ({
   pictures,
   title = "Pictures",
   text = "",
   size = "md",
+  link = "",
 }) => {
   const { muted, hairline } = useConfigTokens();
   const { currentTheme = {} } = useContext(ThemeContext) || {};
@@ -74,7 +77,10 @@ export const Pictures = ({
   const urlOf = (p) => (p.file ? urls[pictureKey(p)] : p.src || undefined);
   return (
     <div className="flex flex-row flex-wrap gap-4 py-1" data-testid="pictures">
-      {pictures.map((p) => (
+      {link ? (
+        <Button3 size="sm" title={link} onClick={() => setOpen(true)} />
+      ) : null}
+      {(link ? [] : pictures).map((p) => (
         <button
           key={keyOf(p)}
           type="button"

@@ -154,6 +154,19 @@ describe("a job that moves", () => {
     assert.equal(sent.length, 2);
   });
 
+  it("a stop says its name and what approving does (AC10f)", () => {
+    const { ctl, sent } = rig();
+    ctl.jobAhead = () => [{ botName: "Version control", says: "Merges it" }];
+    ctl._jobMoved(
+      job({ status: "needs-you", steps: [step({ status: "needs-you" })] }),
+    );
+    assert.match(sent[0][0].body, /^Looks right/);
+    assert.match(
+      sent[0][0].body,
+      /If you approve: Version control goes next: Merges it$/,
+    );
+  });
+
   it("a bot's question is the message, whole, with the job it's about", () => {
     const { ctl, sent } = rig();
     const question = `${"The folder has the fix already. ".repeat(25)}Keep it?`;

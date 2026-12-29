@@ -147,7 +147,7 @@ function waitingCheck(ctl, { goalId, botId }) {
  * What a waiting step's message says: a bot's question is the question
  * itself, whole; anything else is the check's name and what the bot did.
  */
-function waitWords(step, check, work = "") {
+function waitWords(step, check, work = "", next = null) {
   const q = step.handoff && step.handoff.question;
   const question = typeof q === "string" ? q.trim() : "";
   const who = step.botName || "A bot";
@@ -160,6 +160,9 @@ function waitWords(step, check, work = "") {
         said: [
           check && check.name,
           clip(work.replace(CODE, "") || step.summary, MAX_QUESTION),
+          check && next
+            ? `If you approve: ${next.botName} goes next${next.says ? `: ${next.says}` : ""}`
+            : "",
         ]
           .filter(Boolean)
           .join("\n\n"),
@@ -507,7 +510,12 @@ const methods = {
         this._waitsTold.add(key);
         const check = waitingCheck(this, s);
         const wait = this._checkJobs.waitOf && this._checkJobs.waitOf(s.goalId);
-        const { what, said } = waitWords(s, check, (wait && wait.work) || "");
+        const { what, said } = waitWords(
+          s,
+          check,
+          (wait && wait.work) || "",
+          this.jobAhead ? this.jobAhead(job.id)[0] : null,
+        );
         const answer = this._answerFor(s.goalId, check, s.botName);
         this._tellUser(
           {

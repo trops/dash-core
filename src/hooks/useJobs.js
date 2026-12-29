@@ -13,6 +13,7 @@ import { jobCounts } from "../Components/Jobs/jobText";
  *   said; `gone` once it's read as not there (deleted, DASH-179).
  * - useStepLog(jobId, stepId) → { events, cut, loaded }: a step's live log.
  * - useJobAhead(job) → the bots still to come in its chain.
+ * - useJobNext(job) → the one that goes next.
  */
 
 const botsApi = () =>
@@ -209,7 +210,23 @@ export function useStepLog(jobId, stepId, { skip = false } = {}) {
  * botName }], read again as the job moves on.
  */
 export function useJobAhead(job) {
-  const [ahead, setAhead] = useState([]);
+  return useAhead(job) || NONE;
+}
+
+/**
+ * The bot that goes next in a job, { botId, botName, says }: null when
+ * there's none, undefined until it's known.
+ */
+export function useJobNext(job) {
+  const ahead = useAhead(job);
+  return ahead ? ahead[0] || null : undefined;
+}
+
+const NONE = [];
+
+/** The bots to come, or null until they're read. */
+function useAhead(job) {
+  const [ahead, setAhead] = useState(null);
   const going = !!(job && ["running", "needs-you"].includes(job.status));
   const key = job
     ? `${job.id}:${(job.steps || []).length}:${job.status}:${job.try || 1}`
@@ -217,13 +234,13 @@ export function useJobAhead(job) {
   useEffect(() => {
     const api = botsApi();
     if (!going || !api || typeof api.jobAhead !== "function") {
-      setAhead([]);
+      setAhead(null);
       return undefined;
     }
     let alive = true;
     Promise.resolve(api.jobAhead(job.id))
       .then((r) => alive && setAhead(Array.isArray(r) ? r : []))
-      .catch(() => alive && setAhead([]));
+      .catch(() => alive && setAhead(null));
     return () => {
       alive = false;
     };

@@ -5,7 +5,14 @@
  */
 import React from "react";
 import "@testing-library/jest-dom";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { JobScreenDetail } from "./JobScreenDetail";
 import { checkList, feedLines } from "./jobLogView";
 import { codeParts } from "./CodeText";
@@ -77,12 +84,14 @@ const show = async ({
   step = {},
   goal = goalOf({ status: "ready" }),
   list,
+  ahead,
 }) => {
   calls = { task: [], approve: [], resume: [] };
   const job = jobOf(step);
   window.mainApi = {
     bots: {
       getJob: jest.fn(async () => job),
+      ...(ahead ? { jobAhead: jest.fn(async () => ahead) } : {}),
       listJobs: jest.fn(async () => [job]),
       listApprovals: jest.fn(async () => list || []),
       approve: jest.fn(async (...a) => calls.approve.push(a)),
@@ -142,8 +151,14 @@ describe("the Jobs screen's bar", () => {
     expect(calls.task).toEqual([["t1", "done"]]);
   });
 
-  it("the plan is in Planner's step, in full, before its log; no card after the steps", async () => {
+  it("the plan is in Planner's step, folded, in full, before its log; no card after the steps", async () => {
     await show({});
+    expect(screen.queryByTestId("job-step-log")).toBeNull();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "View its work: Planner" }),
+      );
+    });
     const log = screen.getByTestId("job-step-log");
     const said = within(log).getByTestId("job-step-said");
     expect(said).toHaveTextContent("The end.");
@@ -157,15 +172,32 @@ describe("the Jobs screen's bar", () => {
     expect(screen.queryByTestId("job-needs-you-section")).toBeNull();
   });
 
-  it("closing Planner's step keeps its buttons in the bar", async () => {
+  it("says what you're asked, what you approve and what each button does (AC10f)", async () => {
+    await show({ ahead: [{ botId: "c", botName: "Coder", says: "Makes it" }] });
+    const asks = bar().getByTestId("approval-asks");
+    expect(asks).toHaveTextContent("You approve the plan");
+    expect(asks).toHaveTextContent("The work on DASH-295");
+    expect(asks).toHaveTextContent("Planner says: Plan ready");
+    expect(asks).toHaveTextContent("If you approveCoder goes next: Makes it.");
+    expect(asks).toHaveTextContent(
+      "If you send it backPlanner does its work again, with your note.",
+    );
+    // On the line too.
+    expect(
+      screen.getByText("Waiting for you: You approve the plan"),
+    ).toBeInTheDocument();
+  });
+
+  it("the last bot's stop: approving finishes the job; no guess when it isn't known", async () => {
+    await show({ ahead: [] });
+    expect(bar().getByTestId("approval-asks")).toHaveTextContent(
+      "The job is finished.",
+    );
+    cleanup();
     await show({});
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: "Hide its work: Planner" }),
-      );
-    });
-    expect(screen.queryByTestId("job-step-log")).toBeNull();
-    expect(names()).toContain("Approve plan");
+    expect(bar().getByTestId("approval-asks")).not.toHaveTextContent(
+      "If you approve",
+    );
   });
 
   it("a question: the question, your answer, Send answer", async () => {
@@ -297,8 +329,9 @@ describe("following the work after you answer (AC10c)", () => {
     ...jobOf({}),
     steps: [step("p", "Planner", planner), ...rest],
   });
-  const el = (job, goTo) => (
+  const el = (job, goTo, needs = null) => (
     <JobScreenSteps
+      needsYouStepId={needs}
       job={job}
       steps={jobScreenSteps(job, [], Date.parse(T))}
       now={Date.parse(T)}
@@ -326,7 +359,7 @@ describe("following the work after you answer (AC10c)", () => {
   // Opened from "See and answer", as John did.
   const answer = { stepId: "p", nonce: 1 };
 
-  it("Planner's step closes, Coder's opens and comes into view", async () => {
+  it("Planner's step closes, Coder's comes into view, folded, with a turning spinner", async () => {
     let view;
     await act(async () => {
       view = render(el(jobWith("needs-you"), answer));
@@ -337,7 +370,11 @@ describe("following the work after you answer (AC10c)", () => {
     await act(async () =>
       view.rerender(el(jobWith("done", step("c", "Coder", "running")), answer)),
     );
-    expect(opened()).toEqual(["Coder"]);
+    expect(opened()).toEqual([]);
+    expect(screen.getAllByTestId("row-working")).toHaveLength(1);
+    expect(
+      screen.getByTestId("row-working").querySelector(".animate-spin"),
+    ).not.toBeNull();
     expect(scrolled).toHaveLength(1);
     expect(scrolled[0]).toMatch(/^.*Coder/);
   });
@@ -357,7 +394,35 @@ describe("following the work after you answer (AC10c)", () => {
     await act(async () =>
       view.rerender(el(jobWith("done", triage, step("c", "Coder", "running")))),
     );
-    expect(opened()).toEqual(["Triage", "Coder"]);
+    expect(opened()).toEqual(["Triage"]);
     expect(scrolled).toEqual([]);
+  });
+
+  it("a bot at work that asks you something stays folded, and doesn't look busy", async () => {
+    const job = jobWith("done", step("c", "Coder", "running"));
+    let view;
+    await act(async () => {
+      view = render(el(job));
+    });
+    expect(opened()).toEqual([]);
+    await act(async () => view.rerender(el(job, undefined, "c")));
+    expect(opened()).toEqual([]);
+    expect(screen.queryByTestId("row-working")).toBeNull();
+    expect(screen.getByText(/is waiting on you/)).toBeInTheDocument();
+  });
+
+  it("work you open stays open while the bot works", async () => {
+    const job = jobWith("done", step("c", "Coder", "running"));
+    let view;
+    await act(async () => {
+      view = render(el(job));
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "View its work: Coder" }),
+      );
+    });
+    await act(async () => view.rerender(el({ ...job })));
+    expect(opened()).toEqual(["Coder"]);
   });
 });
