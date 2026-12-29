@@ -62,6 +62,7 @@ const { offCommands, offCommandsLine } = require("../../src/utils/offCommands");
 const { repoCopyPlan } = require("../jobs/repoCopies");
 const { githubRepoOf } = require("./teamStepValues");
 const { setupNeeds } = require("./setupNeeds");
+const { shownCommand } = require("./shownCommand");
 
 // A bot that pushes: its words, or its GitHub tools.
 const PUSH_RE = /\bgit\s+push\b/;
@@ -550,7 +551,7 @@ async function preflight(
         return bot;
       }
     }),
-  );
+  ).map((o) => ({ ...o, command: shownCommand(o.command, withOwn, { home }) }));
   // The built-in git check reads each copy, unless the caller gives one.
   const repoState = await repoStates(
     withOwn,

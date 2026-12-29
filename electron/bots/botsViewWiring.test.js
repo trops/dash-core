@@ -354,7 +354,7 @@ describe("botController — events for paused bots (US-011 AC8)", () => {
   it("resuming runs what waited; deleting a bot drops its queue", () => {
     assert.match(
       ctrl,
-      /this\._pause\.resumeBot\(botId\);\s+this\._drainQueued\(\[botId\]\);/,
+      /this\._pause\.resumeBot\(botId\);\s+(\/\/[^\n]*\s+)?this\._drainQueued\(\);/,
     );
     assert.match(
       ctrl,

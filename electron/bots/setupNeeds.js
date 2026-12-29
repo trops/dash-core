@@ -60,6 +60,12 @@ const offOf = (off, bot) => {
   );
 };
 
+// What several of them are for: a helper's job once, else each step.
+const whatFor = (off) =>
+  [
+    ...new Set(off.map((o) => String(o.step || o.command).split(" › ")[0])),
+  ].join(", ");
+
 // A ticket source in words: "Jira · DASH".
 const trackerText = (t, label) =>
   [label, isObj(t.value) ? t.value.project : null].filter(Boolean).join(" · ");
@@ -565,7 +571,10 @@ function setupNeeds({
         // them on.
         owner: mine[0].botId,
         commands: mine.map((o) => o.command),
-        text: `Off: ${short(mine.map((o) => o.command).join(", "), 100)}`,
+        text:
+          mine.length === 1
+            ? `Off: ${short(mine[0].command, 100)}`
+            : `${mine.length} off: ${short(whatFor(mine), 160)}`,
         need: "commands",
         todo: "turn on its package commands",
       });

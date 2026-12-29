@@ -32,7 +32,6 @@ import {
   checkedOf,
   problemList,
   setupFails,
-  setupGroups,
 } from "./setupPanelView";
 import {
   botNumber,
@@ -64,6 +63,7 @@ import { WorkflowHeader } from "./WorkflowHeader";
 import { editOf, teamsWithout } from "../teamUtils";
 import { BriefPanel, briefRow } from "./BriefPanel";
 import { useTeamActions } from "./useTeamActions";
+import { useSetupGroups } from "./useSetupGroups";
 import { useTeamRunControls } from "./useTeamRunControls";
 import { DetailHead, EdgeRow, Field, Gap, HowItRuns } from "./WorkflowParts";
 
@@ -203,15 +203,25 @@ export const WorkflowView = ({
   // Clicking the picked block again picks nothing: How it runs (mark 57).
   const toggle = (v) => setSel((cur) => (cur === v ? null : v));
 
+  const controls = useTeamRunControls({
+    workspace,
+    team,
+    jobsRunning,
+    onSetup: () => setSetupOpen(true),
+  });
+
   // ---- the team's setup (DASH-337: the header, banner, Resume, Setup) ---
   const { check, checking, error: checkError } = useSetupCheck(workspaceId);
   const setupStatus = useTeamSetup(workspaceId, members);
-  const groups = useMemo(
-    () => setupGroups({ check, line, status: setupStatus }),
-    [check, line, setupStatus],
-  );
+  const { groups, needGroups, offCount } = useSetupGroups({
+    check,
+    line,
+    status: setupStatus,
+    paused: controls.paused,
+    pausedIds: team.pausedIds,
+  });
   const problems = problemList(groups);
-  const dryRun = useDryRun(workspace, wfName, steps, groups, loadSettings);
+  const dryRun = useDryRun(workspace, wfName, steps, needGroups, loadSettings);
   const checked = checkedOf(check);
   const cantWork =
     members.length > 0 && setupFails({ groups, check, status: setupStatus });
@@ -369,14 +379,6 @@ export const WorkflowView = ({
     addBot: actions.addBot,
   });
 
-  // ---- the run controls (useTeamRunControls.js) -------------------------
-  const controls = useTeamRunControls({
-    workspace,
-    team,
-    jobsRunning,
-    onSetup: () => setSetupOpen(true),
-  });
-
   // ---- what starts a job (WorkflowStartsWhen.js) ------------------------
   const otherFlows = useOtherFlows(allBots, workspaces, workspaceId);
   const flowName = (botId) => {
@@ -407,6 +409,7 @@ export const WorkflowView = ({
       onSetup={() => setSetupOpen(true)}
       setup={{ checking, checked, count: problems.length }}
       setupFails={cantWork}
+      offCount={offCount}
       onOpenJobs={onOpenJobs}
       onDryRun={dryRun.open}
     />

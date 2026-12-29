@@ -10,6 +10,8 @@ import {
   setupFails,
   setupGroups,
   setupLabel,
+  namesText,
+  offBotsOf,
 } from "./setupPanelView";
 
 const triage = { id: "t", name: "Triage" };
@@ -33,6 +35,32 @@ const check = (bots, team = []) => ({
   problems: [],
   off: [],
   needs: { bots, team },
+});
+
+describe("bots that are off", () => {
+  const helper = (id) => ({ id, name: "Tickets", doesJob: { bot: "tk" } });
+  const line = [helper("s1"), { id: "c", name: "Coder" }, helper("s2")];
+  it("counts a helper once, however many steps it has", () => {
+    const groups = setupGroups({ line, pausedIds: new Set(["tk", "c"]) });
+    expect(offBotsOf(groups)).toEqual([
+      { id: "tk", name: "Tickets" },
+      { id: "c", name: "Coder" },
+    ]);
+    expect(bannerText(problemList(groups))).toMatch(
+      /^Tickets: turn it on, and 1 more/,
+    );
+  });
+  it("says so when a bot is on, and nothing without who's off", () => {
+    const on = setupGroups({ line, pausedIds: new Set() });
+    expect(on[0].items[0]).toMatchObject({ kind: "on", ok: true, text: "On" });
+    expect(problemList(on)).toEqual([]);
+    expect(setupGroups({ line })[0].items).toEqual([]);
+  });
+  it("names five, then how many more", () => {
+    expect(namesText(["A"])).toBe("A");
+    expect(namesText(["A", "B", "C"])).toBe("A, B and C");
+    expect(namesText([..."ABCDEFGH"])).toBe("A, B, C, D, E and 3 more");
+  });
 });
 
 describe("setupGroups", () => {

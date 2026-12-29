@@ -10,7 +10,7 @@ import {
   PanelHeader,
   StatusBadge,
 } from "@trops/dash-react";
-import { fixOf, problemList } from "./setupPanelView";
+import { fixOf, namesText, offBotsOf, problemList } from "./setupPanelView";
 import { KindIcon } from "./WorkflowParts";
 import { noteSetupChanged } from "../teamSetupStore";
 import { turnOnAll, turnOnSteps } from "../../../utils/offCommands";
@@ -79,10 +79,32 @@ export function SetupPanel({
   const [turning, setTurning] = useState(false);
   const [note, setNote] = useState(null);
 
+  const [switching, setSwitching] = useState(false);
+  const off = offBotsOf(groups);
+  // Turns bots on without leaving the panel, one or all of them.
+  const switchOn = async (ids) => {
+    const api = botsApi();
+    if (!api || !api.resumeBot) return;
+    setSwitching(true);
+    setNote(null);
+    try {
+      for (const id of ids) await api.resumeBot(id);
+    } catch (e) {
+      setNote((e && e.message) || "The bots weren't turned on.");
+    } finally {
+      setSwitching(false);
+      fire("dash:bots-pause-changed");
+    }
+  };
+
   const go = (to) => {
     if (!to) return;
     if (to.turnOn) {
       setAskTurnOn(true);
+      return;
+    }
+    if (to.switchOn) {
+      switchOn(to.switchOn);
       return;
     }
     onClose();
@@ -112,15 +134,12 @@ export function SetupPanel({
           .map((i) => ({
             owner: String(i.owner ?? g.botId),
             name: g.name,
-            what: i.commands
-              ? i.commands.join(", ")
-              : i.text.replace(/^Off: /, ""),
+            commands: i.commands || [i.text.replace(/^Off: /, "")],
           })),
       ),
     [groups],
   );
   const offBots = new Set(offItems.map((i) => i.owner));
-  const offList = offItems.map((i) => `${i.what} (${i.name})`).join(", ");
   const turnOn = async () => {
     setAskTurnOn(false);
     const api = botsApi();
@@ -183,7 +202,9 @@ export function SetupPanel({
               <Button2
                 size="sm"
                 title={fix.to.turnOn && turning ? "Turning on…" : fix.label}
-                disabled={!!(fix.to.turnOn && turning)}
+                disabled={
+                  !!(fix.to.turnOn ? turning : fix.to.switchOn && switching)
+                }
                 onClick={() => go(fix.to)}
               />
             ) : null
@@ -230,6 +251,32 @@ export function SetupPanel({
           </div>
           {error ? <Caption block>{error}</Caption> : null}
           {note ? <Caption block>{note}</Caption> : null}
+          {off.length > 1 ? (
+            <Card variant="outline" padding="px-4 py-2">
+              <ListRow
+                flush
+                className="rounded-none py-1"
+                testId="setup-all-off"
+                leading={
+                  <KindIcon
+                    icon="xmark"
+                    tile="var(--amber-soft)"
+                    ink="var(--amber)"
+                  />
+                }
+                title={`${off.length} bots are off`}
+                meta={namesText(off.map((b) => b.name))}
+                control={
+                  <Button2
+                    size="sm"
+                    title="Turn all on"
+                    disabled={switching}
+                    onClick={() => switchOn(off.map((b) => b.id))}
+                  />
+                }
+              />
+            </Card>
+          ) : null}
           {groups.length ? null : (
             <Caption block>
               Add a step: each step&apos;s bot shows here with what it needs.
@@ -269,12 +316,30 @@ export function SetupPanel({
         isOpen={askTurnOn}
         setIsOpen={(o) => !o && setAskTurnOn(false)}
         title="Turn on the package's commands?"
-        message={`Dash will run these on this computer whenever their checks run: ${offList}. Turn them on only if you trust the package they came with.`}
         confirmLabel="Turn them on"
         cancelLabel="Cancel"
         onConfirm={turnOn}
         onCancel={() => setAskTurnOn(false)}
-      />
+      >
+        <div className="flex flex-col gap-3">
+          <Caption block>
+            Dash will run these on this computer when their steps and checks
+            run. Turn them on only if you trust the package they came with.
+          </Caption>
+          <div className="flex flex-col gap-3 max-h-80 overflow-y-auto">
+            {offItems.map((i) => (
+              <div key={i.owner} className="flex flex-col gap-1">
+                <Caption block>{i.name}</Caption>
+                {i.commands.map((c) => (
+                  <code key={c} className="text-xs font-mono break-words">
+                    {c}
+                  </code>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </ConfirmationModal>
     </aside>
   );
 }

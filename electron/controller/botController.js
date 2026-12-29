@@ -6564,7 +6564,8 @@ const botController = {
 
   resumeBot(botId) {
     this._pause.resumeBot(botId);
-    this._drainQueued([botId]);
+    // A helper's steps wait under their own ids: whatever isn't held runs.
+    this._drainQueued();
     return this._pause.list();
   },
 

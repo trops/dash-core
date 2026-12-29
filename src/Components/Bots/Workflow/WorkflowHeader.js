@@ -34,6 +34,8 @@ import { setupLabel } from "./setupPanelView";
  * @param {() => void} onSetup  opens the Setup panel
  * @param {{ checking, checked, count }} [setup]  the setup's state
  * @param {boolean} [setupFails]
+ * @param {number} [offCount]  its bots that are off, while the team isn't
+ *   paused: "3 bots off" in place of "On"
  * @param {() => void} [onDryRun]  opens the Dry run window (DASH-349):
  *   next to Setup, always there; off with "Add a step first" while the
  *   line is empty. A failing setup doesn't turn it off (a dry run may
@@ -60,6 +62,7 @@ export function WorkflowHeader({
   onSetup,
   setup = null,
   setupFails = false,
+  offCount = 0,
   onOpenJobs = null,
   onDryRun = null,
 }) {
@@ -90,8 +93,18 @@ export function WorkflowHeader({
           >
             <StatusBadge
               dot={false}
-              state={empty ? "neutral" : paused ? "warning" : "success"}
-              label={empty ? "No steps yet" : paused ? "Paused" : "On"}
+              state={
+                empty ? "neutral" : paused || offCount ? "warning" : "success"
+              }
+              label={
+                empty
+                  ? "No steps yet"
+                  : paused
+                    ? "Paused"
+                    : offCount
+                      ? `${plural(offCount, "bot", "bots")} off`
+                      : "On"
+              }
             />
           </span>
         </div>
