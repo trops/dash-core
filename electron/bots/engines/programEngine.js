@@ -76,7 +76,8 @@ const programEngine = {
         };
         return;
       }
-      yield { type: "text", text: jobAnswer(says, h.handoff) };
+      const said = h.undone ? `${h.undone}: ${says}` : says;
+      yield { type: "text", text: jobAnswer(said, h.handoff) };
       yield {
         type: "done",
         stopReason: "end_turn",

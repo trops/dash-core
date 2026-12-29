@@ -150,14 +150,28 @@ function filledStep(step, helper) {
 
 /**
  * A bot's steps run; a helper's step with On failure › Carry on that fails
- * is noted, its other steps are left out, and the workflow goes on.
+ * is noted, its other steps are left out, and the workflow goes on. A
+ * helper's step that didn't do its job says so in `undone`.
  */
 async function runStepsOf(bot, steps, deps) {
-  if (!isJobStep(bot) || bot.doesJob.ifFails !== "continue")
-    return runSteps(steps, deps);
-  const log = typeof deps.log === "function" ? deps.log : () => {};
-  const r = await runSteps(steps, { ...deps, log: (e) => log(carriedOn(e)) });
-  return r.status === "failed" ? { status: "ok", values: r.values } : r;
+  if (!isJobStep(bot)) return runSteps(steps, deps);
+  const goOn = bot.doesJob.ifFails === "continue";
+  const send = typeof deps.log === "function" ? deps.log : () => {};
+  let ran = false;
+  const log = (e) => {
+    if (e.type === "start") ran = true;
+    send(goOn ? carriedOn(e) : e);
+  };
+  const r = await runSteps(steps, { ...deps, log });
+  if (r.status === "failed" && goOn)
+    return {
+      status: "ok",
+      values: r.values,
+      undone: "Didn't work, so the job went on without it",
+    };
+  return r.status === "ok" && !ran
+    ? { ...r, undone: "Not done, it's turned off" }
+    : r;
 }
 
 /**

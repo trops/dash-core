@@ -350,6 +350,7 @@ async function setupThenRun(
           own.gives,
           res.values,
         ),
+        undone: res.undone || null,
       }
     : null;
   const before = runOpts.teamContext || null;

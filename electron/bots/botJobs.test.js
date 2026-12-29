@@ -112,12 +112,21 @@ describe("a helper's jobs (botJobs.js)", () => {
           log: (e) => seen.push(e),
         },
       );
-      return { status: r.status, calls: called.length, end: seen.pop() };
+      const { status, undone } = r;
+      return { status, undone, calls: called.length, end: seen.pop() };
     };
     const on = await run("continue");
     assert.deepEqual([on.status, on.calls], ["ok", 1]);
     assert.equal(on.end.carriedOn, true);
+    assert.match(on.undone, /Didn't work/);
     assert.equal((await run()).status, "failed");
+    // All of it off: it says it did nothing.
+    const off = await runStepsOf(
+      { doesJob: { bot: "h", job: "j" } },
+      [{ name: "one", tool: "Jira › do", when: "{setup.none}" }],
+      { which: "setup", scope: {}, callTool: async () => ({ text: "{}" }) },
+    );
+    assert.equal(off.undone, "Not done, it's turned off");
     // It can be saved whatever the job's steps say.
     const s = store();
     const helper = s.create({
@@ -165,6 +174,15 @@ describe("a helper's jobs (botJobs.js)", () => {
       summary: "Opens the pull request",
       status: "ok",
     });
+  });
+
+  it("says so when it didn't do its job", async () => {
+    const run = programEngine.run({
+      step: { use: "dash.job", with: { says: "Moves the ticket to Done" } },
+      handedOn: { undone: "Not done, it's turned off" },
+    });
+    const { value } = await run[Symbol.asyncIterator]().next();
+    assert.match(value.text, /^Not done, it's turned off: Moves the ticket/);
   });
 });
 
