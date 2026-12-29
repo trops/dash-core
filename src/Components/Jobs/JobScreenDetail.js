@@ -46,6 +46,7 @@ import { JobLedger } from "./JobLedger";
 import { copyText } from "./JobLog";
 import { jobLogText } from "./JobPageDetail";
 import { useRunAgain } from "./JobBoardParts";
+import { JobPicturesContext } from "../../hooks/usePictures";
 import { jobResult } from "./jobDetailView";
 import {
   jobNumberText,
@@ -269,20 +270,22 @@ export const JobScreenDetail = ({
 
           <div data-testid="job-steps-section">
             {steps.length ? (
-              <JobScreenSteps
-                job={job}
-                steps={steps}
-                approvals={approvals}
-                now={now}
-                needsYouStepId={needs ? needs.id : null}
-                waitsStepId={failedAt ? failedAt.id : null}
-                waits={
-                  waitsHere ? (
-                    <FailureHeader job={job} view={waitsHere} flat />
-                  ) : null
-                }
-                goTo={goTo}
-              />
+              <JobPicturesContext.Provider value={job}>
+                <JobScreenSteps
+                  job={job}
+                  steps={steps}
+                  approvals={approvals}
+                  now={now}
+                  needsYouStepId={needs ? needs.id : null}
+                  waitsStepId={failedAt ? failedAt.id : null}
+                  waits={
+                    waitsHere ? (
+                      <FailureHeader job={job} view={waitsHere} flat />
+                    ) : null
+                  }
+                  goTo={goTo}
+                />
+              </JobPicturesContext.Provider>
             ) : job.status === "queued" ? (
               <Caption block>
                 <span data-testid="job-queue">
