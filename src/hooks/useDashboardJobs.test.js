@@ -104,7 +104,7 @@ it("a job says each step's words, handoff and checks, and who's next", async () 
   await waitFor(() => expect(result.current.job.next).toHaveLength(1));
   const { steps, next, branch } = result.current.job;
   expect(branch).toBe("fix/DASH-1");
-  expect(next).toEqual([{ name: "Reviewer" }]);
+  expect(next).toMatchObject([{ name: "Reviewer" }]);
   expect(steps[0]).toMatchObject({
     name: "Coder",
     text: "Changed one file.",
@@ -170,4 +170,16 @@ it("shows a reused step's pictures, kept with the try that made them", () => {
   expect(seen.steps[0].pictures).toEqual([
     { label: "Drawing", note: "", src: "data:x" },
   ]);
+});
+
+it("two steps with one name are told apart by their bot", () => {
+  const steps = ["t1", "t2"].map((botId) => ({
+    id: botId,
+    botId,
+    botName: "Tickets",
+  }));
+  const ahead = [{ botId: "t3", botName: "Tickets" }];
+  const job = widgetJob({ id: "j", steps }, {}, ahead);
+  expect(job.steps.map((s) => s.botId)).toEqual(["t1", "t2"]);
+  expect(job.next).toEqual([{ botId: "t3", name: "Tickets" }]);
 });

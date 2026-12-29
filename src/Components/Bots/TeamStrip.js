@@ -2,6 +2,7 @@ import React from "react";
 import { Button2, FontAwesomeIcon, StatusBadge } from "@trops/dash-react";
 import { scheduleLabel } from "../Create/planChecklist";
 import { entryBot } from "./teamRun";
+import { shownBots } from "./teamUtils";
 
 /**
  * TeamStrip — the team bar on the dashboard (the screen map's Dashboard
@@ -116,7 +117,7 @@ export const TeamStrip = ({
   actions = true,
 }) => {
   const members = (team && team.members) || EMPTY;
-  const all = (team && team.bots) || EMPTY;
+  const all = shownBots(team && team.bots);
   const lead = (team && team.lead) || null;
   const pausedIds = (team && team.pausedIds) || EMPTY_SET;
 

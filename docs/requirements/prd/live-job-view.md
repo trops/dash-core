@@ -118,7 +118,7 @@ widget can read its own dashboard's jobs. Reading only: a widget starts work by 
 on (team-dashboards TD-005), and only the user approves or stops a job, on the Jobs screen.
 
 - [x] AC1: `useDashboardJobs({ limit })` lists the widget's dashboard's jobs, newest first, live.
-- [x] AC2: `useDashboardJob(jobId)` has each step's words, handoff and checks, what was sent back, and the
+- [x] AC2: `useDashboardJob(jobId)` has each step's bot (`botId`, `name`: two steps can share a name), words, handoff and checks, what was sent back, and the
       bots still to come. Another dashboard's job is null.
 - [x] AC3: Neither gives the folder on this computer, what the bots were told, or a way to approve, run or stop.
 - [x] AC4: `open(stepId)` shows the job on the dashboard's Jobs screen, at that step.
