@@ -77,66 +77,6 @@ describe("BotDetail (create)", () => {
     expect(modelSource()).toBeInTheDocument();
   });
 
-  it("builds a definition with a schedule from the friendly dropdowns", () => {
-    const onSave = jest.fn().mockResolvedValue({ id: "bot_x" });
-    render(
-      <BotDetail
-        isCreating
-        providers={{ p1: { type: "anthropic", isDefaultForType: true } }}
-        onSave={onSave}
-      />,
-    );
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "PR Digest" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Summarize PRs" },
-      },
-    );
-    // Schedule: Every weekday at 07:00 → "0 7 * * 1-5"
-    fireEvent.change(screen.getByLabelText("Runs"), {
-      target: { value: "weekday" },
-    });
-    fireEvent.change(screen.getByLabelText("Time"), {
-      target: { value: "07:00" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Task prompt for the scheduled run"),
-      { target: { value: "prepare digest" } },
-    );
-    fireEvent.click(screen.getByText("Create bot"));
-
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0]).toMatchObject({
-      name: "PR Digest",
-      instructions: "Summarize PRs",
-      // Follows Settings › AI, even with an API key marked default.
-      provider: null,
-      model: null,
-      approvalPolicy: "ask",
-      mcpServers: [],
-      schedules: [{ cron: "0 7 * * 1-5", prompt: "prepare digest" }],
-    });
-  });
-
-  it("no schedule when frequency is Off", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(<BotDetail isCreating providers={{}} onSave={onSave} />);
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "X" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Y" },
-      },
-    );
-    fireEvent.click(screen.getByText("Create bot"));
-    expect(onSave.mock.calls[0][0].schedules).toEqual([]);
-  });
-
   it("saves the selected engine (Claude Agent)", () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
@@ -175,197 +115,6 @@ describe("BotDetail (create)", () => {
 });
 
 // "Run on events" — pick Dashboard › Widget › Event; never typed (US-011 AC9).
-describe("BotDetail — event picker", () => {
-  const workspaces = [
-    {
-      id: 7,
-      name: "Kitchen Sink",
-      layout: [
-        {
-          component: "trops.samples.EventSender",
-          id: 3,
-          dashboardId: 7,
-        },
-      ],
-    },
-  ];
-  const getWidgetConfig = (name) =>
-    name === "trops.samples.EventSender"
-      ? { name: "Event Sender", events: ["buttonClicked", "messageSent"] }
-      : null;
-
-  const fillRequired = () => {
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "X" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Y" },
-      },
-    );
-  };
-
-  it("has no free-text event input", () => {
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.queryByPlaceholderText(/Event name/)).toBeNull();
-  });
-
-  it("picks a widget event from Runs when… and saves eventType + source", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={onSave}
-      />,
-    );
-    fillRequired();
-    // One picker: no From / Dashboard / Widget steps.
-    expect(screen.queryByLabelText("From")).toBeNull();
-    expect(screen.queryByLabelText("Dashboard")).toBeNull();
-    expect(screen.queryByLabelText("Widget")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Runs when…"), {
-      target: { value: "trops.samples.EventSender[3].buttonClicked" },
-    });
-    fireEvent.click(screen.getByText("Add trigger"));
-    expect(screen.getByText("Save to keep this trigger.")).toBeInTheDocument();
-    // Chip shows the friendly path, not the raw bus string.
-    expect(screen.getByText(/Kitchen Sink › .* › buttonClicked/)).toBeTruthy();
-    fireEvent.click(screen.getByText("Create bot"));
-    const [sub] = onSave.mock.calls[0][0].subscriptions;
-    expect(sub.eventType).toBe("trops.samples.EventSender[3].buttonClicked");
-    expect(sub.source).toEqual({
-      kind: "widget",
-      ref: "trops.samples.EventSender",
-      instanceId: "3",
-      event: "buttonClicked",
-      workspaceId: "7",
-    });
-    expect(sub.label).toMatch(/Kitchen Sink › .* › buttonClicked/);
-  });
-
-  it("Add trigger stays disabled until a trigger is chosen", () => {
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.getByText("Add trigger")).toBeDisabled();
-  });
-
-  it("flags a subscription whose widget is gone, and it can be removed", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{
-          id: "bot_1",
-          name: "X",
-          instructions: "Y",
-          schedules: [],
-          subscriptions: [
-            {
-              eventType: "trops.samples.Gone[9].x",
-              label: "Kitchen Sink › Gone › x",
-              source: {
-                kind: "widget",
-                ref: "trops.samples.Gone",
-                instanceId: "9",
-                event: "x",
-                workspaceId: "7",
-              },
-            },
-          ],
-        }}
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByText(/widget missing/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Remove Kitchen Sink › Gone › x"));
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].subscriptions).toEqual([]);
-  });
-
-  it("keeps an older typed subscription (shown as-is) when saving", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{
-          id: "bot_1",
-          name: "X",
-          instructions: "Y",
-          schedules: [],
-          subscriptions: [{ eventType: "pr.opened" }],
-        }}
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByText("pr.opened")).toBeInTheDocument();
-    // Mark the form changed (Save is disabled until it is); saved
-    // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: {
-          value:
-            screen.getByPlaceholderText("Who this bot is and how it works.")
-              .value + " ",
-        },
-      },
-    );
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].subscriptions).toEqual([
-      { eventType: "pr.opened" },
-    ]);
-  });
-
-  it("explains when nothing can trigger the bot", () => {
-    render(<BotDetail isCreating providers={{}} onSave={jest.fn()} />);
-    expect(
-      screen.getByText(/Nothing can trigger this bot yet/),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Runs when…")).toBeNull();
-  });
-
-  it("a team bot is only offered its own dashboard's widgets", () => {
-    render(
-      <BotDetail
-        isCreating
-        defaultWorkspaceId={8}
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={jest.fn()}
-      />,
-    );
-    // Dashboard 8 has no publishing widget; Kitchen Sink's aren't offered.
-    expect(screen.queryByLabelText("Runs when…")).toBeNull();
-    expect(
-      screen.getByText(/Add a widget that publishes events to this dashboard/),
-    ).toBeInTheDocument();
-  });
-});
-
 describe("BotDetail — Providers (the user's Dash MCP providers)", () => {
   const sources = [
     {
@@ -698,52 +447,6 @@ describe("BotDetail (edit)", () => {
     expect(def.mcpServers).toEqual(["github"]);
   });
 
-  it("pre-populates the schedule dropdowns from an existing cron", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{
-          ...bot,
-          schedules: [{ cron: "0 9 * * 1-5", prompt: "hi" }],
-        }}
-        providers={{}}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByLabelText("Runs")).toHaveValue("weekday");
-    expect(screen.getByLabelText("Time")).toHaveValue("09:00");
-  });
-
-  it("shows Advanced cron for a hand-written expression and round-trips it", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{ ...bot, schedules: [{ cron: "*/5 * * * *", prompt: "" }] }}
-        providers={{}}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByPlaceholderText("Cron, e.g. 0 7 * * 1-5")).toHaveValue(
-      "*/5 * * * *",
-    );
-    // Mark the form changed (Save is disabled until it is); saved
-    // instructions are trimmed, so the values checked below are unchanged.
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: {
-          value:
-            screen.getByPlaceholderText("Who this bot is and how it works.")
-              .value + " ",
-        },
-      },
-    );
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].schedules).toEqual([
-      { cron: "*/5 * * * *", prompt: "" },
-    ]);
-  });
-
   it("saving keeps changes made elsewhere since the form opened (only edited fields win)", async () => {
     // The form opened on Anthropic; since then the provider was switched to
     // the CLI elsewhere and a trigger was added on the team diagram.
@@ -781,280 +484,10 @@ describe("BotDetail (edit)", () => {
     ]);
     delete window.mainApi;
   });
-
-  it("shows a trigger's note (set on the team diagram, TEAM-014)", () => {
-    render(
-      <BotDetail
-        bot={{
-          ...bot,
-          subscriptions: [{ eventType: "pr.opened", note: "Summarise it." }],
-        }}
-        providers={{}}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId("trigger-action")).toHaveTextContent(
-      "Then: Summarise it.",
-    );
-  });
-
-  it("renders existing subscriptions and removes one", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{ ...bot, subscriptions: [{ eventType: "pr.opened" }] }}
-        providers={{}}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByText("pr.opened")).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Remove pr.opened"));
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].subscriptions).toEqual([]);
-  });
 });
 
 // "Run on events" → From: Another bot → Bot › Event (PRD US-010 / US-011 AC9).
-describe("BotDetail — bot events in the picker", () => {
-  const gmailBot = {
-    id: "bot_9",
-    name: "Gmail Email Check",
-    ref: "local/gmail-email-check",
-    instructions: "check mail",
-    mcpServers: ["Gmail New"],
-    toolSelections: { "Gmail New": ["search_emails"] },
-    schedules: [],
-  };
-  const sources = [
-    { name: "Gmail New", type: "gmail", tools: ["search_emails"] },
-  ];
-
-  beforeEach(() => {
-    window.mainApi = {
-      bots: { listToolSources: jest.fn().mockResolvedValue(sources) },
-    };
-  });
-
-  const fillRequired = () => {
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "Notifier" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Notify me" },
-      },
-    );
-  };
-
-  it("picks another bot's event from Runs when… and saves it", async () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail isCreating providers={{}} bots={[gmailBot]} onSave={onSave} />,
-    );
-    fillRequired();
-    // Tool events appear once the provider list has loaded.
-    await screen.findByText(
-      "Gmail Email Check › uses search_emails (Gmail New)",
-    );
-    fireEvent.change(screen.getByLabelText("Runs when…"), {
-      target: {
-        value: "bot:local/gmail-email-check[bot_9].tool.gmail.search_emails",
-      },
-    });
-    fireEvent.click(screen.getByText("Add trigger"));
-    expect(
-      screen.getByText("Gmail Email Check › Gmail New › search_emails"),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Create bot"));
-    const [sub] = onSave.mock.calls[0][0].subscriptions;
-    expect(sub.eventType).toBe(
-      "bot:local/gmail-email-check[bot_9].tool.gmail.search_emails",
-    );
-    expect(sub.source).toEqual({
-      kind: "bot",
-      ref: "local/gmail-email-check",
-      instanceId: "bot_9",
-      event: "tool.gmail.search_emails",
-    });
-  });
-
-  it("doesn't offer the bot being edited as a source", () => {
-    render(
-      <BotDetail
-        bot={gmailBot}
-        providers={{}}
-        bots={[gmailBot]}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.queryByText(/Gmail Email Check ›/)).toBeNull();
-    expect(
-      screen.getByText(/Nothing can trigger this bot yet/),
-    ).toBeInTheDocument();
-  });
-
-  it("flags a subscription whose source bot was deleted", () => {
-    render(
-      <BotDetail
-        bot={{
-          id: "bot_2",
-          name: "Notifier",
-          instructions: "x",
-          schedules: [],
-          subscriptions: [
-            {
-              eventType: "bot:local/old[bot_gone].completed",
-              label: "Old Bot › Completed",
-              source: {
-                kind: "bot",
-                ref: "local/old",
-                instanceId: "bot_gone",
-                event: "completed",
-              },
-            },
-          ],
-        }}
-        providers={{}}
-        bots={[]}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.getByText(/bot missing/i)).toBeInTheDocument();
-  });
-});
-
 // Team = the dashboard this bot belongs to (bot-teams TEAM-001).
-describe("BotDetail — Team", () => {
-  const workspaces = [
-    {
-      id: 7,
-      name: "Kitchen Sink",
-      layout: [
-        { component: "trops.samples.EventSender", id: 3, dashboardId: 7 },
-      ],
-    },
-    { id: 9, name: "Sales", layout: [] },
-  ];
-  const getWidgetConfig = (name) =>
-    name === "trops.samples.EventSender"
-      ? { name: "Event Sender", events: ["buttonClicked"] }
-      : null;
-  const fill = () => {
-    fireEvent.change(screen.getByPlaceholderText("e.g. PR Digest"), {
-      target: { value: "X" },
-    });
-    fireEvent.change(
-      screen.getByPlaceholderText("Who this bot is and how it works."),
-      {
-        target: { value: "Y" },
-      },
-    );
-  };
-
-  it("offers Unassigned + every dashboard; a new bot defaults to Unassigned", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        isCreating
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={onSave}
-      />,
-    );
-    const team = screen.getByLabelText("Team");
-    expect(Array.from(team.options).map((o) => o.textContent)).toEqual([
-      "Unassigned",
-      "Kitchen Sink",
-      "Sales",
-    ]);
-    fill();
-    fireEvent.click(screen.getByText("Create bot"));
-    expect(onSave.mock.calls[0][0].workspaceId).toBeNull();
-  });
-
-  it("a bot created from a dashboard is preset to that team", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        isCreating
-        defaultWorkspaceId={7}
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByLabelText("Team")).toHaveValue("7");
-    // The picker offers this dashboard's widgets.
-    expect(
-      Array.from(screen.getByLabelText("Runs when…").options).some((o) =>
-        o.value.startsWith("trops.samples.EventSender[3]."),
-      ),
-    ).toBe(true);
-    fill();
-    fireEvent.click(screen.getByText("Create bot"));
-    expect(onSave.mock.calls[0][0].workspaceId).toBe("7");
-  });
-
-  it("moving a bot out of its team saves workspaceId null", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(
-      <BotDetail
-        bot={{
-          id: "bot_1",
-          name: "X",
-          instructions: "Y",
-          schedules: [],
-          workspaceId: "9",
-        }}
-        providers={{}}
-        workspaces={workspaces}
-        onSave={onSave}
-      />,
-    );
-    expect(screen.getByLabelText("Team")).toHaveValue("9");
-    fireEvent.change(screen.getByLabelText("Team"), { target: { value: "" } });
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].workspaceId).toBeNull();
-  });
-
-  it("warns when the bot listens to another dashboard's widgets", () => {
-    render(
-      <BotDetail
-        bot={{
-          id: "bot_1",
-          name: "X",
-          instructions: "Y",
-          schedules: [],
-          workspaceId: null,
-          subscriptions: [
-            {
-              eventType: "trops.samples.EventSender[3].buttonClicked",
-              label: "Kitchen Sink › Event Sender › buttonClicked",
-              source: {
-                kind: "widget",
-                ref: "trops.samples.EventSender",
-                instanceId: "3",
-                event: "buttonClicked",
-                workspaceId: "7",
-              },
-            },
-          ],
-        }}
-        providers={{}}
-        workspaces={workspaces}
-        getWidgetConfig={getWidgetConfig}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.queryByText(/won.t fire/i)).toBeNull();
-    fireEvent.change(screen.getByLabelText("Team"), { target: { value: "9" } });
-    expect(screen.getByText(/won.t fire/i)).toBeInTheDocument();
-  });
-});
-
 // Bots view (TEAM-011): the inline Settings tab guards unsaved changes.
 describe("BotDetail — onDirtyChange", () => {
   const existing = {
@@ -1401,37 +834,6 @@ describe("BotDetail — Dash team role (CRE-011)", () => {
     expect(screen.queryByLabelText("Team")).toBeNull();
     expect(screen.queryByText("Schedule")).toBeNull();
     expect(screen.queryByText("Runs on events")).toBeNull();
-  });
-});
-
-describe("BotDetail — While paused (US-011 AC8)", () => {
-  const withTrigger = {
-    id: "b1",
-    name: "Agenda",
-    instructions: "x",
-    provider: "claude-code",
-    subscriptions: [{ eventType: "Clock[1].tick", label: "Clock · tick" }],
-  };
-
-  it("shows for a bot with triggers, defaults to running them later, and saves", () => {
-    const onSave = jest.fn().mockResolvedValue({});
-    render(<BotDetail bot={withTrigger} providers={{}} onSave={onSave} />);
-    const select = screen.getByLabelText("While it's paused");
-    expect(select).toHaveValue("queue");
-    fireEvent.change(select, { target: { value: "drop" } });
-    fireEvent.click(screen.getByText("Save"));
-    expect(onSave.mock.calls[0][0].whilePaused).toBe("drop");
-  });
-
-  it("isn't shown for a bot that no event triggers", () => {
-    render(
-      <BotDetail
-        bot={{ ...withTrigger, subscriptions: [] }}
-        providers={{}}
-        onSave={jest.fn()}
-      />,
-    );
-    expect(screen.queryByLabelText("While paused")).toBeNull();
   });
 });
 
@@ -1918,5 +1320,72 @@ describe("BotDetail — Strict: only what's listed (DASH-116)", () => {
     fill();
     fireEvent.click(screen.getByText("Create bot"));
     expect(onSave.mock.calls[0][0].strict).toBe(false);
+  });
+});
+
+// Its schedule, events and team are set on the Workflow and the Team page
+// (DASH-338), not in this form.
+describe("BotDetail — what it leaves alone", () => {
+  const bot = {
+    id: "b",
+    name: "Morning",
+    instructions: "Do it",
+    workspaceId: 7,
+    schedules: [
+      { cron: "*/10 * * * *", prompt: "Look" },
+      { cron: "0 9 1 * *", prompt: "Report" },
+    ],
+    subscriptions: [
+      { eventType: "bot:local/a[a].completed", note: "go", when: "x" },
+    ],
+    whilePaused: "drop",
+  };
+
+  it("saving another change keeps every schedule, event and the pause rule", async () => {
+    const onSave = jest.fn();
+    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
+    expect(screen.queryByText("Schedule")).toBeNull();
+    expect(screen.queryByText("Runs on events")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Evening" },
+    });
+    fireEvent.click(screen.getByText("Save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      name: "Evening",
+      workspaceId: "7",
+      schedules: bot.schedules,
+      subscriptions: bot.subscriptions,
+      whilePaused: "drop",
+    });
+  });
+
+  it("a new bot joins the dashboard it's made from, with no schedule or events", async () => {
+    const onSave = jest.fn();
+    render(
+      <BotDetail
+        isCreating
+        providers={{}}
+        defaultWorkspaceId={7}
+        onSave={onSave}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "New" },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Who this bot is and how it works."),
+      {
+        target: { value: "Do it" },
+      },
+    );
+    fireEvent.click(screen.getByText("Create bot"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      workspaceId: "7",
+      schedules: [],
+      subscriptions: [],
+      whilePaused: "queue",
+    });
   });
 });

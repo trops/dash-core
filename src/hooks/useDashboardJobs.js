@@ -4,6 +4,7 @@ import { onJobsChanged, useJob, useJobAhead, useJobs } from "./useJobs";
 import { checkList } from "../Components/Jobs/jobLogView";
 import { picturesOf, WORK_STEP } from "../Components/Goals/jobTimeline";
 import { pictureKey, usePictures } from "./usePictures";
+import { picturesInOrder } from "../Components/Goals/jobPictures";
 import { stepParts } from "../Components/Jobs/stepView";
 import { openJobOnDashboard } from "../Components/Jobs/jobText";
 
@@ -45,7 +46,7 @@ function workPictures(goal) {
   return last ? picturesOf(last, goal.id) : [];
 }
 
-/** Every picture kept on these goals, to read. */
+/** Every picture kept on these goals. */
 function allPictures(goals) {
   return Object.values(goals)
     .filter(Boolean)
@@ -118,6 +119,16 @@ export function widgetJob(job, goals = {}, ahead = [], urls = {}) {
         endedAt: s.endedAt || null,
       };
     }),
+    // All of them in order, a repeated one named by its try (CHK-009 AC11).
+    pictures: shownPictures(
+      picturesInOrder(
+        (job.steps || []).flatMap((s) =>
+          allPictures({ g: goals[picturesGoal(s)] }),
+        ),
+        pictureKey,
+      ),
+      urls,
+    ),
     next: (ahead || []).map((b) => ({
       botId: b.botId || null,
       name: b.botName || "A bot",

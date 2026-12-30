@@ -117,12 +117,6 @@ export const APPROVAL_OPTIONS = [
   { value: "unattended", label: "Unattended (never asks; only its folders)" },
 ];
 
-// Events that arrive while the bot is paused or over budget (US-011 AC8).
-export const WHILE_PAUSED_OPTIONS = [
-  { value: "queue", label: "Run them when it's resumed" },
-  { value: "drop", label: "Skip them" },
-];
-
 // "" → derive the engine from the provider (tool-loop). The Claude Agent engine
 // gives the bot native file/shell/code tools.
 export const ENGINE_OPTIONS = [

@@ -22,29 +22,7 @@ describe("Bots page wiring", () => {
     expect(src).toMatch(/<BotsPage/);
   });
 
-  it("passes the dashboards to BotsPage (for the event picker)", () => {
+  it("passes the dashboards to BotsPage", () => {
     expect(src).toMatch(/<BotsPage[^>]*workspaces=\{workspaces\}/);
-  });
-});
-
-describe("BotsPage — event picker wiring", () => {
-  // The Dash team's edit form is on the Dash team's page (the Bots page
-  // shows it for a role); New Bot opens Create, and other bots use the bot
-  // page, which passes these itself.
-  const pageSrc = fs.readFileSync(
-    path.join(__dirname, "..", "Bots", "DashTeamPage.js"),
-    "utf8",
-  );
-
-  it("hands BotDetail the dashboards and the widget-config lookup", () => {
-    const details = pageSrc.match(/<BotDetail\s[\s\S]*?\/>/g) || [];
-    expect(details.length).toBe(1);
-    for (const d of details) {
-      expect(d).toMatch(/workspaces=\{workspaces\}/);
-      expect(d).toMatch(/getWidgetConfig=\{getWidgetConfig\}/);
-      // Other bots' events (From: Another bot).
-      expect(d).toMatch(/bots=\{all\.bots\}/);
-    }
-    expect(pageSrc).toMatch(/ComponentManager\.config\(/);
   });
 });

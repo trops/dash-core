@@ -13,7 +13,6 @@ import {
   useStatusTokens,
 } from "@trops/dash-react";
 import { AppContext } from "../../Context/App/AppContext";
-import { ComponentManager } from "../../ComponentManager";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { DashTeamPanel } from "../AppPages/DashTeamPanel";
@@ -55,9 +54,6 @@ function botsApi() {
     : null;
 }
 
-const getWidgetConfig = (name) =>
-  (name && ComponentManager.config(name)) || null;
-
 /** "When it plans · Opus · last ran 3h ago" — a role's row, under its name. */
 export function roleLine(bot, lastRun, now = Date.now()) {
   const model = modelLabel(bot.model || bot.runsOn);
@@ -84,15 +80,7 @@ const NO_FORM = { changes: 0, canSave: false, saving: false, error: null };
  * and permissions, Model: the ones a Dash team role has), one form across
  * them, with its unsaved changes, Discard and Save under the page.
  */
-const RoleForm = ({
-  role,
-  all,
-  workspaces,
-  setDirty,
-  guard,
-  onDone,
-  providers,
-}) => {
+const RoleForm = ({ role, all, setDirty, guard, onDone, providers }) => {
   const { muted, strong } = useConfigTokens();
   const statusTokens = useStatusTokens();
   const pages = pageGroups(pageContext(role))
@@ -132,8 +120,6 @@ const RoleForm = ({
           formRef={formRef}
           onStatus={setForm}
           providers={providers}
-          workspaces={workspaces}
-          getWidgetConfig={getWidgetConfig}
           bots={all.bots}
           onDirtyChange={setDirty}
           onSave={async (definition) => {

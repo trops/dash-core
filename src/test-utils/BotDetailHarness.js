@@ -17,7 +17,6 @@ export const FORM_PAGES = [
   "cmds",
   "model",
   "results",
-  "runs",
   "steps",
   "job",
 ];
@@ -28,12 +27,7 @@ export function BotDetail(props) {
   const formRef = useRef(null);
   const [status, setStatus] = useState(null);
   const has = pageKeys(pageContext(props.bot || null, { hasDashboard: true }));
-  // When it runs is a lead's only (DASH-338); its fields are still tested
-  // on any bot but a Dash team role here.
-  const role = !!props.bot && props.bot.system === "dash-team";
-  const pages =
-    page ||
-    FORM_PAGES.filter((p) => has.includes(p) || (p === "runs" && !role));
+  const pages = page || FORM_PAGES.filter((p) => has.includes(p));
   const s = status || {};
   return (
     <div>

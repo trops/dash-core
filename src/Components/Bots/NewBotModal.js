@@ -18,7 +18,6 @@ import { ADD_BOT_STEPS } from "./SettingsPages/pages";
 import { copyExtras } from "./botCopy";
 import { dropBotForm, keepBotForm } from "./botFormDrafts";
 import { AppContext } from "../../Context/App/AppContext";
-import { ComponentManager } from "../../ComponentManager";
 import { XL_HEIGHT, XL_WIDTH } from "../../utils/windowSize";
 
 const EMPTY = [];
@@ -33,9 +32,6 @@ const NO_STATUS = {
   name: "",
   needsJob: true,
 };
-
-const getWidgetConfig = (name) =>
-  (name && ComponentManager.config(name)) || null;
 
 function botsApi() {
   return typeof window !== "undefined" && window.mainApi
@@ -288,8 +284,6 @@ export const NewBotModal = ({
               initial={request.initial || null}
               defaultWorkspaceId={workspaceId}
               providers={app.providers || {}}
-              workspaces={workspaces}
-              getWidgetConfig={getWidgetConfig}
               onSave={save}
               newBot={{
                 template,
