@@ -1,214 +1,23 @@
 /**
  * modelProviders.js
  *
- * Provider-pluggable registry for discovering and validating LLM models.
+ * Which models each AI provider has, and which one a saved choice runs on.
+ * What a provider is lives in providerTypes/, one file per kind.
  *
- * Each provider knows how to:
+ * Each kind knows how to:
  *   - list its currently-available models (live, when credentials allow)
  *   - fall back to a curated list (offline / no key / no live API)
  *   - migrate retired model IDs to a current replacement
  *   - name its default model
  *
- * Today only `anthropic` is implemented. Adding a vendor (OpenAI, Google, …)
- * is a single new entry in PROVIDERS — the dispatchers below, the
- * LLM_LIST_MODELS IPC, and the Settings UI need no changes.
+ * Adding a kind is a new file there: the dispatchers below and the
+ * LLM_LIST_MODELS IPC need no changes.
  *
  * The renderer asks for models over IPC (LLM_LIST_MODELS); this is the only
  * copy of the list. modelList.js keeps it fresh without an app update.
  */
-const Anthropic = require("@anthropic-ai/sdk");
-
-// Advisor metadata (Bot Factory). `tier` maps a model to a provider-neutral
-// capability class (fast | balanced | deep) so the model advisor can recommend
-// by tier across providers. `reasoning` describes the normalized reasoning
-// control an engine translates into the provider's native setting (Anthropic:
-// output_config.effort; levels normalized to low/medium/high). `pricing` is USD
-// per million tokens, used for per-run cost estimates. Values verified against
-// the Claude API model reference.
-const EFFORT_REASONING = {
-  control: "effort",
-  levels: ["low", "medium", "high"],
-};
-
-const PROVIDERS = {
-  anthropic: {
-    id: "anthropic",
-    label: "Anthropic",
-    // Bot Factory engine routing: the tool-loop engine drives this provider
-    // through the "anthropic" adapter (Anthropic SDK streaming + tool use).
-    engine: "tool-loop",
-    adapter: "anthropic",
-    defaultModel: "claude-opus-5-5",
-    // Curated fallback — current, non-deprecated IDs. Used for the Claude
-    // Code CLI backend (which has no Models API) and whenever a live fetch
-    // can't run (no API key, offline, error). Each entry also carries advisor
-    // metadata (tier/reasoning/pricing).
-    curatedModels: [
-      {
-        value: "claude-opus-5-5",
-        label: "Claude Opus 5.5",
-        family: "opus",
-        status: "current",
-        tier: "deep",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 4, output: 20 },
-      },
-      {
-        value: "claude-sonnet-5-5",
-        label: "Claude Sonnet 5.5",
-        family: "sonnet",
-        status: "current",
-        tier: "balanced",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 2, output: 10 },
-      },
-      {
-        value: "claude-haiku-5-5",
-        label: "Claude Haiku 5.5",
-        family: "haiku",
-        status: "current",
-        tier: "fast",
-        reasoning: EFFORT_REASONING,
-        // Up to 100K-token prompts ($0.50 / $2.50 beyond).
-        pricing: { input: 0.1, output: 0.5 },
-      },
-      {
-        value: "claude-fable-5-2",
-        label: "Claude Fable 5.2",
-        family: "fable",
-        status: "current",
-        tier: "deep",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 10, output: 50 },
-      },
-      {
-        value: "claude-fable-5-1",
-        label: "Claude Fable 5.1",
-        family: "fable",
-        status: "older",
-        tier: "deep",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 10, output: 50 },
-      },
-      // Older models, still served.
-      {
-        value: "claude-opus-4-8",
-        label: "Claude Opus 4.8",
-        family: "opus",
-        status: "older",
-        tier: "deep",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 5, output: 25 },
-      },
-      {
-        value: "claude-opus-4-7",
-        label: "Claude Opus 4.7",
-        family: "opus",
-        status: "older",
-        tier: "deep",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 5, output: 25 },
-      },
-      {
-        value: "claude-sonnet-4-6",
-        label: "Claude Sonnet 4.6",
-        family: "sonnet",
-        status: "older",
-        tier: "balanced",
-        reasoning: EFFORT_REASONING,
-        pricing: { input: 3, output: 15 },
-      },
-      {
-        value: "claude-haiku-4-5",
-        label: "Claude Haiku 4.5",
-        family: "haiku",
-        status: "older",
-        tier: "fast",
-        // Haiku does not accept the effort parameter.
-        reasoning: null,
-        pricing: { input: 1, output: 5 },
-      },
-    ],
-    // Retired/deprecated IDs → what replaces them: the newest of the same
-    // family, so a stale saved selection self-heals onto a current model
-    // instead of 404-ing at call time.
-    retiredMap: {
-      "claude-sonnet-4-20250514": "latest:sonnet",
-      "claude-opus-4-20250514": "latest:opus",
-      "claude-opus-4-1-20250805": "latest:opus",
-      "claude-3-7-sonnet-20250219": "latest:sonnet",
-      "claude-3-5-sonnet-20241022": "latest:sonnet",
-      "claude-3-5-sonnet-20240620": "latest:sonnet",
-      "claude-3-5-haiku-20241022": "latest:haiku",
-      "claude-3-opus-20240229": "latest:opus",
-      // Superseded by Fable 5.1, then 5.2, at the same price.
-      "claude-fable-5": "latest:fable",
-    },
-    async listModels({ apiKey } = {}) {
-      const client = new Anthropic({ apiKey });
-      const res = await client.models.list();
-      return (res.data || []).map((m) => ({
-        value: m.id,
-        label: m.display_name || m.id,
-      }));
-    },
-  },
-
-  // OpenAI and xAI both speak the OpenAI-compatible API, so one adapter serves
-  // both — xAI only differs by baseURL. Concrete model IDs move quickly and are
-  // not hardcoded here: the live Models API is the source of truth (populated
-  // once provider credentials exist), and the curated fallback is intentionally
-  // empty until a verified default is chosen in the provider-config UI slice.
-  openai: {
-    id: "openai",
-    label: "OpenAI",
-    engine: "tool-loop",
-    adapter: "openai-compatible",
-    defaultModel: null,
-    curatedModels: [],
-    retiredMap: {},
-    async listModels({ apiKey } = {}) {
-      const OpenAI = require("openai");
-      const client = new OpenAI({ apiKey, baseURL: this.baseURL });
-      const res = await client.models.list();
-      return (res.data || []).map((m) => ({ value: m.id, label: m.id }));
-    },
-  },
-
-  xai: {
-    id: "xai",
-    label: "xAI (Grok)",
-    engine: "tool-loop",
-    adapter: "openai-compatible",
-    baseURL: "https://api.x.ai/v1",
-    defaultModel: null,
-    curatedModels: [],
-    retiredMap: {},
-    async listModels({ apiKey } = {}) {
-      const OpenAI = require("openai");
-      const client = new OpenAI({ apiKey, baseURL: this.baseURL });
-      const res = await client.models.list();
-      return (res.data || []).map((m) => ({ value: m.id, label: m.id }));
-    },
-  },
-};
-
-// Claude Code (CLI): authenticate via the user's logged-in Claude Code CLI
-// session — no API key. Routed to the claude-agent engine, which the SDK runs
-// through the CLI. Same Claude models as Anthropic; the CLI has no Models API,
-// so the curated list is the source (listModels omitted → dispatcher falls back
-// to curated). Defined after the literal so it can reuse Anthropic's models.
-PROVIDERS["claude-code"] = {
-  id: "claude-code",
-  label: "Claude Code (CLI)",
-  engine: "claude-agent",
-  adapter: null,
-  defaultModel: PROVIDERS.anthropic.defaultModel,
-  curatedModels: PROVIDERS.anthropic.curatedModels,
-  retiredMap: PROVIDERS.anthropic.retiredMap,
-  // The fresh list of Anthropic's models covers this provider too.
-  listKey: "anthropic",
-};
+const { PROVIDERS } = require("./providerTypes");
+const { withoutKey } = require("../bots/engines/adapters/hideKey");
 
 const DEFAULT_PROVIDER = "anthropic";
 
@@ -407,7 +216,7 @@ async function listModels(providerId, creds = {}) {
       }
     } catch (e) {
       console.warn(
-        `[modelProviders] live model fetch failed for ${provider.id}: ${e.message}`,
+        `[modelProviders] live model fetch failed for ${provider.id}: ${withoutKey(e && e.message, creds.apiKey)}`,
       );
     }
   }

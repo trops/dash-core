@@ -54,6 +54,8 @@ const CORE_MODULES = [
   "./engines/index",
   "./engines/adapters/anthropicAdapter",
   "./engines/adapters/openAICompatibleAdapter",
+  "./engines/adapters/hideKey",
+  "../llm/providerTypes",
 ];
 
 const ELECTRON_REQUIRE = /require\(\s*["'](electron|electron-store)["']\s*\)/;

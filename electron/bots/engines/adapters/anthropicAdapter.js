@@ -9,10 +9,13 @@
  * Adapter contract (shared with openAICompatibleAdapter):
  *   id
  *   toProviderTools(mcpTools)            -> provider-shaped tool defs
- *   async runTurn({ credentials, client, model, system, messages, tools,
- *                   signal, onText })    -> { assistantMessage, toolCalls,
+ *   async runTurn({ credentials, client, baseURL, model, system, messages,
+ *                   tools, signal, onText }) -> { assistantMessage, toolCalls,
  *                                             stopReason, usage }
  *   formatToolResults(results)           -> provider-shaped message(s) to append
+ *
+ * An error it throws never carries the API key (hideKey.js). Every adapter
+ * passes adapterSuite.test.js.
  *
  * `messages` are provider-shaped and opaque to the engine — the adapter owns
  * their format on both the request and the tool-result side.
@@ -21,6 +24,7 @@
 
 const Anthropic = require("@anthropic-ai/sdk");
 const { anthropicPrompt } = require("../../toolImages");
+const { hidingKey } = require("./hideKey");
 
 // Server-side tool prefixes Anthropic executes itself — passed through as-is,
 // no input_schema, no local execution (mirrors llmController.js).
@@ -84,6 +88,7 @@ const anthropicAdapter = {
   async runTurn({
     credentials,
     client,
+    baseURL,
     model,
     system,
     messages,
@@ -91,8 +96,9 @@ const anthropicAdapter = {
     signal,
     onText,
   }) {
+    const apiKey = credentials && credentials.apiKey;
     const c =
-      client || new Anthropic({ apiKey: credentials && credentials.apiKey });
+      client || new Anthropic({ apiKey, ...(baseURL ? { baseURL } : {}) });
 
     const params = {
       model,
@@ -108,7 +114,7 @@ const anthropicAdapter = {
       stream.on("text", (t) => onText(t));
     }
 
-    const final = await stream.finalMessage();
+    const final = await hidingKey(apiKey, () => stream.finalMessage());
     const content = final.content || [];
     const toolCalls = content
       .filter((b) => b.type === "tool_use")
