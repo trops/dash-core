@@ -147,6 +147,7 @@ function fakeCtl() {
     "_reuseOrRun",
     "_reuseContext",
     "_runOutputOf",
+    "_lastRunOf",
     "_answerFromOf",
     "_handedBefore",
     "_noteHead",
@@ -392,6 +393,21 @@ describe("Run again reuses what still passes (DASH-185)", () => {
     assert.equal(ran("push"), 1);
     ctl.finish("pr", "Opened it.");
     await pr;
+  });
+
+  it("a bot that asked you and went on: its last answer is reused, not its question", () => {
+    const ctl = fakeCtl();
+    ctl._store.getRuns = (id) =>
+      id === "pl"
+        ? [
+            { startedAt: "a1", status: "completed", output: "Which one?" },
+            { startedAt: "a2", status: "completed", output: "The last one." },
+            { startedAt: "a4", status: "completed", output: "Another job." },
+          ]
+        : [];
+    assert.equal(ctl._lastRunOf("pl", { runAt: "a1", endedAt: "a3" }), "a2");
+    assert.equal(ctl._lastRunOf("pl", { runAt: "a1" }), "a1");
+    assert.equal(ctl._lastRunOf("tb", { runAt: "a1", endedAt: "a3" }), "a1");
   });
 
   it("work that can't be reused after all runs its commands first", async () => {

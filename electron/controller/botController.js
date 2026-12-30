@@ -4246,10 +4246,8 @@ const botController = {
     };
     try {
       const job = this._jobs.get(jobId);
-      const answer = answerOf(
-        plan.step,
-        this._runOutputOf(botId, plan.step.runAt),
-      );
+      const runAt = this._lastRunOf(botId, plan.step);
+      const answer = answerOf(plan.step, this._runOutputOf(botId, runAt));
       if (!answer) {
         return real("Its earlier answer isn't kept, so it couldn't be reused.");
       }
@@ -4300,7 +4298,7 @@ const botController = {
       return {
         status: "completed",
         output: answer,
-        ...this._answerFromOf(botId, plan.step.runAt, answer),
+        ...this._answerFromOf(botId, runAt, answer),
         trigger: runOpts.trigger,
         reused: reusedRecord(plan, results),
       };
