@@ -790,6 +790,7 @@ class BotRunner {
         credentials: profile.credentials,
         adapterId: profile.adapterId,
         baseURL: profile.baseURL,
+        ownServer: profile.ownServer || null,
         // Dash's built-in instructions and the user's own
         // (builtinInstructions.js), then the style's line on answer length,
         // then the date: the instructions replace Claude Code's own prompt,

@@ -12,7 +12,6 @@ const os = require("os");
 const path = require("path");
 const { createAiProviderStore, FILE } = require("./aiProviderStore");
 const { setupAiProviderIpc, CHANNELS } = require("./aiProviderIpc");
-const { providerKind } = require("./providerTypes");
 const { createSecretBox } = require("../bots/secretBox");
 
 const KEY = "sk-test-SECRET-1";
@@ -27,13 +26,14 @@ function fakeSafeStorage({ available = true, backend = "keychain" } = {}) {
   };
 }
 
-// The kind DASH-360 adds: an address, and a key only if the server has one.
-const ownModel = {
-  id: "own-model",
-  label: "Your own model",
-  form: { fields: ["baseURL"], optional: ["apiKey"] },
-};
-const kindOf = (type) => (type === ownModel.id ? ownModel : providerKind(type));
+const MODELS = [
+  {
+    value: "qwen3:32b",
+    label: "qwen3:32b",
+    can: { tools: true, images: false },
+    contextLength: 32768,
+  },
+];
 
 const code = (c) => (e) => e.code === c;
 
@@ -52,7 +52,7 @@ const make = (more = {}) =>
     dir,
     secretBox: createSecretBox(fakeSafeStorage(more.keychain)),
     usedBy: (id) => uses[id] || [],
-    kindOf,
+    find: async () => ({ ok: true, server: "ollama", models: MODELS }),
     lookup: async () => [{ address: "93.184.216.34" }],
     ...more,
   });
@@ -163,6 +163,44 @@ describe("aiProviderStore", () => {
     await store.update(id, { baseURL: "10.0.0.7", apiKey: null });
     assert.equal(store.keyFor(id), null);
     assert.equal(store.list()[1].hasKey, false);
+  });
+
+  it("asks the user's own server what it has before saving", async () => {
+    const asked = [];
+    let answer = { ok: false, code: "unreachable", message: "Not there." };
+    const store = make({
+      find: async (at) => {
+        asked.push(at);
+        return answer;
+      },
+    });
+    await assert.rejects(store.add(home), code("unreachable"));
+    assert.equal(fs.existsSync(dir), false);
+    answer = { ok: true, server: "ollama", models: MODELS };
+    const { id, config } = await store.add({ ...home, apiKey: KEY });
+    const baseURL = "http://10.0.0.5:11434";
+    assert.deepEqual(asked.pop(), { baseURL, apiKey: KEY });
+    assert.deepEqual(config, { baseURL, server: "ollama", models: MODELS });
+
+    // A new name asks nothing; a new address or key does.
+    asked.length = 0;
+    await store.update(id, { name: "Garage" });
+    assert.equal(asked.length, 0);
+    await store.update(id, { apiKey: KEY2 });
+    assert.deepEqual(asked, [{ baseURL, apiKey: KEY2 }]);
+
+    // Its models again, with the key it has. Off: nothing is lost.
+    answer = { ok: true, server: "ollama", models: [] };
+    assert.deepEqual((await store.refresh(id)).config.models, []);
+    assert.equal(asked.pop().apiKey, KEY2);
+    answer = { ok: false, code: "unreachable", message: "Not there." };
+    await assert.rejects(store.refresh(id), code("unreachable"));
+    await assert.rejects(
+      store.update(id, { baseURL: "10.0.0.9", apiKey: KEY }),
+      code("unreachable"),
+    );
+    assert.equal(store.list()[1].config.baseURL, baseURL);
+    assert.equal(store.keyFor(id), KEY2);
   });
 
   it("won't remove one in use, or when it can't tell", async () => {

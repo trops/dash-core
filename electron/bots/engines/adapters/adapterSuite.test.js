@@ -35,7 +35,8 @@ const json = (res, status, body) => {
  *   base(url)          the adapter's baseURL for a mock at `url`
  *   keyIn(headers)     the key as the server got it
  *   answer(res, turn)  a turn: { text?, call?: { id, name, input } }. Its
- *                      usage is always 7 new, 3 cached, 5 out
+ *                      usage is always 7 new, 3 cached, 5 out; a protocol
+ *                      that doesn't count cached ones says 10 (`uncached`)
  *   refuse(res, msg)   a 401 with this message
  */
 const SERVERS = {
@@ -138,6 +139,39 @@ const SERVERS = {
     refuse: (res, message) =>
       json(res, 401, { error: { message, type: "invalid_request_error" } }),
   },
+
+  ollama: {
+    path: "/api/chat",
+    base: (url) => url,
+    keyIn: (h) => String(h.authorization || "").replace(/^Bearer /, ""),
+    uncached: true,
+    answer(res, { text, call }) {
+      res.writeHead(200, { "content-type": "application/x-ndjson" });
+      const send = (line) => res.write(`${JSON.stringify(line)}\n`);
+      const said = (more) => ({
+        message: { role: "assistant", content: "", ...more },
+        done: false,
+      });
+      for (const word of (text || "").split(/(?= )/)) {
+        if (word) send(said({ content: word }));
+      }
+      if (call) {
+        const { id, name, input } = call;
+        send(
+          said({ tool_calls: [{ id, function: { name, arguments: input } }] }),
+        );
+      }
+      send({
+        ...said({}),
+        done: true,
+        done_reason: "stop",
+        prompt_eval_count: 10,
+        eval_count: 5,
+      });
+      res.end();
+    },
+    refuse: (res, message) => json(res, 401, { error: message }),
+  },
 };
 
 const kindsOn = (adapterId) =>
@@ -231,8 +265,8 @@ for (const [adapterId, speaks] of Object.entries(SERVERS)) {
       assert.equal(text.join(""), "Hello there");
       const done = lastOf(events, "done");
       assert.equal(done.stopReason, "end_turn");
-      assert.equal(done.usage.inputTokens, 7);
-      assert.equal(done.usage.cacheReadTokens, 3);
+      assert.equal(done.usage.inputTokens, speaks.uncached ? 10 : 7);
+      assert.equal(done.usage.cacheReadTokens, speaks.uncached ? 0 : 3);
       assert.equal(done.usage.outputTokens, 5);
     });
 
@@ -253,7 +287,7 @@ for (const [adapterId, speaks] of Object.entries(SERVERS)) {
       assert.ok(second.includes("Sunny, 31 degrees"));
       assert.ok(second.includes("call_1"));
       const done = lastOf(events, "done");
-      assert.equal(done.usage.inputTokens, 14);
+      assert.equal(done.usage.inputTokens, speaks.uncached ? 20 : 14);
       assert.equal(done.usage.outputTokens, 10);
     });
 
@@ -278,7 +312,11 @@ for (const [adapterId, speaks] of Object.entries(SERVERS)) {
       assert.ok(["error", "done"].includes(events[events.length - 1].type));
     });
 
-    if (kindsOn(adapterId).some((k) => k.can.images)) {
+    // Ollama has no kind of its own: "Your own model" uses it.
+    if (
+      adapterId === "ollama" ||
+      kindsOn(adapterId).some((k) => k.can.images)
+    ) {
       it("pictures: the user's, and one a tool returns", async () => {
         await run([answer(asksWeather), answer({ text: "A map" })], {
           images: [{ mimeType: "image/png", data: PICTURE }],

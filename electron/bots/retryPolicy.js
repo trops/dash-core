@@ -38,7 +38,7 @@ const TRANSIENT = [
   ],
   [
     "Connection dropped",
-    /ECONNRESET|ECONNREFUSED|EPIPE|EAI_AGAIN|ENOTFOUND|socket hang up|fetch failed|network error|connection (error|closed|reset|lost)|premature close|stream (ended|closed|terminated|interrupted)|terminated unexpectedly/i,
+    /ECONNRESET|ECONNREFUSED|EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|EPIPE|EAI_AGAIN|ENOTFOUND|socket hang up|fetch failed|network error|connection (error|closed|reset|lost)|premature close|stream (ended|closed|terminated|interrupted)|terminated unexpectedly/i,
   ],
   [
     "Server error",
@@ -85,6 +85,8 @@ function classifyError(err) {
 function nameProvider(failure, label, name) {
   const message = failure.message || "The run failed";
   if (!name || message.includes(name)) return message;
+  // The user's own server (llm/ownServerFetch.js) says it all already.
+  if (/^Dash can't (reach|make)/.test(message)) return `${name}: ${message}`;
   if (failure.status === 401 || failure.status === 403) {
     return `${name} refused the sign-in: ${message}`;
   }

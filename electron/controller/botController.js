@@ -544,6 +544,7 @@ const {
 } = require("../llm/modelProviders");
 const { providerKind } = require("../llm/providerTypes");
 const { engineFor } = require("../bots/aiPick");
+const { runAddress } = require("../llm/ownServer");
 const {
   readAi,
   mergeAiSettings,
@@ -607,6 +608,7 @@ function editPlan(plan, target) {
 
 /** Pricing lookup for BudgetController: curated-model pricing by provider. */
 function pricingFor(providerId, model) {
+  if ((providerKind(providerId) || {}).free) return { input: 0, output: 0 };
   const m = getCuratedModels(providerId).find((c) => c.value === model);
   return (m && m.pricing) || null;
 }
@@ -7322,10 +7324,12 @@ const botController = {
       (m) =>
         m.value === model && m.reasoning && m.reasoning.control === "effort",
     );
-    // An API key pays per run: the cost cap applies (Claude Code is the plan).
+    // An API key pays per run: the cost cap applies (Claude Code is the plan,
+    // the user's own server is free).
     const limits = runLimitsFor(bot, ai, {
-      paid: providerId !== "claude-code",
+      paid: providerId !== "claude-code" && !provider.free,
     });
+    const own = provider.ownServer ? pick.saved.config : null;
 
     return {
       providerId,
@@ -7346,8 +7350,17 @@ const botController = {
       // Keep the cache an hour for runs that come back within one: Create,
       // leads (conversations) and bots scheduled at least hourly.
       longCache: runsAgainWithinHour(bot),
-      adapterId: provider.adapter,
-      baseURL: (pick.saved && pick.saved.config.baseURL) || provider.baseURL,
+      adapterId: own && own.server === "ollama" ? "ollama" : provider.adapter,
+      baseURL: own
+        ? runAddress(own)
+        : (pick.saved && pick.saved.config.baseURL) || provider.baseURL,
+      ownServer: own
+        ? {
+            contextLength:
+              (own.models.find((m) => m.value === model) || {}).contextLength ||
+              null,
+          }
+        : null,
       model,
       credentials,
       // Dash's built-in instructions, then the user's own.

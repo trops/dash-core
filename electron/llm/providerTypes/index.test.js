@@ -22,12 +22,13 @@ const logos = require("../../../src/Components/Settings/connections/logos.json")
 const CAN = ["chat", "images", "streaming", "thinking", "tools", "verdict"];
 
 describe("AI provider kinds", () => {
-  it("are the four Dash has", () => {
+  it("are the ones Dash has", () => {
     assert.deepEqual(Object.keys(PROVIDERS), [
       "anthropic",
       "openai",
       "xai",
       "claude-code",
+      "own-model",
     ]);
   });
 
@@ -46,6 +47,11 @@ describe("AI provider kinds", () => {
         assert.match(kind.signIn.url(), /^https:\/\//);
         assert.ok(JSON.stringify(kind.signIn.headers("K1")).includes("K1"));
         assert.ok(kind.signIn.addKey && kind.signIn.replaceKey);
+      } else if (kind.ownServer) {
+        assert.deepEqual(kind.form, {
+          fields: ["baseURL"],
+          optional: ["apiKey"],
+        });
       } else {
         assert.equal(kind.signIn.kind, "claudeCode");
         assert.deepEqual(kind.form.fields, []);

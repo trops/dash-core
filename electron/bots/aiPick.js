@@ -63,7 +63,11 @@ function readProvider(id, savedProvider) {
       kind,
       name,
       saved: null,
-      problem: kind ? null : `Dash doesn't know the AI provider "${id}".`,
+      // One of the user's own servers is always a saved one.
+      problem:
+        kind && !kind.ownServer
+          ? null
+          : `Dash doesn't know the AI provider "${id}".`,
     };
   }
   const missing = (problem) => ({
@@ -139,6 +143,19 @@ function pickAi(bot, settings, { savedProvider } = {}) {
     : isKnownModel(kind.id, job.model);
   const jobModel = job.model && fits ? job.model : null;
 
+  if (kind.ownServer) {
+    // Its models are its server's own: none built in, none to fall back on.
+    const model = bot.model || jobModel;
+    return {
+      ...base,
+      model,
+      chosen: !!model,
+      problem:
+        problem ||
+        (model ? null : `Choose which of ${name}'s models it runs on.`),
+    };
+  }
+
   let model;
   if (bot.model || jobModel) {
     model = migrateModelId(kind.id, bot.model || jobModel);
@@ -159,7 +176,10 @@ function pickAi(bot, settings, { savedProvider } = {}) {
  * that chose the key itself before providers were saved.
  */
 function engineFor(bot, pick) {
-  if (bot.engine) return bot.engine;
+  // Claude's engine would sign in as Claude, not on the user's own server.
+  if (bot.engine && !providerKind(pick.providerId).ownServer) {
+    return bot.engine;
+  }
   if (pick.providerId === "anthropic" && (pick.saved || pick.followsDefault)) {
     return "claude-agent";
   }

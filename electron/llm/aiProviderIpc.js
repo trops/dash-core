@@ -5,6 +5,7 @@
  *   ai-providers:list    (appId)            → { providers } with usedBy
  *   ai-providers:add     (appId, input)     → { provider }
  *   ai-providers:update  (appId, id, input) → { provider }
+ *   ai-providers:refresh (appId, id)        → { provider }, its models anew
  *   ai-providers:remove  (appId, id)        → {} or { code: "in-use", usedBy }
  *
  * Each answers { ok: true, … } or { ok: false, code, error }.
@@ -20,6 +21,7 @@ const CHANNELS = {
   LIST: "ai-providers:list",
   ADD: "ai-providers:add",
   UPDATE: "ai-providers:update",
+  REFRESH: "ai-providers:refresh",
   REMOVE: "ai-providers:remove",
 };
 
@@ -78,6 +80,9 @@ function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
   }));
   handle(CHANNELS.UPDATE, async (store, id, input) => ({
     provider: await store.update(id, input || {}),
+  }));
+  handle(CHANNELS.REFRESH, async (store, id) => ({
+    provider: await store.refresh(id),
   }));
   handle(CHANNELS.REMOVE, (store, id) => {
     store.remove(id);

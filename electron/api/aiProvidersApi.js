@@ -10,6 +10,7 @@ const aiProvidersApi = {
   add: (appId, input) => ipcRenderer.invoke("ai-providers:add", appId, input),
   update: (appId, id, input) =>
     ipcRenderer.invoke("ai-providers:update", appId, id, input),
+  refresh: (appId, id) => ipcRenderer.invoke("ai-providers:refresh", appId, id),
   remove: (appId, id) => ipcRenderer.invoke("ai-providers:remove", appId, id),
 };
 
