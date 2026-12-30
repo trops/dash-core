@@ -350,7 +350,7 @@ describe("running a failed job again (DASH-165)", () => {
     );
     assert.match(
       prompts[0].prompt,
-      /A note from the user for this try: Use A4\./,
+      /A note from the user for this try\. [^:]+: Use A4\./,
     );
     // The rest of the chain runs again too, each bot told the same.
     ctl.finish("lead", "Asked the Designer.");
