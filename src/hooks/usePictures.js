@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { picturesOf } from "../Components/Goals/jobTimeline";
 
 /**
@@ -27,6 +27,45 @@ function read(p) {
   return got;
 }
 
+/** The job on the screen, so a click on a picture can show all of them. */
+export const JobPicturesContext = createContext(null);
+
+const goalIdsOf = (job) =>
+  ((job && job.steps) || [])
+    .map((s) => s && (s.goalId || (s.reused && s.reused.goalId)))
+    .filter(Boolean)
+    .join(",");
+
+/** Each record's pictures of one goal, in order. */
+async function recordPictures(goals, id) {
+  const goal = await Promise.resolve(goals.get(id)).catch(() => null);
+  return ((goal && goal.tasks) || [])
+    .flatMap((t) => (t && t.history) || [])
+    .map((r) => picturesOf(r, id))
+    .filter((p) => p.length);
+}
+
+/** Every picture a job's bots kept, in order (CHK-009 AC11). */
+export function useAllJobPictures(job) {
+  const [found, setFound] = useState([]);
+  const ids = goalIdsOf(job);
+  useEffect(() => {
+    let live = true;
+    const goals = typeof window !== "undefined" && window.mainApi?.goals;
+    if (!ids || !goals || typeof goals.get !== "function") {
+      setFound([]);
+      return undefined;
+    }
+    Promise.all(ids.split(",").map((id) => recordPictures(goals, id))).then(
+      (all) => live && setFound(all.flat(2)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ids]);
+  return found;
+}
+
 /**
  * The newest pictures a job's bots kept: what a stop for your OK shows
  * (lead-workspace PRD AC10f). The last step that has any, its last ones;
@@ -34,12 +73,7 @@ function read(p) {
  */
 export function useJobPictures(job, skip = false) {
   const [found, setFound] = useState([]);
-  const ids = skip
-    ? ""
-    : ((job && job.steps) || [])
-        .map((s) => s && (s.goalId || (s.reused && s.reused.goalId)))
-        .filter(Boolean)
-        .join(",");
+  const ids = skip ? "" : goalIdsOf(job);
   useEffect(() => {
     let live = true;
     const goals = typeof window !== "undefined" && window.mainApi?.goals;
@@ -50,11 +84,9 @@ export function useJobPictures(job, skip = false) {
     (async () => {
       let last = [];
       for (const id of ids.split(",").reverse()) {
-        const goal = await Promise.resolve(goals.get(id)).catch(() => null);
-        const with_ = ((goal && goal.tasks) || [])
-          .flatMap((t) => (t && t.history) || [])
-          .map((r) => picturesOf(r, id).filter((p) => !p.given))
-          .filter((p) => p.length);
+        const with_ = (await recordPictures(goals, id))
+          .map((some) => some.filter((p) => !p.given))
+          .filter((some) => some.length);
         last = with_[with_.length - 1] || [];
         if (last.length || !live) break;
       }

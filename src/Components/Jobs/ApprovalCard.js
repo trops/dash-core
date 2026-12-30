@@ -28,7 +28,7 @@ import {
   TextArea,
 } from "@trops/dash-react";
 import { useJob, useJobNext } from "../../hooks/useJobs";
-import { useJobPictures } from "../../hooks/usePictures";
+import { JobPicturesContext, useJobPictures } from "../../hooks/usePictures";
 import { Pictures } from "../Goals/Pictures";
 import { jobChange } from "./jobDetailView";
 import { useGoal } from "../../hooks/useGoals";
@@ -394,7 +394,7 @@ export const ApprovalStop = ({
     onOpenJob ||
     (() => job && openJobOnDashboard(job.id, step.id, job.workspaceId ?? null));
   return (
-    <>
+    <JobPicturesContext.Provider value={job}>
       <ApprovalCard
         what={approvesWhat(check ? check.name : "")}
         asks={asks}
@@ -431,7 +431,7 @@ export const ApprovalStop = ({
       {editing ? (
         <JobChecksWindow botId={step.botId} onClose={() => setEditing(false)} />
       ) : null}
-    </>
+    </JobPicturesContext.Provider>
   );
 };
 
