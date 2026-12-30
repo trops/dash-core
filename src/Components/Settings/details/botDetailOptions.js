@@ -4,13 +4,12 @@
  * engines, provider and tool labels.
  */
 
-// Friendly, Title-case provider labels for the dropdown.
-export const PROVIDER_LABELS = {
-  anthropic: "Anthropic",
-  openai: "OpenAI",
-  xai: "xAI",
-};
-export const AI_PROVIDER_TYPES = Object.keys(PROVIDER_LABELS);
+import {
+  API_KEY_PROVIDERS as AI_PROVIDER_TYPES,
+  aiProviderNames,
+} from "../../../utils/aiProviderNames";
+
+export { AI_PROVIDER_TYPES };
 
 export function presentProviderTypes(providers) {
   const present = [];
@@ -36,7 +35,7 @@ export function defaultProviderOption(ai) {
     label: `Default — ${
       backendProviderOf(ai) === "anthropic"
         ? "Anthropic API key"
-        : "Claude Code (CLI)"
+        : aiProviderNames("claude-code").source
     } (from Settings › AI)`,
   };
 }
@@ -63,11 +62,14 @@ export function providerOptionsFrom(providers) {
   return [
     ...presentProviderTypes(providers).map((t) => ({
       value: t,
-      label: PROVIDER_LABELS[t] || t,
+      label: aiProviderNames(t).name,
     })),
     // Auth via the logged-in Claude Code CLI — no API key needed. Runs on the
     // Claude Agent engine (native tools).
-    { value: "claude-code", label: "Claude Code (CLI) — no API key" },
+    {
+      value: "claude-code",
+      label: `${aiProviderNames("claude-code").source} — no API key`,
+    },
   ];
 }
 

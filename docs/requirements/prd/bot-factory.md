@@ -1,7 +1,7 @@
 # PRD: Bot Factory — Persistent, Provider-Agnostic AI Bots
 
 **Status:** In Progress
-**Last Updated:** 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353). Earlier: 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
+**Last Updated:** 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Bots UI consumed by dash-electron)
 **Related PRDs:** [mcp-providers.md](./mcp-providers.md), [dashboard-marketplace.md](./dashboard-marketplace.md), [bot-factory-use-cases.md](./bot-factory-use-cases.md), [bot-teams.md](./bot-teams.md) (dashboard teams, team leads, installable teams), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -364,6 +364,10 @@ Expected: At 7:00 on weekdays, bot runs; activity log shows trigger "schedule".
 -   [x] AC3: The same bot definition (instructions, grants, schedules, approval policy) runs on any supported provider; changing provider does not require re-creating the bot. _(Built, 2026-10-14: provider read at run time (_resolveRunProfile))_
 -   [~] AC4: The form shows the selected engine's capabilities (e.g. "Built-in file & shell tools: Claude Agent engine only") so the user knows what changes between providers. _(Partial, 2026-10-14: only the engine option's label; no per-engine capability summary)_
 -   [x] AC5: MCP tools and the approval gate behave identically on every engine. _(Built, 2026-10-14: both engines share requestPermission and the MCP tool path)_
+-   [x] AC6: Everything Dash knows about a kind of AI provider is in one file, `electron/llm/providerTypes/<kind>.js`: what it can do, what its form asks for, its adapter and engine, its models and prices, how to list its models and how to test its sign-in. A new kind that speaks a protocol Dash already knows needs only that file and its name. _(DASH-355)_
+-   [x] AC7: A provider's name is written once (`src/utils/aiProviderNames.js`) and used by the engine and every screen. _(DASH-355)_
+-   [x] AC8: Every adapter passes one shared test suite on a mock server: a chat turn, a tool call and its result, stopping, usage, and pictures if it reads them. An adapter with no mock server fails the suite. _(DASH-355)_
+-   [x] AC9: No API key appears in an adapter's error, its run events, or the model list's log line, even when the provider's own message repeats it. _(DASH-355)_
 
 **Edge Cases:**
 
@@ -1655,13 +1659,15 @@ The runner, store, scheduler, grants, and approval gate are provider-neutral. Ev
 
 The `tool-loop` engine uses small **provider adapters** that translate between MCP tool schemas and each vendor's tool-calling format. One OpenAI-compatible adapter (`openai` SDK with a configurable `baseURL`) covers both OpenAI and xAI; an Anthropic adapter can be lifted from `llmController.js`. Adding a vendor means adding a `PROVIDERS` entry plus, if it isn't OpenAI-compatible, one adapter.
 
-**Provider registry extension** (`electron/llm/modelProviders.js`)
+**Provider kinds** (`electron/llm/providerTypes/`, DASH-355)
+
+One file per kind; `modelProviders.js` (models), `aiLogin.js` (sign-in) and `runProvider.js` look things up in it. `can` says what bots can do on it in Dash today: `chat`, `tools`, `images`, `streaming`, `thinking`, `verdict`; a model's own `can` narrows it (`whatItCanDo`).
 
 ```js
-openai: { id: "openai", label: "OpenAI", engine: "tool-loop", adapter: "openai-compatible", ... },
-xai:    { id: "xai", label: "xAI (Grok)", engine: "tool-loop", adapter: "openai-compatible",
-          baseURL: "https://api.x.ai/v1", ... },
-anthropic: { ...existing, engine: "claude-agent" },
+// providerTypes/xai.js
+{ id: "xai", label, logo, form: { fields: ["apiKey"] }, can: { ... },
+  engine: "tool-loop", adapter: "openai-compatible", baseURL: "https://api.x.ai/v1",
+  curatedModels, defaultModel, retiredMap, listModels, signIn }
 ```
 
 Each model entry also carries advisor metadata: `tier` (`fast` / `balanced` / `deep`), `reasoning` support (e.g. thinking budgets or effort levels, normalized to low / medium / high), and pricing for cost estimates. Engines translate the normalized reasoning level into each provider's native setting.

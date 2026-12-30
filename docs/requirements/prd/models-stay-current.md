@@ -1,7 +1,7 @@
 # PRD: Models stay current
 
 **Status:** In Progress
-**Last Updated:** 2026-11-15
+**Last Updated:** 2026-12-29 (where the built-in list lives — DASH-355)
 **Owner:** Dash
 **Related PRDs:** [ai-assistant.md](./ai-assistant.md)
 **Mockups:** canvas LQogUdGVwvhr1w435jXkrS, page "Models stay current (proposed)" (frames 1–9)
@@ -101,8 +101,9 @@ settings drift from what really runs, and bots fail when a model is retired.
 
 ## Design
 
-- `electron/llm/modelProviders.js` — the one list (built-in copy), family and
-  status per model, `latest:<family>`, `migrateModelId` follows retirements
+- `electron/llm/providerTypes/anthropic.js` — the built-in copy of the list
+  (DASH-355): family, status, tier and price per model.
+- `electron/llm/modelProviders.js` — the one list in use: `latest:<family>`, `migrateModelId` follows retirements
   until a model that runs, `setFreshList` for the fetched list.
 - `electron/llm/modelList.js` — fetch, check, save, timers (pure; the host
   injects fetch, storage and the clock); `modelListHost.js` runs it in the app.
@@ -141,3 +142,4 @@ settings drift from what really runs, and bots fail when a model is retired.
 | Version | Date       | Author | Changes       |
 | ------- | ---------- | ------ | ------------- |
 | 1.0     | 2026-11-15 | Dash   | Initial draft |
+| 1.1     | 2026-12-29 | Dash   | The built-in list moved to providerTypes/anthropic.js (DASH-355) |

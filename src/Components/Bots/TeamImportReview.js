@@ -17,19 +17,13 @@ import {
   botsWithSettings,
   withBotInstallValues,
 } from "./BotSettings";
+import { aiProviderNames } from "../../utils/aiProviderNames";
 
 const POLICY_LABELS = {
   ask: "Ask before external actions",
   "ask-every": "Ask before every tool",
   allow: "Allow without prompting",
   unattended: "Unattended",
-};
-
-const MODEL_LABELS = {
-  "claude-code": "Claude Code (CLI)",
-  anthropic: "Anthropic",
-  openai: "OpenAI",
-  xai: "xAI",
 };
 
 const MEMORY_HINT = /team memory|memory_(get|set)/i;
@@ -375,7 +369,7 @@ export const TeamImportReview = ({
                     e.schedules.length
                       ? `Schedule: ${e.schedules.map((s) => s.cron).join(", ")}`
                       : null,
-                    `AI model: ${e.modelSource ? MODEL_LABELS[e.modelSource] || e.modelSource : "your default"}`,
+                    `AI model: ${e.modelSource ? aiProviderNames(e.modelSource).source : "your default"}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}

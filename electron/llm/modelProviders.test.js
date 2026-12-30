@@ -11,19 +11,31 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 
+// Loads modelProviders.js, and the providerTypes files it reads, fresh.
 function loadModule(mockAnthropic) {
-  const source = fs.readFileSync(
-    path.join(__dirname, "modelProviders.js"),
-    "utf8",
-  );
-  const customRequire = (mod) => {
-    if (mod === "@anthropic-ai/sdk") return mockAnthropic;
-    return require(mod);
+  const loaded = {};
+  const load = (file) => {
+    if (loaded[file]) return loaded[file].exports;
+    const m = (loaded[file] = { exports: {} });
+    const customRequire = (mod) => {
+      if (mod === "@anthropic-ai/sdk") return mockAnthropic;
+      if (!mod.startsWith(".")) return require(mod);
+      const target = require.resolve(path.resolve(path.dirname(file), mod));
+      return target.startsWith(path.join(__dirname, "providerTypes"))
+        ? load(target)
+        : require(target);
+    };
+    const fn = new Function(
+      "require",
+      "module",
+      "exports",
+      "console",
+      fs.readFileSync(file, "utf8"),
+    );
+    fn(customRequire, m, m.exports, console);
+    return m.exports;
   };
-  const m = { exports: {} };
-  const fn = new Function("require", "module", "exports", "console", source);
-  fn(customRequire, m, m.exports, console);
-  return m.exports;
+  return load(path.join(__dirname, "modelProviders.js"));
 }
 
 // Build a mock Anthropic SDK constructor whose models.list runs `behavior`.
@@ -321,6 +333,26 @@ describe("modelProviders", () => {
   });
 
   describe("an API key's own list", () => {
+    it("a failed fetch logs why, without the key (DASH-355)", async () => {
+      const key = "sk-ant-never-show-me";
+      const mp2 = loadModule(
+        mockSdk(async () => {
+          throw new Error(`invalid x-api-key: ${key}`);
+        }),
+      );
+      const logged = [];
+      const warn = console.warn;
+      console.warn = (...a) => logged.push(a.join(" "));
+      try {
+        const res = await mp2.listModels("anthropic", { apiKey: key });
+        assert.equal(res.source, "curated");
+      } finally {
+        console.warn = warn;
+      }
+      assert.match(logged.join(), /invalid x-api-key: \[key hidden\]/);
+      assert.ok(!logged.join().includes(key));
+    });
+
     it("narrows only: a model the list doesn't know is older, never retired", () => {
       const mp2 = loadModule(NOOP_SDK);
       const out = mp2.mergeLive(

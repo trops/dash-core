@@ -18,8 +18,7 @@ import {
   perRunText,
   runsText,
 } from "./aiSettingsText";
-
-const PROVIDER_NAMES = { openai: "OpenAI", xai: "xAI" };
+import { aiProviderNames } from "../../../utils/aiProviderNames";
 
 /** The bot's dashboard by name, or "Not on a dashboard". */
 const dashboardOf = (b, workspaces) => {
@@ -243,7 +242,7 @@ export const BotModelsList = ({
                 ) : null}
                 {other ? (
                   <span className={`flex-1 min-w-0 text-xs ${muted}`}>
-                    {`${PROVIDER_NAMES[b.provider] || b.provider}${b.model ? ` · ${b.model}` : ""} — set in its settings`}
+                    {`${aiProviderNames(b.provider).name}${b.model ? ` · ${b.model}` : ""} — set in its settings`}
                   </span>
                 ) : (
                   <span className="flex-1 min-w-0">

@@ -1,7 +1,8 @@
 /**
  * aiLogin.js — is the AI a bot runs on signed in? (DASH-114)
  *
- * One cheap check per provider, for the setup check (preflight.js):
+ * One cheap check per provider, for the setup check (preflight.js). Each
+ * kind says how in its file (llm/providerTypes):
  *   claude-code  `claude auth status`: logged in, and the login's time limit
  *                (loginExpiresAt) not passed. No tokens spent.
  *   anthropic    GET /v1/models?limit=1 with the API key (free).
@@ -15,23 +16,13 @@
  */
 "use strict";
 
-const LABELS = {
-  "claude-code": "Claude Code",
-  anthropic: "the Anthropic API",
-  openai: "OpenAI",
-  xai: "xAI",
-};
-
-const API_URLS = {
-  anthropic: "https://api.anthropic.com/v1/models?limit=1",
-  openai: "https://api.openai.com/v1/models",
-  xai: "https://api.x.ai/v1/models",
-};
+const { aiProviderNames } = require("../../src/utils/aiProviderNames");
+const { providerKind } = require("../llm/providerTypes");
 
 const CLAUDE_FIX = "run `claude auth login` in a terminal, then try again";
 
 function aiLabel(providerId) {
-  return LABELS[providerId] || String(providerId || "the AI");
+  return providerId ? String(aiProviderNames(providerId).inText) : "the AI";
 }
 
 async function claudeCodeLogin({ resolveCli, readAuthStatus, now }) {
@@ -72,27 +63,18 @@ async function claudeCodeLogin({ resolveCli, readAuthStatus, now }) {
   return { ok: true };
 }
 
-async function apiKeyLogin(providerId, { apiKey, fetch, baseURL }) {
+async function apiKeyLogin(signIn, { apiKey, fetch, baseURL }) {
   if (!apiKey) {
     return {
       ok: false,
       missing: true,
       problem: "has no API key saved",
-      fix:
-        providerId === "anthropic"
-          ? "add one in Settings › AI, or switch back to your Claude subscription"
-          : "add one on the Connections page",
+      fix: signIn.addKey,
     };
   }
   if (typeof fetch !== "function") return { ok: true, unknown: true };
-  const url =
-    providerId !== "anthropic" && baseURL
-      ? `${String(baseURL).replace(/\/+$/, "")}/models`
-      : API_URLS[providerId];
-  const headers =
-    providerId === "anthropic"
-      ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
-      : { Authorization: `Bearer ${apiKey}` };
+  const url = signIn.url(baseURL);
+  const headers = signIn.headers(apiKey);
   let code = 0;
   try {
     const signal =
@@ -109,10 +91,7 @@ async function apiKeyLogin(providerId, { apiKey, fetch, baseURL }) {
     return {
       ok: false,
       problem: `refused its API key (HTTP ${code})`,
-      fix:
-        providerId === "anthropic"
-          ? "replace the key in Settings › AI"
-          : "replace the key on the Connections page",
+      fix: signIn.replaceKey,
     };
   }
   return { ok: true };
@@ -130,8 +109,10 @@ async function apiKeyLogin(providerId, { apiKey, fetch, baseURL }) {
  */
 async function checkAiLogin(providerId, deps = {}) {
   const now = deps.now || Date.now;
-  if (providerId === "claude-code") return claudeCodeLogin({ ...deps, now });
-  if (API_URLS[providerId]) return apiKeyLogin(providerId, deps);
+  const kind = providerKind(providerId);
+  const signIn = (kind && kind.signIn) || {};
+  if (signIn.kind === "claudeCode") return claudeCodeLogin({ ...deps, now });
+  if (signIn.kind === "apiKey") return apiKeyLogin(signIn, deps);
   return { ok: true, unknown: true };
 }
 

@@ -3,8 +3,8 @@
  *
  * One adapter for every OpenAI-compatible provider — OpenAI itself and xAI
  * (Grok), which exposes an OpenAI-compatible API at a different base URL. The
- * `baseURL` comes from the provider registry (electron/llm/modelProviders.js),
- * so adding another OpenAI-compatible vendor is a registry entry, not new code.
+ * `baseURL` comes from the provider registry (electron/llm/providerTypes), so
+ * adding another OpenAI-compatible vendor is a file there, not new code.
  *
  * Implements the same adapter contract as anthropicAdapter (see that file).
  *
@@ -14,6 +14,8 @@
  * gate behave identically either way.
  */
 "use strict";
+
+const { hidingKey } = require("./hideKey");
 
 /**
  * MCP tool { name, description, inputSchema } -> OpenAI function-tool shape.
@@ -66,13 +68,14 @@ const openAICompatibleAdapter = {
     signal,
     onText,
   }) {
+    const apiKey = credentials && credentials.apiKey;
     let c = client;
     if (!c) {
       // Lazy require so the provider registry (which references this adapter by
       // id) never pulls the OpenAI SDK in just to hold metadata.
       const OpenAI = require("openai");
       c = new OpenAI({
-        apiKey: credentials && credentials.apiKey,
+        apiKey,
         baseURL: baseURL || undefined,
       });
     }
@@ -86,9 +89,8 @@ const openAICompatibleAdapter = {
     const params = { model, messages: reqMessages };
     if (tools && tools.length) params.tools = tools;
 
-    const resp = await c.chat.completions.create(
-      params,
-      signal ? { signal } : undefined,
+    const resp = await hidingKey(apiKey, () =>
+      c.chat.completions.create(params, signal ? { signal } : undefined),
     );
 
     const choice = (resp.choices && resp.choices[0]) || {};

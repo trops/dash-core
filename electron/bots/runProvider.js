@@ -11,7 +11,7 @@
  */
 "use strict";
 
-const AI_PROVIDER_TYPES = ["anthropic", "openai", "xai"];
+const { API_KEY_KINDS: AI_PROVIDER_TYPES } = require("../llm/providerTypes");
 
 /** What a bot with no AI model of its own runs on. */
 const DEFAULT_BOT_PROVIDER = "claude-code";

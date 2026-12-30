@@ -4,19 +4,13 @@
  * "80% of budget". Pure.
  */
 import { apiPrice, formatTokens } from "../../utils/runCostLabel";
+import { aiProviderNames } from "../../utils/aiProviderNames";
 
 export const money = (n) => "$" + (Number(n) || 0).toFixed(2);
 
-const PROVIDER_NAMES = {
-  "claude-code": "Claude Code",
-  anthropic: "Anthropic API",
-  openai: "OpenAI",
-  xai: "xAI",
-};
-
 /** A provider id as people know it. */
 export function providerName(id) {
-  return PROVIDER_NAMES[id] || id || "Unknown";
+  return aiProviderNames(id).billed || "Unknown";
 }
 
 /**
