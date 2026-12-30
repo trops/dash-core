@@ -128,6 +128,8 @@ const took = (id, ...pictures) => ({
   tasks: [{ history: [{ stepId: "step_work", status: "passed", pictures }] }],
 });
 const kept = {
+  // The Designer keeps its own shot of the same screen.
+  g0: took("g0", pic("Now", "p_now0")),
   g1: took("g1", pic("Now", "p_now"), pic("Drawing", "p_draw")),
   g2: took("g2", pic("Before", "p_b1"), pic("After", "p_a1")),
   // The Tester looked at pictures kept on other steps.
