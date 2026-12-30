@@ -13,7 +13,7 @@
 
 import { isBotJob, jobTimeline } from "../Goals/jobTimeline";
 import { jobNumberText } from "../Jobs/jobText";
-import { addTrigger, parseBotEventType, removeTrigger } from "./teamDiagram";
+import { parseBotEventType } from "./teamDiagram";
 import { BOT_RESULTS } from "./widgetDiagram";
 import { actionOf } from "./triggerActionView";
 
@@ -797,54 +797,5 @@ export function targetChanges(before = [], after = []) {
   return {
     adds: after.filter((t) => !was.has(t.key)),
     removes: before.filter((t) => !now.has(t.key)),
-  };
-}
-
-// ── Sends its work to (DASH-127, screen 7b) ────────────────────────────
-
-/**
- * The bots a bot's passed work goes to: the team bots that run when it
- * completes (handsOnTargets' bots), and the team bots it could add.
- * Widgets are connected on the team Diagram.
- *
- * @param {object} bot
- * @param {object[]} team  its team (others' bots are left out; it may be
- *   among them)
- * @returns {{ targets: object[], choices: object[] }}
- */
-export function sendsWorkTo(bot, team = []) {
-  if (!bot) return { targets: [], choices: [] };
-  const onTeam = (m) =>
-    bot.workspaceId === null ||
-    bot.workspaceId === undefined ||
-    isOnTeam(m, bot.workspaceId);
-  const members = (team || []).filter(
-    (m) => m && m.id !== bot.id && m.system !== "dash-team" && onTeam(m),
-  );
-  const targets = handsOnTargets(bot, members).filter((t) => t.type === "bot");
-  const choices = handsOnChoices(bot, members, [], targets).filter(
-    (c) => c.type === "bot",
-  );
-  return { targets, choices };
-}
-
-/**
- * The save that sends `source`'s work to `target`: `target` runs on its
- * Completed event, the same trigger as a line on the Diagram (+ Add a bot,
- * DASH-139). Only the target's triggers change.
- */
-export function sendToSave(target, source) {
-  return {
-    id: target.id,
-    subscriptions: addTrigger(target, source, "completed", "Completed", "")
-      .subscriptions,
-  };
-}
-
-/** The save that stops it: the target's trigger `eventType` removed. */
-export function stopSendingSave(target, eventType) {
-  return {
-    id: target.id,
-    subscriptions: removeTrigger(target, eventType).subscriptions,
   };
 }

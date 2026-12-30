@@ -18,7 +18,6 @@ import {
 } from "@trops/dash-react";
 import { BotCharacter } from "./BotCharacter";
 import { AppContext } from "../../Context/App/AppContext";
-import { ComponentManager } from "../../ComponentManager";
 import { BotDetail } from "../Settings/details/BotDetail";
 import { AuditLogView } from "../AppPages/AuditLogView";
 import { approvalText, avatarFamily, initialsOf } from "../AppPages/botSummary";
@@ -99,8 +98,6 @@ export const BOT_PAGE_TABS = [
 ];
 
 const EMPTY = [];
-const getWidgetConfig = (name) =>
-  (name && ComponentManager.config(name)) || null;
 const GUTTER = { scrollbarGutter: "stable" };
 // Its initials, for its avatar (botSummary; exported here as before).
 export { initialsOf };
@@ -665,8 +662,6 @@ export const BotPage = ({
                 formRef={formRef}
                 onStatus={setForm}
                 providers={appContext.providers || {}}
-                workspaces={workspaces}
-                getWidgetConfig={getWidgetConfig}
                 bots={bots}
                 onSave={save}
                 focus={focus}

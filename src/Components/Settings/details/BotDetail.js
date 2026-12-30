@@ -3,13 +3,6 @@ import { keepLatest } from "./botFormMerge";
 import { stepTextsOf, readStepTexts, stepFields } from "../../Bots/stepsView";
 import { PROGRAM_SOURCE } from "../../Bots/programView";
 import { PageHead } from "@trops/dash-react";
-import { DEFAULT_SCHEDULE, buildCron, parseCron } from "./cronBuilder";
-import {
-  buildWidgetEventCatalog,
-  buildBotEventCatalog,
-  buildTriggerOptions,
-} from "./eventCatalog";
-import { dashboardOptions, offTeamSubscriptions } from "../../Bots/teamUtils";
 import { resultNameFor } from "./resultNames";
 import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
@@ -30,7 +23,6 @@ import { BotSettingsPage } from "../../Bots/SettingsPages/BotSettingsPage";
 import { changedCount, pageText } from "../../Bots/SettingsPages/pages";
 import { useHelperJobs } from "../../Bots/SettingsPages/useHelperJobs";
 import { usesOf } from "../../Bots/helperJobs";
-import { useStagedExtras } from "../../Bots/SettingsPages/staged";
 
 /**
  * BotDetail — a bot's form: every field's state, its save and its test,
@@ -59,10 +51,6 @@ export const BotDetail = ({
   bot = null,
   isCreating = false,
   providers = {},
-  // Dashboards + widget-config lookup → the "Run on events" picker.
-  workspaces = EMPTY_LIST,
-  getWidgetConfig = null,
-  // All bots → "Another bot" events (completed / failed / tool.*).
   bots = EMPTY_LIST,
   // A new bot created from a dashboard joins that dashboard's team.
   defaultWorkspaceId = null,
@@ -198,10 +186,6 @@ export const BotDetail = ({
   const [blockedCommands, setBlockedCommands] = useState(
     ((from?.commands && from.commands.blocked) || []).join("\n"),
   );
-  // Events that arrive while it's paused or over budget (US-011 AC8).
-  const [whilePaused, setWhilePaused] = useState(
-    from?.whilePaused === "drop" ? "drop" : "queue",
-  );
 
   // --- Providers: the user's Dash MCP providers (Settings → Providers) ---
   const [selectedServers, setSelectedServers] = useState(
@@ -217,51 +201,16 @@ export const BotDetail = ({
   // --- Model options (fetched per provider) ---
   const [modelOptions, setModelOptions] = useState([]);
 
-  // --- Schedule (friendly dropdowns; raw cron behind Advanced) ---
-  const initialCron = from?.schedules?.[0]?.cron || "";
-  const parsed = parseCron(initialCron);
-  const [frequency, setFrequency] = useState(
-    parsed.frequency === "custom" ? "off" : parsed.frequency,
-  );
-  const [time, setTime] = useState(parsed.time || DEFAULT_SCHEDULE.time);
-  const [dayOfWeek, setDayOfWeek] = useState(
-    parsed.dayOfWeek || DEFAULT_SCHEDULE.dayOfWeek,
-  );
-  const [dayOfMonth, setDayOfMonth] = useState(
-    parsed.dayOfMonth || DEFAULT_SCHEDULE.dayOfMonth,
-  );
-  const [advanced, setAdvanced] = useState(parsed.frequency === "custom");
-  const [advancedCron, setAdvancedCron] = useState(initialCron);
-  const [schedulePrompt, setSchedulePrompt] = useState(
-    from?.schedules?.[0]?.prompt || "",
-  );
-
-  // --- Run-on-events (subscriptions) ---
-  // Picked, never typed: Dashboard › Widget › Event from the widgets' declared
-  // events. Each saved subscription keeps its runtime eventType plus a
-  // structured source (see eventCatalog.js).
-  const [subscriptions, setSubscriptions] = useState(
-    (from?.subscriptions || []).filter((s) => s && s.eventType),
-  );
-  const eventCatalog = useMemo(
-    () => buildWidgetEventCatalog(workspaces, getWidgetConfig),
-    [workspaces, getWidgetConfig],
-  );
-  // Team = the dashboard this bot belongs to ("" = Unassigned). A bot on a
-  // team only hears its own dashboard's events (bot-teams TEAM-001).
-  const [team, setTeam] = useState(() => {
+  // Its schedules and events are the Workflow's (What starts a job,
+  // DASH-338): the form keeps them as they are.
+  const schedulePrompt = from?.schedules?.[0]?.prompt || "";
+  // Team = the dashboard this bot belongs to ("" = Unassigned).
+  const [team] = useState(() => {
     const id = bot ? bot.workspaceId : defaultWorkspaceId;
     return id === undefined || id === null || id === "" ? "" : String(id);
   });
   const skillsState = useBotSkills(from); // DASH-269
   const { skillsDef } = skillsState;
-  const teamOptions = useMemo(
-    () => [{ value: "", label: "Unassigned" }, ...dashboardOptions(workspaces)],
-    [workspaces],
-  );
-  const offTeam = offTeamSubscriptions(subscriptions, team);
-  // "Runs when…" (TEAM-012): one picker of everything that can trigger the
-  // bot; a just-added trigger reminds the user to Save.
   // --- Results the bot reports to its dashboard (team-dashboards TD-001) ---
   const [publishes, setPublishes] = useState(() =>
     (from?.publishes || []).filter((p) => p && p.name),
@@ -307,9 +256,6 @@ export const BotDetail = ({
     setPublishes((list) => list.filter((p) => p.name !== name));
   }
 
-  const [pickTrigger, setPickTrigger] = useState("");
-  const [triggerAdded, setTriggerAdded] = useState(false);
-
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   // "Saved" shows after a successful save until the next edit.
@@ -334,30 +280,18 @@ export const BotDetail = ({
     builtinTools,
     skillsDef,
     strict,
-    whilePaused,
     selectedServers,
     toolSelections,
     projects,
     allowedCommands,
     blockedCommands,
-    frequency,
-    time,
-    dayOfWeek,
-    dayOfMonth,
-    advanced,
-    advancedCron,
-    schedulePrompt,
-    subscriptions,
     publishes,
-    team,
     ownSettings,
     settingValues,
     jobs: helper.typed,
   });
   const [baseline, setBaseline] = useState(snapshot);
-  // The window's staged extras (sends to, team tasks) count too (DASH-287).
-  const extras = useStagedExtras(bot, bots, true);
-  const dirty = snapshot !== baseline || extras.dirty;
+  const dirty = snapshot !== baseline;
   useEffect(() => {
     if (dirty) setJustSaved(false);
   }, [dirty]);
@@ -587,52 +521,6 @@ export const BotDetail = ({
     });
   };
 
-  // Other bots' events (this bot excluded — it can't trigger itself), for
-  // labelling the triggers already on the bot.
-  const botCatalog = useMemo(
-    () => buildBotEventCatalog(bots, toolSources, bot?.id || null),
-    [bots, toolSources, bot?.id],
-  );
-
-  // Everything that can trigger this bot, grouped (TEAM-012).
-  const triggerOptions = useMemo(
-    () =>
-      buildTriggerOptions({
-        team: team || null,
-        workspaces,
-        getWidgetConfig,
-        bots,
-        toolSources,
-        botId: bot?.id || null,
-        existing: subscriptions.map((s) => s.eventType),
-      }),
-    [
-      team,
-      workspaces,
-      getWidgetConfig,
-      bots,
-      toolSources,
-      bot?.id,
-      subscriptions,
-    ],
-  );
-  const pickedTrigger =
-    triggerOptions.find((o) => o.value === pickTrigger) || null;
-
-  const addSubscription = () => {
-    if (!pickedTrigger) return;
-    const sub = pickedTrigger.subscription;
-    setSubscriptions((prev) =>
-      prev.some((s) => s.eventType === sub.eventType) ? prev : [...prev, sub],
-    );
-    setPickTrigger("");
-    setTriggerAdded(true);
-  };
-
-  const removeSubscription = (eventType) => {
-    setSubscriptions((prev) => prev.filter((s) => s.eventType !== eventType));
-  };
-
   // An existing bot saves only when something changed, so Save visibly does
   // something; a new bot can always be created once it has a name.
   // Test the form as it stands, before it's saved (bot-test-run). Not a
@@ -714,7 +602,6 @@ export const BotDetail = ({
       }
       if (testSample) definition = { ...definition, sample: testSample };
       await onSave(definition);
-      if (extras.dirty) await extras.save();
       if (isCreating) createdRef.current = true;
       openedRef.current = edited;
       setBaseline(snapshot);
@@ -729,10 +616,6 @@ export const BotDetail = ({
 
   // The definition this form would save, from its fields.
   function formDefinition() {
-    const cron = advanced
-      ? advancedCron.trim()
-      : buildCron({ frequency, time, dayOfWeek, dayOfMonth });
-    const schedules = cron ? [{ cron, prompt: schedulePrompt.trim() }] : [];
     return {
       ...(bot?.id ? { id: bot.id } : {}),
       // A copy keeps what the form doesn't show.
@@ -780,9 +663,11 @@ export const BotDetail = ({
           selectedServers.includes(server),
         ),
       ),
-      schedules,
-      subscriptions,
-      whilePaused,
+      schedules: from?.schedules || [],
+      subscriptions: (from?.subscriptions || []).filter(
+        (x) => x && x.eventType,
+      ),
+      whilePaused: from?.whilePaused === "drop" ? "drop" : "queue",
       // A blank label falls back to the result's name.
       publishes: publishes.map((p) => ({
         ...p,
@@ -820,11 +705,9 @@ export const BotDetail = ({
     [],
   );
 
-  const scheduleOn = advanced || frequency !== "off";
-
   // The Bot settings window (DASH-287): this page's fields; the window's
   // footer shows the unsaved changes and saves through formRef.
-  const changes = changedCount(snapshot, baseline) + extras.count;
+  const changes = changedCount(snapshot, baseline);
   // Add bot's title and the dot on its first step (DASH-288).
   const needsJob =
     !name.trim() ||
@@ -865,7 +748,7 @@ export const BotDetail = ({
     ...{ name, setName, avatar, setAvatar, avatarColor, setAvatarColor },
     ...{ instructions, setInstructions },
     ...{ botTest, testPrompt, setTestPrompt, handleTest, canTest },
-    ...{ testRef, schedulePrompt, skillsState, team, setTeam },
+    ...{ testRef, schedulePrompt, skillsState, team },
     ...{ approvalPolicy, setApprovalPolicy, availableServers },
     ...{ selectedServers, setSelectedServers, toggleServer, isToolOn },
     ...{ toggleTool },
@@ -877,18 +760,12 @@ export const BotDetail = ({
     ...{ setStep, modelOptions, model, setModel, defaultChoice },
     ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
     ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
-    ...{ setMinutesLimit, runDefaults, teamOptions, offTeam },
-    ...{ frequency, setFrequency, time, setTime, dayOfWeek },
-    ...{ setDayOfWeek, dayOfMonth, setDayOfMonth, advanced },
-    ...{ setAdvanced, advancedCron, setAdvancedCron, setSchedulePrompt },
-    ...{ scheduleOn, subscriptions, eventCatalog, botCatalog },
-    ...{ removeSubscription, triggerOptions, pickTrigger },
-    ...{ setPickTrigger, pickedTrigger, addSubscription, triggerAdded },
-    ...{ dirty, whilePaused, setWhilePaused, publishes, relabelResult },
+    ...{ setMinutesLimit, runDefaults },
+    ...{ dirty, publishes, relabelResult },
     ...{ removeResult, newResultLabel, setNewResultLabel, addResult },
     ...{ newResultDescription, setNewResultDescription, stepTexts },
     ...{ setStepTexts, stepLists, ownSettings, settingValues },
-    ...{ setOwnSettings, setSettingValues, saving, extras },
+    ...{ setOwnSettings, setSettingValues, saving },
     ...{ toolSelections, setToolSelections, newBot, helper, jobUses, bots },
   };
   // Several pages, one under another, each under its title (the tests show

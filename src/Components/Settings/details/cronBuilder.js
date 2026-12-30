@@ -1,29 +1,8 @@
 /**
- * cronBuilder.js — turn friendly schedule dropdowns into a cron expression and
- * back, so a non-technical user never has to type cron. Pure (no React / no
- * Electron) and unit-tested.
- *
- * Supported frequencies map to a 5-field cron (`min hour dom month dow`):
- *   off      → "" (no schedule)
- *   hourly   → "0 * * * *"           (top of every hour)
- *   daily    → "m h * * *"
- *   weekday  → "m h * * 1-5"         (Mon–Fri)
- *   weekly   → "m h * * <dow>"
- *   monthly  → "m h <dom> * *"
- *
- * `parseCron` round-trips a cron we generated back to dropdown state, and falls
- * back to `{ frequency: "custom" }` for anything hand-written — the form then
- * shows the raw cron in its Advanced field.
+ * cronBuilder.js — a schedule's cron in words' parts, for the Create plan
+ * (planChecklist). Setting a workflow's schedule is workflowModel's (Workflow
+ * › What starts a job). Pure (no React / no Electron) and unit-tested.
  */
-
-export const FREQUENCIES = [
-  { value: "off", label: "Off — run manually only" },
-  { value: "hourly", label: "Every hour" },
-  { value: "daily", label: "Every day" },
-  { value: "weekday", label: "Every weekday (Mon–Fri)" },
-  { value: "weekly", label: "Every week" },
-  { value: "monthly", label: "Every month" },
-];
 
 // cron day-of-week: 0 = Sunday … 6 = Saturday. Monday-first for display.
 export const DAYS_OF_WEEK = [
@@ -69,46 +48,9 @@ export const TIME_OPTIONS = (() => {
   return opts;
 })();
 
-export const DEFAULT_SCHEDULE = {
-  frequency: "off",
-  time: "09:00",
-  dayOfWeek: "1",
-  dayOfMonth: "1",
-};
-
-function parseHM(time) {
-  const [h, m] = String(time || "09:00")
-    .split(":")
-    .map((n) => parseInt(n, 10));
-  return [Number.isFinite(h) ? h : 9, Number.isFinite(m) ? m : 0];
-}
-
 /**
- * @param {{frequency:string, time?:string, dayOfWeek?:string, dayOfMonth?:string}} s
- * @returns {string} cron expression, or "" for "off"
- */
-export function buildCron(s = {}) {
-  const { frequency, time = "09:00", dayOfWeek = "1", dayOfMonth = "1" } = s;
-  const [h, m] = parseHM(time);
-  switch (frequency) {
-    case "hourly":
-      return "0 * * * *";
-    case "daily":
-      return `${m} ${h} * * *`;
-    case "weekday":
-      return `${m} ${h} * * 1-5`;
-    case "weekly":
-      return `${m} ${h} * * ${dayOfWeek}`;
-    case "monthly":
-      return `${m} ${h} ${dayOfMonth} * *`;
-    case "off":
-    default:
-      return "";
-  }
-}
-
-/**
- * Best-effort inverse of buildCron for edit mode.
+ * What a cron says: off, hourly, daily, weekday, weekly or monthly, or
+ * "custom" for any other.
  * @param {string} cron
  * @returns {{frequency:string, time?:string, dayOfWeek?:string, dayOfMonth?:string}}
  */
