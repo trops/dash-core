@@ -79,6 +79,21 @@ function classifyError(err) {
 }
 
 /**
+ * A failure's message, with the provider it came from when the provider
+ * can't be reached or refused its key and the message doesn't say which.
+ */
+function nameProvider(failure, label, name) {
+  const message = failure.message || "The run failed";
+  if (!name || message.includes(name)) return message;
+  if (failure.status === 401 || failure.status === 403) {
+    return `${name} refused the sign-in: ${message}`;
+  }
+  return label === "Connection dropped"
+    ? `Dash couldn't reach ${name}: ${message}`
+    : message;
+}
+
+/**
  * How long to wait before the next attempt: ~2s after the first failure,
  * ~8s after the second (±25% jitter), capped — or the provider's
  * retry-after when it gave one.
@@ -145,6 +160,7 @@ function isModelGone(err) {
 module.exports = {
   MAX_ATTEMPTS,
   classifyError,
+  nameProvider,
   isModelGone,
   retryDelay,
   errorDetails,

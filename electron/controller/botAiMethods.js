@@ -1,0 +1,262 @@
+/**
+ * botAiMethods.js — which AI runs a bot, for the bot controller (DASH-358).
+ * bots/aiPick.js decides it and bots/providerFits.js says whether it can do
+ * the work; here they get the user's saved providers and keys:
+ *
+ *   _modelPick        the AI and model a bot runs on
+ *   _aiCredentials    its key, or an error that names the provider
+ *   _aiFit            can that AI do what the bot needs?
+ *   _checkAiSettings  the same, for a default in Settings › AI
+ *   _aiLogin          is a provider signed in (Setup)?
+ *   _replacementModel a run's model is gone: the next one, same provider
+ *
+ * Spread into botController; `this` is the controller.
+ */
+"use strict";
+
+const { engineFor, pickAi, readProvider } = require("../bots/aiPick");
+const { placeOf, providerFits } = require("../bots/providerFits");
+const { checkAiLogin } = require("../bots/aiLogin");
+const { isStrict } = require("../bots/strictMode");
+const { builtinToolsFor, isDashTeam } = require("../bots/dashTeam");
+const {
+  JOBS,
+  JOB_NAMES,
+  defaultFor,
+  jobOf,
+  readAi,
+} = require("../bots/aiDefaults");
+const { providerKind } = require("../llm/providerTypes");
+const {
+  getCuratedModels,
+  getDefaultModel,
+  migrateModelId,
+  modelText,
+} = require("../llm/modelProviders");
+const { readClaudeAuthStatus } = require("../bots/claudeConnectors");
+
+/** A bot that does a job from Settings › AI, to check that job's default. */
+const someoneDoing = (job) =>
+  job === "bots"
+    ? {}
+    : job === "leads"
+      ? { role: "lead" }
+      : { system: "dash-team", role: job === "dashLead" ? "dashlead" : job };
+
+const needsKey = (kind) => kind.form.fields.includes("apiKey");
+
+module.exports = {
+  /** A provider the user added, by id; null when it's gone. Never its key. */
+  _savedAiProvider(id) {
+    return (
+      (this._aiProviders &&
+        this._aiProviders.list().find((p) => p.id === id)) ||
+      null
+    );
+  },
+
+  /** The AI and model a bot runs on, and why: see pickAi. */
+  _modelPick(bot, settings = this._store.getSettings()) {
+    return pickAi(bot, settings, {
+      savedProvider: (id) => this._savedAiProvider(id),
+    });
+  },
+
+  /** The key of a kind from before providers were saved: a connection's. */
+  _oldAiCredentials(kindId) {
+    const win = this._getMainWindow ? this._getMainWindow() : null;
+    const { providers = [] } =
+      this._providers.listProviders(win, this._appId) || {};
+    const match =
+      providers.find((p) => p.type === kindId && p.isDefaultForType) ||
+      providers.find((p) => p.type === kindId);
+    return (match && match.credentials) || {};
+  },
+
+  /**
+   * What a run signs in with. Throws, naming the provider, when it's
+   * missing, has no key or can't do what the bot needs.
+   */
+  _aiCredentials(bot, pick) {
+    if (pick.problem) throw new Error(pick.problem);
+    const kind = providerKind(pick.providerId);
+    if (pick.saved) {
+      // Bots from before keep running as they did; on a saved provider, a
+      // default can put one where it can't do its work.
+      const fit = this._aiFit(bot);
+      if (!fit.ok) throw new Error(fit.message);
+      const apiKey = pick.saved.hasKey
+        ? this._aiProviders.keyFor(pick.saved.id)
+        : null;
+      if (!apiKey && needsKey(kind)) {
+        throw new Error(`${pick.name} has no API key saved. Add it again.`);
+      }
+      return apiKey ? { apiKey } : {};
+    }
+    let credentials = {};
+    let unread = false;
+    try {
+      credentials = this._oldAiCredentials(pick.providerId);
+    } catch (_e) {
+      unread = true;
+    }
+    if (needsKey(kind) && !credentials.apiKey) {
+      if (unread) {
+        throw new Error(`Dash can't read the key saved for ${pick.name}.`);
+      }
+      // Without this, Claude's engine would use the Claude login instead.
+      throw new Error(
+        pick.followsDefault
+          ? "Settings › AI runs AI with an Anthropic API key, but no key is saved. Add one in Settings › AI, or switch back to your Claude subscription."
+          : `It runs on ${pick.name}, but no key is saved for it: ${kind.signIn.addKey}, or choose another provider.`,
+      );
+    }
+    return credentials;
+  },
+
+  /**
+   * Can a bot's AI do what the bot needs? See providerFits.
+   * @param {object} bot  saved, or as it would be saved
+   * @param {string[]|null} [connectors]  the user's Claude connectors
+   */
+  _aiFit(bot, connectors = null) {
+    const pick = this._modelPick(bot);
+    if (pick.problem) {
+      return { ok: false, reason: "Missing", message: pick.problem };
+    }
+    const team =
+      bot.workspaceId != null && this._store.getTeamSettings
+        ? this._store.getTeamSettings(bot.workspaceId)
+        : null;
+    const place = placeOf(bot, {
+      strict: isStrict(bot, team),
+      builtinTools: isDashTeam(bot) ? builtinToolsFor(bot) : undefined,
+      connectors,
+    });
+    const provider = {
+      kindId: pick.providerId,
+      name: pick.name,
+      engine: engineFor(bot, pick),
+    };
+    return providerFits(place, provider, pick.model);
+  },
+
+  /** Refuse a default in Settings › AI that its job can't run on. */
+  _checkAiSettings(next, patch) {
+    const jobs = JOBS.filter(
+      (job) =>
+        patch.provider ||
+        (patch.defaults && patch.defaults[job] && patch.defaults[job].provider),
+    );
+    for (const job of jobs) {
+      const bot = someoneDoing(job);
+      const pick = this._modelPick(bot, { ai: next });
+      const place = placeOf(bot, {
+        builtinTools: isDashTeam(bot) ? builtinToolsFor(bot) : undefined,
+      });
+      const why =
+        pick.problem ||
+        providerFits(
+          place,
+          {
+            kindId: pick.providerId,
+            name: pick.name,
+            engine: engineFor(bot, pick),
+          },
+          pick.model,
+        ).message;
+      if (why) throw new Error(`${JOB_NAMES[job]}: ${why}`);
+    }
+  },
+
+  /**
+   * One cheap check that an AI provider is signed in (DASH-114): Claude
+   * Code's `claude auth status`, or a free models call with its key.
+   * Cached with the rest of the setup check (_setupBeforeJob).
+   * @param {string} id  a saved provider's id, or a kind
+   */
+  async _aiLogin(id) {
+    const { kind, name, saved, problem } = readProvider(id, (p) =>
+      this._savedAiProvider(p),
+    );
+    if (problem) {
+      return {
+        ok: false,
+        missing: true,
+        label: name,
+        problem: "can't be found",
+        fix: "choose another provider for it",
+      };
+    }
+    let apiKey = null;
+    try {
+      apiKey = saved
+        ? this._aiProviders.keyFor(id)
+        : needsKey(kind)
+          ? this._oldAiCredentials(kind.id).apiKey || null
+          : null;
+    } catch (_e) {
+      apiKey = null;
+    }
+    const res = await checkAiLogin(kind.id, {
+      resolveCli: () => require("./cliController").resolveCliBinary() || null,
+      readAuthStatus: (cli) => readClaudeAuthStatus(cli),
+      apiKey,
+      baseURL: (saved && saved.config.baseURL) || kind.baseURL || null,
+      fetch:
+        this._preflightFetch || (typeof fetch === "function" ? fetch : null),
+    });
+    return { ...res, label: name };
+  },
+
+  /**
+   * A run found its model gone: check the list again, then run on what
+   * replaces it — else on the bot's job default, else the provider's.
+   * `label` says which default, for the issue the run records.
+   * @returns {Promise<{ model: string, known: boolean, label?: string }|null>}
+   */
+  async _replacementModel(gone) {
+    const pick = await this._replacementPick(gone);
+    if (!pick) return null;
+    const takesEffort = getCuratedModels(gone.providerId).some(
+      (m) =>
+        m.value === pick.model &&
+        m.reasoning &&
+        m.reasoning.control === "effort",
+    );
+    return { ...pick, takesEffort };
+  },
+
+  async _replacementPick({ botId, providerId, model }) {
+    if (this._modelList) await this._modelList.checkNow();
+    const next = migrateModelId(providerId, model);
+    if (next && next !== model) return { model: next, known: true };
+    const testing = this._testBots && this._testBots.get(botId);
+    const bot = testing ? testing.bot : this._store.get(botId);
+    if (bot) {
+      const settings = this._store.getSettings();
+      // The provider it's on now, so its job's default can't move it.
+      const same = {
+        ...bot,
+        model: null,
+        provider: this._modelPick(bot, settings).aiProvider,
+      };
+      const fallback = this._modelPick(same, settings);
+      if (fallback.model && fallback.model !== model) {
+        const job = jobOf(bot);
+        const saved = defaultFor(bot, readAi(settings)).model;
+        return {
+          model: fallback.model,
+          known: false,
+          label: fallback.chosen
+            ? `your ${JOB_NAMES[job] || "job's"} default (${modelText(providerId, saved || fallback.model)})`
+            : modelText(providerId, fallback.model),
+        };
+      }
+    }
+    const def = getDefaultModel(providerId);
+    return def && def !== model
+      ? { model: def, known: false, label: modelText(providerId, def) }
+      : null;
+  },
+};

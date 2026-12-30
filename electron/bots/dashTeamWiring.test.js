@@ -85,18 +85,6 @@ describe("botController — Dash team (CRE-011)", () => {
     );
   });
 
-  it("team bots run on their role's model; leads default to the fast tier", () => {
-    // Settings › AI's default for the job comes first.
-    assert.match(
-      ctrl,
-      /\} else if \(jobModel\) \{[\s\S]{0,120}\} else if \(isDashTeam\(bot\)\) \{\s*model = migrateModelId\(\s*providerId,\s*modelForRole\(bot, providerId, settings\),/,
-    );
-    assert.match(
-      ctrl,
-      /else if \(isLead\(bot\)\) \{\s*model = tierModel\(providerId, "fast"\) \|\| getDefaultModel\(providerId\);/,
-    );
-  });
-
   it("built-ins per role come from the run profile", () => {
     assert.match(ctrl, /isDashTeam\(bot\)\s*\? builtinToolsFor\(bot\)/);
   });

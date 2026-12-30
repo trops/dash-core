@@ -157,7 +157,8 @@ describe("saving a bot whose check names a connector (DASH-202)", () => {
       Module._resolveFilename = originalResolve;
     }
     const me = {
-      _store: { get: () => null },
+      ...require("../controller/botAiMethods"),
+      _store: { get: () => null, getSettings: () => ({}) },
       _providers: {
         listProviders: () => ({
           providers: [

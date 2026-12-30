@@ -296,6 +296,7 @@ describe("aiProviderIpc", () => {
     // be driven by a chat, a package or a profile before adding it.
     assert.deepEqual(files, [
       "api/aiProvidersApi.js",
+      "bots/host.js",
       "index.js",
       "llm/aiProviderIpc.js",
       "llm/aiProviderStore.js",

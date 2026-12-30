@@ -40,6 +40,7 @@ require.cache["__stub_electron_aiprof__"] = {
 };
 
 const botController = require("../controller/botController");
+const aiMethods = require("../controller/botAiMethods");
 
 function fake({ ai, bots = [] } = {}) {
   let settings = ai ? { ai } : {};
@@ -47,12 +48,7 @@ function fake({ ai, bots = [] } = {}) {
   return {
     _appId: "app",
     _botsRoot: "/tmp/bots",
-    _modelPick(bot, s) {
-      return botController._modelPick.call(this, bot, s);
-    },
-    _replacementPick(gone) {
-      return botController._replacementPick.call(this, gone);
-    },
+    ...aiMethods,
     _pause: { isPaused: () => false },
     _notifyListChanged() {
       this.notified = (this.notified || 0) + 1;
@@ -66,6 +62,7 @@ function fake({ ai, bots = [] } = {}) {
             isDefaultForType: true,
             credentials: { apiKey: "sk-test" },
           },
+          { type: "openai", credentials: { apiKey: "sk-openai" } },
         ],
       }),
     },
@@ -346,6 +343,18 @@ describe("which model ran it — one pick for runs and the team list", () => {
     const checker = team.find((b) => b.role === "checker");
     assert.equal(checker.runsOn, "claude-sonnet-5-5");
     assert.equal(checker.chosen, false);
+  });
+
+  it("a default that can't run isn't saved", () => {
+    const self = fake();
+    assert.throws(
+      () =>
+        botController.setBotSettings.call(self, {
+          ai: { defaults: { bots: { provider: "aip_gone" } } },
+        }),
+      /^Error: Bots: Its AI provider isn't saved in Dash/,
+    );
+    assert.deepEqual(self.settings(), {});
   });
 
   it("a Settings › AI change tells the open team lists", () => {

@@ -381,7 +381,7 @@ describe("a sample sent with Create", () => {
     c._botCheckContext = () => ({
       existing: null,
       connections: null,
-      knownAiProvider: () => true,
+      aiFit: () => ({ ok: true }),
       cronValid: () => true,
       widgetOnDashboard: () => true,
       botExists: () => false,
@@ -408,7 +408,7 @@ describe("a bot an Ask AI build saves", () => {
     c._botCheckContext = () => ({
       existing: null,
       connections: null,
-      knownAiProvider: () => true,
+      aiFit: () => ({ ok: true }),
       cronValid: () => true,
       widgetOnDashboard: () => true,
       botExists: () => false,

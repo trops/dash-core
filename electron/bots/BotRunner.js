@@ -59,6 +59,7 @@ const {
   MAX_ATTEMPTS,
   classifyError,
   isModelGone,
+  nameProvider,
   retryDelay,
 } = require("./retryPolicy");
 const { redactArgs } = require("../issues/issueStore");
@@ -1087,7 +1088,7 @@ class BotRunner {
           attempts < this._retry.maxAttempts;
         if (!retry) {
           status = "failed";
-          errorMessage = failure.message || "The run failed";
+          errorMessage = nameProvider(failure, label, profile.providerName);
           if (transient && usedTool) {
             errorMessage += " — not retried: it had already used tools";
           } else if (transient && blocked) {

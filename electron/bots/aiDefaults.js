@@ -72,6 +72,8 @@ function jobOf(bot) {
   return "bots";
 }
 
+const text = (v) => (typeof v === "string" && v ? v : null);
+
 const posNumber = (v) => (typeof v === "number" && v > 0 ? v : null);
 
 /** The `ai` settings with every field present (null = unset). */
@@ -81,8 +83,11 @@ function readAi(settings) {
   for (const job of JOBS) {
     const d = (ai.defaults && ai.defaults[job]) || {};
     defaults[job] = {
-      model: typeof d.model === "string" && d.model ? d.model : null,
+      model: text(d.model),
       style: STYLES[d.style] ? d.style : null,
+      // The provider its model was picked from (DASH-358); null = "Run AI
+      // with".
+      provider: text(d.provider),
     };
   }
   const lim = ai.limits || {};
@@ -92,6 +97,8 @@ function readAi(settings) {
   }
   return {
     backend: BACKENDS.includes(ai.backend) ? ai.backend : "subscription",
+    // "Run AI with" one of the user's saved providers, over `backend`.
+    provider: text(ai.provider),
     defaults,
     limits,
     migrated: !!ai.migrated,
@@ -101,8 +108,9 @@ function readAi(settings) {
 }
 
 /**
- * Apply a patch to the `ai` settings: { backend?, defaults?: { <job>:
- * { model?, style? } }, limits?: { <key>: number|null } }. Unknown jobs,
+ * Apply a patch to the `ai` settings: { backend?, provider?, defaults?:
+ * { <job>: { model?, provider?, style? } }, limits?: { <key>: number|null } }.
+ * A new provider without a model clears the old one's model. Unknown jobs,
  * styles and limits are dropped; null or "" clears a value (a cleared limit
  * means no limit).
  */
@@ -112,12 +120,22 @@ function mergeAiSettings(current, patch) {
   const next = { ...cur };
   if (p.backend !== undefined && BACKENDS.includes(p.backend)) {
     next.backend = p.backend;
+    delete next.provider;
+  }
+  if (p.provider !== undefined) {
+    if (text(p.provider)) next.provider = p.provider;
+    else delete next.provider;
   }
   if (p.defaults && typeof p.defaults === "object") {
     const defaults = { ...(cur.defaults || {}) };
     for (const [job, d] of Object.entries(p.defaults)) {
       if (!JOBS.includes(job) || !d || typeof d !== "object") continue;
       const row = { ...(defaults[job] || {}) };
+      if (d.provider !== undefined && text(d.provider) !== text(row.provider)) {
+        if (text(d.provider)) row.provider = d.provider;
+        else delete row.provider;
+        delete row.model;
+      }
       if (d.model !== undefined) {
         if (typeof d.model === "string" && d.model) row.model = d.model;
         else delete row.model;
@@ -146,13 +164,14 @@ function mergeAiSettings(current, patch) {
 
 /** The provider a bot without one of its own runs on. */
 function backendProvider(ai) {
+  if (ai && ai.provider) return ai.provider;
   return ai && ai.backend === "api" ? "anthropic" : "claude-code";
 }
 
-/** The model a bot's job defaults to, or null (keep the old fallback). */
-function defaultModelFor(bot, ai) {
+/** Its job's default: { model, provider, style }, each null when unset. */
+function defaultFor(bot, ai) {
   const d = ai && ai.defaults && ai.defaults[jobOf(bot)];
-  return (d && d.model) || null;
+  return d || { model: null, provider: null, style: null };
 }
 
 /**
@@ -161,8 +180,7 @@ function defaultModelFor(bot, ai) {
  */
 function styleFor(bot, ai) {
   const own = bot && STYLES[bot.style] ? bot.style : null;
-  const d = ai && ai.defaults && ai.defaults[jobOf(bot)];
-  const style = own || (d && d.style) || null;
+  const style = own || defaultFor(bot, ai).style || null;
   return style ? { style, ...STYLES[style] } : null;
 }
 
@@ -237,7 +255,7 @@ module.exports = {
   readAi,
   mergeAiSettings,
   backendProvider,
-  defaultModelFor,
+  defaultFor,
   styleFor,
   runLimitsFor,
   defaultMonthlyLimitFor,

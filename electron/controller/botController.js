@@ -215,7 +215,6 @@ const {
   untestedMark,
 } = require("../bots/selfTest");
 const { preflight, preflightText } = require("../bots/preflight");
-const { checkAiLogin } = require("../bots/aiLogin");
 const {
   TEAM_SERVER,
   TEAM_TOOLS,
@@ -283,7 +282,6 @@ const {
   dashTeamBot,
   isDashTeam,
   planEnsureDashTeam,
-  modelForRole,
   builtinToolsFor,
   mergeDashTeamSettings,
   tierModel,
@@ -401,6 +399,7 @@ const stepMethods = require("./botStepMethods"); // setup, teardown, always (DAS
 const skillMethods = require("./botSkillMethods"); // bot skills (DASH-268)
 const connectionMethods = require("./botConnectionMethods"); // a run's connections
 const leadMethods = require("./botLeadMethods"); // dashboards' leads (DASH-341)
+const aiMethods = require("./botAiMethods"); // which AI runs a bot (DASH-358)
 const pictureMethods = require("./pictureMethods"); // a job's pictures (CHK-009)
 const so = require("./scheduleOnlyMethods"); // schedule-only (DASH-321)
 const fw = require("./folderWaitMethods"); // one folder, two teams (DASH-330)
@@ -538,27 +537,18 @@ function isSample(sample) {
 const grantStore = require("../mcp/grantedPermissions");
 const { isWriteTool, PATH_ARG_KEYS } = require("../mcp/permissionGate");
 const {
-  PROVIDERS: AI_PROVIDERS,
-  getProvider,
-  getDefaultModel,
   getCuratedModels,
-  migrateModelId,
   isKnownModel,
   modelText,
   latestAlias,
 } = require("../llm/modelProviders");
-const {
-  resolveBotProviderId,
-  DEFAULT_BOT_PROVIDER,
-} = require("../bots/runProvider");
+const { providerKind } = require("../llm/providerTypes");
+const { engineFor } = require("../bots/aiPick");
 const {
   readAi,
   mergeAiSettings,
   backendProvider,
-  defaultModelFor,
-  jobOf,
   JOB_NAMES,
-  styleFor,
   runLimitsFor,
   defaultMonthlyLimitFor,
   planFollowDefault,
@@ -648,6 +638,7 @@ const botController = {
   ...connectionMethods,
   ...messageMethods.methods, // messages to the user (TEAM-018 AC30)
   ...leadMethods,
+  ...aiMethods,
   ...pictureMethods.methods,
   ...require("./botBudgetMethods"), // what a team spent per period (DASH-334)
   ...require("./botShareMethods"), // a team or bot going out of Dash
@@ -700,6 +691,10 @@ const botController = {
       clock: host.clock,
       secretBox: host.secretBox,
     });
+    this._aiProviders = host.aiProviders(appId, () => ({
+      bots: this._store.list(),
+      settings: this._store.getSettings(),
+    }));
 
     // The saved audit log (US-003 AC5, US-014 AC9, US-019 AC6): approvals,
     // tools that ran without asking, access, pause and stop, budgets, and
@@ -1953,7 +1948,9 @@ const botController = {
         runsOn: pick.model,
         style: pick.style ? pick.style.style : null,
         chosen: pick.chosen,
-        recommendedModel: tierModel(providerId, spec.tier),
+        recommendedModel: pick.problem
+          ? null
+          : tierModel(providerId, spec.tier),
         paused: this._pause.isPaused(bot.id),
       };
     }).filter(Boolean);
@@ -2272,9 +2269,7 @@ const botController = {
       existing,
       connections,
       connectors,
-      // The registry itself — getProvider falls back to a default.
-      knownAiProvider: (id) =>
-        Object.prototype.hasOwnProperty.call(AI_PROVIDERS, id),
+      aiFit: (bot) => this._aiFit(bot, connectors),
       cronValid: (expr) => {
         try {
           new Cron(expr, { paused: true }).stop();
@@ -3354,12 +3349,11 @@ const botController = {
         // The AI logins the bots (and the user's default) run on (DASH-114).
         ...(typeof this._aiLogin === "function"
           ? {
-              aiProviderOf: (bot) => this._modelPick(bot).providerId,
-              defaultAiProvider: resolveBotProviderId(
-                null,
-                backendProvider(readAi(this._store.getSettings())),
+              aiProviderOf: (bot) => this._modelPick(bot).aiProvider,
+              defaultAiProvider: backendProvider(
+                readAi(this._store.getSettings()),
               ),
-              aiLogin: (providerId) => this._aiLogin(providerId),
+              aiLogin: (id) => this._aiLogin(id),
             }
           : {}),
       },
@@ -3372,39 +3366,6 @@ const botController = {
     this._lastSetup = this._lastSetup || new Map();
     this._lastSetup.set(String(workspaceId), { ...out, ms: Date.now() });
     return out;
-  },
-
-  /**
-   * One cheap check that an AI provider is signed in (DASH-114): Claude
-   * Code's `claude auth status`, or a free models call with the API key.
-   * Cached with the rest of the setup check (_setupBeforeJob).
-   */
-  async _aiLogin(providerId) {
-    let apiKey = null;
-    let baseURL = null;
-    if (providerId !== DEFAULT_BOT_PROVIDER) {
-      try {
-        const win = this._getMainWindow ? this._getMainWindow() : null;
-        const { providers = [] } =
-          this._providers.listProviders(win, this._appId) || {};
-        const match =
-          providers.find((p) => p.type === providerId && p.isDefaultForType) ||
-          providers.find((p) => p.type === providerId);
-        apiKey =
-          (match && match.credentials && match.credentials.apiKey) || null;
-      } catch (_e) {
-        apiKey = null;
-      }
-      baseURL = getProvider(providerId).baseURL || null;
-    }
-    return checkAiLogin(providerId, {
-      resolveCli: () => require("./cliController").resolveCliBinary() || null,
-      readAuthStatus: (cli) => readClaudeAuthStatus(cli),
-      apiKey,
-      baseURL,
-      fetch:
-        this._preflightFetch || (typeof fetch === "function" ? fetch : null),
-    });
   },
 
   /**
@@ -4680,6 +4641,7 @@ const botController = {
     // Settings › AI: backend, default model and style per job, run limits.
     if (ai !== undefined) {
       next.ai = mergeAiSettings(this._store.getSettings().ai, ai);
+      this._checkAiSettings(next.ai, ai);
     }
     const saved = this._store.setSettings(next);
     if (next.clearOldJobs) this._clearOldJobs();
@@ -7310,54 +7272,6 @@ const botController = {
     }
   },
 
-  /**
-   * A run found its model gone: check the list again, then run on what
-   * replaces it — else on the bot's job default, else the provider's.
-   * `label` says which default, for the issue the run records.
-   * @returns {Promise<{ model: string, known: boolean, label?: string }|null>}
-   */
-  async _replacementModel(gone) {
-    const pick = await this._replacementPick(gone);
-    if (!pick) return null;
-    const takesEffort = getCuratedModels(gone.providerId).some(
-      (m) =>
-        m.value === pick.model &&
-        m.reasoning &&
-        m.reasoning.control === "effort",
-    );
-    return { ...pick, takesEffort };
-  },
-
-  async _replacementPick({ botId, providerId, model }) {
-    if (this._modelList) await this._modelList.checkNow();
-    const next = migrateModelId(providerId, model);
-    if (next && next !== model) return { model: next, known: true };
-    const testing = this._testBots && this._testBots.get(botId);
-    const bot = testing ? testing.bot : this._store.get(botId);
-    if (bot) {
-      const settings = this._store.getSettings();
-      const fallback = this._modelPick({ ...bot, model: null }, settings);
-      if (fallback.model && fallback.model !== model) {
-        const job = jobOf(bot);
-        const saved = defaultModelFor(
-          { ...bot, model: null },
-          readAi(settings),
-        );
-        return {
-          model: fallback.model,
-          known: false,
-          label: fallback.chosen
-            ? `your ${JOB_NAMES[job] || "job's"} default (${modelText(providerId, saved || fallback.model)})`
-            : modelText(providerId, fallback.model),
-        };
-      }
-    }
-    const def = getDefaultModel(providerId);
-    return def && def !== model
-      ? { model: def, known: false, label: modelText(providerId, def) }
-      : null;
-  },
-
   _broadcast(channel, payload) {
     for (const win of this._getWindows()) {
       if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -7372,57 +7286,8 @@ const botController = {
     return Number.isNaN(t) ? 0 : t;
   },
 
-  /**
-   * Which model a bot runs on, and why (which model ran it): its own model,
-   * then its job's default in Settings › AI (a Claude model, only for bots
-   * on Claude), else Dash team bots on their role's model for the provider,
-   * leads on the fast tier (they only read team data), others on the
-   * provider's default. `chosen`: the user picked it (the bot's own model or
-   * a job default), not built in.
-   * @returns {{ providerId, model, style: object|null, chosen: boolean }}
-   */
-  _modelPick(bot, settings = this._store.getSettings()) {
-    const ai = readAi(settings);
-    const providerId = resolveBotProviderId(bot, backendProvider(ai));
-    const jobDefault = defaultModelFor(bot, ai);
-    // A job default this provider can run: a family ("Latest Haiku"), a
-    // listed model, or a retired one with a known replacement.
-    const jobModel =
-      jobDefault && isKnownModel(providerId, jobDefault) ? jobDefault : null;
-    let model;
-    if (bot.model) {
-      model = migrateModelId(providerId, bot.model);
-    } else if (jobModel) {
-      model = migrateModelId(providerId, jobModel);
-    } else if (isDashTeam(bot)) {
-      model = migrateModelId(
-        providerId,
-        modelForRole(bot, providerId, settings),
-      );
-    } else if (isLead(bot)) {
-      model = tierModel(providerId, "fast") || getDefaultModel(providerId);
-    } else {
-      model = getDefaultModel(providerId);
-    }
-    return {
-      providerId,
-      model,
-      style: styleFor(bot, ai),
-      chosen: !!(bot.model || jobModel),
-    };
-  },
-
   /** Resolve provider config + fresh decrypted credentials for a bot. */
   _resolveRunProfile(bot) {
-    let providers = [];
-    try {
-      const win = this._getMainWindow();
-      ({ providers = [] } =
-        this._providers.listProviders(win, this._appId) || {});
-    } catch (_e) {
-      // No provider list — the bot's own provider still works; with none it
-      // fails below with a clear message.
-    }
     // Settings › AI: what a bot without its own provider runs on, each job's
     // default model and style, and the limits on one run.
     const settings = this._store.getSettings();
@@ -7444,28 +7309,12 @@ const botController = {
         workingDir: botFilesDir(this._botsRoot, bot.id),
       };
     }
-    // The bot's own provider, else Settings › AI's, else Claude Code (CLI).
-    const followsDefault = !bot.provider;
-    const { providerId, model, style, chosen } = this._modelPick(bot, settings);
-    const provider = getProvider(providerId);
-
-    let credentials = {};
-    try {
-      const match =
-        providers.find((p) => p.type === providerId && p.isDefaultForType) ||
-        providers.find((p) => p.type === providerId);
-      if (match && match.credentials) credentials = match.credentials;
-    } catch (_e) {
-      // Leave credentials empty — the engine will surface a clear auth error.
-    }
-
-    // Following Settings › AI onto the API key with no key saved: say so,
-    // never fall back to the Claude login quietly.
-    if (followsDefault && providerId === "anthropic" && !credentials.apiKey) {
-      throw new Error(
-        "Settings › AI runs AI with an Anthropic API key, but no key is saved. Add one in Settings › AI, or switch back to your Claude subscription.",
-      );
-    }
+    const pick = this._modelPick(bot, settings);
+    const { providerId, model, style, chosen } = pick;
+    // Missing, no key, or can't do what the bot needs: it stops here and
+    // says so. Never another provider instead.
+    const credentials = this._aiCredentials(bot, pick);
+    const provider = providerKind(providerId);
 
     // The style's effort, when the model takes one (Haiku 4.5 and other
     // providers' models don't).
@@ -7475,20 +7324,14 @@ const botController = {
     );
     // An API key pays per run: the cost cap applies (Claude Code is the plan).
     const limits = runLimitsFor(bot, ai, {
-      paid: providerId !== DEFAULT_BOT_PROVIDER,
+      paid: providerId !== "claude-code",
     });
 
     return {
       providerId,
-      // A bot may pin an engine (e.g. "claude-agent"). A bot following
-      // Settings › AI onto the API key runs on the Claude Agent engine too —
-      // tools, cache and effort, like the CLI. Otherwise derive it from the
-      // provider (tool-loop for anthropic/openai/xai).
-      engineId:
-        bot.engine ||
-        (followsDefault && providerId === "anthropic"
-          ? "claude-agent"
-          : provider.engine),
+      // Its name, for a failure that says which one.
+      providerName: pick.name,
+      engineId: engineFor(bot, pick),
       effort: style && takesEffort ? style.effort : null,
       // The answer-length line isn't for Create's roles: their answers have
       // formats the next step reads (a verdict, a list of matches).
@@ -7504,7 +7347,7 @@ const botController = {
       // leads (conversations) and bots scheduled at least hourly.
       longCache: runsAgainWithinHour(bot),
       adapterId: provider.adapter,
-      baseURL: provider.baseURL,
+      baseURL: (pick.saved && pick.saved.config.baseURL) || provider.baseURL,
       model,
       credentials,
       // Dash's built-in instructions, then the user's own.

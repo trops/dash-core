@@ -577,7 +577,7 @@ describe("botController: the setup gate before a job (DASH-108)", () => {
         getTeamSettings: () => null,
         getSettings: () => ({}),
       },
-      _modelPick: (bot) => ({ providerId: bot.provider || "claude-code" }),
+      _modelPick: (bot) => ({ aiProvider: bot.provider || "claude-code" }),
       _gitTokenFor: async () => null,
       _aiLogin: async (id) => (asked.push(id), login),
     };

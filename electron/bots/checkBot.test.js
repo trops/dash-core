@@ -35,7 +35,10 @@ const widgetSub = (over = {}) => ({
 });
 const ctx = (over = {}) => ({
   connections: ["Gmail", "Slack"],
-  knownAiProvider: (id) => ["claude-code", "anthropic"].includes(id),
+  aiFit: (b) =>
+    b.provider === "nope-ai"
+      ? { ok: false, message: `Dash doesn't know the AI provider "nope-ai".` }
+      : { ok: true },
   cronValid,
   widgetOnDashboard: (ws, id) => ws === "1" && id === "7",
   widgetSends: (component) =>
@@ -371,8 +374,8 @@ describe("the controller's check context and test runs", () => {
     path.join(__dirname, "..", "controller", "botController.js"),
     "utf8",
   );
-  it("an AI provider is checked against the registry itself (getProvider falls back)", () => {
-    assert.match(src, /hasOwnProperty\.call\(AI_PROVIDERS, id\)/);
+  it("every save asks whether its AI fits", () => {
+    assert.match(src, /aiFit: \(bot\) => this\._aiFit\(bot, connectors\)/);
   });
   it("a widget trigger finds widgets inside containers, by the picker's id rule", () => {
     assert.match(src, /allWidgetItems\(ws\)\.some/);
