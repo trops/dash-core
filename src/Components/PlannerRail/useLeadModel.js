@@ -3,6 +3,7 @@ import { jobOfBot } from "../Settings/details/botDetailOptions";
 import { effectiveJobModel } from "../Settings/sections/aiSettingsText";
 import { choiceLabel, choiceNow } from "../Settings/modelChoices";
 import { useModelList } from "../Settings/useModelList";
+import { readChoice } from "../Settings/aiProviders/ownModels";
 
 /** The model a bot runs on, by name: its own, or its job's default. Pure. */
 export function modelOf(bot, ai, models) {
@@ -10,6 +11,9 @@ export function modelOf(bot, ai, models) {
   const id =
     bot.model || effectiveJobModel(jobOfBot(bot), ai, models) || bot.runsOn;
   if (!id) return "";
+  // On the user's own server: the model by its own name.
+  const own = readChoice(id);
+  if (own.provider) return own.model;
   const now = /^now (.+)$/.exec(choiceNow(models, id));
   return now ? now[1] : choiceLabel(models, id);
 }

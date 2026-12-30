@@ -6,6 +6,7 @@
  *   _modelPick        the AI and model a bot runs on
  *   _aiCredentials    its key, or an error that names the provider
  *   _aiFit            can that AI do what the bot needs?
+ *   ownModelsRefused  which of the user's own models can't, for the pickers
  *   _checkAiSettings  the same, for a default in Settings › AI
  *   _aiLogin          is a provider signed in (Setup)?
  *   _replacementModel a run's model is gone: the next one, same provider
@@ -35,6 +36,7 @@ const {
   modelText,
 } = require("../llm/modelProviders");
 const { readClaudeAuthStatus } = require("../bots/claudeConnectors");
+const { CONNECTOR_CLASS } = require("../bots/toolSources");
 
 /** A bot that does a job from Settings › AI, to check that job's default. */
 const someoneDoing = (job) =>
@@ -143,6 +145,45 @@ module.exports = {
       connectors,
     });
     return providerFits(place, asProvider(bot, pick), pick.model);
+  },
+
+  /**
+   * Which models of the user's own servers can't run a bot, or a job from
+   * Settings › AI, and why in a few words. A picker greys them (DASH-360).
+   * @param {{ bot?: object, job?: string }} asked  bot: as it would be saved
+   * @returns {{ provider: string, model: string, reason: string }[]}
+   */
+  ownModelsRefused({ bot, job }) {
+    if (!this._aiProviders || (!bot && !JOBS.includes(job))) return [];
+    const who = bot || someoneDoing(job);
+    const connectors = this._claudeConnectors();
+    return this._aiProviders
+      .list()
+      .filter((p) => (providerKind(p.type) || {}).ownServer)
+      .flatMap((p) =>
+        p.config.models.map(({ value: model }) => ({
+          provider: p.id,
+          model,
+          reason: this._aiFit({ ...who, provider: p.id, model }, connectors)
+            .reason,
+        })),
+      )
+      .filter((r) => r.reason);
+  },
+
+  /** The names of the user's Claude connectors; null when it can't tell. */
+  _claudeConnectors() {
+    try {
+      const { providers } = this._providers.listProviders(
+        this._getMainWindow(),
+        this._appId,
+      );
+      return providers
+        .filter((p) => p && p.name && p.providerClass === CONNECTOR_CLASS)
+        .map((p) => p.name);
+    } catch (_e) {
+      return null;
+    }
   },
 
   /** Refuse a default in Settings › AI that its job can't run on. */

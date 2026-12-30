@@ -11,6 +11,8 @@ const aiProvidersApi = {
   update: (appId, id, input) =>
     ipcRenderer.invoke("ai-providers:update", appId, id, input),
   refresh: (appId, id) => ipcRenderer.invoke("ai-providers:refresh", appId, id),
+  // Which of the user's own models can't do { bot } or { job }, and why.
+  fits: (appId, asked) => ipcRenderer.invoke("ai-providers:fits", appId, asked),
   remove: (appId, id) => ipcRenderer.invoke("ai-providers:remove", appId, id),
 };
 
