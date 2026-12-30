@@ -133,11 +133,15 @@ const dashboardConfigUtils = require("./schema/dashboardConfigUtils");
 // --- Connector gateway (DASH-351) ---
 const { setupConnectorIpc } = require("./connectors/ipc");
 
+// --- Saved AI providers (DASH-356) ---
+const { setupAiProviderIpc } = require("./llm/aiProviderIpc");
+
 // --- Factory: createMainApi ---
 const { createMainApi, defaultMainApi } = require("./api/mainApi");
 
 module.exports = {
   setupConnectorIpc,
+  setupAiProviderIpc,
   // Controllers (namespaced)
   dialogController,
   secureStoreController,

@@ -1,7 +1,7 @@
 # PRD: Bot Factory — Persistent, Provider-Agnostic AI Bots
 
 **Status:** In Progress
-**Last Updated:** 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
+**Last Updated:** 2026-12-29 (US-006 AC10–AC14, saved AI providers in their own file — DASH-356). Earlier: 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Bots UI consumed by dash-electron)
 **Related PRDs:** [mcp-providers.md](./mcp-providers.md), [dashboard-marketplace.md](./dashboard-marketplace.md), [bot-factory-use-cases.md](./bot-factory-use-cases.md), [bot-teams.md](./bot-teams.md) (dashboard teams, team leads, installable teams), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -368,6 +368,11 @@ Expected: At 7:00 on weekdays, bot runs; activity log shows trigger "schedule".
 -   [x] AC7: A provider's name is written once (`src/utils/aiProviderNames.js`) and used by the engine and every screen. _(DASH-355)_
 -   [x] AC8: Every adapter passes one shared test suite on a mock server: a chat turn, a tool call and its result, stopping, usage, and pictures if it reads them. An adapter with no mock server fails the suite. _(DASH-355)_
 -   [x] AC9: No API key appears in an adapter's error, its run events, or the model list's log line, even when the provider's own message repeats it. _(DASH-355)_
+-   [x] AC10: An AI provider is not a connection. A provider is an LLM that bots run on; a connection is a service they use. AI providers are saved in `ai-providers.json`, each with its own id, so several can be of one kind and renaming one is safe. They never appear in the connections list, and saving, changing or removing one never touches `providers.json`. _(DASH-356)_
+-   [x] AC11: A saved key is encrypted with the system keychain, and refused when there is no real keychain. It can be saved and replaced, never read back by a screen, over MCP, or in an export. _(DASH-356)_
+-   [x] AC12: The Claude subscription is always in the list and can't be changed or removed. A provider in use can't be removed: Dash says which bots, leads, Create jobs and defaults use it. Bots that run a program instead of an AI don't count. _(DASH-356)_
+-   [x] AC13: A provider's address may use plain `http://` only on this Mac or a private network (`10.x`, `172.16–31.x`, `192.168.x`, `100.64–127.x`, their IPv6 equivalent `fc00::/7`, `.local`, and names that resolve only to those); anything else needs `https://`. Changing the address of a provider with a key asks for the key again. _(DASH-356)_
+-   [x] AC14: Team packages, profiles and MCP callers can't add, change or remove an AI provider; there is no way in for them. _(DASH-356)_
 
 **Edge Cases:**
 

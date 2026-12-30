@@ -4,7 +4,8 @@
  * One file per kind says all of it:
  *
  *   id, label, logo   its id, its name, its logo in logos.json (or null)
- *   form.fields       what the user gives ("apiKey"); none = no key
+ *   form.fields       what the user must give ("apiKey", "baseURL"); none =
+ *                     no key. form.optional: what they may give
  *   can               what bots can do on it in Dash today: chat, tools,
  *                     images (reads pictures), streaming, thinking (takes a
  *                     level), verdict (yes/no with a probability). A model's

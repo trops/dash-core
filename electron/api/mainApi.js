@@ -39,6 +39,7 @@ const issuesApi = require("./issuesApi");
 const goalsApi = require("./goalsApi");
 const skillsApi = require("./skillsApi");
 const connectorsApi = require("./connectorsApi");
+const aiProvidersApi = require("./aiProvidersApi");
 const checkLibraryApi = require("./checkLibraryApi");
 const stepBuilderApi = require("./stepBuilderApi");
 const flowsApi = require("./flowsApi");
@@ -174,6 +175,8 @@ function createMainApi(extensions = {}) {
     skills: skillsApi,
     // Connector gateway spike (DASH-351); handlers only with the flag on.
     connectors: connectorsApi,
+    // The AI providers bots run on (DASH-356); not connections.
+    aiProviders: aiProvidersApi,
     // The workflow checks library (DASH-350).
     checkLibrary: checkLibraryApi,
     stepBuilder: stepBuilderApi,
