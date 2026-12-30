@@ -69,6 +69,7 @@ describe("builtinFor", () => {
     assert.match(LEAD_JOB_RULE, /"kind": "start"/);
     assert.match(LEAD_JOB_RULE, /"kind": "choose"/);
     assert.match(LEAD_JOB_RULE, /"kind": "once"/);
+    assert.match(LEAD_JOB_RULE, /Give every offer a "title"/);
     assert.match(LEAD_JOB_RULE, /never say a job has started/);
     // Not on a dashboard: no workflow.
     assert.ok(!builtinFor(lead({ workspaceId: null })).includes(LEAD_JOB_RULE));

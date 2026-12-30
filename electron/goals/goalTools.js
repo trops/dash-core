@@ -285,9 +285,14 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
       .trim()
       .toLowerCase();
     const all = typeof ctx.pictures === "function" ? ctx.pictures() || [] : [];
-    const list = all
-      .filter((p) => !want || p.label.toLowerCase() === want)
-      .slice(-MAX_IMAGES);
+    const match = all.filter((p) => !want || p.label.toLowerCase() === want);
+    // More than one answer can hold: what the user gave (LW-PIC-6), then
+    // the newest. The rest are named, to ask for one by one.
+    const mine = match.filter((p) => p.given).slice(0, MAX_IMAGES);
+    const rest = match.filter((p) => !p.given);
+    const room = MAX_IMAGES - mine.length;
+    const list = [...mine, ...(room ? rest.slice(-room) : [])];
+    const more = match.filter((p) => !list.includes(p)).map((p) => p.label);
     if (!list.length)
       return ok(
         all.length
@@ -307,6 +312,8 @@ function handleGoalTool(store, ctx = {}, toolName, args = {}) {
         `Picture ${images.length}: "${p.label}", from ${p.by}${p.note ? ` (${p.note})` : ""}`,
       );
     }
+    if (more.length)
+      lines.push(`Not shown, ask for one by its label: ${more.join(", ")}.`);
     if (ctx.goal && ctx.goal.taskId)
       store.sawPictures(
         ctx.goal.taskId,

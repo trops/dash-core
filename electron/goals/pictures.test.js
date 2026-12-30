@@ -143,3 +143,29 @@ test("see_pictures shows the job's pictures, one by its name", () => {
     /No picture is called "Zed"/,
   );
 });
+
+test("see_pictures: more than fit shows the user's first and names the rest", () => {
+  const { store } = setup();
+  const pic = (label, given) => ({
+    label,
+    by: "x",
+    given,
+    read: () => ({ data: "eA==", mimeType: "image/png" }),
+  });
+  const pictures = () => [
+    ...["Your picture", "Your picture 2", "Your picture 3"].map((l) =>
+      pic(l, true),
+    ),
+    ...["Drawing", "Before", "After"].map((l) => pic(l)),
+  ];
+  const r = handleGoalTool(
+    store,
+    { workspaceId: 1, botId: "bot_tester", pictures },
+    "see_pictures",
+    {},
+  );
+  assert.equal(r.images.length, 5);
+  assert.match(r.text, /Picture 1: "Your picture"/);
+  assert.match(r.text, /"Before"[^]*"After"/);
+  assert.match(r.text, /Not shown, ask for one by its label: Drawing\./);
+});

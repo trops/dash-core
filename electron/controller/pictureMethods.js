@@ -94,4 +94,10 @@ function registerPictureHandlers(handle, ctl) {
   });
 }
 
-module.exports = { methods, registerPictureHandlers };
+module.exports = {
+  methods,
+  again: talk.again,
+  given: talk.given,
+  forget: talk.forget,
+  registerPictureHandlers,
+};

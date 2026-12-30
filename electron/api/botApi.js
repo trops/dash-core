@@ -436,6 +436,14 @@ const botApi = {
   keepPicture: (dataUrl) => ipcRenderer.invoke(BOTS_KEEP_PICTURE, { dataUrl }),
   /** A picture kept that way, as a data URL, or null. */
   picture: (file) => ipcRenderer.invoke(BOTS_PICTURE, { file }),
+  /** Start a job's first bot with the pictures given for it (LW-PIC-6). */
+  runWithPictures: (botId, text, pictures) =>
+    ipcRenderer.invoke(BOTS_ASK_WITH_PICTURES, {
+      botId,
+      text,
+      pictures,
+      start: true,
+    }),
   /** Ask a team's lead or the Dash Lead with pictures ([file]). */
   askWithPictures: (
     botId,

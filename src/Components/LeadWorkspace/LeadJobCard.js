@@ -56,6 +56,27 @@ export function offerTitle(workflowName, job) {
   return job && job.title ? `${name} · ${job.title}` : name;
 }
 
+// Dash sends at most this many with one request (LW-PIC-2).
+const MAX_PICTURES = 5;
+
+/**
+ * The pictures you gave for the job message `at` offers (LW-PIC-6): yours
+ * since the lead last offered another job (another title, or none). The
+ * newest, by file name.
+ */
+export function picturesForJob(messages = [], at = 0) {
+  const offer = messages[at] && messages[at].job;
+  if (!offer) return [];
+  const files = [];
+  for (let i = at - 1; i >= 0; i--) {
+    const m = messages[i] || {};
+    if (m.job && !(offer.title && m.job.title === offer.title)) break;
+    if (m.who !== "you") continue;
+    files.unshift(...(m.pictures || []).map((p) => p.file).filter(Boolean));
+  }
+  return files.slice(-MAX_PICTURES);
+}
+
 /** The step number of the stop after `botId` in the line (the board's "step 4"). */
 export function stopNumber(steps = [], botId) {
   const i = (steps || []).findIndex(
@@ -283,10 +304,17 @@ export function useWorkflow(workspaceId, fallbackName) {
  * @param {object} job  extractJob's offer
  * @param {string|number} workspaceId  the lead's dashboard
  * @param {string} [dashboardName]  the workflow's name when it has none
+ * @param {string[]} [pictures]  the ones you gave for it (picturesForJob)
  * @param {(text) => void} [onSend]  a reply to the lead ("Use another
  *   workflow")
  */
-export function LeadJobCard({ job, workspaceId, dashboardName, onSend }) {
+export function LeadJobCard({
+  job,
+  workspaceId,
+  dashboardName,
+  pictures = EMPTY,
+  onSend,
+}) {
   const flow = useWorkflow(workspaceId, dashboardName);
   const [since, setSince] = useState(null);
   const [skipped, setSkipped] = useState(null);
@@ -320,7 +348,10 @@ export function LeadJobCard({ job, workspaceId, dashboardName, onSend }) {
     setSince(Date.now());
     setBusy(false);
     try {
-      const res = await api.run(botId, job.task);
+      const res =
+        pictures.length && api.runWithPictures
+          ? await api.runWithPictures(botId, job.task, pictures)
+          : await api.run(botId, job.task);
       if (res && (res.skipped || res.status === "failed"))
         setNote(res.reason || res.error || "It didn't start.");
     } catch (e) {

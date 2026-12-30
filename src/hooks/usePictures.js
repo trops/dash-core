@@ -68,7 +68,8 @@ export function useAllJobPictures(job) {
 
 /**
  * The newest pictures a job's bots kept: what a stop for your OK shows
- * (lead-workspace PRD AC10f). The last step that has any, its last ones.
+ * (lead-workspace PRD AC10f). The last step that has any, its last ones;
+ * not the ones you gave with the request (LW-PIC-6).
  */
 export function useJobPictures(job, skip = false) {
   const [found, setFound] = useState([]);
@@ -83,7 +84,9 @@ export function useJobPictures(job, skip = false) {
     (async () => {
       let last = [];
       for (const id of ids.split(",").reverse()) {
-        const with_ = await recordPictures(goals, id);
+        const with_ = (await recordPictures(goals, id))
+          .map((some) => some.filter((p) => !p.given))
+          .filter((some) => some.length);
         last = with_[with_.length - 1] || [];
         if (last.length || !live) break;
       }

@@ -7,8 +7,15 @@
  */
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
-const { FILE, MAX_PICTURES, namedPictures, readNamed } = require("./pictures");
+const {
+  FILE,
+  MAX_PICTURES,
+  givenPictures,
+  namedPictures,
+  readNamed,
+} = require("./pictures");
 
 function createGoalPictures({
   evidenceDir,
@@ -25,19 +32,26 @@ function createGoalPictures({
   /**
    * Keep copies of the pictures a step names in the goal's evidence folder,
    * sealed like its records. One that can't be read is left out (the check
-   * that ran before the record said so).
-   * @param {{ list: Array, roots: string[] }} given
+   * that ran before the record said so). `given`: what the user gave with
+   * the request (LW-PIC-6), as { mimeType, data (base64) }.
+   * @param {{ list?: Array, roots?: string[], given?: Array }} from
    */
-  function keepPictures(goalId, given) {
+  function keepPictures(goalId, from) {
     const kept = [];
-    for (const p of namedPictures(given && given.list)) {
-      const got = readNamed(p, given.roots);
-      if (got.error) continue;
+    const all = [
+      ...givenPictures(from && from.given),
+      ...namedPictures(from && from.list).map((p) => ({
+        ...p,
+        ...readNamed(p, from.roots),
+      })),
+    ];
+    for (const p of all) {
+      if (p.error) continue;
       const file = newId("pic");
       try {
         writeRecord(path.join(evidenceDir(goalId), `${file}.json`), {
-          mimeType: got.mimeType,
-          data: got.data.toString("base64"),
+          mimeType: p.mimeType,
+          data: p.data.toString("base64"),
         });
       } catch (_e) {
         continue;
@@ -46,7 +60,8 @@ function createGoalPictures({
         file,
         label: p.label,
         ...(p.note ? { note: p.note } : {}),
-        ...(got.width ? { width: got.width, height: got.height } : {}),
+        ...(p.width ? { width: p.width, height: p.height } : {}),
+        ...(p.given ? { given: true } : {}),
       });
     }
     return kept.length ? { pictures: kept } : {};
@@ -79,6 +94,18 @@ function createGoalPictures({
       : {};
   }
 
+  /** Its job was deleted: the copies of what the user gave go (LW-PIC-6). */
+  function dropGiven(goal) {
+    for (const task of (goal && goal.tasks) || [])
+      for (const r of task.history || [])
+        for (const p of r.pictures || []) {
+          if (!p.given || p.goalId || !FILE.test(p.file || "")) continue;
+          fs.rmSync(path.join(evidenceDir(goal.id), `${p.file}.json`), {
+            force: true,
+          });
+        }
+  }
+
   /** A kept picture: { mimeType, data (base64) }, or null. */
   function readPicture(goalId, file) {
     if (!hasGoal(goalId) || !FILE.test(file || "")) return null;
@@ -89,7 +116,7 @@ function createGoalPictures({
     }
   }
 
-  return { keepPictures, sawPictures, takeSeen, readPicture };
+  return { keepPictures, sawPictures, takeSeen, readPicture, dropGiven };
 }
 
 module.exports = { createGoalPictures };
