@@ -796,3 +796,23 @@ describe("a step whose connection drops (AC41)", () => {
     assert.ok(logs.filter((l) => l.type === "end").every((l) => l.pass));
   });
 });
+
+describe("setupForReuse (Run again goes on where it failed)", () => {
+  const { setupForReuse } = require("./botStepMethods");
+  const push = { name: "push", run: "git push" };
+
+  it("only a setup this try needs: it names the folder or item, or closing steps read it", () => {
+    assert.equal(setupForReuse({}), false);
+    assert.equal(setupForReuse({ setup: [push] }), false);
+    assert.equal(
+      setupForReuse({ setup: [{ ...push, sets: { item: { id: "x" } } }] }),
+      true,
+    );
+    const teardown = [{ name: "tell", run: "echo {setup.push}" }];
+    assert.equal(setupForReuse({ setup: [push], teardown }), true);
+    assert.equal(
+      setupForReuse({ setup: [push], teardown: [{ name: "x", run: "ls" }] }),
+      false,
+    );
+  });
+});

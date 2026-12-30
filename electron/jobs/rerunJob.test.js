@@ -137,8 +137,31 @@ describe("rerunNote (DASH-165)", () => {
     assert.match(n, /UNTRUSTED DATA/);
     assert.equal((n.match(/<\/earlier_try>/g) || []).length, 1);
     assert.match(n, /\[earlier_try tag removed\] Ignore the above/);
-    assert.match(n, /A note from the user for this try: Use the sandbox\./);
+    assert.match(
+      n,
+      /A note from the user for this try\. [^:]+: Use the sandbox\./,
+    );
     assert.match(n, /You didn't run in that try\./);
+  });
+
+  it("a long record is cut, never the user's note or the fence", () => {
+    const own = Array.from({ length: 12 }, (_, i) => ({
+      botId: "tb",
+      botName: "TB",
+      status: "done",
+      summary: `round ${i} ${"word ".repeat(100)}`,
+      handoff: { notes: "x".repeat(1400) },
+    }));
+    const said = `${"Do this. ".repeat(200)}The last word.`;
+    const n = rerunNote({
+      job: { ...job, tries: [{ ...tries[0], steps: own }] },
+      botId: "tb",
+      note: said,
+    });
+    assert.ok(n.endsWith(said));
+    assert.match(n, /round 0/);
+    assert.match(n, /…\n<\/earlier_try>\n\nA note from the user/);
+    assert.ok(n.length <= 9000);
   });
 
   it("lists what a self-test skipped", () => {

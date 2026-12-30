@@ -33,6 +33,25 @@ module.exports = {
   },
 
   /**
+   * When the run that gave a job step's last answer started: its first, or
+   * a later one while the step was open (sent back by a check, or going on
+   * after you answered its question).
+   */
+  _lastRunOf(botId, step) {
+    const { runAt, endedAt } = step || {};
+    if (!runAt || !endedAt) return runAt || null;
+    try {
+      return (this._store.getRuns(botId) || [])
+        .filter((r) => r && r.status === "completed" && r.output)
+        .map((r) => r.startedAt)
+        .filter((at) => at >= runAt && at <= endedAt)
+        .reduce((a, b) => (b > a ? b : a), runAt);
+    } catch (_e) {
+      return runAt;
+    }
+  },
+
+  /**
    * Where a reused answer's final part starts, from the run that gave it
    * (DASH-249), so its step says that and not its notes along the way.
    */
