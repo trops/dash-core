@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Button2,
+  Button3,
   ButtonIcon3,
   Caption,
   InputText,
@@ -22,12 +23,17 @@ import {
   DAY_NAMES,
   DEFAULT_TIME,
   WEEKDAYS,
+  cronEvery,
   cronFor,
   daysText,
   entryTriggers,
+  everyOk,
+  everyWords,
+  isCron,
   lineBots,
-  parseCron,
+  parseSchedule,
   scheduleOf,
+  scheduleText,
   storedFirst,
   withSchedule,
   triggerLine,
@@ -102,40 +108,100 @@ export function StartsWhen({
   latest,
 }) {
   const sched = scheduleOf(entry);
-  const parsed = sched ? parseCron(sched.cron) : null;
-  const [days, setDays] = useState(parsed ? parsed.days : WEEKDAYS);
-  const [time, setTime] = useState(parsed ? parsed.time : DEFAULT_TIME);
-  const [schedOn, setSchedOn] = useState(!!sched);
   const savedCron = sched ? sched.cron : null;
+  const parsed = savedCron ? parseSchedule(savedCron) : null;
+  const [days, setDays] = useState(parsed ? parsed.days : WEEKDAYS);
+  const [time, setTime] = useState(
+    parsed && parsed.kind === "days" ? parsed.time : DEFAULT_TIME,
+  );
+  // Repeat (DASH-67): "time" (days at a time) or "every" (every N
+  // minutes or hours on the days), like a widget's Interval schedule.
+  const [mode, setMode] = useState(
+    parsed && parsed.kind === "every" ? "every" : "time",
+  );
+  const [every, setEvery] = useState(
+    parsed && parsed.kind === "every" ? String(parsed.n) : "10",
+  );
+  const [unit, setUnit] = useState(
+    parsed && parsed.kind === "every" ? parsed.unit : "minutes",
+  );
+  // A cron the board can't show opens under Advanced, as it is.
+  const [advanced, setAdvanced] = useState(!!savedCron && !parsed);
+  const [cronText, setCronText] = useState(savedCron || "");
+  const [schedOn, setSchedOn] = useState(!!sched);
   useEffect(() => {
-    const p = savedCron ? parseCron(savedCron) : null;
+    if (!savedCron) return;
+    const p = parseSchedule(savedCron);
     if (p) {
       setDays(p.days);
-      setTime(p.time);
-    }
-    if (savedCron) setSchedOn(true);
+      setMode(p.kind === "every" ? "every" : "time");
+      if (p.kind === "days") setTime(p.time);
+      else {
+        setEvery(String(p.n));
+        setUnit(p.unit);
+      }
+    } else setAdvanced(true);
+    setCronText(savedCron);
+    setSchedOn(true);
   }, [savedCron]);
-  const saveSchedule = async (on, d, tm) => {
+  // The cron the controls make; null when they make none (no day picked,
+  // a time or number that isn't one).
+  const cronOf = (s) => {
+    if (s.advanced) return isCron(s.cronText) ? s.cronText.trim() : null;
+    if (s.mode === "every") return cronEvery(s.every, s.unit, s.days);
+    return TIME_RE.test(s.time) ? cronFor(s.days, s.time) : null;
+  };
+  const now = { mode, days, time, every, unit, advanced, cronText };
+  const saveSchedule = async (on, change = {}) => {
     if (!entry) return;
-    if (on && !TIME_RE.test(tm)) return;
-    // No day picked: nothing to run on, so no schedule is kept.
-    const cron = on ? cronFor(d, tm) : null;
+    const s = { ...now, ...change };
+    const cron = on ? cronOf(s) : null;
+    if (on && !cron) {
+      // No day picked: nothing to run on, so no schedule is kept. Anything
+      // else unfinished (a time, a number, a cron being typed) leaves the
+      // saved one as it is.
+      const noDay = !s.advanced && !s.days.some(Boolean);
+      if (!noDay) return;
+    }
+    if (on && cron === savedCron) return;
     await saveAll([withSchedule(await latest(entry.id), cron)]);
   };
   const flipSchedule = (on) => {
     setSchedOn(on);
-    saveSchedule(on, days, time);
+    saveSchedule(on);
   };
   const flipDay = (i) => {
     const d = days.slice();
     d[i] = d[i] ? 0 : 1;
     setDays(d);
-    saveSchedule(true, d, time);
+    saveSchedule(true, { days: d });
   };
   const setTimeTo = (tm) => {
     setTime(tm);
-    if (TIME_RE.test(tm)) saveSchedule(true, days, tm);
+    saveSchedule(true, { time: tm });
   };
+  const setModeTo = (m) => {
+    setMode(m);
+    saveSchedule(true, { mode: m });
+  };
+  const setEveryTo = (n) => {
+    setEvery(n);
+    saveSchedule(true, { every: n });
+  };
+  const setUnitTo = (u) => {
+    setUnit(u);
+    saveSchedule(true, { unit: u });
+  };
+  const setCronTo = (c) => {
+    setCronText(c);
+    saveSchedule(true, { cronText: c });
+  };
+  const draft = cronOf(now);
+  const schedMeta = savedCron
+    ? scheduleText(savedCron)
+    : draft
+      ? scheduleText(draft)
+      : daysText(days);
 
   // Events the dashboard's widgets publish ("An event is published").
   const widgetEvents = useMemo(() => {
@@ -220,47 +286,126 @@ export function StartsWhen({
         />
         <TriggerRow
           label="On a schedule"
-          meta={schedOn ? `${daysText(days)} at ${time}` : null}
+          meta={schedOn ? schedMeta : null}
           on={schedOn}
           onFlip={flipSchedule}
           disabled={!entry}
         >
           {/* The board's spacing: 12 between the rows, 8 between the days. */}
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {DAY_LETTERS.map((d, i) => (
-                <ButtonIcon3
-                  key={i}
-                  text={d}
-                  ariaLabel={DAY_NAMES[i]}
-                  ariaPressed={!!days[i]}
-                  shape="square"
-                  onClick={() => flipDay(i)}
+            {advanced ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Caption className="w-14">Cron</Caption>
+                <InputText
+                  ariaLabel="Cron"
+                  value={cronText}
+                  onChange={setCronTo}
+                  placeholder="*/10 * * * *"
+                  className="w-40"
+                  height="h-8"
+                  padding="px-2.5"
+                  inputClassName="font-mono text-xs"
                 />
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Caption>at</Caption>
-              <InputText
-                ariaLabel="Time"
-                value={time}
-                onChange={setTimeTo}
-                className="w-20"
-                height="h-8"
-                padding="px-2.5"
-                inputClassName="font-mono text-xs"
+                {cronText && !isCron(cronText) ? (
+                  <Caption>Five fields, like */10 * * * 1-5</Caption>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Caption className="w-14">Repeat</Caption>
+                  {/* Wide enough that its arrow clears "…minutes or hours". */}
+                  <SelectInput
+                    size="sm"
+                    ariaLabel="Repeat"
+                    className="w-56"
+                    value={mode}
+                    onChange={setModeTo}
+                    options={[
+                      { value: "time", label: "At a time" },
+                      { value: "every", label: "Every few minutes or hours" },
+                    ]}
+                  />
+                </div>
+                {mode === "every" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Caption className="w-14">Every</Caption>
+                    <InputText
+                      ariaLabel="Every"
+                      value={every}
+                      onChange={setEveryTo}
+                      inputMode="numeric"
+                      className="w-16"
+                      height="h-8"
+                      padding="px-2.5"
+                      inputClassName="font-mono text-xs"
+                    />
+                    <SelectInput
+                      size="sm"
+                      ariaLabel="Unit"
+                      value={unit}
+                      onChange={setUnitTo}
+                      options={[
+                        { value: "minutes", label: "Minutes" },
+                        { value: "hours", label: "Hours" },
+                      ]}
+                    />
+                    {/* Only numbers that repeat evenly; others aren't saved. */}
+                    {everyOk(every, unit) ? null : (
+                      <Caption>
+                        Every {everyWords(unit)} {unit}
+                      </Caption>
+                    )}
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  {DAY_LETTERS.map((d, i) => (
+                    <ButtonIcon3
+                      key={i}
+                      text={d}
+                      ariaLabel={DAY_NAMES[i]}
+                      ariaPressed={!!days[i]}
+                      shape="square"
+                      onClick={() => flipDay(i)}
+                    />
+                  ))}
+                </div>
+                {mode === "time" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Caption>at</Caption>
+                    <InputText
+                      ariaLabel="Time"
+                      value={time}
+                      onChange={setTimeTo}
+                      className="w-20"
+                      height="h-8"
+                      padding="px-2.5"
+                      inputClassName="font-mono text-xs"
+                    />
+                    {/* The board's times: square chips, the set one pressed. */}
+                    {["07:00", "08:00", "09:00", "17:00"].map((x) => (
+                      <ButtonIcon3
+                        key={x}
+                        text={x}
+                        ariaLabel={`At ${x}`}
+                        ariaPressed={time === x}
+                        shape="square"
+                        onClick={() => setTimeTo(x)}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            )}
+            {/* Cron stays under Advanced (DASH-67). */}
+            <div>
+              <Button3
+                title={
+                  advanced ? "Use the simple schedule" : "Advanced: cron ›"
+                }
+                size="xs"
+                onClick={() => setAdvanced((a) => !a)}
               />
-              {/* The board's times: square chips, the set one pressed. */}
-              {["07:00", "08:00", "09:00", "17:00"].map((x) => (
-                <ButtonIcon3
-                  key={x}
-                  text={x}
-                  ariaLabel={`At ${x}`}
-                  ariaPressed={time === x}
-                  shape="square"
-                  onClick={() => setTimeTo(x)}
-                />
-              ))}
             </div>
           </div>
         </TriggerRow>

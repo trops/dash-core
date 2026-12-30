@@ -3,8 +3,15 @@
  * back as bot saves.
  */
 import {
+  WEEKDAYS,
+  cronEvery,
   cronFor,
   daysText,
+  everyOk,
+  everyWords,
+  isCron,
+  parseSchedule,
+  scheduleText,
   entryTriggers,
   firstToKeep,
   insertBot,
@@ -173,6 +180,80 @@ describe("schedules", () => {
     expect(cronFor([0, 0, 0, 0, 0, 0, 0], "09:00")).toBeNull();
     expect(daysText([1, 1, 1, 1, 1, 0, 0])).toBe("Weekdays");
     expect(daysText([1, 0, 1, 0, 1, 0, 0])).toBe("M W F");
+  });
+
+  it("takes only numbers that repeat evenly through the hour or day (DASH-67)", () => {
+    const ok = {
+      minutes: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+      hours: [1, 2, 3, 4, 6, 8, 12],
+    };
+    for (const unit of ["minutes", "hours"]) {
+      for (let n = 1; n <= 60; n++) {
+        expect([n, everyOk(n, unit)]).toEqual([n, ok[unit].includes(n)]);
+        expect(cronEvery(n, unit) !== null).toBe(ok[unit].includes(n));
+      }
+    }
+    expect(cronEvery(7, "minutes")).toBeNull();
+    expect(cronEvery(45, "minutes")).toBeNull();
+    expect(cronEvery(5, "hours")).toBeNull();
+    expect(cronEvery(8, "hours")).toBe("0 */8 * * *");
+    expect(everyWords("minutes")).toBe(
+      "1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30",
+    );
+    expect(everyWords("hours")).toBe("1, 2, 3, 4, 6, 8 or 12");
+    // A saved uneven one isn't shown as every N: it stays a cron.
+    expect(parseSchedule("*/7 * * * *")).toBeNull();
+    expect(scheduleText("0 */5 * * *")).toBe("on the schedule 0 */5 * * *");
+  });
+
+  it("writes and reads every N minutes or hours on days (DASH-67)", () => {
+    expect(cronEvery(10, "minutes")).toBe("*/10 * * * *");
+    expect(cronEvery(2, "hours", WEEKDAYS)).toBe("0 */2 * * 1-5");
+    expect(cronEvery(1, "hours")).toBe("0 * * * *");
+    expect(cronEvery(1, "minutes", [1, 0, 1, 0, 1, 0, 0])).toBe(
+      "* * * * 1,3,5",
+    );
+    expect(cronEvery("15", "minutes")).toBe("*/15 * * * *");
+    expect(cronEvery(60, "minutes")).toBeNull();
+    expect(cronEvery(24, "hours")).toBeNull();
+    expect(cronEvery(0, "minutes")).toBeNull();
+    expect(cronEvery(1.5, "hours")).toBeNull();
+    expect(cronEvery(10, "minutes", [0, 0, 0, 0, 0, 0, 0])).toBeNull();
+    expect(cronEvery(10, "days")).toBeNull();
+
+    expect(parseSchedule("*/10 * * * *")).toEqual({
+      kind: "every",
+      n: 10,
+      unit: "minutes",
+      days: [1, 1, 1, 1, 1, 1, 1],
+    });
+    expect(parseSchedule("0 */2 * * 1-5")).toEqual({
+      kind: "every",
+      n: 2,
+      unit: "hours",
+      days: WEEKDAYS,
+    });
+    expect(parseSchedule("0 * * * *")).toMatchObject({ n: 1, unit: "hours" });
+    expect(parseSchedule("0 9 * * 1-5")).toEqual({
+      kind: "days",
+      days: WEEKDAYS,
+      time: "09:00",
+    });
+    expect(parseSchedule("0 9 1 * *")).toBeNull();
+    expect(parseSchedule("*/90 * * * *")).toBeNull();
+    expect(parseSchedule("15 */2 * * *")).toBeNull();
+
+    expect(scheduleText("*/10 * * * *")).toBe("Every 10 minutes");
+    expect(scheduleText("0 * * * *")).toBe("Every hour");
+    expect(scheduleText("0 */2 * * 1-5")).toBe("Every 2 hours on weekdays");
+    expect(scheduleText("*/15 * * * 1,3,5")).toBe("Every 15 minutes on M W F");
+    expect(scheduleText("0 9 * * 1-5")).toBe("Weekdays at 09:00");
+    expect(scheduleText("0 9 1 * *")).toBe("on the schedule 0 9 1 * *");
+
+    expect(isCron("*/10 * * * 1-5")).toBe(true);
+    expect(isCron("0 9 1 * *")).toBe(true);
+    expect(isCron("every morning")).toBe(false);
+    expect(isCron("0 9 * *")).toBe(false);
   });
 
   it("sets, changes and removes the first bot's schedule", () => {
