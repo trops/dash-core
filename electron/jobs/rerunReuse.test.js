@@ -350,6 +350,72 @@ describe("Run again reuses what still passes (DASH-185)", () => {
     await pl;
   });
 
+  // A step's own commands, counted: each run adds a line to a file.
+  const ran = (name) => {
+    try {
+      return fs.readFileSync(path.join(home, name), "utf8").length;
+    } catch (_e) {
+      return 0;
+    }
+  };
+  const count = (name, more = {}) => ({
+    name,
+    run: `node -e "require('fs').appendFileSync('${name}','x')"`,
+    in: home,
+    ...more,
+  });
+  async function withSetups(ctl, setups) {
+    const jobId = await failedJob(ctl);
+    for (const [id, setup] of Object.entries(setups)) BOTS[id].setup = setup;
+    ctl.rerunJob(jobId);
+    await until(() => (stepOf(ctl, jobId, "tb") || {}).status === "done");
+    return jobId;
+  }
+
+  it("a finished step's own commands aren't run again, only one that names the folder", async () => {
+    const ctl = fakeCtl();
+    const jobId = await withSetups(ctl, {
+      wb: [
+        count("folder", { sets: { workspace: { dir: wsDir, branch: "b" } } }),
+      ],
+      pl: [count("picture")],
+      pr: [count("push")],
+    });
+    await handOn(ctl, jobId, "tb", "wb");
+    await handOn(ctl, jobId, "wb", "pl");
+    assert.ok(stepOf(ctl, jobId, "wb").reused);
+    assert.ok(stepOf(ctl, jobId, "pl").reused);
+    assert.deepEqual([ran("folder"), ran("picture")], [1, 0]);
+    // The one that failed: its commands run, then its work.
+    const pr = handOn(ctl, jobId, "pl", "pr");
+    await until(() => ctl.runs.length === 1);
+    assert.equal(ran("push"), 1);
+    ctl.finish("pr", "Opened it.");
+    await pr;
+  });
+
+  it("work that can't be reused after all runs its commands first", async () => {
+    const ctl = fakeCtl();
+    BOTS.pl.checks = {
+      ...onBranch,
+      steps: [
+        {
+          kind: "check",
+          name: "The plan is there",
+          check: { kind: "command", command: "false" },
+        },
+      ],
+    };
+    const jobId = await withSetups(ctl, { pl: [count("picture")] });
+    await handOn(ctl, jobId, "tb", "wb");
+    const pl = handOn(ctl, jobId, "wb", "pl");
+    await until(() => ctl.runs.length === 1);
+    assert.equal(ctl.runs[0].botId, "pl");
+    assert.equal(ran("picture"), 1);
+    ctl.finish("pl", answer("Planned.", { status: "ok" }));
+    await pl;
+  });
+
   it("Start over runs every bot for real", async () => {
     const ctl = fakeCtl();
     const jobId = await failedJob(ctl);
