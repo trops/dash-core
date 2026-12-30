@@ -238,12 +238,12 @@ const { job, open } = useDashboardJob(jobs[0]?.id);
 // open(stepId) shows the job on Dash's Jobs screen
 ```
 
-A step and each of its checks may have `pictures`: `[{ label, note, src }]` (a drawing, before and after). `JobPictures` shows them side by side, and a click opens them large:
+A step and each of its checks may have `pictures`: `[{ label, note, src }]` (a drawing, before and after). `job.pictures` has all of the job's, in order. `JobPictures` shows them side by side (`size="one"`: one at a time, across the room there is), and a click opens that one large. Give it the `job` and that window has the job's other pictures too:
 
 ```javascript
 import { JobPictures } from "@trops/dash-core";
 
-<JobPictures pictures={check.pictures} title="DASH-295 · Before and after" size="sm" />;
+<JobPictures pictures={check.pictures} title="DASH-295 · Before and after" size="sm" job={job} />;
 ```
 
 A widget reads its own dashboard's jobs. It can't start, approve or stop one. To start one, publish an event and let the user pick it under a bot's "Runs when…". Say what the job is about in `item`:
