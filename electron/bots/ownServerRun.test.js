@@ -255,6 +255,26 @@ describe("a bot on the user's own server", () => {
     assert.equal(files.reason, "Can't use files or commands");
   });
 
+  it("a picker is told which of its models can't do the work", async () => {
+    const { self } = await homelab("ollama");
+    const refused = (asked) =>
+      Object.fromEntries(
+        self.ownModelsRefused(asked).map((r) => [r.model, r.reason]),
+      );
+    const tools = { "gemma3:27b": "Can't use tools" };
+    assert.deepEqual(refused({ job: "leads" }), tools);
+    assert.deepEqual(refused({ job: "bots" }), {});
+    assert.deepEqual(refused({ bot: { mcpServers: ["Jira"] } }), tools);
+    const files = refused({ bot: { builtinTools: "read-only" } });
+    assert.equal(files["qwen3:32b"], "Can't use files or commands");
+    self._providers.listProviders = () => ({
+      providers: [{ name: "Gmail (Claude)", providerClass: "connector" }],
+    });
+    const claude = refused({ bot: { mcpServers: ["Gmail (Claude)"] } });
+    assert.equal(claude["qwen3:32b"], "Needs your Claude subscription");
+    assert.deepEqual(refused({ job: "nope" }), {});
+  });
+
   it("Setup says when it's off", async () => {
     const { self, server } = await homelab("ollama");
     assert.equal((await self._aiLogin("aip_home")).ok, true);

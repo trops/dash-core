@@ -6,6 +6,8 @@
  *   ai-providers:add     (appId, input)     → { provider }
  *   ai-providers:update  (appId, id, input) → { provider }
  *   ai-providers:refresh (appId, id)        → { provider }, its models anew
+ *   ai-providers:fits    (appId, { bot } or { job }) → { refused:
+ *                        [{ provider, model, reason }] } of the user's own
  *   ai-providers:remove  (appId, id)        → {} or { code: "in-use", usedBy }
  *
  * Each answers { ok: true, … } or { ok: false, code, error }.
@@ -22,6 +24,7 @@ const CHANNELS = {
   ADD: "ai-providers:add",
   UPDATE: "ai-providers:update",
   REFRESH: "ai-providers:refresh",
+  FITS: "ai-providers:fits",
   REMOVE: "ai-providers:remove",
 };
 
@@ -30,6 +33,10 @@ function readBots() {
   const store = require("../controller/botController")._store;
   return { bots: store.list(), settings: store.getSettings() };
 }
+
+/** What the bot controller refuses, as a run and a save would. */
+const ownModelsRefused = (asked) =>
+  require("../controller/botController").ownModelsRefused(asked);
 
 /** The app's own folder, next to providers.json; never outside it. */
 function folderOf(app, appId) {
@@ -50,10 +57,17 @@ function openAiProviders({ app, safeStorage, appId, getBots }) {
 
 /**
  * @param {{ ipcMain: object, app: object, safeStorage: object,
- *   getBots?: () => { bots: object[], settings: object } }} deps
+ *   getBots?: () => { bots: object[], settings: object },
+ *   refusedFor?: (asked: object) => object[] }} deps
  * @returns {{ storeFor: (appId: string) => object }} for the main process
  */
-function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
+function setupAiProviderIpc({
+  ipcMain,
+  app,
+  safeStorage,
+  getBots = readBots,
+  refusedFor = ownModelsRefused,
+}) {
   const storeFor = (appId) =>
     openAiProviders({ app, safeStorage, appId, getBots });
 
@@ -83,6 +97,9 @@ function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
   }));
   handle(CHANNELS.REFRESH, async (store, id) => ({
     provider: await store.refresh(id),
+  }));
+  handle(CHANNELS.FITS, (_store, asked) => ({
+    refused: refusedFor(asked || {}),
   }));
   handle(CHANNELS.REMOVE, (store, id) => {
     store.remove(id);

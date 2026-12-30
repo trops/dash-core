@@ -29,7 +29,11 @@ import {
 import { NewModelNotice } from "../NewModelNotice";
 import { RetiredModelNotice } from "../RetiredModelNotice";
 import { FollowNewestModal } from "../FollowNewestModal";
-import { choiceText, followNewestRows } from "../modelChoices";
+import { followNewestRows } from "../modelChoices";
+import { choiceName, choiceOf, readChoice } from "../aiProviders/ownModels";
+import { useAiProviders } from "../aiProviders/useAiProviders";
+import { OwnServerRows } from "../aiProviders/OwnServerRows";
+import { OwnModelWindow } from "../aiProviders/OwnModelWindow";
 import {
   JOB_ROWS,
   anyOnMostExpensive,
@@ -96,6 +100,9 @@ const AiBody = ({ workspaces }) => {
     modelList,
   } = useAiSettings();
   const { summary, setBudget } = useSpending();
+  const own = useAiProviders();
+  // The window to add a server ({}) or change one ({ server }).
+  const [ownWindow, setOwnWindow] = useState(null);
   const [view, setView] = useState("settings");
   const [cliStatus, setCliStatus] = useState(null);
   const [confirmApi, setConfirmApi] = useState(false);
@@ -134,7 +141,7 @@ const AiBody = ({ workspaces }) => {
   if (ai) {
     JOB_ROWS.forEach(({ job }) => {
       const d = ai.defaults[job] || {};
-      saved[`model:${job}`] = d.model || "";
+      saved[`model:${job}`] = choiceOf(d.provider, d.model);
       saved[`style:${job}`] = d.style || "";
     });
     Object.keys(LIMIT_FIELDS).forEach((k) => {
@@ -160,10 +167,18 @@ const AiBody = ({ workspaces }) => {
       const limits = {};
       Object.keys(changes).forEach((k) => {
         const [kind, name] = k.split(":");
-        if (kind === "model" || kind === "style") {
+        if (kind === "model") {
+          const { provider, model } = readChoice(changes[k]);
+          const before = (ai.defaults[name] || {}).provider || null;
           defaults[name] = {
             ...(defaults[name] || {}),
-            [kind]: changes[k] || null,
+            model: model || null,
+            ...(provider === before ? {} : { provider }),
+          };
+        } else if (kind === "style") {
+          defaults[name] = {
+            ...(defaults[name] || {}),
+            style: changes[k] || null,
           };
         } else if (kind === "limit") {
           limits[LIMIT_FIELDS[k].key] = asNumber(changes[k]);
@@ -197,6 +212,7 @@ const AiBody = ({ workspaces }) => {
           onChanged={reload}
           onBack={() => setView("settings")}
           workspaces={workspaces}
+          servers={own.servers}
         />
       </section>
     );
@@ -266,6 +282,9 @@ const AiBody = ({ workspaces }) => {
   // 42: the bots an API key leaves without their LLM connector.
   const onConnectors = connectorBots(allBots, providers, workspaces);
   const defaultBotModel = effectiveJobModel("bots", ai, models);
+  const defaultBotName = choiceName(defaultBotModel, models, own.servers, {
+    follows: true,
+  });
   const usedPct =
     overall && overall.budget ? (overall.usd / overall.budget) * 100 : 0;
 
@@ -342,8 +361,13 @@ const AiBody = ({ workspaces }) => {
       <SettingsSection
         heading
         title="Run AI with"
-        help="Bots, dashboard leads and Create all use this."
+        help="Bots, dashboard leads and Create all use this unless they pick their own."
         testId="ai-run-with"
+        action={
+          own.available ? (
+            <Button2 title="Add provider" onClick={() => setOwnWindow({})} />
+          ) : null
+        }
       >
         <RadioGroup
           name="ai-backend"
@@ -355,6 +379,10 @@ const AiBody = ({ workspaces }) => {
           options={backendOptions}
         />
         <ApiKeyField anthropic={anthropic} appContext={appContext} />
+        <OwnServerRows
+          servers={own.servers}
+          onEdit={(server) => setOwnWindow({ server })}
+        />
       </SettingsSection>
 
       <SettingsSection
@@ -397,6 +425,7 @@ const AiBody = ({ workspaces }) => {
               models={models}
               onApi={onApi}
               newIds={(modelList.status && modelList.status.added) || []}
+              servers={own.servers}
               botCount={bots.length}
               leadCount={leads.length}
               model={dv[`model:${row.job}`]}
@@ -414,8 +443,8 @@ const AiBody = ({ workspaces }) => {
           label={
             <span data-testid="ai-bot-models-summary">
               {ownModelBots.length
-                ? `${bots.length - ownModelBots.length} of ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}). ${ownModelBots.length} ${ownModelBots.length === 1 ? "picks its" : "pick their"} own.`
-                : `All ${bots.length} bots use the default (${choiceText(models, defaultBotModel)}).`}
+                ? `${bots.length - ownModelBots.length} of ${bots.length} bots use the default (${defaultBotName}). ${ownModelBots.length} ${ownModelBots.length === 1 ? "picks its" : "pick their"} own.`
+                : `All ${bots.length} bots use the default (${defaultBotName}).`}
               {isMostExpensive(models, defaultBotModel)
                 ? " That's the most expensive model."
                 : ""}
@@ -518,6 +547,14 @@ const AiBody = ({ workspaces }) => {
           }
           onKeep={() => run(() => save({ followAsked: true }))}
           onClose={() => setFollowClosed(true)}
+        />
+      ) : null}
+
+      {ownWindow ? (
+        <OwnModelWindow
+          server={ownWindow.server || null}
+          actions={own}
+          onClose={() => setOwnWindow(null)}
         />
       ) : null}
 

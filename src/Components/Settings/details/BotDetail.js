@@ -6,6 +6,13 @@ import { PageHead } from "@trops/dash-react";
 import { resultNameFor } from "./resultNames";
 import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
+import {
+  choiceName,
+  choiceNote,
+  choiceOf,
+  readChoice,
+} from "../aiProviders/ownModels";
+import { useAiProviders, useOwnModelFits } from "../aiProviders/useAiProviders";
 import { cleanIpcError } from "../../../utils/errorUtils";
 import { onePerType } from "../../../utils/serviceAccounts";
 import { useBotTest } from "../../Bots/useBotTest";
@@ -135,7 +142,12 @@ export const BotDetail = ({
     };
   }, []);
   const usesDefault = provider === USE_DEFAULT_PROVIDER;
-  const effectiveProvider = usesDefault ? backendProviderOf(ai) : provider;
+  // On a server of the user's own (DASH-360), the picker still lists what it
+  // would run on otherwise: picking one of those goes back to it.
+  const { servers } = useAiProviders();
+  const onOwn = /^aip_/.test(provider || "");
+  const effectiveProvider =
+    usesDefault || onOwn ? backendProviderOf(ai) : provider;
   const [model, setModel] = useState(from?.model || "");
   const [style, setStyle] = useState(from?.style || "");
   const ownLimits = from?.runLimits || {};
@@ -457,12 +469,55 @@ export const BotDetail = ({
     label: "Default (from Settings › AI models)",
     description: `${jobName} default · ${
       jobModel
-        ? isLatest(jobModel)
-          ? `${choiceLabel(modelOptions, jobModel)} · ${choiceNow(modelOptions, jobModel)}`
-          : choiceLabel(modelOptions, jobModel)
+        ? readChoice(jobModel).provider
+          ? `${choiceName(jobModel, modelOptions, servers)} · ${choiceNote(jobModel, modelOptions)}`
+          : isLatest(jobModel)
+            ? `${choiceLabel(modelOptions, jobModel)} · ${choiceNow(modelOptions, jobModel)}`
+            : choiceLabel(modelOptions, jobModel)
         : "from Settings › AI"
     }`,
   };
+
+  // One picker sets both: a server's model, or one of the source's own.
+  const modelChoice = choiceOf(onOwn ? provider : null, model);
+  const pickModel = (value) => {
+    const picked = readChoice(value);
+    if (picked.provider) setProvider(picked.provider);
+    else if (onOwn) setProvider(USE_DEFAULT_PROVIDER);
+    setModel(picked.model);
+  };
+  const pickSource = (value) => {
+    if (value === provider) return;
+    // A server has only its own models, and nothing else has them.
+    const server = servers.find((s) => s.id === value);
+    if (server) {
+      const can = server.config.models.find(
+        (m) => !why[choiceOf(value, m.value)],
+      );
+      setModel(can ? can.value : "");
+    } else if (onOwn) {
+      setModel("");
+    }
+    setProvider(value);
+  };
+  const why = useOwnModelFits(
+    {
+      bot: {
+        ...(bot
+          ? { role: bot.role, system: bot.system, engine: engine || null }
+          : { engine: engine || null }),
+        name: name.trim(),
+        workspaceId: bot ? bot.workspaceId : defaultWorkspaceId,
+        ...(strict === null ? {} : { strict }),
+        builtinTools: builtinTools === "all" ? null : builtinTools,
+        commands: { allowed: allowedCommands },
+        mcpServers: selectedServers,
+        skills: skillsDef.skills,
+        alwaysSkills: skillsDef.alwaysSkills,
+      },
+    },
+    servers,
+  );
 
   const toggleServer = (serverName) => {
     setSelectedServers((prev) =>
@@ -756,8 +811,10 @@ export const BotDetail = ({
     ...{ connectorWarning, sourcesLoaded, builtinTools, setBuiltinTools },
     ...{ projects, setProjects, strict, setStrict, teamStrict },
     ...{ allowedCommands, setAllowedCommands, blockedCommands },
-    ...{ setBlockedCommands, provider, setProvider, providers, step },
-    ...{ setStep, modelOptions, model, setModel, defaultChoice },
+    ...{ setBlockedCommands, provider, providers, step },
+    ...{ setProvider: pickSource, servers, ownWhy: why },
+    ...{ setStep, modelOptions, defaultChoice },
+    ...{ model: modelChoice, setModel: pickModel },
     ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
     ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
     ...{ setMinutesLimit, runDefaults },

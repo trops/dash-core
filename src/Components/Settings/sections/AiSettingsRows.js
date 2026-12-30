@@ -3,6 +3,8 @@ import { InputText, SelectInput, StatusBadge } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { ModelPicker } from "../ModelPicker";
 import { choiceLabel, choiceNow } from "../modelChoices";
+import { choiceOf, readChoice } from "../aiProviders/ownModels";
+import { useOwnModelFits } from "../aiProviders/useAiProviders";
 import {
   STYLE_OPTIONS,
   effectiveJobModel,
@@ -34,9 +36,16 @@ export function JobRow({
   model: chosenModel,
   style: chosenStyle,
   onChange,
+  servers = [],
 }) {
   const { muted, strong, hairline } = useConfigTokens();
-  const d = { model: chosenModel || null, style: chosenStyle || null };
+  const why = useOwnModelFits({ job: row.job }, servers);
+  const picked = readChoice(chosenModel);
+  const d = {
+    model: picked.model || null,
+    provider: picked.provider,
+    style: chosenStyle || null,
+  };
   const model = effectiveJobModel(
     row.job,
     { ...ai, defaults: { ...ai.defaults, [row.job]: d } },
@@ -68,7 +77,9 @@ export function JobRow({
           size="sm"
           singleLine
           models={models}
-          value={d.model || ""}
+          value={choiceOf(d.provider, d.model)}
+          servers={servers}
+          why={why}
           newIds={newIds}
           onChange={(v) => onChange("model", v)}
           first={
@@ -97,9 +108,11 @@ export function JobRow({
         />
       </div>
       <span className={`w-28 text-right text-xs ${muted}`}>
-        {onApi
-          ? perRunText(models, model, COST_SUFFIX[row.job] || " a run")
-          : "Included in plan"}
+        {picked.provider
+          ? "Free"
+          : onApi
+            ? perRunText(models, model, COST_SUFFIX[row.job] || " a run")
+            : "Included in plan"}
       </span>
     </div>
   );

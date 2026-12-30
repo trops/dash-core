@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { BotDetail } from "./BotDetail";
+import { AppContext } from "../../../Context/App/AppContext";
 
 // BotDetail in the Bot settings window (DASH-287): one page at a time, the
 // edits kept across pages, its status for the window's footer, and Save
@@ -81,7 +82,7 @@ function Window({ initialPage = "soul", bot = triage, bots = null, onSave }) {
   );
 }
 
-function setup({ sources, ...props } = {}) {
+function setup({ sources, more = {}, ...props } = {}) {
   window.mainApi = {
     bots: {
       listToolSources: jest.fn().mockResolvedValue(
@@ -113,7 +114,12 @@ function setup({ sources, ...props } = {}) {
     skills: { list: jest.fn().mockResolvedValue(SKILLS) },
   };
   const onSave = jest.fn().mockResolvedValue({ id: "t1" });
-  render(<Window onSave={onSave} {...props} />);
+  Object.assign(window.mainApi, more);
+  render(
+    <AppContext.Provider value={{ credentials: { appId: "app" } }}>
+      <Window onSave={onSave} {...props} />
+    </AppContext.Provider>,
+  );
   return { onSave, api: window.mainApi.bots };
 }
 const go = (p) => fireEvent.click(screen.getByText(`go-${p}`));
@@ -332,5 +338,108 @@ describe("BotDetail pages (DASH-287)", () => {
     );
     expect(screen.getByLabelText("Model source")).toBeInTheDocument();
     expect(screen.getByLabelText("Minutes")).toBeInTheDocument();
+  });
+});
+
+describe("a bot on the user's own model server (DASH-360)", () => {
+  const model = (value, tools) => ({
+    value,
+    label: value,
+    can: { tools, images: false },
+    contextLength: 32768,
+  });
+  const HOME = {
+    id: "aip_1",
+    type: "own-model",
+    name: "Homelab",
+    config: {
+      baseURL: "http://10.0.0.5:11434",
+      server: "ollama",
+      models: [model("gemma3:27b", false), model("qwen3:32b", true)],
+    },
+  };
+  const open = async (bot = triage) => {
+    const { onSave } = setup({
+      initialPage: "model",
+      bot,
+      more: {
+        llm: {
+          listModels: jest.fn().mockResolvedValue({
+            models: [{ value: "claude-haiku-5-5", label: "Claude Haiku 5.5" }],
+          }),
+        },
+        aiProviders: {
+          list: jest.fn().mockResolvedValue({ ok: true, providers: [HOME] }),
+          fits: jest.fn().mockResolvedValue({
+            ok: true,
+            refused: [
+              {
+                provider: "aip_1",
+                model: "gemma3:27b",
+                reason: "Can't use tools",
+              },
+            ],
+          }),
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(window.mainApi.aiProviders.fits).toHaveBeenCalled(),
+    );
+    await screen.findByRole("option", { name: "Haiku 5.5" });
+    return onSave;
+  };
+  const choose = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const saved = async (onSave) => {
+    fireEvent.click(screen.getByText("window-save"));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const { provider, model: m } = onSave.mock.calls[0][0];
+    return { provider, model: m };
+  };
+
+  test("picking its model picks the server too", async () => {
+    const onSave = await open();
+    choose("Model", "aip_1/qwen3:32b");
+    expect(
+      screen.getByRole("option", { name: "Homelab · qwen3:32b" }),
+    ).toBeInTheDocument();
+    expect(await saved(onSave)).toEqual({
+      provider: "aip_1",
+      model: "qwen3:32b",
+    });
+  });
+
+  test("a model that can't do this bot's work isn't picked", async () => {
+    await open();
+    choose("Model", "aip_1/gemma3:27b");
+    expect(screen.getByTestId("changes")).toHaveTextContent("0");
+    const [, { bot }] = window.mainApi.aiProviders.fits.mock.calls[0];
+    expect(bot).toMatchObject({ workspaceId: 7, skills: ["sizing"] });
+  });
+
+  test("picking a Claude model goes back to the default source", async () => {
+    const onSave = await open({
+      ...triage,
+      provider: "aip_1",
+      model: "qwen3:32b",
+    });
+    choose("Model", "claude-haiku-5-5");
+    expect(await saved(onSave)).toEqual({
+      provider: null,
+      model: "claude-haiku-5-5",
+    });
+  });
+
+  test("Model source lists the server, with a model it can use", async () => {
+    const onSave = await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: /^More: model source/ }),
+    );
+    choose("Model source", "aip_1");
+    expect(await saved(onSave)).toEqual({
+      provider: "aip_1",
+      model: "qwen3:32b",
+    });
   });
 });
