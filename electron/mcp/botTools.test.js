@@ -2097,9 +2097,24 @@ describe("friendly schedules over MCP (DASH-67)", () => {
     const said = JSON.stringify(b);
     assert.match(
       said,
-      /schedules\[0\]: every minutes must be a whole number, 1 to 59/,
+      /schedules\[0\]: every 90 minutes doesn't repeat evenly: use 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30 minutes/,
     );
     assert.match(said, /schedules\[1\]: Give each schedule exactly one of/);
+    assert.equal(state.saves.length, 0);
+  });
+
+  it("refuses every 7 minutes or every 5 hours, which don't repeat evenly", async () => {
+    const { b, state } = await save([
+      { every: 7, unit: "minutes" },
+      { every: 5, unit: "hours" },
+    ]);
+    assert.equal(b.status, "invalid");
+    const said = JSON.stringify(b);
+    assert.match(said, /schedules\[0\]: every 7 minutes doesn't repeat evenly/);
+    assert.match(
+      said,
+      /schedules\[1\]: every 5 hours doesn't repeat evenly: use 1, 2, 3, 4, 6, 8 or 12 hours/,
+    );
     assert.equal(state.saves.length, 0);
   });
 

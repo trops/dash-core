@@ -31,7 +31,13 @@ const DAY_NUMBER = {
   sun: 0,
   sunday: 0,
 };
-const UNITS = { minutes: 59, hours: 23 };
+// The numbers every may take, by unit: only ones that repeat evenly through
+// the hour or the day (the Workflow screen's EVERY_OK).
+const UNITS = {
+  minutes: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+  hours: [1, 2, 3, 4, 6, 8, 12],
+};
+const inWords = (ok) => `${ok.slice(0, -1).join(", ")} or ${ok[ok.length - 1]}`;
 const given = (v) => v !== undefined && v !== null && v !== "";
 
 /** A cron's day field for day names, or `{ error }`. Left out: every day. */
@@ -62,7 +68,8 @@ function dowOf(days) {
 
 /**
  * The cron for one schedule: exactly one of `cron` (as it is), `every`
- * (with `unit`: minutes 1–59 or hours 1–23) or `at` ("HH:MM"), with
+ * (with `unit`: minutes 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30; hours 1, 2,
+ * 3, 4, 6, 8 or 12 — ones that repeat evenly) or `at` ("HH:MM"), with
  * `days` for every or at.
  */
 function cronFromSchedule(s = {}) {
@@ -82,12 +89,14 @@ function cronFromSchedule(s = {}) {
   if (d.error) return { error: d.error };
   if (given(every)) {
     const u = String(unit || "").toLowerCase();
-    const max = UNITS[u] || UNITS[`${u}s`];
+    const ok = UNITS[u] || UNITS[`${u}s`];
     const name = UNITS[u] ? u : `${u}s`;
-    if (!max) return { error: "every needs a unit: minutes or hours." };
-    const n = Number(every);
-    if (!Number.isInteger(n) || n < 1 || n > max)
-      return { error: `every ${name} must be a whole number, 1 to ${max}.` };
+    if (!ok) return { error: "every needs a unit: minutes or hours." };
+    const n = String(every).trim() === "" ? NaN : Number(every);
+    if (!Number.isInteger(n) || !ok.includes(n))
+      return {
+        error: `every ${every} ${name} doesn't repeat evenly: use ${inWords(ok)} ${name}.`,
+      };
     const step = n === 1 ? "*" : `*/${n}`;
     return {
       cron:
@@ -128,7 +137,7 @@ const SCHEDULES_FIELD = {
       every: {
         type: "number",
         description:
-          "Runs every N minutes (1-59) or hours (1-23); give unit too.",
+          "Runs every N minutes (1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30) or hours (1, 2, 3, 4, 6, 8 or 12); give unit too.",
       },
       unit: {
         type: "string",

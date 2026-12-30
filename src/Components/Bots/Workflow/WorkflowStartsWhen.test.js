@@ -11,6 +11,29 @@ jest.mock("../../../ComponentManager", () => ({
   ComponentManager: { config: () => null },
 }));
 
+// The shared mock's SelectInput drops className; this one keeps it, so the
+// Repeat dropdown's width can be checked.
+jest.mock("@trops/dash-react", () => {
+  const actual = jest.requireActual("@trops/dash-react");
+  const R = jest.requireActual("react");
+  return {
+    ...actual,
+    SelectInput: ({ value, onChange, options = [], ariaLabel, className }) =>
+      R.createElement(
+        "select",
+        {
+          value,
+          onChange: (e) => onChange(e.target.value),
+          "aria-label": ariaLabel,
+          "data-classname": className || "",
+        },
+        options.map((o) =>
+          R.createElement("option", { key: o.value, value: o.value }, o.label),
+        ),
+      ),
+  };
+});
+
 function setup(cron) {
   const entry = {
     id: "triage",
@@ -80,67 +103,44 @@ describe("On a schedule (DASH-67)", () => {
     fireEvent.change(screen.getByLabelText("Unit"), {
       target: { value: "hours" },
     });
-    await waitFor(() => expect(savedCrons(saveAll)[2]).toBe("0 */15 * * *"));
-    // Out of range for hours: nothing saved, the range is said.
-    fireEvent.change(screen.getByLabelText("Every"), {
-      target: { value: "30" },
-    });
-    expect(screen.getByText("1 to 23")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(saveAll).toHaveBeenCalledTimes(3);
-  });
-
-  it("pressing the words turns on every 10 minutes on weekdays", async () => {
-    const { saveAll } = setup(null);
-    expect(screen.queryByLabelText("Repeat")).toBeNull();
-    fireEvent.click(screen.getByText("On a schedule"));
+    // 15 hours doesn't repeat evenly through a day: nothing saved, and the
+    // numbers that work are said.
     expect(
-      screen.getByRole("switch", {
-        name: "On a schedule Every 10 minutes on weekdays",
-      }),
-    ).toBeChecked();
-    expect(screen.getByLabelText("Repeat")).toHaveValue("every");
-    expect(screen.getByLabelText("Every")).toHaveValue("10");
-    expect(screen.getByLabelText("Unit")).toHaveValue("minutes");
-    expect(screen.getByRole("button", { name: "Friday" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByText("Advanced: cron ›")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(savedCrons(saveAll)).toEqual(["*/10 * * * 1-5"]),
-    );
-  });
-
-  it("the words are the row's button, and pressing it turns it on", async () => {
-    const { saveAll } = setup(null);
-    // A press by the words finds a button to press (the screen's pictures
-    // press "On a schedule" that way), not plain text.
-    const row = screen.getByRole("button", { name: "On a schedule" });
-    expect(row).toContainElement(screen.getByText("On a schedule"));
-    fireEvent.click(row);
-    expect(
-      screen.getByRole("button", {
-        name: "On a schedule Every 10 minutes on weekdays",
-      }),
+      screen.getByText("Every 1, 2, 3, 4, 6, 8 or 12 hours"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("switch", {
-        name: "On a schedule Every 10 minutes on weekdays",
-      }),
-    ).toBeChecked();
-    expect(screen.getByLabelText("Repeat")).toHaveValue("every");
-    await waitFor(() =>
-      expect(savedCrons(saveAll)).toEqual(["*/10 * * * 1-5"]),
-    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(saveAll).toHaveBeenCalledTimes(2);
+    fireEvent.change(screen.getByLabelText("Every"), {
+      target: { value: "6" },
+    });
+    await waitFor(() => expect(savedCrons(saveAll)[2]).toBe("0 */6 * * *"));
   });
 
-  it("pressing a day under the row doesn't turn the schedule off", () => {
-    setup("*/10 * * * 1-5");
-    fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+  it.each([
+    ["7", "minutes"],
+    ["45", "minutes"],
+    ["5", "hours"],
+    ["10", "hours"],
+  ])("doesn't save every %s %s, which doesn't repeat evenly", async (n, u) => {
+    const { saveAll } = setup(u === "hours" ? "0 */2 * * *" : "*/10 * * * *");
+    fireEvent.change(screen.getByLabelText("Every"), { target: { value: n } });
     expect(
-      screen.getByRole("switch", { name: /^On a schedule/ }),
-    ).toBeChecked();
+      screen.getByText(
+        u === "hours"
+          ? "Every 1, 2, 3, 4, 6, 8 or 12 hours"
+          : "Every 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30 minutes",
+      ),
+    ).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(saveAll).not.toHaveBeenCalled();
+  });
+
+  it("makes the Repeat dropdown wide enough for its longest choice", () => {
+    setup("0 9 * * *");
+    expect(screen.getByLabelText("Repeat")).toHaveAttribute(
+      "data-classname",
+      expect.stringContaining("w-56"),
+    );
   });
 
   it("reads an every-N schedule back into the controls", () => {

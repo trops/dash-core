@@ -25,6 +25,30 @@ describe("cronFromSchedule", () => {
     );
   });
 
+  it("takes only numbers that repeat evenly, and says which work", () => {
+    const ok = {
+      minutes: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+      hours: [1, 2, 3, 4, 6, 8, 12],
+    };
+    for (const unit of ["minutes", "hours"]) {
+      for (let n = 1; n <= 60; n++) {
+        const r = cronFromSchedule({ every: n, unit });
+        assert.equal(!!r.cron, ok[unit].includes(n), `${n} ${unit}`);
+      }
+    }
+    assert.equal(
+      cronFromSchedule({ every: 7, unit: "minutes" }).error,
+      "every 7 minutes doesn't repeat evenly: use 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30 minutes.",
+    );
+    assert.equal(
+      cronFromSchedule({ every: 5, unit: "hours" }).error,
+      "every 5 hours doesn't repeat evenly: use 1, 2, 3, 4, 6, 8 or 12 hours.",
+    );
+    assert.deepEqual(cronFromSchedule({ every: 8, unit: "hours" }), {
+      cron: "0 */8 * * *",
+    });
+  });
+
   it("at a time", () => {
     assert.deepEqual(cronFromSchedule({ at: "07:30", days: ["sat", "sun"] }), {
       cron: "30 7 * * 0,6",
@@ -51,9 +75,9 @@ describe("cronFromSchedule", () => {
     assert.match(err({}), /exactly one of cron, every/);
     assert.match(err({ cron: "0 8 * * *", every: 5 }), /exactly one/);
     assert.match(err({ every: 5, at: "07:00" }), /exactly one/);
-    assert.match(err({ every: 90, unit: "minutes" }), /1 to 59/);
-    assert.match(err({ every: 24, unit: "hours" }), /1 to 23/);
-    assert.match(err({ every: 1.5, unit: "hours" }), /whole number/);
+    assert.match(err({ every: 90, unit: "minutes" }), /doesn't repeat evenly/);
+    assert.match(err({ every: 24, unit: "hours" }), /doesn't repeat evenly/);
+    assert.match(err({ every: 1.5, unit: "hours" }), /doesn't repeat evenly/);
     assert.match(err({ every: 5 }), /needs a unit/);
     assert.match(err({ every: 5, unit: "days" }), /needs a unit/);
     assert.match(err({ at: "25:00" }), /time like 07:30/);

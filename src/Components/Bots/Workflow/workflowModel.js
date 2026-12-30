@@ -288,8 +288,12 @@ export function scheduleOf(bot) {
 const pad = (n) => String(n).padStart(2, "0");
 
 export const EVERY_DAY = [1, 1, 1, 1, 1, 1, 1];
-// The most an "every N" schedule may take, by unit (DASH-67).
-export const EVERY_MAX = { minutes: 59, hours: 23 };
+// "Every N" takes only numbers that repeat evenly through the hour or day;
+// everyWords says them for a unit: "1, 2, 3, 4, 6, 8 or 12".
+const MINUTES_OK = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
+const EVERY_OK = { minutes: MINUTES_OK, hours: [1, 2, 3, 4, 6, 8, 12] };
+export const everyWords = (unit) =>
+  (EVERY_OK[unit] || []).join(", ").replace(/, (\d+)$/, " or $1");
 
 /** Days (Monday … Sunday, 1/0) from a cron's day field, or null. */
 function parseDow(dow) {
@@ -341,13 +345,11 @@ export function cronFor(days = WEEKDAYS, time = DEFAULT_TIME) {
   return dow ? `${Number(t[2])} ${Number(t[1])} * * ${dow}` : null;
 }
 
-/** Whether `n` is a whole number an "every N <unit>" schedule may take. */
-export function everyOk(n, unit) {
-  const v = String(n).trim() === "" ? NaN : Number(n);
-  return Number.isInteger(v) && v >= 1 && v <= (EVERY_MAX[unit] || 0);
-}
+/** Whether `n` is a number an "every N <unit>" schedule may take (EVERY_OK). */
+export const everyOk = (n, unit) =>
+  String(n).trim() !== "" && (EVERY_OK[unit] || []).includes(Number(n));
 
-/** "*\/N * * * dow" / "0 *\/N * * dow" ("*": N = 1); null: no day, N too big. */
+/** "*\/N * * * dow" / "0 *\/N * * dow" ("*": N = 1); null: no day, N not in EVERY_OK. */
 export function cronEvery(n, unit, days = EVERY_DAY) {
   const dow = everyOk(n, unit) ? dowFor(days) : null;
   if (!dow) return null;

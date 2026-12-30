@@ -7,6 +7,8 @@ import {
   cronEvery,
   cronFor,
   daysText,
+  everyOk,
+  everyWords,
   isCron,
   parseSchedule,
   scheduleText,
@@ -178,6 +180,30 @@ describe("schedules", () => {
     expect(cronFor([0, 0, 0, 0, 0, 0, 0], "09:00")).toBeNull();
     expect(daysText([1, 1, 1, 1, 1, 0, 0])).toBe("Weekdays");
     expect(daysText([1, 0, 1, 0, 1, 0, 0])).toBe("M W F");
+  });
+
+  it("takes only numbers that repeat evenly through the hour or day (DASH-67)", () => {
+    const ok = {
+      minutes: [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30],
+      hours: [1, 2, 3, 4, 6, 8, 12],
+    };
+    for (const unit of ["minutes", "hours"]) {
+      for (let n = 1; n <= 60; n++) {
+        expect([n, everyOk(n, unit)]).toEqual([n, ok[unit].includes(n)]);
+        expect(cronEvery(n, unit) !== null).toBe(ok[unit].includes(n));
+      }
+    }
+    expect(cronEvery(7, "minutes")).toBeNull();
+    expect(cronEvery(45, "minutes")).toBeNull();
+    expect(cronEvery(5, "hours")).toBeNull();
+    expect(cronEvery(8, "hours")).toBe("0 */8 * * *");
+    expect(everyWords("minutes")).toBe(
+      "1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30",
+    );
+    expect(everyWords("hours")).toBe("1, 2, 3, 4, 6, 8 or 12");
+    // A saved uneven one isn't shown as every N: it stays a cron.
+    expect(parseSchedule("*/7 * * * *")).toBeNull();
+    expect(scheduleText("0 */5 * * *")).toBe("on the schedule 0 */5 * * *");
   });
 
   it("writes and reads every N minutes or hours on days (DASH-67)", () => {
