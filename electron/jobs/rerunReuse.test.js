@@ -147,6 +147,7 @@ function fakeCtl() {
     "_reuseOrRun",
     "_reuseContext",
     "_runOutputOf",
+    "_lastRunOf",
     "_answerFromOf",
     "_handedBefore",
     "_noteHead",
@@ -346,6 +347,87 @@ describe("Run again reuses what still passes (DASH-185)", () => {
       ["wb", "pl"],
     );
     assert.match(ctl.runs[1].prompt, /Workspace Bot ran for real in this try/);
+    ctl.finish("pl", answer("Planned.", { status: "ok" }));
+    await pl;
+  });
+
+  // A step's own commands, counted: each run adds a line to a file.
+  const ran = (name) => {
+    try {
+      return fs.readFileSync(path.join(home, name), "utf8").length;
+    } catch (_e) {
+      return 0;
+    }
+  };
+  const count = (name, more = {}) => ({
+    name,
+    run: `node -e "require('fs').appendFileSync('${name}','x')"`,
+    in: home,
+    ...more,
+  });
+  async function withSetups(ctl, setups) {
+    const jobId = await failedJob(ctl);
+    for (const [id, setup] of Object.entries(setups)) BOTS[id].setup = setup;
+    ctl.rerunJob(jobId);
+    await until(() => (stepOf(ctl, jobId, "tb") || {}).status === "done");
+    return jobId;
+  }
+
+  it("a finished step's own commands aren't run again, only one that names the folder", async () => {
+    const ctl = fakeCtl();
+    const jobId = await withSetups(ctl, {
+      wb: [
+        count("folder", { sets: { workspace: { dir: wsDir, branch: "b" } } }),
+      ],
+      pl: [count("picture")],
+      pr: [count("push")],
+    });
+    await handOn(ctl, jobId, "tb", "wb");
+    await handOn(ctl, jobId, "wb", "pl");
+    assert.ok(stepOf(ctl, jobId, "wb").reused);
+    assert.ok(stepOf(ctl, jobId, "pl").reused);
+    assert.deepEqual([ran("folder"), ran("picture")], [1, 0]);
+    // The one that failed: its commands run, then its work.
+    const pr = handOn(ctl, jobId, "pl", "pr");
+    await until(() => ctl.runs.length === 1);
+    assert.equal(ran("push"), 1);
+    ctl.finish("pr", "Opened it.");
+    await pr;
+  });
+
+  it("a bot that asked you and went on: its last answer is reused, not its question", () => {
+    const ctl = fakeCtl();
+    ctl._store.getRuns = (id) =>
+      id === "pl"
+        ? [
+            { startedAt: "a1", status: "completed", output: "Which one?" },
+            { startedAt: "a2", status: "completed", output: "The last one." },
+            { startedAt: "a4", status: "completed", output: "Another job." },
+          ]
+        : [];
+    assert.equal(ctl._lastRunOf("pl", { runAt: "a1", endedAt: "a3" }), "a2");
+    assert.equal(ctl._lastRunOf("pl", { runAt: "a1" }), "a1");
+    assert.equal(ctl._lastRunOf("tb", { runAt: "a1", endedAt: "a3" }), "a1");
+  });
+
+  it("work that can't be reused after all runs its commands first", async () => {
+    const ctl = fakeCtl();
+    BOTS.pl.checks = {
+      ...onBranch,
+      steps: [
+        {
+          kind: "check",
+          name: "The plan is there",
+          check: { kind: "command", command: "false" },
+        },
+      ],
+    };
+    const jobId = await withSetups(ctl, { pl: [count("picture")] });
+    await handOn(ctl, jobId, "tb", "wb");
+    const pl = handOn(ctl, jobId, "wb", "pl");
+    await until(() => ctl.runs.length === 1);
+    assert.equal(ctl.runs[0].botId, "pl");
+    assert.equal(ran("picture"), 1);
     ctl.finish("pl", answer("Planned.", { status: "ok" }));
     await pl;
   });

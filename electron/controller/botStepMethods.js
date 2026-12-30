@@ -346,6 +346,19 @@ async function runBotSteps(
 }
 
 /**
+ * Whether a bot's setup runs again though its work is reused (Run again
+ * goes on where it failed, 2026-12-29): it names this try's item or folder
+ * (and makes the folder again if it's gone), or its closing steps read what
+ * it found. Any other is done already: a picture, a ticket's move, a push.
+ */
+function setupForReuse(bot) {
+  if (!hasSteps(bot, "setup")) return false;
+  if (bot.setup.some((s) => s && s.sets)) return true;
+  const closing = [bot.teardown, bot.always].filter(Boolean);
+  return JSON.stringify(closing).includes("{setup.");
+}
+
+/**
  * A job's bot with a setup (DASH-221): its setup runs first, on its step's
  * log; the AI runs told what it found. Setup that fails, or finds nothing to
  * do, ends the run without the AI: a record the caller handles like a run's.
@@ -432,6 +445,32 @@ async function setupThenRun(
     ...(handedOn ? { handedOn } : {}),
     ...(teamContext ? { teamContext } : {}),
   });
+}
+
+/**
+ * Starts a bot's run: its setup, then its work. `plan`: its earlier work is
+ * reused (DASH-185), with only a setup that's needed again; if that work
+ * can't be reused after all, it runs for real, its setup first.
+ */
+function startRun(ctl, bot, { jobStep, runOpts, plan, ...where }) {
+  const { botId, jobId, selfTest } = where;
+  const work = (o) => ctl._runner.run(botId, o);
+  const withSetup = (o, run = work) =>
+    setupThenRun(ctl, { ...where, runOpts: o, run });
+  const forReal = jobStep && hasSteps(bot, "setup") ? withSetup : work;
+  if (!plan) return forReal(runOpts);
+  const reused = (run) => (o) =>
+    ctl._reuseOrRun(botId, bot, {
+      jobId,
+      stepId: jobStep.id,
+      plan,
+      runOpts: o,
+      selfTest,
+      run,
+    });
+  return setupForReuse(bot)
+    ? withSetup(runOpts, reused(work))
+    : reused((o) => forReal(o))(runOpts);
 }
 
 /**
@@ -667,6 +706,8 @@ module.exports = {
   runBotSteps,
   setupPictures,
   setupPicturesOf,
+  setupForReuse,
+  startRun,
   setupThenRun,
   teardownAfter,
   afterWork,

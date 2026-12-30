@@ -4226,9 +4226,14 @@ const botController = {
    * its deterministic checks, in this try's job, and goes on as this run's
    * answer when they pass ({ status: "completed", output, reused }). A
    * check that fails, a reviewer's verdict on another commit, or an answer
-   * that isn't kept: the bot runs for real, told why.
+   * that isn't kept: the bot runs for real, told why (`run`: how, its
+   * setup first when that was skipped).
    */
-  async _reuseOrRun(botId, bot, { jobId, stepId, plan, runOpts, selfTest }) {
+  async _reuseOrRun(
+    botId,
+    bot,
+    { jobId, stepId, plan, runOpts, selfTest, run },
+  ) {
     const real = (reason, note = "") => {
       this._jobs.ranForReal(jobId, stepId, reason);
       const said = note || recheckNote({ reason });
@@ -4237,14 +4242,12 @@ const botController = {
           ? `${runOpts.prompt}\n\n${said}`
           : said
         : runOpts.prompt;
-      return this._runner.run(botId, { ...runOpts, prompt });
+      return run({ ...runOpts, prompt });
     };
     try {
       const job = this._jobs.get(jobId);
-      const answer = answerOf(
-        plan.step,
-        this._runOutputOf(botId, plan.step.runAt),
-      );
+      const runAt = this._lastRunOf(botId, plan.step);
+      const answer = answerOf(plan.step, this._runOutputOf(botId, runAt));
       if (!answer) {
         return real("Its earlier answer isn't kept, so it couldn't be reused.");
       }
@@ -4295,7 +4298,7 @@ const botController = {
       return {
         status: "completed",
         output: answer,
-        ...this._answerFromOf(botId, plan.step.runAt, answer),
+        ...this._answerFromOf(botId, runAt, answer),
         trigger: runOpts.trigger,
         reused: reusedRecord(plan, results),
       };
@@ -6968,31 +6971,15 @@ const botController = {
     // Reused (DASH-185): its earlier work, checked again, goes on as this
     // run's answer; a check that fails runs it for real.
     // Its setup first, once per job try (DASH-221; a retry has no step).
-    // Reused work runs its setup first too: setup names this try's
-    // workspace, and the reused work's checks read it.
-    const reuseRun = (o) =>
-      this._reuseOrRun(botId, bot, {
-        jobId,
-        stepId: jobStep.id,
-        plan: reuse,
-        runOpts: o,
-        selfTest,
-      });
-    const setupFirst =
-      !alreadyRunning && jobStep && stepMethods.hasSteps(bot, "setup");
-    const p =
-      reuse && reuse.reuse && !setupFirst
-        ? reuseRun(runOpts)
-        : setupFirst
-          ? stepMethods.setupThenRun(this, {
-              botId,
-              jobId,
-              where: logStep,
-              runOpts,
-              selfTest,
-              ...(reuse && reuse.reuse ? { run: reuseRun } : {}),
-            })
-          : this._runner.run(botId, runOpts);
+    const p = stepMethods.startRun(this, bot, {
+      botId,
+      jobId,
+      jobStep: alreadyRunning ? null : jobStep,
+      where: logStep,
+      runOpts,
+      selfTest,
+      plan: reuse && reuse.reuse ? reuse : null,
+    });
     if (selfTest && p && typeof p.finally === "function") {
       p.finally(() => {
         if (this._selfTestRuns && this._selfTestRuns.get(botId) === jobId) {
