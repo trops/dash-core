@@ -1,0 +1,86 @@
+/**
+ * aiProviderIpc.js — how Settings reaches the saved AI providers
+ * (DASH-356). No answer has a key in it.
+ *
+ *   ai-providers:list    (appId)            → { providers } with usedBy
+ *   ai-providers:add     (appId, input)     → { provider }
+ *   ai-providers:update  (appId, id, input) → { provider }
+ *   ai-providers:remove  (appId, id)        → {} or { code: "in-use", usedBy }
+ *
+ * Each answers { ok: true, … } or { ok: false, code, error }.
+ */
+"use strict";
+
+const path = require("path");
+const { createAiProviderStore, AiProviderError } = require("./aiProviderStore");
+const { aiProviderUse } = require("./aiProviderUse");
+const { createSecretBox } = require("../bots/secretBox");
+
+const CHANNELS = {
+  LIST: "ai-providers:list",
+  ADD: "ai-providers:add",
+  UPDATE: "ai-providers:update",
+  REMOVE: "ai-providers:remove",
+};
+
+/** Every bot, in every profile, and the bot settings. */
+function readBots() {
+  const store = require("../controller/botController")._store;
+  return { bots: store.list(), settings: store.getSettings() };
+}
+
+/** The app's own folder, next to providers.json; never outside it. */
+function folderOf(app, appId) {
+  const root = path.join(app.getPath("userData"), "Dashboard");
+  const dir = path.resolve(root, typeof appId === "string" ? appId : "");
+  if (!dir.startsWith(root + path.sep)) throw new Error("Not an app id.");
+  return dir;
+}
+
+/**
+ * @param {{ ipcMain: object, app: object, safeStorage: object,
+ *   getBots?: () => { bots: object[], settings: object } }} deps
+ * @returns {{ storeFor: (appId: string) => object }} for the main process
+ */
+function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
+  const secretBox = createSecretBox(safeStorage);
+  const storeFor = (appId) =>
+    createAiProviderStore({
+      dir: folderOf(app, appId),
+      secretBox,
+      usedBy: (id) => aiProviderUse(id, getBots()),
+    });
+
+  const handle = (channel, run) =>
+    ipcMain.handle(channel, async (_event, appId, ...args) => {
+      try {
+        return { ok: true, ...(await run(storeFor(appId), ...args)) };
+      } catch (e) {
+        if (e instanceof AiProviderError) {
+          const { code, message, usedBy } = e;
+          return { ok: false, code, error: message, ...(usedBy && { usedBy }) };
+        }
+        // Not the message: it isn't ours, and may repeat what was sent.
+        console.error(`[aiProviders] ${channel} failed (${e.code || e.name})`);
+        return { ok: false, code: "failed", error: "That didn't work." };
+      }
+    });
+
+  handle(CHANNELS.LIST, (store) => ({
+    providers: store.list().map((p) => ({ ...p, usedBy: store.usedBy(p.id) })),
+  }));
+  handle(CHANNELS.ADD, async (store, input) => ({
+    provider: await store.add(input || {}),
+  }));
+  handle(CHANNELS.UPDATE, async (store, id, input) => ({
+    provider: await store.update(id, input || {}),
+  }));
+  handle(CHANNELS.REMOVE, (store, id) => {
+    store.remove(id);
+    return {};
+  });
+
+  return { storeFor };
+}
+
+module.exports = { setupAiProviderIpc, CHANNELS };
