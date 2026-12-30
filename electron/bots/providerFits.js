@@ -67,7 +67,8 @@ const isAnothers = (kindId, model) =>
 
 /**
  * @param {ReturnType<typeof placeOf>} place
- * @param {{ kindId: string, name: string, engine: string }} provider
+ * @param {{ kindId: string, name: string, engine: string,
+ *   models?: object[] }} provider  models: what a saved one has itself
  * @param {string|null} model
  * @returns {{ ok: boolean, reason: string|null, message: string|null,
  *   note: string|null }}  reason: a few words for a greyed choice; message:
@@ -76,10 +77,12 @@ const isAnothers = (kindId, model) =>
 function providerFits(place, provider, model) {
   const yes = { ok: true, reason: null, message: null, note: null };
   if (!place.ai) return yes;
-  const { kindId, name, engine } = provider;
+  const { kindId, name, engine, models } = provider;
   const no = (reason, message) => ({ ...yes, ok: false, reason, message });
 
-  const listed = getCuratedModels(kindId).find((m) => m.value === model);
+  const listed = (models || getCuratedModels(kindId)).find(
+    (m) => m.value === model,
+  );
   const can = whatItCanDo(kindId, listed);
 
   if (!can.chat) {
@@ -90,7 +93,7 @@ function providerFits(place, provider, model) {
         )
       : no("Can't chat", `${name} can't run a bot. Choose another provider.`);
   }
-  if (model && isAnothers(kindId, model)) {
+  if (model && (models ? !listed : isAnothers(kindId, model))) {
     return no(
       "Doesn't have this model",
       `${name} doesn't have the model ${model}. Choose one of its models.`,
@@ -105,7 +108,7 @@ function providerFits(place, provider, model) {
   if (place.tools && !can.tools) {
     return no(
       "Can't use tools",
-      `${name} can't use tools, and ${place.tools}. Choose a model that can.`,
+      `${models ? model : name} can't use tools, and ${place.tools}. Choose a model that can.`,
     );
   }
   // Only Claude's engine has file and command tools, until DASH-363. A bot

@@ -9,7 +9,7 @@
  *   execute via executeTool -> append results -> repeat, until the model ends
  *   its turn or maxTurns is hit.
  *
- * Vendor specifics live entirely in the adapter (anthropic | openai-compatible);
+ * Vendor specifics live entirely in the adapter (anthropic | openai-compatible | ollama);
  * tool execution and the permission gate are injected via RunContext, so this
  * file imports no Electron and no vendor SDK and is unit-testable in plain Node.
  *
@@ -25,6 +25,8 @@ const { addUsage } = require("../runCost");
 const { createEventStream } = require("./eventStream");
 const anthropicAdapter = require("./adapters/anthropicAdapter");
 const openAICompatibleAdapter = require("./adapters/openAICompatibleAdapter");
+const ollamaAdapter = require("./adapters/ollamaAdapter");
+const { takeTurn } = require("../ownServerTurns");
 const {
   describeResult,
   stripImagesForStorage,
@@ -34,6 +36,7 @@ const {
 const ADAPTERS = {
   anthropic: anthropicAdapter,
   "openai-compatible": openAICompatibleAdapter,
+  ollama: ollamaAdapter,
 };
 
 const DEFAULT_MAX_TURNS = 10;
@@ -96,17 +99,22 @@ async function runLoop(ctx, stream, state) {
       return;
     }
 
-    const result = await adapter.runTurn({
-      credentials: ctx.credentials,
-      client: ctx.client,
-      baseURL: ctx.baseURL,
-      model: ctx.model,
-      system: ctx.systemPrompt,
-      messages,
-      tools: providerTools,
-      signal: ctx.signal,
-      onText: (t) => stream.push({ type: "text", text: t }),
-    });
+    const askModel = () =>
+      adapter.runTurn({
+        credentials: ctx.credentials,
+        client: ctx.client,
+        baseURL: ctx.baseURL,
+        ownServer: ctx.ownServer || null,
+        model: ctx.model,
+        system: ctx.systemPrompt,
+        messages,
+        tools: providerTools,
+        signal: ctx.signal,
+        onText: (t) => stream.push({ type: "text", text: t }),
+      });
+    const result = await (ctx.ownServer
+      ? takeTurn(ctx.baseURL, ctx.signal, askModel)
+      : askModel());
 
     messages.push(result.assistantMessage);
     usage = addUsage(usage, result.usage);

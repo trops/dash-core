@@ -6,7 +6,8 @@
  *
  * ai-providers.json:
  *   { version: 1, providers: [{ id: "aip_…", type, name, key: sealed|null,
- *     config: { baseURL? }, dateCreated, dateUpdated }] }
+ *     config: { baseURL?, server?, models? }, dateCreated, dateUpdated }] }
+ *   server, models: what a server of the user's own said (ownServer.js).
  *
  * `type` is a kind from providerTypes. Bots point at `id`, so renaming is
  * safe. A key leaves only through keyFor(), for the main process; every
@@ -21,6 +22,7 @@ const path = require("path");
 const { randomUUID } = require("crypto");
 const { providerKind } = require("./providerTypes");
 const { checkAddress } = require("./addressRule");
+const { findServer } = require("./ownServer");
 
 const FILE = "ai-providers.json";
 const NAME_MAX = 100;
@@ -54,7 +56,7 @@ const fail = (code, message, more) => {
  *   secretBox: { seal: Function, open: Function, status: Function },
  *   usedBy: (id: string) => object[],
  *   kindOf?: (type: string) => object|null,
- *   lookup?: Function, fs?: typeof import("fs"), now?: () => Date }} deps
+ *   lookup?: Function, find?: typeof findServer, fs?: typeof import("fs"), now?: () => Date }} deps
  *   usedBy: what runs on a provider; if it throws, nothing is removed.
  */
 function createAiProviderStore({
@@ -63,6 +65,7 @@ function createAiProviderStore({
   usedBy,
   kindOf = providerKind,
   lookup,
+  find = findServer,
   fs = nodeFs,
   now = () => new Date(),
 }) {
@@ -167,6 +170,14 @@ function createAiProviderStore({
     return res.baseURL;
   }
 
+  /** What a server of the user's own has; saved only when it answers. */
+  async function whatItHas(kind, baseURL, apiKey) {
+    if (!kind.ownServer) return {};
+    const res = await find({ baseURL, apiKey });
+    if (!res.ok) fail(res.code, res.message);
+    return { server: res.server, models: res.models };
+  }
+
   // form.fields: what a kind needs; form.optional: what it may have.
   const needs = (kind, field) => kind.form.fields.includes(field);
   const takes = (kind, field) =>
@@ -191,7 +202,10 @@ function createAiProviderStore({
         : {};
       const wantsKey =
         needs(kind, "apiKey") || (apiKey && takes(kind, "apiKey"));
-      const key = wantsKey ? seal(goodKey(apiKey)) : null;
+      const plain = wantsKey ? goodKey(apiKey) : null;
+      const key = plain ? seal(plain) : null;
+      goodName(name, read()); // before a wait for its server
+      Object.assign(config, await whatItHas(kind, config.baseURL, plain));
       // Read after the last wait, so two saves at once both land.
       const providers = read();
       const at = now().toISOString();
@@ -226,19 +240,50 @@ function createAiProviderStore({
       const address =
         baseURL === undefined ? undefined : await goodAddress(baseURL);
 
+      const before = mine(read(), id);
+      const removesKey =
+        apiKey !== undefined && !apiKey && !needs(kind, "apiKey");
+      const plain = apiKey === undefined || removesKey ? null : goodKey(apiKey);
+      const moves = address !== undefined && address !== before.config.baseURL;
+      if (moves && before.key && apiKey === undefined) {
+        fail("key-needed", "Enter the key again to use a new address.");
+      }
+      if (name !== undefined) goodName(name, read(), id);
+      const has =
+        moves || apiKey !== undefined
+          ? await whatItHas(kind, address || before.config.baseURL, plain)
+          : {};
+
+      // Read after the last wait, as in add.
       const providers = read();
       const now0 = mine(providers, id);
-      const next = { ...now0, config: { ...now0.config } };
+      const next = { ...now0, config: { ...now0.config, ...has } };
       if (name !== undefined) next.name = goodName(name, providers, id);
       if (address !== undefined) next.config.baseURL = address;
       const moved = next.config.baseURL !== now0.config.baseURL;
       if (apiKey !== undefined) {
-        const removes = !apiKey && !needs(kind, "apiKey");
-        next.key = removes ? null : seal(goodKey(apiKey));
+        next.key = removesKey ? null : seal(plain);
       } else if (moved && now0.key) {
         fail("key-needed", "Enter the key again to use a new address.");
       }
       next.dateUpdated = now().toISOString();
+      write(providers.map((p) => (p.id === id ? next : p)));
+      return shown(next);
+    },
+
+    /** Ask a server of the user's own again what it has. */
+    async refresh(id) {
+      const { type, config } = mine(read(), id);
+      const has = await whatItHas(
+        kindOf(type) || {},
+        config.baseURL,
+        store.keyFor(id),
+      );
+      const providers = read();
+      const now0 = mine(providers, id);
+      // Its address changed meanwhile: that answer isn't this server's.
+      if (now0.config.baseURL !== config.baseURL) return shown(now0);
+      const next = { ...now0, config: { ...now0.config, ...has } };
       write(providers.map((p) => (p.id === id ? next : p)));
       return shown(next);
     },

@@ -23,6 +23,7 @@ const NAMES = {
   },
   openai: { name: "OpenAI" },
   xai: { name: "xAI", label: "xAI (Grok)" },
+  "own-model": { name: "Your own model", inText: "your own model" },
 };
 
 /** Every name of a provider; one Dash doesn't know goes by its id. */

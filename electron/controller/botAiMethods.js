@@ -27,6 +27,7 @@ const {
   readAi,
 } = require("../bots/aiDefaults");
 const { providerKind } = require("../llm/providerTypes");
+const { isServerUp } = require("../llm/ownServer");
 const {
   getCuratedModels,
   getDefaultModel,
@@ -42,6 +43,14 @@ const someoneDoing = (job) =>
     : job === "leads"
       ? { role: "lead" }
       : { system: "dash-team", role: job === "dashLead" ? "dashlead" : job };
+
+/** A pick as providerFits reads it. */
+const asProvider = (bot, pick) => ({
+  kindId: pick.providerId,
+  name: pick.name,
+  engine: engineFor(bot, pick),
+  models: pick.saved ? pick.saved.config.models : undefined,
+});
 
 const needsKey = (kind) => kind.form.fields.includes("apiKey");
 
@@ -133,12 +142,7 @@ module.exports = {
       builtinTools: isDashTeam(bot) ? builtinToolsFor(bot) : undefined,
       connectors,
     });
-    const provider = {
-      kindId: pick.providerId,
-      name: pick.name,
-      engine: engineFor(bot, pick),
-    };
-    return providerFits(place, provider, pick.model);
+    return providerFits(place, asProvider(bot, pick), pick.model);
   },
 
   /** Refuse a default in Settings › AI that its job can't run on. */
@@ -156,15 +160,7 @@ module.exports = {
       });
       const why =
         pick.problem ||
-        providerFits(
-          place,
-          {
-            kindId: pick.providerId,
-            name: pick.name,
-            engine: engineFor(bot, pick),
-          },
-          pick.model,
-        ).message;
+        providerFits(place, asProvider(bot, pick), pick.model).message;
       if (why) throw new Error(`${JOB_NAMES[job]}: ${why}`);
     }
   },
@@ -197,6 +193,9 @@ module.exports = {
           : null;
     } catch (_e) {
       apiKey = null;
+    }
+    if (kind.ownServer) {
+      return { ...(await isServerUp(saved.config, apiKey)), label: name };
     }
     const res = await checkAiLogin(kind.id, {
       resolveCli: () => require("./cliController").resolveCliBinary() || null,

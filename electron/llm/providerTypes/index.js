@@ -14,6 +14,9 @@
  *   baseURL           its address, when the adapter needs one
  *   defaultModel, curatedModels, retiredMap, listKey, listModels
  *                     its models and prices (modelProviders.js)
+ *   ownServer         a server of the user's: asked what it has when saved
+ *                     (llm/ownServer.js)
+ *   free              its runs cost nothing
  *   signIn            how to test that it's signed in (bots/aiLogin.js)
  *
  * To add one: its name in src/utils/aiProviderNames.js, its file here, a
@@ -28,6 +31,7 @@ const KINDS = [
   require("./openai"),
   require("./xai"),
   require("./claudeCode"),
+  require("./ownModel"),
 ];
 
 /** Every kind by id. */

@@ -22,6 +22,8 @@
  * @property {string}   [prompt]        The task prompt for this run.
  * @property {string}   model           Provider model id (already migrated).
  * @property {Object}   [credentials]   Decrypted provider credentials, e.g. { apiKey }.
+ * @property {{ contextLength: number|null }} [ownServer]  The model is on a
+ *           server of the user's own (DASH-360): asked one question at a time.
  * @property {string}   [systemPrompt]  Optional system prompt.
  * @property {Array}    [tools]         MCP tool definitions the bot may call.
  * @property {Object}   [session]       Engine-owned resume state (e.g. { messages }).
