@@ -23,7 +23,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22.22.1
+          # npm needs 11.5.1 or newer to publish without a token; this Node
+          # has 11.21.3. Pinned: a newer npm has broken publishing before.
+          node-version: 24.24.0
           registry-url: https://registry.npmjs.org/
       - run: npm ci
       # Secret is injected into dist/mcp/servers/google-drive.js by
@@ -39,16 +41,10 @@ jobs:
       # wipes the injected placeholder and publishes the literal
       # "__GDRIVE_CLIENT_SECRET__" string instead of the secret.
       #
-      # Auth: a Trusted Publisher (OIDC) is configured for this
-      # package on npm AND a legacy `NPM_TOKEN` is wired in env.
-      # The npm CLI in Node 22.22.1 (npm 10.9.4) doesn't know how
-      # to use OIDC for the PUT itself — it only signs provenance
-      # via OIDC and then uses NODE_AUTH_TOKEN for the publish
-      # auth. So the token path is what's load-bearing here until
-      # we can move to Node ≥24 / npm ≥11.5.1, at which point the
-      # token line can come out. Removing the token now (with
-      # npm 10.x) produces an E404 on PUT — see commit history
-      # for the prior CLI-upgrade attempt that broke other things.
+      # Auth: npm trusts this workflow (@trops/dash-core on npmjs.com ›
+      # Settings › Trusted publishing names this repo and this file), so
+      # there's no token to expire. Renaming this file means changing it there.
+      #
       # The version is picked here, at merge time, not in the PR: several
       # PRs (yours or the Code Factory's) can wait at once, all made from
       # the same master. package.json's version is used if it's past
@@ -78,7 +74,6 @@ jobs:
           echo "Couldn't find a free version after 3 tries." >&2
           exit 1
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
       # DASH-48: tell dash-electron a new version is out, so its
       # bump-deps workflow opens a "take @trops/dash-core X" PR now
