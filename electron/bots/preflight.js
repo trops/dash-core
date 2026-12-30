@@ -429,7 +429,7 @@ async function preflight(
         res = { ok: true, error: (e && e.message) || String(e) };
       }
       if (!res || res.ok) continue;
-      const label = aiLabel(id);
+      const label = res.label || aiLabel(id);
       const runs = who.length
         ? `${who.join(", ")} ${who.length === 1 ? "runs" : "run"} on ${label}, which`
         : `Your default AI, ${label},`;

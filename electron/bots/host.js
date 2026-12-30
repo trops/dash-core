@@ -20,6 +20,7 @@ const path = require("path");
 const { app, safeStorage } = require("electron");
 const Store = require("electron-store");
 const { createSecretBox } = require("./secretBox");
+const { openAiProviders } = require("../llm/aiProviderIpc");
 
 /**
  * Build the Electron host.
@@ -43,6 +44,9 @@ function createElectronHost() {
     // Seals sensitive bot data at rest (run answers) with the OS keychain.
     // Falls back to plain text where the keychain isn't available.
     secretBox: createSecretBox(safeStorage),
+    // The AI providers the user saved, with their keys (DASH-356).
+    aiProviders: (appId, getBots) =>
+      openAiProviders({ app, safeStorage, appId, getBots }),
     persistence: {
       // The whole bot blob lives under a single "store" key so the core reads
       // and writes one object, independent of electron-store's key API.

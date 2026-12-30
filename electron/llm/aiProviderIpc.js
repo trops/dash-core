@@ -37,19 +37,23 @@ function folderOf(app, appId) {
   return dir;
 }
 
+/** One app's saved providers. For the main process only: it has the keys. */
+function openAiProviders({ app, safeStorage, appId, getBots }) {
+  return createAiProviderStore({
+    dir: folderOf(app, appId),
+    secretBox: createSecretBox(safeStorage),
+    usedBy: (id) => aiProviderUse(id, getBots()),
+  });
+}
+
 /**
  * @param {{ ipcMain: object, app: object, safeStorage: object,
  *   getBots?: () => { bots: object[], settings: object } }} deps
  * @returns {{ storeFor: (appId: string) => object }} for the main process
  */
 function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
-  const secretBox = createSecretBox(safeStorage);
   const storeFor = (appId) =>
-    createAiProviderStore({
-      dir: folderOf(app, appId),
-      secretBox,
-      usedBy: (id) => aiProviderUse(id, getBots()),
-    });
+    openAiProviders({ app, safeStorage, appId, getBots });
 
   const handle = (channel, run) =>
     ipcMain.handle(channel, async (_event, appId, ...args) => {
@@ -83,4 +87,4 @@ function setupAiProviderIpc({ ipcMain, app, safeStorage, getBots = readBots }) {
   return { storeFor };
 }
 
-module.exports = { setupAiProviderIpc, CHANNELS };
+module.exports = { openAiProviders, setupAiProviderIpc, CHANNELS };

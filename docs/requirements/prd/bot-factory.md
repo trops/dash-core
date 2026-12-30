@@ -1,7 +1,7 @@
 # PRD: Bot Factory — Persistent, Provider-Agnostic AI Bots
 
 **Status:** In Progress
-**Last Updated:** 2026-12-29 (US-006 AC10–AC14, saved AI providers in their own file — DASH-356). Earlier: 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
+**Last Updated:** 2026-12-30 (US-006 AC15–AC18, one place decides which AI runs — DASH-358). Earlier: 2026-12-29 (US-006 AC10–AC14, saved AI providers in their own file — DASH-356). Earlier: 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Bots UI consumed by dash-electron)
 **Related PRDs:** [mcp-providers.md](./mcp-providers.md), [dashboard-marketplace.md](./dashboard-marketplace.md), [bot-factory-use-cases.md](./bot-factory-use-cases.md), [bot-teams.md](./bot-teams.md) (dashboard teams, team leads, installable teams), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -373,6 +373,10 @@ Expected: At 7:00 on weekdays, bot runs; activity log shows trigger "schedule".
 -   [x] AC12: The Claude subscription is always in the list and can't be changed or removed. A provider in use can't be removed: Dash says which bots, leads, Create jobs and defaults use it. Bots that run a program instead of an AI don't count. _(DASH-356)_
 -   [x] AC13: A provider's address may use plain `http://` only on this Mac or a private network (`10.x`, `172.16–31.x`, `192.168.x`, `100.64–127.x`, their IPv6 equivalent `fc00::/7`, `.local`, and names that resolve only to those); anything else needs `https://`. Changing the address of a provider with a key asks for the key again. _(DASH-356)_
 -   [x] AC14: Team packages, profiles and MCP callers can't add, change or remove an AI provider; there is no way in for them. _(DASH-356)_
+-   [x] AC15: One order decides which AI runs a bot, a lead or a Create job, everywhere: its own provider and model, its job's default, "Run AI with", then the Claude subscription. Every bot saved before this rule runs on the same AI, model and key as before. _(DASH-358)_
+-   [x] AC16: No run moves to another provider by itself. When its provider is missing, has no key or can't be read, the run fails and names that provider. A model that is gone is replaced only by one on the same provider. _(DASH-358)_
+-   [x] AC17: One check decides whether a provider can do what a bot needs: tools for connections, skills, leads and Create; the Claude subscription for Claude connectors; Claude for a bot set to use files and commands (read-only files, or a list of allowed commands), or a strict one, until Dash has its own file tools (DASH-363). A save that doesn't fit is refused with the reason and what to change, in the app and over MCP. A bot that already didn't fit can still be edited: it warns. _(DASH-358)_
+-   [x] AC18: A bot never set to use files or commands may move to any provider that fits otherwise; Dash says it has no files or commands there. The same goes for a bot that chose its own Anthropic key before providers were saved. _(DASH-358)_
 
 **Edge Cases:**
 

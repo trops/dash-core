@@ -14,7 +14,7 @@ const {
   readAi,
   mergeAiSettings,
   backendProvider,
-  defaultModelFor,
+  defaultFor,
   styleFor,
   runLimitsFor,
   defaultMonthlyLimitFor,
@@ -44,7 +44,11 @@ describe("readAi", () => {
     assert.equal(ai.backend, "subscription");
     assert.deepEqual(Object.keys(ai.defaults), JOBS);
     for (const job of JOBS) {
-      assert.deepEqual(ai.defaults[job], { model: null, style: null });
+      assert.deepEqual(ai.defaults[job], {
+        model: null,
+        style: null,
+        provider: null,
+      });
     }
     assert.deepEqual(ai.limits, LIMIT_DEFAULTS);
     assert.equal(ai.migrated, false);
@@ -120,9 +124,9 @@ describe("backend, model and style", () => {
   });
 
   it("each job gets its default model, or none (the old fallback)", () => {
-    assert.equal(defaultModelFor(bot, ai), "claude-haiku-5-5");
-    assert.equal(defaultModelFor(team("planner"), ai), "claude-sonnet-5-5");
-    assert.equal(defaultModelFor(lead, ai), null);
+    assert.equal(defaultFor(bot, ai).model, "claude-haiku-5-5");
+    assert.equal(defaultFor(team("planner"), ai).model, "claude-sonnet-5-5");
+    assert.equal(defaultFor(lead, ai).model, null);
   });
 
   it("style: the bot's own, else its job's default, else none", () => {

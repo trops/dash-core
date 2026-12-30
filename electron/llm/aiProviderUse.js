@@ -5,17 +5,14 @@
 "use strict";
 
 const {
+  JOBS,
   JOB_NAMES,
   backendProvider,
   jobOf,
   readAi,
 } = require("../bots/aiDefaults");
-const { isHelper, isJobStep } = require("../bots/botJobs");
-const { runsProgram } = require("../bots/programBot");
-const { resolveBotProviderId } = require("../bots/runProvider");
-
-/** Runs a program, not an AI: on no provider. */
-const usesNoAi = (bot) => runsProgram(bot) || isHelper(bot) || isJobStep(bot);
+const { aiProviderOf } = require("../bots/aiPick");
+const { usesNoAi } = require("../bots/providerFits");
 
 /**
  * @param {string} providerId
@@ -25,14 +22,22 @@ const usesNoAi = (bot) => runsProgram(bot) || isHelper(bot) || isJobStep(bot);
  *   name: string }[]}
  */
 function aiProviderUse(providerId, { bots, settings }) {
-  const fallback = backendProvider(readAi(settings));
+  const ai = readAi(settings);
   const used =
-    fallback === providerId
+    backendProvider(ai) === providerId
       ? [{ kind: "default", id: null, name: "Default" }]
       : [];
+  for (const job of JOBS) {
+    if (ai.defaults[job].provider !== providerId) continue;
+    used.push({
+      kind: "default",
+      id: null,
+      name: `${JOB_NAMES[job]} default`,
+    });
+  }
   for (const bot of bots) {
     if (!bot || usesNoAi(bot)) continue;
-    if (resolveBotProviderId(bot, fallback) !== providerId) continue;
+    if (aiProviderOf(bot, ai) !== providerId) continue;
     const job = jobOf(bot);
     if (job === "bots" || job === "leads") {
       const kind = job === "leads" ? "lead" : "bot";

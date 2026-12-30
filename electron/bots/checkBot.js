@@ -7,7 +7,7 @@
  *     to schedule);
  *   - each connection it uses is one the user has (one that exists but isn't
  *     running is fine — it starts when the bot runs);
- *   - a chosen AI provider is one the app knows;
+ *   - its AI is there, and can do what the bot needs (providerFits);
  *   - no check that calls a provider's tools names a Claude connector
  *     (DASH-202): only a bot's AI run can reach one;
  *   - what starts it: a widget event names a widget on that dashboard (and
@@ -24,7 +24,7 @@
  * @param {{
  *   existing?: object|null,
  *   connections?: string[]|null,
- *   knownAiProvider?: (id: string) => boolean,
+ *   aiFit?: (bot: object) => { ok, message, note? },
  *   cronValid?: (expr: string) => boolean,
  *   widgetOnDashboard?: (workspaceId, widgetId, component) => boolean|null,
  *   widgetSends?: (component) => string[]|null,
@@ -113,15 +113,11 @@ function checkBot(def, ctx = {}) {
     );
   }
 
-  if (
-    typeof ctx.knownAiProvider === "function" &&
-    def.provider &&
-    def.provider !== (existing && existing.provider) &&
-    !ctx.knownAiProvider(def.provider)
-  ) {
-    errors.push(
-      `It runs on the AI provider "${def.provider}", which this app doesn't know.`,
-    );
+  if (typeof ctx.aiFit === "function") {
+    const now = ctx.aiFit(def);
+    const was = (!now.ok || now.note) && existing ? ctx.aiFit(existing) : {};
+    if (!now.ok) report(now.message !== was.message, now.message);
+    else if (now.note && now.note !== was.note) warnings.push(now.note);
   }
 
   const hadTrigger = new Set(
