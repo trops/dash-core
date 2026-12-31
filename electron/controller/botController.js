@@ -7356,6 +7356,9 @@ const botController = {
         : (pick.saved && pick.saved.config.baseURL) || provider.baseURL,
       ownServer: own
         ? {
+            // "How much it thinks": thinking first is slow on a home
+            // machine, so only Deep does.
+            thinks: !!style && style.style === "thorough",
             contextLength:
               (own.models.find((m) => m.value === model) || {}).contextLength ||
               null,
