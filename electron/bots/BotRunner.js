@@ -238,8 +238,8 @@ class BotRunner {
     // ({ botId, providerId, model }) → Promise<{ model, known, label? } |
     // model | null>: the model to run on when this one turns out to be gone
     // (the list is checked again first). `known`: it replaces the gone one;
-    // otherwise it's the job's default (`label` says which). `takesEffort`
-    // false: the model has no effort setting. Optional.
+    // otherwise it's the job's default (`label` says which). `levels`:
+    // the thinking levels it has. Optional.
     this._replacementModel = deps.replacementModel || null;
     // (providerId, model) → its name in words ("Haiku 5.5"). Optional.
     this._modelName = deps.modelName || ((_p, id) => id);
@@ -1067,8 +1067,8 @@ class BotRunner {
             ctx.model = next;
             if (
               pick &&
-              typeof pick === "object" &&
-              pick.takesEffort === false
+              Array.isArray(pick.levels) &&
+              !pick.levels.includes(ctx.effort)
             ) {
               ctx.effort = null;
             }

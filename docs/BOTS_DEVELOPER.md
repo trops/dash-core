@@ -113,6 +113,14 @@ A repo's own rule that only one repo needs belongs in that repo: a `.dash/checks
 - **IPC:** `checkLibraryController.js` (`check-library-*`, `mainApi.checkLibrary`: list, save, remove, draft, putOnStep, uninstallPackage), registered from `botSkillMethods.setupSkillIpc`. `draft` runs the Dash Lead with no tools and accepts only rules, script, tool, command or bot.
 - **Registry:** `manifestChecks.js` adds `checks` (yours, whole, no secret defaults) and `checkPackages` (registry packages and versions) to a team manifest; install saves them beside any of yours (never over), marks them `came`, and relinks the steps.
 
+## Which AI runs a bot (`electron/bots/aiPick.js`)
+
+`pickAi` decides it for runs, lists and Setup alike: the bot's own, else its job's default (Settings › AI models), else "Run AI with". Its own is either a **provider profile** (`bot.aiProfile`) or its `provider`, `model`, `thinking` and `answerLength`.
+
+- **Provider profiles** (`aiProfiles.js`, DASH-369) are in the bot settings as `ai.profiles`. `withProfile` lays one over a bot or a default; `savedAi` keeps a saved bot to a profile or its own settings, never both. Not to be confused with account profiles (`electron/profile/`).
+- **Thinking levels** (`src/utils/thinkingLevels.js`) are per model: `levelsFor` says which there are, or why none; `levelOf` which one a run uses, null for the model's own default. Screens and the main process both read it. An older bot's `style` is read there too.
+- **Changing them** (`controller/aiProfileMethods.js`): `setBotSettings({ ai })` takes `saveProfile`, `removeProfile: { id, to }` and `keep`. A change that some bots can't follow is refused unless `keep` is true; `ai-providers:fits` with `{ change }` lists those bots first (`cantFollow`).
+
 ## Skills (`electron/skills/`, DASH-267)
 
 A skill is reusable know-how a bot loads only when it needs it: a folder with a `SKILL.md` in the

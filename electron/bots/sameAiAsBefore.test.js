@@ -147,6 +147,8 @@ it("every bot saved before runs on the same AI, model and key", () => {
     const same = Object.fromEntries(
       Object.keys(was).map((k) => [k, now[name][k]]),
     );
+    // Only Claude's engine sends a level: the profile says so now (DASH-369).
+    if (was.engineId === "tool-loop") was.effort = null;
     assert.deepEqual(same, was, name);
   }
 });

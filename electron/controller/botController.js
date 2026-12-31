@@ -554,7 +554,10 @@ const {
   defaultMonthlyLimitFor,
   planFollowDefault,
   runsAgainWithinHour,
+  SHORT_LINE,
 } = require("../bots/aiDefaults");
+const { putProfile, savedAi } = require("../bots/aiProfiles");
+const { levelOf } = require("../../src/utils/thinkingLevels");
 const {
   BOT_STREAM,
   BOT_APPROVAL_PENDING,
@@ -1948,7 +1951,7 @@ const botController = {
         providerId,
         model: bot.model || null,
         runsOn: pick.model,
-        style: pick.style ? pick.style.style : null,
+        style: this._shownThinking(bot, pick),
         chosen: pick.chosen,
         recommendedModel: pick.problem
           ? null
@@ -2196,6 +2199,12 @@ const botController = {
       const { system: _s, ...rest } = definition;
       definition = rest;
     }
+    // Its provider profile, or an AI of its own (DASH-369).
+    definition = savedAi(
+      definition,
+      existing,
+      () => this._store.getSettings().ai,
+    );
     // A lead stays its dashboard's lead (DASH-341): a save can't take its
     // role or move it off its team, and a new bot can't be a second lead.
     if (isLead(existing) || isLead(definition)) {
@@ -4608,11 +4617,16 @@ const botController = {
    * startAtLogin, keepAwake } (background mode — US-018 AC1-AC4), and `ai`
    * (Settings › AI — aiDefaults.js).
    */
+  /** The user's provider profiles: [{ id, name, … }] (DASH-369). */
+  aiProfiles() {
+    return readAi(this._store.getSettings()).profiles;
+  },
+
   getBotSettings() {
     const settings = this._store.getSettings();
     // Settings › AI with every value filled in (the built-in limits where
     // none is set), for the screens; patches still go to `ai`.
-    return { ...settings, aiResolved: readAi(settings) };
+    return { ...settings, aiResolved: this._aiResolved(settings) };
   },
 
   setBotSettings(patch) {
@@ -4642,8 +4656,7 @@ const botController = {
     }
     // Settings › AI: backend, default model and style per job, run limits.
     if (ai !== undefined) {
-      next.ai = mergeAiSettings(this._store.getSettings().ai, ai);
-      this._checkAiSettings(next.ai, ai);
+      next.ai = this._changeAi(ai);
     }
     const saved = this._store.setSettings(next);
     if (next.clearOldJobs) this._clearOldJobs();
@@ -4902,7 +4915,7 @@ const botController = {
         return {
           ...l,
           runsOn: pick.model,
-          style: pick.style ? pick.style.style : null,
+          style: this._shownThinking(bot, pick),
           chosen: pick.chosen,
         };
       } catch (_e) {
@@ -7226,8 +7239,11 @@ const botController = {
     const plan = planMove(input, from, target, { forAll });
     const current = this._store.getSettings() || {};
     const next = {};
-    if (Object.keys(plan.aiDefaults).length) {
-      next.ai = mergeAiSettings(current.ai, { defaults: plan.aiDefaults });
+    if (Object.keys(plan.aiDefaults).length || plan.profiles.length) {
+      next.ai = plan.profiles.reduce(
+        (ai, p) => putProfile(ai, p).ai,
+        mergeAiSettings(current.ai, { defaults: plan.aiDefaults }),
+      );
     }
     if (plan.teamPicks) {
       next.dashTeam = { ...(current.dashTeam || {}), models: plan.teamPicks };
@@ -7312,18 +7328,15 @@ const botController = {
       };
     }
     const pick = this._modelPick(bot, settings);
-    const { providerId, model, style, chosen } = pick;
+    const { providerId, model, chosen } = pick;
     // Missing, no key, or can't do what the bot needs: it stops here and
     // says so. Never another provider instead.
     const credentials = this._aiCredentials(bot, pick);
     const provider = providerKind(providerId);
 
-    // The style's effort, when the model takes one (Haiku 4.5 and other
-    // providers' models don't).
-    const takesEffort = getCuratedModels(providerId).some(
-      (m) =>
-        m.value === model && m.reasoning && m.reasoning.control === "effort",
-    );
+    // How much it thinks, of what the model has there; null: its default.
+    const { levels } = this._levelsOn(bot, pick);
+    const level = levelOf(pick.thinking, levels);
     // An API key pays per run: the cost cap applies (Claude Code is the plan,
     // the user's own server is free).
     const limits = runLimitsFor(bot, ai, {
@@ -7336,12 +7349,13 @@ const botController = {
       // Its name, for a failure that says which one.
       providerName: pick.name,
       engineId: engineFor(bot, pick),
-      effort: style && takesEffort ? style.effort : null,
+      effort: provider.ownServer ? null : level,
       // The answer-length line isn't for Create's roles: their answers have
       // formats the next step reads (a verdict, a list of matches).
-      styleLine: style && !isDashTeam(bot) ? style.line : null,
-      // The style's name ("thorough"), kept with the run (which model ran it).
-      style: style ? style.style : null,
+      styleLine:
+        pick.answerLength === "short" && !isDashTeam(bot) ? SHORT_LINE : null,
+      // Its name ("high"), kept with the run (which model ran it).
+      style: this._shownThinking(bot, pick),
       // The user picked that model (Settings › AI or the bot's own).
       modelChosen: !!chosen,
       maxTurns: limits.maxTurns,
@@ -7356,9 +7370,9 @@ const botController = {
         : (pick.saved && pick.saved.config.baseURL) || provider.baseURL,
       ownServer: own
         ? {
-            // "How much it thinks": thinking first is slow on a home
-            // machine, so only Deep does.
-            thinks: !!style && style.style === "thorough",
+            // Thinking first is slow on a home machine: only when it's
+            // set to. One that can't, or doesn't say, is told not to.
+            thinks: levelOf(pick.thinking, ["off", "on"]) === "on",
             contextLength:
               (own.models.find((m) => m.value === model) || {}).contextLength ||
               null,

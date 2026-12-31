@@ -56,6 +56,7 @@ const {
   stepFieldSchema,
   readStep,
 } = require("./botStepField");
+const aiFields = require("./botAiFields"); // its AI (DASH-369)
 const stepsField = require("./botStepsField"); // setup, teardown, always (DASH-221)
 const { mergeBotSettings } = require("../bots/teamValues");
 const { cleanSchedules, SCHEDULES_FIELD } = require("../bots/friendlySchedule");
@@ -196,6 +197,7 @@ const SETTING_ITEM = {
 const BOT_FIELDS = {
   // A program it runs instead of an AI (DASH-221).
   step: stepFieldSchema(),
+  ...aiFields.schemas,
   ...stepsField.stepsFieldSchemas(),
   settings: {
     type: "object",
@@ -215,15 +217,6 @@ const BOT_FIELDS = {
   instructions: {
     type: "string",
     description: "What the bot does and how, in full.",
-  },
-  model: {
-    type: "string",
-    description: "A model id. Leave out for the user's default.",
-  },
-  aiProvider: {
-    type: "string",
-    description:
-      "The AI provider id the model is on (e.g. 'anthropic'). Leave out for the user's default.",
   },
   builtinTools: {
     type: "string",
@@ -709,7 +702,7 @@ function shorthandOf(sub) {
   return null;
 }
 
-function botView(bot, { workspaces, grant, paused }) {
+function botView(bot, { workspaces, grant, paused, profiles }) {
   const ws = (workspaces || []).find((w) => sameId(w.id, bot.workspaceId));
   const selections = selectionsOf(bot);
   return {
@@ -722,8 +715,7 @@ function botView(bot, { workspaces, grant, paused }) {
     teams: namedTeamsOf(bot, workspaces), // every team it's on (DASH-347)
     role: isLead(bot) ? "lead" : "member",
     paused: !!paused,
-    model: bot.model || null,
-    provider: bot.provider || null,
+    ...aiFields.view(bot, profiles),
     builtinTools: builtinOf(bot),
     approvalPolicy: bot.approvalPolicy || "ask",
     // true / false, or null: its team's default (on with the standard
@@ -855,6 +847,7 @@ function readFields(
     dashboard = null,
     providerTools = () => null,
     providerSources = null,
+    profiles = [],
     pathArgKeys = PATH_ARG_KEYS,
     homeDir = os.homedir(),
   },
@@ -873,12 +866,6 @@ function readFields(
   }
   if (has("instructions")) {
     fields.instructions = { instructions: String(args.instructions).trim() };
-  }
-  if (has("model")) {
-    fields.model = { model: String(args.model).trim() || null };
-  }
-  if (has("aiProvider")) {
-    fields.aiProvider = { provider: String(args.aiProvider).trim() || null };
   }
   if (has("builtinTools")) {
     if (!BUILTIN.includes(args.builtinTools)) {
@@ -1040,6 +1027,7 @@ function readFields(
   const step = readStep(args);
   if (step.problem) problems.push(step.problem);
   else if (step.field) fields.step = step.field;
+  aiFields.readInto(args, { problems, fields, current, profiles });
   stepsField.readStepListsInto(args, problems, fields);
   if (has("checks")) {
     const r = readChecks(args.checks, { members, selfId });
@@ -1573,12 +1561,20 @@ const nameIn = (bots) => (id) => {
 
 function describeNew(
   def,
-  { teamName, grants, ignored, startPaused, hasLead, nameOf = (id) => id },
+  {
+    teamName,
+    grants,
+    ignored,
+    startPaused,
+    hasLead,
+    nameOf = (id) => id,
+    profiles,
+  },
 ) {
   const builtin = builtinOf(def);
   const lines = [
     `Create "${oneLine(def.name)}" on ${oneLine(teamName)}.`,
-    `Model: ${oneLine(def.model || "the user's default")}${def.provider ? ` (${oneLine(def.provider)})` : ""}.`,
+    ...aiFields.newLines(def, profiles).map(oneLine),
     `Built-in tools: ${BUILTIN_WORDS[builtin]}.`,
     `Approvals: ${policyWords(def.approvalPolicy || "ask", false)}.`,
   ];
@@ -1646,7 +1642,7 @@ function describeChanges(
   bot,
   changes,
   grantChanges,
-  { teamName, removedTriggers = [], nameOf = (id) => id },
+  { teamName, removedTriggers = [], nameOf = (id) => id, profiles },
 ) {
   const lines = [];
   const wider = [];
@@ -1667,20 +1663,6 @@ function describeChanges(
           block(bot.instructions),
           "  now, in full:",
           block(next.instructions),
-        );
-        break;
-      case "model":
-        line(
-          "Model",
-          oneLine(bot.model || "the user's default"),
-          oneLine(next.model || "the user's default"),
-        );
-        break;
-      case "aiProvider":
-        line(
-          "AI provider",
-          oneLine(bot.provider || "the user's default"),
-          oneLine(next.provider || "the user's default"),
         );
         break;
       case "builtinTools": {
@@ -1833,6 +1815,13 @@ function describeChanges(
       case "teardown":
       case "always":
         line(...stepsField.stepsChange(key, bot, next));
+        break;
+      case "model":
+      case "aiProvider":
+      case "providerProfile":
+      case "thinking":
+      case "answerLength":
+        line(...aiFields.change(key, bot, next, profiles).map(oneLine));
         break;
       case "checks": {
         // Fewer checks, or no longer waiting for the user, hold its work
@@ -2072,6 +2061,8 @@ function makeBotToolHandlers({
                 String(sub.eventType || "").includes(`[${bot.id}].`)),
           ),
       );
+  const aiProfiles = () => (bots.aiProfiles ? bots.aiProfiles() : []);
+
   const visibleBots = (teams) =>
     bots
       .list()
@@ -2293,6 +2284,7 @@ function makeBotToolHandlers({
         workspaces,
         grant: grantOf(id),
         paused: paused.all || paused.ids.has(id),
+        profiles: aiProfiles(),
       }),
       message:
         kind === "create"
@@ -2389,8 +2381,10 @@ function makeBotToolHandlers({
             workspaces,
             grant: grantOf(b.id),
             paused: paused.all || paused.ids.has(b.id),
+            profiles: aiProfiles(),
           }),
         ),
+        providerProfiles: aiProfiles().map((p) => p.name),
         teams: teams.map((w) => {
           const settings = settingsOf(w.id);
           return {
@@ -2554,6 +2548,7 @@ function makeBotToolHandlers({
         dashboard: ws,
         providerTools,
         providerSources: bots.providerSources,
+        profiles: aiProfiles(),
         pathArgKeys,
         homeDir,
       });
@@ -2587,8 +2582,6 @@ function makeBotToolHandlers({
         runLimits: {},
         ...pick("name"),
         ...pick("instructions"),
-        ...pick("model"),
-        ...pick("aiProvider"),
         ...pick("builtinTools"),
         ...pick("approvalPolicy"),
         ...pick("strict"),
@@ -2602,6 +2595,7 @@ function makeBotToolHandlers({
         ...pick("publishes"),
         ...pick("checks"),
         ...pick("step"),
+        ...aiFields.pickInto(pick),
         ...stepsField.pickStepLists(pick),
         ...pick("settings"),
       };
@@ -2636,6 +2630,7 @@ function makeBotToolHandlers({
         teamId: String(ws.id),
         summary: [
           describeNew(definition, {
+            profiles: aiProfiles(),
             teamName: ws.name || "Untitled",
             grants,
             ignored,
@@ -2726,6 +2721,7 @@ function makeBotToolHandlers({
         dashboard,
         providerTools,
         providerSources: bots.providerSources,
+        profiles: aiProfiles(),
         pathArgKeys,
         homeDir,
       });
@@ -2741,8 +2737,6 @@ function makeBotToolHandlers({
       const currentOf = {
         name: { name: bot.name },
         instructions: { instructions: bot.instructions || "" },
-        model: { model: bot.model || null },
-        aiProvider: { provider: bot.provider || null },
         builtinTools: {
           builtinTools: builtinOf(bot) === "all" ? null : builtinOf(bot),
         },
@@ -2763,6 +2757,7 @@ function makeBotToolHandlers({
         publishes: { publishes: bot.publishes || [] },
         checks: { checks: cleanBotChecks(bot.checks) },
         step: { step: cleanStep(bot.step) },
+        ...aiFields.frags(bot),
         ...stepsField.stepListFrags(bot),
         settings: {
           settings: Array.isArray(bot.settings) ? bot.settings : [],
@@ -2847,6 +2842,7 @@ function makeBotToolHandlers({
         },
         removedTriggers,
         nameOf: nameIn(visibleBots(workspaces)),
+        profiles: aiProfiles(),
       });
       const summary = [
         `Change "${oneLine(bot.name)}"${fromTeam ? ` on ${oneLine(fromTeam.name)}` : ""}:`,
@@ -2982,6 +2978,7 @@ function registerBotTools() {
       // The user's providers and the tools each lists (null until it's
       // connected) — what runWithoutAsking is checked against.
       providerSources: () => botController.listToolSources(),
+      aiProfiles: () => botController.aiProfiles(),
       providerTools: (name) => {
         const p = (botController.listToolSources() || []).find(
           (s) => s && s.name === name,

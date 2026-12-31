@@ -263,12 +263,15 @@ function recordHash(kind, rec) {
   // Compared as the bot store keeps it (its defaults filled in); when it
   // was made isn't part of what it does.
   const { withDefaults } = require("../bots/botSchema");
+  const { NO_AI } = require("../bots/aiProfiles");
   const {
     createdAt: _c,
     updatedAt: _u,
     ref: _r,
     ...bot
   } = portableBot(withDefaults(rec));
+  // Its provider profile (DASH-369) says these; a file has them along.
+  if (bot.aiProfile) Object.assign(bot, NO_AI);
   return dashboardHash(bot);
 }
 

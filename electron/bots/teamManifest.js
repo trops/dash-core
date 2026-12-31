@@ -41,7 +41,7 @@
 const { RESULT_NAME_RE } = require("./botSchema");
 const accounts = require("../../src/utils/serviceAccounts"); // DASH-335
 const carried = require("../registry/carriedConnections");
-const { STYLES } = require("./aiDefaults");
+const { choiceOf } = require("../../src/utils/thinkingLevels");
 const { botEventType, parseResultEventType } = require("./botEvents");
 const { cleanBotChecks, checksError } = require("./botChecks");
 // A workflow's library checks travel with it (DASH-350).
@@ -245,8 +245,9 @@ function buildTeamManifest({
         type: "bot",
         name: bot.name || "",
         instructions: bot.instructions || "",
-        // No model (DASH-348): its style travels, so its effort does.
-        ...(STYLES[bot.style] ? { style: bot.style } : {}),
+        // No model (DASH-348): how much it thinks and how long it answers
+        // travel, never a provider profile (DASH-369).
+        ...choiceOf(bot),
         engine: bot.engine || null,
         approvalPolicy: bot.approvalPolicy || "ask",
         // Only when it has fewer than all of them (DASH-27).
@@ -686,8 +687,8 @@ function validateTeamManifest(input) {
           name: typeof e.name === "string" ? e.name : "",
           instructions:
             typeof e.instructions === "string" ? e.instructions : "",
-          // A style this version doesn't know is dropped, not an error.
-          ...(STYLES[e.style] ? { style: e.style } : {}),
+          // One this version doesn't know is dropped, not an error.
+          ...choiceOf(e),
           engine: e.engine || null,
           approvalPolicy: e.approvalPolicy || "ask",
           ...(["none", "read-only"].includes(e.builtinTools)
@@ -924,7 +925,7 @@ function planTeamInstall(
           // (DASH-348); its style, when it has one.
           provider: null,
           model: null,
-          ...(STYLES[e.style] ? { style: e.style } : {}),
+          ...choiceOf(e),
           engine: e.engine,
           approvalPolicy: IMPORT_APPROVAL_POLICY,
           // Fewer built-ins as the file says; never more (DASH-27).

@@ -794,6 +794,19 @@ describe("bot packages carry the bot's effort, never its model (DASH-348)", () =
     }
   });
 
+  it("carries thinking and answer length, never a provider profile", () => {
+    const own = { ...agenda, thinking: "xhigh", answerLength: "short" };
+    const { manifest } = buildTeamManifest({
+      name: "T",
+      bots: [own, { ...inbox, aiProfile: "apr_1" }],
+      providers,
+    });
+    assert.equal(JSON.stringify(manifest).includes("apr_1"), false);
+    const read = validateTeamManifest(JSON.parse(JSON.stringify(manifest)));
+    const { thinking, answerLength } = read.manifest.members[0].embedded;
+    assert.deepEqual([thinking, answerLength], ["xhigh", "short"]);
+  });
+
   it("round-trips: export → validate → install gives the default model and the package's style", () => {
     const { manifest } = buildTeamManifest({
       name: "Daily Brief",

@@ -31,6 +31,10 @@ describe("what's at an address", () => {
       ["llama3.3:70b", true, false, 8192],
       ["gemma3:27b", false, true, 32768],
     ]);
+    assert.deepEqual(
+      res.models.map((m) => m.can.thinks),
+      [true, false, false],
+    );
     assert.equal(s.chats().length, 0, "no model is asked anything");
   });
 

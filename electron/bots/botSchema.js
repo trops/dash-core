@@ -12,6 +12,13 @@
  */
 "use strict";
 
+const {
+  ANSWER_LENGTHS,
+  LEVEL_NAMES,
+  isAnswerLength,
+  isLevel,
+} = require("../../src/utils/thinkingLevels");
+
 const { isSkillName } = require("../skills/skillFormat");
 
 const { checksError } = require("./botChecks");
@@ -76,6 +83,11 @@ function withDefaults(def = {}) {
     // null → resolve the user's default provider at run time.
     provider: null,
     model: null,
+    // A provider profile's id: its AI in place of the bot's own (DASH-369).
+    aiProfile: null,
+    // null → the job's default, then the model's own (thinkingLevels.js).
+    thinking: null,
+    answerLength: null,
     modelSelection: { mode: "recommended" },
     // null → derive the engine from the provider (tool-loop). A bot may pin a
     // specific engine id here (e.g. "claude-agent").
@@ -115,6 +127,23 @@ function withDefaults(def = {}) {
     session: null,
     ...def,
   };
+}
+
+/** aiProfile, thinking and answerLength, each only when it's set. */
+function answerErrors({ aiProfile, thinking, answerLength }) {
+  const errors = [];
+  if (aiProfile != null && (typeof aiProfile !== "string" || !aiProfile)) {
+    errors.push("aiProfile must be null or a provider profile's id");
+  }
+  if (thinking != null && !isLevel(thinking)) {
+    errors.push(
+      `thinking must be one of ${Object.keys(LEVEL_NAMES).join(", ")}`,
+    );
+  }
+  if (answerLength != null && !isAnswerLength(answerLength)) {
+    errors.push(`answerLength must be one of ${ANSWER_LENGTHS.join(", ")}`);
+  }
+  return errors;
 }
 
 /**
@@ -158,6 +187,8 @@ function validateBotDefinition(def) {
       errors.push("provider must be null or a non-empty string");
     }
   }
+  // How it answers (DASH-369): its provider profile, or its own settings.
+  errors.push(...answerErrors(def));
   // engine may be null (derive from provider) or a non-empty string (an engine
   // id). The runner surfaces an unknown id at run time.
   if (def.engine !== null && def.engine !== undefined) {

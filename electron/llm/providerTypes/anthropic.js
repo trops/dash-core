@@ -7,19 +7,17 @@
  */
 "use strict";
 
+const { claudeLevels } = require("../../../src/utils/thinkingLevels");
 const { aiProviderNames } = require("../../../src/utils/aiProviderNames");
 
 // Advisor metadata (Bot Factory). `tier` maps a model to a provider-neutral
 // capability class (fast | balanced | deep) so the model advisor can recommend
 // by tier across providers. `reasoning` describes the normalized reasoning
 // control an engine translates into the provider's native setting (Anthropic:
-// output_config.effort; levels normalized to low/medium/high). `pricing` is USD
+// output_config.effort), with the levels that model has. `pricing` is USD
 // per million tokens, used for per-run cost estimates. Values verified against
 // the Claude API model reference.
-const EFFORT_REASONING = {
-  control: "effort",
-  levels: ["low", "medium", "high"],
-};
+const effort = (id) => ({ control: "effort", ...claudeLevels(id) });
 
 module.exports = {
   id: "anthropic",
@@ -46,7 +44,7 @@ module.exports = {
       family: "opus",
       status: "current",
       tier: "deep",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-opus-5-5"),
       pricing: { input: 4, output: 20 },
     },
     {
@@ -55,7 +53,7 @@ module.exports = {
       family: "sonnet",
       status: "current",
       tier: "balanced",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-sonnet-5-5"),
       pricing: { input: 2, output: 10 },
     },
     {
@@ -64,7 +62,7 @@ module.exports = {
       family: "haiku",
       status: "current",
       tier: "fast",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-haiku-5-5"),
       // Up to 100K-token prompts ($0.50 / $2.50 beyond).
       pricing: { input: 0.1, output: 0.5 },
     },
@@ -74,7 +72,7 @@ module.exports = {
       family: "fable",
       status: "current",
       tier: "deep",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-fable-5-2"),
       pricing: { input: 10, output: 50 },
     },
     {
@@ -83,7 +81,7 @@ module.exports = {
       family: "fable",
       status: "older",
       tier: "deep",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-fable-5-1"),
       pricing: { input: 10, output: 50 },
     },
     // Older models, still served.
@@ -93,7 +91,7 @@ module.exports = {
       family: "opus",
       status: "older",
       tier: "deep",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-opus-4-8"),
       pricing: { input: 5, output: 25 },
     },
     {
@@ -102,7 +100,7 @@ module.exports = {
       family: "opus",
       status: "older",
       tier: "deep",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-opus-4-7"),
       pricing: { input: 5, output: 25 },
     },
     {
@@ -111,7 +109,7 @@ module.exports = {
       family: "sonnet",
       status: "older",
       tier: "balanced",
-      reasoning: EFFORT_REASONING,
+      reasoning: effort("claude-sonnet-4-6"),
       pricing: { input: 3, output: 15 },
     },
     {

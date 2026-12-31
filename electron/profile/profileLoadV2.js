@@ -25,6 +25,7 @@ const {
 } = require("../registry/packageRef");
 const { isNewerVersion } = require("../utils/isNewerVersion");
 const { isOnTeam, teamIdsOf } = require("../bots/teams");
+const { choiceOf } = require("../../src/utils/thinkingLevels");
 
 const DEFAULT_PROFILE_ID = "default";
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+)?$/;
@@ -773,6 +774,7 @@ function botPatch(overlay, nameProvider = (n) => n) {
   const patch = { mcpServers: [...new Set(servers)], toolSelections };
   if (str(overlay.provider, 100)) patch.provider = overlay.provider;
   if (str(overlay.model, 200)) patch.model = overlay.model;
+  Object.assign(patch, choiceOf(overlay));
   return patch;
 }
 
