@@ -157,6 +157,23 @@ describe("a bot on the user's own server", () => {
     assert.deepEqual(asked.tool_calls[0].function.arguments, {});
   });
 
+  it("Ollama thinks first only when the bot is set to Deep", async () => {
+    const think = async (bot, ai) => {
+      const answers = [{ text: "Hi" }];
+      const { server, run } = await homelab("ollama", { ai, answers });
+      await run(bot);
+      return server.chats()[0].body.think;
+    };
+    assert.equal(await think({}), false);
+    assert.equal(await think({ style: "brief" }), false);
+    assert.equal(await think({ style: "normal" }), false);
+    assert.equal(await think({ style: "thorough" }), undefined);
+    // From the default in Settings › AI, and the bot's own wins.
+    const ai = { defaults: { bots: { style: "thorough" } } };
+    assert.equal(await think({}, ai), undefined);
+    assert.equal(await think({ style: "normal" }, ai), false);
+  });
+
   it("sends its key when it has one", async () => {
     for (const kind of ["ollama", "lmstudio"]) {
       const key = "sk-home-SECRET-1";

@@ -1,7 +1,7 @@
 # PRD: Bot Factory — Persistent, Provider-Agnostic AI Bots
 
 **Status:** In Progress
-**Last Updated:** 2026-12-30 (US-006 AC19–AC30, the user's own model by URL — DASH-360). Earlier: 2026-12-30 (US-006 AC15–AC18, one place decides which AI runs — DASH-358). Earlier: 2026-12-29 (US-006 AC10–AC14, saved AI providers in their own file — DASH-356). Earlier: 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
+**Last Updated:** 2026-12-30 (US-006 AC19–AC31, the user's own model by URL — DASH-360). Earlier: 2026-12-30 (US-006 AC15–AC18, one place decides which AI runs — DASH-358). Earlier: 2026-12-29 (US-006 AC10–AC14, saved AI providers in their own file — DASH-356). Earlier: 2026-12-29 (US-006 AC6–AC9, one file per AI provider kind — DASH-355). Earlier: 2026-12-21 (US-001 AC5, one provider of each type per bot — DASH-353); 2026-10-22 (consolidation Phase 5: Settings → Bots, the Bot Builder modal and the AI Assistant panel marked superseded — Manage › Bots, the bot page, Create › Bot; drafts removed). Earlier: 2026-10-14 (reconciled with the code — each story's Status and its acceptance criteria now say what is built; `[~]` marks partly built, with what's missing)
 **Owner:** John Giatropoulos
 **Location:** dash-core (framework feature; Bots UI consumed by dash-electron)
 **Related PRDs:** [mcp-providers.md](./mcp-providers.md), [dashboard-marketplace.md](./dashboard-marketplace.md), [bot-factory-use-cases.md](./bot-factory-use-cases.md), [bot-teams.md](./bot-teams.md) (dashboard teams, team leads, installable teams), dash-electron `docs/requirements/prd/ai-assistant.md`
@@ -389,6 +389,7 @@ Expected: At 7:00 on weekdays, bot runs; activity log shows trigger "schedule".
 -   [x] AC28: Each of the user's servers has a row there: its address, how many models, "free, on your machine", who uses it, and **Edit** (name, URL, key, Remove). One in use can't be removed, and the window names what uses it. Its circle is greyed until DASH-359 lets everything run on it. _(DASH-360, drawing 1)_
 -   [x] AC29: A bot's Model and each default model list the user's servers under their names. Picking a model picks its server; picking a Claude model goes back. One that can't do the work is greyed with the reason and can't be picked; the main process decides that, by the rule a save and a run use. _(DASH-360, drawing 5)_
 -   [x] AC30: Where a model is named, one of the user's shows as "Homelab · qwen3:32b" and its cost as "Free", never an id. _(DASH-360)_
+-   [x] AC31: "How much it thinks" works for a model on Ollama: **Deep** lets it think before it answers, Standard and Brief don't. A model that can't think answers as before. Other servers decide for themselves. _(DASH-360)_
 
 **Edge Cases:**
 
