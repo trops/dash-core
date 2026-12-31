@@ -115,15 +115,30 @@ module.exports = {
     });
   },
 
-  /** The bots that can do their work now and couldn't after a change. */
-  _cantFollow(next, settings = this._store.getSettings()) {
+  /**
+   * The bots that can do their work now and couldn't after a change, each as
+   * the change itself leaves it (`bots`: _planAi's). One that only the switch
+   * in "Run AI with" stops isn't among them: that asks about its bots itself.
+   */
+  _cantFollow({ ai, bots }, { backend }) {
     const connectors = this._connectorNames();
-    const after = { ...settings, ai: next };
+    const settings = this._store.getSettings();
+    const before = backend
+      ? { ...settings, ai: mergeAiSettings(settings.ai, { backend }) }
+      : settings;
+    const after = { ...settings, ai };
+    const changed = (bot) => ({
+      ...bot,
+      ...(bots.find((b) => b.id === bot.id) || {}).patch,
+    });
     return this._store
       .list()
       .filter((bot) => bot && !usesNoAi(bot))
-      .filter((bot) => this._aiFit(bot, connectors, settings).ok)
-      .map((bot) => ({ bot, fit: this._aiFit(bot, connectors, after) }))
+      .filter((bot) => this._aiFit(bot, connectors, before).ok)
+      .map((bot) => ({
+        bot,
+        fit: this._aiFit(changed(bot), connectors, after),
+      }))
       .filter(({ fit }) => !fit.ok);
   },
 
@@ -132,35 +147,38 @@ module.exports = {
    * saved. Nothing is saved here.
    * @param {object} patch  as setBotSettings' `ai`
    * @returns {{ id: string, name: string, reason: string,
-   *   now: string|null }[]}  now: the provider profile it uses, by name
+   *   now: string|null }[]}  now: the provider profile it can stay on, by
+   *   name; null when the change takes that away
    */
   whoCantFollow(patch) {
     const settings = this._store.getSettings();
-    const ai = readAi(settings);
-    return this._cantFollow(this._planAi(patch).ai).map(({ bot, fit }) => ({
-      id: bot.id,
-      name: bot.name,
-      reason: fit.reason,
-      now: (profileById(ai, profileOf(bot, ai)) || {}).name || null,
-    }));
+    const plan = this._planAi(patch);
+    return this._cantFollow(plan, patch).map(({ bot, fit }) => {
+      const { aiProfile } = this._asNow(bot, settings, plan.ai);
+      return {
+        id: bot.id,
+        name: bot.name,
+        reason: fit.reason,
+        now: (profileById(settings.ai, aiProfile) || {}).name || null,
+      };
+    });
   },
 
   /** Apply a patch to the AI settings: see _planAi. Saves the bots it moves. */
   _changeAi(patch) {
     const settings = this._store.getSettings();
-    const { ai, bots } = this._planAi(patch);
+    const plan = this._planAi(patch);
+    const { ai, bots } = plan;
     this._checkAiSettings(ai, patch);
-    // "Run AI with" asks about its bots itself.
     if (patch.defaults || patch.saveProfile || patch.removeProfile) {
-      const stuck = this._cantFollow(ai).filter(
-        ({ bot }) => !bots.some((b) => b.id === bot.id),
-      );
+      const stuck = this._cantFollow(plan, patch);
       if (stuck.length && !patch.keep) {
         const who = stuck.map(({ bot }) => bot);
         throw new Error(
           `${names(who)} can't use it: ${stuck[0].fit.message} Nothing was changed.`,
         );
       }
+      // After the move the change itself makes, so this is what stays.
       for (const { bot } of stuck) {
         bots.push({ id: bot.id, patch: this._asNow(bot, settings, ai) });
       }

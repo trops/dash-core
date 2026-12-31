@@ -1723,6 +1723,14 @@ it("a step's card names its tools, its files and what it asks before", () => {
   expect(rows.Commands).toBeUndefined();
 });
 
+it("a bot on a provider profile shows its name as the model", () => {
+  const { botSummary, stepSummary } = require("./WorkflowParts");
+  const model = (rows) => Object.fromEntries(rows).Model;
+  expect(model(botSummary({}, "Everyday"))).toBe("Everyday");
+  expect(model(stepSummary({}, null, "Everyday"))).toEqual(["Everyday"]);
+  expect(model(botSummary({ model: "opus" }))).toBe("opus");
+});
+
 // TEAM-018 AC34 (John 2026-12-25): the brief is the line's first row.
 it("Read the brief is above What starts a job; unsaved words ask first", async () => {
   const onSaveBrief = jest.fn(async () => ({}));

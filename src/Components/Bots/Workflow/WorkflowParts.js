@@ -469,8 +469,12 @@ const namesOf = (list) =>
     )
     .filter(Boolean);
 
+/** A bot's model for its summary; `profile`: its provider profile's name. */
+const modelRow = (bot, profile) =>
+  profile || (bot && bot.model) || "Recommended";
+
 /** A bot's short summary rows: SOUL.md, Skills, Tools, Model. */
-export function botSummary(bot) {
+export function botSummary(bot, profile = null) {
   const soul = String((bot && bot.instructions) || "")
     .split("\n")
     .map((l) => l.trim())
@@ -484,7 +488,7 @@ export function botSummary(bot) {
     ["SOUL.md", soul || "—"],
     ["Skills", skills.length ? skills.join(", ") : "None"],
     ["Tools", tools.length ? tools.join(", ") : "None"],
-    ["Model", (bot && bot.model) || "Recommended"],
+    ["Model", modelRow(bot, profile)],
   ];
 }
 
@@ -503,7 +507,7 @@ function toolsLine({ label, tools }) {
 }
 
 /** The step panel's fuller rows, each [label, its lines]. */
-export function stepSummary(bot, team = null) {
+export function stepSummary(bot, team = null, profile = null) {
   const soul = String((bot && bot.instructions) || "")
     .split("\n")
     .map((l) => l.trim())
@@ -521,7 +525,7 @@ export function stepSummary(bot, team = null) {
     ["Files", [[can.files, can.folders.join(", ")].filter(Boolean).join(" ")]],
     ...(runs.length ? [["Commands", [runs.join(", ")]]] : []),
     ["Asks before", [can.asks]],
-    ["Model", [(bot && bot.model) || "Recommended"]],
+    ["Model", [modelRow(bot, profile)]],
   ];
 }
 

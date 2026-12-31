@@ -30,6 +30,7 @@ import { StepOutcome } from "./StepOutcome";
 import { HelperStepPanel } from "./HelperStepPanel";
 import { StepSays } from "./StepSays";
 import { helperOf } from "../helperJobs";
+import { useProfileName } from "../../Settings/aiProviders/useProfileName";
 import { WaysPicker } from "../../Messages/WaysPicker";
 
 /**
@@ -332,6 +333,7 @@ export function BotStepPanel({
 }) {
   const t = useDashTokens();
   const helper = helperOf(bot, bots);
+  const profile = useProfileName(bot);
   return (
     <>
       <DetailHead
@@ -387,7 +389,7 @@ export function BotStepPanel({
               style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}
               data-testid="workflow-bot-summary"
             >
-              {stepSummary(bot, team).map(([k, v]) => (
+              {stepSummary(bot, team, profile).map(([k, v]) => (
                 <React.Fragment key={k}>
                   <span className={`text-xs ${t.muted}`}>{k}</span>
                   <div
