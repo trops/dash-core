@@ -20,6 +20,7 @@ import { ComponentManager } from "../../ComponentManager";
 import { useModelList } from "../Settings/useModelList";
 import { effectiveJobModel } from "../Settings/sections/aiSettingsText";
 import { resolveModel } from "../Settings/modelChoices";
+import { readChoice } from "../Settings/aiProviders/ownModels";
 import { CreateDetail, RowSwatches } from "./CreateDetail";
 import { CreateScreen } from "./CreateScreens";
 import {
@@ -181,7 +182,8 @@ export const CreateRegistry = ({
   const defaultId =
     kind === "bot" ? effectiveJobModel("bots", ai, models) : null;
   const defaultModel = defaultId
-    ? (resolveModel(models, defaultId) || {}).label || defaultId
+    ? (resolveModel(models, defaultId) || {}).label ||
+      readChoice(defaultId).model
     : "";
 
   useEffect(() => {

@@ -5,6 +5,7 @@
  */
 import { scheduleLabel } from "../../Create/planChecklist";
 import { latestOf, resolveModel } from "../modelChoices";
+import { choiceOf } from "../aiProviders/ownModels";
 
 /** Each job with a default model and style, in Settings' order. */
 export const JOB_ROWS = [
@@ -75,11 +76,11 @@ export function shortModel(models, id) {
 /**
  * The model a job runs on: its default, else what it ran on before the
  * setting (bots: the provider's first deep model — Opus; the rest: their
- * tier).
+ * tier). One of the user's own is a choiceOf().
  */
 export function effectiveJobModel(job, ai, models) {
   const own = ai && ai.defaults && ai.defaults[job] && ai.defaults[job].model;
-  if (own) return own;
+  if (own) return choiceOf(ai.defaults[job].provider, own);
   const m = tierModel(models, job === "bots" ? "deep" : JOB_TIER[job]);
   return m ? m.value : null;
 }

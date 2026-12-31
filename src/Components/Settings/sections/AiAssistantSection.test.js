@@ -1,5 +1,11 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { AiAssistantSection, maskedKey } from "./AiAssistantSection";
 import { AppContext } from "../../../Context/App/AppContext";
@@ -63,6 +69,7 @@ function setup({
   bots,
   llm = {},
   workspaces,
+  aiProviders,
 } = {}) {
   let current = ai;
   botsApi = {
@@ -103,6 +110,7 @@ function setup({
     removeListener: () => true,
   };
   window.mainApi = {
+    aiProviders,
     bots: botsApi,
     llm: {
       listModels: jest.fn(async () => ({ models: MODELS })),
@@ -113,7 +121,12 @@ function setup({
   const changeSettings = jest.fn();
   render(
     <AppContext.Provider
-      value={{ providers, settings: {}, changeSettings, credentials: {} }}
+      value={{
+        providers,
+        settings: {},
+        changeSettings,
+        credentials: aiProviders ? { appId: "app" } : {},
+      }}
     >
       <AiAssistantSection workspaces={workspaces} />
     </AppContext.Provider>,
@@ -743,5 +756,139 @@ describe("models stay current", () => {
     );
     fireEvent.click(screen.getByText("Dismiss"));
     await waitFor(() => expect(api.modelListSeen).toHaveBeenCalled());
+  });
+});
+
+describe("the user's own model server (DASH-360)", () => {
+  const model = (value, tools) => ({
+    value,
+    label: value,
+    can: { tools, images: !tools },
+    contextLength: 32768,
+  });
+  const HOME = {
+    id: "aip_1",
+    type: "own-model",
+    name: "Homelab",
+    usedBy: [
+      { kind: "lead", name: "Home Lead" },
+      { kind: "default", name: "Dashboard leads default" },
+    ],
+    config: {
+      baseURL: "http://192.168.1.40:11434",
+      server: "ollama",
+      models: [model("qwen3:32b", true), model("gemma3:27b", false)],
+    },
+  };
+  const own = (providers = [HOME]) => ({
+    list: jest.fn(async () => ({ ok: true, providers })),
+    refresh: jest.fn(async () => ({ ok: true, provider: HOME })),
+    fits: jest.fn(async () => ({
+      ok: true,
+      refused: [
+        {
+          provider: "aip_1",
+          model: "gemma3:27b",
+          reason: "Can't use tools",
+        },
+      ],
+    })),
+  });
+  const onHome = (job) => {
+    const ai = resolved();
+    ai.defaults[job] = {
+      model: "qwen3:32b",
+      provider: "aip_1",
+      style: null,
+    };
+    return ai;
+  };
+  // (The mock select is a native one: its options are always there.)
+  const pick = async (label, value) => {
+    await screen.findByTestId("ai-server-aip_1");
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  };
+
+  test("its row says where it is and who uses it, and Edit opens it", async () => {
+    setup({ aiProviders: own() });
+    const row = await screen.findByTestId("ai-server-aip_1");
+    expect(row).toHaveTextContent(
+      "192.168.1.40:11434 · 2 models · free, on your machine",
+    );
+    expect(row).toHaveTextContent("1 lead");
+    expect(screen.getByLabelText("Run AI with Homelab")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Edit/ }));
+    expect(
+      await screen.findByRole("dialog", { name: "Homelab" }),
+    ).toBeInTheDocument();
+  });
+
+  test("Add provider opens the window to add one", async () => {
+    setup({ aiProviders: own([]) });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add provider" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Your own model" }),
+    ).toBeInTheDocument();
+  });
+
+  test("a job is set to one of its models, with the server", async () => {
+    setup({ aiProviders: own() });
+    await pick("Dashboard leads model", "aip_1/qwen3:32b");
+    expect(screen.getByTestId("ai-job-leads")).toHaveTextContent("Free");
+    save();
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: {
+          defaults: { leads: { model: "qwen3:32b", provider: "aip_1" } },
+        },
+      }),
+    );
+  });
+
+  test("a model that can't do the job can't be picked", async () => {
+    const ai = own();
+    setup({ aiProviders: ai });
+    await waitFor(() =>
+      expect(ai.fits).toHaveBeenCalledWith("app", { job: "leads" }),
+    );
+    await act(async () => {});
+    await pick("Dashboard leads model", "aip_1/gemma3:27b");
+    expect(screen.getByText("No unsaved changes")).toBeInTheDocument();
+  });
+
+  test("a job on it says so, and goes back to Claude", async () => {
+    setup({ ai: onHome("bots"), aiProviders: own() });
+    const row = await screen.findByTestId("ai-job-bots");
+    await waitFor(() => expect(row).toHaveTextContent("Homelab · qwen3:32b"));
+    expect(row).toHaveTextContent("Free");
+    expect(screen.getByTestId("ai-bot-models-summary")).toHaveTextContent(
+      "All 2 bots use the default (Homelab · qwen3:32b).",
+    );
+    await pick("Bots model", "claude-haiku-5-5");
+    save();
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: {
+          defaults: { bots: { model: "claude-haiku-5-5", provider: null } },
+        },
+      }),
+    );
+  });
+
+  test("Bot models names the server, not its id", async () => {
+    setup({
+      aiProviders: own(),
+      bots: [
+        { id: "b1", name: "Agenda", provider: "aip_1", model: "qwen3:32b" },
+      ],
+    });
+    await screen.findByTestId("ai-server-aip_1");
+    fireEvent.click(screen.getByRole("button", { name: "Review all 1 bots" }));
+    const row = await screen.findByTestId("bot-models-row-b1");
+    expect(row).toHaveTextContent("Homelab · qwen3:32b — set in its settings");
+    expect(row).toHaveTextContent("Free");
+    expect(row).not.toHaveTextContent("aip_1");
   });
 });

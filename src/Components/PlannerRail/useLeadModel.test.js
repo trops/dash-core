@@ -13,3 +13,11 @@ it("names the lead's own model, or its job's default", () => {
   );
   expect(modelOf(null, ai, models)).toBe("");
 });
+
+test("on the user's own server: the model's name, no server id", () => {
+  const ai = { defaults: { leads: { model: "org/qwen3", provider: "aip_1" } } };
+  expect(modelOf({ role: "lead" }, ai, [])).toBe("org/qwen3");
+  expect(
+    modelOf({ role: "lead", provider: "aip_1", model: "qwen3:32b" }, ai, []),
+  ).toBe("qwen3:32b");
+});

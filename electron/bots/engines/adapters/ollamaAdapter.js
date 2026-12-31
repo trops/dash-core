@@ -127,6 +127,9 @@ const ollamaAdapter = {
             ...toOllama(messages),
           ],
           stream: true,
+          // Left out, a model that can think does. Never `true`: Ollama
+          // refuses that for a model that can't.
+          ...(ownServer && ownServer.thinks === false ? { think: false } : {}),
           ...(tools && tools.length ? { tools } : {}),
           ...(contextLength ? { options: { num_ctx: contextLength } } : {}),
         }),

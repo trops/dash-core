@@ -157,6 +157,23 @@ describe("a bot on the user's own server", () => {
     assert.deepEqual(asked.tool_calls[0].function.arguments, {});
   });
 
+  it("Ollama thinks first only when the bot is set to Deep", async () => {
+    const think = async (bot, ai) => {
+      const answers = [{ text: "Hi" }];
+      const { server, run } = await homelab("ollama", { ai, answers });
+      await run(bot);
+      return server.chats()[0].body.think;
+    };
+    assert.equal(await think({}), false);
+    assert.equal(await think({ style: "brief" }), false);
+    assert.equal(await think({ style: "normal" }), false);
+    assert.equal(await think({ style: "thorough" }), undefined);
+    // From the default in Settings › AI, and the bot's own wins.
+    const ai = { defaults: { bots: { style: "thorough" } } };
+    assert.equal(await think({}, ai), undefined);
+    assert.equal(await think({ style: "normal" }, ai), false);
+  });
+
   it("sends its key when it has one", async () => {
     for (const kind of ["ollama", "lmstudio"]) {
       const key = "sk-home-SECRET-1";
@@ -253,6 +270,34 @@ describe("a bot on the user's own server", () => {
     assert.match(no.message, /^gemma3:27b can't use tools/);
     const files = on({ model: "qwen3:32b", builtinTools: "read-only" });
     assert.equal(files.reason, "Can't use files or commands");
+  });
+
+  it("a picker is told which of its models can't do the work", async () => {
+    const { self } = await homelab("ollama");
+    const refused = (asked) =>
+      Object.fromEntries(
+        self.ownModelsRefused(asked).map((r) => [r.model, r.reason]),
+      );
+    const tools = { "gemma3:27b": "Can't use tools" };
+    assert.deepEqual(refused({ job: "leads" }), tools);
+    assert.deepEqual(refused({ job: "bots" }), {});
+    assert.deepEqual(refused({ bot: { mcpServers: ["Jira"] } }), tools);
+    const files = refused({ bot: { builtinTools: "read-only" } });
+    assert.equal(files["qwen3:32b"], "Can't use files or commands");
+    self._providers.listProviders = () => ({
+      providers: [{ name: "Gmail (Claude)", providerClass: "connector" }],
+    });
+    const claude = refused({ bot: { mcpServers: ["Gmail (Claude)"] } });
+    assert.equal(claude["qwen3:32b"], "Needs your Claude subscription");
+    assert.deepEqual(refused({ job: "nope" }), {});
+  });
+
+  // These tests spread aiMethods alone; the real controller adds its own
+  // methods after, and one with the same name would replace it.
+  it("the controller keeps every one of these methods", () => {
+    for (const [name, method] of Object.entries(aiMethods)) {
+      assert.equal(botController[name], method, name);
+    }
   });
 
   it("Setup says when it's off", async () => {

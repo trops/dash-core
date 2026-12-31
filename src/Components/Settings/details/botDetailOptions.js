@@ -58,7 +58,7 @@ export const limitValue = (text, decimal) => {
   return n > 0 && (decimal || Number.isInteger(n)) ? n : undefined;
 };
 
-export function providerOptionsFrom(providers) {
+export function providerOptionsFrom(providers, servers = []) {
   return [
     ...presentProviderTypes(providers).map((t) => ({
       value: t,
@@ -70,6 +70,8 @@ export function providerOptionsFrom(providers) {
       value: "claude-code",
       label: `${aiProviderNames("claude-code").source} — no API key`,
     },
+    // The user's own model servers (DASH-360).
+    ...servers.map((s) => ({ value: s.id, label: s.name })),
   ];
 }
 

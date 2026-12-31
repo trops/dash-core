@@ -10,7 +10,7 @@ import {
 } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { ModelPicker } from "../ModelPicker";
-import { choiceLabel, choiceNow, choiceText } from "../modelChoices";
+import { choiceName, choiceNote, choiceOf } from "../aiProviders/ownModels";
 import {
   effectiveJobModel,
   isMostExpensive,
@@ -52,7 +52,10 @@ export const BotModelsList = ({
   onBack,
   // Each bot's dashboard, named under it as the board draws it (DASH-343).
   workspaces = [],
+  // The user's own model servers (DASH-360).
+  servers = [],
 }) => {
+  const nameOf = (id) => choiceName(id, models, servers, { follows: true });
   const { muted, strong, hairline, selectedBg } = useConfigTokens();
   const [filter, setFilter] = useState("all");
   const [picked, setPicked] = useState(() => new Set());
@@ -66,10 +69,10 @@ export const BotModelsList = ({
   // "Bots default · Latest Haiku · now Haiku 5.5": first in every picker.
   const defaultChoice = {
     value: "",
-    label: `Bots default (${choiceText(models, defaultModel)})`,
+    label: `Bots default (${nameOf(defaultModel)})`,
     description: [
-      choiceLabel(models, defaultModel),
-      choiceNow(models, defaultModel),
+      choiceName(defaultModel, models, servers),
+      choiceNote(defaultModel, models),
     ]
       .filter((x) => x && x !== "exact version")
       .join(" · "),
@@ -206,7 +209,12 @@ export const BotModelsList = ({
         </div>
         {shown.map((b) => {
           const other = otherProvider(b);
-          const model = other ? b.model : b.model || defaultModel;
+          // On a server of the user's own, by itself or by default.
+          const onOwn = other && /^aip_/.test(b.provider);
+          const model = other
+            ? choiceOf(b.provider, b.model)
+            : b.model || defaultModel;
+          const free = onOwn || (!b.model && /^aip_/.test(model || ""));
           const row = spentRows.find((r) => r.id === b.id);
           const limit =
             row && row.budget !== null && row.budget !== undefined
@@ -242,7 +250,7 @@ export const BotModelsList = ({
                 ) : null}
                 {other ? (
                   <span className={`flex-1 min-w-0 text-xs ${muted}`}>
-                    {`${aiProviderNames(b.provider).name}${b.model ? ` · ${b.model}` : ""} — set in its settings`}
+                    {`${onOwn ? nameOf(model || `${b.provider}/`) : `${aiProviderNames(b.provider).name}${b.model ? ` · ${b.model}` : ""}`} — set in its settings`}
                   </span>
                 ) : (
                   <span className="flex-1 min-w-0">
@@ -257,7 +265,7 @@ export const BotModelsList = ({
                 )}
               </span>
               <span className={`w-16 text-right text-xs ${muted}`}>
-                {perRunText(models, model, "")}
+                {free ? "Free" : perRunText(models, model, "")}
               </span>
               <span className={`w-28 text-right text-xs ${muted}`}>
                 {monthText(row ? row.usd : 0, limit)}
@@ -283,11 +291,13 @@ export const BotModelsList = ({
           </span>
           <span className={`w-56 text-xs ${muted}`}>
             {leadsOwn
-              ? `${leads.length - leadsOwn} use the default · ${choiceText(models, leadModel)} · ${leadsOwn} ${leadsOwn === 1 ? "picks its" : "pick their"} own`
-              : `All use the default · ${choiceText(models, leadModel)}`}
+              ? `${leads.length - leadsOwn} use the default · ${nameOf(leadModel)} · ${leadsOwn} ${leadsOwn === 1 ? "picks its" : "pick their"} own`
+              : `All use the default · ${nameOf(leadModel)}`}
           </span>
           <span className={`w-16 text-right text-xs ${muted}`}>
-            {perRunText(models, leadModel, "")}
+            {/^aip_/.test(leadModel || "")
+              ? "Free"
+              : perRunText(models, leadModel, "")}
           </span>
           <span className={`w-28 text-right text-xs ${muted}`}>
             In the total

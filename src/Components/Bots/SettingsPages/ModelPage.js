@@ -125,6 +125,8 @@ export const ModelPage = ({ form }) => {
         value={model}
         onChange={setModel}
         first={[defaultChoice]}
+        servers={program ? [] : form.servers}
+        why={form.ownWhy}
       />
     </Field>
   );
@@ -240,7 +242,7 @@ export const ModelPage = ({ form }) => {
               onChange={setProvider}
               options={[
                 defaultProviderOption(ai),
-                ...providerOptionsFrom(providers),
+                ...providerOptionsFrom(providers, form.servers),
                 ...(hasBuiltin ? [] : [PROGRAM_SOURCE_OPTION]),
               ]}
             />
