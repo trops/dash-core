@@ -275,6 +275,14 @@ describe("a bot on the user's own server", () => {
     assert.deepEqual(refused({ job: "nope" }), {});
   });
 
+  // These tests spread aiMethods alone; the real controller adds its own
+  // methods after, and one with the same name would replace it.
+  it("the controller keeps every one of these methods", () => {
+    for (const [name, method] of Object.entries(aiMethods)) {
+      assert.equal(botController[name], method, name);
+    }
+  });
+
   it("Setup says when it's off", async () => {
     const { self, server } = await homelab("ollama");
     assert.equal((await self._aiLogin("aip_home")).ok, true);

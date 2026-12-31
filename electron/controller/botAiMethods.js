@@ -156,7 +156,7 @@ module.exports = {
   ownModelsRefused({ bot, job }) {
     if (!this._aiProviders || (!bot && !JOBS.includes(job))) return [];
     const who = bot || someoneDoing(job);
-    const connectors = this._claudeConnectors();
+    const connectors = this._connectorNames();
     return this._aiProviders
       .list()
       .filter((p) => (providerKind(p.type) || {}).ownServer)
@@ -172,7 +172,7 @@ module.exports = {
   },
 
   /** The names of the user's Claude connectors; null when it can't tell. */
-  _claudeConnectors() {
+  _connectorNames() {
     try {
       const { providers } = this._providers.listProviders(
         this._getMainWindow(),
