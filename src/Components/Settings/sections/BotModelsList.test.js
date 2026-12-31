@@ -48,7 +48,7 @@ const BOTS = [
   { id: "b5", name: "Grok Bot", provider: "xai", model: "grok-4" },
 ];
 
-function setup({ ai } = {}) {
+function setup({ ai, bots = BOTS } = {}) {
   const saveBot = jest.fn(async (d) => d);
   const onChanged = jest.fn(async () => {});
   render(
@@ -61,7 +61,7 @@ function setup({ ai } = {}) {
         }
       }
       models={MODELS}
-      bots={BOTS}
+      bots={bots}
       leads={[{ id: "l1" }, { id: "l2", model: "claude-opus-5-5" }]}
       team={[{ id: "t1" }, { id: "t2" }]}
       spending={{ bots: [{ id: "b1", usd: 0.28, budget: null }] }}
@@ -213,5 +213,47 @@ test("the board's words: ‹ AI models, each bot's dashboard (DASH-343)", () => 
   expect(screen.getByTestId("bot-models-row-b1")).toHaveTextContent("Home");
   expect(screen.getByTestId("bot-models-row-b2")).toHaveTextContent(
     "Not on a dashboard",
+  );
+});
+
+test("a provider profile is set on several, and one leaves it for a model", async () => {
+  const profiles = [
+    {
+      id: "apr_1",
+      name: "Everyday",
+      provider: null,
+      model: "claude-haiku-5-5",
+    },
+  ];
+  const { saveBot } = setup({
+    ai: {
+      backend: "api",
+      defaults: defaults(),
+      limits: { perBot: 10 },
+      profiles,
+    },
+    bots: [
+      { id: "b1", name: "Agenda" },
+      { id: "b2", name: "Writer", aiProfile: "apr_1" },
+    ],
+  });
+  expect(screen.getByLabelText("Writer model")).toHaveValue("profile:apr_1");
+  fireEvent.click(screen.getByLabelText("Agenda"));
+  fireEvent.change(screen.getByLabelText("Model for the selected bots"), {
+    target: { value: "profile:apr_1" },
+  });
+  fireEvent.click(screen.getByText("Apply to 1"));
+  await waitFor(() =>
+    expect(saveBot).toHaveBeenCalledWith({ id: "b1", aiProfile: "apr_1" }),
+  );
+  fireEvent.change(screen.getByLabelText("Writer model"), {
+    target: { value: "claude-opus-5-5" },
+  });
+  await waitFor(() =>
+    expect(saveBot).toHaveBeenCalledWith({
+      id: "b2",
+      model: "claude-opus-5-5",
+      aiProfile: null,
+    }),
   );
 });

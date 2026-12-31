@@ -5,28 +5,34 @@ import {
   screen,
   fireEvent,
   waitFor,
+  within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { AiAssistantSection, maskedKey } from "./AiAssistantSection";
 import { AppContext } from "../../../Context/App/AppContext";
 
+const LEVELS = ["low", "medium", "high", "xhigh", "max"];
+const reasoning = { levels: LEVELS, recommended: "medium" };
 const MODELS = [
   {
     value: "claude-opus-5-5",
     label: "Claude Opus 5.5",
     tier: "deep",
+    reasoning,
     pricing: { input: 4, output: 20 },
   },
   {
     value: "claude-sonnet-5-5",
     label: "Claude Sonnet 5.5",
     tier: "balanced",
+    reasoning,
     pricing: { input: 2, output: 10 },
   },
   {
     value: "claude-haiku-5-5",
     label: "Claude Haiku 5.5",
     tier: "fast",
+    reasoning,
     pricing: { input: 0.1, output: 0.5 },
   },
 ];
@@ -159,12 +165,12 @@ test("today: no bot picks a model, so they run on Opus — flagged plainly", asy
 const save = () =>
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-test("a job's default model and style wait for Save, then save to Settings › AI", async () => {
+test("a job's default model and thinking wait for Save, then save to Settings › AI", async () => {
   setup();
   const select = await screen.findByLabelText("Bots model");
   fireEvent.change(select, { target: { value: "claude-haiku-5-5" } });
-  fireEvent.change(screen.getByLabelText("Create · Planner style"), {
-    target: { value: "thorough" },
+  fireEvent.change(screen.getByLabelText("Create · Planner thinks"), {
+    target: { value: "high" },
   });
   expect(botsApi.setSettings).not.toHaveBeenCalled();
   expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
@@ -178,7 +184,7 @@ test("a job's default model and style wait for Save, then save to Settings › A
       ai: {
         defaults: {
           bots: { model: "claude-haiku-5-5" },
-          planner: { style: "thorough" },
+          planner: { thinking: "high" },
         },
       },
     }),
@@ -244,13 +250,41 @@ test("choosing the API key asks first and offers cheaper defaults", async () => 
       ai: {
         backend: "api",
         defaults: {
-          bots: { model: "claude-haiku-5-5", style: "brief" },
-          leads: { model: "claude-haiku-5-5", style: "brief" },
-          planner: { model: "claude-sonnet-5-5", style: "thorough" },
-          builder: { model: "claude-sonnet-5-5", style: "normal" },
-          checker: { model: "claude-sonnet-5-5", style: "normal" },
-          scout: { model: "claude-haiku-5-5", style: "normal" },
-          dashLead: { model: "claude-haiku-5-5", style: "normal" },
+          bots: {
+            model: "claude-haiku-5-5",
+            thinking: "low",
+            answerLength: "short",
+          },
+          leads: {
+            model: "claude-haiku-5-5",
+            thinking: "low",
+            answerLength: "short",
+          },
+          planner: {
+            model: "claude-sonnet-5-5",
+            thinking: "high",
+            answerLength: "normal",
+          },
+          builder: {
+            model: "claude-sonnet-5-5",
+            thinking: "medium",
+            answerLength: "normal",
+          },
+          checker: {
+            model: "claude-sonnet-5-5",
+            thinking: "medium",
+            answerLength: "normal",
+          },
+          scout: {
+            model: "claude-haiku-5-5",
+            thinking: "medium",
+            answerLength: "normal",
+          },
+          dashLead: {
+            model: "claude-haiku-5-5",
+            thinking: "medium",
+            answerLength: "normal",
+          },
         },
       },
     }),
@@ -377,11 +411,15 @@ test("cheaper defaults keep what the user already chose", async () => {
   fireEvent.click(screen.getByText("Use my API key"));
   await waitFor(() => expect(botsApi.setSettings).toHaveBeenCalled());
   const patch = botsApi.setSettings.mock.calls[0][0].ai;
-  // Its model stays; only the style it hadn't set is filled in.
-  expect(patch.defaults.bots).toEqual({ style: "brief" });
+  // Its model stays; only what it hadn't set is filled in.
+  expect(patch.defaults.bots).toEqual({
+    thinking: "low",
+    answerLength: "short",
+  });
   expect(patch.defaults.leads).toEqual({
     model: "claude-haiku-5-5",
-    style: "brief",
+    thinking: "low",
+    answerLength: "short",
   });
 });
 
@@ -890,5 +928,200 @@ describe("the user's own model server (DASH-360)", () => {
     expect(row).toHaveTextContent("Homelab · qwen3:32b — set in its settings");
     expect(row).toHaveTextContent("Free");
     expect(row).not.toHaveTextContent("aip_1");
+  });
+});
+
+describe("provider profiles (DASH-369)", () => {
+  const FREE = {
+    id: "apr_1",
+    name: "Everyday",
+    provider: null,
+    model: "claude-sonnet-5-5",
+    thinking: "high",
+    answerLength: "short",
+    usedBy: [
+      { kind: "bot", name: "Agenda" },
+      { kind: "bot", name: "Recipe Bot" },
+    ],
+  };
+  const DEEP = {
+    id: "apr_2",
+    name: "Deep work",
+    provider: null,
+    model: "claude-opus-5-5",
+    thinking: "max",
+    answerLength: "normal",
+    usedBy: [],
+  };
+  const withProfiles = (over = {}) =>
+    resolved({ profiles: [FREE, DEEP], ...over });
+  const fits = (cantFollow = []) => ({
+    list: jest.fn(async () => ({ ok: true, providers: [] })),
+    fits: jest.fn(async () => ({ ok: true, refused: [], cantFollow })),
+  });
+  const STUCK = [
+    {
+      id: "b1",
+      name: "Agenda",
+      reason: "Can't use files or commands",
+      now: "Everyday",
+    },
+  ];
+  const set = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
+
+  test("with none, it says what they're for", async () => {
+    setup();
+    expect(await screen.findByTestId("ai-provider-profiles")).toHaveTextContent(
+      "No provider profiles yet. Make one, like “Lightweight Free”",
+    );
+  });
+
+  test("each says what it sets and who uses it", async () => {
+    setup({ ai: withProfiles() });
+    const row = await screen.findByTestId("ai-profile-apr_1");
+    expect(row).toHaveTextContent("Sonnet 5.5 · high · short answers");
+    expect(row).toHaveTextContent("2 bots");
+    expect(screen.getByTestId("ai-profile-apr_2")).toHaveTextContent(
+      "Not used yet",
+    );
+  });
+
+  test("a new one is saved with its model, thinking and answer length", async () => {
+    setup();
+    await screen.findByTestId("ai-provider-profiles");
+    click("New provider profile");
+    const window_ = screen.getByTestId("provider-profile-window");
+    const saveIt = () => within(window_).getByRole("button", { name: "Save" });
+    expect(saveIt()).toBeDisabled();
+    set("Name", " Lightweight ");
+    expect(screen.getByLabelText("How much it thinks")).toBeDisabled();
+    set("Model", "claude-haiku-5-5");
+    // The model's own default shows until one is picked.
+    expect(screen.getByLabelText("How much it thinks")).toHaveValue("medium");
+    set("How much it thinks", "xhigh");
+    set("Answer length", "short");
+    fireEvent.click(saveIt());
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: {
+          saveProfile: {
+            name: "Lightweight",
+            provider: null,
+            model: "claude-haiku-5-5",
+            thinking: "xhigh",
+            answerLength: "short",
+          },
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("provider-profile-window")).toBeNull(),
+    );
+  });
+
+  test("a name that's taken is said in the window, which stays open", async () => {
+    setup({ ai: withProfiles() });
+    await screen.findByTestId("ai-profile-apr_1");
+    botsApi.setSettings.mockRejectedValue(new Error("That name is taken."));
+    click("Edit Everyday");
+    const window_ = screen.getByTestId("provider-profile-window");
+    expect(window_).toHaveTextContent(
+      "Used by 2 bots. They all change when you save.",
+    );
+    fireEvent.click(within(window_).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("That name is taken.")).toBeInTheDocument();
+  });
+
+  test("deleting one in use asks what they use instead", async () => {
+    setup({ ai: withProfiles() });
+    await screen.findByTestId("ai-profile-apr_1");
+    click("Edit Everyday");
+    click("Delete provider profile…");
+    expect(screen.getByTestId("profile-delete")).toHaveTextContent(
+      "2 bots use it: Agenda and Recipe Bot.",
+    );
+    expect(screen.getByLabelText("What should they use instead?")).toHaveValue(
+      "own",
+    );
+    set("What should they use instead?", "apr_2");
+    click("Delete");
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: { removeProfile: { id: "apr_1", to: "apr_2" } },
+      }),
+    );
+  });
+
+  test("a job follows one: what it sets shows greyed; saved as the profile", async () => {
+    setup({ ai: withProfiles() });
+    await screen.findByTestId("ai-profile-apr_1");
+    set("Bots answers", "short");
+    set("Bots model", "profile:apr_1");
+    expect(screen.getByLabelText("Bots thinks")).toHaveValue("high");
+    expect(screen.getByLabelText("Bots thinks")).toBeDisabled();
+    expect(screen.getByLabelText("Bots answers")).toHaveValue("short");
+    save();
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: { defaults: { bots: { aiProfile: "apr_1" } } },
+      }),
+    );
+  });
+
+  test("a job leaves one for a model of its own", async () => {
+    const ai = withProfiles();
+    ai.defaults.bots = { ...FREE, id: undefined, aiProfile: "apr_1" };
+    setup({ ai });
+    await waitFor(() =>
+      expect(screen.getByTestId("ai-bot-models-summary")).toHaveTextContent(
+        "(Everyday)",
+      ),
+    );
+    set("Bots model", "claude-haiku-5-5");
+    expect(screen.getByLabelText("Bots thinks")).toHaveValue("medium");
+    save();
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: {
+          defaults: {
+            bots: {
+              aiProfile: null,
+              provider: null,
+              model: "claude-haiku-5-5",
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  test("bots that can't follow: Cancel saves nothing, Keep leaves them", async () => {
+    setup({ ai: withProfiles(), aiProviders: fits(STUCK) });
+    await screen.findByTestId("ai-profile-apr_1");
+    set("Bots model", "profile:apr_2");
+    save();
+    const asked = await screen.findByTestId("ai-keep-bots");
+    expect(asked).toHaveTextContent("1 bot can't use Deep work");
+    expect(asked).toHaveTextContent(
+      "Agenda uses files or commands, which claude-opus-5-5 can't do in Dash yet.",
+    );
+    expect(asked).toHaveTextContent("The other 1 bot changes.");
+    click("Cancel");
+    await waitFor(() =>
+      expect(screen.queryByTestId("ai-keep-bots")).toBeNull(),
+    );
+    expect(botsApi.setSettings).not.toHaveBeenCalled();
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    save();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Keep it on Everyday" }),
+    );
+    await waitFor(() =>
+      expect(botsApi.setSettings).toHaveBeenCalledWith({
+        ai: { defaults: { bots: { aiProfile: "apr_2" } }, keep: true },
+      }),
+    );
   });
 });

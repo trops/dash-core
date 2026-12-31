@@ -18,7 +18,13 @@ import {
   perRunText,
   runsText,
 } from "./aiSettingsText";
+import {
+  defaultName,
+  profileChoice,
+  readProfileChoice,
+} from "../aiProviders/providerProfiles";
 import { aiProviderNames } from "../../../utils/aiProviderNames";
+import { cleanIpcError } from "../../../utils/errorUtils";
 
 /** The bot's dashboard by name, or "Not on a dashboard". */
 const dashboardOf = (b, workspaces) => {
@@ -66,10 +72,18 @@ export const BotModelsList = ({
   if (!ai) return <span className={`text-sm ${muted}`}>Loading…</span>;
 
   const defaultModel = effectiveJobModel("bots", ai, models);
+  const profiles = ai.profiles || [];
+  const profileOf = (b) => profiles.find((p) => p.id === b.aiProfile) || null;
+  const jobDefault = (job) =>
+    defaultName(
+      profileChoice(ai.defaults[job] && ai.defaults[job].aiProfile) ||
+        effectiveJobModel(job, ai, models),
+      { ai, models, servers },
+    );
   // "Bots default · Latest Haiku · now Haiku 5.5": first in every picker.
   const defaultChoice = {
     value: "",
-    label: `Bots default (${nameOf(defaultModel)})`,
+    label: `Bots default (${jobDefault("bots")})`,
     description: [
       choiceName(defaultModel, models, servers),
       choiceNote(defaultModel, models),
@@ -77,12 +91,13 @@ export const BotModelsList = ({
       .filter((x) => x && x !== "exact version")
       .join(" · "),
   };
-  const own = bots.filter((b) => b.model);
+  const hasOwn = (b) => !!(b.model || b.aiProfile || b.provider);
+  const own = bots.filter(hasOwn);
   const shown =
     filter === "own"
       ? own
       : filter === "default"
-        ? bots.filter((b) => !b.model)
+        ? bots.filter((b) => !hasOwn(b))
         : bots;
   const spentRows = (spending && spending.bots) || [];
   // Claude models only fit bots on Claude: a bot on another AI provider
@@ -99,23 +114,34 @@ export const BotModelsList = ({
     setPicked(next);
   };
 
-  const apply = async (ids, model) => {
+  const apply = async (ids, choice) => {
+    const aiProfile = readProfileChoice(choice);
+    const had = (id) => !!(bots.find((b) => b.id === id) || {}).aiProfile;
     setBusy(true);
     setError(null);
     try {
       for (const id of ids) {
-        await saveBot({ id, model: model || null });
+        await saveBot(
+          aiProfile
+            ? { id, aiProfile }
+            : {
+                id,
+                model: choice || null,
+                ...(had(id) ? { aiProfile: null } : {}),
+              },
+        );
       }
       setPicked(new Set());
-      if (onChanged) await onChanged();
     } catch (err) {
-      setError((err && err.message) || "That didn't save.");
+      setError(cleanIpcError(err && err.message) || "That didn't save.");
     } finally {
+      // Those saved before one that couldn't be, too.
+      if (onChanged) await onChanged();
       setBusy(false);
     }
   };
 
-  const leadsOwn = leads.filter((l) => l.model).length;
+  const leadsOwn = leads.filter((l) => l.model || l.aiProfile).length;
   const leadModel = effectiveJobModel("leads", ai, models);
 
   return (
@@ -167,6 +193,9 @@ export const BotModelsList = ({
             models={models}
             value={bulkModel}
             onChange={setBulkModel}
+            profiles={profiles}
+            servers={servers}
+            ownModels={false}
             first={[defaultChoice]}
             disabled={!picked.size}
           />
@@ -211,10 +240,13 @@ export const BotModelsList = ({
           const other = otherProvider(b);
           // On a server of the user's own, by itself or by default.
           const onOwn = other && /^aip_/.test(b.provider);
-          const model = other
-            ? choiceOf(b.provider, b.model)
-            : b.model || defaultModel;
-          const free = onOwn || (!b.model && /^aip_/.test(model || ""));
+          const profile = profileOf(b);
+          const model = profile
+            ? choiceOf(profile.provider, profile.model)
+            : other
+              ? choiceOf(b.provider, b.model)
+              : b.model || defaultModel;
+          const free = onOwn || /^aip_/.test(model || "");
           const row = spentRows.find((r) => r.id === b.id);
           const limit =
             row && row.budget !== null && row.budget !== undefined
@@ -257,7 +289,10 @@ export const BotModelsList = ({
                     <ModelPicker
                       ariaLabel={`${b.name} model`}
                       models={models}
-                      value={b.model || ""}
+                      value={profileChoice(b.aiProfile) || b.model || ""}
+                      profiles={profiles}
+                      servers={servers}
+                      ownModels={false}
                       onChange={(v) => apply([b.id], v)}
                       first={[defaultChoice]}
                     />
@@ -291,8 +326,8 @@ export const BotModelsList = ({
           </span>
           <span className={`w-56 text-xs ${muted}`}>
             {leadsOwn
-              ? `${leads.length - leadsOwn} use the default · ${nameOf(leadModel)} · ${leadsOwn} ${leadsOwn === 1 ? "picks its" : "pick their"} own`
-              : `All use the default · ${nameOf(leadModel)}`}
+              ? `${leads.length - leadsOwn} use the default · ${jobDefault("leads")} · ${leadsOwn} ${leadsOwn === 1 ? "picks its" : "pick their"} own`
+              : `All use the default · ${jobDefault("leads")}`}
           </span>
           <span className={`w-16 text-right text-xs ${muted}`}>
             {/^aip_/.test(leadModel || "")

@@ -120,6 +120,7 @@ A repo's own rule that only one repo needs belongs in that repo: a `.dash/checks
 - **Provider profiles** (`aiProfiles.js`, DASH-369) are in the bot settings as `ai.profiles`. `withProfile` lays one over a bot or a default; `savedAi` keeps a saved bot to a profile or its own settings, never both. Not to be confused with account profiles (`electron/profile/`).
 - **Thinking levels** (`src/utils/thinkingLevels.js`) are per model: `levelsFor` says which there are, or why none; `levelOf` which one a run uses, null for the model's own default. Screens and the main process both read it. An older bot's `style` is read there too.
 - **Changing them** (`controller/aiProfileMethods.js`): `setBotSettings({ ai })` takes `saveProfile`, `removeProfile: { id, to }` and `keep`. A change that some bots can't follow is refused unless `keep` is true; `ai-providers:fits` with `{ change }` lists those bots first (`cantFollow`).
+- **On screen** (`src/Components/Settings/aiProviders/`): `providerProfiles.js` has the words and the picker values (`profile:<id>` in a list that has models too); `ThinkingField.js` is the only field for thinking and answer length; `useKeepQuestion` asks before a change that some bots can't follow.
 
 ## Skills (`electron/skills/`, DASH-267)
 

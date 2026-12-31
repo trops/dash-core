@@ -6,8 +6,9 @@
 import { scheduleLabel } from "../../Create/planChecklist";
 import { latestOf, resolveModel } from "../modelChoices";
 import { choiceOf } from "../aiProviders/ownModels";
+import { hasLength, hasThinking } from "../../../utils/thinkingLevels";
 
-/** Each job with a default model and style, in Settings' order. */
+/** Each job with a default model, in Settings' order. */
 export const JOB_ROWS = [
   { job: "bots", name: "Bots", sub: "New bots start on this" },
   {
@@ -32,29 +33,17 @@ const JOB_TIER = {
   dashLead: "fast",
 };
 
-// The cheaper defaults the switch to an API key offers. Create's roles stay
-// Normal or Thorough: their answers have formats the next step reads.
+// The cheaper defaults the switch to an API key offers: model tier, thinking,
+// answers. Create's roles answer at normal length: the next step reads it.
 const CHEAPER_TIER = {
-  bots: ["fast", "brief"],
-  leads: ["fast", "brief"],
-  planner: ["balanced", "thorough"],
-  builder: ["balanced", "normal"],
-  checker: ["balanced", "normal"],
-  scout: ["fast", "normal"],
-  dashLead: ["fast", "normal"],
+  bots: ["fast", "low", "short"],
+  leads: ["fast", "low", "short"],
+  planner: ["balanced", "high", "normal"],
+  builder: ["balanced", "medium", "normal"],
+  checker: ["balanced", "medium", "normal"],
+  scout: ["fast", "medium", "normal"],
+  dashLead: ["fast", "medium", "normal"],
 };
-
-export const STYLE_LABELS = {
-  brief: "Brief",
-  normal: "Normal",
-  thorough: "Thorough",
-};
-
-export const STYLE_OPTIONS = [
-  { value: "brief", label: "Brief" },
-  { value: "normal", label: "Normal" },
-  { value: "thorough", label: "Thorough" },
-];
 
 const tierModel = (models, tier) =>
   (models || []).find((m) => m.tier === tier && m.status !== "retired") || null;
@@ -117,18 +106,22 @@ export function perRunText(models, id, suffix = " a run") {
 }
 
 /**
- * The cheaper defaults: { <job>: { model, style } } — only for jobs the
- * user hasn't set (a model or style they chose stays).
+ * The cheaper defaults: { <job>: { model, thinking, answerLength } } — only
+ * what the user hasn't set (what they chose stays, a provider profile too).
  */
 export function cheaperDefaults(models, ai = null) {
   const out = {};
-  for (const [job, [tier, style]] of Object.entries(CHEAPER_TIER)) {
+  for (const [job, [tier, thinking, answerLength]] of Object.entries(
+    CHEAPER_TIER,
+  )) {
     const own = (ai && ai.defaults && ai.defaults[job]) || {};
+    if (own.aiProfile) continue;
     const m = tierModel(models, tier);
     const row = {};
     // The family's newest, kept current: "Latest Haiku".
     if (!own.model && m) row.model = m.family ? latestOf(m.family) : m.value;
-    if (!own.style) row.style = style;
+    if (!hasThinking(own)) row.thinking = thinking;
+    if (!hasLength(own)) row.answerLength = answerLength;
     if (Object.keys(row).length) out[job] = row;
   }
   return out;

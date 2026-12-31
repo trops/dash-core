@@ -1,18 +1,25 @@
 import React from "react";
-import { InputText, SelectInput, StatusBadge } from "@trops/dash-react";
+import { InputText, StatusBadge } from "@trops/dash-react";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { ModelPicker } from "../ModelPicker";
 import { choiceLabel, choiceNow } from "../modelChoices";
 import { choiceOf, readChoice } from "../aiProviders/ownModels";
 import { useOwnModelFits } from "../aiProviders/useAiProviders";
+import { LengthSelect, ThinkingSelect } from "../aiProviders/ThinkingField";
 import {
-  STYLE_OPTIONS,
+  levelsOf,
+  profileChoice,
+  readProfileChoice,
+} from "../aiProviders/providerProfiles";
+import { withChoice } from "../../../utils/thinkingLevels";
+import {
   effectiveJobModel,
   isMostExpensive,
   perRunText,
 } from "./aiSettingsText";
 
-// Settings › AI's rows (DASH-305): a job's default model and style, and a
+// Settings › AI's rows (DASH-305): a job's default (a provider profile, or a
+// model, how much it thinks and how long it answers; DASH-369), and a
 // limit, edited for the page's one Save.
 
 const COST_SUFFIX = {
@@ -21,9 +28,27 @@ const COST_SUFFIX = {
   checker: " a check",
 };
 
+// The columns, for their names and every row.
+const COLS = { pick: "w-52", thinks: "w-28", answers: "w-28", cost: "w-24" };
+
+/** The columns' names. */
+export function JobHead() {
+  const { muted } = useConfigTokens();
+  return (
+    <div className={`flex flex-row gap-3 text-xs ${muted}`} aria-hidden="true">
+      <span className="flex-1" />
+      <span className={COLS.pick}>Provider profile or model</span>
+      <span className={COLS.thinks}>Thinks</span>
+      <span className={COLS.answers}>Answers</span>
+      <span className={COLS.cost} />
+    </div>
+  );
+}
+
 /**
- * One job's default model and style (as edited, for the page's Save), with
- * its cost per run.
+ * One job's default (as edited, for the page's Save), with its cost per run.
+ * `thinking` and `answerLength` are only what was edited. A provider profile
+ * sets both, so they show greyed.
  */
 export function JobRow({
   row,
@@ -34,23 +59,37 @@ export function JobRow({
   botCount,
   leadCount,
   model: chosenModel,
-  style: chosenStyle,
+  thinking,
+  answerLength,
   onChange,
   servers = [],
 }) {
   const { muted, strong, hairline } = useConfigTokens();
   const why = useOwnModelFits({ job: row.job }, servers);
-  const picked = readChoice(chosenModel);
-  const d = {
-    model: picked.model || null,
-    provider: picked.provider,
-    style: chosenStyle || null,
-  };
+  const profileId = readProfileChoice(chosenModel);
+  const profile = (ai.profiles || []).find((p) => p.id === profileId) || null;
+  const picked = profile || readChoice(profileId ? "" : chosenModel);
+  const d = { model: picked.model || null, provider: picked.provider || null };
   const model = effectiveJobModel(
     row.job,
     { ...ai, defaults: { ...ai.defaults, [row.job]: d } },
     models,
   );
+  // What it runs on with nothing picked.
+  const builtIn = effectiveJobModel(row.job, null, models);
+  const on = levelsOf(model, models, servers);
+  // Its own, as saved, unless a provider profile said them.
+  const saved = ai.defaults[row.job] || {};
+  const own = withChoice(
+    saved.aiProfile ? {} : saved,
+    {
+      thinking: thinking === undefined ? undefined : thinking || null,
+      answerLength:
+        answerLength === undefined ? undefined : answerLength || null,
+    },
+    on.levels,
+  );
+  const answers = [profile || own];
   const sub =
     row.job === "bots"
       ? `${row.sub} · ${botCount} ${botCount === 1 ? "bot uses" : "bots use"} it`
@@ -70,44 +109,52 @@ export function JobRow({
       {isMostExpensive(models, model) ? (
         <StatusBadge state="warning" label="Most expensive" />
       ) : null}
-      <div className="w-56">
+      <div className={COLS.pick}>
         <ModelPicker
           ariaLabel={`${row.name} model`}
           // The board's 32px one-line field (DASH-343).
           size="sm"
           singleLine
           models={models}
-          value={choiceOf(d.provider, d.model)}
+          value={profileChoice(profileId) || choiceOf(d.provider, d.model)}
+          profiles={ai.profiles}
           servers={servers}
           why={why}
           newIds={newIds}
           onChange={(v) => onChange("model", v)}
           first={
-            d.model
+            d.model && !profileId
               ? []
               : [
                   {
                     value: "",
-                    label: `${choiceLabel(models, model)} (built in)`,
-                    description: choiceNow(models, model),
+                    label: `${choiceLabel(models, builtIn)} (built in)`,
+                    description: choiceNow(models, builtIn),
                   },
                 ]
           }
         />
       </div>
-      <div className="w-32">
-        <SelectInput
-          ariaLabel={`${row.name} style`}
+      <div className={COLS.thinks}>
+        <ThinkingSelect
+          ariaLabel={`${row.name} thinks`}
           size="sm"
-          value={d.style || ""}
-          onChange={(v) => onChange("style", v)}
-          options={[
-            ...(d.style ? [] : [{ value: "", label: "Not set" }]),
-            ...STYLE_OPTIONS,
-          ]}
+          on={on}
+          rows={answers}
+          disabled={!!profileId}
+          onChange={(v) => onChange("thinking", v)}
         />
       </div>
-      <span className={`w-28 text-right text-xs ${muted}`}>
+      <div className={COLS.answers}>
+        <LengthSelect
+          ariaLabel={`${row.name} answers`}
+          size="sm"
+          rows={answers}
+          disabled={!!profileId}
+          onChange={(v) => onChange("answerLength", v)}
+        />
+      </div>
+      <span className={`${COLS.cost} text-right text-xs ${muted}`}>
         {picked.provider
           ? "Free"
           : onApi

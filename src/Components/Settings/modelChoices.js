@@ -200,7 +200,8 @@ export function followNewestRows(defaults, models) {
   const rows = [];
   for (const [job, d] of Object.entries(defaults || {})) {
     const id = d && d.model;
-    if (!id || isLatest(id)) continue;
+    // A provider profile's model is changed in the profile.
+    if (!id || isLatest(id) || d.aiProfile) continue;
     const m = resolveModel(models, id);
     if (!m || !m.family || m.status === "retired") continue;
     rows.push({

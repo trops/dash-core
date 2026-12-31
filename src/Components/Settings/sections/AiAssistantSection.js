@@ -6,10 +6,8 @@ import {
   Button3,
   Checkbox,
   ConfirmationModal,
-  InputText,
   ProgressBar,
   RadioGroup,
-  StatusBadge,
 } from "@trops/dash-react";
 import { AppContext } from "../../../Context/App/AppContext";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
@@ -17,7 +15,8 @@ import { useSpending } from "../../Bots/useSpending";
 import { money } from "../../Bots/spendingText";
 import { BotModelsList } from "./BotModelsList";
 import { useAiSettings } from "./useAiSettings";
-import { JobRow, LimitField } from "./AiSettingsRows";
+import { ApiKeyField } from "./AiApiKeyField";
+import { JobHead, JobRow, LimitField } from "./AiSettingsRows";
 import {
   AppSettingsPage,
   PageDrafts,
@@ -30,10 +29,18 @@ import { NewModelNotice } from "../NewModelNotice";
 import { RetiredModelNotice } from "../RetiredModelNotice";
 import { FollowNewestModal } from "../FollowNewestModal";
 import { followNewestRows } from "../modelChoices";
-import { choiceName, choiceOf, readChoice } from "../aiProviders/ownModels";
+import { choiceOf, readChoice } from "../aiProviders/ownModels";
 import { useAiProviders } from "../aiProviders/useAiProviders";
 import { OwnServerRows } from "../aiProviders/OwnServerRows";
 import { OwnModelWindow } from "../aiProviders/OwnModelWindow";
+import { ProviderProfilesSection } from "../aiProviders/ProviderProfilesSection";
+import { ProviderProfileWindow } from "../aiProviders/ProviderProfileWindow";
+import { useKeepQuestion } from "../aiProviders/useKeepQuestion";
+import {
+  defaultName,
+  profileChoice,
+  readProfileChoice,
+} from "../aiProviders/providerProfiles";
 import {
   JOB_ROWS,
   anyOnMostExpensive,
@@ -49,8 +56,8 @@ import {
 
 /**
  * Settings › AI: what Dash's AI runs on (your Claude subscription through
- * Claude Code, or an Anthropic API key), each job's default model and style,
- * spending limits, run limits, and every bot's model in one list (Bot
+ * Claude Code, or an Anthropic API key), your provider profiles, each job's
+ * default (a profile, or a model and how it answers), spending limits, run limits, and every bot's model in one list (Bot
  * models). The main process applies it: electron/bots/aiDefaults.js.
  *
  * Flat sections (DASH-305). The default models, spending limits and run
@@ -103,6 +110,9 @@ const AiBody = ({ workspaces }) => {
   const own = useAiProviders();
   // The window to add a server ({}) or change one ({ server }).
   const [ownWindow, setOwnWindow] = useState(null);
+  const { saveAsking, question } = useKeepQuestion(save);
+  // The window to make a provider profile ({}) or change one ({ profile }).
+  const [profileWindow, setProfileWindow] = useState(null);
   const [view, setView] = useState("settings");
   const [cliStatus, setCliStatus] = useState(null);
   const [confirmApi, setConfirmApi] = useState(false);
@@ -135,14 +145,17 @@ const AiBody = ({ workspaces }) => {
 
   const overall = summary && summary.overall;
 
-  // The values that wait for Save, as typed: each job's model and style,
+  // The values that wait for Save, as typed: each job's model (or provider
+  // profile), how much it thinks and how long it answers,
   // the limits and the monthly limit for all AI.
   const saved = {};
   if (ai) {
     JOB_ROWS.forEach(({ job }) => {
       const d = ai.defaults[job] || {};
-      saved[`model:${job}`] = choiceOf(d.provider, d.model);
-      saved[`style:${job}`] = d.style || "";
+      saved[`model:${job}`] =
+        profileChoice(d.aiProfile) || choiceOf(d.provider, d.model);
+      saved[`thinking:${job}`] = d.thinking || "";
+      saved[`answerLength:${job}`] = d.answerLength || "";
     });
     Object.keys(LIMIT_FIELDS).forEach((k) => {
       const f = LIMIT_FIELDS[k];
@@ -152,6 +165,7 @@ const AiBody = ({ workspaces }) => {
     });
   }
   const draft = useDraft(saved);
+  const ownModelBots = bots.filter((b) => b.model || b.aiProfile || b.provider);
   const dv = draft.value;
   const invalid = Object.keys(LIMIT_FIELDS).some((k) =>
     badLimit(dv[k], LIMIT_FIELDS[k].decimal),
@@ -168,18 +182,28 @@ const AiBody = ({ workspaces }) => {
       Object.keys(changes).forEach((k) => {
         const [kind, name] = k.split(":");
         if (kind === "model") {
+          const aiProfile = readProfileChoice(changes[k]);
           const { provider, model } = readChoice(changes[k]);
-          const before = (ai.defaults[name] || {}).provider || null;
-          defaults[name] = {
-            ...(defaults[name] || {}),
-            model: model || null,
-            ...(provider === before ? {} : { provider }),
-          };
-        } else if (kind === "style") {
-          defaults[name] = {
-            ...(defaults[name] || {}),
-            style: changes[k] || null,
-          };
+          const before = ai.defaults[name] || {};
+          defaults[name] = aiProfile
+            ? { aiProfile }
+            : {
+                ...(defaults[name] || {}),
+                model: model || null,
+                ...(before.aiProfile
+                  ? { aiProfile: null, provider }
+                  : provider === (before.provider || null)
+                    ? {}
+                    : { provider }),
+              };
+        } else if (kind === "thinking" || kind === "answerLength") {
+          // A provider profile sets both.
+          if (!readProfileChoice(dv[`model:${name}`])) {
+            defaults[name] = {
+              ...(defaults[name] || {}),
+              [kind]: changes[k] || null,
+            };
+          }
         } else if (kind === "limit") {
           limits[LIMIT_FIELDS[k].key] = asNumber(changes[k]);
         }
@@ -187,7 +211,23 @@ const AiBody = ({ workspaces }) => {
       const patch = {};
       if (Object.keys(defaults).length) patch.defaults = defaults;
       if (Object.keys(limits).length) patch.limits = limits;
-      if (Object.keys(patch).length) await save(patch);
+      if (patch.defaults) {
+        const jobs = Object.keys(defaults);
+        const one = jobs.length === 1 ? dv[`model:${jobs[0]}`] : null;
+        const profile = (ai.profiles || []).find(
+          (p) => p.id === readProfileChoice(one),
+        );
+        const to = {
+          what: one
+            ? defaultName(one, { ai, models, servers: own.servers })
+            : "these defaults",
+          model: (profile || readChoice(one)).model,
+          changes:
+            jobs[0] === "bots" && one ? bots.length - ownModelBots.length : 0,
+        };
+        // Gone back at the question: the edits stay, unsaved.
+        if (!(await saveAsking(patch, to))) return;
+      } else if (Object.keys(patch).length) await save(patch);
       if ("budget:global" in changes) {
         await setBudget("global", null, asNumber(changes["budget:global"]));
       }
@@ -278,13 +318,13 @@ const AiBody = ({ workspaces }) => {
       ? followNewestRows(ai.defaults, models)
       : [];
 
-  const ownModelBots = bots.filter((b) => b.model);
   // 42: the bots an API key leaves without their LLM connector.
   const onConnectors = connectorBots(allBots, providers, workspaces);
   const defaultBotModel = effectiveJobModel("bots", ai, models);
-  const defaultBotName = choiceName(defaultBotModel, models, own.servers, {
-    follows: true,
-  });
+  const defaultBotName = defaultName(
+    profileChoice(ai.defaults.bots.aiProfile) || defaultBotModel,
+    { ai, models, servers: own.servers },
+  );
   const usedPct =
     overall && overall.budget ? (overall.usd / overall.budget) * 100 : 0;
 
@@ -385,6 +425,14 @@ const AiBody = ({ workspaces }) => {
         />
       </SettingsSection>
 
+      <ProviderProfilesSection
+        profiles={ai.profiles || []}
+        models={models}
+        servers={own.servers}
+        onNew={() => setProfileWindow({})}
+        onEdit={(profile) => setProfileWindow({ profile })}
+      />
+
       <SettingsSection
         heading
         title="Default models"
@@ -416,6 +464,7 @@ const AiBody = ({ workspaces }) => {
           version to stay on it.
           {onApi ? " Costs are estimates for one run on your API key." : ""}
         </span>
+        <JobHead />
         <div className="flex flex-col" role="list">
           {JOB_ROWS.map((row) => (
             <JobRow
@@ -429,7 +478,8 @@ const AiBody = ({ workspaces }) => {
               botCount={bots.length}
               leadCount={leads.length}
               model={dv[`model:${row.job}`]}
-              style={dv[`style:${row.job}`]}
+              thinking={draft.changes[`thinking:${row.job}`]}
+              answerLength={draft.changes[`answerLength:${row.job}`]}
               onChange={(kind, value) =>
                 draft.set(`${kind}:${row.job}`, value || "")
               }
@@ -558,6 +608,24 @@ const AiBody = ({ workspaces }) => {
         />
       ) : null}
 
+      {profileWindow ? (
+        <ProviderProfileWindow
+          profile={profileWindow.profile || null}
+          profiles={ai.profiles || []}
+          models={models}
+          servers={own.servers}
+          onSave={(patch, to) => {
+            const { usedBy = [] } = profileWindow.profile || {};
+            const changes = usedBy.filter((u) => u.kind !== "default").length;
+            return saveAsking(patch, { ...to, changes });
+          }}
+          onClose={() => setProfileWindow(null)}
+          over={question}
+        />
+      ) : (
+        question
+      )}
+
       {confirmApi ? (
         <ConfirmationModal
           isOpen
@@ -638,119 +706,6 @@ function expensiveNote(ai, models) {
   return `Some jobs run on ${shortModel(models, dear)} by default, the most expensive model: ${perRunText(models, dear)}${cheap ? `, against ${perRunText(models, cheap)} on ${shortModel(models, cheap)}` : ""}.`;
 }
 
-/**
- * The last characters of a saved key, never the key: "sk-ant-…3f2a".
- * Exported for tests.
- */
-export function maskedKey(apiKey) {
-  if (typeof apiKey !== "string" || apiKey.length < 12) return null;
-  return `${apiKey.slice(0, 7)}…${apiKey.slice(-4)}`;
-}
-
-/**
- * The Anthropic API key: says plainly when one is saved (its last
- * characters), with Replace key; with none, a field to add one.
- */
-function ApiKeyField({ anthropic, appContext }) {
-  const { muted, strong } = useConfigTokens();
-  const [key, setKey] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState(null);
-  const [replacing, setReplacing] = useState(false);
-  const name = anthropic ? anthropic[0] : "Anthropic (AI Assistant)";
-  const saved =
-    anthropic && anthropic[1] && anthropic[1].credentials
-      ? maskedKey(anthropic[1].credentials.apiKey)
-      : null;
-  const saveKey = () => {
-    const { dashApi, credentials, refreshProviders } = appContext;
-    if (!key.trim() || !dashApi || !credentials) return;
-    setSaving(true);
-    setNote(null);
-    dashApi.saveProvider(
-      credentials.appId,
-      name,
-      { providerType: "anthropic", credentials: { apiKey: key.trim() } },
-      () => {
-        setSaving(false);
-        setKey("");
-        setReplacing(false);
-        setNote(anthropic ? "Key replaced." : "Key saved.");
-        if (refreshProviders) refreshProviders();
-      },
-      () => {
-        setSaving(false);
-        setNote("The key didn't save. Try again.");
-      },
-    );
-  };
-
-  if (anthropic && !replacing) {
-    return (
-      <div className="flex flex-col gap-1 pl-6" data-testid="ai-api-key">
-        <div className="flex flex-row flex-wrap items-center gap-3">
-          <StatusBadge state="success" label="Key saved" />
-          <span className={`text-sm font-mono ${strong}`}>
-            {saved || "sk-ant-…"}
-          </span>
-          <Button3
-            title="Replace key"
-            size="sm"
-            onClick={() => {
-              setReplacing(true);
-              setNote(null);
-            }}
-          />
-        </div>
-        <span className={`text-xs ${muted}`} role="status">
-          {note ||
-            `Saved as the "${name}" connection, encrypted on this computer. Manage it on the Connections page too.`}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-1 pl-6" data-testid="ai-api-key">
-      <div className="flex flex-row flex-wrap items-end gap-2">
-        <div className="w-80">
-          <InputText
-            label={anthropic ? "New key" : "Anthropic API key"}
-            type="password"
-            value={key}
-            onChange={(v) => {
-              setKey(v);
-              setNote(null);
-            }}
-            placeholder="sk-ant-…"
-          />
-        </div>
-        <Button
-          title={saving ? "Saving…" : anthropic ? "Replace key" : "Save key"}
-          size="sm"
-          disabled={!key.trim() || saving}
-          onClick={saveKey}
-        />
-        {anthropic ? (
-          <Button3
-            title="Cancel"
-            size="sm"
-            disabled={saving}
-            onClick={() => {
-              setReplacing(false);
-              setKey("");
-            }}
-          />
-        ) : null}
-      </div>
-      <span className={`text-xs ${muted}`} role="status">
-        {note ||
-          (anthropic
-            ? `Replaces the saved key (${saved || "sk-ant-…"}). Stored encrypted on this computer.`
-            : "No key saved yet. Paste one from the Anthropic Console (API keys). Stored encrypted on this computer.")}
-      </span>
-    </div>
-  );
-}
+export { maskedKey } from "./AiApiKeyField";
 
 export default AiAssistantSection;

@@ -57,12 +57,24 @@ test("cost per run: an estimate from the price list, or nothing", () => {
 
 test("cheaper defaults: Haiku for bots and leads, Sonnet for Create", () => {
   const d = cheaperDefaults(MODELS);
-  expect(d.bots).toEqual({ model: "claude-haiku-5-5", style: "brief" });
-  expect(d.planner).toEqual({ model: "claude-sonnet-5-5", style: "thorough" });
-  expect(d.builder).toEqual({ model: "claude-sonnet-5-5", style: "normal" });
+  expect(d.bots).toEqual({
+    model: "claude-haiku-5-5",
+    thinking: "low",
+    answerLength: "short",
+  });
+  expect(d.planner).toEqual({
+    model: "claude-sonnet-5-5",
+    thinking: "high",
+    answerLength: "normal",
+  });
+  expect(d.builder).toEqual({
+    model: "claude-sonnet-5-5",
+    thinking: "medium",
+    answerLength: "normal",
+  });
   // Create's checker and scout keep Normal: their answers have formats.
-  expect(d.checker.style).toBe("normal");
-  expect(d.scout.style).toBe("normal");
+  expect(d.checker.answerLength).toBe("normal");
+  expect(d.scout.answerLength).toBe("normal");
   // A job the user set keeps its choice.
   expect(
     cheaperDefaults(MODELS, {
