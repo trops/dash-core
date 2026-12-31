@@ -90,6 +90,8 @@ Bots hand work to each other through events and loose results. Nothing records w
 
 **What a job is.** Anything that goes through a team lead: you asking a lead in Dash, or a task given over MCP. The job follows the whole chain — the lead's run, the bots it asks, their checks, and every hand-on they set off — and ends only when none is still going. Runs outside a lead's chain (schedules, widget events, bots on no dashboard) make no job; they stay in each bot's Activity.
 
+_(2026-12-31, DASH-370: every lead run still keeps this record, but one only the lead answered, asked by you or over MCP, is a conversation: no screen shows it as a job. lead-workspace AC10e, AC10g.)_
+
 - [x] AC1: A lead's run starts a job (not a Dash team role's, nor a routing run with no tools). A bot it asks, a hand-on from that bot's events, and a check's retry or reviewer join the same job: the job's id rides the run's cause and its bus events.
 - [x] AC2: Each run is a step: bot, status (queued, running, checking, needs-you, done, failed, stopped, skipped), why it started (the task or you; asked by the lead; started by a bot's event), times, and what it said. A bot's checks are a stage of its step, not a step of their own.
 - [x] AC3: The job is running while any step is queued, running or being checked, and for a moment after the last one ends (hand-ons start a tick later). A hand-on waiting on a paused bot makes it **needs you**; turning the bot on starts that step. Then it's done, failed or stopped.

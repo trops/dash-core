@@ -141,7 +141,7 @@ describe("AI Assistant recipient picker wiring (TEAM-013)", () => {
     );
     assert.match(
       api,
-      /askLead: \(\s*botId,\s*question,\s*continueConversation = false,\s*via = null,\s*conversationId = null,\s*\)/,
+      /askLead: \(\s*botId,\s*question,\s*continueConversation = false,\s*via = null,\s*conversationId = null,\s*shown = null,\s*\)/,
     );
     // And the asking conversation (lead-workspace release 5).
     assert.match(api, /continueConversation,\s*via,\s*conversationId,/);

@@ -52,6 +52,8 @@ export async function askTeamLead(
     conversationId = null,
     // Pictures sent with it (LW-PIC): [{ file, label }].
     pictures = null,
+    // What was typed, when the question carries more: names its job.
+    shown = null,
   } = {},
 ) {
   const api = bots();
@@ -88,7 +90,11 @@ export async function askTeamLead(
             lead.botId,
             question,
             pictures.map((p) => p.file),
-            { continueConversation, conversationId },
+            {
+              continueConversation,
+              conversationId,
+              ...(shown ? { shown } : {}),
+            },
           )
         : await api.askLead(
             lead.botId,
@@ -97,6 +103,7 @@ export async function askTeamLead(
             "create",
             // The conversation asking: the bots the lead asks record it.
             conversationId,
+            ...(shown ? [shown] : []),
           );
     if (!record) return { status: "failed", error: "no answer" };
     if (record.skipped) {
@@ -121,4 +128,21 @@ export async function askTeamLead(
       api.removeListener(listenerId);
     }
   }
+}
+
+/**
+ * Give a job's lead its request again, as a new job of the same name: what
+ * it was asked can start with the conversation before it (DASH-370).
+ * @param {object} api  mainApi.bots
+ * @param {string} [extra]  what to add for the lead
+ */
+export function askAgain(api, job, extra = "") {
+  const request = job.request || job.title;
+  const question = extra ? `${request}\n\n${extra}` : request;
+  const named = String(question || "").split("\n")[0] === job.title;
+  return api.askLead(
+    job.leadId,
+    question,
+    ...(named || !job.title ? [] : [false, null, null, job.title]),
+  );
 }

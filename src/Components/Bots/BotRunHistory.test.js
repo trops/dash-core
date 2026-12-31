@@ -98,6 +98,41 @@ describe("BotRunHistory", () => {
   });
 });
 
+describe("BotRunHistory: a lead's questions (DASH-370)", () => {
+  it("a question's run names no job; one that put a bot to work does", async () => {
+    const at = (h) => `2026-12-30T0${h}:00:00.000Z`;
+    const run = (h) => ({
+      trigger: "ask",
+      status: "completed",
+      startedAt: at(h),
+      output: `Answer ${h}`,
+    });
+    const job = (number, h, more = []) => ({
+      id: `job_${number}`,
+      number,
+      leadId: "lead",
+      startedBy: { kind: "you" },
+      status: "done",
+      steps: [{ botId: "lead", runAt: at(h) }, ...more],
+    });
+    window.mainApi = {
+      bots: {
+        getRuns: jest.fn().mockResolvedValue([run(1), run(2)]),
+        listJobs: jest
+          .fn()
+          .mockResolvedValue([job(12, 2, [{ botId: "coder" }]), job(11, 1)]),
+      },
+    };
+    render(
+      <BotRunHistory bot={{ id: "lead", name: "Lead", workspaceId: "1" }} />,
+    );
+    expect(await screen.findByText(/Answer 1/)).toBeInTheDocument();
+    const numbers = await screen.findAllByTestId("run-job-number");
+    expect(numbers).toHaveLength(1);
+    expect(numbers[0]).toHaveTextContent("#12");
+  });
+});
+
 describe("BotRunHistory — details, next steps, live (TEAM-011 gaps)", () => {
   function setupLive(history, props = {}) {
     const listeners = {};

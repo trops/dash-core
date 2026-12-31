@@ -109,13 +109,21 @@ describe("pictures in a lead's conversation (LW-PIC)", () => {
         images,
       ],
     ]);
+    // What was typed goes along when the text carries more (DASH-370).
+    ctl.askWithPictures({
+      botId: "l1",
+      text: "Earlier…",
+      shown: "And now?",
+      pictures: [file],
+    });
+    assert.equal(calls[2][3].shown, "And now?");
     const gone = ctl.askWithPictures({
       botId: "l1",
       text: "x",
       pictures: ["pic_gone12345"],
     });
     assert.equal(gone.status, "failed");
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
   });
 
   it("a bot the lead asks gets the pictures with the request", () => {

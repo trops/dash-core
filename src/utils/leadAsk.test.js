@@ -2,7 +2,7 @@
  * askTeamLead (create-entry 5e-2a): Create's Ask box sends a question
  * straight to a team lead and streams its answer.
  */
-import { askTeamLead, skipReason } from "./leadAsk";
+import { askAgain, askTeamLead, skipReason } from "./leadAsk";
 
 const LEAD = {
   botId: "b_lead",
@@ -102,4 +102,30 @@ test("no lead or no bots API → skipped", async () => {
   expect((await askTeamLead(LEAD, "Hi")).reason).toBe(
     "Team leads aren't available here.",
   );
+});
+
+test("what was typed goes along, to name its job (DASH-370)", async () => {
+  const bots = api({ askWithPictures: jest.fn().mockResolvedValue({}) });
+  await askTeamLead(LEAD, "Earlier in this conversation:\nMe: Hi\n\nAnd now?", {
+    shown: "And now?",
+  });
+  expect(bots.askLead.mock.calls[0][5]).toBe("And now?");
+  await askTeamLead(LEAD, "Earlier…", {
+    shown: "And now?",
+    pictures: [{ file: "pic_1" }],
+  });
+  expect(bots.askWithPictures.mock.calls[0][3]).toMatchObject({
+    shown: "And now?",
+  });
+});
+
+test("asked again: all it was asked, under the same name", async () => {
+  const bots = { askLead: jest.fn() };
+  const request = "Earlier in this conversation:\nMe: Hi\n\nMake the shelf";
+  askAgain(bots, { leadId: "l", title: "Make the shelf", request });
+  askAgain(bots, { leadId: "l", title: "Brief", request: "Brief" }, "Failed.");
+  expect(bots.askLead.mock.calls).toEqual([
+    ["l", request, false, null, null, "Make the shelf"],
+    ["l", "Brief\n\nFailed."],
+  ]);
 });

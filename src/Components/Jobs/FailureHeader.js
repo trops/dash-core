@@ -23,6 +23,7 @@ import { setupView } from "../Bots/TeamJobSettings";
 import { openBotSettings } from "./NeedsYouCards";
 import { failureThenText, failureTitle } from "./failureView";
 import { OverflowMenu } from "../AppPages/ManageLayout";
+import { askAgain } from "../../utils/leadAsk";
 
 const botsApi = () =>
   (typeof window !== "undefined" && window.mainApi && window.mainApi.bots) ||
@@ -80,7 +81,7 @@ export async function runAgain(job, view, note, { startOver = false } = {}) {
     .join("\n\n");
   const first = firstStep(job);
   if (job.leadId && api.askLead) {
-    await api.askLead(job.leadId, `${job.request || job.title}\n\n${extra}`);
+    await askAgain(api, job, extra);
   } else if (first && api.run) {
     await api.run(first.botId, `${job.title || ""}\n\n${extra}`.trim());
   } else {

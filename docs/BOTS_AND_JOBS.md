@@ -149,6 +149,8 @@ On a Workflow, **+ › Check the work** adds a check step that starts on **Pick 
 
 A **job** is one chain of work: the first bot's run, every bot it hands on to, their checks and retries, until none is still going.
 
+**A question to a lead isn't a job.** When only the lead answers, it's a conversation: find it in the lead's **History**, and its run (what it did, Run again) in the lead's **Activity**. It becomes a job once the lead puts another bot to work, or while it waits: on you, or in line for a folder another team is using. What a schedule, an event or a task starts is always a job. Job numbers count every record, so a list can skip some.
+
 - **Numbers and order**: each job has a short number in its team, `#42`, counting up and never reused (even after a delete). Jobs list newest first by when they started; nothing that happens in a job moves it. Running it again keeps its number.
 - **Where**: a dashboard's **Jobs** button (on its team bar and its Workflow) opens its **Jobs** screen ("← <dashboard>" goes back; **Workflow** opens its Workflow): the list on the left (Search jobs; Show: All, Needs you, Running, Done, Failed), the picked job on the right. A job picked in the lead's **Inbox**, **Running** or **History** opens there too. Every dashboard's jobs are in **Settings › Jobs** (DASH-292).
 - **A job's row** says where it is: `Running · Coder · checks`, `Needs you · Triage asks you a question`, `Done on try 2 · 31 min`, `Failed at Coder · command refused`, `Queued · Next in line`.

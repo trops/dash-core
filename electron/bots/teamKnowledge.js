@@ -9,6 +9,7 @@
 "use strict";
 
 const { chainAfter } = require("../jobs/chainJobs");
+const { isQuestion } = require("../../src/utils/leadQuestion");
 const { fill, rowsText, settingTexts } = require("./teamValues");
 
 const MAX_JOBS = 30;
@@ -71,17 +72,6 @@ const STATUS = {
   stopped: "stopped",
 };
 const statusWord = (s) => STATUS[s] || s || "unknown";
-
-/** A question to the lead (only it answered), not work: left out. */
-function isTalk(job) {
-  const by = job && job.startedBy && job.startedBy.kind;
-  return (
-    !!job.leadId &&
-    (by === "you" || by === "mcp") &&
-    job.status !== "needs-you" &&
-    (job.steps || []).every((s) => s.botId === job.leadId && !s.goalId)
-  );
-}
 
 const yourChecks = (bot) =>
   ((bot && bot.checks && bot.checks.steps) || [])
@@ -167,7 +157,7 @@ function jobsText({ jobs, bots, approvals }, args = {}) {
       ? jobInFull(job, botOf, approvals)
       : `There's no job #${args.job} on this dashboard.`;
   }
-  const work = (jobs || []).filter((j) => !isTalk(j));
+  const work = (jobs || []).filter((j) => !isQuestion(j));
   const open = (j) =>
     j.status === "running" || j.status === "needs-you" || j.status === "queued";
   const shown = args.open ? work.filter(open) : work;

@@ -428,6 +428,8 @@ describe("asking a team lead (5e-2a)", () => {
     expect(prompt).toMatch(
       /^Earlier in this conversation:\nMe: Anything urgent\?\nYou: No\./,
     );
+    // Its job is named for what was typed (DASH-370).
+    expect(bots.askLead.mock.calls[0][5]).toBe("And tomorrow?");
     expect(bots.run).not.toHaveBeenCalled();
   });
 

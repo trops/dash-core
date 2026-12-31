@@ -417,6 +417,29 @@ describe("JobStrip", () => {
     expect(await screen.findByTestId("job-strip")).toHaveTextContent("Running");
   });
 
+  it("nothing for a question the lead answered; a job still going stays (DASH-370)", () => {
+    const question = {
+      id: "job_q",
+      leadId: "lead1",
+      conversationId: "conv_1",
+      startedBy: { kind: "you" },
+      status: "done",
+      steps: [{ botId: "lead1", status: "done" }],
+    };
+    expect(jobForConversation([question], "conv_1")).toBeNull();
+    // Asked while the conversation's job runs, or after it ended.
+    expect(jobForConversation([question, JOBS[0]], "conv_1").id).toBe("job_a");
+    expect(
+      jobForConversation([question, { ...JOBS[0], status: "done" }], "conv_1"),
+    ).toBeNull();
+    // Another bot joined it: a job.
+    const asked = {
+      ...question,
+      steps: [...question.steps, { botId: "des", status: "running" }],
+    };
+    expect(jobForConversation([asked], "conv_1").id).toBe("job_q");
+  });
+
   it("nothing when the conversation started no job", async () => {
     withApi();
     const { container } = render(
@@ -430,6 +453,32 @@ describe("JobStrip", () => {
 });
 
 describe("useJobs", () => {
+  it("work: asks for jobs without questions, and drops any it's sent (DASH-370)", async () => {
+    withApi([
+      {
+        id: "q",
+        leadId: "l",
+        startedBy: { kind: "you" },
+        status: "done",
+        steps: [{ botId: "l" }],
+      },
+      JOBS[0],
+    ]);
+    const Probe = () => {
+      const { jobs } = useJobs(null, { limit: 5, work: true });
+      return <span data-testid="ids">{jobs.map((j) => j.id).join()}</span>;
+    };
+    render(<Probe />);
+    await waitFor(() =>
+      expect(screen.getByTestId("ids")).toHaveTextContent(/^job_a$/),
+    );
+    expect(window.mainApi.bots.listJobs).toHaveBeenCalledWith(null, {
+      open: false,
+      limit: 5,
+      work: true,
+    });
+  });
+
   it("refreshes for its own dashboard's changes only — the preload hands over the payload alone", async () => {
     withApi();
     let fire = null;
@@ -1183,7 +1232,7 @@ describe("job rows and numbers (DASH-169, DASH-170)", () => {
     leadId: "lead1",
     leadName: "Lead",
     title: "A job",
-    startedBy: { kind: "you" },
+    startedBy: { kind: "task", label: "slack" },
     createdAt: T,
     updatedAt: T,
     steps: [],

@@ -16,7 +16,8 @@ import { useGoal, useGoals } from "../../hooks/useGoals";
 import { GoalRow } from "./GoalRow";
 import { GoalDetail } from "./GoalDetail";
 import { shownGoals } from "./goalText";
-import { useJobs } from "../../hooks/useJobs";
+import { useJob, useJobs } from "../../hooks/useJobs";
+import { isQuestion } from "../../utils/leadQuestion";
 import { JobScreenDetail } from "../Jobs/JobScreenDetail";
 import { useRunAgain } from "../Jobs/JobBoardParts";
 import { jobIndex, searchJobs } from "../Jobs/jobText";
@@ -24,7 +25,6 @@ import {
   JOB_FILTERS,
   goalInFilter,
   goalMatches,
-  isQuestion,
   jobInFilter,
   jobsAndRuns,
   jobRowTitle,
@@ -83,11 +83,11 @@ export const GoalsView = ({
     (c) => c.toUpperCase(),
   );
   const { goals: allGoals, loading } = useGoals(workspaceId);
-  const { jobs: allJobs, loading: jobsLoading } = useJobs(workspaceId, {
-    limit: 300,
-  });
   // Questions to the lead aren't work (PRD AC10e).
-  const jobs = allJobs.filter((j) => !isQuestion(j));
+  const { jobs, loading: jobsLoading } = useJobs(workspaceId, {
+    limit: 300,
+    work: true,
+  });
   // A checks job that's a stage of one of these shows there instead.
   const inJobs = new Set(
     jobs.flatMap((j) => (j.steps || []).map((st) => st.goalId).filter(Boolean)),
@@ -151,12 +151,14 @@ export const GoalsView = ({
   const items = jobsAndRuns(shownJobs, shown);
   // Open only while it's in the list shown (a filter can hide it). With
   // nothing picked, the first job shown is (the board always shows one).
+  const listed = jobs.some((j) => String(j.id) === String(jobId));
+  const { job: linked } = useJob(
+    jobId && !listed && !jobsLoading ? jobId : null,
+  );
   const pickedJob = jobId
     ? shownJobs.find((j) => String(j.id) === String(jobId)) ||
-      // A question opened from the lead's panel shows, though not listed.
-      (filter === "all" && !query
-        ? allJobs.find((j) => String(j.id) === String(jobId) && isQuestion(j))
-        : null)
+      // A question opened by its link shows, though not listed.
+      (filter === "all" && !query && isQuestion(linked) ? linked : null)
     : null;
   const first = !pickedJob && !selectedId && items.length ? items[0] : null;
   const selectedJob = pickedJob || (first && first.job) || null;

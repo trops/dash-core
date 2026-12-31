@@ -23,6 +23,7 @@ import { useGoals } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { jobIndex, jobNumberText } from "../Jobs/jobText";
 import { runChecksLine } from "../Goals/jobTimeline";
+import { isQuestion } from "../../utils/leadQuestion";
 import { RunStepLog } from "../Jobs/JobLog";
 
 /**
@@ -490,7 +491,9 @@ export const BotRunHistory = ({
     (r && r.checks && jobsBy.ofGoal(r.checks.goalId)) ||
     null;
   const numberOf = (r) => {
-    const t = jobNumberText(jobOfRun(r));
+    // A question to the lead isn't a job (DASH-370): no number to look for.
+    const job = jobOfRun(r);
+    const t = isQuestion(job) ? "" : jobNumberText(job);
     return t ? `${t} · ` : "";
   };
   const [open, setOpen] = useState(null);
