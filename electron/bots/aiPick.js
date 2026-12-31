@@ -2,7 +2,7 @@
  * aiPick.js — which AI runs a bot, a lead or a Create job (DASH-358). The
  * only place that decides it:
  *
- *   1. its own provider and model
+ *   1. its own: a provider profile's (DASH-369), else its provider and model
  *   2. its job's default (Settings › AI)
  *   3. "Run AI with"
  *   4. the Claude subscription
@@ -19,11 +19,12 @@ const { isDashTeam, modelForRole, tierModel } = require("./dashTeam");
 const { isLead } = require("./teamLeads");
 const { aiLabel } = require("./aiLogin");
 const {
+  answersFor,
   backendProvider,
   defaultFor,
   readAi,
-  styleFor,
 } = require("./aiDefaults");
+const { withProfile } = require("./aiProfiles");
 const { providerKind } = require("../llm/providerTypes");
 const {
   getDefaultModel,
@@ -41,7 +42,8 @@ const isSavedProvider = (id) => typeof id === "string" && SAVED.test(id);
  * A bot with its own model and no provider skips its job's: that model was
  * picked for "Run AI with".
  */
-function aiProviderOf(bot, ai) {
+function aiProviderOf(saved, ai) {
+  const bot = withProfile(saved, ai);
   if (bot && bot.provider) return bot.provider;
   const job = bot && !bot.model ? defaultFor(bot, ai) : null;
   return (job && job.provider) || backendProvider(ai);
@@ -110,25 +112,31 @@ function readProvider(id, savedProvider) {
  *   saved: object|null,       the saved provider, when it is one
  *   followsDefault: boolean,  the bot has no provider of its own
  *   model: string|null,
- *   style: object|null,
+ *   thinking: object|null,    how much it thinks, for levelOf()
+ *   answerLength: string|null,
  *   chosen: boolean,          the user picked the model; not built in
  *   problem: string|null,     why it can't run
  * }}
  */
-function pickAi(bot, settings, { savedProvider } = {}) {
+function pickAi(savedBot, settings, { savedProvider } = {}) {
   const ai = readAi(settings);
+  const bot = withProfile(savedBot, ai);
+  const job = defaultFor(bot, ai);
   const aiProvider = aiProviderOf(bot, ai);
-  const { kind, name, saved, problem } = readProvider(
-    aiProvider,
-    savedProvider,
-  );
+  const read = readProvider(aiProvider, savedProvider);
+  const { kind, name, saved } = read;
+  const missing =
+    bot.missingProfile || (!bot.model && !bot.provider && job.missingProfile);
+  const problem = missing
+    ? "Its provider profile isn't saved in Dash anymore. Choose another one for it."
+    : read.problem;
   const base = {
     aiProvider,
     providerId: kind ? kind.id : aiProvider,
     name,
     saved,
     followsDefault: !bot.provider,
-    style: styleFor(bot, ai),
+    ...answersFor(bot, ai),
     problem,
   };
   if (!kind) {
@@ -137,7 +145,6 @@ function pickAi(bot, settings, { savedProvider } = {}) {
 
   // A job's default saved with a provider is that provider's model. One
   // without (from before) counts when this kind has it.
-  const job = defaultFor(bot, ai);
   const fits = job.provider
     ? job.provider === aiProvider
     : isKnownModel(kind.id, job.model);

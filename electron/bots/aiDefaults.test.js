@@ -15,7 +15,7 @@ const {
   mergeAiSettings,
   backendProvider,
   defaultFor,
-  styleFor,
+  answersFor,
   runLimitsFor,
   defaultMonthlyLimitFor,
   runsAgainWithinHour,
@@ -48,6 +48,9 @@ describe("readAi", () => {
         model: null,
         style: null,
         provider: null,
+        thinking: null,
+        answerLength: null,
+        aiProfile: null,
       });
     }
     assert.deepEqual(ai.limits, LIMIT_DEFAULTS);
@@ -130,14 +133,42 @@ describe("backend, model and style", () => {
   });
 
   it("style: the bot's own, else its job's default, else none", () => {
-    assert.deepEqual(styleFor(bot, ai), {
-      style: "brief",
-      effort: "low",
-      line: "Keep your final answer to a line or two.",
+    assert.deepEqual(answersFor(bot, ai), {
+      thinking: { style: "brief" },
+      answerLength: "short",
     });
-    assert.equal(styleFor({ ...bot, style: "normal" }, ai).effort, "medium");
-    assert.equal(styleFor(team("planner"), ai).effort, "high");
-    assert.equal(styleFor(lead, ai), null);
+    assert.deepEqual(answersFor({ ...bot, style: "normal" }, ai), {
+      thinking: { style: "normal" },
+      answerLength: "normal",
+    });
+    assert.deepEqual(answersFor(lead, ai), {
+      thinking: null,
+      answerLength: null,
+    });
+  });
+
+  it("thinking and answer length each fall back by themselves", () => {
+    assert.deepEqual(answersFor({ ...bot, thinking: "max" }, ai), {
+      thinking: { thinking: "max" },
+      answerLength: "short",
+    });
+    // A provider profile says both, also when it leaves one to the model.
+    const profile = { ...bot, aiProfile: "apr_1", thinking: "max" };
+    assert.equal(answersFor(profile, ai).answerLength, null);
+  });
+
+  it("a change to a default replaces its old style, and keeps the rest", () => {
+    const merged = (d) =>
+      mergeAiSettings(
+        { defaults: { bots: { model: "m", style: "brief" } } },
+        { defaults: { bots: d } },
+      ).defaults.bots;
+    assert.deepEqual(merged({ thinking: "xhigh" }), {
+      model: "m",
+      thinking: "xhigh",
+      answerLength: "short",
+    });
+    assert.deepEqual(merged({ aiProfile: "apr_1" }), { aiProfile: "apr_1" });
   });
 });
 

@@ -98,7 +98,13 @@ describe("modelUsage", () => {
     assert.equal(u.model, RETIRED);
     assert.equal(u.to, "latest:sonnet");
     assert.equal(u.count, 7);
-    assert.deepEqual(u.kinds, { default: 1, bot: 1, teamPick: 1, widget: 4 });
+    assert.deepEqual(u.kinds, {
+      default: 1,
+      profile: 0,
+      bot: 1,
+      teamPick: 1,
+      widget: 4,
+    });
     // u-2 and u-4 list versions: they'll get the exact model.
     assert.equal(u.exactWidgets, 2);
     assert.deepEqual(
@@ -108,6 +114,19 @@ describe("modelUsage", () => {
         ["Workshop Command Center", 1],
       ],
     );
+  });
+
+  it("a provider profile on a retired model moves with the rest", () => {
+    const profiles = [
+      { id: "apr_1", name: "Deep work", model: RETIRED },
+      { id: "apr_2", name: "Free", provider: "aip_1", model: RETIRED },
+    ];
+    const settings = { ai: { profiles } };
+    const all = { settings, bots: [], workspaces: [] };
+    assert.equal(retiredUsage(all)[0].kinds.profile, 1);
+    assert.deepEqual(planMove(all, RETIRED, "latest:sonnet").profiles, [
+      { id: "apr_1", model: "latest:sonnet" },
+    ]);
   });
 
   it("plans the saved changes, both copies of a paged dashboard included", () => {

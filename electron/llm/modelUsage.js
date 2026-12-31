@@ -67,7 +67,7 @@ const savedModel = (item) =>
 
 /**
  * Every saved model choice: [{ kind, model, name, ...where }].
- *   kind "default": { job }; "bot": { botId }; "teamPick": { providerId,
+ *   kind "default": { job }; "profile": { profileId }; "bot": { botId }; "teamPick": { providerId,
  *   role }; "widget": { workspaceId, dashboard, widgetId, component }.
  */
 function savedChoices({
@@ -81,6 +81,16 @@ function savedChoices({
   for (const [job, d] of Object.entries(defaults)) {
     if (d && typeof d.model === "string" && d.model) {
       out.push({ kind: "default", job, model: d.model, name: job });
+    }
+  }
+  for (const p of (settings.ai && settings.ai.profiles) || []) {
+    if (p && !p.provider && typeof p.model === "string" && p.model) {
+      out.push({
+        kind: "profile",
+        profileId: p.id,
+        model: p.model,
+        name: p.name,
+      });
     }
   }
   const picks = (settings.dashTeam && settings.dashTeam.models) || {};
@@ -138,7 +148,7 @@ function moveTarget(model) {
 
 /**
  * Saved choices of retired models, by model: [{ model, to, count, kinds:
- * { default, bot, teamPick, widget }, dashboards: [{ name, count }],
+ * { default, profile, bot, teamPick, widget }, dashboards: [{ name, count }],
  * choices }]. `to` is null when the replacement isn't known.
  */
 function retiredUsage(input) {
@@ -150,7 +160,7 @@ function retiredUsage(input) {
         model: c.model,
         to: moveTarget(c.model),
         count: 0,
-        kinds: { default: 0, bot: 0, teamPick: 0, widget: 0 },
+        kinds: { default: 0, profile: 0, bot: 0, teamPick: 0, widget: 0 },
         // Widgets that get the exact model (their Model lists versions).
         exactWidgets: 0,
         dashboards: [],
@@ -211,18 +221,21 @@ function setWidgetModel(items, ids, to, forAll = false) {
 
 /**
  * The saved changes that move every choice of `from` to `to`:
- * { aiDefaults: { <job>: { model } }, teamPicks: settings.dashTeam.models
+ * { aiDefaults: { <job>: { model } }, profiles: [{ id, model }], teamPicks: settings.dashTeam.models
  *   (whole, or null), bots: [{ id, model }], workspaces: [workspace] }.
  * Only choices still on `from` move.
  */
 function planMove(input, from, to, { forAll = false } = {}) {
   const choices = savedChoices(input).filter((c) => c.model === from);
   const aiDefaults = {};
+  const profiles = [];
   const bots = [];
   let teamPicks = null;
   const widgetIds = new Map(); // workspaceId → Set(widgetId)
   for (const c of choices) {
     if (c.kind === "default") aiDefaults[c.job] = { model: to };
+    else if (c.kind === "profile")
+      profiles.push({ id: c.profileId, model: to });
     else if (c.kind === "bot") bots.push({ id: c.botId, model: to });
     else if (c.kind === "teamPick") {
       if (!teamPicks) {
@@ -268,6 +281,7 @@ function planMove(input, from, to, { forAll = false } = {}) {
   }
   return {
     aiDefaults,
+    profiles,
     teamPicks,
     bots,
     workspaces,

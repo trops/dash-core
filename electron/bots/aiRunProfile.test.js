@@ -42,6 +42,8 @@ require.cache["__stub_electron_aiprof__"] = {
 const botController = require("../controller/botController");
 const aiMethods = require("../controller/botAiMethods");
 
+const FIVE = ["low", "medium", "high", "xhigh", "max"];
+
 function fake({ ai, bots = [] } = {}) {
   let settings = ai ? { ai } : {};
   const byId = new Map(bots.map((b) => [b.id, { ...b }]));
@@ -236,7 +238,7 @@ describe("which model ran it — one pick for runs and the team list", () => {
     });
     const p = pick(self, { system: "dash-team", role: "builder" });
     assert.equal(p.model, "claude-opus-5-5");
-    assert.equal(p.style.style, "thorough");
+    assert.deepEqual(p.thinking, { style: "thorough" });
     assert.equal(p.chosen, true);
   });
 
@@ -281,7 +283,7 @@ describe("which model ran it — one pick for runs and the team list", () => {
         providerId: "claude-code",
         model: "claude-sonnet-4-20250514",
       }),
-      { model: "claude-sonnet-5-5", known: true, takesEffort: true },
+      { model: "claude-sonnet-5-5", known: true, levels: FIVE },
     );
     const withBot = fake({
       ai: { defaults: { bots: { model: "latest:haiku" } } },
@@ -298,7 +300,7 @@ describe("which model ran it — one pick for runs and the team list", () => {
         model: "claude-haiku-5-5",
         known: false,
         label: "your Bots default (Latest Haiku, now Haiku 5.5)",
-        takesEffort: true,
+        levels: FIVE,
       },
     );
   });
@@ -308,7 +310,7 @@ describe("which model ran it — one pick for runs and the team list", () => {
     const planner = pick(self, { system: "dash-team", role: "planner" });
     assert.equal(planner.model, "claude-opus-5-5");
     assert.equal(planner.chosen, false);
-    assert.equal(planner.style, null);
+    assert.equal(planner.thinking, null);
     assert.equal(pick(self, { role: "lead" }).model, "claude-haiku-5-5");
     assert.equal(pick(self, {}).model, "claude-opus-5-5");
   });

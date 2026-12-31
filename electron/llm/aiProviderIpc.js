@@ -7,7 +7,9 @@
  *   ai-providers:update  (appId, id, input) → { provider }
  *   ai-providers:refresh (appId, id)        → { provider }, its models anew
  *   ai-providers:fits    (appId, { bot } or { job }) → { refused:
- *                        [{ provider, model, reason }] } of the user's own
+ *                        [{ provider, model, reason }] } of the user's own;
+ *                        with { change }, a patch to the AI settings →
+ *                        { cantFollow } too, the bots it would leave stuck
  *   ai-providers:remove  (appId, id)        → {} or { code: "in-use", usedBy }
  *
  * Each answers { ok: true, … } or { ok: false, code, error }.
@@ -38,6 +40,9 @@ function readBots() {
 const ownModelsRefused = (asked) =>
   require("../controller/botController").ownModelsRefused(asked);
 
+const cantFollow = (change) =>
+  require("../controller/botController").whoCantFollow(change);
+
 /** The app's own folder, next to providers.json; never outside it. */
 function folderOf(app, appId) {
   const root = path.join(app.getPath("userData"), "Dashboard");
@@ -58,7 +63,8 @@ function openAiProviders({ app, safeStorage, appId, getBots }) {
 /**
  * @param {{ ipcMain: object, app: object, safeStorage: object,
  *   getBots?: () => { bots: object[], settings: object },
- *   refusedFor?: (asked: object) => object[] }} deps
+ *   refusedFor?: (asked: object) => object[],
+ *   stuckBy?: (change: object) => object[] }} deps
  * @returns {{ storeFor: (appId: string) => object }} for the main process
  */
 function setupAiProviderIpc({
@@ -67,6 +73,7 @@ function setupAiProviderIpc({
   safeStorage,
   getBots = readBots,
   refusedFor = ownModelsRefused,
+  stuckBy = cantFollow,
 }) {
   const storeFor = (appId) =>
     openAiProviders({ app, safeStorage, appId, getBots });
@@ -86,9 +93,27 @@ function setupAiProviderIpc({
       }
     });
 
-  handle(CHANNELS.LIST, (store) => ({
-    providers: store.list().map((p) => ({ ...p, usedBy: store.usedBy(p.id) })),
-  }));
+  // Ollama servers saved before Dash asked whether a model can think
+  // (DASH-369): asked again, once each.
+  const askedAgain = new Set();
+  const askThinking = (store, providers) => {
+    for (const { id, config = {} } of providers) {
+      const { server, models = [] } = config;
+      const known = models.every((m) => m.can && "thinks" in m.can);
+      if (server !== "ollama" || known || askedAgain.has(id)) continue;
+      askedAgain.add(id);
+      // It's off, or too old to say: left as it was.
+      store.refresh(id).catch(() => {});
+    }
+  };
+
+  handle(CHANNELS.LIST, (store) => {
+    const providers = store.list();
+    askThinking(store, providers);
+    return {
+      providers: providers.map((p) => ({ ...p, usedBy: store.usedBy(p.id) })),
+    };
+  });
   handle(CHANNELS.ADD, async (store, input) => ({
     provider: await store.add(input || {}),
   }));
@@ -100,6 +125,7 @@ function setupAiProviderIpc({
   }));
   handle(CHANNELS.FITS, (_store, asked) => ({
     refused: refusedFor(asked || {}),
+    ...(asked && asked.change ? { cantFollow: stuckBy(asked.change) } : {}),
   }));
   handle(CHANNELS.REMOVE, (store, id) => {
     store.remove(id);

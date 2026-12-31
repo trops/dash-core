@@ -73,11 +73,18 @@ async function ask(url, { apiKey, post, ms = ASK_MS } = {}) {
 const text = (v) => (typeof v === "string" && v && v.length <= 200 ? v : null);
 const count = (v) => (Number.isInteger(v) && v > 0 ? v : null);
 
-/** A model as Dash keeps it. contextLength: what a run gets, if known. */
-const model = (value, { label, tools, images, contextLength }) => ({
+/**
+ * A model as Dash keeps it. contextLength: what a run gets, if known.
+ * thinks: whether it can think first, on a server that says (DASH-369).
+ */
+const model = (value, { label, tools, images, thinks, contextLength }) => ({
   value,
   label: text(label) || value,
-  can: { tools: tools !== false, images: images === true },
+  can: {
+    tools: tools !== false,
+    images: images === true,
+    ...(typeof thinks === "boolean" ? { thinks } : {}),
+  },
   contextLength: count(contextLength),
 });
 
@@ -110,6 +117,7 @@ async function ollamaModels(root, tags, apiKey) {
     return model(name, {
       tools: can ? can.includes("tools") : true,
       images: !!can && can.includes("vision"),
+      thinks: can ? can.includes("thinking") : undefined,
       contextLength: most ? Math.min(most, CONTEXT) : CONTEXT,
     });
   });

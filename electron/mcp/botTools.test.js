@@ -104,6 +104,7 @@ function setup(over = {}) {
     ...(over.homeDir ? { homeDir: over.homeDir } : {}),
     bots: {
       providerSources: over.providerSources || (() => []),
+      aiProfiles: over.aiProfiles || (() => []),
       providerTools:
         over.providerTools ||
         ((name) =>
@@ -681,6 +682,54 @@ describe("create_bot", () => {
     assert.equal(fresh.status, "waiting");
     // The two old ones went when it looked.
     assert.equal(handlers._pendingCount(), 1);
+  });
+});
+
+describe("the AI a bot runs on (DASH-369)", () => {
+  const profiles = [{ id: "apr_1", name: "Deep work", model: "m" }];
+  const start = (bot) => {
+    const { handlers, state } = setup({
+      state: { asks: false },
+      aiProfiles: () => profiles,
+    });
+    Object.assign(
+      state.bots.find((b) => b.id === "b_writer"),
+      { model: null, provider: null, ...bot },
+    );
+    const update = async (args) =>
+      body(await handlers.update_bot({ bot: "b_writer", ...args }));
+    return { handlers, state, update };
+  };
+
+  it("takes a provider profile by name, and lists it", async () => {
+    const { handlers, state, update } = start();
+    const b = await update({ providerProfile: "deep WORK" });
+    assert.equal(b.status, "changed");
+    assert.equal(state.saves[0].def.aiProfile, "apr_1");
+    assert.equal(b.bot.providerProfile, "Deep work");
+    const list = body(await handlers.list_bots({}));
+    assert.deepEqual(list.providerProfiles, ["Deep work"]);
+    const none = await update({ providerProfile: "Fast" });
+    assert.match(none.reasons[0], /There are: Deep work/);
+  });
+
+  it("a profile and settings of its own don't go together", async () => {
+    const { state, update } = start({ aiProfile: "apr_1" });
+    const refused = await update({ thinking: "high" });
+    assert.match(refused.reasons[0], /profile sets thinking/);
+    assert.equal(state.saves.length, 0);
+    await update({ providerProfile: "", thinking: "high" });
+    const { aiProfile, thinking } = state.saves[0].def;
+    assert.deepEqual([aiProfile, thinking], [null, "high"]);
+  });
+
+  it("a thinking level keeps the answer length an older style gave", async () => {
+    const { state, update } = start({ style: "brief" });
+    await update({ thinking: "max" });
+    const { style, thinking, answerLength } = state.saves[0].def;
+    assert.deepEqual([style, thinking, answerLength], [null, "max", "short"]);
+    const bad = await update({ thinking: "huge" });
+    assert.equal(bad.status, "invalid");
   });
 });
 

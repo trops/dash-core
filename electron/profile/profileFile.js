@@ -18,6 +18,7 @@
  * exact, registry-installed version is referenced; anything else (newer
  * here, a local build, not published, @ai-built) is copied into the file.
  */
+const { withProfile } = require("../bots/aiProfiles");
 const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
@@ -236,7 +237,11 @@ function defaultDeps() {
       ),
     allBots: () => {
       const bots = require("../controller/botController");
-      return bots && bots._ready ? bots._store.list() : [];
+      if (!bots || !bots._ready) return [];
+      // One with a provider profile (DASH-369) has its settings along, for
+      // a computer without that profile.
+      const { ai } = bots._store.getSettings() || {};
+      return bots._store.list().map((b) => withProfile(b, ai));
     },
     providers: (appId) =>
       (

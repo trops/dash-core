@@ -15,7 +15,7 @@ const http = require("node:http");
 
 const LISTS = {
   ollama: [
-    ["qwen3:32b", ["completion", "tools"], 40960],
+    ["qwen3:32b", ["completion", "tools", "thinking"], 40960],
     ["llama3.3:70b", ["completion", "tools"], 8192],
     ["gemma3:27b", ["completion", "vision"], 131072],
     ["nomic-embed-text", ["embedding"], 2048],

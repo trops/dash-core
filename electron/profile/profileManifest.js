@@ -21,6 +21,7 @@
  *     secretsToEnter: [...], leftOut: [{ kind, name, reason }] }
  */
 const { mapItems } = require("./secretFields");
+const { choiceOf } = require("../../src/utils/thinkingLevels");
 
 const PROFILE_MANIFEST_SCHEMA_VERSION = 2;
 
@@ -75,6 +76,7 @@ function botOverlay(bot) {
         : {},
     provider: b.provider || null,
     model: b.model || null,
+    ...choiceOf(b),
   };
 }
 

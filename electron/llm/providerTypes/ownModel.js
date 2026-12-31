@@ -14,7 +14,7 @@ module.exports = {
   label: aiProviderNames("own-model").label,
   logo: null,
   form: { fields: ["baseURL"], optional: ["apiKey"] },
-  // Its models say what each can do; no thinking level is sent yet.
+  // Its models say what each can do, thinking too (thinkingLevels.js).
   can: {
     chat: true,
     tools: true,

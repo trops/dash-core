@@ -1510,7 +1510,7 @@ describe("BotRunner — retries (US-023 AC1/AC2)", () => {
         replacementModel: async () => ({
           model: "claude-haiku-4-5",
           known: true,
-          takesEffort: false,
+          levels: [],
         }),
         modelName: (_p, id) => (id === "claude-haiku-4-5" ? "Haiku 4.5" : "X"),
       },

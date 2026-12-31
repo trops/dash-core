@@ -172,6 +172,10 @@ describe("a bot on the user's own server", () => {
     const ai = { defaults: { bots: { style: "thorough" } } };
     assert.equal(await think({}, ai), undefined);
     assert.equal(await think({ style: "normal" }, ai), false);
+    // Off or On (DASH-369); another model's level is the default: off.
+    assert.equal(await think({ thinking: "on" }), undefined);
+    assert.equal(await think({ thinking: "off" }, ai), false);
+    assert.equal(await think({ thinking: "max" }, ai), false);
   });
 
   it("sends its key when it has one", async () => {

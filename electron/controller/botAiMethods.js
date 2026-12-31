@@ -5,6 +5,7 @@
  *
  *   _modelPick        the AI and model a bot runs on
  *   _aiCredentials    its key, or an error that names the provider
+ *   _levelsOn         the thinking levels it has there (DASH-369)
  *   _aiFit            can that AI do what the bot needs?
  *   ownModelsRefused  which of the user's own models can't, for the pickers
  *   _checkAiSettings  the same, for a default in Settings › AI
@@ -28,6 +29,8 @@ const {
   readAi,
 } = require("../bots/aiDefaults");
 const { providerKind } = require("../llm/providerTypes");
+const profileMethods = require("./aiProfileMethods"); // DASH-369
+const { levelsFor } = require("../../src/utils/thinkingLevels");
 const { isServerUp } = require("../llm/ownServer");
 const {
   getCuratedModels,
@@ -57,6 +60,8 @@ const asProvider = (bot, pick) => ({
 const needsKey = (kind) => kind.form.fields.includes("apiKey");
 
 module.exports = {
+  ...profileMethods,
+
   /** A provider the user added, by id; null when it's gone. Never its key. */
   _savedAiProvider(id) {
     return (
@@ -70,6 +75,19 @@ module.exports = {
   _modelPick(bot, settings = this._store.getSettings()) {
     return pickAi(bot, settings, {
       savedProvider: (id) => this._savedAiProvider(id),
+    });
+  },
+
+  /** The thinking levels of the model a pick runs on: see levelsFor. */
+  _levelsOn(bot, pick) {
+    const own = pick.saved && pick.saved.config.models;
+    return levelsFor({
+      model: (own || getCuratedModels(pick.providerId)).find(
+        (m) => m.value === pick.model,
+      ),
+      engine: engineFor(bot, pick),
+      server: own ? pick.saved.config.server : null,
+      name: pick.name,
     });
   },
 
@@ -129,9 +147,10 @@ module.exports = {
    * Can a bot's AI do what the bot needs? See providerFits.
    * @param {object} bot  saved, or as it would be saved
    * @param {string[]|null} [connectors]  the user's Claude connectors
+   * @param {object} [settings]  the bot settings, when not as saved
    */
-  _aiFit(bot, connectors = null) {
-    const pick = this._modelPick(bot);
+  _aiFit(bot, connectors = null, settings = undefined) {
+    const pick = this._modelPick(bot, settings);
     if (pick.problem) {
       return { ok: false, reason: "Missing", message: pick.problem };
     }
@@ -191,7 +210,13 @@ module.exports = {
     const jobs = JOBS.filter(
       (job) =>
         patch.provider ||
-        (patch.defaults && patch.defaults[job] && patch.defaults[job].provider),
+        (patch.defaults &&
+          patch.defaults[job] &&
+          (patch.defaults[job].provider || patch.defaults[job].aiProfile)) ||
+        // A changed provider profile that's this job's default.
+        (patch.saveProfile &&
+          readAi({ ai: next }).defaults[job].aiProfile ===
+            patch.saveProfile.id),
     );
     for (const job of jobs) {
       const bot = someoneDoing(job);
@@ -258,13 +283,11 @@ module.exports = {
   async _replacementModel(gone) {
     const pick = await this._replacementPick(gone);
     if (!pick) return null;
-    const takesEffort = getCuratedModels(gone.providerId).some(
-      (m) =>
-        m.value === pick.model &&
-        m.reasoning &&
-        m.reasoning.control === "effort",
-    );
-    return { ...pick, takesEffort };
+    const { reasoning } =
+      getCuratedModels(gone.providerId).find((m) => m.value === pick.model) ||
+      {};
+    // It may not have the level the run was on.
+    return { ...pick, levels: (reasoning && reasoning.levels) || [] };
   },
 
   async _replacementPick({ botId, providerId, model }) {
@@ -278,6 +301,7 @@ module.exports = {
       // The provider it's on now, so its job's default can't move it.
       const same = {
         ...bot,
+        aiProfile: null,
         model: null,
         provider: this._modelPick(bot, settings).aiProvider,
       };

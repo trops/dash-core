@@ -14,6 +14,8 @@
  */
 "use strict";
 
+const { choiceOf } = require("../../src/utils/thinkingLevels");
+
 /**
  * @param {object} existing  the stored bot
  * @param {{definition: object, needs?: Array<{type: string, chosen: string|null}>}} member
@@ -43,9 +45,13 @@ function botUpdatePatch(existing, member, extra = {}) {
       : {}),
     ...extra,
   };
-  // Its style (effort) when the new version has one (DASH-348); the model
-  // it runs on here stays.
-  if (planned.style) patch.style = planned.style;
+  // How much it thinks and how long it answers, when the new version says
+  // (DASH-348); the model or provider profile it runs on here stays.
+  const answers = choiceOf(planned);
+  if (Object.keys(answers).length) {
+    const none = { style: null, thinking: null, answerLength: null };
+    Object.assign(patch, none, answers);
+  }
   for (const key of Object.keys(patch)) {
     if (patch[key] === undefined) delete patch[key];
   }

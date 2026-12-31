@@ -17,6 +17,7 @@
  */
 "use strict";
 
+const { claudeLevels } = require("../../src/utils/thinkingLevels");
 const { setFreshList, mergeLive } = require("./modelProviders");
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -34,10 +35,6 @@ const FAMILY = /^[a-z]{2,20}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // What replaces a retired model may be a family: "latest:sonnet".
 const TARGET = /^(?:latest:[a-z]{2,20}|[a-z0-9][a-z0-9.\-]{1,80})$/;
-const EFFORT_REASONING = {
-  control: "effort",
-  levels: ["low", "medium", "high"],
-};
 
 const text = (v, max) =>
   typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null;
@@ -59,7 +56,10 @@ function parseModel(m) {
   const effort =
     m.reasoning === "effort" ||
     (m.reasoning && m.reasoning.control === "effort");
-  out.reasoning = effort ? EFFORT_REASONING : null;
+  // Which levels goes by the model, whatever was saved before.
+  out.reasoning = effort
+    ? { control: "effort", ...claudeLevels(m.value) }
+    : null;
   if (m.pricing && price(m.pricing.input) !== null) {
     const output = price(m.pricing.output);
     if (output !== null) out.pricing = { input: m.pricing.input, output };

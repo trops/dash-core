@@ -5,7 +5,8 @@
  * Claude Code CLI, or an Anthropic API key), the default model and style for
  * each job, and the limits on a single run. Stored under `ai` in the bot
  * settings; every value is optional, and an unset one keeps the behaviour
- * from before the setting existed.
+ * from before the setting existed. The user's provider profiles are there
+ * too (aiProfiles.js); a job's default can be one.
  *
  * Pure (NFR-006): decisions only; botController applies them.
  */
@@ -13,6 +14,16 @@
 
 const { isDashTeam } = require("./dashTeam");
 const { isLead } = require("./teamLeads");
+const { readProfiles, withProfile } = require("./aiProfiles");
+const {
+  choiceOf,
+  hasLength,
+  hasThinking,
+  isAnswerLength,
+  isLevel,
+  lengthOf,
+  withChoice,
+} = require("../../src/utils/thinkingLevels");
 
 const BACKENDS = ["subscription", "api"];
 
@@ -38,15 +49,12 @@ const JOB_NAMES = {
   dashLead: "Dash Lead",
 };
 
-// Style → the effort Claude puts in, plus a line on how long to answer.
-const STYLES = {
-  brief: {
-    effort: "low",
-    line: "Keep your final answer to a line or two.",
-  },
-  normal: { effort: "medium", line: null },
-  thorough: { effort: "high", line: null },
-};
+// What a bot was set to before it had a thinking level and an answer length
+// (DASH-369); thinkingLevels.js says what each stands for.
+const STYLES = ["brief", "normal", "thorough"];
+
+/** What a bot set to answer short is told. */
+const SHORT_LINE = "Keep your final answer to a line or two.";
 
 /**
  * Run limits when the user hasn't set one. Steps for Create's roles are
@@ -81,13 +89,18 @@ function readAi(settings) {
   const ai = (settings && settings.ai) || {};
   const defaults = {};
   for (const job of JOBS) {
-    const d = (ai.defaults && ai.defaults[job]) || {};
+    // A provider profile's AI in place of its own.
+    const d = withProfile((ai.defaults && ai.defaults[job]) || {}, ai);
     defaults[job] = {
       model: text(d.model),
-      style: STYLES[d.style] ? d.style : null,
+      style: STYLES.includes(d.style) ? d.style : null,
       // The provider its model was picked from (DASH-358); null = "Run AI
       // with".
       provider: text(d.provider),
+      thinking: isLevel(d.thinking) ? d.thinking : null,
+      answerLength: isAnswerLength(d.answerLength) ? d.answerLength : null,
+      aiProfile: text(d.aiProfile),
+      ...(d.missingProfile ? { missingProfile: true } : {}),
     };
   }
   const lim = ai.limits || {};
@@ -99,6 +112,7 @@ function readAi(settings) {
     backend: BACKENDS.includes(ai.backend) ? ai.backend : "subscription",
     // "Run AI with" one of the user's saved providers, over `backend`.
     provider: text(ai.provider),
+    profiles: readProfiles(ai),
     defaults,
     limits,
     migrated: !!ai.migrated,
@@ -109,8 +123,10 @@ function readAi(settings) {
 
 /**
  * Apply a patch to the `ai` settings: { backend?, provider?, defaults?:
- * { <job>: { model?, provider?, style? } }, limits?: { <key>: number|null } }.
- * A new provider without a model clears the old one's model. Unknown jobs,
+ * { <job>: { model?, provider?, thinking?, answerLength?, aiProfile? } },
+ * limits?: { <key>: number|null } }. A new provider without a model clears
+ * the old one's model; a provider profile takes the place of all of a job's
+ * own, and picking a model takes the profile's place. Unknown jobs,
  * styles and limits are dropped; null or "" clears a value (a cleared limit
  * means no limit).
  */
@@ -130,7 +146,12 @@ function mergeAiSettings(current, patch) {
     const defaults = { ...(cur.defaults || {}) };
     for (const [job, d] of Object.entries(p.defaults)) {
       if (!JOBS.includes(job) || !d || typeof d !== "object") continue;
+      if (text(d.aiProfile)) {
+        defaults[job] = { aiProfile: d.aiProfile };
+        continue;
+      }
       const row = { ...(defaults[job] || {}) };
+      if (d.aiProfile !== undefined || text(d.model)) delete row.aiProfile;
       if (d.provider !== undefined && text(d.provider) !== text(row.provider)) {
         if (text(d.provider)) row.provider = d.provider;
         else delete row.provider;
@@ -141,10 +162,13 @@ function mergeAiSettings(current, patch) {
         else delete row.model;
       }
       if (d.style !== undefined) {
-        if (STYLES[d.style]) row.style = d.style;
+        delete row.thinking;
+        delete row.answerLength;
+        if (STYLES.includes(d.style)) row.style = d.style;
         else delete row.style;
       }
-      defaults[job] = row;
+      const { style: _s, thinking: _t, answerLength: _a, ...rest } = row;
+      defaults[job] = { ...rest, ...choiceOf(withChoice(row, d)) };
     }
     next.defaults = defaults;
   }
@@ -168,20 +192,29 @@ function backendProvider(ai) {
   return ai && ai.backend === "api" ? "anthropic" : "claude-code";
 }
 
-/** Its job's default: { model, provider, style }, each null when unset. */
+/** Its job's default: { model, provider, … }, each null when unset. */
 function defaultFor(bot, ai) {
   const d = ai && ai.defaults && ai.defaults[jobOf(bot)];
   return d || { model: null, provider: null, style: null };
 }
 
 /**
- * The style a run uses: the bot's own, else its job's default, else none.
- * @returns {{ style: string, effort: string, line: string|null } | null}
+ * How much a run thinks and how long it answers: the bot's own, else its
+ * job's default. A provider profile sets both, also when it leaves one to
+ * the model.
+ * @param {object} bot  as its provider profile sets it (withProfile)
+ * @returns {{ thinking: object|null, answerLength: "normal"|"short"|null }}
+ *   thinking: what levelOf() reads the level from, for the model it runs on
  */
-function styleFor(bot, ai) {
-  const own = bot && STYLES[bot.style] ? bot.style : null;
-  const style = own || defaultFor(bot, ai).style || null;
-  return style ? { style, ...STYLES[style] } : null;
+function answersFor(bot, ai) {
+  const own = bot || {};
+  const job = defaultFor(bot, ai);
+  const from = (has) => (own.aiProfile || has(own) ? own : job);
+  const thinking = from(hasThinking);
+  return {
+    thinking: hasThinking(thinking) ? choiceOf(thinking) : null,
+    answerLength: lengthOf(from(hasLength)),
+  };
 }
 
 /**
@@ -249,14 +282,14 @@ module.exports = {
   BACKENDS,
   JOBS,
   JOB_NAMES,
-  STYLES,
+  SHORT_LINE,
   LIMIT_DEFAULTS,
   jobOf,
   readAi,
   mergeAiSettings,
   backendProvider,
   defaultFor,
-  styleFor,
+  answersFor,
   runLimitsFor,
   defaultMonthlyLimitFor,
   runsAgainWithinHour,
