@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   Button3,
-  ButtonIcon3,
   Field,
   InputText,
   NumberStepper,
@@ -17,6 +16,8 @@ import {
   limitValue,
   providerOptionsFrom,
 } from "../../Settings/details/botDetailOptions";
+import { AnswerFields } from "../../Settings/aiProviders/ThinkingField";
+import { choiceOf } from "../../Settings/aiProviders/ownModels";
 import { SELECT_PAD } from "./parts";
 
 // Max turns with no default from Settings › AI to start the stepper on.
@@ -41,30 +42,13 @@ export function turnsState(stepsLimit, defaultSteps) {
 export const TURNS_HELP =
   "The most steps one run of this bot may take; a step is one tool use. A run that reaches it stops and says so. Use Dash default to follow Settings › AI models › Run limits.";
 
-// How much it thinks, in the board's words (DASH-313). Bot settings: a
-// select; Add bot: three chips.
-export const THINK_OPTIONS = [
-  { value: "normal", label: "Standard", chip: "Standard" },
-  { value: "brief", label: "Brief: a line or two, cheapest", chip: "Quick" },
-  {
-    value: "thorough",
-    label: "Deep: slower, better on hard tickets",
-    chip: "Deep",
-  },
-];
-
-// Add bot's chips, in the board's order: Quick, Standard, Deep.
-const CHIP_ORDER = ["brief", "normal", "thorough"];
-
-/** The style shown: its own, else the one it gets from Settings › AI. */
-export const thinkValue = (style, jobStyle) => style || jobStyle || "normal";
-
 const defaultHint = (v, unit = "") =>
   v ? `Default · ${unit === "$" ? "$" + v : v + unit}` : "Default · no limit";
 
 /**
- * Model: where its AI comes from, which model, how much it thinks, how
- * long one run may go on (Max turns, cost, minutes), and the engine.
+ * Model: its provider profile, or which model, how much it thinks and how
+ * long it answers; where its AI comes from, how long one run may go on (Max
+ * turns, cost, minutes), and the engine.
  */
 export const ModelPage = ({ form }) => {
   const t = useDashTokens();
@@ -81,9 +65,9 @@ export const ModelPage = ({ form }) => {
     model,
     setModel,
     defaultChoice,
-    style,
-    setStyle,
-    jobStyle,
+    aiProfile,
+    setAiProfile,
+    answering,
     engine,
     setEngine,
     stepsLimit,
@@ -114,7 +98,34 @@ export const ModelPage = ({ form }) => {
       String(v || "").trim() && limitValue(v, decimal) === undefined,
   );
   const newBot = !!form.newBot;
-  const think = thinkValue(style, jobStyle);
+  // With a provider profile, what it sets shows greyed.
+  const { profile } = answering;
+  const byProfile = !!aiProfile && !program;
+  const profileField = (
+    <Field label="Provider profile" hint={answering.hint} hintBelow>
+      <SelectInput
+        padding={SELECT_PAD}
+        ariaLabel="Provider profile"
+        singleLine
+        value={aiProfile}
+        onChange={(id) => {
+          const option = answering.options.find((o) => o.value === id);
+          if (option && !option.disabled) setAiProfile(id);
+        }}
+        options={answering.options}
+      />
+    </Field>
+  );
+  const answerFields = (
+    <AnswerFields
+      on={answering.on}
+      rows={answering.rows}
+      onThinking={answering.setThinking}
+      onLength={answering.setLength}
+      disabled={byProfile}
+      padding={SELECT_PAD}
+    />
+  );
   const modelField = (
     <Field label="Model">
       <ModelPicker
@@ -122,8 +133,13 @@ export const ModelPage = ({ form }) => {
         padding={SELECT_PAD}
         singleLine
         models={modelOptions}
-        value={model}
+        value={
+          profile && byProfile
+            ? choiceOf(profile.provider, profile.model)
+            : model
+        }
         onChange={setModel}
+        disabled={byProfile}
         first={[defaultChoice]}
         servers={program ? [] : form.servers}
         why={form.ownWhy}
@@ -149,48 +165,11 @@ export const ModelPage = ({ form }) => {
     <>
       {program ? (
         <ProgramPicker step={step} onChange={setStep} />
-      ) : newBot ? (
-        // Add bot (the board): how much it thinks, as three chips; its
-        // model is the team default until changed in Bot settings.
-        <Field label="How much it thinks">
-          <div
-            className="flex flex-row flex-wrap gap-2"
-            role="group"
-            aria-label="How much it thinks"
-          >
-            {CHIP_ORDER.map((v) =>
-              THINK_OPTIONS.find((o) => o.value === v),
-            ).map((o) => (
-              <ButtonIcon3
-                key={o.value}
-                size="sm"
-                shape="square"
-                className="font-medium"
-                text={o.chip}
-                selected={think === o.value}
-                ariaPressed={think === o.value}
-                onClick={() => setStyle(o.value)}
-              />
-            ))}
-          </div>
-        </Field>
       ) : (
         <>
-          {modelField}
-          <Field label="How much it thinks">
-            <SelectInput
-              padding={SELECT_PAD}
-              ariaLabel="How much it thinks"
-              // Always one of the three: no "Select an option" line.
-              placeholder=""
-              value={think}
-              onChange={setStyle}
-              options={THINK_OPTIONS.map(({ value, label }) => ({
-                value,
-                label,
-              }))}
-            />
-          </Field>
+          {profileField}
+          {newBot ? null : modelField}
+          {newBot ? null : answerFields}
         </>
       )}
       <div data-testid="bot-run-limits" className="flex flex-col gap-4">
@@ -221,7 +200,7 @@ export const ModelPage = ({ form }) => {
             more
               ? "Less"
               : newBot
-                ? "More: model, model source, cost and time limits, engine"
+                ? "More: model, thinking, answer length, model source, cost and time limits, engine"
                 : "More: model source, cost and time limits"
           }
           onClick={() => setMore(!more)}
@@ -230,15 +209,21 @@ export const ModelPage = ({ form }) => {
       {more ? (
         <>
           {newBot && !program ? modelField : null}
+          {newBot && !program ? answerFields : null}
           <Field
             label="Model source"
-            hint="Which AI powers it: an API key from your Anthropic, OpenAI or xAI providers, or Claude Code (CLI), which uses your Claude login with no API key."
+            hint="Which AI powers it: an API key from your Anthropic, OpenAI or xAI providers, your own server, or Claude Code (CLI), which uses your Claude login with no API key."
             hintBelow
           >
             <SelectInput
               padding={SELECT_PAD}
               ariaLabel="Model source"
-              value={provider}
+              value={
+                byProfile
+                  ? (profile && profile.provider) || "default"
+                  : provider
+              }
+              disabled={byProfile}
               onChange={setProvider}
               options={[
                 defaultProviderOption(ai),

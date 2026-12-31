@@ -5,6 +5,7 @@ import { PROGRAM_SOURCE } from "../../Bots/programView";
 import { PageHead } from "@trops/dash-react";
 import { resultNameFor } from "./resultNames";
 import { JOB_ROWS, effectiveJobModel } from "../sections/aiSettingsText";
+import { answersFrom, botAnswers, savedAnswers } from "./botAnswers";
 import { choiceLabel, choiceNow, isLatest } from "../modelChoices";
 import {
   choiceName,
@@ -126,7 +127,7 @@ export const BotDetail = ({
     () => (bot && helps ? usesOf(bot, bots, bot.workspaceId) : {}),
     [bot, helps, bots],
   );
-  // Settings › AI: the backend, each job's default model and style, limits.
+  // Settings › AI: the backend, provider profiles, each job's default, limits.
   const [ai, setAi] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -146,10 +147,12 @@ export const BotDetail = ({
   // would run on otherwise: picking one of those goes back to it.
   const { servers } = useAiProviders();
   const onOwn = /^aip_/.test(provider || "");
+  // Its provider profile, in place of the AI settings here (DASH-369).
+  const [aiProfile, setAiProfile] = useState(from?.aiProfile || "");
   const effectiveProvider =
-    usesDefault || onOwn ? backendProviderOf(ai) : provider;
+    usesDefault || onOwn || aiProfile ? backendProviderOf(ai) : provider;
   const [model, setModel] = useState(from?.model || "");
-  const [style, setStyle] = useState(from?.style || "");
+  const [answers, setAnswers] = useState(() => answersFrom(from));
   const ownLimits = from?.runLimits || {};
   const limitText = (v) => (v === undefined || v === null ? "" : String(v));
   const [stepsLimit, setStepsLimit] = useState(limitText(ownLimits.steps));
@@ -284,7 +287,8 @@ export const BotDetail = ({
     step,
     model,
     engine,
-    style,
+    aiProfile,
+    answers,
     stepsLimit,
     costLimit,
     minutesLimit,
@@ -445,10 +449,9 @@ export const BotDetail = ({
         }.`
       : null;
 
-  // The model and style it gets from Settings › AI, for the "Default" options.
+  // The model it gets from Settings › AI, for the "Default" options.
   const job = jobOfBot(bot);
   const jobModel = ai ? effectiveJobModel(job, ai, modelOptions) : null;
-  const jobStyle = ai && ai.defaults[job] ? ai.defaults[job].style : null;
   const runDefaults = ai
     ? {
         steps: ["planner", "builder", "checker", "scout"].includes(job)
@@ -518,6 +521,12 @@ export const BotDetail = ({
     },
     servers,
   );
+
+  const answering = botAnswers({
+    ...{ ai, job, aiProfile, answers, setAnswers, provider, engine },
+    ...{ models: modelOptions, servers, model: modelChoice || jobModel, why },
+    ownModel: !!modelChoice,
+  });
 
   const toggleServer = (serverName) => {
     setSelectedServers((prev) =>
@@ -683,8 +692,8 @@ export const BotDetail = ({
       step: program ? step : null,
       model: model.trim() || null,
       engine: engine || null,
-      // Settings › AI's default unless the bot has its own.
-      style: style || null,
+      // Its provider profile, or how it answers; else Settings › AI's.
+      ...savedAnswers(aiProfile, answers),
       runLimits: Object.fromEntries(
         [
           ["steps", limitValue(stepsLimit, false)],
@@ -815,7 +824,7 @@ export const BotDetail = ({
     ...{ setProvider: pickSource, servers, ownWhy: why },
     ...{ setStep, modelOptions, defaultChoice },
     ...{ model: modelChoice, setModel: pickModel },
-    ...{ style, setStyle, jobStyle, engine, setEngine, stepsLimit },
+    ...{ aiProfile, setAiProfile, answering, engine, setEngine, stepsLimit },
     ...{ setStepsLimit, costLimit, setCostLimit, minutesLimit },
     ...{ setMinutesLimit, runDefaults },
     ...{ dirty, publishes, relabelResult },

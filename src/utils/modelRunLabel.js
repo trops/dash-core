@@ -4,6 +4,8 @@
  * took. Pure.
  */
 
+import { LEVEL_NAMES } from "./thinkingLevels";
+
 const FAMILY = "(opus|sonnet|haiku|fable)";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -27,9 +29,14 @@ export function modelName(id) {
   return s;
 }
 
-/** "thorough" → "Thorough"; nothing for none. */
+/**
+ * How much it thought: "xhigh" → "Extra", "off" → "Thinking off", an older
+ * run's "thorough" → "Thorough"; nothing for none.
+ */
 export function styleName(style) {
   const s = String(style || "").trim();
+  if (s === "off" || s === "on") return `Thinking ${s}`;
+  if (LEVEL_NAMES[s]) return LEVEL_NAMES[s];
   return s ? cap(s) : null;
 }
 

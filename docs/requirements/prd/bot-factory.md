@@ -401,7 +401,7 @@ Expected: At 7:00 on weekdays, bot runs; activity log shows trigger "schedule".
 -   [x] AC40: Deleting a provider profile asks what its bots use instead: the same settings as their own, or another profile. _(DASH-369)_
 -   [x] AC41: A published bot carries its thinking level and answer length, never its provider profile, provider or model. An account file carries the profile and its settings; on a computer without that profile the bot gets the settings. _(DASH-369)_
 -   [x] AC42: `create_bot` and `update_bot` take `providerProfile`, `thinking` and `answerLength`; `list_bots` shows them and the provider profiles there are. _(DASH-369)_
--   [ ] AC43: The screens: a bot's Model page and Add bot pick a provider profile or its own settings; Settings › AI models lists, makes, changes and deletes provider profiles; the defaults have Thinks and Answers. _(DASH-369, drawings 9–11; next PR)_
+-   [x] AC43: The screens: a bot's Model page and Add bot pick a provider profile or its own settings; Settings › AI models lists, makes, changes and deletes provider profiles; the defaults have Thinks and Answers. _(DASH-369, drawings 9–11)_
 
 **Edge Cases:**
 

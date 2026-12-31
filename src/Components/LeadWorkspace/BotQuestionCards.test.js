@@ -109,7 +109,7 @@ describe("the board's states", () => {
     expect(card).toHaveTextContent("Keeps docs in step with code changes.");
     expect(card).toHaveTextContent("write-docs");
     expect(card).toHaveTextContent("GitHub: read, push");
-    expect(card).toHaveTextContent("Standard");
+    expect(card).toHaveTextContent("Medium thinking, normal answers");
     fireEvent.click(screen.getByRole("button", { name: "Create Docs" }));
     fireEvent.click(screen.getByRole("button", { name: "Open full settings" }));
     expect(create).toHaveBeenCalled();
@@ -186,11 +186,11 @@ describe("pure parts", () => {
       ["SOUL.md", "—"],
       ["Skills", "None"],
       ["Tools", "None"],
-      ["Model", "Standard"],
+      ["Model", "Your Bots default"],
     ]);
     expect(draftRows({ ...DOCS, style: "thorough" })[3]).toEqual([
       "Model",
-      "Deep",
+      "High thinking, normal answers",
     ]);
   });
   it("builtBotId", () => {

@@ -26,6 +26,9 @@ export function whatsOnIt(usage) {
   const parts = [];
   if (k.widget) parts.push(plural(k.widget, "widget", "widgets"));
   if (k.bot) parts.push(plural(k.bot, "bot", "bots"));
+  if (k.profile) {
+    parts.push(plural(k.profile, "provider profile", "provider profiles"));
+  }
   const defaults = (k.default || 0) + (k.teamPick || 0);
   if (defaults) parts.push(plural(defaults, "default", "defaults"));
   if (parts.length <= 1) return parts.join("");
@@ -62,6 +65,9 @@ export function usageRows(usage) {
     });
   }
   for (const b of usage.bots || []) rows.push({ name: b.name, count: "bot" });
+  for (const name of usage.profiles || []) {
+    rows.push({ name, count: "provider profile" });
+  }
   for (const c of usage.defaultJobs || []) {
     rows.push({ name: c, count: "default" });
   }

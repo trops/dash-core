@@ -748,6 +748,7 @@ function SelectInput({
   options = [],
   placeholder,
   ariaLabel,
+  disabled,
 }) {
   return React.createElement(
     "label",
@@ -757,13 +758,14 @@ function SelectInput({
       "select",
       {
         value: value,
+        disabled: !!disabled,
         onChange: (e) => onChange(e.target.value),
         "aria-label": label || ariaLabel || placeholder,
       },
       options.map((o) =>
         React.createElement(
           "option",
-          { key: o.value, value: o.value },
+          { key: o.value, value: o.value, disabled: !!o.disabled },
           o.label,
         ),
       ),

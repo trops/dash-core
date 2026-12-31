@@ -12,7 +12,7 @@ import { BotDetail } from "../../../test-utils/BotDetailHarness";
 
 // Model source and Engine sit behind the Model page's More.
 const openMore = () => {
-  const more = screen.queryByText(/^More: model source/);
+  const more = screen.queryByText(/^More: model/);
   if (more) fireEvent.click(more);
 };
 const modelSource = () => {
@@ -838,10 +838,22 @@ describe("BotDetail — Dash team role (CRE-011)", () => {
 });
 
 describe("BotDetail — Settings › AI defaults", () => {
+  const reasoning = {
+    levels: ["low", "medium", "high", "xhigh", "max"],
+    recommended: "medium",
+  };
   const MODELS = [
     { value: "claude-opus-5-5", label: "Claude Opus 5.5", tier: "deep" },
     { value: "claude-haiku-5-5", label: "Claude Haiku 5.5", tier: "fast" },
-  ];
+  ].map((m) => ({ ...m, reasoning }));
+  const EVERYDAY = {
+    id: "apr_1",
+    name: "Everyday",
+    provider: null,
+    model: "claude-opus-5-5",
+    thinking: "max",
+    answerLength: "short",
+  };
   const limits = {
     steps: 25,
     createSteps: 80,
@@ -855,6 +867,7 @@ describe("BotDetail — Settings › AI defaults", () => {
         getSettings: jest.fn(async () => ({
           aiResolved: {
             backend: "api",
+            profiles: [EVERYDAY],
             defaults: {
               bots: { model: "claude-haiku-5-5", style: "brief" },
               leads: { model: null, style: null },
@@ -898,10 +911,14 @@ describe("BotDetail — Settings › AI defaults", () => {
         name: "Default (from Settings › AI models)",
       }),
     ).toBeInTheDocument();
-    // How much it thinks shows the style it gets from Settings › AI.
+    // What it gets from Settings › AI (an older "Brief") shows.
     await waitFor(() =>
-      expect(screen.getByLabelText("How much it thinks")).toHaveValue("brief"),
+      expect(screen.getByLabelText("How much it thinks")).toHaveValue("low"),
     );
+    expect(screen.getByLabelText("Answer length")).toHaveValue("short");
+    expect(
+      screen.getByText("Uses your Bots default: Haiku 5.5."),
+    ).toBeInTheDocument();
     // Max turns starts on Settings › AI's 25.
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("25");
     expect(screen.getByText("Dash default")).toBeInTheDocument();
@@ -914,25 +931,30 @@ describe("BotDetail — Settings › AI defaults", () => {
     const def = onSave.mock.calls[0][0];
     expect(def.provider).toBeNull();
     expect(def.model).toBeNull();
-    expect(def.style).toBeNull();
+    expect(def).toMatchObject({
+      style: null,
+      thinking: null,
+      answerLength: null,
+      aiProfile: null,
+    });
     expect(def.runLimits).toEqual({});
   });
 
-  it("a bot can have its own style and run limits", async () => {
+  it("a bot can have its own thinking, answer length and run limits", async () => {
     const onSave = jest.fn().mockResolvedValue({});
     render(<BotDetail isCreating providers={{}} onSave={onSave} />);
+    openMore();
     await waitFor(() =>
-      expect(screen.getByLabelText("How much it thinks")).toHaveValue("brief"),
+      expect(screen.getByLabelText("How much it thinks")).toHaveValue("low"),
     );
     fill();
     fireEvent.change(screen.getByLabelText("How much it thinks"), {
-      target: { value: "thorough" },
+      target: { value: "xhigh" },
     });
     // 25 → 60 in steps of 5.
     for (let i = 0; i < 7; i++)
       fireEvent.click(screen.getByLabelText("More turns"));
     expect(screen.getByTestId("stepper-value")).toHaveTextContent("60");
-    openMore();
     fireEvent.change(screen.getByLabelText("Cost per run"), {
       target: { value: "$2.50" },
     });
@@ -942,8 +964,60 @@ describe("BotDetail — Settings › AI defaults", () => {
     });
     fireEvent.click(screen.getByText("Create bot"));
     const def = onSave.mock.calls[0][0];
-    expect(def.style).toBe("thorough");
+    expect(def).toMatchObject({ thinking: "xhigh", answerLength: null });
     expect(def.runLimits).toEqual({ steps: 60, costPerRun: 2.5 });
+  });
+
+  const pickProfile = (value) =>
+    fireEvent.change(screen.getByLabelText("Provider profile"), {
+      target: { value },
+    });
+
+  it("a provider profile sets the model, thinking and answers, greyed", async () => {
+    const onSave = jest.fn().mockResolvedValue({});
+    const bot = {
+      id: "b1",
+      name: "Helper",
+      instructions: "Help.",
+      model: "claude-haiku-5-5",
+      style: "thorough",
+    };
+    render(<BotDetail bot={bot} providers={{}} onSave={onSave} />);
+    openMore();
+    await screen.findByRole("option", { name: "Everyday" });
+    expect(screen.getByLabelText("How much it thinks")).toHaveValue("high");
+    pickProfile("apr_1");
+    for (const [label, value] of [
+      ["Model", "claude-opus-5-5"],
+      ["How much it thinks", "max"],
+      ["Answer length", "short"],
+      ["Model source", "default"],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveValue(value);
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+    // Back to no profile: its own choices are still there.
+    pickProfile("");
+    expect(screen.getByLabelText("Model")).toHaveValue("claude-haiku-5-5");
+    expect(screen.getByLabelText("How much it thinks")).toHaveValue("high");
+    pickProfile("apr_1");
+    fireEvent.click(screen.getByText("Save"));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      aiProfile: "apr_1",
+      provider: null,
+      model: null,
+      style: null,
+      thinking: null,
+      answerLength: null,
+    });
+  });
+
+  it("a deleted provider profile says so", async () => {
+    const bot = { id: "b1", name: "H", instructions: "x", aiProfile: "gone" };
+    render(<BotDetail bot={bot} providers={{}} onSave={jest.fn()} />);
+    expect(
+      await screen.findByRole("option", { name: "A deleted provider profile" }),
+    ).toBeInTheDocument();
   });
 });
 

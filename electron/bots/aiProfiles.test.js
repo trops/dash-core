@@ -63,7 +63,7 @@ const FREE = {
   answerLength: "short",
 };
 
-function controller({ bots = [], ...ai } = {}) {
+function controller({ bots = [], connectors = [], ...ai } = {}) {
   let settings = { ai: { profiles: [DEEP, FREE], ...ai } };
   const byId = new Map(
     bots.map((b) => [b.id, { name: b.id, builtinTools: "none", ...b }]),
@@ -74,7 +74,7 @@ function controller({ bots = [], ...ai } = {}) {
     _botsRoot: stubDir,
     _getMainWindow: () => null,
     _notifyListChanged() {},
-    _providers: { listProviders: () => ({ providers: [] }) },
+    _providers: { listProviders: () => ({ providers: connectors }) },
     _aiProviders: { list: () => [HOME], keyFor: () => null },
     _store: {
       getSettings: () => settings,
@@ -180,10 +180,7 @@ describe("a change some bots can't follow", () => {
     const self = controller({ bots });
     const change = { saveProfile: toFree };
     const [stuck, ...more] = self.whoCantFollow(change);
-    assert.deepEqual(
-      [stuck.name, stuck.now, more.length],
-      ["coder", "Deep work", 0],
-    );
+    assert.deepEqual([stuck.name, stuck.now, more.length], ["coder", null, 0]);
     assert.throws(() => save(self, change), /coder can't use it/);
     assert.equal(run(self, self.bot("chat")).model, "claude-opus-5-5");
 
@@ -207,6 +204,24 @@ describe("a change some bots can't follow", () => {
     save(self, { ...change, keep: true });
     assert.equal(self.bot("chat").aiProfile, undefined);
     assert.equal(self.bot("coder").aiProfile, "apr_deep");
+  });
+
+  it("one that only the switch to an API key stops isn't the defaults' fault", () => {
+    const self = controller({
+      connectors: [{ name: "Gmail (Claude)", providerClass: "connector" }],
+      bots: [{ id: "mail", mcpServers: ["Gmail (Claude)"] }],
+    });
+    const defaults = { bots: { model: "latest:haiku", thinking: "low" } };
+    const change = { backend: "api", defaults };
+    assert.equal(self.whoCantFollow({ defaults }).length, 0);
+    assert.equal(self.whoCantFollow(change).length, 0);
+    save(self, change);
+    assert.equal(self.ai().backend, "api");
+    // It is stopped by the switch, so this isn't a bot that never needed it.
+    assert.equal(
+      self._aiFit(self.bot("mail"), self._connectorNames()).ok,
+      false,
+    );
   });
 });
 
@@ -237,6 +252,28 @@ describe("deleting a provider profile", () => {
     assert.throws(() => remove("apr_gone"), /use instead/);
     remove("apr_free");
     assert.equal(self.bot("a").aiProfile, "apr_free");
+  });
+
+  it("asks nobody whose settings go along; asks who can't use the other", () => {
+    const self = controller({
+      bots: [...bots, { ...bots[0], id: "coder", builtinTools: "all" }],
+    });
+    const own = { removeProfile: { id: "apr_deep", to: "own" } };
+    const other = { removeProfile: { id: "apr_deep", to: "apr_free" } };
+    assert.deepEqual(self.whoCantFollow(own), []);
+    // The one it uses goes, so there's none to stay on by name.
+    assert.deepEqual(
+      self.whoCantFollow(other).map((b) => [b.name, b.now]),
+      [["coder", null]],
+    );
+    assert.throws(() => save(self, other), /coder can't use it/);
+    save(self, { ...other, keep: true });
+    assert.equal(self.bot("a").aiProfile, "apr_free");
+    assert.deepEqual(on(self, self.bot("coder")), [
+      "claude-opus-5-5",
+      "xhigh",
+      false,
+    ]);
   });
 });
 

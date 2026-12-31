@@ -15,6 +15,7 @@ import {
 import { BotCharacter } from "../Bots/BotCharacter";
 import { avatarFamily, initialsOf } from "./botSummary";
 import { botSummary } from "../Bots/Workflow/WorkflowParts";
+import { useProfileName } from "../Settings/aiProviders/useProfileName";
 import { botRoles } from "../Dashboard/SettingsPages/TeamPage";
 import { capOf, capText } from "../Bots/SettingsPages/SpendPage";
 import { TeamSetupBadge } from "../Bots/TeamSetupBanner";
@@ -211,6 +212,7 @@ export const BotDirectorySummary = ({
     (r) => r && r.id === bot.id,
   );
   const cap = capOf(row);
+  const profile = useProfileName(bot);
   // A bot built into Dash: what it does, and that Dash sets the rest.
   const rows = builtIn
     ? [
@@ -220,7 +222,10 @@ export const BotDirectorySummary = ({
         ["Model", "Set by Dash"],
         ["Spending cap", "Set by Dash"],
       ]
-    : [...botSummary(bot), ["Spending cap", cap ? capText(cap) : "No cap"]];
+    : [
+        ...botSummary(bot, profile),
+        ["Spending cap", cap ? capText(cap) : "No cap"],
+      ];
   const teamRows = builtIn
     ? [dashTeamRow(bot)]
     : teams.map((tm) => {

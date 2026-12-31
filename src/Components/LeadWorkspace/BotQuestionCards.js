@@ -33,6 +33,7 @@ import {
 } from "../Create/planChecklist";
 
 const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
+import { answersText } from "../Settings/aiProviders/providerProfiles";
 
 /** The new bots a plan makes. Pure. */
 export function newBots(plan) {
@@ -98,12 +99,11 @@ export function draftRows(piece) {
         : null,
     )
     .filter(Boolean);
-  const STYLES = { brief: "Quick", normal: "Standard", thorough: "Deep" };
   return [
     ["SOUL.md", what || "—"],
     ["Skills", list(p.skills).join(", ") || "None"],
     ["Tools", tools.join(" · ") || "None"],
-    ["Model", (p.style && STYLES[p.style]) || p.model || "Standard"],
+    ["Model", answersText(p) || p.model || "Your Bots default"],
   ];
 }
 

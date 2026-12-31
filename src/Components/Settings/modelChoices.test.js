@@ -156,7 +156,8 @@ describe("modelChoices", () => {
   test("cheaper defaults follow the newest of their family", () => {
     expect(cheaperDefaults(MODELS).bots).toEqual({
       model: "latest:haiku",
-      style: "brief",
+      thinking: "low",
+      answerLength: "short",
     });
   });
 
