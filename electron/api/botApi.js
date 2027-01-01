@@ -417,6 +417,7 @@ const botApi = {
   /**
    * Ask a lead; `continueConversation` resumes its session for follow-ups.
    * Streams on onStream; resolves to the run record (answer in `output`).
+   * `shown`: what was typed, when the question carries more; names its job.
    */
   askLead: (
     botId,
@@ -424,6 +425,7 @@ const botApi = {
     continueConversation = false,
     via = null,
     conversationId = null,
+    shown = null,
   ) =>
     ipcRenderer.invoke(BOTS_ASK_LEAD, {
       botId,
@@ -431,6 +433,7 @@ const botApi = {
       continueConversation,
       via,
       conversationId,
+      shown,
     }),
   /** Keep a picture for a lead (LW-PIC), a data URL: { file } or { error }. */
   keepPicture: (dataUrl) => ipcRenderer.invoke(BOTS_KEEP_PICTURE, { dataUrl }),
@@ -449,7 +452,7 @@ const botApi = {
     botId,
     text,
     pictures,
-    { continueConversation = false, conversationId = null } = {},
+    { continueConversation = false, conversationId = null, shown = null } = {},
   ) =>
     ipcRenderer.invoke(BOTS_ASK_WITH_PICTURES, {
       botId,
@@ -457,6 +460,7 @@ const botApi = {
       pictures,
       continueConversation,
       conversationId,
+      shown,
     }),
   /**
    * Team leads by dashboard for the AI Assistant's "To:" picker (TEAM-013):
@@ -472,10 +476,13 @@ const botApi = {
   // ---- Jobs: each chain of work through a team lead (DASH-28, DASH-31) ----
   /**
    * Jobs, newest change first; one dashboard's with workspaceId. Options:
-   * `open` — only those still going; `limit` — at most that many.
+   * `open` — only those still going; `limit` — at most that many; `work` —
+   * without questions to a lead.
    */
-  listJobs: (workspaceId = null, { open = false, limit = null } = {}) =>
-    ipcRenderer.invoke(BOTS_LIST_JOBS, { workspaceId, open, limit }),
+  listJobs: (
+    workspaceId = null,
+    { open = false, limit = null, work = false } = {},
+  ) => ipcRenderer.invoke(BOTS_LIST_JOBS, { workspaceId, open, limit, work }),
   /** One job with its steps, or null. */
   getJob: (jobId) => ipcRenderer.invoke(BOTS_GET_JOB, { jobId }),
   /** Stop every bot still running in the job. */

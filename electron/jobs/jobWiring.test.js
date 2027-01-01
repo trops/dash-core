@@ -560,6 +560,28 @@ describe("jobs for the screens (DASH-31)", () => {
     assert.equal(listJobs({ limit: 1 }).length, 1);
   });
 
+  it("work: no questions to a lead, before the limit counts (DASH-370)", () => {
+    const ctl = fakeCtl();
+    const start = (title, startedBy) =>
+      ctl._jobs.startJob({
+        workspaceId: "ws1",
+        leadId: "lead",
+        title,
+        startedBy,
+      });
+    const real = start("real", { kind: "task" });
+    const asked = start("asked", { kind: "you" });
+    ctl._jobs.startStep(asked.id, { botId: "lead", botName: "Lead" });
+    const listJobs = botController.listJobs.bind(ctl);
+    const ids = (opts) => listJobs(opts).map((j) => j.id);
+    assert.equal(ids({}).length, 2);
+    assert.deepEqual(ids({ work: true, limit: 1 }), [real.id]);
+    assert.deepEqual(ids({ work: true, open: true }), [real.id]);
+    // It asks a bot: now it's work.
+    ctl._jobs.startStep(asked.id, { botId: "des", botName: "Designer" });
+    assert.equal(ids({ work: true }).length, 2);
+  });
+
   it("old finished jobs go only when the user turned that on", () => {
     const ctl = fakeCtl();
     const job = ctl._jobs.startJob({

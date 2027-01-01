@@ -4,19 +4,26 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJobs } from "../../hooks/useJobs";
 import { JobBadge } from "./JobsPage";
 import { OpenJobContext } from "./openJobContext";
+import { isQuestion } from "../../utils/leadQuestion";
 import { STEP_STATUS, aheadText, shownStatus, tookText } from "./jobText";
 
-/** The newest job asked in a conversation, or null. */
+const GOING = ["running", "queued", "needs-you"];
+
+/**
+ * The job a conversation set going, or null. A question the lead answered
+ * itself isn't one (DASH-370): after it, only a job from before that's
+ * still going shows.
+ */
 export function jobForConversation(jobs, conversationId) {
   if (!conversationId) return null;
   const id = String(conversationId);
-  return (
-    (jobs || []).find(
-      (j) =>
-        String(j.conversationId || "") === id ||
-        (j.steps || []).some((s) => String(s.conversationId || "") === id),
-    ) || null
+  const mine = (jobs || []).filter(
+    (j) =>
+      String(j.conversationId || "") === id ||
+      (j.steps || []).some((s) => String(s.conversationId || "") === id),
   );
+  if (!mine.length || !isQuestion(mine[0])) return mine[0] || null;
+  return mine.find((j) => !isQuestion(j) && GOING.includes(j.status)) || null;
 }
 
 /** "Designer done · Drafter running" — each step in a few words. */
@@ -32,7 +39,8 @@ export function stepsLine(job) {
 /**
  * JobStrip — under a team lead's latest answer (DASH-31): the job that
  * answer set going, step by step, until it's done, with a way to the Jobs
- * page. Nothing when the conversation started no job.
+ * page. Nothing when the conversation started no job, or the lead just
+ * answered (DASH-370).
  *
  * @param {boolean} [atAnswer]  it's under the lead's answer. Once the chat
  *   has moved on (a fix sent to the Builder), a done job isn't shown: its

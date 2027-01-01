@@ -391,6 +391,7 @@ const DashboardStageInner = ({
   // is a stage of one is counted with its job, not twice.
   const { jobs: dashboardJobs } = useJobs(workspaceSelected?.id ?? null, {
     open: true,
+    work: true,
     skip: workspaceSelected?.id == null,
   });
   const goalsInJobs = new Set(

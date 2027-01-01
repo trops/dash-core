@@ -305,6 +305,46 @@ test("the job waiting on you is listed first and picked on open (DASH-339)", asy
   expect(screen.getByTestId("job-detail-pane")).toBeInTheDocument();
 });
 
+test("a question to the lead isn't listed; its link still opens it (DASH-370)", async () => {
+  mockGoalsApi([]);
+  const base = { workspaceId: "7", leadId: "l", status: "done" };
+  const question = {
+    ...base,
+    id: "job_q",
+    number: 14,
+    title: "Anything urgent?",
+    startedBy: { kind: "you" },
+    steps: [{ id: "s", botId: "l", botName: "Lead", status: "done" }],
+  };
+  const work = {
+    ...base,
+    id: "job_w",
+    number: 13,
+    title: "Fix it",
+    startedBy: { kind: "task" },
+    steps: [],
+  };
+  const all = [question, work];
+  window.mainApi.bots = {
+    listJobs: jest.fn(async () => all),
+    getJob: jest.fn(async (id) => all.find((j) => j.id === id)),
+  };
+  render(
+    <GoalsView
+      workspace={{ id: 7, name: "Code Factory" }}
+      openGoal={{ jobId: "job_q", seq: 1 }}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Jobs" });
+  await waitFor(() =>
+    expect(within(list).getAllByTestId("job-row")).toHaveLength(1),
+  );
+  expect(within(list).getByTestId("job-row")).toHaveTextContent("#13");
+  await waitFor(() =>
+    expect(screen.getByTestId("job-detail-pane")).toHaveTextContent("#14"),
+  );
+});
+
 test("onStage: ← <dashboard> and Workflow move the dashboard's stage (DASH-339)", async () => {
   const onStage = jest.fn();
   render(

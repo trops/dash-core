@@ -243,7 +243,8 @@ export const AskStep = ({
   };
   const note = (text) => add({ who: "note", text });
 
-  const ask = async (text, continueConversation, history, pics = null) => {
+  // `typed`: the user's own words, when `text` carries more.
+  const ask = async (text, carryOn, history, pics = null, typed = text) => {
     setBusy(true);
     setSoFar("");
     const to = leadRef.current;
@@ -260,7 +261,7 @@ export const AskStep = ({
           : roleQuestion
         : questionRequest;
     let request = wrap(text);
-    let cont = continueConversation;
+    let cont = carryOn;
     if (reopened.current) {
       reopened.current = false;
       cont = false;
@@ -296,6 +297,7 @@ export const AskStep = ({
         continueConversation: cont,
         conversationId: askId.current,
         pictures: pics,
+        shown: typed !== request ? typed : null,
         onText,
         onEvent,
       });
@@ -474,7 +476,13 @@ export const AskStep = ({
           // Asked even if closed meanwhile: the answer is saved to Recent
           // (add), so a reopened question isn't left unanswered.
           .then(() =>
-            ask(withAbout(prepareFirst(question)), false, [], pictures),
+            ask(
+              withAbout(prepareFirst(question)),
+              false,
+              [],
+              pictures,
+              question,
+            ),
           );
       }
     }
@@ -733,7 +741,7 @@ export const AskStep = ({
     const you = { who: "you", text: t, ...(sent ? { pictures: sent } : {}) };
     setMessages((m) => [...m, you]);
     const full = details ? `${t}\n\n${details}` : t;
-    ask(prepareSend ? prepareSend(full) : full, true, history, sent);
+    ask(prepareSend ? prepareSend(full) : full, true, history, sent, t);
   };
 
   // The reply box, for Change something.

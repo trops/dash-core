@@ -3,13 +3,22 @@ import { jobOfBot } from "../Settings/details/botDetailOptions";
 import { effectiveJobModel } from "../Settings/sections/aiSettingsText";
 import { choiceLabel, choiceNow } from "../Settings/modelChoices";
 import { useModelList } from "../Settings/useModelList";
-import { readChoice } from "../Settings/aiProviders/ownModels";
+import { choiceOf, readChoice } from "../Settings/aiProviders/ownModels";
 
-/** The model a bot runs on, by name: its own, or its job's default. Pure. */
+/**
+ * The model a bot runs on, by name: its provider profile's (DASH-369), its
+ * own, or its job's default. Pure.
+ */
 export function modelOf(bot, ai, models) {
   if (!bot) return "";
-  const id =
-    bot.model || effectiveJobModel(jobOfBot(bot), ai, models) || bot.runsOn;
+  const profile = bot.aiProfile
+    ? ((ai && ai.profiles) || []).find((p) => p.id === bot.aiProfile)
+    : null;
+  // Its profile is gone: it doesn't run, so no model.
+  if (bot.aiProfile && !profile) return "";
+  const id = profile
+    ? choiceOf(profile.provider, profile.model)
+    : bot.model || effectiveJobModel(jobOfBot(bot), ai, models) || bot.runsOn;
   if (!id) return "";
   // On the user's own server: the model by its own name.
   const own = readChoice(id);

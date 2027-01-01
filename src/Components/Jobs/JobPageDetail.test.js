@@ -33,7 +33,7 @@ const job = (over) => ({
   leadId: "lead1",
   leadName: "Triage",
   request: "Do the thing",
-  startedBy: { kind: "you" },
+  startedBy: { kind: "task", label: "slack" },
   createdAt: T,
   updatedAt: T,
   steps: [],
@@ -402,7 +402,9 @@ describe("Settings › Jobs detail, by status", () => {
       within(header()).getByRole("button", { name: "Run again" }),
     );
     await waitFor(() =>
-      expect(calls.asked).toEqual([["brief", "Write the brief"]]),
+      expect(calls.asked).toEqual([
+        ["brief", "Write the brief", false, null, null, "Morning brief"],
+      ]),
     );
     // Delete asks first.
     fireEvent.click(
@@ -489,7 +491,7 @@ describe("Settings › Jobs detail, by status", () => {
       within(header()).getByRole("button", { name: "Run again" }),
     );
     await waitFor(() =>
-      expect(calls.asked).toEqual([["lead1", "Do the thing"]]),
+      expect(calls.asked[0].slice(0, 2)).toEqual(["lead1", "Do the thing"]),
     );
   });
 });

@@ -23,6 +23,8 @@ import { useGoals } from "../../hooks/useGoals";
 import { useJobs } from "../../hooks/useJobs";
 import { jobIndex, jobNumberText } from "../Jobs/jobText";
 import { runChecksLine } from "../Goals/jobTimeline";
+import { isQuestion } from "../../utils/leadQuestion";
+import { offersRunAgain, runAgain as giveAgain } from "./runAgain";
 import { RunStepLog } from "../Jobs/JobLog";
 
 /**
@@ -316,17 +318,16 @@ export const RunDetails = ({
   compact = false,
   // Its warnings and failed calls; off where the row already shows them.
   showProblems = true,
+  // What you typed, when the lead was given more: names the new run's job.
+  askedAs = null,
+  // A question to a lead (DASH-370): it has no job page to run it again from.
+  canRunAgain = false,
 }) => {
   const { currentTheme = {} } = useContext(ThemeContext) || {};
   const muted = `${currentTheme["text-neutral-medium"] || "text-gray-400"} dr-role-muted`;
   const status = useStatusTokens();
   const convo = runConversation(run, bot, nameOf);
-  const runAgain = (prompt) => {
-    const bots = api();
-    if (!bots || !bot) return;
-    if (isLead) bots.askLead(bot.id, prompt || "", false);
-    else bots.run(bot.id, prompt || "", false);
-  };
+  const runAgain = (prompt) => giveAgain(bot, isLead, prompt, askedAs);
   return (
     <div className="flex flex-col gap-2 pb-3 text-sm">
       {showProblems ? (
@@ -453,6 +454,16 @@ export const RunDetails = ({
           {toPlainText(run.output)}
         </div>
       ) : null}
+      {canRunAgain &&
+      offersRunAgain(run, showProblems && runWarningList(run).length > 0) ? (
+        <div>
+          <Button3
+            title="Run again"
+            size="xs"
+            onClick={() => runAgain(run.prompt)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -490,7 +501,9 @@ export const BotRunHistory = ({
     (r && r.checks && jobsBy.ofGoal(r.checks.goalId)) ||
     null;
   const numberOf = (r) => {
-    const t = jobNumberText(jobOfRun(r));
+    // A question to the lead isn't a job (DASH-370): no number to look for.
+    const job = jobOfRun(r);
+    const t = isQuestion(job) ? "" : jobNumberText(job);
     return t ? `${t} · ` : "";
   };
   const [open, setOpen] = useState(null);
@@ -526,12 +539,7 @@ export const BotRunHistory = ({
     };
   }, [bot, loadRuns]);
 
-  const runAgain = (prompt) => {
-    const bots = api();
-    if (!bots || !bot) return;
-    if (isLead) bots.askLead(bot.id, prompt || "", false);
-    else bots.run(bot.id, prompt || "", false);
-  };
+  const runAgain = (prompt) => giveAgain(bot, isLead, prompt);
 
   if (runs === null) return null;
   if (!runs.length) {

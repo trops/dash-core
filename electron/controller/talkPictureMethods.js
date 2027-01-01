@@ -24,7 +24,8 @@ const { isLead } = require("../bots/teamLeads");
 
 const { picturesOfGoals } = require("../goals/pictures");
 
-const str = (v) => (typeof v === "string" && v.length <= 128 ? v : null);
+const str = (v, most = 128) =>
+  typeof v === "string" && v.length <= most ? v : null;
 
 /** Run a job's first bot again: its words, and what it was started with. */
 function again(ctl, job, prompt) {
@@ -179,6 +180,8 @@ const methods = {
       continueConversation,
       via: "create",
       conversationId,
+      // What was typed: its job is named for it.
+      ...(str(msg.shown, 10000) ? { shown: msg.shown } : {}),
       images,
     });
   },

@@ -35,24 +35,6 @@ export function jobInFilter(job, filter) {
   return false;
 }
 
-/**
- * A question to the lead, not work: you (or an app over MCP) asked, and only
- * the lead has answered. The Jobs list leaves it out (John, 2026-12-27,
- * "Keep them out"; lead-workspace PRD AC10e); it's in the lead's History.
- * It's a job once another bot works on it, or while it waits on you.
- */
-export function isQuestion(job) {
-  const by = job && job.startedBy && job.startedBy.kind;
-  const steps = (job && job.steps) || [];
-  return (
-    !!(job && job.leadId) &&
-    (by === "you" || by === "mcp") &&
-    !job.test &&
-    job.status !== "needs-you" &&
-    steps.every((s) => s.botId === job.leadId && !s.goalId)
-  );
-}
-
 /** A bot's own run (a goal) under the same filter. */
 export function goalInFilter(goal, filter) {
   if (!filter || filter === "all") return true;

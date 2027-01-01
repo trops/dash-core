@@ -162,9 +162,10 @@ export const PlannerRail = ({
   const [chatWith, setChatWith] = useState(null);
   const lead = chatWith || dashboardLead;
   const leadModel = useLeadModel(lead.botId || null, open);
-  const { jobs: openJobs } = useJobs(null, { open: true });
+  const { jobs: openJobs } = useJobs(null, { open: true, work: true });
   const { jobs: ended } = useJobs(null, {
     limit: 50,
+    work: true,
     skip: !(open && tab === "history"),
   });
   const jobs = useMemo(

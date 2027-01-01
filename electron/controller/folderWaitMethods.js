@@ -85,7 +85,9 @@ function folderGate(botId, bot, opts = {}) {
     leadId: lead ? bot.id : null,
     leadName: bot.name,
     title: lead ? asked : asked ? `${bot.name}: ${asked}` : bot.name,
-    request: lead ? String(opts.jobTitle || opts.prompt || "") : "",
+    request: lead
+      ? String(opts.jobRequest || opts.jobTitle || opts.prompt || "")
+      : "",
     startedBy: lead
       ? startedByOf(opts)
       : chainStartedBy(bot, opts, startedByOf(opts)),

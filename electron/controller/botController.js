@@ -558,6 +558,7 @@ const {
 } = require("../bots/aiDefaults");
 const { putProfile, savedAi } = require("../bots/aiProfiles");
 const { levelOf } = require("../../src/utils/thinkingLevels");
+const { isQuestion } = require("../../src/utils/leadQuestion");
 const {
   BOT_STREAM,
   BOT_APPROVAL_PENDING,
@@ -3855,11 +3856,17 @@ const botController = {
 
   /**
    * Jobs, newest started first (DASH-170) — one dashboard's with workspaceId; `open`:
-   * only those still going (the nav's count); `limit`: at most that many.
+   * only those still going (the nav's count); `work`: without questions to
+   * a lead (DASH-370); `limit`: at most that many.
    * Steps come without what each bot said (getJob has it), except a step
    * waiting on the user, so a long history stays light.
    */
-  listJobs({ workspaceId = null, open = false, limit = null } = {}) {
+  listJobs({
+    workspaceId = null,
+    open = false,
+    limit = null,
+    work = false,
+  } = {}) {
     if (!this._jobs) return [];
     let list = this._jobs.list({ workspaceId });
     if (open) {
@@ -3870,6 +3877,7 @@ const botController = {
           j.status === "queued",
       );
     }
+    if (work) list = list.filter((j) => !isQuestion(j));
     if (limit > 0) list = list.slice(0, limit);
     // What was asked is left out too (getJob has it).
     return list.map(({ request, ...j }) => ({
@@ -4679,7 +4687,8 @@ const botController = {
       continueConversation = false,
       via = null,
       conversationId = null,
-      // What to show as asked (an MCP task without the app's notes), and who.
+      // What to show as asked (without the app's notes, or the conversation
+      // so far), and who.
       shown = null,
       from = null,
       // A task's job, made before the lead starts (DASH-28).
@@ -4718,6 +4727,8 @@ const botController = {
         ...(item ? { item } : {}),
         // The job is named for what was asked, not the app's notes.
         ...(shown ? { jobTitle: shown } : {}),
+        // Asked in the app: run again, it needs the conversation it had.
+        ...(shown && !kept && !viaMcp ? { jobRequest: question } : {}),
       });
     // Asked in the app, it's the user's run: a paused lead still answers.
     // Asked over MCP ("mcp", "mcp-task…"), pause holds.
@@ -6705,7 +6716,7 @@ const botController = {
         leadId: bot.id,
         leadName: bot.name,
         title: String(opts.jobTitle || opts.prompt || "").split("\n")[0],
-        request: String(opts.jobTitle || opts.prompt || ""),
+        request: String(opts.jobRequest || opts.jobTitle || opts.prompt || ""),
         item: opts.item || null,
         startedBy: jobStartedBy(opts),
         conversationId: opts.conversationId || null,

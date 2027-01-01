@@ -75,7 +75,8 @@ function fake() {
   };
   c.runs = [];
   c._run = (botId, opts) => {
-    c.runs.push({ botId, conversationId: opts.conversationId });
+    const { conversationId, jobTitle, jobRequest } = opts;
+    c.runs.push({ botId, conversationId, jobTitle, jobRequest });
     const emit = (e) => opts.onEvent && opts.onEvent(e);
     emit({ type: "text", text: "Thinking" });
     emit({
@@ -127,6 +128,21 @@ describe("a lead asked over MCP is kept as a conversation", () => {
     c._asUserRun = (_id, start) => start();
     await c.askLead(LEAD.id, "Hi", { via: "create" });
     assert.equal(Object.keys(entries).length, 0);
+  });
+
+  it("asked in the app: the job is named for what was typed, and keeps all it was asked (DASH-370)", async () => {
+    const { c } = fake();
+    c._asUserRun = (_id, start) => start();
+    const question = "Earlier in this conversation:\nMe: Hi\n\nAnd now?";
+    await c.askLead(LEAD.id, question, { via: "create", shown: "And now?" });
+    assert.equal(c.runs[0].jobTitle, "And now?");
+    assert.equal(c.runs[0].jobRequest, question);
+    // A task over MCP: without the app's notes, as before.
+    await c.askLead(LEAD.id, "Do it\n\n(notes)", {
+      via: "mcp-task:claude",
+      shown: "Do it",
+    });
+    assert.equal(c.runs[1].jobRequest, undefined);
   });
 
   it("a quick question (ask_team_lead) isn't kept — it would crowd Recent", async () => {

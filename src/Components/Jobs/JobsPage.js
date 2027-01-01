@@ -18,6 +18,7 @@ import { JobBadge, JobDot, JobLogHead, JobNumber } from "./JobParts";
 import { useConfigTokens } from "../Dashboard/ConfigListRow";
 import { useJob, useJobAhead, useJobs } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
+import { askAgain } from "../../utils/leadAsk";
 import { FailureHeader } from "./FailureHeader";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
@@ -292,7 +293,7 @@ export const JobDetail = ({
                 `${job.leadName || "Its team lead"} is starting on it again — it shows as a new job.`,
               );
               try {
-                await api.askLead(job.leadId, job.request);
+                await askAgain(api, job);
               } catch (e) {
                 setNote("It couldn't be started again.");
               }
@@ -378,7 +379,10 @@ export const JobsPage = ({
   const [selectedId, setSelectedId] = useState(
     (jobLink && jobLink.jobId) || null,
   );
-  const { jobs: all, loading } = useJobs(workspaceId, { limit: PAGE_SIZE });
+  const { jobs: all, loading } = useJobs(workspaceId, {
+    limit: PAGE_SIZE,
+    work: true,
+  });
 
   useEffect(() => {
     if (!jobLink || !jobLink.jobId) return;

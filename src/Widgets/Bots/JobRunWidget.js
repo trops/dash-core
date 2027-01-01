@@ -68,6 +68,7 @@ export const JobRunContent = ({ dashboardId }) => {
   const status = useStatusTokens();
   const { jobs, refresh } = useJobs(dashboardId ?? null, {
     limit: 10,
+    work: true,
     skip: dashboardId == null,
   });
   const job = shownJob(jobs);

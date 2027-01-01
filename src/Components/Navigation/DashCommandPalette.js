@@ -382,7 +382,11 @@ export const DashCommandPalette = ({
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const pauseAll = usePauseAll();
-  const { jobs } = useJobs(null, { limit: RECENT_JOBS, skip: !isOpen });
+  const { jobs } = useJobs(null, {
+    limit: RECENT_JOBS,
+    work: true,
+    skip: !isOpen,
+  });
   const teams = useTeams(isOpen);
 
   // ⌘K / Ctrl+K opens and closes it, anywhere.

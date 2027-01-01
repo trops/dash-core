@@ -27,6 +27,7 @@ import { DetailSection } from "../AppPages/ManageLayout";
 import { TextLink } from "../LeadWorkspace/WidgetWizard/TextLink";
 import { useJob, useJobAhead } from "../../hooks/useJobs";
 import { useGoal } from "../../hooks/useGoals";
+import { askAgain } from "../../utils/leadAsk";
 import { FailureHeader, runAgain } from "./FailureHeader";
 import { SelfTestSummary } from "./SelfTestSummary";
 import { failureStep, failureView } from "./failureView";
@@ -221,7 +222,7 @@ export const JobPageDetail = ({
         `${job.leadName || "Its team lead"} is starting on it again — it shows as a new job.`,
       );
       try {
-        await api.askLead(job.leadId, job.request);
+        await askAgain(api, job);
       } catch (e) {
         setNote("It couldn't be started again.");
       }

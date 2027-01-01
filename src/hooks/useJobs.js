@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { jobCounts } from "../Components/Jobs/jobText";
+import { isQuestion } from "../utils/leadQuestion";
 
 /**
  * useJobs — jobs (DASH-31): each chain of work through a team lead, read
  * from the main process (window.mainApi.bots) and kept fresh on its
  * jobs-changed broadcast.
  *
- * - useJobs(workspaceId?, { open, limit, skip }) → { jobs, loading, refresh }:
- *   every dashboard's, or one's; `skip` reads nothing (no dashboard yet).
+ * - useJobs(workspaceId?, { open, limit, skip, work }) → { jobs, loading,
+ *   refresh }: every dashboard's, or one's; `skip` reads nothing (no
+ *   dashboard yet); `work` leaves out questions to a lead (DASH-370).
  * - useJobCounts() → { running, needsYou, … } across every dashboard.
  * - useJob(jobId)  → { job, gone, refresh }: one job with what each bot
  *   said; `gone` once it's read as not there (deleted, DASH-179).
@@ -44,7 +46,7 @@ export function onJobsChanged(fn) {
 
 export function useJobs(
   workspaceId = null,
-  { open = false, limit = null, skip = false } = {},
+  { open = false, limit = null, skip = false, work = false } = {},
 ) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -61,16 +63,18 @@ export function useJobs(
     try {
       const list = await api.listJobs(
         workspaceId == null ? null : workspaceId,
-        { open, limit },
+        { open, limit, ...(work ? { work } : {}) },
       );
       if (mine !== seq.current) return;
-      setJobs(Array.isArray(list) ? list : []);
+      const all = Array.isArray(list) ? list : [];
+      // Here too: an app from before `work` sends them all.
+      setJobs(work ? all.filter((j) => !isQuestion(j)) : all);
     } catch (_e) {
       // keep the last list on a transient IPC error
     } finally {
       if (mine === seq.current) setLoading(false);
     }
-  }, [workspaceId, open, limit, skip]);
+  }, [workspaceId, open, limit, skip, work]);
 
   // Another dashboard: never show the last one's jobs meanwhile.
   useEffect(() => {
@@ -97,7 +101,7 @@ export function useJobs(
 
 /** How many jobs are running and need you, on every dashboard. */
 export function useJobCounts() {
-  const { jobs } = useJobs(null, { open: true });
+  const { jobs } = useJobs(null, { open: true, work: true });
   return jobCounts(jobs);
 }
 

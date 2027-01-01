@@ -98,6 +98,41 @@ describe("BotRunHistory", () => {
   });
 });
 
+describe("BotRunHistory: a lead's questions (DASH-370)", () => {
+  it("a question's run names no job; one that put a bot to work does", async () => {
+    const at = (h) => `2026-12-30T0${h}:00:00.000Z`;
+    const run = (h) => ({
+      trigger: "ask",
+      status: "completed",
+      startedAt: at(h),
+      output: `Answer ${h}`,
+    });
+    const job = (number, h, more = []) => ({
+      id: `job_${number}`,
+      number,
+      leadId: "lead",
+      startedBy: { kind: "you" },
+      status: "done",
+      steps: [{ botId: "lead", runAt: at(h) }, ...more],
+    });
+    window.mainApi = {
+      bots: {
+        getRuns: jest.fn().mockResolvedValue([run(1), run(2)]),
+        listJobs: jest
+          .fn()
+          .mockResolvedValue([job(12, 2, [{ botId: "coder" }]), job(11, 1)]),
+      },
+    };
+    render(
+      <BotRunHistory bot={{ id: "lead", name: "Lead", workspaceId: "1" }} />,
+    );
+    expect(await screen.findByText(/Answer 1/)).toBeInTheDocument();
+    const numbers = await screen.findAllByTestId("run-job-number");
+    expect(numbers).toHaveLength(1);
+    expect(numbers[0]).toHaveTextContent("#12");
+  });
+});
+
 describe("BotRunHistory — details, next steps, live (TEAM-011 gaps)", () => {
   function setupLive(history, props = {}) {
     const listeners = {};
@@ -536,5 +571,48 @@ describe("BotRunHistory cards (the Bot settings window, DASH-287)", () => {
     expect(screen.getByTestId("run-open")).toBeInTheDocument();
     fireEvent.click(rows[0]);
     expect(screen.queryByTestId("run-open")).toBeNull();
+  });
+});
+
+describe("RunDetails: a question to a lead runs again (DASH-370)", () => {
+  const lead = { id: "lead_1", name: "Lead", workspaceId: "7" };
+  const run = {
+    status: "completed",
+    startedAt: "2026-10-02T11:00:00.000Z",
+    prompt: "Earlier in this conversation:\nMe: Hi\n\nWhat's next?",
+    output: "Nothing.",
+  };
+  const show = (props) => {
+    const askLead = jest.fn().mockResolvedValue({});
+    window.mainApi = { bots: { askLead } };
+    render(<RunDetails run={run} bot={lead} isLead {...props} />);
+    return askLead;
+  };
+
+  it("gives the lead all it was asked, under what you typed", () => {
+    const askLead = show({ askedAs: "What's next?", canRunAgain: true });
+    fireEvent.click(screen.getByText("Run again"));
+    expect(askLead).toHaveBeenCalledWith(
+      "lead_1",
+      run.prompt,
+      false,
+      null,
+      null,
+      "What's next?",
+    );
+  });
+
+  it("a finished run of a job doesn't offer it: the job's page does", () => {
+    show({ askedAs: "What's next?" });
+    expect(screen.queryByText("Run again")).toBeNull();
+  });
+
+  it("one with warnings offers it once", () => {
+    show({
+      run: { ...run, warnings: [{ message: "Gmail is off" }] },
+      askedAs: "What's next?",
+      canRunAgain: true,
+    });
+    expect(screen.getAllByText("Run again")).toHaveLength(1);
   });
 });
