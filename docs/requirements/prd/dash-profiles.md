@@ -1,7 +1,7 @@
 # PRD: Dash Profiles
 
 **Status:** In Progress (v3: the profile is your setup)
-**Last Updated:** 2026-10-28
+**Last Updated:** 2027-01-01
 **Owner:** trops
 **Related PRDs:** [Dashboard Marketplace](./dashboard-marketplace.md), [Bot Teams](./bot-teams.md)
 
@@ -89,6 +89,97 @@ publish it when I install it from the Widget Builder (a new build or an AI edit)
   - "Publish Smart Lights? Publishing is how it gets to your other computers, and to anyone you share it with." **Publish…**
     opens the normal publish screen; **Not now** closes it. Draft autosaves don't ask.
   - Changing a dashboard, theme, folder, bot or a widget's settings never asks: that's setup, and the profile carries it.
+
+**US-6: Each profile is a separate setup.** As someone who shares a computer, or keeps work and home apart, switching profile is like
+switching user on a Mac: a completely different setup. I choose whether a profile shares my things or is closed off from them.
+
+- Status: **In Progress**. Plan approved and step 1 started (John, 2027-01-01). Steps 2 to 8 aren't built. When step 5 turns it on it
+  replaces US-1's "Providers and their keys, installed widget code, app settings and registry sign-in are shared by every profile",
+  the id lists (Implementation Phases 2 and 3) and the earlier conversations-only draft.
+- How: each profile has its own data folder, and Dash restarts into it. Default keeps today's folder, where it is. The others are in
+  `<userData>/Profiles/<id>/`. Everything Dash keeps under `userData` is then separate without filtering store by store.
+
+|                        | What                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Always separate**    | Dashboards, folders, bots and teams, conversations, run history, jobs, goals, pictures, Activity, Needs you, every kind of bot memory (the "global" one too), schedules, budgets and spending, approvals, tool and widget permissions, issues, audit log, notifications and message settings, app settings, light/dark, recents and open tabs, widget data, the MCP server (on/off, token, other computers), logs, browser storage |
+| **Shared if I say so** | Connections (providers, AI providers, connector accounts, their keys and sign-ins, this Mac's Claude sign-in); skills and saved checks; themes; widgets; the Dash account                                                                                                                                                                                                                                                          |
+| **One per computer**   | The Dash app and its updates, the list of AI models, downloaded build libraries, start at login, the list of profiles (names and who shares with whom)                                                                                                                                                                                                                                                                             |
+
+- Acceptance, sharing:
+  - A new profile asks who it's for: **Me** (shares everything in the second row; each can be turned off) or **Someone else** (shares
+    nothing, starts empty).
+  - Sharing is live: both profiles use the same set, and a change or a new key in either is in both. Not a copy: many sign-ins replace
+    their token each time they're used, so two copies would sign each other out.
+  - Each kind is shared whole, not item by item. Each side changes its own part, from inside its own profile: the one whose things they are
+    can offer a kind or stop sharing it; the one using it can stop. An offer made later takes effect when it's accepted in the other
+    profile. When sharing stops, the other profile gets its own set (empty, or what it had before), and is told which bots and widgets lost
+    a connection. Starting to share puts its own set aside; nothing is deleted.
+  - This Mac's Claude sign-in, and the claude.ai connectors it brings (Gmail, Calendar, Slack), work only in a profile that shares
+    connections. In a closed-off one they're off; it uses its own API key, or its own Claude sign-in if that proves possible.
+- Acceptance, switching:
+  - Only the active profile's bots, schedules, MCP server and alerts run, as today. A missed schedule catches up when I switch back.
+  - With bots or builds running, Dash asks: **Switch when they finish**, **Stop them and switch**, Cancel. Either way each answer, or the
+    part that had come, is saved in its own conversation, marked as stopped if it was.
+  - Dash opens in the profile used last.
+- Acceptance, what exists today:
+  - Nothing moves until a full copy of the old data is kept on this computer. It stays until I delete it, and restoring it is the way
+    back (what was made after the move isn't in it).
+  - Default keeps everything it holds, its history included, and anything that's in no profile.
+  - Every other profile gets what was ticked for it. What only it held moves, with its history and memory. What several held becomes
+    separate copies: the history stays with Default if it held it, else with the first profile that did; the other copies start without
+    history and arrive paused, so no bot works twice.
+  - It starts out sharing everything in the second row with Default, so nothing stops working. I can close it off after.
+  - Conversations go to Default, unless the lead they're with is in exactly one other profile and not in Default.
+  - The move can be interrupted and run again. It's checked by counting every item before and after; if the counts differ, nothing
+    changes over and Dash says so.
+- Acceptance, moving things between profiles:
+  - The tick lists in Settings › Profiles go, and so does "Remove from <profile>". A dashboard is in one profile.
+  - **Copy to another profile…** on a dashboard takes it with its bots, never keys, history or memory. The other profile offers it the
+    next time it opens. From then on the two are separate.
+- Acceptance, editing only from inside (John, 2027-01-01: "I shouldn't be able to edit a profile that I'm not signed into"):
+  - From another profile, Settings › Profiles shows a profile's name and **Switch**: nothing about what it holds, its account or its sharing.
+    My own side of the sharing ("Work uses your connections") shows on my own page.
+  - Rename, duplicate, delete, save to a file or the account, auto-save, load over it, its keys phrase and its sharing work only on the
+    open profile. The main process refuses each of them for any other profile id, whatever the page sends. Making a new profile, and
+    loading a file as a new one, work from anywhere.
+  - This covers every profile, with or without a password (John, 2027-01-01).
+- Acceptance, deleting: from inside it, after a warning with what's in it (dashboards, bots, conversations). Dash opens Default, then moves
+  the profile's whole folder to the Trash. Things it uses from another profile aren't touched. Default, and one that others use things from,
+  can't be deleted.
+- Forgotten password (with step 7): Dash can't reset or show it. Default can move that profile to the Trash without opening it, after its
+  name is typed: the one exception to the rule above. It shows nothing of what's inside, and putting the folder back brings the profile
+  back, still locked. If Default's own password is forgotten, its data can't be opened from Dash.
+- Acceptance, files and the account: Save, auto-save and the out-of-sync check work on the active profile. Loading makes a new profile and
+  opens it, or replaces the active one. Files and account copies saved before still load. Sharing isn't saved in them.
+- Acceptance, full backup or move to another computer (a later step; John, 2027-01-01: "you could just zip up that folder, basically"):
+  - **Back up this profile…**, from inside it, makes one file from its folder, locked with a phrase I choose. Opening it makes a new
+    profile, on this computer or another.
+  - It isn't a plain zip of the folder. Keys, and also bot answers, jobs, goals and issues, are encrypted for this computer and wouldn't
+    open on another; and the conversations, which aren't encrypted, would be readable by anyone with the file. So Dash unlocks what it
+    can, locks the whole file with the phrase, and encrypts it again for the computer that opens it. A forgotten phrase can't be recovered.
+  - In it: everything that's always separate (conversations, history and memory included), the profile's own skills, themes and widgets
+    (the ones I built too), and its own typed-in keys. The screen says conversations and history are in it before it's made.
+  - Left out: caches, logs, browser storage, downloaded libraries, and things used from another profile, which are listed by name.
+  - To do again after a move: every sign-in (Google, Slack and the like, Claude, the Dash account), approvals and permissions, other
+    computers allowed to connect, and folders that aren't at the same place. Dash lists them after opening it. Bots arrive paused, so the
+    same bot doesn't work on both computers.
+  - Publishing, sharing, Save to file and the account copy never use the folder or a backup. They keep their own filtered export, which
+    picks what goes in: no keys unless locked with a phrase, and no conversations, history or memory.
+- What this doesn't protect until there's a password: anyone at the computer can switch to any profile; anyone signed in to this Mac can
+  open the files; a bot allowed to run commands or read folders can reach whatever the Mac user can, other profiles' folders and the
+  Mac's git and SSH sign-ins included.
+- Room for a password later: it's asked for before a profile's folder is opened, and one folder per profile can be encrypted whole.
+- Steps, each its own PR (a pair when dash-electron changes too). It stays off for users until step 5:
+  1. A profile opens its own folder and Dash restarts into it. Proves the restart in the installed app, the keychain, and a separate
+     Claude sign-in. **Built, off** (see Implementation Notes, US-6 step 1).
+  2. Switching with bots running; answers saved. Ask about unsaved dashboard edits before the quit starts, not during it.
+  3. Sharing, and the closed-off rules. A closed-off profile's "sign in to Claude" fix must sign in to that profile's own folder: today's
+     text (`claude auth login` in a terminal) signs in the computer's.
+  4. Moving what exists: the copy, the move, the counts, the way back. Tried on a copy of test data first.
+  5. Screens: new profile, sharing, delete, the tick lists out. Turned on here. Full mockups approved first.
+  6. Save, load, account, and Copy to another profile. Lands with step 5.
+  7. Later: a password or sign-in.
+  8. Later: full backup, and moving to another computer.
 
 ---
 
@@ -523,6 +614,24 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
 
 ---
 
+### US-6 step 1: a folder per profile, and the restart (dash-electron)
+
+- Off unless `DASH_PROFILE_FOLDERS=1`. Off, nothing is read or written. From source: `npm run dev:profiles`. There's no screen for it yet.
+- `public/lib/profileFolders.cjs` points `userData` at the open profile's folder before anything else in `electron.js` loads (two stores
+  open while dash-core loads). The list, and which profile is open, are in `<userData>/profile-folders.json`. An unreadable list or a
+  missing folder opens Default and changes nothing.
+- `public/lib/profileRestart.cjs` switches: an ordinary quit, then the choice is saved and the restart booked as the last thing before Dash
+  closes. Cancelling the quit cancels the switch. With an update waiting, the updater does the restart.
+- A profile other than Default gets its own `CLAUDE_CONFIG_DIR`, and no Claude key or token from the environment. These are put back before
+  the restart: a restarted app inherits the environment, and Default first came back on the other profile's Claude sign-in.
+- Checked on macOS in a packaged, unsigned test app with its own name and data: three restarts in a row, separate browser storage, and one
+  encrypted value opened in both profiles (the key belongs to the app, not the folder). `claude auth status` in an empty config folder says
+  signed out, and the computer's own sign-in is untouched.
+- **Not checked:** signing in to Claude inside a profile, the signed release app, an update waiting during a switch (unit test only), and
+  Windows, where the encryption key is in each folder, so a key shared in step 3 can't be read straight from Default's files.
+
+---
+
 ## Testing Requirements
 
 - `electron/profile/profileStore.test.js`: create, rename, delete and switch; the Default and active-profile guards; damaged files;
@@ -552,6 +661,8 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
 
 ## Revision History
 
+- 2027-01-01: US-6 plan approved; step 1 built in dash-electron, off (John).
+- 2027-01-01: US-6 proposed (John): each profile is a separate setup with its own data folder, sharing by choice. Replaces a conversations-only draft.
 - 2026-11-02: Profiles bring their providers: added without keys, what each needs, an after-load list that opens in front, widgets say which key they wait for.
 - 2026-10-30: Bulk publish in Save: all checked, Private/Public per widget, one "Publish N widgets and save" button.
 - 2026-10-30: Hard-coded colors warn instead of blocking publish/install; failures shown in one line with Show all.
