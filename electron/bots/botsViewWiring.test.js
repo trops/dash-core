@@ -265,14 +265,14 @@ describe("botController — spending summary (US-019 slice B)", () => {
 });
 
 describe("botController — quitting with runs in progress (US-018 AC6)", () => {
-  it("interruptAll stops every run as quit; whenIdle waits for them", () => {
+  it("interruptAll stops every run as quit; whenIdle waits for whole jobs", () => {
     assert.match(
       ctrl,
       /interruptAll\(\{ timeoutMs = 5000 \} = \{\}\) \{[\s\S]{0,120}return interruptAllRuns\(/,
     );
     assert.match(
       ctrl,
-      /whenIdle\(\{ timeoutMs = null \} = \{\}\) \{\s+return waitUntilIdle\(/,
+      /whenIdle\(\{ timeoutMs = null \} = \{\}\) \{\s+return whenDone\(\{ list: \(\) => this\.listWorking\(\)/,
     );
   });
 });

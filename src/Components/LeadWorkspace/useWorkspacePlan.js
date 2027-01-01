@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { saveRecent, watchUnsaved } from "../../utils/unsavedWork";
 import { AppContext } from "../../Context/App/AppContext";
 import { useKnownProviders } from "../../hooks/useKnownProviders";
 import { validatePlan } from "../../utils/teamPlan";
@@ -280,15 +281,12 @@ export function useWorkspacePlan({
 
   // Saved as it changes — and right away when the window closes first.
   const pending = useRef(null);
-  const save = (payload) => {
-    const b = botsApi();
-    if (!b || !b.saveCreateRecent) return;
-    Promise.resolve(b.saveCreateRecent(payload)).catch(() => {});
-  };
+  // Dash waits for it before it closes (unsavedWork).
+  useEffect(() => watchUnsaved(() => !!pending.current), []);
   useEffect(() => {
     // Switched away before the last conversation's change was saved.
     if (pending.current && pending.current.id !== recentId) {
-      save(pending.current);
+      saveRecent(pending.current);
       pending.current = null;
     }
     if (!loaded || !recentId || !state.stepId) return undefined;
@@ -299,7 +297,7 @@ export function useWorkspacePlan({
     pending.current = payload;
     const t = setTimeout(() => {
       pending.current = null;
-      save(payload);
+      saveRecent(payload);
     }, 300);
     return () => clearTimeout(t);
   }, [loaded, recentId, state]);
@@ -310,12 +308,12 @@ export function useWorkspacePlan({
     saveNow.current = false;
     if (!recentId || !state.stepId) return;
     pending.current = null;
-    save({ id: recentId, conversation: { workspacePlan: saved(state) } });
+    saveRecent({ id: recentId, conversation: { workspacePlan: saved(state) } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   useEffect(
     () => () => {
-      if (pending.current) save(pending.current);
+      if (pending.current) saveRecent(pending.current);
       pending.current = null;
     },
     [],

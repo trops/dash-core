@@ -93,7 +93,8 @@ publish it when I install it from the Widget Builder (a new build or an AI edit)
 **US-6: Each profile is a separate setup.** As someone who shares a computer, or keeps work and home apart, switching profile is like
 switching user on a Mac: a completely different setup. I choose whether a profile shares my things or is closed off from them.
 
-- Status: **In Progress**. Plan approved and step 1 started (John, 2027-01-01). Steps 2 to 8 aren't built. When step 5 turns it on it
+- Status: **In Progress**. Plan approved (John, 2027-01-01). Step 1 is merged and step 2 is being built, both off. Steps 3 to 9 aren't
+  built. When step 5 turns it on it
   replaces US-1's "Providers and their keys, installed widget code, app settings and registry sign-in are shared by every profile",
   the id lists (Implementation Phases 2 and 3) and the earlier conversations-only draft.
 - How: each profile has its own data folder, and Dash restarts into it. Default keeps today's folder, where it is. The others are in
@@ -120,6 +121,11 @@ switching user on a Mac: a completely different setup. I choose whether a profil
   - Only the active profile's bots, schedules, MCP server and alerts run, as today. A missed schedule catches up when I switch back.
   - With bots or builds running, Dash asks: **Switch when they finish**, **Stop them and switch**, Cancel. Either way each answer, or the
     part that had come, is saved in its own conversation, marked as stopped if it was.
+  - "When they finish" waits for the whole job, its checks included, and for a build. Work that waits only for my answer doesn't hold
+    it up, and still waits when I come back.
+  - A job that was stopped keeps its finished steps. It doesn't carry on by itself: I press **Run again**, and steps that still pass
+    their checks are reused.
+  - Unsaved dashboard edits are asked about first, and again after waiting for bots: **Keep editing** or **Discard changes and switch**.
   - Dash opens in the profile used last.
 - Acceptance, what exists today:
   - Nothing moves until a full copy of the old data is kept on this computer. It stays until I delete it, and restoring it is the way
@@ -180,6 +186,9 @@ switching user on a Mac: a completely different setup. I choose whether a profil
   6. Save, load, account, and Copy to another profile. Lands with step 5.
   7. Later: a password or sign-in.
   8. Later: full backup, and moving to another computer.
+  9. Later: a profile's jobs and schedules keep going while I'm in another one (personal jobs while I'm at work in Work). One Dash, which
+     works on the closed profile in the background, like a Mac with two users signed in. How, and how a closed profile asks for an
+     approval, isn't decided (John, 2027-01-01).
 
 ---
 
@@ -630,12 +639,32 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
 - **Not checked:** signing in to Claude inside a profile, the signed release app, an update waiting during a switch (unit test only), and
   Windows, where the encryption key is in each folder, so a key shared in step 3 can't be read straight from Default's files.
 
+### US-6 step 2: switching with bots running, and answers saved (dash-core and dash-electron)
+
+- Still off, and no screen calls it. `public/lib/profileSwitch.cjs` (dash-electron) asks about unsaved edits, then bots, waits, asks about
+  edits again, lets the pages save, and only then quits into the other profile. Nothing on screen says Dash is waiting; that's step 5's.
+- `electron/bots/stillWorking.js`: what closing would cut off. Running bots, a job between two bots or having its checks run, and a build
+  between its steps. Work waiting only for the user doesn't count. A job in line starts after the one before it, so "when they finish"
+  waits for the line too. Before, only a running bot counted, and a job could be cut off between two bots.
+- `src/utils/unsavedWork.js`: a conversation is saved 300 ms after it changes, and Dash could close in that time, losing the answer from
+  its conversation. The main process now calls `__dashAllSaved()` in each window and waits for it, 6 s at most.
+- A stopped answer keeps the words that had come, above "Stopped.". The Planner asked directly for a plan doesn't: half a plan is no use,
+  and it's in the bot's run history.
+- **Normal quitting uses the same waiting and saving**, switched on for everyone: "Stop them and quit" and "Quit when they finish" keep
+  their words.
+- Choosing Quit while a switch waits for the bots takes the switch's place.
+- **Not changed:** quitting with no bot at work asks about unsaved edits during the quit, as before.
+
 ---
 
 ## Testing Requirements
 
 - `electron/profile/profileStore.test.js`: create, rename, delete and switch; the Default and active-profile guards; damaged files;
   unsafe ids.
+- `electron/bots/stillWorking.test.js`, `src/utils/unsavedWork.test.js`, `src/Components/Create/AskStep.test.js`: what counts as still
+  working; an answer is saved before Dash may close; a stopped answer keeps its words.
+- dash-electron `public/closeQuestions.test.js` and `e2e/security/11-profile-switch.spec.js`: the questions; a job stopped halfway, switched
+  away from and run again; answers in their own conversations after a switch.
 - `electron/profile/profileMembership.test.js`: no filtering with only Default; first profile keeps everything in Default; new
   items join the active profile; an item in two profiles shows in both; delete removes it everywhere.
 - `electron/profile/botProfiles.test.js`: new bots join the active profile; the Dash team is shared; switching schedules and stops
