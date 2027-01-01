@@ -112,6 +112,7 @@ They're defined in dash-electron: `e2e/inventory/screens.js` and `e2e/picture/sc
 | `settings/Workflow checks` | Settings › Workflow checks |
 | `settings/Permissions & approvals` | Settings › Permissions & approvals |
 | `settings/Notifications` | Settings › Notifications |
+| `settings/MCP Server` | Settings › MCP Server |
 | `settings/Account & app` | Settings › Account & app |
 | `settings/Dashboards` | Settings › Dashboards |
 | `settings/Jobs` | Settings › Jobs |

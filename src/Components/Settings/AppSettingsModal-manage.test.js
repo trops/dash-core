@@ -96,6 +96,7 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
       "How Dash behaves": [
         "Permissions & approvals",
         "Notifications",
+        "MCP Server",
         "Account & app",
         "Profiles",
       ],

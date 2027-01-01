@@ -141,12 +141,13 @@ const formatUptime = (seconds) => {
  * Settings › MCP Server (DASH-305): the hosted MCP Dash server as flat
  * sections — Server (start / stop, its port, its status), Authentication,
  * the task passphrase (bot-teams TEAM-016), the tools clients are offered
- * (DASH-37, saved with the page's Save) and how to connect an app.
+ * (DASH-37, saved with the page's Save) and how to connect an app, each in
+ * its own box (DASH-372).
  *
  * @param {object[]} [workspaces]  dashboards (which teams take tasks)
  */
 export const McpServerSection = ({ workspaces = [] }) => (
-  <AppSettingsPage title="MCP Server" testId="mcp-server-page" drafts>
+  <AppSettingsPage title="MCP Server" testId="mcp-server-page" drafts boxed>
     <McpServerBody workspaces={workspaces} />
   </AppSettingsPage>
 );

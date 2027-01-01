@@ -26,7 +26,9 @@ jest.mock("./sections/NotificationsSection", () => ({
   NotificationsSection: () => null,
 }));
 jest.mock("./sections/McpServerSection", () => ({
-  McpServerSection: () => null,
+  McpServerSection: ({ workspaces }) => (
+    <h1>MCP Server for {workspaces.length} dashboards</h1>
+  ),
 }));
 jest.mock("./sections/AiAssistantSection", () => ({
   AiAssistantSection: () => null,
@@ -50,18 +52,23 @@ afterEach(() => {
   delete window.mainApi;
 });
 
-function open(setIsOpen = jest.fn()) {
+function open(setIsOpen = jest.fn(), section = "general") {
   render(
     <AppContext.Provider
       value={{ settings: {}, credentials: { appId: "a" }, debugMode: false }}
     >
-      <AppSettingsModal isOpen setIsOpen={setIsOpen} initialSection="general" />
+      <AppSettingsModal
+        isOpen
+        setIsOpen={setIsOpen}
+        initialSection={section}
+        workspaces={[{ id: 1 }, { id: 2 }]}
+      />
     </AppContext.Provider>,
   );
   return setIsOpen;
 }
 
-test("Account & app: one title, with Account, General and MCP Server in it", () => {
+test("Account & app: one title, with Account and General in it, not MCP Server", () => {
   open();
   expect(
     screen.getAllByRole("heading", { name: "Account & app" }),
@@ -70,6 +77,21 @@ test("Account & app: one title, with Account, General and MCP Server in it", () 
   expect(
     screen.getByRole("heading", { level: 2, name: "General" }),
   ).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: /^MCP Server/ })).toBeNull();
+});
+
+test("MCP Server is its own page: from the menu, and from a link to it (DASH-372)", () => {
+  const page = () =>
+    screen.queryByRole("heading", { name: "MCP Server for 2 dashboards" });
+  open(undefined, "mcp-server");
+  expect(page()).toBeInTheDocument();
+  expect(screen.queryByTestId("account-app-page")).toBeNull();
+  const item = (name) => screen.getByRole("button", { name });
+  expect(item("MCP Server")).toHaveAttribute("aria-current", "page");
+  fireEvent.click(item("Account & app"));
+  expect(page()).toBeNull();
+  fireEvent.click(item("MCP Server"));
+  expect(page()).toBeInTheDocument();
 });
 
 test("General's Save / Discard show in the window's footer once it has changes", async () => {
