@@ -5,6 +5,7 @@ import {
   Button3,
   ConfirmationModal,
   Field,
+  HelpTip,
   InputText,
   SelectInput,
   StatusBadge,
@@ -21,6 +22,28 @@ import {
 // The ⓘ beside a package's Visibility (John, 2026-12-20).
 export const VISIBILITY_HELP =
   "Public: anyone can find and install it from the registry. Private: the registry hides it, so other people can't find or open it.";
+
+// What an account is for (John, 2027-01-01; PRD registry-account.md).
+export const WHY_SIGN_IN = [
+  "Publish what you make",
+  "Install private packages, yours or shared with you",
+  "Keep a profile in your account and load it on another computer",
+  "Export a dashboard or team to a file",
+];
+
+const WhySignIn = () => (
+  <HelpTip title="Why sign in" testId="why-sign-in">
+    <span className="flex flex-col gap-1">
+      <span>A free account lets you:</span>
+      {WHY_SIGN_IN.map((line) => (
+        <span key={line} className="flex flex-row gap-2">
+          <span aria-hidden="true">•</span>
+          <span>{line}</span>
+        </span>
+      ))}
+    </span>
+  </HelpTip>
+);
 
 // "Check for updates" lives in the sidebar account popover
 // (DashSidebar's FooterPopover), next to Settings / Light Mode / Do Not
@@ -43,8 +66,13 @@ export const AccountSection = ({
     {authStatus !== "authenticated" || !authProfile ? (
       <SettingsSection title="Registry account">
         <SettingRow
-          label="Not signed in"
-          description="Sign in to manage your profile and published packages."
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              Not signed in
+              <WhySignIn />
+            </span>
+          }
+          description="You can use Dash without an account."
         >
           <Button title="Sign In" onClick={onSignIn} />
         </SettingRow>

@@ -6,7 +6,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { AccountSection } from "./AccountSection";
+import { AccountSection, WHY_SIGN_IN } from "./AccountSection";
 import { SettingsLeaveGuard } from "../settingsLeaveGuard";
 
 const profile = {
@@ -56,6 +56,18 @@ function renderSignedIn(props = {}, setDirty = null) {
   );
   return p;
 }
+
+test("signed out: says no account is needed, and the ⓘ says why to sign in (John, 2027-01-01)", () => {
+  render(<AccountSection authStatus="idle" onSignIn={jest.fn()} />);
+  expect(
+    screen.getByText("You can use Dash without an account."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(WHY_SIGN_IN[0])).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "About Why sign in" }));
+  for (const line of WHY_SIGN_IN) {
+    expect(screen.getByText(line)).toBeInTheDocument();
+  }
+});
 
 test("signed out: the page title and Sign In", () => {
   const onSignIn = jest.fn();

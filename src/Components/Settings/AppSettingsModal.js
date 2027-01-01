@@ -201,7 +201,7 @@ export const AppSettingsModal = ({
             className="flex flex-col space-y-1"
           >
             {groups.map((g) => (
-              <Sidebar.Group key={g.label} label={g.label}>
+              <Sidebar.Group key={g.label || g.key} label={g.label}>
                 {g.items.map((it) => {
                   const n = it.page ? pageAttention[it.key] || 0 : 0;
                   return (

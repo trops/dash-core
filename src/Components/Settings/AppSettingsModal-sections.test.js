@@ -1,5 +1,6 @@
 /**
- * Settings' menu: its four groups in John's order (2026-12-26), and Search.
+ * Settings' menu: you and your setup, then four groups, in John's order
+ * (2026-12-26, 2027-01-01), and Search.
  */
 import { SETTINGS_GROUPS, keyOf, searchSettings } from "./settingsMenu";
 
@@ -13,24 +14,16 @@ describe("AppSettingsModal — sections", () => {
     expect(
       SETTINGS_GROUPS.map((g) => [g.label, g.items.map((i) => i.label)]),
     ).toEqual([
-      ["Capabilities", ["AI models", "Connections", "Skills"]],
+      // First, with no heading: Settings opens on its first item.
+      [undefined, ["Account & app", "Profiles"]],
+      ["Capabilities", ["AI models", "Connections", "MCP Server", "Skills"]],
       [
         "What you build",
         // Workflow checks after Themes (DASH-350, mark 90).
         ["Dashboards", "Bots & teams", "Widgets", "Themes", "Workflow checks"],
       ],
       ["What's happening", ["Jobs", "Issues", "Spending", "Activity log"]],
-      [
-        "How Dash behaves",
-        [
-          "Permissions & approvals",
-          "Notifications",
-          // Its own page, above Account & app (DASH-372).
-          "MCP Server",
-          "Account & app",
-          "Profiles",
-        ],
-      ],
+      ["How Dash behaves", ["Permissions & approvals", "Notifications"]],
     ]);
   });
 
