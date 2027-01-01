@@ -1,8 +1,9 @@
 /**
  * settingsMenu — Settings' menu (pure; AppSettingsModal draws it).
  */
-// The app's settings in four groups (John, 2026-12-26): Capabilities, what
-// you build, what's happening, how Dash behaves. They began as the Library
+// The app's settings: you and your setup, then four groups (John,
+// 2026-12-26): Capabilities, what you build, what's happening, how Dash
+// behaves. They began as the Library
 // board's (DASH-317, DASH-343). The Manage pages
 // (Dashboards, Bots, Providers, Skills, Widgets, Jobs, Issues, Themes) are
 // drawn by DashboardStage (`renderPage`); `openAppSettings` sends the old
@@ -16,6 +17,26 @@ const viewOf = (key, label, of, view, words = "") => ({
 });
 export const GROUPS = [
   {
+    // You and your setup, first and with no heading; Settings opens on
+    // Account & app (John, 2027-01-01; was in How Dash behaves).
+    key: "you",
+    items: [
+      {
+        // Account and General on one page (the board's "Sign-in, updates,
+        // data folder").
+        key: "account",
+        label: "Account & app",
+        words:
+          "sign in registry profile packages general starting up updates data folder app info",
+      },
+      {
+        key: "profiles",
+        label: "Profiles",
+        words: "separate setups this computer",
+      },
+    ],
+  },
+  {
     label: "Capabilities",
     items: [
       {
@@ -25,6 +46,14 @@ export const GROUPS = [
         words: "ai claude api key default models spending limits run limits",
       },
       page("providers", "Connections", "providers tools mcp api keys sign in"),
+      {
+        // Its own page (John, 2027-01-01, DASH-372; was in Account & app), after
+        // Connections: how other apps reach Dash (John, same day).
+        key: "mcp-server",
+        label: "MCP Server",
+        words:
+          "claude code desktop token passphrase tasks tools connect app other computers network voice assistant",
+      },
       page("skills", "Skills", "instructions"),
     ],
   },
@@ -65,26 +94,6 @@ export const GROUPS = [
         words: "privacy security permissions grants consent widgets mcp bots",
       },
       { key: "notifications", label: "Notifications", words: "alerts" },
-      {
-        // Its own page (John, 2027-01-01, DASH-372; was in Account & app).
-        key: "mcp-server",
-        label: "MCP Server",
-        words:
-          "claude code desktop token passphrase tasks tools connect app other computers network voice assistant",
-      },
-      {
-        // Account and General on one page (the board's "Sign-in, updates,
-        // data folder").
-        key: "account",
-        label: "Account & app",
-        words:
-          "sign in registry profile packages general starting up updates data folder app info",
-      },
-      {
-        key: "profiles",
-        label: "Profiles",
-        words: "separate setups this computer",
-      },
     ],
   },
 ];

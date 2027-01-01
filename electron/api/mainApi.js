@@ -120,6 +120,8 @@ function createMainApi(extensions = {}) {
 
     shell: {
       openPath: (path) => shell.openPath(path),
+      // Opens the file's folder with the file selected; never opens it.
+      showItemInFolder: (path) => shell.showItemInFolder(String(path || "")),
       openExternal: (url) => {
         if (
           typeof url === "string" &&
@@ -138,7 +140,7 @@ function createMainApi(extensions = {}) {
     // (DASH-352), so the copy happens in the main process: the app
     // registers "clipboard:write-text" (dash-electron public/electron.js).
     // Resolves true when copied; rejects when the app has no handler, and
-    // copyText (Jobs/JobLog.js) then tries the next way.
+    // copyText (utils/copyText.js) then tries the next way.
     clipboard: {
       writeText: (text) =>
         ipcRenderer.invoke(

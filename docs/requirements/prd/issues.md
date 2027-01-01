@@ -35,6 +35,7 @@ A widget that says "notes aren't available right now" left no trace the user cou
 ### ISS-002: The user sees it where they look (P0)
 
 - [ ] AC1: A widget with open issues shows a red "N problem(s)" chip; hovering shows the newest with See what went wrong and Retry. The box is always fully visible: it moves sideways to stay clear of the sidebar and the window's edges, and opens above the chip when there's no room below.
+  - (2027-01-01, John) **A widget's problem shows only once it has been open for 2 seconds.** Until then there's no chip, coloured edge, Retry or Problems entry, and the left menu doesn't count it. A first try that fails and then works is never flagged. The Issues page lists it right away, and keeps it under Resolved. While a problem shows, failing again keeps it showing.
 - [ ] AC2: The widget's panel has a Problems section: the call, what it was asked with, the error, the likely cause, earlier failures; Retry, Open provider, Fix with AI, Show in Debug Console.
 - [ ] AC3: An Issues page in the left menu with an open count: newest first, filter by kind and dashboard, open/resolved; one issue opens beside the list with where, the call, the error, a timeline, and Reconnect, Retry, Fix with AI, Open the widget, Mark resolved.
 - [ ] AC4: A bot's Activity shows a run's warnings and why each failed call failed.
@@ -63,3 +64,4 @@ A widget that says "notes aren't available right now" left no trace the user cou
 | 1.0     | 2026-11-11 | John Giatropoulos | Initial PRD from the approved mockup; ISS-001 built         |
 | 1.1     | 2026-11-11 | John Giatropoulos | Readable errors + Show raw, names, whose fault; implemented |
 | 1.2     | 2026-11-11 | John Giatropoulos | Mute errors like this                                       |
+| 1.3     | 2027-01-01 | John Giatropoulos | ISS-002 AC1: a widget's problem shows after 2 seconds       |

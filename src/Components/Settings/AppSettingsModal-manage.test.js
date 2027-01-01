@@ -91,15 +91,9 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
   it("the board's groups, then More (DASH-317)", () => {
     open();
     const groups = {
-      Capabilities: ["AI models", "Connections", "Skills"],
+      Capabilities: ["AI models", "Connections", "MCP Server", "Skills"],
       "What you build": ["Dashboards", "Bots & teams", "Widgets", "Themes"],
-      "How Dash behaves": [
-        "Permissions & approvals",
-        "Notifications",
-        "MCP Server",
-        "Account & app",
-        "Profiles",
-      ],
+      "How Dash behaves": ["Permissions & approvals", "Notifications"],
       "What's happening": ["Jobs", "Issues", "Spending", "Activity log"],
     };
     for (const [group, labels] of Object.entries(groups)) {
@@ -108,6 +102,15 @@ describe("AppSettingsModal — the Manage pages (DASH-292)", () => {
         expect(within(g).getByRole("button", { name: label })).toBeTruthy();
       }
     }
+  });
+
+  it("opens on the menu's first item, Account & app, with Profiles after it (John, 2027-01-01)", () => {
+    open({ initialSection: undefined });
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    const items = within(nav).getAllByRole("button");
+    expect(items[0]).toHaveTextContent("Account & app");
+    expect(items[0]).toHaveAttribute("aria-current", "page");
+    expect(items[1]).toHaveTextContent("Profiles");
   });
 
   it("the X at the top right closes Settings; no Back to a dashboard (John, 2026-12-15)", () => {

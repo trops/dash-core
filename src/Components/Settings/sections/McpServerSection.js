@@ -7,6 +7,7 @@ import {
   InputText,
   StatusBadge,
 } from "@trops/dash-react";
+import { useCopy } from "../../../hooks/useCopy";
 import { useMcpDashServer } from "../../../hooks/useMcpDashServer";
 import { TaskPassphraseSection } from "./TaskPassphraseSection";
 import { McpTeamsSection } from "./McpTeamsSection";
@@ -23,30 +24,14 @@ import {
   SettingsSection,
 } from "../AppSettingsPage";
 
-/** Copies `text`; says "Copied!" for 2 seconds. */
-function useCopy(text) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API not available
-    }
-  };
-  return [copied, copy];
-}
-
 // One way to connect: a row with Copy, its ready-to-paste text under it.
 const SetupSnippet = ({ title, note, text, testId }) => {
   const { strong, hairline, fieldBg } = useConfigTokens();
-  const [copied, copy] = useCopy(text);
+  const [copyTitle, copy] = useCopy();
   return (
     <div className="flex flex-col gap-2 pb-2" data-testid={testId}>
       <SettingRow label={title} description={note}>
-        <Button2 title={copied ? "Copied!" : "Copy"} onClick={copy} />
+        <Button2 title={copyTitle} onClick={() => copy(text)} />
       </SettingRow>
       <pre
         className={`text-xs rounded border p-3 overflow-auto max-h-48 select-all whitespace-pre-wrap break-all ${fieldBg} ${hairline} ${strong}`}
@@ -58,23 +43,37 @@ const SetupSnippet = ({ title, note, text, testId }) => {
 };
 
 // One thing an app needs to connect: its name, its value and Copy. `shown`
-// stands in for a value that isn't put on screen (the token).
-const ConnectValue = ({ label, value, shown = null, testId }) => {
+// stands in for a value that isn't put on screen (the token), `note` is a line
+// under it and `action` a button before Copy.
+const ConnectValue = ({
+  label,
+  value,
+  shown = null,
+  note = null,
+  action = null,
+  testId,
+}) => {
   const { muted, hairline } = useConfigTokens();
-  const [copied, copy] = useCopy(value);
+  const [copyTitle, copy] = useCopy();
   return (
     <div
       className={`flex flex-row items-center gap-3 py-2 border-t first:border-t-0 ${hairline}`}
       data-testid={testId}
     >
       <span className="text-sm w-40 flex-shrink-0">{label}</span>
-      <span className={`flex-1 min-w-0 text-xs font-mono break-all ${muted}`}>
-        {shown || value}
-      </span>
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className={`text-xs font-mono break-all ${muted}`}>
+          {shown || value}
+        </span>
+        {note ? <span className={`text-sm ${muted}`}>{note}</span> : null}
+      </div>
+      {action}
       <Button2
-        title={copied ? "Copied!" : "Copy"}
-        ariaLabel={`Copy ${label.toLowerCase()}`}
-        onClick={copy}
+        title={copyTitle}
+        ariaLabel={
+          copyTitle === "Copy" ? `Copy ${label.toLowerCase()}` : copyTitle
+        }
+        onClick={() => copy(value)}
       />
     </div>
   );
@@ -108,6 +107,15 @@ const ConnectApp = ({ port, token, certPath, othersOn }) => {
           <ConnectValue
             label="Certificate to trust"
             value={certPath}
+            note="Dash made this for you, and the setups below already include it. You only need the file for an app you set up by hand."
+            action={
+              <Button2
+                title="Show in Finder"
+                onClick={() =>
+                  window.mainApi?.shell?.showItemInFolder?.(certPath)
+                }
+              />
+            }
             testId="mcp-connect-certificate"
           />
         ) : null}
@@ -177,7 +185,7 @@ const McpServerBody = () => {
   const others = useOtherComputers();
 
   const [portInput, setPortInput] = useState(null);
-  const [tokenCopied, copyToken] = useCopy(token);
+  const [tokenTitle, copyToken] = useCopy();
 
   // The live port, or the one being typed.
   const displayPort = portInput !== null ? portInput : port || 3141;
@@ -284,8 +292,8 @@ const McpServerBody = () => {
           description="Clients give it to connect."
         >
           <Button2
-            title={tokenCopied ? "Copied!" : "Copy"}
-            onClick={copyToken}
+            title={tokenTitle}
+            onClick={() => copyToken(token)}
             disabled={!token}
           />
         </SettingRow>

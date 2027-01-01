@@ -42,10 +42,13 @@ const clipboard = {
   },
 };
 
+const shown = [];
+const shell = { showItemInFolder: (p) => shown.push(p) };
+
 const Module = require("module");
 const originalLoad = Module._load;
 Module._load = function (request, parent, ...rest) {
-  if (request === "electron") return { ipcRenderer, shell: {}, clipboard };
+  if (request === "electron") return { ipcRenderer, shell, clipboard };
   return originalLoad.call(this, request, parent, ...rest);
 };
 
@@ -79,6 +82,11 @@ test("removing by the function itself still works (same-world callers)", () => {
   api.on("save-ok", fn);
   api.removeListener("save-ok", fn);
   assert.equal(listeners["save-ok"].length, 0);
+});
+
+test("shell.showItemInFolder shows a file in its folder", () => {
+  createMainApi().shell.showItemInFolder("/data/certs/cert.pem");
+  assert.deepEqual(shown, ["/data/certs/cert.pem"]);
 });
 
 test("clipboard.writeText copies through the main process (DASH-183, DASH-352)", async () => {

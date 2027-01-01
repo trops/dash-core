@@ -153,6 +153,34 @@ describe("McpServerSection", () => {
     expect(screen.getByTestId("mcp-setup-claude-code")).toBeInTheDocument();
   });
 
+  it("the certificate: what it is, Show in Finder, and Copy says Copied", async () => {
+    installApi(jest.fn());
+    const api = window.mainApi.mcpDashServer;
+    const now = await api.getStatus();
+    api.getStatus.mockResolvedValue({
+      ...now,
+      running: true,
+      enabled: true,
+      certPath: "/data/certs/cert.pem",
+    });
+    const showItemInFolder = jest.fn();
+    const writeText = jest.fn(async () => true);
+    window.mainApi.shell = { showItemInFolder };
+    window.mainApi.clipboard = { writeText };
+    await renderSection();
+    const row = await screen.findByTestId("mcp-connect-certificate");
+    expect(row).toHaveTextContent("Dash made this for you");
+    fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
+    expect(showItemInFolder).toHaveBeenCalledWith("/data/certs/cert.pem");
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Copy certificate to trust" }),
+      );
+    });
+    expect(writeText).toHaveBeenCalledWith("/data/certs/cert.pem");
+    expect(row).toHaveTextContent(/Copied$/);
+  });
+
   it("says who can reach the server, following Other computers", async () => {
     installApi(jest.fn());
     const api = window.mainApi.mcpDashServer;

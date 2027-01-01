@@ -10,6 +10,7 @@ import { ISSUES_CHANGED } from "../utils/issues";
  * - useIssueCounts()     → open counts { total, widget, bot, provider }.
  * - useWidgetIssues(component, itemId, workspaceId) → open issues of one
  *   widget copy.
+ *   Both leave out a widget's problem for its first 2 seconds.
  *
  * The counts and the per-widget lists share one subscription and one list
  * of open issues, so a dashboard of many widgets reads it once per change.
@@ -51,9 +52,29 @@ function countsOf(list) {
   return out;
 }
 
+/**
+ * How long a widget's problem stays open before the dashboard shows it
+ * (John, 2027-01-01): a first try that fails and then works isn't flagged.
+ */
+export const WIDGET_PROBLEM_WAIT_MS = 2000;
+
+/** How much longer to keep this issue off the dashboard; 0: show it. */
+function waitLeft(issue, now) {
+  if (!issue || !issue.asset || issue.asset.kind !== "widget") return 0;
+  const since = Date.parse(issue.firstAt);
+  if (Number.isNaN(since)) return 0;
+  const left = since + WIDGET_PROBLEM_WAIT_MS - now;
+  return Math.max(0, Math.min(WIDGET_PROBLEM_WAIT_MS, left));
+}
+
 // ─── The shared store of open issues ──────────────────────────────
+// `open` is every open issue; `shown` leaves out a widget's newest ones
+// until they've stayed open for WIDGET_PROBLEM_WAIT_MS. The counts are of
+// `shown`.
 const store = {
   open: [],
+  shown: [],
+  timer: null,
   counts: EMPTY_COUNTS,
   loaded: false,
   listeners: new Set(),
@@ -65,6 +86,20 @@ function emit() {
   for (const fn of store.listeners) fn();
 }
 
+/** Works out `shown`, and looks again when the next one's wait is over. */
+function settle() {
+  clearTimeout(store.timer);
+  store.timer = null;
+  const now = Date.now();
+  const waits = store.open.map((i) => waitLeft(i, now));
+  store.shown = store.open.filter((_i, n) => waits[n] === 0);
+  store.counts = countsOf(store.shown);
+  const next = waits.filter((w) => w > 0);
+  if (next.length && store.listeners.size)
+    store.timer = setTimeout(settle, Math.min(...next));
+  emit();
+}
+
 async function reloadOpen() {
   const api = issuesApi();
   if (!api || typeof api.list !== "function") return;
@@ -73,9 +108,8 @@ async function reloadOpen() {
     const list = await api.list({ status: "open" });
     if (seq !== store.seq) return;
     store.open = Array.isArray(list) ? list : [];
-    store.counts = countsOf(store.open);
     store.loaded = true;
-    emit();
+    settle();
   } catch (_e) {
     // keep what we had on a transient IPC error
   }
@@ -92,6 +126,8 @@ function join(fn) {
     if (store.listeners.size === 0 && store.unsubscribe) {
       store.unsubscribe();
       store.unsubscribe = null;
+      clearTimeout(store.timer);
+      store.timer = null;
     }
   };
 }
@@ -99,7 +135,10 @@ function join(fn) {
 /** Tests only: forget the shared store. */
 export function __resetIssuesStore() {
   if (store.unsubscribe) store.unsubscribe();
+  clearTimeout(store.timer);
+  store.timer = null;
   store.open = [];
+  store.shown = [];
   store.counts = EMPTY_COUNTS;
   store.loaded = false;
   store.listeners = new Set();
@@ -148,7 +187,7 @@ export function isIssueOfWidget(issue, component, itemId, workspaceId) {
   return true;
 }
 
-/** Open issues of one widget copy, newest first. */
+/** One widget copy's problems to show (see `shown`), newest first. */
 export function useWidgetIssues(component, itemId, workspaceId) {
   const [list, setList] = useState([]);
   const key = `${component || ""}@${workspaceId ?? ""}#${itemId ?? ""}`;
@@ -160,7 +199,7 @@ export function useWidgetIssues(component, itemId, workspaceId) {
       return undefined;
     }
     const update = () => {
-      const next = store.open.filter((i) =>
+      const next = store.shown.filter((i) =>
         isIssueOfWidget(i, component, itemId, workspaceId),
       );
       setList((prev) =>

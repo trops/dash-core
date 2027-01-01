@@ -8,6 +8,7 @@ import {
   getStylesForItem,
   themeObjects,
 } from "@trops/dash-react";
+import { useCopy } from "../../hooks/useCopy";
 import { useConfigTokens } from "./ConfigListRow";
 import { builtText } from "./useWidgetSources";
 
@@ -29,33 +30,15 @@ export const WidgetCodeModal = ({ isOpen, onClose, name, sources }) => {
   const { muted, hairline } = useConfigTokens();
   const files = (sources && sources.files) || [];
   const [open, setOpen] = useState(files[0] ? files[0].name : "");
-  const [copied, setCopied] = useState(false);
+  const [copyTitle, copyCode] = useCopy();
   useEffect(() => {
     if (files.length && !files.some((f) => f.name === open)) {
       setOpen(files[0].name);
     }
   }, [files, open]);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
   if (!isOpen) return null;
   const shown = files.find((f) => f.name === open) || files[0] || null;
-  const copy = () => {
-    if (!shown) return;
-    const done = () => setCopied(true);
-    try {
-      const p =
-        navigator.clipboard && navigator.clipboard.writeText
-          ? navigator.clipboard.writeText(shown.code)
-          : null;
-      if (p && p.then) p.then(done, () => {});
-      else done();
-    } catch (_e) {
-      // nothing to copy to
-    }
-  };
+  const copy = () => shown && copyCode(shown.code);
   return (
     <Modal
       isOpen={isOpen}
@@ -86,11 +69,7 @@ export const WidgetCodeModal = ({ isOpen, onClose, name, sources }) => {
                 .join(" · ")}
             </span>
           </div>
-          <Button2
-            title={copied ? "Copied" : "Copy"}
-            onClick={copy}
-            disabled={!shown}
-          />
+          <Button2 title={copyTitle} onClick={copy} disabled={!shown} />
           <Button2 title="Close" onClick={onClose} />
         </div>
         {sources && sources.loading ? (
