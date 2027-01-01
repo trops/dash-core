@@ -64,16 +64,10 @@ jest.mock("../../Dashboard/ConfigListRow", () => ({
 
 import { TaskPassphraseSection } from "./TaskPassphraseSection";
 
-const workspaces = [
-  { id: 7, name: "Room Design" },
-  { id: 8, name: "Home Projects" },
-];
-
-function install(state, over = {}) {
+function install(state) {
   let changed = null;
   const bots = {
     getTaskPassphraseState: jest.fn().mockResolvedValue(state),
-    listMcpTaskTeams: jest.fn().mockResolvedValue(over.teams || []),
     setTaskPassphrase: jest.fn().mockResolvedValue({ ok: true, short: false }),
     revealTaskPassphrase: jest.fn().mockResolvedValue("purple otter"),
     removeTaskPassphrase: jest.fn().mockResolvedValue({ ok: true }),
@@ -91,21 +85,23 @@ function install(state, over = {}) {
 describe("TaskPassphraseSection", () => {
   it("none set: the entry, and that teams won't take tasks", async () => {
     install({ set: false });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     expect(
       await screen.findByPlaceholderText("e.g. purple otter"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("passphrase-none")).toHaveTextContent(
       "No passphrase yet, so teams that ask for one can't start tasks.",
     );
-    expect(screen.getByTestId("passphrase-teams")).toHaveTextContent(
-      "No team asks for a passphrase",
-    );
+    // Which teams ask for it is in each team's settings (DASH-373).
+    expect(screen.queryByText(/team lead's Settings/)).toBeNull();
+    // Plain about what it is; and no one user's own setup in the wording.
+    expect(document.body.textContent).toMatch(/It isn't secret from the app/);
+    expect(document.body.textContent).not.toMatch(/home assistant|ha-bridge/i);
   });
 
   it("a short one gets the hint; too short can't be saved", async () => {
     const { bots } = install({ set: false });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     const input = await screen.findByLabelText("Passphrase");
     fireEvent.change(input, { target: { value: "otter" } });
     expect(screen.getByTestId("passphrase-short")).toHaveTextContent(
@@ -121,7 +117,7 @@ describe("TaskPassphraseSection", () => {
 
   it("saves it, then shows it hidden with Show / Change / Remove", async () => {
     const { bots } = install({ set: false });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     const input = await screen.findByLabelText("Passphrase");
     fireEvent.change(input, { target: { value: "purple otter" } });
     bots.getTaskPassphraseState.mockResolvedValue({
@@ -144,7 +140,7 @@ describe("TaskPassphraseSection", () => {
 
   it("Show reveals it, Hide hides it again", async () => {
     const { bots } = install({ set: true, short: false });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     const show = await screen.findByText("Show");
     await act(async () => {
       fireEvent.click(show);
@@ -161,7 +157,7 @@ describe("TaskPassphraseSection", () => {
 
   it("Change opens the entry with Cancel; Remove asks first", async () => {
     const { bots } = install({ set: true, short: true });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     // A short saved one keeps its hint.
     expect(
       await screen.findByText(
@@ -184,7 +180,7 @@ describe("TaskPassphraseSection", () => {
   it("locked: says until when, with Unlock now", async () => {
     const until = new Date(2026, 10, 1, 9, 31).toISOString();
     const { bots } = install({ set: true, lockedUntil: until });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     expect(await screen.findByRole("status")).toHaveTextContent(
       /5 wrong passphrases via MCP · tasks are locked until 9:31/,
     );
@@ -194,40 +190,9 @@ describe("TaskPassphraseSection", () => {
     expect(bots.unlockMcpTasks).toHaveBeenCalled();
   });
 
-  it("lists the teams that ask for a passphrase and those that don't, one per line, and follows changes", async () => {
-    const { bots, fireChanged } = install(
-      { set: true },
-      { teams: [{ id: "7", asksPassphrase: true }] },
-    );
-    render(<TaskPassphraseSection workspaces={workspaces} />);
-    expect(await screen.findByText("Room Design")).toBeInTheDocument();
-    expect(screen.getByTestId("passphrase-teams")).toHaveTextContent(
-      "Teams that ask for a passphrase",
-    );
-    expect(screen.queryByTestId("passphrase-teams-without")).toBeNull();
-    bots.listMcpTaskTeams.mockResolvedValue([
-      { id: "7", asksPassphrase: true },
-      { id: "8", asksPassphrase: false },
-      { id: "99", asksPassphrase: false },
-    ]);
-    await act(async () => fireChanged());
-    await waitFor(() =>
-      expect(screen.getByTestId("passphrase-teams-without")).toHaveTextContent(
-        "Home Projects",
-      ),
-    );
-    // A dashboard that's gone isn't listed.
-    expect(
-      screen.getByTestId("passphrase-teams-without").children,
-    ).toHaveLength(2);
-    // Plain about what it is; and no one user's own setup in the wording.
-    expect(document.body.textContent).toMatch(/It isn't secret from the app/);
-    expect(document.body.textContent).not.toMatch(/home assistant|ha-bridge/i);
-  });
-
   it("the short hint is a warning, alone (not with 'No passphrase yet')", async () => {
     install({ set: false });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     fireEvent.change(await screen.findByLabelText("Passphrase"), {
       target: { value: "otter" },
     });
@@ -241,7 +206,7 @@ describe("TaskPassphraseSection", () => {
       ok: false,
       error: "Keep it under 200 characters.",
     });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     fireEvent.change(await screen.findByLabelText("Passphrase"), {
       target: { value: "purple otter ".repeat(20) },
     });
@@ -256,7 +221,7 @@ describe("TaskPassphraseSection", () => {
   it("Show that fails says so", async () => {
     const { bots } = install({ set: true });
     bots.revealTaskPassphrase.mockRejectedValue(new Error("x"));
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     const show = await screen.findByText("Show");
     await act(async () => {
       fireEvent.click(show);
@@ -271,7 +236,7 @@ describe("TaskPassphraseSection", () => {
       set: true,
       setAt: "2026-11-01T08:00:00Z",
     });
-    render(<TaskPassphraseSection workspaces={workspaces} />);
+    render(<TaskPassphraseSection />);
     const show = await screen.findByText("Show");
     await act(async () => {
       fireEvent.click(show);
@@ -296,7 +261,7 @@ describe("TaskPassphraseSection", () => {
     try {
       const until = new Date(Date.now() + 60 * 1000).toISOString();
       const { bots } = install({ set: true, lockedUntil: until });
-      render(<TaskPassphraseSection workspaces={workspaces} />);
+      render(<TaskPassphraseSection />);
       await act(async () => {});
       expect(screen.getByText(/tasks are locked until/)).toBeInTheDocument();
       bots.getTaskPassphraseState.mockResolvedValue({
@@ -315,9 +280,7 @@ describe("TaskPassphraseSection", () => {
 
   it("stops listening when closed", async () => {
     const { bots } = install({ set: true });
-    const { unmount } = render(
-      <TaskPassphraseSection workspaces={workspaces} />,
-    );
+    const { unmount } = render(<TaskPassphraseSection />);
     await screen.findByText("Show");
     unmount();
     expect(bots.removeListener).toHaveBeenCalledWith("1");

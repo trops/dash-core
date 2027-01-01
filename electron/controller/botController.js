@@ -180,6 +180,7 @@ const {
   cleanFrom,
   taskNoteFor,
 } = require("../bots/mcpTasks");
+const mcpTeamChoice = require("../bots/mcpTeamChoice");
 const {
   describeTeams,
   routePrompt,
@@ -3142,20 +3143,19 @@ const botController = {
   // ---- Tasks via MCP (TEAM-016) ------------------------------------------
 
   /**
-   * Does this dashboard's team take tasks via MCP? Off unless turned on for
-   * it, or for all teams (Settings › MCP Server › Tools › Bots).
+   * Does this dashboard's team take tasks via MCP? (mcpTeamChoice.js)
    */
   takesMcpTasks(workspaceId) {
-    return (
-      this.allTeamsTakeMcpBots() ||
-      this._store.getTeamSettings(workspaceId).takesMcpTasks === true
-    );
+    return mcpTeamChoice.teamTakes(this._store, "tasks", workspaceId);
   },
 
   setTakesMcpTasks(workspaceId, on) {
-    const saved = this._store.setTeamSettings(workspaceId, {
-      takesMcpTasks: !!on,
-    });
+    const saved = mcpTeamChoice.setTeamTakes(
+      this._store,
+      "tasks",
+      workspaceId,
+      on,
+    );
     this._notifyTasksChanged();
     return saved;
   },
@@ -3651,32 +3651,30 @@ const botController = {
   // ---- Bots made or changed via MCP (DASH-37) ----------------------------
 
   /**
-   * May MCP clients list, create and change this team's bots? Off unless
-   * turned on for it, or for all teams (new ones too).
+   * May MCP clients list, create and change this team's bots?
+   * (mcpTeamChoice.js)
    */
   takesMcpBots(workspaceId) {
-    return (
-      this.allTeamsTakeMcpBots() ||
-      this._store.getTeamSettings(workspaceId).takesMcpBots === true
-    );
+    return mcpTeamChoice.teamTakes(this._store, "bots", workspaceId);
   },
 
   /**
    * "All teams, including new ones": MCP clients can see and change every
-   * team's bots and give every team tasks. Off unless turned on.
+   * team's bots and give every team tasks, except a team turned off in its
+   * own settings. Off unless turned on.
    */
   allTeamsTakeMcpBots() {
-    return this._store.getSettings().mcpBotsAllTeams === true;
+    return mcpTeamChoice.allTeams(this._store);
   },
 
   /** `workspaceId` "*" is all teams; each team's own choice is kept. */
   setTakesMcpBots(workspaceId, on) {
     if (workspaceId === "*") {
-      this._store.setSettings({ mcpBotsAllTeams: !!on });
+      mcpTeamChoice.setAllTeams(this._store, on);
       this._notifyTasksChanged();
       return this.getMcpBotSettings();
     }
-    this._store.setTeamSettings(workspaceId, { takesMcpBots: !!on });
+    mcpTeamChoice.setTeamTakes(this._store, "bots", workspaceId, on);
     return this.getMcpBotSettings();
   },
 
@@ -3691,15 +3689,14 @@ const botController = {
   },
 
   /**
-   * Settings › MCP Server › Tools › Bots: { asksPassphrase, allTeams,
-   * teams: [the ids picked one by one] }.
+   * Settings › MCP Server › Bots and teams: { asksPassphrase, allTeams,
+   * teams: [the ids picked one by one], teamsOff: [turned off since] }.
    */
   getMcpBotSettings() {
-    const all = this._store.listTeamSettings();
     return {
       asksPassphrase: this.asksBotPassphrase(),
       allTeams: this.allTeamsTakeMcpBots(),
-      teams: Object.keys(all).filter((id) => all[id].takesMcpBots === true),
+      ...mcpTeamChoice.botTeams(this._store),
     };
   },
 

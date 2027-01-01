@@ -6,7 +6,7 @@
  * off in Settings › MCP Server › Tools.
  *
  * Dash MCP tools (all off until the user turns them on):
- *   list_bots    — the bots on the teams the user chose ("Which teams"),
+ *   list_bots    — the bots on the teams the user lets MCP clients see,
  *                  with everything they may do.
  *   create_bot   — a new bot on one of those teams. Never a lead or a Dash
  *                  team bot.
@@ -103,7 +103,7 @@ const BUILTIN_RANK = { none: 0, "read-only": 1, all: 2 };
 const POLICY_RANK = { "ask-every": 0, ask: 1, allow: 2, unattended: 3 };
 
 const SET_UP_TEAMS =
-  'The user can choose teams in Dash: Settings › MCP Server › Tools › Bots › "Which teams".';
+  'The user can turn a team on in Dash: Dashboard settings › Team › "MCP clients can manage this team\'s bots".';
 
 // ---- tool definitions ---------------------------------------------------
 

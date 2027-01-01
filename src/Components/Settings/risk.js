@@ -6,7 +6,9 @@ import { StatusBadge } from "@trops/dash-react";
  *   safe     only reads, or keeps you in charge
  *   careful  changes things in Dash, or starts work
  *   risky    can't be undone, runs new code, or acts without asking you
- * A setting whose risk depends on its choice shows the choice's level.
+ * The level is the current choice's, never the setting's: a switch or a box
+ * passes its level only while it's in the state to think about, and "safe"
+ * shows nothing (John, 2027-01-01).
  */
 export const RISK_LEVELS = {
   safe: { label: "Safe", state: "success" },
@@ -14,9 +16,9 @@ export const RISK_LEVELS = {
   risky: { label: "Risky", state: "error" },
 };
 
-/** The level's badge, beside a setting's name. */
+/** The level's badge, beside a setting's name; none for a safe choice. */
 export const RiskTag = ({ level }) => {
-  const risk = RISK_LEVELS[level];
+  const risk = level === "safe" ? null : RISK_LEVELS[level];
   return risk ? (
     <StatusBadge
       size="xs"

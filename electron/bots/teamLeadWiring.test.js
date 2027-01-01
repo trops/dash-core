@@ -224,7 +224,7 @@ describe("botController — tasks via MCP for the screens (TEAM-016)", () => {
     );
     assert.match(
       ctrl,
-      /takesMcpTasks: !!on,\s*\}\);\s*this\._notifyTasksChanged\(\);/,
+      /setTeamTakes\(\s*this\._store,\s*"tasks",\s*workspaceId,\s*on,\s*\);\s*this\._notifyTasksChanged\(\);/,
     );
   });
 
