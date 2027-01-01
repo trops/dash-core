@@ -178,3 +178,9 @@ Start it with **Run self-test** (step 4 of the team's setup) or `test_team` over
 ## Over MCP
 
 Clients see the team tools under Settings › MCP Server › Tools (bot tools are off by default): `give_task`, `get_task_status`, `list_tasks` (each with `jobNumber`, the job's `#N` in Dash), `test_team`, `check_team_setup`, `list_check_helpers`. See dash-electron's `docs/MCP_DASH_SERVER.md`.
+
+### From another computer
+
+A voice assistant or chat app on another computer at home can ask a team's lead, too. In Settings › MCP Server › **Other computers** (off by default), turn on **Let other computers connect** and add the computer: its name and IP address. Then copy the address and that computer's key into the app there; each computer has its own key. Copy the certificate as well if the app can check one.
+
+Those computers can list your teams, ask a lead a question and see how tasks are going. They can't give tasks or change anything. Dash has to be open. Only computers on your own network can be added, and nothing is reachable from the internet.

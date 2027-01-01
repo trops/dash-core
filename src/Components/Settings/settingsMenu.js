@@ -69,7 +69,8 @@ export const GROUPS = [
         // Its own page (John, 2027-01-01, DASH-372; was in Account & app).
         key: "mcp-server",
         label: "MCP Server",
-        words: "claude code desktop token passphrase tasks tools connect app",
+        words:
+          "claude code desktop token passphrase tasks tools connect app other computers network voice assistant",
       },
       {
         // Account and General on one page (the board's "Sign-in, updates,
