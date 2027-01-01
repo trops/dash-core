@@ -49,7 +49,10 @@ test("nothing but copyText uses the browser's clipboard", () => {
     .map(String)
     .filter((f) => /\.js$/.test(f) && !/\.(test|stories)\.js$/.test(f))
     .filter((f) =>
-      /navigator\.clipboard/.test(fs.readFileSync(path.join(src, f), "utf8")),
+      // `navigator.clipboard.` is a use; a comment may name it.
+      /navigator\.clipboard\s*[.?]\.?\s*\w/.test(
+        fs.readFileSync(path.join(src, f), "utf8"),
+      ),
     );
   expect(uses).toEqual([path.join("utils", "copyText.js")]);
 });

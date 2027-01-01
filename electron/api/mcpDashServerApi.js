@@ -12,6 +12,12 @@ const {
   MCP_DASH_SERVER_GET_TOKEN,
   MCP_DASH_SERVER_LIST_TOOLS,
   MCP_DASH_SERVER_SET_TOOL_ON,
+  MCP_OTHER_COMPUTERS_GET,
+  MCP_OTHER_COMPUTERS_SET_ON,
+  MCP_OTHER_COMPUTERS_ADD,
+  MCP_OTHER_COMPUTERS_REMOVE,
+  MCP_OTHER_COMPUTERS_NEW_KEY,
+  MCP_OTHER_COMPUTERS_GET_KEY,
 } = require("../events");
 
 const mcpDashServerApi = {
@@ -53,6 +59,34 @@ const mcpDashServerApi = {
    */
   setToolOn: (name, on) =>
     ipcRenderer.invoke(MCP_DASH_SERVER_SET_TOOL_ON, { name, on }),
+
+  /**
+   * Other computers that may ask team leads questions (DASH-371).
+   * @returns {Promise<{ on, running, listening, problem, moved, url,
+   *   certificate, computers: Array<{ id, name, address, lastUsedAt }> }>}
+   *   `problem`: null | "port" | "network" | "failed". Never a key.
+   */
+  getOtherComputers: () => ipcRenderer.invoke(MCP_OTHER_COMPUTERS_GET, {}),
+
+  /** Let them connect or not; resolves to the new state. */
+  setOtherComputersOn: (on) =>
+    ipcRenderer.invoke(MCP_OTHER_COMPUTERS_SET_ON, { on }),
+
+  /** @returns {Promise<{ ok, field?, error?, state }>} */
+  addOtherComputer: (name, address) =>
+    ipcRenderer.invoke(MCP_OTHER_COMPUTERS_ADD, { name, address }),
+
+  /** Its access ends at once; resolves to the new state. */
+  removeOtherComputer: (id) =>
+    ipcRenderer.invoke(MCP_OTHER_COMPUTERS_REMOVE, { id }),
+
+  /** Its old key stops working at once; resolves to the new state. */
+  newOtherComputerKey: (id) =>
+    ipcRenderer.invoke(MCP_OTHER_COMPUTERS_NEW_KEY, { id }),
+
+  /** One computer's key, for Copy key: `{ token }`, null when unreadable. */
+  getOtherComputerKey: (id) =>
+    ipcRenderer.invoke(MCP_OTHER_COMPUTERS_GET_KEY, { id }),
 
   /**
    * Subscribe to state-change notifications fired after any mutating
