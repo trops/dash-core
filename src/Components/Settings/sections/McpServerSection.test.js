@@ -15,6 +15,9 @@ import "@testing-library/jest-dom";
 jest.mock("./TaskPassphraseSection", () => ({
   TaskPassphraseSection: () => null,
 }));
+jest.mock("./McpTeamsSection", () => ({
+  McpTeamsSection: () => null,
+}));
 // And the tools' switches (McpToolsSection.test.js).
 jest.mock("./McpToolsSection", () => ({
   McpToolsSection: () => null,

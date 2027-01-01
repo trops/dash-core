@@ -214,7 +214,7 @@ describe("list_bots", () => {
     const { handlers } = setup({ state: { takes: new Set() } });
     const b = body(await handlers.list_bots({}));
     assert.deepEqual(b.bots, []);
-    assert.match(b.message, /Which teams/);
+    assert.match(b.message, /MCP clients can manage this team/);
   });
 });
 

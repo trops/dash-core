@@ -6,8 +6,8 @@ import { useConfigTokens } from "../Dashboard/ConfigListRow";
  * TeamMcpBots — "MCP clients can manage this team's bots" on a team's page
  * (DASH-244). Letting an MCP client (Claude Code, another app) list,
  * create and change a team's bots took three settings in two places: the
- * MCP server on, its Bots tools on, and the team picked under Which teams.
- * This row is the team's own switch (Which teams), and says plainly which
+ * MCP server on, its Bots tools on, and the team's own choice. This row is
+ * that choice, for this team only (DASH-373), and says plainly which
  * of the other two still stand in the way, with the way there. The Bots
  * tools stay a Settings switch: they're for every team.
  */
@@ -21,18 +21,24 @@ function api(name) {
 export const MCP_BOTS_TITLE = "MCP clients can manage this team's bots";
 
 /**
+ * Is it on for this team? On for all teams (Settings › MCP Server) it is,
+ * unless it was turned off here.
+ * @param {{ allTeams?: boolean, teams?: string[], teamsOff?: string[] }|null} s
+ *   bots.getMcpBotSettings()
+ */
+export function teamTakesMcpBots(s, workspaceId) {
+  const has = (ids) => (ids || []).map(String).includes(String(workspaceId));
+  if (!s) return false;
+  return s.allTeams ? !has(s.teamsOff) : has(s.teams);
+}
+
+/**
  * What the row says under its switch.
  * @param {{ on: boolean, running: boolean|null, botToolsOn: boolean|null,
- *   asksPassphrase: boolean, allTeams?: boolean }} s
+ *   asksPassphrase: boolean }} s
  * @returns {{ text: string, blocked: boolean }}
  */
-export function mcpBotsLine({
-  on,
-  running,
-  botToolsOn,
-  asksPassphrase,
-  allTeams = false,
-}) {
+export function mcpBotsLine({ on, running, botToolsOn, asksPassphrase }) {
   if (!on) {
     return {
       text: "Off: MCP clients like Claude Code can't see or change this team's bots.",
@@ -49,7 +55,7 @@ export function mcpBotsLine({
     };
   }
   return {
-    text: `MCP clients can list, create and change this team's bots${asksPassphrase ? ", each change asking for your passphrase" : ""}.${allTeams ? " It's on for all teams: change that in Settings › MCP Server." : ""}`,
+    text: `MCP clients can list, create and change this team's bots${asksPassphrase ? ", each change asking for your passphrase" : ""}.`,
     blocked: false,
   };
 }
@@ -84,10 +90,7 @@ export const TeamMcpBots = ({
         : [];
       if (current.current !== workspaceId) return;
       setState({
-        allTeams: !!(s && s.allTeams),
-        on:
-          !!(s && s.allTeams) ||
-          ((s && s.teams) || []).map(String).includes(String(workspaceId)),
+        on: teamTakesMcpBots(s, workspaceId),
         asksPassphrase: !!(s && s.asksPassphrase),
         running: st ? !!st.running : null,
         botToolsOn: botTools.length ? botTools.some((t) => t.on) : null,
@@ -133,7 +136,7 @@ export const TeamMcpBots = ({
         >
           {line.text}
         </span>
-        {(line.blocked || state.allTeams) && onOpenMcpSettings ? (
+        {line.blocked && onOpenMcpSettings ? (
           <button
             type="button"
             className={`self-start text-xs underline ${muted}`}
@@ -146,12 +149,7 @@ export const TeamMcpBots = ({
           <span className={`text-xs ${status.error.text}`}>{error}</span>
         ) : null}
       </span>
-      <Switch
-        checked={state.on}
-        disabled={state.allTeams}
-        onChange={change}
-        ariaLabel={MCP_BOTS_TITLE}
-      />
+      <Switch checked={state.on} onChange={change} ariaLabel={MCP_BOTS_TITLE} />
     </div>
   );
 };

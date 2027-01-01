@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { teamTakesMcpBots } from "../TeamMcpBots";
 /**
  * Dashboard settings' staged edits that aren't a bot's own fields: a team's
  * tasks via MCP. They wait with the page's other edits and are saved by the
@@ -12,22 +13,19 @@ const botsApi = () =>
 const WAIT_DEFAULT = "4";
 
 /**
- * A team's tasks via MCP, staged: { takes, asks, wait } (Dashboard
+ * A team's tasks via MCP, staged: { takes, bots, asks, wait } (Dashboard
  * settings › Team, DASH-338; was the lead's When it runs).
  */
 export function useTeamTasksDraft(workspaceId, enabled) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
   const [passphraseSet, setPassphraseSet] = useState(true);
-  // On for all teams in Settings: this team's own switch waits its turn.
-  const [allTeams, setAllTeams] = useState(false);
   const load = useCallback(async () => {
     const api = botsApi();
     if (!enabled || !api || workspaceId == null) return;
     const mcp = api.getMcpBotSettings
       ? await Promise.resolve(api.getMcpBotSettings()).catch(() => null)
       : null;
-    setAllTeams(!!(mcp && mcp.allTeams));
     const s = api.getTeamSettings
       ? await Promise.resolve(api.getTeamSettings(workspaceId)).catch(
           () => null,
@@ -39,7 +37,10 @@ export function useTeamTasksDraft(workspaceId, enabled) {
         )
       : null;
     const next = {
-      takes: !!(s && s.takesMcpTasks),
+      // On for all teams (Settings › MCP Server), unless this one is off.
+      takes:
+        mcp && mcp.allTeams ? !(s && s.mcpTasksOff) : !!(s && s.takesMcpTasks),
+      bots: teamTakesMcpBots(mcp, workspaceId),
       asks: !!(s && s.asksTaskPassphrase),
       wait:
         h != null && ["1", "4", "12", "24"].includes(String(h))
@@ -59,13 +60,15 @@ export function useTeamTasksDraft(workspaceId, enabled) {
   }, [load]);
   const changed =
     saved && draft
-      ? ["takes", "asks", "wait"].filter((k) => draft[k] !== saved[k])
+      ? ["takes", "bots", "asks", "wait"].filter((k) => draft[k] !== saved[k])
       : [];
   const save = async () => {
     const api = botsApi();
     if (!api || !changed.length) return;
     if (changed.includes("takes") && api.setTakesMcpTasks)
       await api.setTakesMcpTasks(workspaceId, draft.takes);
+    if (changed.includes("bots") && api.setTakesMcpBots)
+      await api.setTakesMcpBots(workspaceId, draft.bots);
     if (changed.includes("asks") && api.setAsksTaskPassphrase)
       await api.setAsksTaskPassphrase(workspaceId, draft.asks);
     if (changed.includes("wait") && api.setApprovalWaitHours) {
@@ -77,11 +80,15 @@ export function useTeamTasksDraft(workspaceId, enabled) {
     }
     setSaved(draft);
   };
-  const value = draft || { takes: false, asks: false, wait: WAIT_DEFAULT };
+  const value = draft || {
+    takes: false,
+    bots: false,
+    asks: false,
+    wait: WAIT_DEFAULT,
+  };
   return {
     loaded: !!draft,
-    value: allTeams ? { ...value, takes: true } : value,
-    allTeams,
+    value,
     set: (k, v) => setDraft((d) => ({ ...(d || {}), [k]: v })),
     passphraseSet,
     // Back to what's saved (the window's Discard).

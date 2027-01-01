@@ -80,4 +80,55 @@ describe("MCP bots: all teams", () => {
     assert.equal(c.takesMcpBots("1"), true);
     assert.equal(c.takesMcpBots("made-later"), false);
   });
+
+  for (const [what, takes, set] of [
+    ["tasks", "takesMcpTasks", "setTakesMcpTasks"],
+    ["bots", "takesMcpBots", "setTakesMcpBots"],
+  ]) {
+    it(`one team turned off while on for all: ${what}`, () => {
+      const c = fake();
+      c[set]("1", true);
+      c.setTakesMcpBots("*", true);
+      c[set]("1", false);
+      assert.equal(c[takes]("1"), false);
+      assert.equal(c[takes]("2"), true);
+      // Turning All teams off never opens it again.
+      c.setTakesMcpBots("*", false);
+      assert.equal(c[takes]("1"), false);
+      // On again leaves it off; every other team is on.
+      c.setTakesMcpBots("*", true);
+      assert.equal(c[takes]("1"), false);
+      assert.equal(c[takes]("2"), true);
+      c[set]("1", true);
+      assert.equal(c[takes]("1"), true);
+    });
+
+    it(`one team turned off while All teams is off: ${what}`, () => {
+      const c = fake();
+      c[set]("1", true);
+      c[set]("1", false);
+      c.setTakesMcpBots("*", true);
+      assert.equal(c[takes]("1"), false);
+      assert.equal(c[takes]("2"), true);
+    });
+  }
+
+  it("tasks and bots are separate choices; the off team is listed", () => {
+    const c = fake();
+    c.setTakesMcpBots("*", true);
+    assert.deepEqual(c.setTakesMcpBots("1", false).teamsOff, ["1"]);
+    assert.equal(c.takesMcpTasks("1"), true);
+    c.setTakesMcpTasks("2", false);
+    assert.equal(c.takesMcpBots("2"), true);
+    assert.deepEqual(
+      c.listMcpTaskTeams().map((t) => t.id),
+      ["1"],
+    );
+    // Saving All teams again with nothing changed keeps the choice.
+    c.setTakesMcpBots("*", true);
+    assert.equal(c.takesMcpBots("1"), false);
+    // Turned back on by itself.
+    assert.deepEqual(c.setTakesMcpBots("1", true).teamsOff, []);
+    assert.equal(c.takesMcpBots("1"), true);
+  });
 });

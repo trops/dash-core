@@ -13,6 +13,7 @@ import {
 } from "@trops/dash-react";
 import { BotStepsSection } from "../BotStepsSection";
 import { BotOwnSettings } from "../BotSettings";
+import { MCP_BOTS_TITLE, mcpBotsLine } from "../TeamMcpBots";
 import { RiskLabel } from "../../Settings/risk";
 import { bold } from "./parts";
 
@@ -48,13 +49,14 @@ const WAIT_OPTIONS = [1, 4, 12, 24].map((h) => ({
 }));
 
 /**
- * A team's tasks via MCP (staged: the page footer's Save sets them). On
- * Dashboard settings › Team (John, 2026-12-17, DASH-338).
+ * What apps connected over MCP may do with this team (staged: the page
+ * footer's Save sets them). On Dashboard settings › Team (John, 2026-12-17,
+ * DASH-338). This team only, never locked by "All teams" (DASH-373).
  */
 export function TeamTasksField({ tasks }) {
   const t = useDashTokens();
   const v = tasks.value;
-  const row = (key, label, hint, risk, locked = false) => (
+  const row = (key, label, hint, risk) => (
     <ListRow
       size="lg"
       className="rounded-none pr-4"
@@ -69,7 +71,6 @@ export function TeamTasksField({ tasks }) {
           size="xs"
           ariaLabel={label}
           checked={!!v[key]}
-          disabled={locked}
           onChange={(on) => tasks.set(key, !!on)}
         />
       }
@@ -81,13 +82,19 @@ export function TeamTasksField({ tasks }) {
       node: row(
         "takes",
         "Takes tasks via MCP",
-        tasks.allTeams
-          ? "It's on for all teams: change that in Settings › MCP Server. Its bots still ask you before they change anything."
-          : v.takes
-            ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
-            : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
-        "careful",
-        !!tasks.allTeams,
+        v.takes
+          ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
+          : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
+        v.takes ? "careful" : null,
+      ),
+    },
+    {
+      key: "bots",
+      node: row(
+        "bots",
+        MCP_BOTS_TITLE,
+        mcpBotsLine({ on: v.bots }).text,
+        v.bots ? "careful" : null,
       ),
     },
     ...(v.takes
@@ -100,7 +107,7 @@ export function TeamTasksField({ tasks }) {
               v.asks
                 ? "A task waits until the app gives your passphrase from Settings › MCP Server."
                 : "Off: a task starts as soon as an app gives it.",
-              v.asks ? "safe" : "careful",
+              v.asks ? null : "careful",
             ),
           },
           {

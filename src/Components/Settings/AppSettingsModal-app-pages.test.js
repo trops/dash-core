@@ -26,9 +26,7 @@ jest.mock("./sections/NotificationsSection", () => ({
   NotificationsSection: () => null,
 }));
 jest.mock("./sections/McpServerSection", () => ({
-  McpServerSection: ({ workspaces }) => (
-    <h1>MCP Server for {workspaces.length} dashboards</h1>
-  ),
+  McpServerSection: () => <h1>MCP Server page</h1>,
 }));
 jest.mock("./sections/AiAssistantSection", () => ({
   AiAssistantSection: () => null,
@@ -57,12 +55,7 @@ function open(setIsOpen = jest.fn(), section = "general") {
     <AppContext.Provider
       value={{ settings: {}, credentials: { appId: "a" }, debugMode: false }}
     >
-      <AppSettingsModal
-        isOpen
-        setIsOpen={setIsOpen}
-        initialSection={section}
-        workspaces={[{ id: 1 }, { id: 2 }]}
-      />
+      <AppSettingsModal isOpen setIsOpen={setIsOpen} initialSection={section} />
     </AppContext.Provider>,
   );
   return setIsOpen;
@@ -81,8 +74,7 @@ test("Account & app: one title, with Account and General in it, not MCP Server",
 });
 
 test("MCP Server is its own page: from the menu, and from a link to it (DASH-372)", () => {
-  const page = () =>
-    screen.queryByRole("heading", { name: "MCP Server for 2 dashboards" });
+  const page = () => screen.queryByRole("heading", { name: "MCP Server page" });
   open(undefined, "mcp-server");
   expect(page()).toBeInTheDocument();
   expect(screen.queryByTestId("account-app-page")).toBeNull();
