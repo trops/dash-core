@@ -4,12 +4,12 @@
  *
  * Each team has its own choice, off until turned on (`takesMcpTasks`,
  * `takesMcpBots` in its settings). With "All teams, including new ones" on
- * (Settings › MCP Server, `mcpBotsAllTeams`) every team is on, except one
- * turned off since in its own settings (`mcpTasksOff`, `mcpBotsOff`).
+ * (Settings › MCP Server, `mcpBotsAllTeams`) every team is on, except one the
+ * user turned off in its own settings (`mcpTasksOff`, `mcpBotsOff`).
  *
- * A team's switch always sets both: one turned off while All teams is on
- * stays off when All teams is turned off too, so that never opens a team the
- * user closed.
+ * Turning a team off is the user's word on that team: it stays off until it's
+ * turned on there, whatever happens to All teams (John, 2027-01-01). A team
+ * never turned off by hand has no such mark, so All teams covers it.
  */
 "use strict";
 
@@ -29,24 +29,14 @@ function teamTakes(store, kind, workspaceId) {
 
 function setTeamTakes(store, kind, workspaceId, on) {
   const { own, off } = KINDS[kind];
-  return store.setTeamSettings(workspaceId, {
-    [own]: !!on,
-    [off]: !on && allTeams(store),
-  });
+  return store.setTeamSettings(workspaceId, { [own]: !!on, [off]: !on });
 }
 
-/** Turning it on turns every team on, the ones turned off before too. */
 function setAllTeams(store, on) {
-  if (on && !allTeams(store)) {
-    for (const [id, team] of Object.entries(store.listTeamSettings())) {
-      if (team.mcpTasksOff || team.mcpBotsOff)
-        store.setTeamSettings(id, { mcpTasksOff: false, mcpBotsOff: false });
-    }
-  }
   store.setSettings({ mcpBotsAllTeams: !!on });
 }
 
-/** The teams whose own choice is on, and those off while All teams is on. */
+/** The teams whose own choice is on, and those turned off by hand. */
 function botTeams(store) {
   const all = Object.entries(store.listTeamSettings());
   const having = (key) =>

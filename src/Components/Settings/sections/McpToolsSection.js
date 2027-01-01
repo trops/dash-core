@@ -38,8 +38,8 @@ const ToolBox = ({ tool, onToggle }) => (
       checked={tool.on}
       onChange={(on) => onToggle(tool.name, on)}
     />
-    {/* Safe says nothing: only the ones to think about are marked. */}
-    {tool.risk === "safe" ? null : <RiskTag level={tool.risk} />}
+    {/* Only while it's on: a tool that's off can do nothing. */}
+    {tool.on ? <RiskTag level={tool.risk} /> : null}
     <HelpTip title={tool.name}>
       <span className="flex flex-col gap-1">
         <span>{firstSentence(tool.description)}</span>

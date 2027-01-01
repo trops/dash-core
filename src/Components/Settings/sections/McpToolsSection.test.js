@@ -180,14 +180,19 @@ test("the ⓘ says what a tool does, and why a risky one is", async () => {
   );
 });
 
-test("only the tools to think about are marked", async () => {
+test("a tool is marked only while it's on, and a safe one never", async () => {
   installApi();
   renderTools();
   await screen.findByTestId("mcp-tools-count");
   const tool = (name) => screen.getByTestId(`mcp-tool-${name}`);
-  expect(tool("list_bots")).not.toHaveTextContent("Safe");
+  expect(tool("create_bot")).not.toHaveTextContent("Be careful");
+  fireEvent.click(box("create_bot"));
   expect(tool("create_bot")).toHaveTextContent("Be careful");
   expect(tool("get_dashboard")).toHaveTextContent("Risky");
+  fireEvent.click(box("get_dashboard"));
+  expect(tool("get_dashboard")).not.toHaveTextContent("Risky");
+  fireEvent.click(box("list_bots"));
+  expect(tool("list_bots")).not.toHaveTextContent("Safe");
 });
 
 test("a tool that fails says so", async () => {

@@ -67,10 +67,15 @@ test("says what could go wrong only for the risky choice", async () => {
   await all();
   expect(screen.queryByText(/tricked or misused/)).toBeNull();
   expect(screen.queryByText(/without you seeing it first/)).toBeNull();
+  expect(screen.queryByText("Risky")).toBeNull();
+  expect(
+    screen.getByText(/^Off: apps reach only the teams you turn on/),
+  ).toBeInTheDocument();
   fireEvent.click(await all());
   fireEvent.click(await ask());
   expect(screen.getByText(/tricked or misused/)).toBeInTheDocument();
   expect(screen.getByText(/without you seeing it first/)).toBeInTheDocument();
+  expect(screen.getAllByText("Risky")).toHaveLength(2);
 });
 
 test("one that fails says so and stays to try again", async () => {

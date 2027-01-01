@@ -85,7 +85,7 @@ export function TeamTasksField({ tasks }) {
         v.takes
           ? "Apps and agents connected to Dash's MCP server can give this team tasks. Its bots still ask you before they change anything."
           : "Off: apps and agents connected to Dash's MCP server can't see this team or give it tasks.",
-        "careful",
+        v.takes ? "careful" : null,
       ),
     },
     {
@@ -94,7 +94,7 @@ export function TeamTasksField({ tasks }) {
         "bots",
         MCP_BOTS_TITLE,
         mcpBotsLine({ on: v.bots }).text,
-        "careful",
+        v.bots ? "careful" : null,
       ),
     },
     ...(v.takes
@@ -107,7 +107,7 @@ export function TeamTasksField({ tasks }) {
               v.asks
                 ? "A task waits until the app gives your passphrase from Settings › MCP Server."
                 : "Off: a task starts as soon as an app gives it.",
-              v.asks ? "safe" : "careful",
+              v.asks ? null : "careful",
             ),
           },
           {

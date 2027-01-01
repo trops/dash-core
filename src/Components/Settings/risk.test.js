@@ -25,6 +25,18 @@ describe("risk levels on settings", () => {
     ).toBeInTheDocument();
   });
 
+  it("a safe choice shows no label", () => {
+    render(
+      <SwitchRow
+        label="Enforce permissions"
+        risk="safe"
+        checked
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByText("Safe")).toBeNull();
+  });
+
   it("a setting with no level shows none", () => {
     render(<SwitchRow label="Debug mode" checked onChange={() => {}} />);
     Object.values(RISK_LEVELS).forEach((r) =>

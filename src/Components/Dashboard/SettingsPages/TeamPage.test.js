@@ -1126,6 +1126,24 @@ describe("TeamPage — Team tasks (John, 2026-12-17, DASH-338)", () => {
     expect(api.setTakesMcpBots).toHaveBeenCalledWith(7, false);
   });
 
+  it("Be careful shows by each switch only while its choice is the one to think about", async () => {
+    setup();
+    const card = () => screen.getByTestId("mcp-task-settings");
+    const sw = (name) => screen.findByRole("switch", { name });
+    const takes = await sw("Takes tasks via MCP");
+    expect(card()).not.toHaveTextContent("Be careful");
+    fireEvent.click(takes);
+    // Taking tasks, and with no passphrase asked for.
+    const marks = () => screen.getAllByText("Be careful").length;
+    await sw("Ask for a passphrase first");
+    expect(marks()).toBe(2);
+    fireEvent.click(await sw("Ask for a passphrase first"));
+    expect(marks()).toBe(1);
+    expect(card()).not.toHaveTextContent("Safe");
+    fireEvent.click(await sw("MCP clients can manage this team's bots"));
+    expect(marks()).toBe(2);
+  });
+
   it("turned off while on for all teams: shows off", async () => {
     mockAllTeams = true;
     mockTeamOff = true;

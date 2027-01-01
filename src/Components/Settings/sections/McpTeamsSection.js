@@ -76,8 +76,12 @@ export const McpTeamsSection = () => {
         <div className="flex flex-col">
           <SwitchRow
             label={ALL_TEAMS}
-            risk="risky"
-            description="Apps can reach every team, and give it tasks, as soon as you add it. You can still turn one team off in its own settings."
+            risk={v.allTeams ? "risky" : null}
+            description={
+              v.allTeams
+                ? "Apps can reach every team, and give it tasks, as soon as you add it. You can still turn one team off in its own settings."
+                : "Off: apps reach only the teams you turn on in their own settings."
+            }
             riskWhy={
               v.allTeams
                 ? "If a connected app is tricked or misused, it can start work on every team you have."

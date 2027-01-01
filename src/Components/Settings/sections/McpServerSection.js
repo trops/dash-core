@@ -205,7 +205,7 @@ const McpServerBody = () => {
         <div className="flex flex-col">
           <SettingRow
             label="MCP server"
-            risk="careful"
+            risk={running ? "careful" : null}
             description="Gives MCP clients (Claude, other LLM apps) your dashboards, widgets and themes."
             extra={
               <span className="flex flex-row items-center gap-2 pt-1">

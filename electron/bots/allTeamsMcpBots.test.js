@@ -95,9 +95,21 @@ describe("MCP bots: all teams", () => {
       // Turning All teams off never opens it again.
       c.setTakesMcpBots("*", false);
       assert.equal(c[takes]("1"), false);
-      // On again turns every team on, this one too.
+      // On again leaves it off; every other team is on.
       c.setTakesMcpBots("*", true);
+      assert.equal(c[takes]("1"), false);
+      assert.equal(c[takes]("2"), true);
+      c[set]("1", true);
       assert.equal(c[takes]("1"), true);
+    });
+
+    it(`one team turned off while All teams is off: ${what}`, () => {
+      const c = fake();
+      c[set]("1", true);
+      c[set]("1", false);
+      c.setTakesMcpBots("*", true);
+      assert.equal(c[takes]("1"), false);
+      assert.equal(c[takes]("2"), true);
     });
   }
 
