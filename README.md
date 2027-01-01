@@ -221,7 +221,7 @@ Read the [user guide](docs/BOTS_AND_JOBS.md) and [developer guide](docs/BOTS_DEV
 
 ### Dash's MCP Server
 
-`mcpDashServerController` serves Dash's tools over HTTPS on `127.0.0.1` (port 3141 by default), with a bearer token and a self-signed certificate. It's off until the user starts it. Tools are registered in `electron/mcp/*Tools.js`, and `toolSwitches.js` decides which are offered; the bot tools are off by default. See dash-electron's [MCP Dash Server](https://github.com/trops/dash-electron/blob/master/docs/MCP_DASH_SERVER.md) reference.
+`mcpDashServerController` serves Dash's tools over HTTPS on `127.0.0.1` (port 3141 by default), with a bearer token and a self-signed certificate. It's off until the user starts it. Tools are registered in `electron/mcp/*Tools.js`, and `toolSwitches.js` decides which are offered; the bot tools are off by default. The user can also let chosen computers on the home network ask team leads questions (Settings › MCP Server › Other computers, off by default): `networkListener.js` is a second server on this computer's private address, port 3143, with its own certificate, one key per computer (`allowedComputers.js`) and four fixed tools. See dash-electron's [MCP Dash Server](https://github.com/trops/dash-electron/blob/master/docs/MCP_DASH_SERVER.md) reference.
 
 ### ComponentManager
 

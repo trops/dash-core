@@ -1202,6 +1202,65 @@ Implementation notes:
 
 Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny only, never Always allow; always the task passphrase; provider tools only, in tasks given over MCP only (not ask_team_lead questions); the tool switch (off by default) is the setting; tasks given over MCP time out after the team's setting (default 4 h) and fail, saying why. Out of scope: a per-provider "Can be approved remotely" switch.
 
+## DASH-371: Other computers, ask a team from another computer (2026-12-31)
+
+**Status:** In Progress (requirements and mockup approved by John, 2026-12-31; dash-core first, then dash-electron).
+
+**Why:** Dash's MCP server only answers apps on the same computer. A voice assistant or chat app usually runs on another one (Home Assistant and Open WebUI each run on their own server), so it can't ask a team lead anything. A trial on 2026-12-31 showed it's worth having: a question asked out loud reached a lead through Home Assistant and the answer was spoken back. The trial needs an SSH tunnel and a script kept open on the Mac.
+
+**As a user**, I want to let computers I choose on my own network ask my teams questions, so that I can use my voice assistant with Dash without opening the rest of Dash to the network.
+
+### Acceptance criteria
+
+**The setting**
+
+- [ ] AC1: Settings › MCP Server has a section **Other computers** with a switch, **off by default**, marked **Be careful**. Off, Dash listens on this computer only, exactly as today.
+- [ ] AC2: On, the section shows the address to give the other computer (Copy) and the list of allowed computers. With an empty list nothing is opened, and the section says to add a computer.
+- [ ] AC3: **+ Add a computer** takes a name and an IP address. Only a private IPv4 address is accepted (10.x, 172.16–31.x, 192.168.x), one address per computer, no ranges, and never one already in the list. Anything else says why.
+- [ ] AC4: Each computer gets **its own key**, made by Dash. Its row has **Copy key**, **New key** (the old one stops working at once) and **Remove** (access ends at once), and says when it was last used.
+- [ ] AC5: "Its server is only open to this computer" under Connect an app stays true while the switch is off, and changes to match when it's on.
+
+**Who gets in**
+
+- [ ] AC6: A connection from an address that isn't in the list is closed before anything is exchanged.
+- [ ] AC7: A key works only from its own computer's address. The main token doesn't work here, and a computer's key doesn't work on the main address.
+- [ ] AC8: Requests are limited per computer (60 a minute, as today). Wrong keys count.
+- [ ] AC9: The connection is always encrypted (HTTPS), with a certificate separate from the main one. The main certificate and address don't change, so apps already connected keep working. A **Certificate** row under the address has Copy, for apps that can check it.
+
+**What they can do**
+
+- [ ] AC10: Exactly four tools are offered: `list_teams`, `ask_team_lead`, `list_tasks`, `get_task_status`. The list is fixed in code. No other tool, resource or prompt is offered or can be called, whatever is on under Tools.
+- [ ] AC11: A tool the user turned off under Tools is off here too.
+- [ ] AC12: A lead asked this way follows today's rules for a question over MCP: it can't run its bots, pause and budget apply, and at most 5 leads are asked in 2 minutes, counted together with every other app.
+- [ ] AC13: Answers come as plain JSON, so a simple web request can read them (Home Assistant's `rest_command`, for one).
+
+**Running**
+
+- [ ] AC14: It starts and stops with the MCP server, and comes back after Dash restarts and when Dash's window is opened again. _(Closing the last window on a Mac stops the MCP server; opening it again starts it if it was on. In dash-electron.)_
+- [ ] AC15: If its port (3143) is taken, the section says so and the main server keeps working.
+- [ ] AC16: The switch, list and keys belong to this computer: they never travel with a profile, a backup shared between computers or a published team. Keys are sealed at rest like the task passphrase and never appear in a log.
+- [ ] AC17: If this computer's address changes, the section shows the new one and says the other computers need it and the new certificate.
+
+### Out of scope
+
+- Reaching Dash from the internet.
+- Giving tasks, answering approvals, or changing anything in Dash from another computer. Tasks come next, as their own change.
+- Choosing tools per computer.
+- Finding computers automatically, IPv6, and host names instead of IP addresses.
+
+### Known limits
+
+- Dash must be open on this computer.
+- A computer whose address changes loses access until its row is updated, so it needs a fixed address.
+- Every program on an allowed computer shares its address. The key is what tells them apart.
+- Code running in Dash's main window, an installed widget's included, could read the keys or change the list, as it can with the task passphrase today (TEAM-016's accepted risk).
+
+### Decisions (John, 2026-12-31)
+
+- **A Certificate row.** An app that can check certificates knows it's really talking to Dash. Home Assistant's `rest_command` can only check fully or not at all, so its check stays off. Accepted risk: someone already on the home network could pretend to be this computer and collect Home Assistant's key, which works only from Home Assistant's address and only for the four tools.
+- **Questions only for now.** Starting tasks from another computer is a separate change with its own safeguards.
+- **The server starts again when the window does** (AC14).
+
 ## DASH-136: Settings belong to bots (2026-11-27)
 
 **Status:** Implemented (data, run, install, setup check, MCP; the Set up checklist, badges and failure links are DASH-119/120/122).
@@ -1664,6 +1723,7 @@ Decisions (the user's): channel-agnostic (no channel names); Allow once / Deny o
 | 1.54    | 2026-12-25 | John   | TEAM-018 AC28–AC33: a step opens and shows its flow, ‹ › between steps, pass and fail actions, where messages go, what If it fails does, messages when a job ends                                                                                                                                                                                                                                            |
 | 1.55    | 2026-12-28 | John   | TEAM-018 AC35–AC37: helper bots with named jobs and no AI, their steps on the line, and a sentence per step |
 | 1.56    | 2026-12-29 | John   | TEAM-018 AC38–AC41: making a No AI bot, editing its steps without code, testing a job, and waiting to try again |
+| 1.57    | 2026-12-31 | John   | DASH-371: Other computers — computers the user chooses on the home network can ask team leads questions, each with its own key; off by default |
 
 ---
 

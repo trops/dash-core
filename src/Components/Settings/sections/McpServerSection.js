@@ -11,6 +11,10 @@ import { useMcpDashServer } from "../../../hooks/useMcpDashServer";
 import { TaskPassphraseSection } from "./TaskPassphraseSection";
 import { McpTeamsSection } from "./McpTeamsSection";
 import { McpToolsSection } from "./McpToolsSection";
+import {
+  OtherComputersSection,
+  useOtherComputers,
+} from "./OtherComputersSection";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { mcpClientSetup } from "./mcpClientSetup";
 import {
@@ -79,7 +83,7 @@ const ConnectValue = ({ label, value, shown = null, testId }) => {
 // Connect any app on this computer that speaks MCP, whichever AI it runs on
 // (John, 2026-12-24): what it needs, a setup most apps take, and Claude
 // Code's command. Dash only speaks https, with its own certificate.
-const ConnectApp = ({ port, token, certPath }) => {
+const ConnectApp = ({ port, token, certPath, othersOn }) => {
   const { muted } = useConfigTokens();
   const setup = mcpClientSetup({ port, token, certPath });
   return (
@@ -121,8 +125,9 @@ const ConnectApp = ({ port, token, certPath }) => {
         text={setup.claudeCode}
       />
       <span className={`text-sm ${muted}`}>
-        Apps on the web can&apos;t reach Dash: its server is only open to this
-        computer.
+        {othersOn
+          ? "Apps on the web can't reach Dash: its server is only open to this computer and the ones you allow under Other computers."
+          : "Apps on the web can't reach Dash: its server is only open to this computer."}
       </span>
     </SettingsSection>
   );
@@ -142,8 +147,9 @@ const formatUptime = (seconds) => {
  * Settings › MCP Server (DASH-305): the hosted MCP Dash server as flat
  * sections — Server (start / stop, its port, its status), Authentication,
  * the task passphrase (bot-teams TEAM-016), what holds for every team
- * (DASH-373), the tools clients are offered (DASH-37) and how to connect an
- * app, each in its own box (DASH-372). One Save for the page.
+ * (DASH-373), the tools clients are offered (DASH-37), the other computers
+ * that may connect (DASH-371) and how to connect an app, each in its own box
+ * (DASH-372). One Save for the page.
  */
 export const McpServerSection = () => (
   <AppSettingsPage title="MCP Server" testId="mcp-server-page" drafts boxed>
@@ -168,6 +174,7 @@ const McpServerBody = () => {
     stopServer,
     restartServer,
   } = useMcpDashServer();
+  const others = useOtherComputers();
 
   const [portInput, setPortInput] = useState(null);
   const [tokenCopied, copyToken] = useCopy(token);
@@ -301,8 +308,16 @@ const McpServerBody = () => {
       {/* Which tools clients are offered, the bot tools first (DASH-37). */}
       <McpToolsSection />
 
+      {/* Who else on the home network may ask a team lead (DASH-371). */}
+      <OtherComputersSection {...others} />
+
       {running && token ? (
-        <ConnectApp port={port} token={token} certPath={certPath} />
+        <ConnectApp
+          port={port}
+          token={token}
+          certPath={certPath}
+          othersOn={!!(others.state && others.state.on)}
+        />
       ) : null}
     </>
   );

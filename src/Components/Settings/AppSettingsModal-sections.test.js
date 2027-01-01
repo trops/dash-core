@@ -62,6 +62,8 @@ describe("AppSettingsModal — sections", () => {
     expect(labels("checks")).toEqual(["Workflow checks"]);
     expect(labels("mcp server")).toEqual(["MCP Server"]);
     expect(labels("claude desktop")).toEqual(["MCP Server"]);
+    expect(labels("other computers")).toEqual(["MCP Server"]);
+    expect(labels("voice")).toEqual(["MCP Server"]);
     expect(labels("themes")).toEqual(["Themes"]);
     expect(labels("zzz")).toEqual([]);
   });

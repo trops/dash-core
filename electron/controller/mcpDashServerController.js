@@ -9,6 +9,7 @@
  *
  * Architecture:
  *   - Node https server bound to 127.0.0.1 (localhost only)
+ *   - Other computers the user lets in have their own (networkListener.js)
  *   - Auto-generated self-signed TLS certificate for localhost
  *   - StreamableHTTPServerTransport from @modelcontextprotocol/sdk
  *   - McpServer registers tools and resources
@@ -24,7 +25,15 @@ const {
 } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 
 const settingsController = require("./settingsController");
-const { getOrCreateCert } = require("../mcp/tlsCert");
+const { getOrCreateCert, getOrCreateNetworkCert } = require("../mcp/tlsCert");
+const {
+  createAllowedComputers,
+  fileStore,
+} = require("../mcp/allowedComputers");
+const {
+  NETWORK_TOOLS,
+  createNetworkListener,
+} = require("../mcp/networkListener");
 
 // Tool-name prefixes that indicate a mutation. After a successful call
 // to any of these, the renderer is notified via "dash-mcp:state-changed"
@@ -182,10 +191,15 @@ function readToolSwitches() {
 /**
  * Apply all registered tools, resources, and prompts to the McpServer instance.
  * A tool that's turned off isn't offered (DASH-37).
+ *
+ * @param {McpServer} server
+ * @param {{ only?: string[] }} [options]  only these tools, and no resources
+ *   or prompts (other computers, DASH-371)
  */
-function applyRegistrations(server) {
+function applyRegistrations(server, { only = null } = {}) {
   const switches = readToolSwitches();
   for (const tool of registeredTools) {
+    if (only && !only.includes(tool.name)) continue;
     if (!isToolOn(tool.name, registeredTools, switches)) continue;
     const zodSchema = jsonSchemaToZod(tool.inputSchema);
     // Turned off since this request's server was made, or called anyway:
@@ -217,6 +231,7 @@ function applyRegistrations(server) {
     // NOT a z.object() wrapper. Extract .shape from the Zod object.
     server.tool(tool.name, tool.description, zodSchema.shape || {}, handler);
   }
+  if (only) return;
   for (const resource of registeredResources) {
     server.resource(
       resource.name,
@@ -297,6 +312,83 @@ function getServerContext() {
   return { win: activeWin, appId: resolveAppId() };
 }
 
+// --- Other computers (DASH-371) ---
+// Made when first needed: the keychain and userData aren't ready on require.
+let others = null;
+// The stop in progress: a start waits for it, so reopening Dash's window just
+// after closing it doesn't find the server "already running" and then lose it.
+let stopping = null;
+function otherComputers() {
+  if (others) return others;
+  const { app, safeStorage } = require("electron");
+  const path = require("path");
+  const { createSecretBox } = require("../bots/secretBox");
+  const userData = app.getPath("userData");
+  const certFor = (address) =>
+    getOrCreateNetworkCert(path.join(userData, "certs"), address);
+  const computers = createAllowedComputers({
+    ...fileStore(path.join(userData, "other-computers.json")),
+    secretBox: createSecretBox(safeStorage),
+  });
+  const listener = createNetworkListener({
+    computers,
+    certFor,
+    handle: answerOtherComputer,
+  });
+  others = { computers, listener, certFor };
+  return others;
+}
+
+/** One MCP request from another computer: NETWORK_TOOLS, answered as JSON. */
+async function answerOtherComputer(req, res, body) {
+  const reqServer = new McpServer({ name: "dash-electron", version: "1.0.0" });
+  applyRegistrations(reqServer, { only: NETWORK_TOOLS });
+  const reqTransport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  res.on("close", () => {
+    reqServer.close().catch(() => {});
+  });
+  // The SDK refuses a request that doesn't say it takes a stream too, which a
+  // plain web request doesn't. It reads the raw headers.
+  req.rawHeaders = req.rawHeaders
+    .filter((_v, i, all) => all[i - (i % 2)].toLowerCase() !== "accept")
+    .concat("Accept", "application/json, text/event-stream");
+  await reqServer.connect(reqTransport);
+  await reqTransport.handleRequest(req, res, body);
+}
+
+/** What Settings shows. Never a key. */
+function otherComputersState() {
+  const { computers, listener, certFor } = otherComputers();
+  const { on, computers: list } = computers.list();
+  const { listening, problem, address, port, moved } = listener.status();
+  let certificate = null;
+  if (on && address) {
+    try {
+      certificate = certFor(address).cert;
+    } catch (err) {
+      console.error("[mcpDashServer] No certificate:", err && err.message);
+    }
+  }
+  return {
+    on,
+    running: !!httpsServer,
+    listening,
+    problem,
+    moved,
+    url: address ? `https://${address}:${port}/mcp` : null,
+    certificate,
+    computers: list.map(({ id, name, address: a, lastUsedAt }) => ({
+      id,
+      name,
+      address: a,
+      lastUsedAt,
+    })),
+  };
+}
+
 // --- Controller ---
 const mcpDashServerController = {
   /**
@@ -305,6 +397,7 @@ const mcpDashServerController = {
    * @param {Object} options - { port?: number }
    */
   startServer: async (win, options = {}) => {
+    if (stopping) await stopping;
     if (httpsServer) {
       return {
         success: false,
@@ -408,6 +501,8 @@ const mcpDashServerController = {
         httpsServer.on("error", (err) => {
           httpsServer = null;
           mcpServer = null;
+          // Other computers connect only while this server runs.
+          if (others) others.listener.stop();
           if (err.code === "EADDRINUSE") {
             reject(
               new Error(
@@ -436,6 +531,14 @@ const mcpDashServerController = {
         token,
       });
 
+      // Other computers, if the user lets them. A problem there is shown in
+      // Settings and never stops this server.
+      try {
+        await otherComputers().listener.start();
+      } catch (err) {
+        console.error("[mcpDashServer] Other computers:", err && err.message);
+      }
+
       console.log(
         `[mcpDashServer] Server started on https://127.0.0.1:${port}/mcp`,
       );
@@ -460,15 +563,20 @@ const mcpDashServerController = {
    * Stop the MCP Dash server.
    */
   stopServer: async (win) => {
+    if (stopping) await stopping;
     if (!httpsServer) {
       return { success: true, message: "Server was not running" };
     }
 
+    let stopped;
+    stopping = new Promise((resolve) => (stopped = resolve));
+    const main = httpsServer;
     try {
       stopCleanup();
+      if (others) await others.listener.stop();
 
       await new Promise((resolve) => {
-        httpsServer.close(() => resolve());
+        main.close(() => resolve());
         // Force close after 5 seconds
         setTimeout(() => resolve(), 5000);
       });
@@ -502,6 +610,9 @@ const mcpDashServerController = {
     } catch (err) {
       console.error("[mcpDashServer] Error stopping server:", err);
       return { success: false, error: err.message };
+    } finally {
+      stopping = null;
+      stopped();
     }
   },
 
@@ -584,6 +695,46 @@ const mcpDashServerController = {
   /** Is a tool on right now? (A handler's own check — defence in depth.) */
   isToolOn: (name) => isToolOn(name, registeredTools, readToolSwitches()),
 
+  // --- Settings › MCP Server › Other computers (DASH-371) ---
+  getOtherComputers: () => otherComputersState(),
+
+  setOtherComputersOn: async (on) => {
+    const { computers, listener } = otherComputers();
+    computers.setOn(on);
+    await listener.sync();
+    return otherComputersState();
+  },
+
+  /** { ok, field?, error?, state } */
+  addOtherComputer: async ({ name, address } = {}) => {
+    const { computers, listener } = otherComputers();
+    const { ok, field, error } = computers.add({ name, address });
+    if (ok) await listener.sync();
+    return { ok, field, error, state: otherComputersState() };
+  },
+
+  removeOtherComputer: async (id) => {
+    const { computers, listener } = otherComputers();
+    const gone = computers.remove(id);
+    if (gone) listener.drop(gone.address);
+    await listener.sync();
+    return otherComputersState();
+  },
+
+  newOtherComputerKey: async (id) => {
+    const { computers, listener } = otherComputers();
+    const changed = computers.renewKey(id);
+    if (!changed) throw new Error("That computer isn't on the list.");
+    listener.drop(changed.address);
+    return otherComputersState();
+  },
+
+  // As `token`: dash-electron's debug window hides that name, so a copied
+  // key never shows there.
+  getOtherComputerKey: (id) => ({
+    token: otherComputers().computers.keyOf(id),
+  }),
+
   // Expose registration functions for other controllers
   registerTool,
   registerResource,
@@ -591,6 +742,7 @@ const mcpDashServerController = {
   getServerContext,
   // For tests: what a request's server is given.
   _applyRegistrations: applyRegistrations,
+  _answerOtherComputer: answerOtherComputer,
 };
 
 module.exports = mcpDashServerController;

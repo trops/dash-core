@@ -152,4 +152,29 @@ describe("McpServerSection", () => {
     expect(screen.getByTestId("mcp-setup-most-apps")).toBeInTheDocument();
     expect(screen.getByTestId("mcp-setup-claude-code")).toBeInTheDocument();
   });
+
+  it("says who can reach the server, following Other computers", async () => {
+    installApi(jest.fn());
+    const api = window.mainApi.mcpDashServer;
+    api.getStatus.mockResolvedValue({ ...stopped, running: true });
+    const others = { running: true, computers: [], url: null };
+    api.getOtherComputers = jest
+      .fn()
+      .mockResolvedValue({ ...others, on: false });
+    api.setOtherComputersOn = jest
+      .fn()
+      .mockResolvedValue({ ...others, on: true });
+    await renderSection();
+    expect(
+      await screen.findByText(/its server is only open to this computer\.$/),
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("switch", { name: "Let other computers connect" }),
+      );
+    });
+    expect(
+      screen.getByText(/the ones you allow under Other computers\.$/),
+    ).toBeInTheDocument();
+  });
 });

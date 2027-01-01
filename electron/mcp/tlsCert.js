@@ -9,10 +9,15 @@
  *   const { getOrCreateCert } = require('./tlsCert');
  *   const { cert, key } = getOrCreateCert(certsDir);
  *   https.createServer({ key, cert }, handler);
+ *
+ * getOrCreateNetworkCert makes the separate one other computers see
+ * (DASH-371): valid for this computer's network address only, one per address,
+ * so coming back to a network finds the certificate it had there.
  */
 
 const fs = require("fs");
 const path = require("path");
+const { randomBytes } = require("crypto");
 const forge = require("node-forge");
 
 /**
@@ -21,8 +26,41 @@ const forge = require("node-forge");
  * @returns {{ cert: string, key: string }} PEM-encoded certificate and private key
  */
 function getOrCreateCert(certsDir) {
-  const certPath = path.join(certsDir, "cert.pem");
-  const keyPath = path.join(certsDir, "key.pem");
+  return certAt(certsDir, {
+    certName: "cert.pem",
+    keyName: "key.pem",
+    label: "localhost",
+    altNames: [
+      { type: 7, ip: "127.0.0.1" }, // IP SAN
+      { type: 2, value: "localhost" }, // DNS SAN
+    ],
+  });
+}
+
+/**
+ * Get or create the certificate other computers see (DASH-371).
+ * @param {string} certsDir
+ * @param {string} address - this computer's network address (IPv4)
+ * @returns {{ cert: string, key: string }}
+ */
+function getOrCreateNetworkCert(certsDir, address) {
+  return certAt(certsDir, {
+    certName: `network-${address}-cert.pem`,
+    keyName: `network-${address}-key.pem`,
+    label: address,
+    altNames: [{ type: 7, ip: address }],
+    // Its own serial: a client that trusts both must tell them apart.
+    serialNumber: `01${randomBytes(8).toString("hex")}`,
+    extensions: [{ name: "subjectKeyIdentifier" }],
+  });
+}
+
+function certAt(
+  certsDir,
+  { certName, keyName, label, altNames, serialNumber = "01", extensions = [] },
+) {
+  const certPath = path.join(certsDir, certName);
+  const keyPath = path.join(certsDir, keyName);
 
   // Return existing cert if valid
   if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
@@ -40,7 +78,7 @@ function getOrCreateCert(certsDir) {
     }
   }
 
-  console.log("[tlsCert] Generating self-signed certificate for localhost...");
+  console.log(`[tlsCert] Generating self-signed certificate for ${label}...`);
 
   // Generate 2048-bit RSA key pair
   const keys = forge.pki.rsa.generateKeyPair(2048);
@@ -48,7 +86,7 @@ function getOrCreateCert(certsDir) {
   // Create certificate
   const cert = forge.pki.createCertificate();
   cert.publicKey = keys.publicKey;
-  cert.serialNumber = "01";
+  cert.serialNumber = serialNumber;
 
   // Valid for 10 years
   cert.validity.notBefore = new Date();
@@ -79,11 +117,9 @@ function getOrCreateCert(certsDir) {
     },
     {
       name: "subjectAltName",
-      altNames: [
-        { type: 7, ip: "127.0.0.1" }, // IP SAN
-        { type: 2, value: "localhost" }, // DNS SAN
-      ],
+      altNames,
     },
+    ...extensions,
   ]);
 
   // Self-sign with SHA-256
@@ -103,4 +139,4 @@ function getOrCreateCert(certsDir) {
   return { cert: certPem, key: keyPem };
 }
 
-module.exports = { getOrCreateCert };
+module.exports = { getOrCreateCert, getOrCreateNetworkCert };
