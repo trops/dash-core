@@ -86,6 +86,7 @@ const DECLARED = [
 ];
 
 let mockAllTeams = false;
+let mockTeamOff = false;
 
 function setup({
   bots = [lead, ...allBots],
@@ -137,13 +138,18 @@ function setup({
     ),
     save: jest.fn(async (def) => def),
     // Team tasks via MCP (DASH-338: on this page now).
-    getTeamSettings: jest.fn(async () => ({ takesMcpTasks: false })),
+    getTeamSettings: jest.fn(async () => ({
+      takesMcpTasks: false,
+      mcpTasksOff: mockTeamOff,
+    })),
     getMcpBotSettings: jest.fn(async () => ({
       allTeams: mockAllTeams,
       teams: [],
+      teamsOff: mockTeamOff ? ["7"] : [],
     })),
     getApprovalWaitHours: jest.fn(async () => 4),
     setTakesMcpTasks: jest.fn(async () => ({})),
+    setTakesMcpBots: jest.fn(async () => ({})),
     setAsksTaskPassphrase: jest.fn(async () => ({})),
     setApprovalWaitHours: jest.fn(async () => ({})),
     searchRegistry: jest.fn(async () => registry),
@@ -1094,21 +1100,41 @@ describe("SharedValueForm kinds (John, 2026-12-15)", () => {
 describe("TeamPage — Team tasks (John, 2026-12-17, DASH-338)", () => {
   afterEach(() => {
     mockAllTeams = false;
+    mockTeamOff = false;
   });
 
-  it("on for all teams in Settings: on, locked, says where, nothing unsaved", async () => {
+  it("on for all teams in Settings: on, and this team can still be turned off", async () => {
     mockAllTeams = true;
-    const { onChangeCount } = setup();
-    const takes = await screen.findByRole("switch", {
-      name: "Takes tasks via MCP",
-    });
+    const { api, saveRef, onChangeCount } = setup();
+    const sw = (name) => screen.findByRole("switch", { name });
+    const takes = await sw("Takes tasks via MCP");
+    const bots = await sw("MCP clients can manage this team's bots");
     await waitFor(() => expect(takes).toBeChecked());
-    expect(takes).toBeDisabled();
-    expect(screen.getByTestId("mcp-task-settings")).toHaveTextContent(
-      "It's on for all teams: change that in Settings › MCP Server.",
-    );
-    expect(screen.getByText("Ask for a passphrase first")).toBeInTheDocument();
+    expect(bots).toBeChecked();
     expect(onChangeCount.mock.calls.every(([n]) => !n)).toBe(true);
+    // Nothing here is about the other teams (John, 2027-01-01, DASH-373).
+    expect(screen.getByTestId("mcp-task-settings")).not.toHaveTextContent(
+      /all teams/i,
+    );
+    fireEvent.click(takes);
+    fireEvent.click(bots);
+    await waitFor(() => expect(lastCount(onChangeCount)).toBe(2));
+    await act(async () => {
+      await saveRef.current.save();
+    });
+    expect(api.setTakesMcpTasks).toHaveBeenCalledWith(7, false);
+    expect(api.setTakesMcpBots).toHaveBeenCalledWith(7, false);
+  });
+
+  it("turned off while on for all teams: shows off", async () => {
+    mockAllTeams = true;
+    mockTeamOff = true;
+    setup();
+    for (const name of [
+      "Takes tasks via MCP",
+      "MCP clients can manage this team's bots",
+    ])
+      expect(await screen.findByRole("switch", { name })).not.toBeChecked();
   });
 
   it("sits under Export and Publish; a change waits for Save, then is set", async () => {

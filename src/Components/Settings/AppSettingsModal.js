@@ -264,9 +264,7 @@ export const AppSettingsModal = ({
                 onProfileUpdated={onProfileUpdated}
               />
             )}
-            {activeDef.key === "mcp-server" && (
-              <McpServerSection workspaces={workspaces} />
-            )}
+            {activeDef.key === "mcp-server" && <McpServerSection />}
             {activeDef.key === "notifications" && (
               <NotificationsSection workspaces={workspaces} />
             )}

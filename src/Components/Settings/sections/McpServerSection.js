@@ -9,6 +9,7 @@ import {
 } from "@trops/dash-react";
 import { useMcpDashServer } from "../../../hooks/useMcpDashServer";
 import { TaskPassphraseSection } from "./TaskPassphraseSection";
+import { McpTeamsSection } from "./McpTeamsSection";
 import { McpToolsSection } from "./McpToolsSection";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { mcpClientSetup } from "./mcpClientSetup";
@@ -140,19 +141,17 @@ const formatUptime = (seconds) => {
 /**
  * Settings › MCP Server (DASH-305): the hosted MCP Dash server as flat
  * sections — Server (start / stop, its port, its status), Authentication,
- * the task passphrase (bot-teams TEAM-016), the tools clients are offered
- * (DASH-37, saved with the page's Save) and how to connect an app, each in
- * its own box (DASH-372).
- *
- * @param {object[]} [workspaces]  dashboards (which teams take tasks)
+ * the task passphrase (bot-teams TEAM-016), what holds for every team
+ * (DASH-373), the tools clients are offered (DASH-37) and how to connect an
+ * app, each in its own box (DASH-372). One Save for the page.
  */
-export const McpServerSection = ({ workspaces = [] }) => (
+export const McpServerSection = () => (
   <AppSettingsPage title="MCP Server" testId="mcp-server-page" drafts boxed>
-    <McpServerBody workspaces={workspaces} />
+    <McpServerBody />
   </AppSettingsPage>
 );
 
-const McpServerBody = ({ workspaces }) => {
+const McpServerBody = () => {
   const { muted, strong, hairline, fieldBg } = useConfigTokens();
   const {
     running,
@@ -294,10 +293,13 @@ const McpServerBody = ({ workspaces }) => {
       </SettingsSection>
 
       {/* Tasks via MCP: the phrase an agent gives before a team starts. */}
-      <TaskPassphraseSection workspaces={workspaces} />
+      <TaskPassphraseSection />
+
+      {/* What holds for every team (DASH-373). */}
+      <McpTeamsSection />
 
       {/* Which tools clients are offered, the bot tools first (DASH-37). */}
-      <McpToolsSection workspaces={workspaces} />
+      <McpToolsSection />
 
       {running && token ? (
         <ConnectApp port={port} token={token} certPath={certPath} />

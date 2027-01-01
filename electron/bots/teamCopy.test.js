@@ -39,6 +39,13 @@ describe("a copied dashboard's team settings", () => {
     );
   });
 
+  it("a team turned off while All teams is on: its copy starts off too (DASH-373)", () => {
+    assert.deepEqual(
+      copiedSettings({ mcpTasksOff: true, mcpBotsOff: true }, []),
+      { mcpTasksOff: true, mcpBotsOff: true },
+    );
+  });
+
   it("are saved on the copy with the spending limits, the original unchanged", () => {
     const teams = { 1: TEAM };
     let disk = {};

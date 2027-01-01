@@ -16,9 +16,8 @@ import { SettingsSection } from "../AppSettingsPage";
  * section (DASH-305): the word or
  * phrase an agent connected via MCP must give before a team starts a task.
  * Kept encrypted, so it can be shown; never in a reply or a log. Also: the
- * lock after 5 wrong tries ("Unlock now"), and which teams take tasks.
- *
- * @param {object[]} [workspaces]  dashboards, for the teams' names
+ * lock after 5 wrong tries ("Unlock now"). Which teams ask for it is each
+ * team's own setting (DASH-373).
  */
 
 // The same count as the main process (mcpTasks.js): letters and digits.
@@ -44,15 +43,13 @@ const clock = (iso) => {
     : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 };
 
-export const TaskPassphraseSection = ({ workspaces = [] }) => {
-  const { muted, strong, hairline, fieldBg } = useConfigTokens();
+export const TaskPassphraseSection = () => {
+  const { muted, hairline, fieldBg } = useConfigTokens();
   const statusTokens = useStatusTokens();
   const warnText = (statusTokens.warning && statusTokens.warning.text) || "";
   const [state, setState] = useState(null);
   // A Show / Remove / Unlock that didn't work says so.
   const [notice, setNotice] = useState(null);
-  // Teams that take tasks: [{ id, asksPassphrase }].
-  const [taskTeams, setTaskTeams] = useState([]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(null);
@@ -66,20 +63,6 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
     Promise.resolve(api.getTaskPassphraseState && api.getTaskPassphraseState())
       .then((s) => setState(s || { set: false }))
       .catch(() => setState({ set: false }));
-    Promise.resolve(api.listMcpTaskTeams && api.listMcpTaskTeams())
-      .then((list) =>
-        setTaskTeams(
-          Array.isArray(list)
-            ? list.map((t) =>
-                // Older shape: plain ids.
-                t && typeof t === "object"
-                  ? { id: String(t.id), asks: !!t.asksPassphrase }
-                  : { id: String(t), asks: false },
-              )
-            : [],
-        ),
-      )
-      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -184,14 +167,6 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
     }
     load();
   };
-
-  const named = (asks) =>
-    taskTeams
-      .filter((t) => t.asks === asks)
-      .map((t) => workspaces.find((w) => String(w.id) === t.id))
-      .filter(Boolean);
-  const asking = named(true);
-  const notAsking = named(false);
 
   return (
     <SettingsSection title="Task passphrase" testId="task-passphrase-section">
@@ -314,35 +289,6 @@ export const TaskPassphraseSection = ({ workspaces = [] }) => {
         <span className="text-xs" role="alert" data-testid="passphrase-notice">
           {notice}
         </span>
-      ) : null}
-
-      <div
-        className={`flex flex-col gap-1 border-t pt-3 text-sm ${hairline} ${muted}`}
-        data-testid="passphrase-teams"
-      >
-        <span>
-          {asking.length
-            ? "Teams that ask for a passphrase · change it in each team lead's Settings"
-            : "No team asks for a passphrase · turn it on in a team lead's Settings"}
-        </span>
-        {asking.map((w) => (
-          <span key={w.id} className={`font-semibold ${strong}`}>
-            {w.name || "Untitled"}
-          </span>
-        ))}
-      </div>
-      {notAsking.length ? (
-        <div
-          className={`flex flex-col gap-1 text-sm ${muted}`}
-          data-testid="passphrase-teams-without"
-        >
-          <span>Teams that start tasks without one</span>
-          {notAsking.map((w) => (
-            <span key={w.id} className={`font-semibold ${strong}`}>
-              {w.name || "Untitled"}
-            </span>
-          ))}
-        </div>
       ) : null}
 
       <ConfirmationModal
