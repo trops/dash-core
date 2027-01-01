@@ -28,6 +28,9 @@ import {
 } from "./mcpTaskText";
 
 import { isOnTeam } from "./teamUtils";
+import { useJobs } from "../../hooks/useJobs";
+import { jobIndex } from "../Jobs/jobText";
+import { isQuestion } from "../../utils/leadQuestion";
 /**
  * Tasks via MCP on a team lead's page (bot-teams TEAM-016, round 2).
  *
@@ -370,6 +373,22 @@ export const LeadActivity = ({
   const [filter, setFilter] = useState("all");
   const [openKey, setOpenKey] = useState(null);
   const leadId = lead ? lead.id : null;
+  // What you typed, for each run that began a job or answered a question
+  // (DASH-370): the run itself holds all the lead was given.
+  const { jobs } = useJobs(workspaceId, {
+    limit: 200,
+    skip: workspaceId === null || workspaceId === undefined,
+  });
+  const jobsBy = useMemo(() => jobIndex(jobs), [jobs]);
+  const jobOf = (run) => {
+    const job = jobsBy.ofRun(leadId, run.startedAt);
+    const first = job && (job.steps || [])[0];
+    return first &&
+      first.runAt === run.startedAt &&
+      (job.startedBy || {}).kind === "you"
+      ? job
+      : null;
+  };
   const currentLead = useCurrent(leadId);
 
   // Another lead: none of the last one's rows while this one's load.
@@ -446,7 +465,7 @@ export const LeadActivity = ({
   }, [tasks, approvals, bots, workspaceId]);
 
   if (!lead || runs === null) return null;
-  const rows = leadTimeline(runs, tasks, { filter, approval, nameOf });
+  const rows = leadTimeline(runs, tasks, { filter, approval, nameOf, jobOf });
   const anything = runs.length || tasks.length;
 
   return (
@@ -566,6 +585,8 @@ export const LeadActivity = ({
                         run={row.run}
                         bot={lead}
                         isLead
+                        askedAs={row.job ? row.job.title : null}
+                        canRunAgain={isQuestion(row.job)}
                         nameOf={nameOf}
                         onOpenSettings={onOpenSettings}
                         onChangeModel={onChangeModel}

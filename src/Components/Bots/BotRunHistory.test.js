@@ -573,3 +573,46 @@ describe("BotRunHistory cards (the Bot settings window, DASH-287)", () => {
     expect(screen.queryByTestId("run-open")).toBeNull();
   });
 });
+
+describe("RunDetails: a question to a lead runs again (DASH-370)", () => {
+  const lead = { id: "lead_1", name: "Lead", workspaceId: "7" };
+  const run = {
+    status: "completed",
+    startedAt: "2026-10-02T11:00:00.000Z",
+    prompt: "Earlier in this conversation:\nMe: Hi\n\nWhat's next?",
+    output: "Nothing.",
+  };
+  const show = (props) => {
+    const askLead = jest.fn().mockResolvedValue({});
+    window.mainApi = { bots: { askLead } };
+    render(<RunDetails run={run} bot={lead} isLead {...props} />);
+    return askLead;
+  };
+
+  it("gives the lead all it was asked, under what you typed", () => {
+    const askLead = show({ askedAs: "What's next?", canRunAgain: true });
+    fireEvent.click(screen.getByText("Run again"));
+    expect(askLead).toHaveBeenCalledWith(
+      "lead_1",
+      run.prompt,
+      false,
+      null,
+      null,
+      "What's next?",
+    );
+  });
+
+  it("a finished run of a job doesn't offer it: the job's page does", () => {
+    show({ askedAs: "What's next?" });
+    expect(screen.queryByText("Run again")).toBeNull();
+  });
+
+  it("one with warnings offers it once", () => {
+    show({
+      run: { ...run, warnings: [{ message: "Gmail is off" }] },
+      askedAs: "What's next?",
+      canRunAgain: true,
+    });
+    expect(screen.getAllByText("Run again")).toHaveLength(1);
+  });
+});

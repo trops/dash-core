@@ -57,8 +57,14 @@ jest.mock("../Dashboard/ConfigListRow", () => ({
 
 // A run's opened details have their own tests (BotRunHistory.test.js).
 jest.mock("./BotRunHistory", () => ({
-  RunDetails: ({ run }) => (
-    <div data-testid="run-details">{run.output || ""}</div>
+  RunDetails: ({ run, askedAs, canRunAgain }) => (
+    <div
+      data-testid="run-details"
+      data-asked-as={askedAs || ""}
+      data-run-again={String(!!canRunAgain)}
+    >
+      {run.output || ""}
+    </div>
   ),
 }));
 
@@ -288,6 +294,30 @@ describe("LeadActivity", () => {
     expect(screen.getByTestId("lead-task-setting")).toHaveTextContent(
       "Takes tasks via MCP · starts them without a passphrase",
     );
+  });
+
+  it("a question asked in an open chat is named for what you typed, and can run again (DASH-370)", async () => {
+    const run = {
+      ...askedRun,
+      prompt: "Earlier in this conversation:\nMe: Hi\n\nWhat's next?",
+    };
+    const { api } = install({ runs: [run] });
+    api.listJobs = jest.fn().mockResolvedValue([
+      {
+        id: "job_1",
+        leadId: "lead_7",
+        title: "What's next?",
+        status: "done",
+        startedBy: { kind: "you" },
+        steps: [{ botId: "lead_7", runAt: run.startedAt, status: "done" }],
+      },
+    ]);
+    render(<LeadActivity lead={lead} bots={bots} />);
+    fireEvent.click(await screen.findByText("What's next?"));
+    expect(screen.queryByText(/Earlier in this/)).toBeNull();
+    const details = screen.getByTestId("run-details");
+    expect(details).toHaveAttribute("data-asked-as", "What's next?");
+    expect(details).toHaveAttribute("data-run-again", "true");
   });
 
   it("filters: via MCP, Asked, Scheduled", async () => {

@@ -366,7 +366,9 @@ function runLine(run) {
  * @param {object[]} tasks  newest first
  * @param {{ filter?: "all"|"mcp"|"asked"|"scheduled",
  *           approval?: { taskId, text, id } | null, now?: number,
- *           nameOf?: (id) => string }} [opts]
+ *           nameOf?: (id) => string,
+ *           jobOf?: (run) => object | null }} [opts]  jobOf: the job you
+ *   started with this run; its title is what you typed (DASH-370).
  * @returns {object[]} rows: { key, at, mcp, source, title, line, tag,
  *   state, open, run?, task? }
  */
@@ -378,6 +380,7 @@ export function leadTimeline(
     approval = null,
     now = Date.now(),
     nameOf = (id) => id,
+    jobOf = () => null,
   } = {},
 ) {
   const byTask = matchTaskRuns(tasks, runs);
@@ -415,7 +418,9 @@ export function leadTimeline(
         : "Unknown",
       "neutral",
     ];
-    const asked = askedText(run);
+    // What the lead was given can start with the conversation before it.
+    const job = jobOf(run);
+    const asked = (job && job.title) || askedText(run);
     rows.push({
       key: `run:${at || rows.length}`,
       at,
@@ -427,6 +432,7 @@ export function leadTimeline(
       state,
       open: false,
       run,
+      job,
     });
   }
   // Tasks no run did: still waiting, expired, or refused before starting.

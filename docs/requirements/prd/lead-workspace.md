@@ -538,7 +538,7 @@ _(Built in DASH-330, 2026-12-15, to the screen map's stories Lead Open, New Dash
   - in the lead's **Activity** it's a run without a job number. Seeing its log and running it again are there; one question's record isn't deleted on its own ("Delete finished jobs after 90 days" still clears it). Job numbers don't change, so a list can skip some.
   - a question waiting in line for a folder another team uses is listed until it starts: Jobs is where it's taken out.
   - its link still opens it. The record (log, time, cost) is kept as before.
-- [ ] AC10h (DASH-370): a job is named for what you typed, also in a conversation reopened from History, never "Earlier in this conversation:". Run again keeps the name and gives the lead all it was asked.
+- [ ] AC10h (DASH-370): a job is named for what you typed, also in a conversation reopened from History, never "Earlier in this conversation:". Run again keeps the name and gives the lead all it was asked. The lead's **Activity** names a question the same way, and opening it offers **Run again** whether or not it failed: a question has no job page to run it again from.
 - [ ] AC10i (DASH-370): the lead's panel names the model of its provider profile when it uses one; none when that profile is gone.
 - [x] AC11: when one of a dashboard's jobs stops at a "You approve" stop, its lead says so in its newest conversation (a new one when it has none), once per stop: "Planner wrote a plan for Job #12. It needs your OK.", the approval card under it.
 - [x] AC9: the replies a lead's answer offers ("Queue after #12", "Tonight") show as buttons under its latest answer; clicking one sends it. The lead ends such an answer with `<replies>["…", "…"]</replies>` (LEAD_REPLIES_RULE); Dash never shows the marker.
