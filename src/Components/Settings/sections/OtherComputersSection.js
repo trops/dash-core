@@ -9,6 +9,7 @@ import {
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { relativeTime } from "../../Bots/BotMonitor";
 import { SettingRow, SettingsSection, SwitchRow } from "../AppSettingsPage";
+import { copyText } from "../../Jobs/JobLog";
 
 /**
  * Settings › MCP Server › Other computers (bot-teams DASH-371): the computers
@@ -89,10 +90,8 @@ const CopyButton = ({ title = "Copy", label, read, onCopied }) => {
     let ok = false;
     try {
       const text = await read();
-      if (text) {
-        await navigator.clipboard.writeText(text);
-        ok = true;
-      }
+      // Not navigator.clipboard: the app's permission handler refuses it.
+      if (text) ok = await copyText(text);
     } catch {
       // Said below.
     }

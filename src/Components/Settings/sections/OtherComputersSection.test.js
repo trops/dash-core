@@ -49,13 +49,12 @@ async function show(state = {}) {
     return Promise.resolve(now);
   };
   copied = [];
+  // As in the real app: the page's own clipboard is refused (its permission
+  // handler), the app's works.
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: {
-      writeText: (t) => {
-        copied.push(t);
-        return Promise.resolve();
-      },
+      writeText: () => Promise.reject(new Error("Write permission denied.")),
     },
   });
   api = {
@@ -73,7 +72,15 @@ async function show(state = {}) {
     newOtherComputerKey: jest.fn(() => set({})),
     getOtherComputerKey: jest.fn(() => Promise.resolve({ token: "the-key" })),
   };
-  window.mainApi = { mcpDashServer: api };
+  window.mainApi = {
+    mcpDashServer: api,
+    clipboard: {
+      writeText: (t) => {
+        copied.push(t);
+        return Promise.resolve(true);
+      },
+    },
+  };
   await act(async () => {
     render(<Host />);
   });
