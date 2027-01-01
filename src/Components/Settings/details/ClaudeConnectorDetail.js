@@ -13,6 +13,7 @@ import {
   SubHeading3,
   useStatusTokens,
 } from "@trops/dash-react";
+import { useCopy } from "../../../hooks/useCopy";
 import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { TextLink } from "../../LeadWorkspace/WidgetWizard/TextLink";
 import { ConnectorToolList, toolKind } from "./ConnectorToolList";
@@ -313,7 +314,7 @@ export const ConnectorWhy = ({
   const { muted, strong, hairline } = useConfigTokens();
   const statusTokens = useStatusTokens();
   const [tried, setTried] = useState(() => triedBy.get(server) || {});
-  const [copied, setCopied] = useState(false);
+  const [copyTitle, copyDetails] = useCopy("Copy details");
   const note = (key) => {
     const next = {
       ...(triedBy.get(server) || {}),
@@ -367,16 +368,8 @@ export const ConnectorWhy = ({
     else if (a.kind === "use-cli" && claude && claude.useCli)
       claude.useCli(a.arg);
   };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        diagnosisText({ providerName, server, result, diagnosis: d }),
-      );
-      setCopied(true);
-    } catch (_e) {
-      setCopied(false);
-    }
-  };
+  const copy = () =>
+    copyDetails(diagnosisText({ providerName, server, result, diagnosis: d }));
   const tone = (t) => statusTokens[t] || {};
   const tick = (ok) => (
     <FontAwesomeIcon
@@ -503,10 +496,7 @@ export const ConnectorWhy = ({
               What Dash checked
               {result && result.checkedAt ? ` · ${at(result.checkedAt)}` : ""}
             </span>
-            <TextLink
-              title={copied ? "Copied" : "Copy details"}
-              onClick={copy}
-            />
+            <TextLink title={copyTitle} onClick={copy} />
           </div>
           <div
             className={`dr-chat-card flex flex-col rounded-xl border ${hairline}`}

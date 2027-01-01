@@ -4,6 +4,7 @@ import {
   useIssueCounts,
   useWidgetIssues,
   isIssueOfWidget,
+  WIDGET_PROBLEM_WAIT_MS,
   __resetIssuesStore,
 } from "./useIssues";
 
@@ -186,5 +187,70 @@ describe("useWidgetIssues", () => {
       isIssueOfWidget(widgetIssue, "acme.notes.ShoppingList", "7-a-3", "8"),
     ).toBe(false);
     expect(isIssueOfWidget(botIssue, "acme.notes.ShoppingList")).toBe(false);
+  });
+});
+
+describe("a widget's problem waits 2 seconds (John, 2027-01-01)", () => {
+  const justNow = () => ({
+    ...widgetIssue,
+    firstAt: new Date().toISOString(),
+    lastAt: new Date().toISOString(),
+  });
+  const read = () =>
+    renderHook(() => ({
+      mine: useWidgetIssues("acme.notes.ShoppingList", "7-a-3", "7"),
+      counts: useIssueCounts(),
+    }));
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("shows, and counts, once it has been open for 2 seconds", async () => {
+    setup([justNow(), botIssue]);
+    const { result } = read();
+    await act(async () => {});
+    expect(result.current.mine).toEqual([]);
+    // A bot's problem doesn't wait.
+    expect(result.current.counts).toMatchObject({ total: 1, widget: 0 });
+    act(() => jest.advanceTimersByTime(WIDGET_PROBLEM_WAIT_MS - 100));
+    expect(result.current.mine).toEqual([]);
+    act(() => jest.advanceTimersByTime(100));
+    expect(result.current.mine).toHaveLength(1);
+    expect(result.current.counts).toMatchObject({ total: 2, widget: 1 });
+  });
+
+  it("one that clears by itself before that never shows", async () => {
+    const t = setup([justNow()]);
+    const seen = [];
+    renderHook(() => {
+      const l = useWidgetIssues("acme.notes.ShoppingList", "7-a-3", "7");
+      seen.push(l.length);
+    });
+    await act(async () => {});
+    act(() => jest.advanceTimersByTime(600));
+    t.set([]);
+    await act(async () => t.emit());
+    act(() => jest.advanceTimersByTime(5000));
+    expect(Math.max(...seen)).toBe(0);
+  });
+
+  it("failing again doesn't start the wait over", async () => {
+    const first = justNow();
+    const t = setup([first]);
+    const { result } = read();
+    await act(async () => {});
+    act(() => jest.advanceTimersByTime(1500));
+    t.set([{ ...first, count: 9, lastAt: new Date().toISOString() }]);
+    await act(async () => t.emit());
+    expect(result.current.mine).toEqual([]);
+    act(() => jest.advanceTimersByTime(500));
+    expect(result.current.mine).toHaveLength(1);
+  });
+
+  it("the Issues page lists it right away", async () => {
+    setup([justNow()]);
+    const { result } = renderHook(() => useIssues({ status: "open" }));
+    await act(async () => {});
+    expect(result.current.issues).toHaveLength(1);
   });
 });

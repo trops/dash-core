@@ -43,6 +43,7 @@ import { ShowsField } from "./ShowsField";
 import { showsResults } from "../../utils/resultsLink";
 import { versionLine } from "./useWidgetSources";
 import { refreshCopy } from "../../utils/refreshCopyDefaults";
+import { useCopy } from "../../hooks/useCopy";
 import { useWidgetIssues, useWidgetMutedIssues } from "../../hooks/useIssues";
 import { widgetItemId } from "../../utils/issues";
 import { MutedList, WidgetProblems } from "../Issues/IssueParts";
@@ -258,6 +259,7 @@ export const WidgetPanel = ({
     : null;
   const userConfig = (config && config.userConfig) || {};
   const has = panelSections(local.item, config);
+  const [linkTitle, copyLink] = useCopy("Copy link");
   // What went wrong in this copy (issues PRD) — a section only while open.
   const issues = useWidgetIssues(
     local.item ? local.item.component : null,
@@ -645,17 +647,9 @@ export const WidgetPanel = ({
       </code>
       <div className="flex flex-row flex-wrap gap-2">
         <Button3
-          title="Copy link"
+          title={linkTitle}
           size="sm"
-          onClick={() => {
-            try {
-              if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(pictures[0].address);
-              }
-            } catch (_e) {
-              // nothing to copy to
-            }
-          }}
+          onClick={() => copyLink(pictures[0].address)}
         />
         {urlKey && has.settings ? (
           <Button3

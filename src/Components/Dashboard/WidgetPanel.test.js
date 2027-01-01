@@ -413,7 +413,7 @@ describe("Problems (issues PRD)", () => {
       args: "{}",
       error: "connect ECONNREFUSED 127.0.0.1:3845",
     },
-    firstAt: new Date().toISOString(),
+    firstAt: new Date(Date.now() - 60000).toISOString(),
     lastAt: new Date().toISOString(),
     count: 1,
     recent: [],
