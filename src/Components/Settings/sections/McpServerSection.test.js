@@ -56,6 +56,19 @@ afterEach(() => {
 });
 
 describe("McpServerSection", () => {
+  it("is a page of its own: one title, its sections in boxes (DASH-372)", async () => {
+    installApi(jest.fn());
+    await renderSection();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "MCP Server" }),
+    ).toBeInTheDocument();
+    for (const id of ["mcp-server", "mcp-auth"]) {
+      expect(screen.getByTestId(id).lastChild).toHaveStyle({
+        borderRadius: "var(--r-lg)",
+      });
+    }
+  });
+
   it("keeps a failed start's error through the status poll", async () => {
     jest.useFakeTimers();
     const startServer = jest.fn().mockResolvedValue({

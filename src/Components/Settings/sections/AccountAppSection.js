@@ -3,15 +3,14 @@ import { useConfigTokens } from "../../Dashboard/ConfigListRow";
 import { EmbeddedPage, PageDrafts } from "../AppSettingsPage";
 import { AccountSection } from "./AccountSection";
 import { GeneralSection } from "./GeneralSection";
-import { McpServerSection } from "./McpServerSection";
 
 /**
  * Settings › Account & app (the Library board, DASH-317: "Sign-in, updates,
- * data folder, MCP server"): the Account, General and MCP Server pages as
- * one page, each its own part under one title, with one Save / Discard.
+ * data folder"): the Account and General pages as one page, each its own part
+ * under one title, with one Save / Discard. MCP Server has its own page
+ * (DASH-372).
  */
 export const AccountAppSection = ({
-  workspaces = [],
   authStatus,
   authProfile,
   onSignIn,
@@ -36,7 +35,6 @@ export const AccountAppSection = ({
             onProfileUpdated={onProfileUpdated}
           />
           <GeneralSection />
-          <McpServerSection workspaces={workspaces} />
         </EmbeddedPage.Provider>
       </section>
     </PageDrafts>

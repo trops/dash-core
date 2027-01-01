@@ -8,6 +8,7 @@ import {
   StatusBadge,
 } from "@trops/dash-react";
 import { AccountAppSection } from "./sections/AccountAppSection";
+import { McpServerSection } from "./sections/McpServerSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
 import { AiAssistantSection } from "./sections/AiAssistantSection";
 import { PrivacySecuritySection } from "./sections/PrivacySecuritySection";
@@ -256,13 +257,15 @@ export const AppSettingsModal = ({
               : null}
             {activeDef.key === "account" && (
               <AccountAppSection
-                workspaces={workspaces}
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onSignIn={onSignIn}
                 onSignOut={onSignOut}
                 onProfileUpdated={onProfileUpdated}
               />
+            )}
+            {activeDef.key === "mcp-server" && (
+              <McpServerSection workspaces={workspaces} />
             )}
             {activeDef.key === "notifications" && (
               <NotificationsSection workspaces={workspaces} />

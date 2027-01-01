@@ -26,12 +26,14 @@ import { useSettingsDirty } from "./settingsLeaveGuard";
 /**
  * AppSettingsPage — the page's title, then its sections, scrolling under
  * the title. `drafts`: the page edits values, so it gets the one Save /
- * Discard (see useDraftPart).
+ * Discard (see useDraftPart). `boxed`: a long page, so each section's rows
+ * sit in a box, as on Account & app (MCP Server, DASH-372).
  */
 export const AppSettingsPage = ({
   title,
   testId,
   drafts = false,
+  boxed = false,
   children,
 }) => {
   const { strong } = useConfigTokens();
@@ -57,11 +59,11 @@ export const AppSettingsPage = ({
     <section
       aria-label={title}
       data-testid={testId}
-      className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-6 pt-5 pb-2 ${strong}`}
+      className={`flex-1 min-h-0 min-w-0 overflow-y-auto ${boxed ? "px-7" : "px-6"} pt-5 pb-2 ${strong}`}
     >
       {/* The screen map's page heading (DASH-343): dash-react's SubHeading. */}
       <SubHeading as="h1" title={title} padding={false} className="mb-4" />
-      {children}
+      <BoxedSections.Provider value={boxed}>{children}</BoxedSections.Provider>
     </section>
   );
   return drafts && !outerDrafts ? <PageDrafts>{body}</PageDrafts> : body;
@@ -73,17 +75,24 @@ export const AppSettingsPage = ({
  */
 export const EmbeddedPage = createContext(false);
 
+// Inside it, sections sit in boxes though the page stands alone (`boxed`).
+const BoxedSections = createContext(false);
+
 /**
- * A section: its heading, then its rows. On Account & app, a long page, its
- * rows sit in a bordered box under the heading, with no lines between the
- * sections (John, 2026-12-24); elsewhere it's flat with a thin line above.
+ * A section: its heading, then its rows. On a long page (Account & app, MCP
+ * Server) its rows sit in a bordered box under the heading, with no lines
+ * between the sections (John, 2026-12-24); elsewhere it's flat with a thin
+ * line above.
  */
-export const SettingsSection = (props) =>
-  useContext(EmbeddedPage) ? (
+export const SettingsSection = (props) => {
+  const embedded = useContext(EmbeddedPage);
+  const boxed = useContext(BoxedSections);
+  return embedded || boxed ? (
     <BoxedSection {...props} />
   ) : (
     <DetailSection {...props} />
   );
+};
 
 const BoxedSection = ({
   title,

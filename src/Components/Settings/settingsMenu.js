@@ -66,12 +66,18 @@ export const GROUPS = [
       },
       { key: "notifications", label: "Notifications", words: "alerts" },
       {
-        // Account, General and MCP Server on one page (the board's "Sign-in,
-        // updates, data folder, MCP server").
+        // Its own page (John, 2027-01-01, DASH-372; was in Account & app).
+        key: "mcp-server",
+        label: "MCP Server",
+        words: "claude code desktop token passphrase tasks tools connect app",
+      },
+      {
+        // Account and General on one page (the board's "Sign-in, updates,
+        // data folder").
         key: "account",
         label: "Account & app",
         words:
-          "sign in registry profile packages general starting up updates data folder app info mcp server claude code desktop",
+          "sign in registry profile packages general starting up updates data folder app info",
       },
       {
         key: "profiles",
@@ -82,7 +88,7 @@ export const GROUPS = [
   },
 ];
 // Sections that are now part of another one.
-export const MERGED = { general: "account", "mcp-server": "account" };
+export const MERGED = { general: "account" };
 export const keyOf = (key) => MERGED[key] || key;
 
 /**

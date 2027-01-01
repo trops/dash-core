@@ -1,7 +1,7 @@
 /**
  * Settings' menu: its four groups in John's order (2026-12-26), and Search.
  */
-import { SETTINGS_GROUPS, searchSettings } from "./settingsMenu";
+import { SETTINGS_GROUPS, keyOf, searchSettings } from "./settingsMenu";
 
 const fs = require("fs");
 const path = require("path");
@@ -25,6 +25,8 @@ describe("AppSettingsModal — sections", () => {
         [
           "Permissions & approvals",
           "Notifications",
+          // Its own page, above Account & app (DASH-372).
+          "MCP Server",
           "Account & app",
           "Profiles",
         ],
@@ -41,11 +43,13 @@ describe("AppSettingsModal — sections", () => {
       "account",
       "profiles",
       "notifications",
+      "mcp-server",
     ]) {
       expect(keys).toContain(key);
     }
-    // General and MCP Server are part of Account & app now.
-    expect(src).toMatch(/general: "account", "mcp-server": "account"/);
+    // General is part of Account & app; MCP Server is its own (DASH-372).
+    expect(keyOf("general")).toBe("account");
+    expect(keyOf("mcp-server")).toBe("mcp-server");
   });
 
   it("Search keeps the items whose name or words have every word", () => {
@@ -53,10 +57,11 @@ describe("AppSettingsModal — sections", () => {
       searchSettings(SETTINGS_GROUPS, q).flatMap((g) =>
         g.items.map((i) => i.label),
       );
-    expect(labels("")).toHaveLength(16);
+    expect(labels("")).toHaveLength(17);
     expect(labels("audit")).toEqual(["Activity log"]);
     expect(labels("checks")).toEqual(["Workflow checks"]);
-    expect(labels("mcp server")).toEqual(["Account & app"]);
+    expect(labels("mcp server")).toEqual(["MCP Server"]);
+    expect(labels("claude desktop")).toEqual(["MCP Server"]);
     expect(labels("themes")).toEqual(["Themes"]);
     expect(labels("zzz")).toEqual([]);
   });
