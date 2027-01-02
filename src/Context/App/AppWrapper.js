@@ -194,6 +194,18 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
     },
     [dashApi, credentials],
   );
+
+  // Light or dark, as it was left.
+  const saveThemeVariant = useCallback(
+    (variant) =>
+      setSettings((prev) => {
+        if (!prev || prev.themeVariant === variant) return prev;
+        const s = { ...deepCopy(prev), themeVariant: variant };
+        saveSettings(s);
+        return s;
+      }),
+    [dashApi, credentials],
+  );
   /* eslint-enable react-hooks/exhaustive-deps */
 
   function loadSettings() {
@@ -339,6 +351,7 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
         changeDebugMode,
         changeSettings,
         changeApplicationTheme,
+        saveThemeVariant,
         openDataDirectory,
         // Manual app-updates trigger for AccountSection's "Check for
         // updates" item and any future surface that wants to force
@@ -366,6 +379,7 @@ export const AppWrapper = ({ children, credentials = null, dashApi }) => {
     changeDebugMode,
     changeSettings,
     changeApplicationTheme,
+    saveThemeVariant,
     openDataDirectory,
     triggerAppUpdatesCheck,
   ]);

@@ -32,7 +32,12 @@ export function useCreateDoor({ activePageRef = null } = {}) {
       draft: typeof d.draft === "string" ? d.draft.slice(0, 4000) : "",
       // A door that brings words (even none yet: the Widget Builder's Ask
       // the Dash team) opens on Ask AI.
-      way: d.way === "ai" || typeof d.draft === "string" ? "ai" : null,
+      way:
+        d.way === "ai" || typeof d.draft === "string"
+          ? "ai"
+          : ["registry", "blank"].includes(d.way)
+            ? d.way
+            : null,
       onMade: typeof d.onMade === "function" ? d.onMade : null,
       // A Workflow check step's + New check (DASH-350): the check it makes.
       onCheckMade: typeof d.onCheckMade === "function" ? d.onCheckMade : null,

@@ -195,6 +195,7 @@ export const PlannerRail = ({
     setFull(false);
     setAutoOff(false);
     if (editing) setOverEditor(true);
+    if (request.say) setSend({ text: request.say, seq });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq]);
   useEffect(() => {

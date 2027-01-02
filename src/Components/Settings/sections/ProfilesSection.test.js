@@ -6,6 +6,7 @@
 import React from "react";
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { ContentsGroup } from "./ProfileContentsGroup";
 import { ProfilesSection } from "./ProfilesSection";
 import { AppContext } from "../../../Context/App/AppContext";
 
@@ -140,7 +141,7 @@ test("ticks show what the profile holds and where else each item is", async () =
   mount();
   const ha = await screen.findByRole("checkbox", { name: "Home Assistant" });
   expect(ha).toBeChecked();
-  expect(screen.getByText(/also in Mac Mini/)).toBeInTheDocument();
+  expect(screen.getByText(/Also in Mac Mini/)).toBeInTheDocument();
 });
 
 test("unticking an item another profile holds takes it out of this one", async () => {
@@ -196,6 +197,10 @@ test("switching asks first when bots are running", async () => {
       appId,
       "p-mini",
     ),
+  );
+  // Until the window reloads, it says what's happening.
+  expect(screen.getByTestId("switching-profile").textContent).toMatch(
+    /Switching to/,
   );
 });
 
@@ -284,4 +289,32 @@ test("the page: its list, the loads beside New, and the profile's sections", asy
   }
   fireEvent.click(screen.getByText("Rename"));
   expect(screen.getByLabelText("Profile name")).toHaveValue("Default");
+});
+
+test("lists are A to Z; bots are tiles that tick and untick", () => {
+  const onToggle = jest.fn();
+  const items = [
+    { id: "b", name: "Writer", inProfile: false, alsoIn: ["Default"] },
+    { id: "a", name: "bot 10", inProfile: true, alsoIn: [] },
+    { id: "c", name: "Bot 2", inProfile: false, alsoIn: [] },
+  ];
+  const props = { items, onToggle, onTickAll: jest.fn(), busyKey: null };
+  const view = render(<ContentsGroup title="Bots" {...props} />);
+  const tiles = screen.getAllByTestId(/^selectable-card-/);
+  expect(tiles.map((t) => t.textContent.replace(/Also.*/, ""))).toEqual([
+    expect.stringContaining("Bot 2"),
+    expect.stringContaining("bot 10"),
+    expect.stringContaining("Writer"),
+  ]);
+  expect(screen.getByText("Also in Default")).toBeInTheDocument();
+  fireEvent.click(tiles[2]);
+  expect(onToggle).toHaveBeenLastCalledWith(items[0], true);
+  fireEvent.click(tiles[1]);
+  expect(onToggle).toHaveBeenLastCalledWith(items[1], false);
+  view.unmount();
+
+  render(<ContentsGroup title="Dashboards" {...props} />);
+  expect(
+    screen.getAllByTestId("profile-item").map((r) => r.textContent),
+  ).toEqual(["Bot 2", "bot 10", "WriterAlso in Default"]);
 });

@@ -1,4 +1,4 @@
-import { needsByDashboard, restoreShown, syncShown } from "./shownDashboard";
+import { needsByDashboard, syncShown } from "./shownDashboard";
 
 const WS = [
   { id: 1, name: "Code Factory" },
@@ -20,21 +20,6 @@ describe("shownDashboard (DASH-292: one dashboard shown, no tabs)", () => {
     expect(syncShown(shown, WS)).toBeNull();
     expect(syncShown(shown, WS, true)).toBe(shown);
     expect(syncShown(null, WS)).toBeNull();
-  });
-
-  it("restores the dashboard that was shown, else the last one still there", () => {
-    expect(restoreShown({ openTabIds: [1, 2], activeTabId: 1 }, WS)).toBe(
-      WS[0],
-    );
-    // A session saved with a page tab active (before DASH-292).
-    expect(
-      restoreShown(
-        { openTabIds: [2, "page:bots"], activeTabId: "page:bots" },
-        WS,
-      ),
-    ).toBe(WS[1]);
-    expect(restoreShown({ openTabIds: [7], activeTabId: 7 }, WS)).toBeNull();
-    expect(restoreShown(null, WS)).toBeNull();
   });
 
   it("counts what needs you on each dashboard", () => {

@@ -42,7 +42,8 @@ export const ThemeWrapper = ({
   children,
 }) => {
   // changeApplicationTheme will save this to the settings config
-  const { changeApplicationTheme, settings } = useContext(AppContext);
+  const { changeApplicationTheme, saveThemeVariant, settings } =
+    useContext(AppContext);
 
   const [chosenTheme, setChosenTheme] = useState(theme);
   const [themeName, setThemeName] = useState(null);
@@ -96,7 +97,7 @@ export const ThemeWrapper = ({
               ? themesForApplication[themeKeyDefault]
               : themes[themeKeyDefault],
           );
-          setThemeVariant(() => "dark");
+          setThemeVariant(() => settings?.themeVariant || "dark");
           setChosenTheme(() => defaultTheme);
         }
       }
@@ -125,6 +126,13 @@ export const ThemeWrapper = ({
       setThemeName(() => savedThemeKey);
     }
   }, [settings?.theme, themesForApplication, themeName]);
+
+  // Light or dark, as it was left.
+  const savedVariant = settings?.themeVariant;
+  useEffect(() => {
+    if (savedVariant === "light" || savedVariant === "dark")
+      setThemeVariant(savedVariant);
+  }, [savedVariant]);
 
   /**
    * loadThemes
@@ -316,6 +324,7 @@ export const ThemeWrapper = ({
 
   const changeThemeVariant = (variant) => {
     setThemeVariant(() => variant);
+    if (saveThemeVariant) saveThemeVariant(variant);
   };
 
   // Memoize the context value to prevent unnecessary re-renders

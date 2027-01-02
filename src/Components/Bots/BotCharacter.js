@@ -97,10 +97,13 @@ const MOODS = {
   idle: { turn: 0, jumpEvery: 0 },
   working: { turn: 1.4, jumpEvery: 0, speed: 1.3 },
   needs: { turn: 1, jumpEvery: 3 },
+  // Dash Lead on the first and home screens (John, 2027-01-01).
+  hello: { turn: 1.2, jumpEvery: 8 },
 };
 
 /**
- * One character: still, or with a `mood` ("idle", "working", "needs") alive.
+ * One character: still, or with a `mood` ("idle", "working", "needs",
+ * "hello") alive.
  * The library stands still by itself for reduced motion and a hidden window.
  */
 export const CharacterPicture = ({

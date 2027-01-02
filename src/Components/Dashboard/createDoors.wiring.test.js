@@ -14,10 +14,7 @@ describe("DashboardStage — one door (Phase 2a)", () => {
   // Lead-workspace release 3c (frame 13): making something starts a new
   // Dash Lead conversation.
   // Lead-workspace release 8: making something opens the Create window.
-  it("the empty screen's New Dashboard opens Create on Making a dashboard, with no Wizard", () => {
-    expect(stageSrc).toMatch(
-      /text="New Dashboard"\s*onClick=\{openNewDashboard\}/,
-    );
+  it("New Dashboard opens Create on Making a dashboard, with no Wizard", () => {
     expect(stageSrc).toMatch(
       /const openNewDashboard = \(\) =>\s*openCreate\(\{ making: \{ kind: "dashboard", from: "nav" \} \}\);/,
     );

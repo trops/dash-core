@@ -265,6 +265,10 @@ function setupSkillIpc(ctl) {
   ipcMain.handle(BOTS_SPENDING_FOR_PERIOD, (_e, msg) =>
     ctl.spendingForPeriod(msg && msg.teamId, msg && msg.period),
   );
+  // When each dashboard was last opened (the home screen): here too.
+  require("./sessionController").registerRecentHandlers((channel, fn) =>
+    ipcMain.handle(channel, fn),
+  );
   // The workflow checks library (DASH-350): here too.
   require("./checkLibraryController").registerCheckLibraryHandlers(
     (channel, fn) => ipcMain.handle(channel, fn),

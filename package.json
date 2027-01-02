@@ -51,7 +51,7 @@
     "before-after": "node scripts/pictures.js before-after"
   },
   "config": {
-    "eslintMaxWarnings": 329
+    "eslintMaxWarnings": 327
   },
   "peerDependencies": {
     "@headlessui/react": "1.4",
