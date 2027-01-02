@@ -23,6 +23,7 @@ const { compileWidget, findWidgetsDir } = require("./widgetCompiler");
 const { connectionProblems } = require("./utils/connectionProblems");
 const { refuseNonWidgets } = require("./utils/refuseNonWidgets");
 const { toPackageId, parsePackageId } = require("./utils/packageId");
+const { dataFolder } = require("./utils/dataFolders");
 const {
   registryDownloadFetch,
   downloadRefusal,
@@ -174,7 +175,7 @@ function initializeRegistry(customPath = null) {
   if (customPath) {
     WIDGETS_CACHE_DIR = path.join(customPath, "widgets");
   } else {
-    WIDGETS_CACHE_DIR = path.join(app.getPath("userData"), "widgets");
+    WIDGETS_CACHE_DIR = path.join(dataFolder("widgets"), "widgets");
   }
   REGISTRY_CONFIG_FILE = path.join(WIDGETS_CACHE_DIR, "registry.json");
   console.log(`[WidgetRegistry] Using storage path: ${WIDGETS_CACHE_DIR}`);

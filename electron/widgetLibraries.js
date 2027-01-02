@@ -59,8 +59,8 @@ function setLibraryLimits(over) {
 function cacheDir() {
   if (cacheDirOverride) return cacheDirOverride;
   try {
-    const { app } = require("electron");
-    return path.join(app.getPath("userData"), "widget-libraries");
+    const { dataFolder } = require("./utils/dataFolders");
+    return path.join(dataFolder("computer"), "widget-libraries");
   } catch (_e) {
     return path.join(os.tmpdir(), "dash-widget-libraries");
   }

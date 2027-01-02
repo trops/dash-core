@@ -2,11 +2,11 @@
  * appPaths.js
  *
  * Paths to an app's data files: <userData>/Dashboard/<appId>/<file>.
- * Shared by every profile — a profile is a list of ids (see
- * profile/profileStore.js), not a separate folder.
+ * A kind a profile shares can be in another profile's folder (dataFolders.js).
  */
 const { app } = require("electron");
 const path = require("path");
+const { appFile } = require("./dataFolders");
 
 const appName = "Dashboard";
 
@@ -15,7 +15,7 @@ function getAppDataDir(appId) {
 }
 
 function getAppFilePath(appId, filename) {
-  return path.join(getAppDataDir(appId), filename);
+  return appFile(appId, filename);
 }
 
 module.exports = { getAppDataDir, getAppFilePath };

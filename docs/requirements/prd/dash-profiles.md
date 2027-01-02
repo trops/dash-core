@@ -93,7 +93,7 @@ publish it when I install it from the Widget Builder (a new build or an AI edit)
 **US-6: Each profile is a separate setup.** As someone who shares a computer, or keeps work and home apart, switching profile is like
 switching user on a Mac: a completely different setup. I choose whether a profile shares my things or is closed off from them.
 
-- Status: **In Progress**. Plan approved (John, 2027-01-01). Step 1 is merged and step 2 is being built, both off. Steps 3 to 9 aren't
+- Status: **In Progress**. Plan approved (John, 2027-01-01). Steps 1 to 3 are built, off. Steps 4 to 9 aren't
   built. When step 5 turns it on it
   replaces US-1's "Providers and their keys, installed widget code, app settings and registry sign-in are shared by every profile",
   the id lists (Implementation Phases 2 and 3) and the earlier conversations-only draft.
@@ -655,6 +655,26 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
 - Choosing Quit while a switch waits for the bots takes the switch's place.
 - **Not changed:** quitting with no bot at work asks about unsaved edits during the quit, as before.
 
+### US-6 step 3: sharing, and the closed-off rules (dash-core and dash-electron)
+
+- Still off, and no screen calls it. Only one profile is open at a time, so a shared kind isn't copied or kept in step: Dash reads and
+  writes it in the folder of the profile it belongs to. A profile's own set stays in its own folder, untouched, and is used again when the
+  sharing ends.
+- `electron/utils/dataFolders.js`: which folder each kind is in. dash-electron says so at start (`globalThis.__dashDataFolders`), before
+  dash-core opens a file. New code that opens a file of a shared kind asks here, not `app.getPath("userData")`.
+- The kinds: **connections** (`providers.json`, holds, tool names, AI providers, connector accounts and keys, the chosen Claude Code, and
+  Claude's sign-in), **skills** (and saved checks), **themes**, **widgets**, **account** (sign-in and publisher key). The list of AI
+  models and downloaded build libraries are always the computer's. Suggested skills come from a profile's own runs, so they stay with it.
+- `public/lib/profileSharing.cjs` (dash-electron): offer, accept, decline, stop, from either side. Every change is made as the open
+  profile, never one the page names. A profile can share only what is its own, so connections can't be passed on to a third one. A
+  profile whose things are used can't swap them for another's until it stops sharing.
+- What a profile uses changes when Dash restarts into it.
+- A closed-off profile's sign-in fix is `CLAUDE_CONFIG_DIR='<its folder>' claude auth login` (`electron/utils/claudeLogin.js`). The help
+  text in the older chat widget still shows the plain command; that's step 5's.
+- If the profile it shares with is missing, a profile opens on its own set and says so.
+- **Left for step 5:** naming the bots and widgets that lost a connection when sharing stops. The stop itself is recorded for it.
+- **Not checked:** Windows. Its encryption key is in each data folder, so a new profile gets a copy of Default's (unit test only).
+
 ---
 
 ## Testing Requirements
@@ -665,6 +685,9 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
   working; an answer is saved before Dash may close; a stopped answer keeps its words.
 - dash-electron `public/closeQuestions.test.js` and `e2e/security/11-profile-switch.spec.js`: the questions; a job stopped halfway, switched
   away from and run again; answers in their own conversations after a switch.
+- `electron/utils/dataFolders.test.js`: the folder of each kind, shared or not; the sign-in command for a profile's own Claude.
+- dash-electron `public/profileSharing.test.js` and `e2e/security/12-profile-sharing.spec.js`: who may change what; the folders and
+  Claude's sign-in at start; in the real app, a shared key works in both profiles and a closed-off one sees none of it.
 - `electron/profile/profileMembership.test.js`: no filtering with only Default; first profile keeps everything in Default; new
   items join the active profile; an item in two profiles shows in both; delete removes it everywhere.
 - `electron/profile/botProfiles.test.js`: new bots join the active profile; the Dash team is shared; switching schedules and stops
@@ -690,6 +713,7 @@ folders, bots }`, compressed so layouts stay well under the account's 350 KB per
 
 ## Revision History
 
+- 2027-01-01: US-6 steps 3 and 4 started without a separate yes each: the plan was approved whole (John).
 - 2027-01-01: US-6 plan approved; step 1 built in dash-electron, off (John).
 - 2027-01-01: US-6 proposed (John): each profile is a separate setup with its own data folder, sharing by choice. Replaces a conversations-only draft.
 - 2026-11-02: Profiles bring their providers: added without keys, what each needs, an after-load list that opens in front, widgets say which key they wait for.

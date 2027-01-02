@@ -29,12 +29,12 @@ const { isDashTeam, roleSpec } = require("../bots/dashTeam");
 const { isOnTeam, asTeamMember } = require("../bots/teams");
 const { LEAD_SKILLS } = require("../bots/leadBuiltIn");
 const { copyTeamSettings } = require("../bots/teamCopy");
+const { dataFolder } = require("../utils/dataFolders");
 
 /** The user's skills folder: <userData>/skills. */
 function userSkillsDir() {
   try {
-    const { app } = require("electron");
-    return path.join(app.getPath("userData"), "skills");
+    return path.join(dataFolder("skills"), "skills");
   } catch (_e) {
     return null;
   }

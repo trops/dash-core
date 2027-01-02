@@ -47,6 +47,7 @@
 const path = require("path");
 const fs = require("fs");
 const { app } = require("electron");
+const { dataFolder } = require("./dataFolders");
 
 const APP_NAME = "Dashboard";
 
@@ -68,9 +69,9 @@ function getAllowedRoots(category) {
       return override ? [def, override] : [def];
     }
     case "themes":
-      return [path.join(userData, APP_NAME, "themes")];
+      return [path.join(dataFolder("themes"), APP_NAME, "themes")];
     case "widgets":
-      return [path.join(userData, "widgets")];
+      return [path.join(dataFolder("widgets"), "widgets")];
     case "plugins":
       return [path.join(userData, "plugins")];
     case "downloads":

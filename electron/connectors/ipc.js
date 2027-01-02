@@ -31,6 +31,7 @@ const { readCatalogEntries } = require("./catalogEntries");
 const { openAccountId } = require("./connectorTokenPolicy");
 const { toolFor } = require("./actionToolsServer");
 const { createSecretBox } = require("../bots/secretBox");
+const { dataFolder } = require("../utils/dataFolders");
 
 const CHANNELS = {
   STATUS: "connectors:status",
@@ -118,7 +119,7 @@ function setupConnectorIpc({
   binaryPath,
   providers = null,
 }) {
-  const dir = path.join(app.getPath("userData"), "connectors");
+  const dir = path.join(dataFolder("connections", app), "connectors");
   const host = createOpenConnectorHost({
     scriptPath,
     binaryPath,

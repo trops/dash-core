@@ -15,6 +15,7 @@ const path = require("path");
 const { parseSkill, isSkillName } = require("../skills/skillFormat");
 const { SKILL_FILE } = require("../skills/skillLibrary");
 const { skillUsage } = require("../skills/skillUsage");
+const { sharedFolder } = require("../utils/dataFolders");
 const {
   SKILLS_LIST,
   SKILLS_GET,
@@ -30,6 +31,13 @@ const {
   SKILLS_CHANGED,
 } = require("../events/skillEvents");
 const { suggestionsFor, actOn } = require("../skills/skillSuggestions");
+
+/** Suggestions come from this profile's runs: kept in its own folder, even
+ * when its skills are another profile's. */
+const ownSuggestions = (userDir) =>
+  sharedFolder("skills")
+    ? path.join(require("electron").app.getPath("userData"), "skills")
+    : userDir;
 const { findShared } = require("../skills/sharedText");
 const { without } = require("../skills/skillPlan");
 const { isDashTeam } = require("../bots/dashTeam");
@@ -342,7 +350,7 @@ function createSkillController(bots) {
     /** Suggested skills (DASH-273): open ones and ones you acted on. */
     suggestions() {
       return suggestionsFor({
-        dir: lib().userDir,
+        dir: ownSuggestions(lib().userDir),
         bots: store().list(),
         runsOf: (id) => store().getRuns(id),
       });
@@ -351,7 +359,7 @@ function createSkillController(bots) {
     /** Start (making a skill for it) or dismiss a suggestion. */
     actOnSuggestion(key, action) {
       const r = actOn({
-        dir: lib().userDir,
+        dir: ownSuggestions(lib().userDir),
         key,
         action,
         bots: store().list(),

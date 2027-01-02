@@ -19,6 +19,7 @@ const {
   keepsSignIn,
 } = require("../utils/providerChanges");
 
+const { appFile } = require("../utils/dataFolders");
 const { connectorOf } = require("../mcp/connectorIdentity");
 const {
   connectionToolsReader,
@@ -72,7 +73,7 @@ function keyComplete(creds, entry) {
 }
 
 function holdsPath(appId) {
-  return path.join(app.getPath("userData"), appName, appId, holdsFilename);
+  return appFile(appId, holdsFilename, app);
 }
 
 function readHolds(appId) {
@@ -171,12 +172,7 @@ const providerController = {
     if (sent) return sent;
     try {
       // Build file path
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
 
       // Ensure directory exists
       ensureDirectoryExistence(filename);
@@ -358,12 +354,7 @@ const providerController = {
    */
   addFromProfile: (win, appId, p, opts = {}) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       ensureDirectoryExistence(filename);
       const providers = getFileContents(filename, {});
       if (!p || !p.name || !p.type) {
@@ -505,12 +496,7 @@ const providerController = {
   /** The user OK'd a profile's program: it may run from now on. */
   approveProviderRun: (win, appId, providerName) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
       if (!entry) return { error: true, message: "No such connection." };
@@ -547,12 +533,7 @@ const providerController = {
   /** Signed in on this Mac (a sign-in, not a key): it's set up now. */
   markProviderSetUp: (win, appId, providerName) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
       if (!entry) return { error: true, message: "No such connection." };
@@ -577,12 +558,7 @@ const providerController = {
    */
   defaultIfNone: (win, appId, providerName, type) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
       // Same name, another kind of provider: not the one the profile meant.
@@ -607,12 +583,7 @@ const providerController = {
   /** Is this provider's program still waiting for the user's OK? */
   needsRunApproval: (appId, providerName) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
       if (!entry) return false;
@@ -640,12 +611,7 @@ const providerController = {
    */
   listProviderSummaries: (win, appId) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const data = getFileContents(filename, {});
       const providers = Object.entries(data || {})
         .filter(([name, p]) => !name.startsWith(TEST_PREFIX) && p && p.type)
@@ -678,12 +644,7 @@ const providerController = {
    */
   listProviders: (win, appId) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
 
       // Load providers file
       const providersData = getFileContents(filename, {});
@@ -831,12 +792,7 @@ const providerController = {
    */
   getProvider: (win, appId, providerName) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
 
       // Load providers file
       const providersData = getFileContents(filename, {});
@@ -910,12 +866,7 @@ const providerController = {
       // Issues never get in the way of deleting.
     }
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
 
       // Load existing providers
       const providers = getFileContents(filename, {});
@@ -977,12 +928,7 @@ const providerController = {
   prepareTestSignIn: (win, appId, testName, mcpConfig, credentials) => {
     try {
       if (!String(testName).startsWith(TEST_PREFIX)) return { success: false };
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       ensureDirectoryExistence(filename);
       const providers = getFileContents(filename, {});
       const fingerprint = signInFingerprint(mcpConfig, credentials);
@@ -1030,12 +976,7 @@ const providerController = {
    */
   saveOAuthState: (win, appId, providerName, oauthState) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       ensureDirectoryExistence(filename);
 
       const providers = getFileContents(filename, {});
@@ -1075,12 +1016,7 @@ const providerController = {
    */
   getOAuthState: (win, appId, providerName) => {
     try {
-      const filename = path.join(
-        app.getPath("userData"),
-        appName,
-        appId,
-        configFilename,
-      );
+      const filename = appFile(appId, configFilename, app);
       const providers = getFileContents(filename, {});
       const entry = providers[providerName];
       if (!entry || !entry.oauth) return {};

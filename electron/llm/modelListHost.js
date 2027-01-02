@@ -9,6 +9,7 @@
 
 const { createModelList } = require("./modelList");
 const { PROVIDERS } = require("./modelProviders");
+const { sharedFolder } = require("../utils/dataFolders");
 
 const FETCH_TIMEOUT_MS = 10000;
 // Anthropic's Models API (with an API key): it narrows the list, so a slow
@@ -67,7 +68,10 @@ async function fetchJson(url) {
  */
 function startModelList({ getApiKey, onChange } = {}) {
   const Store = require("electron-store");
-  const store = new Store({ name: "dash-model-list" });
+  const store = new Store({
+    name: "dash-model-list",
+    cwd: sharedFolder("computer"),
+  });
   const list = createModelList({
     url: listUrl(),
     fetchJson,
