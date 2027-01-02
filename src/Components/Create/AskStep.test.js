@@ -967,3 +967,65 @@ describe("about (release 6c)", () => {
     );
   });
 });
+
+describe("closing Dash, or switching profile (dash-profiles US-6 step 2)", () => {
+  const savedTexts = (bots) =>
+    bots.saveCreateRecent.mock.calls
+      .flatMap(([p]) => (p.conversation && p.conversation.messages) || [])
+      .map((m) => m.text);
+
+  test("an answer that just arrived is saved before Dash may close", async () => {
+    const bots = api();
+    render(<AskStep question="What ran today?" />);
+    await screen.findByText(/sent a brief today/);
+    // The moment Dash used to close in.
+    expect(savedTexts(bots)).not.toContain(
+      "Morning Briefer sent a brief today at 8:02.",
+    );
+    expect(await globalThis.__dashAllSaved()).toBe(true);
+    expect(savedTexts(bots)).toContain(
+      "Morning Briefer sent a brief today at 8:02.",
+    );
+  });
+
+  test("Dash waits for an answer on its way, its screen closed too", async () => {
+    let finish;
+    const bots = api({ run: jest.fn(() => new Promise((r) => (finish = r))) });
+    const { unmount } = render(<AskStep question="What ran today?" />);
+    await waitFor(() => expect(bots.run).toHaveBeenCalled());
+    unmount();
+    const saved = globalThis.__dashAllSaved();
+    finish(answered("Two bots ran."));
+    expect(await saved).toBe(true);
+    expect(savedTexts(bots)).toContain("Two bots ran.");
+  });
+
+  test.each(["interrupted", "stopped"])(
+    "%s: what the bot had written stays, then Stopped.",
+    async (status) => {
+      let stream = null;
+      const bots = api({
+        onStream: jest.fn((cb) => {
+          stream = cb;
+          return 1;
+        }),
+        run: jest.fn(async () => {
+          stream({
+            botId: "b_planner",
+            event: { type: "text", text: "Two bots ran. <plan>{" },
+          });
+          return { status, output: "" };
+        }),
+      });
+      render(<AskStep question="What ran today?" />);
+      expect(await screen.findByText("Stopped.")).toBeInTheDocument();
+      expect(screen.getByText("Two bots ran.")).toBeInTheDocument();
+      await globalThis.__dashAllSaved();
+      const last = bots.saveCreateRecent.mock.calls.pop()[0].conversation;
+      expect(last.messages.slice(-2)).toEqual([
+        { who: "planner", text: "Two bots ran." },
+        { who: "note", text: "Stopped." },
+      ]);
+    },
+  );
+});

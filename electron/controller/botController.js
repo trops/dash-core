@@ -103,11 +103,8 @@ const { splitAnswer } = require("../jobs/stepAnswer");
 // passes it through unchanged.
 const START_OVER = "start-over";
 const { openCheckGoals, endedJobGoals } = require("../jobs/openChecks");
-const {
-  stopBotRun,
-  whenIdle: waitUntilIdle,
-  interruptAllRuns,
-} = require("../bots/stopRun");
+const { stopBotRun, interruptAllRuns } = require("../bots/stopRun");
+const { stillWorking, whenDone } = require("../bots/stillWorking");
 
 /** Resolves once the bot has no run in progress (checked every 500ms). */
 async function waitForBotIdle(runner, botId) {
@@ -5897,13 +5894,22 @@ const botController = {
     });
   },
 
+  /** Who closing Dash now would cut off: bots, jobs and builds going. */
+  listWorking() {
+    return stillWorking({
+      running: this.listRunning(),
+      jobs: this._jobs.list(),
+      builds: this._builds ? this._builds.values() : [],
+    });
+  },
+
   /**
-   * Resolves when no bot is running ("Quit when they finish", US-018 AC6) —
-   * or after `timeoutMs`, when given.
+   * Resolves when nothing is going ("Quit when they finish", US-018 AC6):
+   * whole jobs and builds, not only a bot's run — or after `timeoutMs`.
    * @returns {Promise<boolean>} true when idle, false on timeout
    */
   whenIdle({ timeoutMs = null } = {}) {
-    return waitUntilIdle({ runner: this._runner, timeoutMs });
+    return whenDone({ list: () => this.listWorking(), timeoutMs });
   },
 
   // ---- Approvals answered over MCP (DASH-32) ------------------------------
