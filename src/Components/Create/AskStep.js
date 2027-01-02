@@ -41,6 +41,8 @@ import { usePictureInput } from "../LeadWorkspace/pictureInput";
 import { YouMessage } from "./YouMessage";
 import { useReplyFace } from "./useReplyFace";
 import { planWithDashTeam } from "../../utils/openCreate";
+import { holdUntilDone, saveRecent } from "../../utils/unsavedWork";
+import { useConversationSave } from "./useConversationSave";
 import {
   questionRequest,
   roleQuestion,
@@ -231,15 +233,12 @@ export const AskStep = ({
       setMessages((m) => [...m, msg]);
       return;
     }
-    const bots = window.mainApi && window.mainApi.bots;
-    if (!askId.current || !bots || !bots.saveCreateRecent) return;
+    if (!askId.current) return;
     messagesRef.current = [...messagesRef.current, msg];
-    Promise.resolve(
-      bots.saveCreateRecent({
-        id: askId.current,
-        conversation: { messages: messagesRef.current },
-      }),
-    ).catch(() => {});
+    saveRecent({
+      id: askId.current,
+      conversation: { messages: messagesRef.current },
+    });
   };
   const note = (text) => add({ who: "note", text });
 
@@ -267,7 +266,11 @@ export const AskStep = ({
       cont = false;
       request = reopenedQuestion(history, withAbout(text), 6, wrap);
     }
-    const onText = (t) => alive.current && setSoFar(t);
+    let written = "";
+    const onText = (t) => {
+      written = t;
+      if (alive.current) setSoFar(t);
+    };
     // Hand-offs as they happen: the step, then its answer. Ids are this
     // question's own (an engine's call ids can repeat across runs).
     askSeq.current += 1;
@@ -320,6 +323,19 @@ export const AskStep = ({
     if (alive.current) setMessages(settle);
     else messagesRef.current = settle(messagesRef.current);
     if (res.status === "stopped" || res.status === "interrupted") {
+      // What it had written stays: its words only, never half a plan or offer.
+      const part = to
+        ? leadText(written)
+        : withoutPlan(written)
+            .replace(/<plan>[\s\S]*$/i, "")
+            .trim();
+      if (part) {
+        add({
+          who: to ? "lead" : other ? "role" : "planner",
+          ...(to ? { by: to.leadName } : other ? { by: name } : {}),
+          text: part,
+        });
+      }
       note("Stopped.");
       return;
     }
@@ -372,18 +388,15 @@ export const AskStep = ({
       const all = [...messagesRef.current, msg];
       // Saved now: the host closes this step before it renders the answer,
       // so the as-it-goes save wouldn't see it.
-      const bots = window.mainApi && window.mainApi.bots;
-      if (askId.current && bots && bots.saveCreateRecent) {
-        Promise.resolve(
-          bots.saveCreateRecent({
-            id: askId.current,
-            conversation: { messages: all },
-          }),
-        ).catch(() => {});
+      if (askId.current) {
+        saveRecent({ id: askId.current, conversation: { messages: all } });
       }
       onOpenPlan(handoverSeed(all, plan));
     }
   };
+
+  // Dash waits for an answer on its way before it closes.
+  const askAndSave = (...args) => holdUntilDone(ask(...args));
 
   useEffect(() => {
     alive.current = true;
@@ -476,7 +489,7 @@ export const AskStep = ({
           // Asked even if closed meanwhile: the answer is saved to Recent
           // (add), so a reopened question isn't left unanswered.
           .then(() =>
-            ask(
+            askAndSave(
               withAbout(prepareFirst(question)),
               false,
               [],
@@ -492,23 +505,13 @@ export const AskStep = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Saved as it goes, like a plan conversation.
-  useEffect(() => {
-    if (!loaded || !askId.current) return undefined;
-    const bots = window.mainApi && window.mainApi.bots;
-    if (!bots || !bots.saveCreateRecent) return undefined;
-    // The run outside the app still writes this conversation.
-    if (bgBusy) return undefined;
-    const t = setTimeout(() => {
-      Promise.resolve(
-        bots.saveCreateRecent({
-          id: askId.current,
-          conversation: { messages },
-        }),
-      ).catch(() => {});
-    }, 300);
-    return () => clearTimeout(t);
-  }, [loaded, messages, bgBusy]);
+  useConversationSave({
+    askId,
+    messages,
+    loaded,
+    busy: busy || plannerBusy,
+    bgBusy,
+  });
 
   useEffect(() => {
     if (onMessagesChange) onMessagesChange(messages);
@@ -629,7 +632,7 @@ export const AskStep = ({
         }),
       });
     }
-    (async () => {
+    const answering = async () => {
       let res;
       try {
         res = await runTeamRole("planner", text, {
@@ -688,16 +691,14 @@ export const AskStep = ({
       }
       // Closed meanwhile: saved, so the answer isn't lost.
       messagesRef.current = apply(messagesRef.current);
-      const bots = window.mainApi && window.mainApi.bots;
-      if (askId.current && bots && bots.saveCreateRecent) {
-        Promise.resolve(
-          bots.saveCreateRecent({
-            id: askId.current,
-            conversation: { messages: messagesRef.current },
-          }),
-        ).catch(() => {});
+      if (askId.current) {
+        saveRecent({
+          id: askId.current,
+          conversation: { messages: messagesRef.current },
+        });
       }
-    })();
+    };
+    holdUntilDone(answering());
     return true;
   };
   // Stop: only the Planner — the rest of the team may be busy elsewhere
@@ -741,7 +742,7 @@ export const AskStep = ({
     const you = { who: "you", text: t, ...(sent ? { pictures: sent } : {}) };
     setMessages((m) => [...m, you]);
     const full = details ? `${t}\n\n${details}` : t;
-    ask(prepareSend ? prepareSend(full) : full, true, history, sent, t);
+    askAndSave(prepareSend ? prepareSend(full) : full, true, history, sent, t);
   };
 
   // The reply box, for Change something.

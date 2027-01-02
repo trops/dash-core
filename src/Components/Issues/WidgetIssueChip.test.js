@@ -47,7 +47,15 @@ const issue = {
   },
 };
 
+// The issue is from 00:45 today: at 1:00 or later it's past, whenever this
+// runs. Just after midnight it was still to come, and the chip stayed hidden.
+beforeEach(() => {
+  const now = Math.max(Date.now(), Date.parse(at(1, 0)));
+  jest.spyOn(Date, "now").mockReturnValue(now);
+});
+
 afterEach(() => {
+  jest.restoreAllMocks();
   __resetIssuesStore();
   delete window.mainApi;
 });
