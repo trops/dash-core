@@ -208,6 +208,10 @@ switching user on a Mac: a completely different setup. I choose whether a profil
      dashboard, bot, folder and theme, each saying which other profiles hold it.
    - "Remove from <profile>" in the Dashboards page "…" menu and on a bot's page.
    - Switching asks first when bots are running.
+   - What a profile holds is listed A to Z, in columns of checkboxes; bots are tiles with their characters, like a dashboard's
+     Team page, ticked when the profile holds them (John, 2027-01-01).
+   - From the click until the window reloads, "Switching to <profile>…" shows over the app (John, 2027-01-01: nothing said it was changing).
+     If the switch fails, it says so.
 4. **Save to file.**
    - **4a** (`electron/profile/profileFile.js`): Settings › Profiles › Save to file… writes a `.dashprofile` zip of the
      profile's own records as they are (ids, widget settings, pages), the folders and themes its dashboards use, bot

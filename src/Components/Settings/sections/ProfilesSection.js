@@ -28,6 +28,10 @@ import { takeProfileIntent } from "./profileIntent";
 import { LoadProfileModal } from "./LoadProfileModal";
 import { LoadProfileV2Modal } from "./LoadProfileV2Modal";
 import { ContentsGroup, SEARCH_AFTER } from "./ProfileContentsGroup";
+import {
+  SwitchingProfile,
+  switchProfile,
+} from "../../Navigation/SwitchingProfile";
 
 // What a profile holds, in the order the detail pane shows it.
 const KINDS = [
@@ -208,6 +212,8 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
     else loadContents(selectedId);
   }
 
+  const [switchingTo, setSwitchingTo] = useState(null);
+
   async function askSwitch() {
     let running = [];
     try {
@@ -221,9 +227,12 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
 
   async function doSwitch() {
     setConfirm(null);
-    const res = await profilesApi().switch(appId, selectedId);
+    setSwitchingTo(selected?.name || "this profile");
+    const res = await switchProfile(appId, selectedId);
     // On success the window reloads into the new profile.
-    if (!res || !res.success) setError(res?.error || "Couldn't switch.");
+    if (res.success) return;
+    setSwitchingTo(null);
+    setError(res.error || "Couldn't switch.");
   }
 
   async function doDelete() {
@@ -749,6 +758,7 @@ export const ProfilesSection = ({ onReloadContents = null }) => {
           onCancel={() => setConfirm(null)}
         />
       ) : null}
+      <SwitchingProfile name={switchingTo} />
       {confirm?.type === "switch" ? (
         <ConfirmationModal
           isOpen

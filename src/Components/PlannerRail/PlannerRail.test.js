@@ -563,6 +563,15 @@ describe("PlannerRail — review fixes", () => {
     );
   });
 
+  it("words from the home screen's box are sent", () => {
+    const request = { key: "role:dashlead", seq: 9, say: "Hello" };
+    render(<Rail request={request} />);
+    expect(screen.getByTestId("lead-stub")).toHaveAttribute(
+      "data-sent",
+      "Hello",
+    );
+  });
+
   it("the Lead isn't mounted until the rail first opens", () => {
     const { rerender } = render(<Rail />);
     expect(screen.queryByTestId("lead-stub")).toBeNull();

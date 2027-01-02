@@ -3,7 +3,7 @@
 **Status:** Phase 1 + 1.1 Complete, Phase 2-3 Backlog
 **Last Updated:** 2026-02-16
 **Owner:** John Giatropoulos
-**Related PRDs:** None
+**Related PRDs:** [first-screen](first-screen.md) (2027-01-01: the home screen and the first screen show when no dashboard is open, in place of the EmptyState described here), [app-navigation](app-navigation.md) (the left nav in place of the top Navbar; Settings is in its account menu)
 
 ---
 

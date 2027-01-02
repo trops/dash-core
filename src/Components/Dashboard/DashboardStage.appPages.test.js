@@ -57,14 +57,13 @@ describe("DashboardStage — Manage pages", () => {
     expect(body[1]).not.toMatch(/setIsAppSettingsOpen/);
   });
 
-  it("opens from outside (agents, MCP, the palette, onboarding, a build) ask about unsaved edits first", () => {
+  it("opens from outside (agents, MCP, the palette, a build) ask about unsaved edits first", () => {
     expect(src).toMatch(
       /if \(ws\) \{[\s\S]{0,200}handleOpenTabGuarded\(ws\);\s*setPendingOpenWorkspaceId\(null\);/,
     );
     expect(src).toMatch(
       /<DashCommandPalette[\s\S]*?onOpenWorkspace=\{handleOpenTabGuarded\}/,
     );
-    expect(src).toMatch(/loadWorkspaces\(\);\s*handleOpenTabGuarded\(ws\);/);
     expect(src).toMatch(
       /async function handleOpenBuiltDashboard[\s\S]{0,600}if \(ws\) handleOpenTabGuarded\(ws\);/,
     );
@@ -75,19 +74,19 @@ describe("DashboardStage — Manage pages", () => {
     );
   });
 
-  it("saves and restores the shown dashboard with the session", () => {
-    expect(src).toMatch(/restoreShown\(state, workspaceConfig\)/);
+  it("opens on the home screen, never the last dashboard (first-screen AC8b)", () => {
+    expect(src).not.toMatch(/restoreShown|saveState|session\?*\.getState/);
+    expect(src).toMatch(
+      /<StartPage\s+loaded=\{workspacesLoaded\}\s+failed=\{workspacesFailed\}\s+workspaces=\{workspaceConfig\}\s+onOpen=\{handleOpenTabGuarded\}/,
+    );
   });
 
-  it("doesn't save the (empty) first-render state over the session before it's restored", () => {
-    // The save effect used to run on mount with [] and overwrite the saved
-    // session before restore read it (after dashboards load) — so nothing
-    // ever came back.
+  it("notes when a dashboard is opened, and Dash goes back home", () => {
+    expect(src).toMatch(/session\s*\?\.addRecent\?\.\(shownId/);
+    expect(src).toMatch(/onHome=\{handleHomeGuarded\}/);
+    // Unsaved edits are asked about first, in the editor and the Bots view.
     expect(src).toMatch(
-      /\/\/ ─── Session save \(continuous\)[\s\S]{0,600}if \(popout \|\| !sessionRestored\.current\) return;/,
-    );
-    expect(src).toMatch(
-      /\/\/ ─── Session save \(continuous\)[\s\S]{0,900}\}, \[shownId, popout, sessionReady\]\);/,
+      /function handleHomeGuarded\(\) \{[^{]*if \(shownId === null\) setSidebarCollapsed\(false\);\s*if \(isDirty\) \{\s*setPendingNavigation\(\{ kind: "home" \}\);\s*return;\s*\}\s*leaveBotsGuarded\(handleCloseDashboard\);/,
     );
   });
 

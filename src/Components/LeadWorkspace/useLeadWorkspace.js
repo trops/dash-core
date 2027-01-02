@@ -14,6 +14,10 @@ import { useLeadContacts } from "./useLeadContacts";
 import { useLeadBuild } from "./useLeadBuild";
 import { useLeadMaking } from "./useLeadMaking";
 
+// Messages already sent: this is made anew when the rail moves to another
+// lead, and the last message must not go to that one too.
+const sentRequests = new WeakSet();
+
 export { NARROW_AT } from "./leadHelpers";
 
 /**
@@ -527,11 +531,13 @@ export function useLeadWorkspace({
   const sentSeq = useRef(null);
   useEffect(() => {
     if (sendSeq == null || sentSeq.current === sendSeq) return;
+    if (sentRequests.has(sendRequest)) return;
     const { text, pictures = null } = sendRequest;
     if (!text && !(pictures && pictures.length)) return;
     // Not before who it's with is known (a first open of the rail).
     if (!contact) return;
     sentSeq.current = sendSeq;
+    sentRequests.add(sendRequest);
     const ctl = askCtl.current;
     if (open && ctl && ctl.send) ctl.send(text, pictures);
     else ask(text, pictures);

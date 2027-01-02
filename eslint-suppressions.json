@@ -96,7 +96,7 @@
   },
   "src/Components/Dashboard/DashboardStage.js": {
     "react-hooks/exhaustive-deps": {
-      "count": 4
+      "count": 3
     }
   },
   "src/Components/Dashboard/Modal/ApplicationSettingsModal.js": {
@@ -107,11 +107,6 @@
   "src/Components/Dashboard/Modal/PanelApplicationSettings.js": {
     "dash/no-palette-classes": {
       "count": 14
-    }
-  },
-  "src/Components/Dashboard/OnboardingModal.js": {
-    "dash/no-palette-classes": {
-      "count": 32
     }
   },
   "src/Components/Dashboard/Panel/PanelDashboardLoader.js": {
@@ -268,11 +263,6 @@
   "src/Components/Layout/Builder/Modal/Panel/PanelEditItemGrid.js": {
     "dash/no-palette-classes": {
       "count": 1
-    }
-  },
-  "src/Components/Layout/Builder/Modal/Panel/PanelEditItemProviders.js": {
-    "dash/no-palette-classes": {
-      "count": 20
     }
   },
   "src/Components/Layout/Builder/Modal/SplitCellModal.js": {

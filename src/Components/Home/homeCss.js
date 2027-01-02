@@ -50,7 +50,7 @@ ${H} .dr-sidebar-item:hover{background:${ink(6)}!important}
 ${H} .dr-sidebar-item[data-active="true"]{background:var(--accent-soft)!important;color:${ink(98)}!important}
 ${H} .dr-sidebar-item .truncate{overflow:visible!important;white-space:normal!important}
 
-${H} .dr-rail [data-testid="dash-nav"]>div:nth-child(2)>div:first-child{padding-left:10px!important;padding-right:0!important}
+${H} .dr-rail.w-12 [data-testid="dash-nav"]>div:first-child{padding:15px 0 0!important}${H} .dr-rail [data-testid="dash-nav"]>div:nth-child(2)>div:first-child{padding-left:10px!important;padding-right:0!important}
 ${H} .dr-sidebar-footer{padding:8px 12px 12px!important}${H} [data-testid="dash-nav-account-row"] button[aria-label^="Account"]:not([data-icon-only]){padding-left:7px!important;gap:8px!important}${H} [data-testid="dash-nav-account-row"] .dr-chat-avatar{width:22px!important;height:22px!important;background:${ink(14)}!important;color:${ink(80)}!important}
 ${H} [data-testid="lead-dock"] button{border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important}${H} [data-testid="lead-dock"] button:hover{background:${ink(9)}!important}
 ${H} .dr-header{padding:14px 28px 2px!important}

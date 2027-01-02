@@ -149,7 +149,22 @@ function clearSessionState() {
   }
 }
 
+/** The recents' IPC (`handle` is ipcMain.handle): the host app needs no change. */
+function registerRecentHandlers(handle) {
+  const {
+    SESSION_GET_RECENTS,
+    SESSION_ADD_RECENT,
+  } = require("../events/sessionEvents");
+  handle(SESSION_GET_RECENTS, () => getRecentDashboards());
+  handle(SESSION_ADD_RECENT, (_e, msg) =>
+    msg && msg.workspaceId != null
+      ? addRecentDashboard(msg.workspaceId, msg.name)
+      : getRecentDashboards(),
+  );
+}
+
 module.exports = {
+  registerRecentHandlers,
   getRecentDashboards,
   addRecentDashboard,
   removeRecentDashboard,

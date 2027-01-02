@@ -24,24 +24,6 @@ export function syncShown(shown, workspaces, unsaved = false) {
 }
 
 /**
- * The dashboard to show from a saved session: the one that was shown, or —
- * from a session saved with tabs — the last one still there. Manage page
- * ids ("page:bots") and deleted dashboards match nothing.
- */
-export function restoreShown(state, workspaces = []) {
-  if (!state) return null;
-  const find = (id) => workspaces.find((w) => w.id === id) || null;
-  const active = state.activeTabId != null ? find(state.activeTabId) : null;
-  if (active) return active;
-  const ids = Array.isArray(state.openTabIds) ? state.openTabIds : [];
-  for (let i = ids.length - 1; i >= 0; i -= 1) {
-    const ws = find(ids[i]);
-    if (ws) return ws;
-  }
-  return null;
-}
-
-/**
  * The left nav's attention counts: how many things need you on each
  * dashboard ({ "7": 2 }), from the Planner's Inbox items (useNeedsYou).
  */

@@ -20,7 +20,6 @@ import {
   FontAwesomeIcon,
   ThemeContext,
   EmptyState,
-  ButtonIcon,
   Toast,
   ConfirmationModal,
   AlertBanner,
@@ -45,7 +44,8 @@ import {
   layoutTemplates,
   createLayoutFromTemplate,
 } from "../Layout/LayoutManager/layoutTemplates";
-import { OnboardingModal } from "./OnboardingModal";
+import { StartPage } from "../Start/StartPage";
+import { useNavCollapsed } from "../Navigation/useNavCollapsed";
 import { untitledDashboardName } from "../../utils/untitledDashboardName";
 import { cleanBrief } from "../../utils/dashboardBrief";
 import {
@@ -118,11 +118,7 @@ import { goalNeedsHere, jobNeedsHere } from "../Bots/BotNotifications/needsYou";
 import { ProviderSetupHost } from "../Provider/ProviderSetupHost";
 import { AppPage } from "../AppPages/AppPage";
 import { pageForSettingsSection } from "../Navigation/appPages";
-import {
-  needsByDashboard,
-  restoreShown,
-  syncShown,
-} from "../Navigation/shownDashboard";
+import { needsByDashboard, syncShown } from "../Navigation/shownDashboard";
 import {
   forEachWidget,
   getUnresolvedProviders,
@@ -315,13 +311,10 @@ const DashboardStageInner = ({
   const [shownDashboard, setShownDashboard] = useState(null);
   const shownId = shownDashboard ? shownDashboard.id : null;
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useNavCollapsed(shownId);
 
   // ─── In-app toasts (driven by DashboardActionsApi.notify) ────────
   const [toasts, setToasts] = useState([]);
-
-  // ─── Session ────────────────────────────────────────────────────
-  const sessionRestored = useRef(false);
 
   // ─── Registry Auth (for sidebar) ────────────────────────────────
   const [authStatus, setAuthStatus] = useState("loading");
@@ -377,8 +370,9 @@ const DashboardStageInner = ({
   const [isLoadingMenuItems, setIsLoadingMenuItems] = useState(false);
   const [menuItems, setMenuItems] = useState([]);
   const [workspaceConfig, setWorkspaceConfig] = useState([]);
-  // A workspaces load has come back (the first-run check waits for it).
+  // A workspaces load has come back (the first screen waits for it).
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
+  const [workspacesFailed, setWorkspacesFailed] = useState(false);
 
   // This dashboard's team, live — the Bots switch's attention badge and the
   // Bots view (bot-teams TEAM-011). Popouts too (B3).
@@ -865,6 +859,8 @@ const DashboardStageInner = ({
         // Words for its reply box (release 6c: a lead's hand-off, the
         // Widget Builder's Ask the Dash team).
         draft: typeof d.draft === "string" ? d.draft.slice(0, 4000) : "",
+        // Words sent straight away (the home screen's box).
+        say: typeof d.say === "string" ? d.say.slice(0, 4000) : "",
         // An empty cell being edited (release 6c): talked over with its
         // dashboard's lead; the main grid's page is the one being edited.
         cell:
@@ -1081,14 +1077,6 @@ const DashboardStageInner = ({
   // name, visibility } — an update keeps its visibility.
   const [publishThemeRequest, setPublishThemeRequest] = useState(null);
 
-  // First-run onboarding (Phase 3A). Tri-state:
-  //   null   — status not yet loaded from main; do not render anything
-  //   true   — show the OnboardingModal
-  //   false  — onboarding already completed (or app is not first-run)
-  // The status read happens once per mount; subsequent dismiss/complete
-  // flips this to false without re-fetching.
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(null);
-
   // Missing widgets detection
   const { missingComponents, hasMissing } =
     useMissingWidgets(workspaceSelected);
@@ -1215,6 +1203,7 @@ const DashboardStageInner = ({
   // arrived while dirty so the user can choose to discard or keep
   // editing. Shapes:
   //   { kind: "open-workspace", workspace }       — sidebar switch
+  //   { kind: "home" }                            — Dash, top left
   //   { kind: "cancel-edit" }                     — Cancel button
   const [isDirty, setIsDirty] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState(null);
@@ -1307,76 +1296,6 @@ const DashboardStageInner = ({
       }
     };
   }, [dirtyWorkspaceId]);
-
-  // ─── First-run onboarding gate (Phase 3A) ────────────────────────
-  // Decision fires exactly once per mount after the first workspaces
-  // load completes. We need to wait for `isLoadingWorkspaces` to flip
-  // true→false at least once; otherwise the gate reads workspaceConfig
-  // at its initial empty value and would flash the modal on every
-  // launch.
-  //
-  // Popout windows never show the modal — they're a slave to the
-  // main window's onboarding decision and don't need their own gate.
-  const onboardingCheckedRef = useRef(false);
-  useEffect(() => {
-    if (popout) {
-      setIsOnboardingOpen(false);
-      return;
-    }
-    if (onboardingCheckedRef.current) return;
-    // Loading starts not-loading, so wait for a load to come back: before
-    // it, the list is empty even with dashboards saved.
-    if (isLoadingWorkspaces || !workspacesLoaded) return;
-    onboardingCheckedRef.current = true;
-
-    let cancelled = false;
-    let decided = false;
-    (async () => {
-      try {
-        const status = await window.mainApi?.onboarding?.getStatus?.();
-        if (cancelled) return;
-        decided = true;
-        // Defense-in-depth: even if `workspaceConfig.length === 0`
-        // briefly reads true during a race between `isLoadingWorkspaces`
-        // and the workspace array populating, don't show the modal
-        // if the user already has a Kitchen Sink dashboard installed
-        // from the registry. Same dedupe rule the modal's install
-        // path applies.
-        const alreadyHasKitchenSink = workspaceConfig.some((ws) => {
-          const pkg = ws?._dashboardConfig?.registryPackage;
-          if (typeof pkg !== "string") return false;
-          const trailing = pkg.includes("/") ? pkg.split("/").pop() : pkg;
-          return trailing === "kitchen-sink";
-        });
-        if (
-          status &&
-          status.completed === false &&
-          workspaceConfig.length === 0 &&
-          !alreadyHasKitchenSink
-        ) {
-          setIsOnboardingOpen(true);
-        } else {
-          setIsOnboardingOpen(false);
-        }
-      } catch (err) {
-        // If the IPC is missing (older host) or fails, never show the
-        // modal — silent absence is the right default for any host
-        // that hasn't wired the onboarding controller yet.
-        console.warn("[DashboardStage] onboarding gate skipped:", err);
-        if (!cancelled) {
-          decided = true;
-          setIsOnboardingOpen(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      // Superseded before deciding (the list changed): the next run
-      // decides, with the newer list.
-      if (!decided) onboardingCheckedRef.current = false;
-    };
-  }, [popout, isLoadingWorkspaces, workspacesLoaded, workspaceConfig.length]);
 
   useEffect(() => {
     console.log(
@@ -1563,54 +1482,14 @@ const DashboardStageInner = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingOpenWorkspaceId, workspaceConfig]);
 
-  // ─── Session save (continuous) ──────────────────────────────────
-  // The dashboard shown comes back next launch. Only once the saved
-  // session has been read: saving the first render's empty state used to
-  // overwrite it before restore ran (after dashboards load), so nothing
-  // ever came back. `sessionReady` re-runs this then.
-  const [sessionReady, setSessionReady] = useState(false);
+  // When each dashboard was last opened, for the home screen's order.
   useEffect(() => {
-    if (popout || !sessionRestored.current) return;
-    window.mainApi?.session?.saveState(
-      shownId == null ? [] : [shownId],
-      shownId,
-    );
-  }, [shownId, popout, sessionReady]);
-
-  // ─── Session restore on launch ─────────────────────────────────
-  useEffect(() => {
-    if (popout || workspaceConfig.length === 0 || sessionRestored.current)
-      return;
-    sessionRestored.current = true;
-
-    const done = () => setSessionReady(true);
-    const session = window.mainApi?.session;
-    if (!session?.getState) {
-      done();
-      return;
-    }
-    session.getState().then((state) => {
-      if (!state?.openTabIds?.length) {
-        done();
-        return;
-      }
-      // The dashboard that was shown — or, from a session saved with
-      // tabs, the last one still there. Page ids ("page:bots") match no
-      // dashboard and are dropped.
-      const ws = restoreShown(state, workspaceConfig);
-      if (ws) {
-        setShownDashboard({
-          id: ws.id,
-          name: ws.name || "Untitled",
-          workspace: ws,
-        });
-        setPreviewMode(true);
-      }
-      window.mainApi?.session?.clearState();
-      done();
-    }, done);
+    if (popout || shownId == null) return;
+    window.mainApi?.session
+      ?.addRecent?.(shownId, shownDashboard?.name)
+      ?.catch?.(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceConfig, popout]);
+  }, [shownId, popout]);
 
   // ─── Auth status check (for sidebar) ────────────────────────────
   useEffect(() => {
@@ -1772,6 +1651,18 @@ const DashboardStageInner = ({
   function handleCloseDashboard() {
     if (!previewModeRef.current) leaveEditor();
     setShownDashboard(null);
+  }
+
+  // Dash, top left: the home screen, after the same questions as opening
+  // another dashboard.
+  function handleHomeGuarded() {
+    // Home already (a conversation narrowed the nav there): just open it.
+    if (shownId === null) setSidebarCollapsed(false);
+    if (isDirty) {
+      setPendingNavigation({ kind: "home" });
+      return;
+    }
+    leaveBotsGuarded(handleCloseDashboard);
   }
 
   // ─── Manage pages (DASH-292: in Settings) ────────────────────────
@@ -2061,6 +1952,7 @@ const DashboardStageInner = ({
       });
       setIsLoadingWorkspaces(false);
       setWorkspacesLoaded(true);
+      setWorkspacesFailed(false);
     } catch (e) {
       console.log("handle load workspaces complete ERROR", e.message);
     }
@@ -2069,6 +1961,7 @@ const DashboardStageInner = ({
   function handleLoadWorkspacesError(e, message) {
     console.log("handleLoadWorkspacesError called", e, message);
     setWorkspaceConfig([]);
+    setWorkspacesFailed(true);
   }
 
   function handleWorkspaceChange(ws) {
@@ -2476,7 +2369,7 @@ const DashboardStageInner = ({
       window.removeEventListener("dash:toggle-nav-sidebar", onToggleNavSidebar);
       window.removeEventListener("dash:notify", onNotify);
     };
-  }, []);
+  }, [setSidebarCollapsed]);
 
   const workspacePages = workspaceSelected?.pages || [];
 
@@ -3395,6 +3288,7 @@ const DashboardStageInner = ({
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onOpenWorkspace={handleOpenTabGuarded}
+                onHome={handleHomeGuarded}
                 onMoveDashboard={handleMoveDashboard}
                 // Create (mark 64): the + beside Dash.
                 onCreate={() => openCreate()}
@@ -3663,37 +3557,24 @@ const DashboardStageInner = ({
                     )}
                   </DashboardThemeProvider>
                 </>
-              ) : (
+              ) : popout ? (
                 <div className="flex flex-1 items-center justify-center">
                   <EmptyState
                     icon={
                       <FontAwesomeIcon icon="clone" className="h-12 w-12" />
                     }
-                    title={popout ? "Dashboard not found" : "Pick a dashboard"}
-                    description={
-                      popout
-                        ? "The requested dashboard could not be loaded."
-                        : "Choose one on the left, press \u2318K to search, or create a new one."
-                    }
-                  >
-                    {!popout && (
-                      <div className="flex flex-row gap-2">
-                        <ButtonIcon
-                          icon="magnifying-glass"
-                          text="Search"
-                          onClick={() => setIsCommandPaletteOpen(true)}
-                          size="sm"
-                        />
-                        <ButtonIcon
-                          icon="plus"
-                          text="New Dashboard"
-                          onClick={openNewDashboard}
-                          size="sm"
-                        />
-                      </div>
-                    )}
-                  </EmptyState>
+                    title="Dashboard not found"
+                    description="The requested dashboard could not be loaded."
+                  />
                 </div>
+              ) : (
+                <StartPage
+                  loaded={workspacesLoaded}
+                  failed={workspacesFailed}
+                  workspaces={workspaceConfig}
+                  onOpen={handleOpenTabGuarded}
+                  onViewMore={(page) => openAppSettings(page)}
+                />
               )}
             </div>
             {!isEditingDashboard &&
@@ -4112,25 +3993,6 @@ const DashboardStageInner = ({
               activePageId={currentActivePageId}
             />
 
-            {/* Phase 3A first-run onboarding. Gated on
-                `isOnboardingOpen === true` so the modal stays hidden
-                during the pre-decision tri-state window and never
-                flashes on returning-user launches. */}
-            <OnboardingModal
-              open={isOnboardingOpen === true}
-              appId={credentials?.appId}
-              workspaces={workspaceConfig}
-              onDismiss={() => setIsOnboardingOpen(false)}
-              onComplete={() => setIsOnboardingOpen(false)}
-              onOpenDashboard={(ws) => {
-                setIsOnboardingOpen(false);
-                // Refresh workspaces before opening so the just-
-                // installed Kitchen Sink shows up in the sidebar list
-                // alongside the open tab.
-                loadWorkspaces();
-                handleOpenTabGuarded(ws);
-              }}
-            />
             {isAppSettingsOpen ? null : <UnhostedCreate />}
           </>
         )}
@@ -4254,6 +4116,8 @@ const DashboardStageInner = ({
             setPreviewMode(true);
             if (pending.kind === "open-workspace") {
               handleOpenTab(pending.workspace);
+            } else if (pending.kind === "home") {
+              setShownDashboard(null);
             }
           }
         }}

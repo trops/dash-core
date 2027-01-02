@@ -31,6 +31,7 @@ import {
   NavFolder,
   useOpenFolders,
 } from "./NavFolders";
+import { SwitchingProfile, switchProfile } from "./SwitchingProfile";
 
 export { dashboardGroups };
 
@@ -53,7 +54,7 @@ const CollapsibleContent = ({ children }) => {
 const SETTINGS_LOOK = "Something in Settings needs a look";
 
 // Arrow keys move between the nav's rows (the search box, then each
-// folder and dashboard, Settings).
+// folder and dashboard).
 function moveFocus(root, from, step) {
   if (!root) return;
   const rows = [...root.querySelectorAll(`input[type="search"], .${NAV_ROW}`)];
@@ -64,8 +65,8 @@ function moveFocus(root, from, step) {
 
 /**
  * DashSidebar — the app's left nav (DASH-292, the Main mockup): Dash, a
- * search box, every dashboard with what needs you on each, and Settings at
- * the bottom. With folders, each shows its icon and opens and closes, then
+ * search box, every dashboard with what needs you on each, and at the bottom
+ * the account menu, which has Settings (John, 2027-01-01). With folders, each shows its icon and opens and closes, then
  * Uncategorized; a dashboard is dragged onto one to move it; without, it's a plain list. The + by the logo makes a
  * dashboard (John, 2026-12-25: no Dashboards heading, no + New dashboard).
  * Collapsed: +, Search, then an icon per folder, whose menu lists only its
@@ -82,7 +83,8 @@ function moveFocus(root, from, step) {
  * @param {object[]} menuItems  the folders
  * @param {*} activeWorkspaceId  the dashboard shown
  * @param {object} attention  { [dashboardId]: count } — what needs you
- * @param {boolean} settingsAttention  a dot on Settings (Issues, setup)
+ * @param {boolean} settingsAttention  a dot on the account button and on its
+ *   Settings (Issues, setup)
  */
 export const DashSidebar = ({
   collapsed,
@@ -95,6 +97,8 @@ export const DashSidebar = ({
   authStatus = "loading",
   authProfile = null,
   onOpenWorkspace,
+  // Dash, at the top: the home screen (first-screen PRD).
+  onHome = null,
   // (dashboardId, folderKey): dropped on a folder or on Uncategorized.
   onMoveDashboard,
   // The + beside Dash (screen map mark 64): the Create window.
@@ -226,16 +230,25 @@ export const DashSidebar = ({
           )}
           <Sidebar.Header>
             {/* The account menu and Collapse sidebar are in the footer,
-              beside Settings (John, 2026-12-14; DASH-308 had them here). */}
-            <div className="relative flex items-center justify-between gap-2 px-2 pb-3">
+              (John, 2026-12-14; DASH-308 had them here). */}
+            <div
+              className={`relative flex items-center justify-between gap-2 px-2 ${collapsed ? "" : "pb-3"}`}
+            >
               <CollapsibleContent>
                 {/* The board's brand: "Dash" across the nav's width. */}
                 <div className="flex-1 min-w-0">
-                  <SubHeading3
-                    padding={false}
-                    title="Dash"
-                    className="font-bold w-full"
-                  />
+                  <button
+                    type="button"
+                    className="w-full text-left rounded focus-visible:outline-none focus-visible:ring-2"
+                    aria-label="Dash: all your dashboards"
+                    onClick={() => onHome && onHome()}
+                  >
+                    <SubHeading3
+                      padding={false}
+                      title="Dash"
+                      className="font-bold w-full"
+                    />
+                  </button>
                 </div>
                 {onCreate ? (
                   <ButtonIcon3
@@ -262,8 +275,18 @@ export const DashSidebar = ({
             </CollapsibleContent>
           </Sidebar.Header>
 
-          {/* min-h-0: a long list scrolls instead of pushing Settings off. */}
+          {/* min-h-0: a long list scrolls instead of pushing the footer off. */}
           <Sidebar.Content className="min-h-0 px-3 pt-0">
+            {/* Narrow, "Dash" isn't there to go home with (John, 2027-01-01). */}
+            {collapsed && onHome ? (
+              <Sidebar.Item
+                className={NAV_ROW}
+                icon={<FontAwesomeIcon icon="house" className="h-3.5 w-3.5" />}
+                onClick={onHome}
+              >
+                Home
+              </Sidebar.Item>
+            ) : null}
             {collapsed && onCreate ? (
               <Sidebar.Item
                 className={NAV_ROW}
@@ -323,6 +346,11 @@ export const DashSidebar = ({
                     </NavFolder>
                   ),
                 )}
+            {!workspaces.length && !collapsed && !searching ? (
+              <p className="px-3 py-2.5 text-sm dr-role-muted">
+                Your dashboards will be here.
+              </p>
+            ) : null}
             {searching && !matches.length && !collapsed ? (
               <Sidebar.Item
                 className={NAV_ROW}
@@ -341,43 +369,7 @@ export const DashSidebar = ({
           </Sidebar.Content>
 
           <Sidebar.Footer border={false}>
-            <div className="flex flex-row items-center gap-1">
-              <div className="flex-1 min-w-0">
-                <Sidebar.Item
-                  className={NAV_ROW}
-                  // The gear shows open or collapsed (the screen map's
-                  // Settings row, DASH-329).
-                  // Collapsed, its dot sits on the gear's corner, so the gear
-                  // stays centred with the icons above it (John, 2026-12-22).
-                  icon={
-                    <span className="relative flex">
-                      <FontAwesomeIcon icon="cog" className="h-3.5 w-3.5" />
-                      {collapsed && settingsAttention ? (
-                        <span
-                          role="img"
-                          aria-label={SETTINGS_LOOK}
-                          className="dr-sidebar-attention absolute rounded-full"
-                          style={{
-                            width: 6,
-                            height: 6,
-                            top: -3,
-                            right: -4,
-                            background: "var(--amber, #ffab40)",
-                          }}
-                        />
-                      ) : null}
-                    </span>
-                  }
-                  attention={!collapsed && !!settingsAttention}
-                  attentionLabel={SETTINGS_LOOK}
-                  onClick={() => onOpenSettings && onOpenSettings("general")}
-                >
-                  Settings
-                </Sidebar.Item>
-              </div>
-            </div>
-            {/* Under Settings: the account menu, then Collapse sidebar at
-              the right (the screen map's footer, John 2026-12-14).
+            {/* The account menu, then Collapse sidebar at the right.
               Collapsed, the account's icon sits over the expand button. */}
             <div
               className={`flex items-center gap-1 pt-2 ${
@@ -394,6 +386,7 @@ export const DashSidebar = ({
                 authStatus={authStatus}
                 authProfile={authProfile}
                 onOpenSettings={onOpenSettings}
+                settingsAttention={settingsAttention}
                 onSignIn={onSignIn}
                 onSignOut={onSignOut}
               />
@@ -407,9 +400,8 @@ export const DashSidebar = ({
 };
 
 /**
- * The account menu, at the foot of the nav under Settings, beside the
- * collapse button:
- * profiles, light / dark, Do Not Disturb, Check for updates, sign in / out.
+ * The account menu, at the foot of the nav beside the collapse button:
+ * Settings, profiles, light / dark, Do Not Disturb, Check for updates, sign in / out.
  */
 
 const FooterPopover = ({
@@ -421,6 +413,7 @@ const FooterPopover = ({
   onSignIn,
   onSignOut,
   iconOnly = false,
+  settingsAttention = false,
 }) => {
   const buttonRef = useRef(null);
   const [doNotDisturb, setDoNotDisturb] = useState(false);
@@ -515,15 +508,32 @@ const FooterPopover = ({
                 data-icon-only={iconOnly ? "true" : undefined}
                 className="flex items-center gap-2 h-8 min-w-0 px-1.5 rounded-md text-sm opacity-80 hover:opacity-100 transition-opacity duration-150 cursor-pointer focus:outline-none focus-visible:ring-2"
                 title={displayName}
-                aria-label={`Account: ${displayName}`}
+                aria-label={`Account: ${displayName}${settingsAttention ? `. ${SETTINGS_LOOK}` : ""}`}
               >
-                <ChatAvatar size="md" color="slate">
-                  {authStatus === "authenticated" ? (
-                    initialsOf(accountName)
-                  ) : (
-                    <FontAwesomeIcon icon="user" className="h-3 w-3" />
-                  )}
-                </ChatAvatar>
+                <span className="relative flex flex-shrink-0">
+                  <ChatAvatar size="md" color="slate">
+                    {authStatus === "authenticated" ? (
+                      initialsOf(accountName)
+                    ) : (
+                      <FontAwesomeIcon icon="user" className="h-3 w-3" />
+                    )}
+                  </ChatAvatar>
+                  {settingsAttention ? (
+                    <span
+                      role="img"
+                      aria-label={SETTINGS_LOOK}
+                      data-testid="nav-attention"
+                      className="dr-sidebar-attention absolute rounded-full"
+                      style={{
+                        width: 7,
+                        height: 7,
+                        top: -1,
+                        right: -2,
+                        background: "var(--amber, #ffab40)",
+                      }}
+                    />
+                  ) : null}
+                </span>
                 {iconOnly ? null : (
                   <span className="truncate">{displayName}</span>
                 )}
@@ -565,6 +575,16 @@ const FooterPopover = ({
                     }
                   >
                     <div className="p-1.5 space-y-0.5">
+                      <PopoverItem
+                        icon="cog"
+                        label="Settings"
+                        active={settingsAttention}
+                        onClick={() => {
+                          onOpenSettings("general");
+                          close();
+                        }}
+                      />
+                      {divider}
                       {/* Profiles (dash-profiles PRD) — only once there is
                         more than Default, so one-profile users see no
                         change. Picking one switches; the window reloads. */}
@@ -700,6 +720,7 @@ function useProfileSwitch(appId) {
   const [profiles, setProfiles] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [pending, setPending] = useState(null);
+  const [switching, setSwitching] = useState(null);
 
   // Read on mount and each time the menu opens (a profile may have been
   // created in Settings since).
@@ -721,7 +742,11 @@ function useProfileSwitch(appId) {
 
   async function doSwitch(profile) {
     setPending(null);
-    await window.mainApi?.profiles?.switch?.(appId, profile.id);
+    setSwitching({ name: profile.name });
+    const res = await switchProfile(appId, profile.id);
+    // It worked: the window reloads, and this goes with it.
+    if (!res.success)
+      setSwitching({ name: profile.name, error: res.error || "Try again." });
   }
 
   async function request(profile) {
@@ -736,7 +761,9 @@ function useProfileSwitch(appId) {
   }
 
   const count = pending ? pending.running.length : 0;
-  const confirm = pending ? (
+  const confirm = switching ? (
+    <SwitchingProfile {...switching} onClose={() => setSwitching(null)} />
+  ) : pending ? (
     <ConfirmationModal
       isOpen
       setIsOpen={() => setPending(null)}

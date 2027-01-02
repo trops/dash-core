@@ -92,6 +92,8 @@ jest.mock("@trops/dash-react", () => {
     </div>
   );
   return {
+    Card: ({ children }) => <div>{children}</div>,
+    Button2: ({ title, onClick }) => <button onClick={onClick}>{title}</button>,
     Sidebar,
     SubHeading3: ({ title }) => <h3>{title}</h3>,
     SearchInput: ({ value, onChange, placeholder, ariaLabel, onKeyDown }) => (
@@ -438,24 +440,60 @@ describe("DashSidebar — dashboards", () => {
     expect(within(probe).queryByTestId("nav-badge")).not.toBeInTheDocument();
   });
 
-  test("Settings", () => {
+  test("Settings is in the account menu (John, 2027-01-01); its dot is on the account", () => {
     const onOpenSettings = jest.fn();
-    nav({
-      workspaces: WS,
-      onOpenSettings,
-      settingsAttention: true,
+    nav({ workspaces: WS, onOpenSettings, settingsAttention: true });
+    expect(
+      within(screen.getByTestId("dash-nav")).queryAllByText("Settings"),
+    ).toHaveLength(1);
+    const account = screen.getByRole("button", {
+      name: /^Account: .*Something in Settings needs a look$/,
     });
-    const settings = screen.getByText("Settings").closest("button");
-    expect(within(settings).getByTestId("nav-attention")).toBeInTheDocument();
-    // DASH-329: Settings always shows its gear, not only collapsed.
-    expect(settings.querySelector('[data-icon="cog"]')).not.toBeNull();
-    fireEvent.click(settings);
+    expect(within(account).getByTestId("nav-attention")).toBeInTheDocument();
+    fireEvent.click(account);
+    fireEvent.click(screen.getByText("Settings"));
     expect(onOpenSettings).toHaveBeenCalledWith("general");
+  });
+
+  test("picking a profile says it's switching until Dash reloads; a failure says so", async () => {
+    let finish;
+    window.mainApi = {
+      profiles: {
+        list: async () => ({
+          success: true,
+          activeProfileId: "default",
+          profiles: [
+            { id: "default", name: "Default" },
+            { id: "p2", name: "Rocky" },
+          ],
+        }),
+        switch: jest.fn(() => new Promise((r) => (finish = r))),
+      },
+    };
+    renderWithContext({ credentials: { appId: "app" } });
+    fireEvent.click(await screen.findByText("Rocky"));
+    expect(await screen.findByText("Switching to Rocky…")).toBeInTheDocument();
+    // Drawn first: the switch itself keeps the app too busy to draw.
+    expect(window.mainApi.profiles.switch).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(window.mainApi.profiles.switch).toHaveBeenCalledWith("app", "p2"),
+    );
+    await waitFor(() => finish({ success: false, error: "It was deleted." }));
+    expect(
+      await screen.findByText("Couldn't switch to Rocky"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Close"));
+    expect(screen.queryByTestId("switching-profile")).toBeNull();
+  });
+
+  test("with nothing to look at in Settings, the account has no dot", () => {
+    nav({ workspaces: WS });
+    expect(screen.queryByTestId("nav-attention")).toBeNull();
   });
 });
 
 describe("DashSidebar — the footer (John, 2026-12-14)", () => {
-  test("the account menu and Collapse sidebar sit under Settings, not by the logo", () => {
+  test("the account menu and Collapse sidebar are at the bottom, not by the logo", () => {
     nav({ workspaces: WS });
     const header = screen.getByTestId("nav-header");
     const footer = screen.getByTestId("nav-footer");
@@ -469,11 +507,9 @@ describe("DashSidebar — the footer (John, 2026-12-14)", () => {
     ).toBeNull();
     expect(footer).toContainElement(account);
     expect(footer).toContainElement(collapse);
-    // Settings first, then the account, then collapse.
-    const settings = within(footer).getByText("Settings").closest("button");
+    // The account, then collapse.
     const order = (a, b) =>
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(order(settings, account)).toBeTruthy();
     expect(order(account, collapse)).toBeTruthy();
   });
 
@@ -541,7 +577,7 @@ describe("DashSidebar — keyboard search", () => {
 });
 
 describe("DashSidebar — collapsed: + first, then an icon per folder (John, 2026-12-25)", () => {
-  test("+ is first, then Search, the folders and Settings", () => {
+  test("+ is first, then Search and the folders", () => {
     const onCreate = jest.fn();
     nav({ collapsed: true, workspaces: WS, menuItems: FOLDERS, onCreate });
     const rows = [...document.querySelectorAll(".dash-nav-row")];
@@ -551,10 +587,18 @@ describe("DashSidebar — collapsed: + first, then an icon per folder (John, 202
       "Factory",
       "Shop",
       "Uncategorized",
-      "Settings",
     ]);
     fireEvent.click(rows[0]);
     expect(onCreate).toHaveBeenCalled();
+  });
+
+  test("Home is first and goes to the home screen (John, 2027-01-01)", () => {
+    const onHome = jest.fn();
+    nav({ collapsed: true, workspaces: WS, menuItems: FOLDERS, onHome });
+    const first = document.querySelector(".dash-nav-row");
+    expect(first.textContent).toBe("Home");
+    fireEvent.click(first);
+    expect(onHome).toHaveBeenCalledTimes(1);
   });
 
   test("a folder's menu has only its dashboards, and All dashboards", () => {

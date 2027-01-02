@@ -99,7 +99,7 @@ export const CreateWindow = ({
           (request && request.way === "ai") ||
           (request && typeof request.draft === "string" && request.draft.trim())
         ? "ai"
-        : null,
+        : (door && request.way) || null,
   );
   const [target, setTarget] = useState(
     door && door.kind === "bot" && door.target ? door.target : null,

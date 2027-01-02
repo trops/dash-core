@@ -20,6 +20,13 @@ test("dash:open-create opens it; a door with words (even empty, the Widget Build
   });
   act(() => result.current.open({ making: { kind: "bot" } }));
   expect(result.current.request.way).toBeNull();
+  // The first screen's doors: straight to the registry, or a blank one.
+  for (const way of ["registry", "blank"]) {
+    act(() => result.current.open({ making: { kind: "dashboard" }, way }));
+    expect(result.current.request.way).toBe(way);
+  }
+  act(() => result.current.open({ making: { kind: "bot" }, way: "nope" }));
+  expect(result.current.request.way).toBeNull();
   // An empty cell on the main grid is on the page being edited.
   act(() =>
     result.current.open({ cell: { gridItemId: 3, cellNumber: "1.1" } }),

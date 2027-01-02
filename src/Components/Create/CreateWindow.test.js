@@ -500,6 +500,11 @@ describe("Create — copy one of yours (mark 72)", () => {
 });
 
 describe("Create — blanks (mark 74)", () => {
+  test("a door can open straight on a blank dashboard", () => {
+    setup({ making: { kind: "dashboard", from: "start" }, way: "blank" });
+    expect(screen.getByTestId("create-blank-dashboard")).toBeInTheDocument();
+  });
+
   test("a blank dashboard asks for its Name, then makes it with that name", async () => {
     const onCreateDashboard = jest
       .fn()
