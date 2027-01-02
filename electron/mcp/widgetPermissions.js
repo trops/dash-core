@@ -46,6 +46,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { app } = require("electron");
+const { dataFolder } = require("../utils/dataFolders");
 
 // Cache: widgetId → permissions | null. Populated lazily on first
 // lookup; invalidated when a widget is installed/uninstalled (the
@@ -170,7 +171,7 @@ function dottedComponentIdToPackageId(widgetId) {
 function resolveWidgetPackagePath(widgetId) {
   const packageId = dottedComponentIdToPackageId(widgetId);
   if (typeof packageId !== "string" || !packageId) return null;
-  const widgetsRoot = path.join(app.getPath("userData"), "widgets");
+  const widgetsRoot = path.join(dataFolder("widgets"), "widgets");
   // Split scope from name for "@scope/name" form.
   const parts = packageId.startsWith("@") ? packageId.split("/") : [packageId];
   return path.join(widgetsRoot, ...parts, "package.json");

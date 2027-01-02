@@ -12,6 +12,7 @@
  */
 const { app } = require("electron");
 const path = require("path");
+const { sharedFolder } = require("../utils/dataFolders");
 
 const REGISTRY_BASE_URL =
   process.env.DASH_REGISTRY_API_URL ||
@@ -24,6 +25,7 @@ function getStore() {
     const Store = require("electron-store");
     store = new Store({
       name: "dash-registry-auth",
+      cwd: sharedFolder("account"),
       encryptionKey: "dash-registry-v1",
     });
   }

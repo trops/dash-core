@@ -34,6 +34,7 @@ const {
   YOUR_KINDS,
 } = require("../checks/checkLibrary");
 const { checksError, cleanBotChecks } = require("../bots/botChecks");
+const { sharedFolder } = require("../utils/dataFolders");
 
 // dash-check's factory helpers (electron/checks/kinds/helper.js).
 const FACTORY_HELPER_IDS = () => {
@@ -141,7 +142,10 @@ function createCheckLibraryController(bots, opts = {}) {
     if (!bots._checkLibrary) {
       const file =
         opts.file ||
-        path.join(path.dirname(bots._botsRoot || "."), "check-library.json");
+        path.join(
+          sharedFolder("skills") || path.dirname(bots._botsRoot || "."),
+          "check-library.json",
+        );
       bots._checkLibrary = createCheckLibraryStore({ file });
     }
     return bots._checkLibrary;

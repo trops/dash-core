@@ -48,6 +48,7 @@ const {
   getRegistryRootPublicKey,
 } = require("../security/registryRootPublicKey");
 const { getStoredToken } = require("./registryAuthController");
+const { sharedFolder } = require("../utils/dataFolders");
 
 const REGISTRY_BASE_URL =
   process.env.DASH_REGISTRY_API_URL ||
@@ -61,6 +62,7 @@ function getStore() {
     const Store = require("electron-store");
     store = new Store({
       name: "dash-publisher-key",
+      cwd: sharedFolder("account"),
       // encryptionKey is a defense-in-depth layer on the JSON file
       // itself — the private key inside is independently encrypted
       // via safeStorage (OS keychain).

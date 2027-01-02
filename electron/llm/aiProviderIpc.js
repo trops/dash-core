@@ -20,6 +20,7 @@ const path = require("path");
 const { createAiProviderStore, AiProviderError } = require("./aiProviderStore");
 const { aiProviderUse } = require("./aiProviderUse");
 const { createSecretBox } = require("../bots/secretBox");
+const { dataFolder } = require("../utils/dataFolders");
 
 const CHANNELS = {
   LIST: "ai-providers:list",
@@ -45,7 +46,7 @@ const cantFollow = (change) =>
 
 /** The app's own folder, next to providers.json; never outside it. */
 function folderOf(app, appId) {
-  const root = path.join(app.getPath("userData"), "Dashboard");
+  const root = path.join(dataFolder("connections", app), "Dashboard");
   const dir = path.resolve(root, typeof appId === "string" ? appId : "");
   if (!dir.startsWith(root + path.sep)) throw new Error("Not an app id.");
   return dir;

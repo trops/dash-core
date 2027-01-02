@@ -9,10 +9,10 @@
 
 const fs = require("fs");
 const path = require("path");
+const { appFile } = require("../utils/dataFolders");
 const { signInFingerprint } = require("../utils/providerChanges");
 
-const dirOf = (appId) =>
-  path.join(require("electron").app.getPath("userData"), "Dashboard", appId);
+const dirOf = (appId) => path.dirname(appFile(appId, "providers.json"));
 const read = (file) => {
   try {
     return JSON.parse(fs.readFileSync(file, "utf8")) || {};

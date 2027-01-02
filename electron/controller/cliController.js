@@ -77,9 +77,9 @@ let _preferredFile = null;
 function preferredFile() {
   if (_preferredFile) return _preferredFile;
   try {
-    const { app } = require("electron");
+    const { dataFolder } = require("../utils/dataFolders");
     _preferredFile = pathMod.join(
-      app.getPath("userData"),
+      dataFolder("connections"),
       "dash-claude-cli.json",
     );
   } catch (_e) {
@@ -766,8 +766,7 @@ const cliController = {
           ) {
             safeSend(win, LLM_STREAM_ERROR, {
               requestId,
-              error:
-                "Claude Code CLI is not authenticated. Run `claude auth login` in your terminal.",
+              error: `Claude Code CLI is not authenticated. Run \`${require("../utils/claudeLogin").claudeLoginCommand()}\` in your terminal.`,
               code: "CLI_AUTH_ERROR",
             });
             return;

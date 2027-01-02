@@ -18,8 +18,10 @@
 
 const { aiProviderNames } = require("../../src/utils/aiProviderNames");
 const { providerKind } = require("../llm/providerTypes");
+const { claudeLoginCommand } = require("../utils/claudeLogin");
 
-const CLAUDE_FIX = "run `claude auth login` in a terminal, then try again";
+const claudeFix = () =>
+  `run \`${claudeLoginCommand()}\` in a terminal, then try again`;
 
 function aiLabel(providerId) {
   return providerId ? String(aiProviderNames(providerId).inText) : "the AI";
@@ -37,7 +39,7 @@ async function claudeCodeLogin({ resolveCli, readAuthStatus, now }) {
       ok: false,
       missing: true,
       problem: "isn't installed (Dash can't find the `claude` command)",
-      fix: "install Claude Code, then run `claude auth login`",
+      fix: `install Claude Code, then run \`${claudeLoginCommand()}\``,
     };
   }
   let status = null;
@@ -49,7 +51,7 @@ async function claudeCodeLogin({ resolveCli, readAuthStatus, now }) {
   // An older CLI without `auth status`: can't tell.
   if (!status || typeof status !== "object") return { ok: true, unknown: true };
   if (!status.loggedIn) {
-    return { ok: false, problem: "isn't logged in", fix: CLAUDE_FIX };
+    return { ok: false, problem: "isn't logged in", fix: claudeFix() };
   }
   const ends = Date.parse(status.loginExpiresAt || "");
   if (!Number.isNaN(ends) && ends <= now()) {
@@ -57,7 +59,7 @@ async function claudeCodeLogin({ resolveCli, readAuthStatus, now }) {
       ok: false,
       expired: true,
       problem: `has a login that reached its time limit (${new Date(ends).toISOString()}) and can't be renewed`,
-      fix: CLAUDE_FIX,
+      fix: claudeFix(),
     };
   }
   return { ok: true };
